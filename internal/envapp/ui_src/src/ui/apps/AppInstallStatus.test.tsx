@@ -165,7 +165,7 @@ describe('AppInstallStatus', () => {
 
     (host.querySelector('[data-app-install-review-again]') as HTMLButtonElement).click();
     expect(onReviewAgain).toHaveBeenCalledOnce();
-    expect(host.textContent).toContain('historical data');
+    expect(host.textContent).toContain('Saved app data is incompatible with this version');
     expect(host.textContent).not.toContain('internal plugin platform failure');
     dispose();
     host.remove();

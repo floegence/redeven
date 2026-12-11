@@ -426,7 +426,7 @@ describe('AppSurfaceBody', () => {
     dispose = render(() => <AppSurfaceBody coordinator={coordinator} confirmationQueue={createConfirmationQueue()}
       target={target} visible onRetirementError={onRetirementError} />, mount);
     await flushAsync();
-    expect(mount.textContent).toContain('This plugin took too long to open');
+    expect(mount.textContent).toContain('This app took too long to open');
     (mount.querySelector('[data-app-surface-copy-diagnostics]') as HTMLButtonElement).click();
     await flushAsync();
     const copied = JSON.parse(writeText.mock.calls[0]![0]);
@@ -480,7 +480,7 @@ describe('AppSurfaceBody', () => {
       />
     ), mount);
 
-    expect(mount.querySelector('[role="status"] .sr-only')?.textContent).toContain('Opening plugin surface');
+    expect(mount.querySelector('[role="status"] .sr-only')?.textContent).toContain('Opening app');
     expect(mount.querySelector('[data-app-surface-opening]')).not.toBeNull();
     expect(mount.querySelector('[data-app-surface-stage]')?.className).toContain('opacity-100');
     expect(coordinator.open).toHaveBeenCalledWith(
@@ -511,8 +511,8 @@ describe('AppSurfaceBody', () => {
     resolveOpen(host);
     await flushAsync();
 
-    expect(mount.textContent).not.toContain('Opening plugin surface');
-    expect(host.element.title).toBe(`${target.appID} - ${target.surfaceID} plugin content`);
+    expect(mount.textContent).not.toContain('Opening app');
+    expect(host.element.title).toBe(`${target.appID} - ${target.surfaceID} app content`);
     expect(host.element.dataset.appSurfaceIframe).toBe('');
     expect(mount.querySelector('[data-app-surface-stage]')?.className).toContain('[&>iframe]:h-full');
     expect(host.sendLifecycle).toHaveBeenCalledWith({ type: 'visible' });
@@ -648,13 +648,13 @@ describe('AppSurfaceBody', () => {
     ), mount);
     await flushAsync();
     const iframe = host.element;
-    expect(iframe.title).toBe('Metrics - metrics.dashboard plugin content');
+    expect(iframe.title).toBe('Metrics - metrics.dashboard app content');
 
     setCurrentTarget((current) => ({ ...current, displayName: 'Metrics renamed' }));
     await flushAsync();
 
     expect(host.element).toBe(iframe);
-    expect(iframe.title).toBe('Metrics renamed - metrics.dashboard plugin content');
+    expect(iframe.title).toBe('Metrics renamed - metrics.dashboard app content');
     expect(coordinator.open).toHaveBeenCalledOnce();
   });
 
@@ -708,8 +708,8 @@ describe('AppSurfaceBody', () => {
 
     const closing = closeRegistration.current?.();
     await Promise.resolve();
-    expect(mount.textContent).not.toContain('Opening plugin surface');
-    expect(mount.textContent).toContain('Closing plugin surface');
+    expect(mount.textContent).not.toContain('Opening app');
+    expect(mount.textContent).toContain('Closing app surface');
     expect(confirmationQueue.cancelOwner).toHaveBeenCalledTimes(1);
     expect(coordinator.release).toHaveBeenCalledTimes(1);
 
@@ -790,7 +790,7 @@ describe('AppSurfaceBody', () => {
     const decision = confirm({ reason, signal: new AbortController().signal });
     await flushAsync();
     const dialog = document.body.querySelector('[role="dialog"]')!;
-    expect(dialog.textContent).toContain(reason === 'unsaved' ? 'Discard unsaved changes?' : 'Close the unresponsive plugin?');
+    expect(dialog.textContent).toContain(reason === 'unsaved' ? 'Discard unsaved changes?' : 'Close the unresponsive app?');
     const label = reason === 'unsaved' ? 'Discard changes' : 'Close anyway';
     const button = [...dialog.querySelectorAll('button')].find((element) => element.textContent?.trim() === label)!;
     button.click();

@@ -726,7 +726,7 @@ describe('ExternalAppInstallDialog', () => {
     sourceAction().click();
     await flush();
     expect(controlText(document.querySelector('[data-external-plugin-review-highlights]')))
-      .toContain('declares no plugin capabilities or access');
+      .toContain('declares no app capabilities or access');
 
     dispose?.();
     document.body.innerHTML = '';
@@ -895,7 +895,7 @@ describe('ExternalAppInstallDialog', () => {
     ]) {
       expect(copy).toContain(expected);
     }
-    expect(copy).toContain('This update changes the plugin\'s declared access');
+    expect(copy).toContain('This update changes the app\'s declared access');
     expect(copy).toContain('Added');
     expect(copy).toContain('Changed');
     expect(copy).toContain('Removed');
@@ -1020,7 +1020,7 @@ describe('ExternalAppInstallDialog', () => {
     button('Install app').click();
     await flush();
 
-    expect(controlText(document.body)).toContain('The plugin could not be installed');
+    expect(controlText(document.body)).toContain('The app could not be installed');
     expect(controlText(document.body)).not.toContain('Installation status could not be confirmed');
     expect(button('Install app')).toBeTruthy();
     expect([...document.querySelectorAll('button')].some((candidate) => controlText(candidate)?.trim() === 'Retry')).toBe(false);
@@ -1072,10 +1072,10 @@ describe('ExternalAppInstallDialog', () => {
     expect(onCommit).toHaveBeenCalledOnce();
     expect(onCommitted).toHaveBeenCalledWith(committed);
     expect(controlText(document.body)).toContain('Example Toolbox was installed');
-    expect(controlText(document.body)).toContain('Installation completed, but the plugin list could not be refreshed');
+    expect(controlText(document.body)).toContain('Installation completed, but the app list could not be refreshed');
     expect([...document.querySelectorAll('button')].some((candidate) => controlText(candidate)?.trim() === 'Install app')).toBe(false);
     expect([...document.querySelectorAll('button')].some((candidate) => controlText(candidate)?.trim() === 'Review required permissions')).toBe(false);
-    button('Refresh plugins').click();
+    button('Refresh apps').click();
     await flush();
     expect(onCommitted).toHaveBeenNthCalledWith(2, committed);
     expect([...document.querySelectorAll('button')]
