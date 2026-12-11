@@ -12,14 +12,14 @@ import {
 } from '../../../../../flower_ui/src/contextActionWire';
 import { useI18n } from '../i18n';
 import {
-  createPluginDraft,
-  getPluginDraft,
-  deletePluginDraft,
-  renamePluginDraft,
-  resumePluginDraft,
-  pluginCreationAPI,
-  type PluginDraft,
-} from './pluginCreationApi';
+  createAppDraft,
+  getAppDraft,
+  deleteAppDraft,
+  renameAppDraft,
+  resumeAppDraft,
+  appCreationAPI,
+  type AppDraft,
+} from './appCreationApi';
 import {
   authorStatus,
   applyAuthorArtifact,
@@ -81,7 +81,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const i18n = useI18n();
   const initialID = props.draftID;
   const requestID = crypto.randomUUID();
-  const [draft, setDraft] = createSignal<PluginDraft>();
+  const [draft, setDraft] = createSignal<AppDraft>();
   const [loading, setLoading] = createSignal(initialID !== 'new');
   const [saving, setSaving] = createSignal(false);
   const [composerSaving, setComposerSaving] = createSignal(false);
@@ -477,7 +477,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const [install, setInstall] = createSignal<AuthorInstallOperation>();
   const [installing, setInstalling] = createSignal(false);
   const [reviewing, setReviewing] = createSignal(false);
-  let createPending: Promise<PluginDraft> | undefined;
+  let createPending: Promise<AppDraft> | undefined;
   const [previewClose, setPreviewClose] = createSignal<(() => Promise<boolean>) | null>(null);
   let disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -492,7 +492,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const installationUnsettled = () =>
     installing() ||
     (Boolean(activeInstallRequest()) && !installAbsent() && (!install() || install()?.mutation_outcome === 'unknown'));
-  const installedInstance = () => draft()?.installed_plugin_id || (install()?.mutation_outcome === 'committed' && install()?.execution.status === 'completed' ? install()?.execution.plugin_instance_id : undefined);
+  const installedInstance = () => draft()?.installed_app_instance_id || (install()?.mutation_outcome === 'committed' && install()?.execution.status === 'completed' ? install()?.execution.plugin_instance_id : undefined);
   const installedItem = () => props.installedItems?.find(item => item.pluginInstanceID === installedInstance());
   const installedActionLabel = () => installedPluginLaunchLabel(installedItem(), i18n);
   const currentInstalled = () =>
@@ -555,13 +555,13 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     setError(conflict ? i18n.t('uiCopy.plugin.creation.packageConflict') : e instanceof Error ? e.message : String(e));
   };
   const title = () => draft()?.title || preview()?.target.displayName || i18n.t('uiCopy.plugin.creation.untitled');
-  const ensureDraft = (): Promise<PluginDraft> => {
+  const ensureDraft = (): Promise<AppDraft> => {
     if (initialID !== 'new' && !draft()) return Promise.reject(new Error(i18n.t('uiCopy.plugin.creation.saveFailed')));
     if (draft()?.lifecycle === 'active') return Promise.resolve(draft()!);
     if (!createPending) {
       setSaving(true);
       setError('');
-      createPending = createPluginDraft(requestID)
+      createPending = createAppDraft(requestID)
         .then((value) => {
           if (value.lifecycle !== 'active') throw new Error(i18n.t('uiCopy.plugin.creation.saveFailed'));
           setDraft(value);
@@ -656,7 +656,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     if (refreshPending) return refreshPending;
     const revision = snapshotRevision;
     refreshPending = (async () => {
-      const [value, metadata] = await Promise.all([authorStatus(id), getPluginDraft(draft()!.id)]);
+      const [value, metadata] = await Promise.all([authorStatus(id), getAppDraft(draft()!.id)]);
       if (disposed || snapshotRevision !== revision || draft()?.lifecycle !== 'active') return;
       setDraft(current => !current || metadata.revision >= current.revision ? metadata : current);
       if (packageConflict() && value.artifacts[0]?.artifact_id !== snapshot()?.artifacts[0]?.artifact_id) {
@@ -683,11 +683,11 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const loadDraft = async () => {
     setLoading(true);
     try {
-      const found = await getPluginDraft(initialID);
+      const found = await getAppDraft(initialID);
       if (disposed) return;
       const needsResume = found.lifecycle === 'preparing' || found.launch_pending
         || (props.canManage && found.lifecycle === 'active' && Boolean(found.thread_id));
-      const value = needsResume ? await resumePluginDraft(found.id) : found;
+      const value = needsResume ? await resumeAppDraft(found.id) : found;
       if (disposed) return;
       setPinnedArtifactID(value.workspace_id ? readUIStorageItem(previewPreferenceKey(value.workspace_id)) ?? undefined : undefined);
       setDraft(value);
@@ -869,7 +869,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       installAccess.review(value.grantable_permissions ?? [], value.intent.action === 'update', installedItem());
       setReview(value);
       const current = draft();
-      if (current) setDraft(await getPluginDraft(current.id));
+      if (current) setDraft(await getAppDraft(current.id));
     } catch (e) {
       fail(e);
     } finally {
@@ -887,7 +887,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       setInstall(value);
       setInstallAbsent(false);
       const current = draft();
-      if (current) setDraft(await getPluginDraft(current.id));
+      if (current) setDraft(await getAppDraft(current.id));
       if (value.execution.status === 'completed' && value.mutation_outcome === 'committed') {
         setReview(undefined);
         if (notifiedInstall !== request) {
@@ -937,12 +937,12 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
           installAccess.selected(),
         ),
       );
-      setDraft(await getPluginDraft(value.id));
+      setDraft(await getAppDraft(value.id));
       await observeInstall(request);
     } catch (e) {
       fail(e);
       try {
-        const current = await getPluginDraft(value.id);
+        const current = await getAppDraft(value.id);
         setDraft(current);
         setActiveInstallRequest(current.install_request_id ?? '');
         if (current.install_request_id) await observeInstall(current.install_request_id);
@@ -1002,7 +1002,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     try {
       const value = draft() ?? await ensureDraft();
       setSaving(true);
-      setDraft(await renamePluginDraft(value, name()));
+      setDraft(await renameAppDraft(value, name()));
       setRenameOpen(false);
     } catch (e) {
       fail(e);
@@ -1059,7 +1059,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       if (previewClose() && !(await previewClose()!())) return;
       setPreviewClosed(true);
       await refreshPending?.catch(() => {});
-      const result = await deletePluginDraft(value);
+      const result = await deleteAppDraft(value);
       setDraft(result);
       if (result.lifecycle === 'deleted') {
         if (saveTimer) clearTimeout(saveTimer);
@@ -1073,7 +1073,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     } catch (e) {
       fail(e);
       try {
-        if (value) setDraft(await getPluginDraft(value.id));
+        if (value) setDraft(await getAppDraft(value.id));
       } catch (readError) {
         fail(readError);
       }
@@ -1308,7 +1308,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
             <Suspense fallback={<div class="m-auto text-muted-foreground" role="status" aria-label={i18n.t('uiCopy.plugin.creation.conversation')}><Refresh class="h-4 w-4 animate-spin" aria-hidden="true" /></div>}>
             {props.renderFlower({
               prepareTurnRoute: async () =>
-                `${pluginCreationAPI}/drafts/${encodeURIComponent((await ensureDraft()).id)}/turns`,
+                `${appCreationAPI}/drafts/${encodeURIComponent((await ensureDraft()).id)}/turns`,
               embeddedConversation: {
                 scope: `plugin-creation:${initialID === 'new' ? requestID : initialID}`,
                 allowFork: false,
@@ -1329,7 +1329,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
                 onAccepted: () => {
                   props.threadReference?.remove();
                   const id = draft()?.id;
-                  if (id) void getPluginDraft(id).then(setDraft).catch(fail);
+                  if (id) void getAppDraft(id).then(setDraft).catch(fail);
                 },
                 render: renderConversation,
               },

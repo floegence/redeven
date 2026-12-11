@@ -34,8 +34,8 @@ let RealEnvFlowerLauncher: typeof import('./widgets/FlowerTurnLauncherWindow').F
 let registeredCommands: Array<{ id: string; execute: () => void }> = [];
 let pluginCreationNavigationFixture: { open: (instanceID: string) => Promise<void>; saved?: (id: string) => void; navigate?: (commit: () => unknown) => Promise<boolean> } | undefined;
 let pluginCreationInventory: any | undefined;
-let pluginHistoryFixture: readonly import('./plugins/pluginCreationApi').PluginDraft[] | undefined;
-let lookupSourceThread: typeof import('./plugins/pluginCreationApi').pluginDraftForThread | undefined;
+let pluginHistoryFixture: readonly import('./plugins/appCreationApi').AppDraft[] | undefined;
+let lookupSourceThread: typeof import('./plugins/appCreationApi').appDraftForThread | undefined;
 let pluginCreationSessionReady: (() => void) | undefined;
 let testInitialURL: string;
 const [assetRecoveryReason, setAssetRecoveryReason] = createSignal<DocumentAssetRecoveryReason>(null);
@@ -61,11 +61,11 @@ vi.mock('./plugins/pluginApi', async (importOriginal) => {
     };
   } };
 });
-vi.mock('./plugins/pluginCreationApi', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./plugins/pluginCreationApi')>();
-  return { ...actual, listPluginDrafts: (...args: Parameters<typeof actual.listPluginDrafts>) =>
-    pluginHistoryFixture ? Promise.resolve(pluginHistoryFixture) : actual.listPluginDrafts(...args),
-    pluginDraftForThread: (id: string) => (lookupSourceThread ?? actual.pluginDraftForThread)(id) };
+vi.mock('./plugins/appCreationApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./plugins/appCreationApi')>();
+  return { ...actual, listAppDrafts: (...args: Parameters<typeof actual.listAppDrafts>) =>
+    pluginHistoryFixture ? Promise.resolve(pluginHistoryFixture) : actual.listAppDrafts(...args),
+    appDraftForThread: (id: string) => (lookupSourceThread ?? actual.appDraftForThread)(id) };
 });
 vi.mock('./plugins/PluginCreationWorkspace', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./plugins/PluginCreationWorkspace')>();

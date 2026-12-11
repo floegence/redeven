@@ -7,7 +7,7 @@ import { FloeConfigProvider } from '@floegence/floe-webapp-core';
 import { I18nProvider } from '../i18n';
 import { REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY } from '../i18n/storageKey';
 import { PluginDraftLibrary } from './PluginDraftLibrary';
-import type { PluginDraft } from './pluginCreationApi';
+import type { AppDraft } from './appCreationApi';
 import { bindSessionHTTP } from '../services/sessionHTTP';
 import { buildDesktopWindowChromeStyleText } from '../../../../../../desktop/src/shared/windowChromeContract';
 import { resolveDesktopWindowChromeSnapshot } from '../../../../../../desktop/src/shared/windowChromePlatform';
@@ -52,7 +52,7 @@ it('keeps the draft library and recovery action available when the list fails', 
 });
 
 const timestamp = Date.UTC(2026, 10, 7, 10, 30);
-const history: PluginDraft[] = [
+const history: AppDraft[] = [
   { id: 'older', title: 'Focus timer', revision: 1, lifecycle: 'active', work_status: 'success', version: '0.2.0', created_at: timestamp, updated_at: timestamp - 86400000 },
   { id: 'latest', title: 'Workspace insights', revision: 2, lifecycle: 'active', work_status: 'running', version: '1.3.1', created_at: timestamp, updated_at: timestamp },
   { id: 'untitled', title: '', revision: 1, lifecycle: 'preparing', work_status: 'preparing', created_at: timestamp, updated_at: timestamp - 2000 },
@@ -109,7 +109,7 @@ it('preserves history and search after refresh fails and retries without replaci
 });
 
 it('refreshes work status and verified versions in place without losing search or keyboard focus', async () => {
-  let current: PluginDraft = { ...history[1] };
+  let current: AppDraft = { ...history[1] };
   const fetch = vi.fn(async () => Response.json({ ok: true, data: [current] }));
   const { host, onOpen } = mountHistory(fetch);
   await expect.element(page.getByText('Running', { exact: true })).toBeVisible();

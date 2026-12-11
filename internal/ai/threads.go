@@ -1792,12 +1792,12 @@ func (s *Service) ResumePluginDraft(ctx context.Context, meta *session.Meta, id 
 	if d.Lifecycle != "active" {
 		return d, plugincreation.ErrDeleting
 	}
-	return s.resumePluginDraftThread(ctx, meta, owner, d)
+	return s.resumeAppDraftThread(ctx, meta, owner, d)
 }
 
 // Recover the narrow ownership-before-settings crash boundary through the same
 // canonical request. Existing settings (including later model changes) win.
-func (s *Service) resumePluginDraftThread(ctx context.Context, meta *session.Meta, owner plugincreation.Owner, d plugincreation.Draft) (plugincreation.Draft, error) {
+func (s *Service) resumeAppDraftThread(ctx context.Context, meta *session.Meta, owner plugincreation.Owner, d plugincreation.Draft) (plugincreation.Draft, error) {
 	if d.LaunchRequestID == "" || d.Lifecycle == "deleted" || d.Lifecycle == "deleting" && d.CleanupStage != "thread" {
 		return d, nil
 	}
@@ -1855,7 +1855,7 @@ func (s *Service) DeletePluginDraft(ctx context.Context, meta *session.Meta, id 
 	if err != nil {
 		return d, err
 	}
-	if _, err := s.resumePluginDraftThread(ctx, meta, owner, d); err != nil {
+	if _, err := s.resumeAppDraftThread(ctx, meta, owner, d); err != nil {
 		return d, err
 	}
 	return s.pluginCreation.ResumeDelete(ctx, meta, id, func(ctx context.Context, thread string) error {

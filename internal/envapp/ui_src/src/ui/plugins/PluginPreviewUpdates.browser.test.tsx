@@ -256,7 +256,7 @@ it.each([1200, 390].flatMap(width => ['completed', 'newer'].map(outcome => ({ wi
   await page.viewport(width, 800);
   lifetime.close.mockResolvedValue(true);
   let draft = { id: 'draft-1', title: 'Focus Timer', lifecycle: 'active', revision: 3, workspace_id: 'author-1',
-    installed_plugin_id: 'installed-1', install_request_id: 'install-1', install_artifact_id: 'artifact-1', install_inspection_id: 'review-1' };
+    installed_app_instance_id: 'installed-1', install_request_id: 'install-1', install_artifact_id: 'artifact-1', install_inspection_id: 'review-1' };
   let latest = 'artifact-1', preview = 'artifact-1';
   const calls: Array<{ action: string; body: Record<string, string> }> = [];
   const hash = 'sha256:' + 'a'.repeat(64);

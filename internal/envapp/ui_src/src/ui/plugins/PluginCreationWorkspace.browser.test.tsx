@@ -11,7 +11,7 @@ import type { PluginInventoryItem } from './pluginTypes';
 import { PluginCreationWorkspace } from './PluginCreationWorkspace';
 import { SettingsPanelContext } from '../../../../../settings_ui/src/SettingsPanelHost';
 import { createFlowerComposerDraftCoordinator, type FlowerEmbeddedConversation } from '../../../../../flower_ui/src';
-import type { PluginDraft } from './pluginCreationApi';
+import type { AppDraft } from './appCreationApi';
 import { removePluginComposer } from './pluginComposerPersistence';
 
 let pauseComposerSave: (() => Promise<void>) | undefined;
@@ -23,7 +23,7 @@ vi.mock('./pluginComposerPersistence', async importOriginal => {
   } };
 });
 let dispose: (() => void) | undefined;
-const baseDraft: PluginDraft = {
+const baseDraft: AppDraft = {
   id: 'draft-1',
   title: 'Task timer',
   revision: 2,
@@ -833,7 +833,7 @@ it('refreshes capability diagnostics without navigating to installation settings
 });
 
 it('reviews installed access instead of advertising Open when permission blocks startup', async () => {
-  draft = { ...baseDraft, install_request_id: 'accepted', install_artifact_id: 'artifact-1', installed_plugin_id: 'installed-1' };
+  draft = { ...baseDraft, install_request_id: 'accepted', install_artifact_id: 'artifact-1', installed_app_instance_id: 'installed-1' };
   const original = globalThis.fetch;
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (String(input).endsWith('/status')) return Response.json({ data: { artifacts: [{ artifact_id: 'artifact-1', version: '0.1.0', stages: [] }], preview: { artifact_id: 'artifact-1', generation: 1 } } });

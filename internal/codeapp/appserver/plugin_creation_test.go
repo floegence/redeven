@@ -23,6 +23,25 @@ type draftRouteAuthor struct {
 	root    string
 }
 
+func TestAppDraftRouteAndInstalledInstanceContract(t *testing.T) {
+	server := &Server{}
+	oldRoute := httptest.NewRequest(http.MethodGet, "/_redeven_proxy/api/plugin-creation/drafts", nil)
+	if server.handleAppCreationAPI(httptest.NewRecorder(), oldRoute) {
+		t.Fatal("retired draft route was handled")
+	}
+	recorder := httptest.NewRecorder()
+	writeAppDraftResult(recorder, plugincreation.Draft{InstalledAppInstanceID: "instance-17"}, nil)
+	var result struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Data["installed_app_instance_id"] != "instance-17" || result.Data["installed_plugin_id"] != nil || result.Data["app_id"] != nil {
+		t.Fatalf("unexpected draft identity: %v", result.Data)
+	}
+}
+
 func (*draftRouteAuthor) ProjectPresentation(context.Context, *session.Meta, string) (plugincreation.ProjectPresentation, error) {
 	return plugincreation.ProjectPresentation{Title: "Generated timer", IconURL: "/verified/icon", Version: "0.2.0"}, nil
 }
@@ -90,7 +109,7 @@ func TestPluginDraftHistoryShowsCanonicalWorkWhileKeepingLatestBuildVersion(t *t
 	}
 	read := func() plugincreation.Draft {
 		t.Helper()
-		response := performServerRequest(server, http.MethodGet, pluginCreationAPI+"/drafts", origin, "")
+		response := performServerRequest(server, http.MethodGet, appCreationAPI+"/drafts", origin, "")
 		var result struct {
 			Data []plugincreation.Draft `json:"data"`
 		}
@@ -150,10 +169,10 @@ func TestPluginDraftRoutesBindOwnerAndRecoverRequests(t *testing.T) {
 	}}
 	call := func(method, route, body string) *httptest.ResponseRecorder {
 		t.Helper()
-		req := httptest.NewRequest(method, pluginCreationAPI+route, strings.NewReader(body))
+		req := httptest.NewRequest(method, appCreationAPI+route, strings.NewReader(body))
 		req.Header.Set("Origin", envOriginWithChannel(channel))
 		response := httptest.NewRecorder()
-		if !server.handlePluginCreationAPI(response, req) {
+		if !server.handleAppCreationAPI(response, req) {
 			t.Fatal("draft route was not handled")
 		}
 		if response.Header().Get("Cache-Control") != "no-store" {

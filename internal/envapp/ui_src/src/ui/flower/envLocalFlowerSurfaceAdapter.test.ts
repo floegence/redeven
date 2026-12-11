@@ -2569,13 +2569,13 @@ it('reviews an associated draft before committing coordinated deletion',async()=
 });
 it('falls back to ordinary thread deletion only after authoritative absence',async()=>{
  const adapter=createEnvLocalFlowerSurfaceAdapter({envPublicID:'env_a',envLabel:'Demo',rpc:{ai:{}} as any});
- fetchMock.mockResolvedValue(errorResponse('PLUGIN_DRAFT_NOT_FOUND',{},404));await expect(adapter.prepareThreadDeletion?.('ordinary')).resolves.toBeUndefined();
+ fetchMock.mockResolvedValue(errorResponse('APP_DRAFT_NOT_FOUND',{},404));await expect(adapter.prepareThreadDeletion?.('ordinary')).resolves.toBeUndefined();
  fetchMock.mockResolvedValue(errorResponse('UNAVAILABLE',{},503));await expect(adapter.prepareThreadDeletion?.('ordinary')).rejects.toThrow();
 });
 
 
 it('submits plugin draft turns over the authenticated environment carrier', async () => {
-  const route = '/_redeven_proxy/api/plugin-creation/drafts/draft-one/turns';
+  const route = '/_redeven_proxy/api/app-creation/drafts/draft-one/turns';
   const carrier = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body));
     return jsonResponse({ client_request_id: body.create?.client_request_id ?? body.client_request_id, thread_id: 'author-thread' });
@@ -2607,7 +2607,7 @@ it('keeps plugin input and context continuations on the authenticated carrier', 
   fetchMock.mockRejectedValue(new Error('Synthetic session must not replace author execution authority'));
   const adapter = createEnvLocalFlowerSurfaceAdapter({
     envPublicID: 'env_local', envLabel: 'Environment', rpc: { ai: {} } as never,
-    prepareTurnRoute: async () => '/_redeven_proxy/api/plugin-creation/drafts/draft-one/turns',
+    prepareTurnRoute: async () => '/_redeven_proxy/api/app-creation/drafts/draft-one/turns',
   });
   await adapter.compactThreadContext!('author-thread', { storage_generation: 'generation', client_request_id: 'compact-author', continue_goal: false });
   await adapter.submitInput({ thread_id: 'author-thread', prompt_id: 'question', answers: { choice: { text: 'Continue' } } });

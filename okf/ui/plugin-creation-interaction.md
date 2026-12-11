@@ -1,19 +1,21 @@
 ---
 type: UI Contract
-title: Plugin creation interaction
+title: App creation interaction
 tags: [ui, plugins, authoring, drafts, preview]
 lifecycle: contract
 reviewed_at: "2026-11-23"
 ---
 # Summary
 
-Plugin creation preserves durable drafts, exact preview identity and explicit installation review. The shell owns workspace and ancestor navigation through the shared departure guard; authoring owns project state, persistence, preview selection and visual comment entry.
+App creation preserves durable drafts, exact preview identity and explicit installation review. The shell owns workspace and ancestor navigation through the shared departure guard. Authoring owns project state, persistence, preview selection and visual comment entry.
 
 Draft save status is independent of preview readiness. The preview selector identifies the displayed artifact by build and package version, not the latest source edits or a newer unapplied build.
 
 # Contract
 
 ## Creation and durable drafts
+
+The authenticated `/_redeven_proxy/api/app-creation` routes manage App drafts. After installation, a draft's `installed_app_instance_id` identifies the exact local instance used for reopening and updates. The package's `app_id` identifies the published App across installations.
 
 Creation/history are lazy authenticated destinations with dedicated threads hidden from ordinary lists. Back traverses detail, history, Center through the shared departure guard. Cancel preserves page/mobile sidebar. Settings, Applications and Environment launcher are overlays, not departures; see [Settings retention](runtime-settings.md).
 

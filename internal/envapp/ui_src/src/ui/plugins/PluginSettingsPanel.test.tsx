@@ -18,7 +18,7 @@ vi.mock('../pages/EnvContext', () => ({ useEnvContext: () => ({ resourceCacheAcc
 vi.mock('../pages/settings/EnvSettingsPageContext', () => ({ useEnvSettingsPage: () => ({ canInteract: () => state.interact(), canAdmin: () => state.manage(), notify: { error: state.error } }) }));
 vi.mock('../../../../../settings_ui/src/SettingsPanelHost', () => ({ useSettingsPanelHost: () => ({ present: () => state.present(), target: () => ({ section: 'plugins', resource: state.resource() }) }) }));
 vi.mock('../primitives/UIFirstKeepAlivePanel', () => ({ UIFirstKeepAlivePanel: (props: any) => <div hidden={!props.active}>{props.render()}</div> }));
-vi.mock('./pluginCreationApi', () => ({ listPluginDrafts: state.list }));
+vi.mock('./appCreationApi', () => ({ listAppDrafts: state.list }));
 vi.mock('./pluginSettingsAvailability', () => ({ loadAuthorSettingsAvailability: state.availability }));
 vi.mock('./pluginAuthorApi', () => ({ authorPreviewIdentity: state.identity }));
 vi.mock('./PluginAuthorAccess', () => ({ PluginAuthorAccess: (props: Editor) => { state.editors.push(props); return <div data-editor><input aria-label="connection draft" /><output>{props.workspaceID}/{props.pluginInstanceID}</output></div>; } }));

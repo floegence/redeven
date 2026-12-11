@@ -3,21 +3,21 @@ import { createStore, reconcile } from 'solid-js/store';
 import { Button, Input } from '@floegence/floe-webapp-core/ui';
 import { ArrowLeft, ArrowRight, History, Plus, Refresh, Search } from '@floegence/floe-webapp-core/icons';
 import { useI18n } from '../i18n';
-import { listPluginDrafts, type PluginDraft } from './pluginCreationApi';
+import { listAppDrafts, type AppDraft } from './appCreationApi';
 import { PluginIcon } from './PluginPresentationPrimitives';
 import './plugin-creation-workspace.css';
 import './plugin-creation-history.css';
 
 export function PluginDraftLibrary(props: { shellNavigation?: boolean; onOpen: (id: string) => void; onBack: () => void }): JSX.Element {
   const i18n = useI18n();
-  const [history, setHistory] = createStore<{ drafts: readonly PluginDraft[] }>({ drafts: [] });
+  const [history, setHistory] = createStore<{ drafts: readonly AppDraft[] }>({ drafts: [] });
   const drafts = () => history.drafts;
   const [loading, setLoading] = createSignal(true);
   const [failed, setFailed] = createSignal(false);
   const [query, setQuery] = createSignal('');
-  const title = (draft: PluginDraft) => draft.title.trim() || i18n.t('uiCopy.plugin.creation.untitled');
-  const workStatus = (draft: PluginDraft) => failed() ? 'unavailable' : draft.work_status ?? 'unavailable';
-  const statusLabel = (draft: PluginDraft) => {
+  const title = (draft: AppDraft) => draft.title.trim() || i18n.t('uiCopy.plugin.creation.untitled');
+  const workStatus = (draft: AppDraft) => failed() ? 'unavailable' : draft.work_status ?? 'unavailable';
+  const statusLabel = (draft: AppDraft) => {
     switch (workStatus(draft)) {
       case 'running': return i18n.t('flowerChat.sidebar.status.running');
       case 'queued': return i18n.t('flowerChat.sidebar.status.queued');
@@ -46,7 +46,7 @@ export function PluginDraftLibrary(props: { shellNavigation?: boolean; onOpen: (
     reading = true;
     if (!quiet) setLoading(true);
     try {
-      const values = await listPluginDrafts();
+      const values = await listAppDrafts();
       if (!disposed) { setHistory('drafts', reconcile(values, { key: 'id' })); setFailed(false); }
     } catch {
       if (!disposed) setFailed(true);

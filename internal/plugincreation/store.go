@@ -43,26 +43,26 @@ func (o Owner) valid() bool {
 }
 
 type Draft struct {
-	ID                  string `json:"id"`
-	Title               string `json:"title"`
-	IconURL             string `json:"icon_url,omitempty"`
-	Version             string `json:"version,omitempty"`
-	BuildStatus         string `json:"build_status,omitempty"`
-	WorkStatus          string `json:"work_status,omitempty"`
-	Revision            int64  `json:"revision"`
-	Lifecycle           string `json:"lifecycle"`
-	WorkspaceID         string `json:"workspace_id,omitempty"`
-	ThreadID            string `json:"thread_id,omitempty"`
-	LaunchPending       bool   `json:"launch_pending"`
-	LaunchRequestID     string `json:"-"`
-	LaunchSnapshot      string `json:"-"`
-	InstalledPluginID   string `json:"installed_plugin_id,omitempty"`
-	InstallRequestID    string `json:"install_request_id,omitempty"`
-	InstallArtifactID   string `json:"install_artifact_id,omitempty"`
-	InstallInspectionID string `json:"install_inspection_id,omitempty"`
-	CleanupStage        string `json:"cleanup_stage,omitempty"`
-	CreatedAt           int64  `json:"created_at"`
-	UpdatedAt           int64  `json:"updated_at"`
+	ID                     string `json:"id"`
+	Title                  string `json:"title"`
+	IconURL                string `json:"icon_url,omitempty"`
+	Version                string `json:"version,omitempty"`
+	BuildStatus            string `json:"build_status,omitempty"`
+	WorkStatus             string `json:"work_status,omitempty"`
+	Revision               int64  `json:"revision"`
+	Lifecycle              string `json:"lifecycle"`
+	WorkspaceID            string `json:"workspace_id,omitempty"`
+	ThreadID               string `json:"thread_id,omitempty"`
+	LaunchPending          bool   `json:"launch_pending"`
+	LaunchRequestID        string `json:"-"`
+	LaunchSnapshot         string `json:"-"`
+	InstalledAppInstanceID string `json:"installed_app_instance_id,omitempty"`
+	InstallRequestID       string `json:"install_request_id,omitempty"`
+	InstallArtifactID      string `json:"install_artifact_id,omitempty"`
+	InstallInspectionID    string `json:"install_inspection_id,omitempty"`
+	CleanupStage           string `json:"cleanup_stage,omitempty"`
+	CreatedAt              int64  `json:"created_at"`
+	UpdatedAt              int64  `json:"updated_at"`
 }
 
 type Store struct {
@@ -123,7 +123,7 @@ type scanner interface{ Scan(...any) error }
 
 func scan(row scanner) (Draft, error) {
 	var d Draft
-	err := row.Scan(&d.ID, &d.Title, &d.Revision, &d.Lifecycle, &d.WorkspaceID, &d.ThreadID, &d.LaunchRequestID, &d.LaunchSnapshot, &d.InstalledPluginID, &d.InstallRequestID, &d.InstallArtifactID, &d.InstallInspectionID, &d.CleanupStage, &d.CreatedAt, &d.UpdatedAt)
+	err := row.Scan(&d.ID, &d.Title, &d.Revision, &d.Lifecycle, &d.WorkspaceID, &d.ThreadID, &d.LaunchRequestID, &d.LaunchSnapshot, &d.InstalledAppInstanceID, &d.InstallRequestID, &d.InstallArtifactID, &d.InstallInspectionID, &d.CleanupStage, &d.CreatedAt, &d.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
@@ -421,7 +421,7 @@ func (s *Store) RecordInstalled(ctx context.Context, o Owner, id, request, insta
 	if d.InstallRequestID != request || d.Lifecycle != "active" {
 		return d, ErrConflict
 	}
-	if d.InstalledPluginID == instance {
+	if d.InstalledAppInstanceID == instance {
 		return d, nil
 	}
 	_, err = s.db.ExecContext(ctx, "UPDATE drafts SET installed_plugin_id=?,revision=revision+1,updated_at=? WHERE id=?", instance, time.Now().UnixMilli(), id)

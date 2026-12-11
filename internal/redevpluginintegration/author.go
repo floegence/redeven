@@ -788,17 +788,17 @@ func (a *authorBackend) checkAuthorArtifact(ctx context.Context, owner authoring
 				return host.ExternalPackageInspection{}, plugincreation.ErrConflict
 			}
 			if prior.MutationOutcome == mutation.OutcomeCommitted {
-				d.InstalledPluginID = prior.Execution.PluginInstanceID
+				d.InstalledAppInstanceID = prior.Execution.PluginInstanceID
 			}
 		}
 	}
-	if d.InstalledPluginID != "" {
+	if d.InstalledAppInstanceID != "" {
 		records, err := a.host.ListPlugins(ctx)
 		if err != nil {
 			return host.ExternalPackageInspection{}, err
 		}
 		for _, record := range records {
-			if record.PluginInstanceID == d.InstalledPluginID {
+			if record.PluginInstanceID == d.InstalledAppInstanceID {
 				intent = host.ExternalPackageIntent{Action: "update", PluginInstanceID: record.PluginInstanceID, ExpectedManagementRevision: record.ManagementRevision}
 				break
 			}

@@ -165,7 +165,7 @@ import type {
 } from './plugins/pluginTypes';
 import { PluginIcon } from './plugins/PluginPresentationPrimitives';
 import { PluginPinContextMenu } from './plugins/PluginPinContextMenu';
-import { pluginDraftForThread } from './plugins/pluginCreationApi';
+import { appDraftForThread } from './plugins/appCreationApi';
 import { LocalApiError } from './services/localApi';
 import type { PluginSurfaceResolution } from './plugins/PluginSurfaceContainer';
 import type { WorkbenchPluginSurfaceController } from './workbench/WorkbenchPluginSurfaceContext';
@@ -2192,7 +2192,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
   const openPluginCreation = (reference?: FlowerThreadReference) => {
     if (!reference) { openPluginDraft('new'); return; }
-    void pluginDraftForThread(reference.threadID).then(draft => openPluginDraft(draft.id)).catch(error => {
+    void appDraftForThread(reference.threadID).then(draft => openPluginDraft(draft.id)).catch(error => {
       if (error instanceof LocalApiError && error.status === 404) openPluginDraft('new', reference);
       else notify.error(i18n.t('uiCopy.plugin.creationTitle'), String(error));
     });

@@ -163,19 +163,19 @@ func qualifyGeneratedAuthorBrowser(t *testing.T, ctx context.Context, integratio
 		}
 		// Only the read-only product draft carrier is supplied by the fixture.
 		// Mutations and exact-byte installation run through real product routes.
-		if r.URL.Path == "/_redeven_proxy/api/plugin-creation/drafts/"+draft.ID && r.Method == http.MethodGet {
+		if r.URL.Path == "/_redeven_proxy/api/app-creation/drafts/"+draft.ID && r.Method == http.MethodGet {
 			current, failure := integration.author.drafts.Store.Get(r.Context(), productOwner, draft.ID)
 			authorJSON(w, current, failure)
 			return
 		}
-		if r.URL.Path == "/_redeven_proxy/api/plugin-creation/drafts/"+draft.ID+"/resume" && r.Method == http.MethodPost {
+		if r.URL.Path == "/_redeven_proxy/api/app-creation/drafts/"+draft.ID+"/resume" && r.Method == http.MethodPost {
 			current, failure := svc.ResumePluginDraft(r.Context(), meta, draft.ID)
 			authorJSON(w, current, failure)
 			return
 		}
 		if r.URL.Path == "/qualification.json" {
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{"draftID": draft.ID, "workspaceID": workspace, "formal": formal, "update": draft.InstalledPluginID != "", "target": target})
+			_ = json.NewEncoder(w).Encode(map[string]any{"draftID": draft.ID, "workspaceID": workspace, "formal": formal, "update": draft.InstalledAppInstanceID != "", "target": target})
 			return
 		}
 		if r.URL.Path == "/" {
@@ -190,7 +190,7 @@ func qualifyGeneratedAuthorBrowser(t *testing.T, ctx context.Context, integratio
 	}
 	parent = u.Scheme + "://" + u.Host
 	name := "preview-browser.json"
-	if !formal && draft.InstalledPluginID != "" {
+	if !formal && draft.InstalledAppInstanceID != "" {
 		name = "update-browser.json"
 	}
 	if formal {

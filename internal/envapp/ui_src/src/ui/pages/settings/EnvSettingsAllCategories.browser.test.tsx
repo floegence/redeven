@@ -52,7 +52,7 @@ vi.mock('../../services/hostApplicationsApi', async original => ({ ...await orig
   requestHostApplicationPermission: api.mutations, startHostApplicationSetup: api.mutations, launchHostApplication: api.mutations,
 }));
 vi.mock('../../services/remoteDesktopApi', async original => ({ ...await original<object>(), getRemoteDesktopStatus: async () => desktopStatus, setRemoteDesktopUnattended: api.mutations, createRemoteDesktop: api.mutations }));
-vi.mock('../../plugins/pluginCreationApi', async original => ({ ...await original<object>(), listPluginDrafts: async () => [{ id: 'draft-a', workspace_id: 'author-a', title: 'Workspace companion', lifecycle: 'active' }] }));
+vi.mock('../../plugins/appCreationApi', async original => ({ ...await original<object>(), listAppDrafts: async () => [{ id: 'draft-a', workspace_id: 'author-a', title: 'Workspace companion', lifecycle: 'active' }] }));
 
 vi.mock('../../plugins/pluginSettingsAvailability', async original => ({ ...await original<object>(), loadAuthorSettingsAvailability: async () => ({ pluginInstanceID: 'preview-a', hasOptions: false }) }));
 

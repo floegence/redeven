@@ -176,7 +176,7 @@ func qualifyAuthorWorkspaceBrowser(t *testing.T, browserScript, reports string) 
 			}
 			artifact, err := capture(request.Version, request.Title)
 			authorJSON(w, artifact, err)
-		case "/_redeven_proxy/api/plugin-creation/drafts/" + draft.ID:
+		case "/_redeven_proxy/api/app-creation/drafts/" + draft.ID:
 			current, err := store.Get(r.Context(), productOwner, draft.ID)
 			authorJSON(w, current, err)
 		case "/":

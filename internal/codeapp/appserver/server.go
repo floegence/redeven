@@ -2896,7 +2896,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 	if g.handleAutomationAPI(w, r) {
 		return
 	}
-	if g.handlePluginCreationAPI(w, r) {
+	if g.handleAppCreationAPI(w, r) {
 		return
 	}
 	if g.handleTessivenAPI(w, r) {

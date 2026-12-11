@@ -304,7 +304,7 @@ func TestInstallReferenceKeepsInstanceAcrossFailedUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.InstalledPluginID != "installed-instance" {
+	if d.InstalledAppInstanceID != "installed-instance" {
 		t.Fatal("lost original installation")
 	}
 	if _, err = s.RecordInstalled(ctx, owner, d.ID, "first", "wrong"); !errors.Is(err, ErrConflict) {

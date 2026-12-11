@@ -120,7 +120,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				RequestID  string                `json:"request_id"`
 				Definition automation.Definition `json:"definition"`
 			}
-			if err = decodePluginDraftJSON(r, &req); err == nil && req.Definition.Format == automation.FlowFormat {
+			if err = decodeAppDraftJSON(r, &req); err == nil && req.Definition.Format == automation.FlowFormat {
 				var v automation.Workflow
 				v, err = g.automation.Create(r.Context(), o, req.RequestID, req.Definition)
 				writeAutomation(w, v, err)
@@ -154,7 +154,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 			switch {
 			case parts[2] == "schedule-pause" && r.Method == http.MethodPost:
 				var req struct{}
-				if e = decodePluginDraftJSON(r, &req); e != nil {
+				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 					return true
 				}
@@ -167,7 +167,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				return true
 			case parts[2] == "schedule" && r.Method == http.MethodPost:
 				var req automation.ScheduleInput
-				if e = decodePluginDraftJSON(r, &req); e != nil {
+				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 					return true
 				}
@@ -182,7 +182,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				var req struct {
 					Cadence schedule.Cadence `json:"cadence"`
 				}
-				if e = decodePluginDraftJSON(r, &req); e != nil {
+				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 					return true
 				}
@@ -211,7 +211,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				OccurredAt time.Time       `json:"occurred_at"`
 				Input      json.RawMessage `json:"input"`
 			}
-			if e = decodePluginDraftJSON(r, &req); e != nil {
+			if e = decodeAppDraftJSON(r, &req); e != nil {
 				writeAutomation(w, nil, automation.ErrInvalid)
 				return true
 			}
@@ -277,7 +277,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 			switch parts[2] {
 			case "restore-version":
 				var req automation.RestoreVersionRequest
-				if e = decodePluginDraftJSON(r, &req); e != nil {
+				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 				} else {
 					v, e := g.automation.RestoreVersion(r.Context(), o, id, req)
@@ -286,7 +286,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				return true
 			case "edit":
 				var req automation.EditRequest
-				if e = decodePluginDraftJSON(r, &req); e != nil {
+				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 				} else {
 					receipt, err := g.automation.Edit(r.Context(), o, id, req)
@@ -295,7 +295,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				return true
 			case "undo-edit":
 				var req automation.UndoEditRequest
-				if e = decodePluginDraftJSON(r, &req); e != nil {
+				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 				} else {
 					receipt, err := g.automation.UndoEdit(r.Context(), o, id, req)
@@ -304,7 +304,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				return true
 			case "review-edits":
 				var req automation.DraftReviewRequest
-				if e = decodePluginDraftJSON(r, &req); e != nil {
+				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 				} else if req.ExpectedRevision != flow.Revision {
 					writeAutomation(w, nil, automation.ErrConflict)
@@ -331,7 +331,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				var req struct {
 					Revision int64 `json:"revision"`
 				}
-				if e = decodePluginDraftJSON(r, &req); e == nil {
+				if e = decodeAppDraftJSON(r, &req); e == nil {
 					flow, e = g.automation.Archive(r.Context(), o, id, req.Revision)
 					if e == nil && g.automationSchedules != nil {
 						e = g.automationSchedules.Pause(r.Context(), o, id)
@@ -344,7 +344,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					Revision   int64                 `json:"revision"`
 					Definition automation.Definition `json:"definition"`
 				}
-				if e = decodePluginDraftJSON(r, &req); e == nil {
+				if e = decodeAppDraftJSON(r, &req); e == nil {
 					if flow.Plugin == nil && req.Definition.Format != automation.FlowFormat {
 						writeAutomation(w, nil, automation.ErrInvalid)
 						return true
@@ -357,7 +357,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				var req struct {
 					Definition automation.Definition `json:"definition"`
 				}
-				if e = decodePluginDraftJSON(r, &req); e != nil {
+				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 				} else {
 					issues := req.Definition.Validate()
@@ -387,7 +387,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					Tools           []string  `json:"tools"`
 					ExpiresAt       time.Time `json:"expires_at"`
 				}
-				if e = decodePluginDraftJSON(r, &req); e != nil {
+				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 					return true
 				}
@@ -432,7 +432,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				return true
 			case "revoke":
 				var req struct{}
-				if e = decodePluginDraftJSON(r, &req); e == nil {
+				if e = decodeAppDraftJSON(r, &req); e == nil {
 					e = g.automation.Revoke(r.Context(), o, id)
 				}
 				writeAutomation(w, map[string]bool{"revoked": e == nil}, e)
@@ -446,7 +446,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					Input       json.RawMessage `json:"input,omitempty"`
 					ScheduledAt time.Time       `json:"scheduled_at"`
 				}
-				if e = decodePluginDraftJSON(r, &req); e != nil {
+				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 					return true
 				}
@@ -499,7 +499,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				return true
 			case "designer":
 				var req struct{}
-				if e = decodePluginDraftJSON(r, &req); e != nil {
+				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 					return true
 				}
@@ -589,7 +589,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				Path   string `json:"path"`
 				Offset int64  `json:"offset,omitempty"`
 			}
-			if e = decodePluginDraftJSON(r, &req); e != nil {
+			if e = decodeAppDraftJSON(r, &req); e != nil {
 				writeAutomation(w, nil, automation.ErrInvalid)
 				return true
 			}
@@ -622,14 +622,14 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 			switch parts[2] {
 			case "cancel":
 				var req struct{}
-				if e = decodePluginDraftJSON(r, &req); e == nil {
+				if e = decodeAppDraftJSON(r, &req); e == nil {
 					run, e = g.automation.RequestCancel(r.Context(), o, id)
 				}
 				writeAutomation(w, run, e)
 				return true
 			case "retry":
 				var req automation.RetryRequest
-				if e = decodePluginDraftJSON(r, &req); e == nil {
+				if e = decodeAppDraftJSON(r, &req); e == nil {
 					run, e = g.automation.Retry(r.Context(), o, id, req)
 				}
 				writeAutomation(w, run, e)
@@ -640,7 +640,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					Event     string          `json:"event"`
 					Input     json.RawMessage `json:"input"`
 				}
-				if e = decodePluginDraftJSON(r, &req); e == nil {
+				if e = decodeAppDraftJSON(r, &req); e == nil {
 					if len(req.Input) == 0 {
 						req.Input = json.RawMessage(`{}`)
 					}
@@ -652,7 +652,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				var req struct {
 					AttemptID string `json:"attempt_id"`
 				}
-				if e = decodePluginDraftJSON(r, &req); e == nil {
+				if e = decodeAppDraftJSON(r, &req); e == nil {
 					run, e = g.automation.Approve(r.Context(), o, id, req.AttemptID)
 				}
 				writeAutomation(w, run, e)
@@ -662,7 +662,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					After int64 `json:"after_revision"`
 					Limit int   `json:"limit"`
 				}
-				if e = decodePluginDraftJSON(r, &req); e != nil {
+				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 					return true
 				}
@@ -675,7 +675,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					Text  string `json:"text"`
 					Basis int64  `json:"basis"`
 				}
-				if e = decodePluginDraftJSON(r, &req); e == nil {
+				if e = decodeAppDraftJSON(r, &req); e == nil {
 					run, e = g.automation.Contribute(r.Context(), o, id, automation.Contribution{ID: req.ID, Kind: "requirement", Text: req.Text, Basis: req.Basis, Data: json.RawMessage(`{}`)})
 				}
 				writeAutomation(w, run, e)

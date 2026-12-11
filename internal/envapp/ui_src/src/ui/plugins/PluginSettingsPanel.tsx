@@ -10,7 +10,7 @@ import { useEnvSettingsPage } from '../pages/settings/EnvSettingsPageContext';
 import { SettingsResourceHeader, SettingsResourceList, SettingsResourceRow } from '../pages/settings/SettingsResources';
 import { createEnvResourceCollection } from '../services/envResourceCache';
 import { PluginAuthorAccess } from './PluginAuthorAccess';
-import { listPluginDrafts, type PluginDraft } from './pluginCreationApi';
+import { listAppDrafts, type AppDraft } from './appCreationApi';
 import { loadAuthorSettingsAvailability, type AuthorSettingsAvailability } from './pluginSettingsAvailability';
 import { authorPreviewIdentity } from './pluginAuthorApi';
 import { parsePluginSettingsResource, parseInstalledPluginSettingsResource, pluginAuthorSettingsResource, pluginInstalledSettingsResource, type PluginAuthorSettingsTarget } from './pluginSettingsTarget';
@@ -44,7 +44,7 @@ export function PluginSettingsPanel(props: { resource?: string; installed?: Plug
   const authority = () => resources.ready() ? resources.access().generation + 1 : false;
   const [draftAvailability, setDraftAvailability] = createSignal<Readonly<Record<string, AuthorSettingsAvailability | null>>>({});
   createEffect(() => { authority(); setDraftAvailability({}); });
-  const DraftRow = (row: { draft: PluginDraft }) => {
+  const DraftRow = (row: { draft: AppDraft }) => {
     let request: AbortController | undefined;
     let live = true;
     const [availability] = createResource(() => active() && authority() ? `${authority()}:${refresh()}` : false, async () => {
@@ -72,7 +72,7 @@ export function PluginSettingsPanel(props: { resource?: string; installed?: Plug
   };
   const [drafts] = createResource(() => active() && authority() ? `${authority()}:${refresh()}` : false, async () => {
     const generation = resources.access().generation;
-    const result = await listPluginDrafts();
+    const result = await listAppDrafts();
     if (disposed || !resources.ready() || resources.access().generation !== generation) throw new DOMException('Settings authority changed', 'AbortError');
     return result.filter(draft => draft.lifecycle === 'active' && !!draft.workspace_id);
   });
