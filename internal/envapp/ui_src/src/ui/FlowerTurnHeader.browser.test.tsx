@@ -14,7 +14,7 @@ import { waitFor } from './FlowerSurface.navigation.testHarness';
 const disposers: (() => void)[] = [];
 afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); });
 
-function mountReveal(options: { historical?: boolean; reduced?: boolean; visible?: boolean; offscreen?: boolean } = {}) {
+function mountReveal(options: { historical?: boolean; reduced?: boolean; visible?: boolean; offscreen?: boolean; inserted?: boolean } = {}) {
   const root = document.createElement('div'); document.body.append(root);
   root.style.width = '100%';
   const started = Date.parse('2026-11-02T00:00:00Z');
@@ -34,7 +34,7 @@ function mountReveal(options: { historical?: boolean; reduced?: boolean; visible
   const [sample, setSample] = createSignal(sampleFlowerTurnClock('turn', started + 10000));
   const dispose = render(() => <><ShowSpacer /><FlowerTurnHeader group={group()} status={status()} sample={sample()}
     tick={tick} visible={visible} connected={connected} viewport={() => undefined} animate={() => true} reducedMotion={reduced}
-    toggleable={toggle()} expanded={false} controls="process" copy={DEFAULT_FLOWER_SURFACE_COPY.chat.turnProcess} onToggle={() => {}} />
+    toggleable={toggle()} inserted={options.inserted} expanded={false} controls="process" copy={DEFAULT_FLOWER_SURFACE_COPY.chat.turnProcess} onToggle={() => {}} />
     <div data-following>Following content</div></>, root);
   function ShowSpacer() { return options.offscreen ? <div style={{ height: '2000px' }} /> : null; }
   disposers.push(() => { dispose(); root.remove(); });
@@ -46,6 +46,20 @@ function mountReveal(options: { historical?: boolean; reduced?: boolean; visible
     sample: (elapsed: number) => setSample(sampleFlowerTurnClock('turn', started + elapsed)),
   };
 }
+
+it('makes room for a newly inserted live header without growing a restored one', async () => {
+  const { header } = mountReveal({ inserted: true });
+  const motion = header.getAnimations().find(animation => (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'height' in frame))!;
+  expect(motion).toBeDefined();
+  motion.pause(); motion.currentTime = 0;
+  expect(header.getBoundingClientRect().height).toBe(0);
+  motion.currentTime = 90;
+  const between = header.getBoundingClientRect().height;
+  motion.finish();
+  expect(between).toBeGreaterThan(0);
+  expect(between).toBeLessThan(header.getBoundingClientRect().height);
+  expect(mountReveal({ historical: true }).header.getAnimations()).toEqual([]);
+});
 
 it('never blanks the line or replaces its text node when completion interrupts entrance', async () => {
   await page.viewport(1280, 900);

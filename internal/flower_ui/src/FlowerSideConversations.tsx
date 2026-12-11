@@ -18,6 +18,8 @@ import type { FlowerAttachmentPreviewSource } from './attachments/FlowerAttachme
 import { observeSideConversation, type SideDetail } from './sideConversationObservation';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerSideReading } from './FlowerSideReading';
+import { createFlowerMotionPreference } from './flowerMotionPreference';
+import { createFlowerTimelineReceipt } from './flowerTimelineReceipt';
 import { activeFlowerReadingExecution, createFlowerReadingSession } from './flowerReadingSession';
 import { FlowerReplyOutcome, FlowerTurnError } from './FlowerTurnError';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
@@ -106,7 +108,8 @@ export function createFlowerSideConversations(options: {
   let focusReturn: HTMLElement | undefined;
   let panel: HTMLElement | undefined;
   let textarea: HTMLTextAreaElement | undefined;
-  const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+  const timeline = createFlowerTimelineReceipt();
+  const scroll = createFlowerScrollTailController({ reducedMotionPreferred: createFlowerMotionPreference(),
     smoothContentGrowth: true, liveContentGrowing: () => detail()?.current.activity === 'active',
     requestAnimationFrame: cb => requestAnimationFrame(cb), cancelAnimationFrame: id => cancelAnimationFrame(id) });
   onCleanup(() => scroll.dispose());
@@ -366,6 +369,7 @@ export function createFlowerSideConversations(options: {
         void releaseSubmissionScope(sent, adapter);
         changed();
       }
+      timeline.observe(live);
       setDetail(view);
       if (page) reading.acceptOpening(page, view.current);
       reading.observe(view.thread.thread_id, view.leaf, live);
@@ -775,7 +779,7 @@ export function createFlowerSideConversations(options: {
       <div class="flower-side-transcript" data-flower-transcript-menu="" ref={el => { scroll.bind(el); scroll.startFollowing(); onCleanup(() => scroll.bind(undefined)); }} tabIndex={composingFirst() ? -1 : 0} aria-busy={loading()} onScroll={scroll.onScroll} onWheel={scroll.onWheel} onPointerDown={scroll.onPointerDown} onTouchMove={scroll.onTouchMove} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e); else scroll.onKeyDown(e);}}>
         <div>
           <div class="flower-side-context"><Workflow aria-hidden="true" class="h-4 w-4"/><Show when={composingFirst()}><h3>{copy().threadList.newSideChat}</h3></Show><span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span></div>
-          <Show when={detail()}>{view => <FlowerSideReading editScope={options.editScope?.()} onError={fail} child={view().thread.thread_id} view={view()} scroll={scroll} copy={copy()} api={readingAPI()!} session={reading} execution={execution} tail={setReadMarker}
+          <Show when={detail()}>{view => <FlowerSideReading editScope={options.editScope?.()} onError={fail} child={view().thread.thread_id} view={view()} receipt={timeline.receipt()} scroll={scroll} copy={copy()} api={readingAPI()!} session={reading} execution={execution} tail={setReadMarker}
             renderTool={options.renderTool} renderImage={(src, name, messageID) => {
               const parent = place()!.parent, child = view().thread.thread_id, host = options.adapter();
               const request = messageID.replace(/^(?:user|steer):/u, ''), upload = previewUploadID(src);

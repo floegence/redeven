@@ -4,6 +4,7 @@ import type { FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import { flowerActivityIdentity } from './flowerActivityIdentity';
 import { flowerToolCallPreviewIdentity } from './toolCallPreview';
+import { animateFlowerFoldLabel } from './flowerFoldMotion';
 
 // A bounded visual reveal, never a queue in front of incoming runtime facts.
 const MAX_REVEAL_MS = 360;
@@ -21,7 +22,7 @@ export function bindReadingTitle(node: HTMLElement, identity: Accessor<string>, 
     const key = createMemo(identity);
     createEffect(() => {
       const fresh = claim(key());
-      if (!enabled() || !fresh || window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden || !node.animate || node.closest('[inert], [hidden]')) return;
+      if (!enabled() || !fresh || window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden || !node.animate || node.closest('[inert], [hidden], .flower-reading-fold')) return;
       const width = node.getBoundingClientRect().width;
       if (!width) return;
       const animation = animateTitle(node, width);
@@ -176,7 +177,8 @@ export function createFlowerActivityTitleReveal(options: {
       const width = node.getBoundingClientRect().width;
       if (width <= 0) { report(false); return () => {}; }
       report(true);
-      const animation = animateTitle(node, width);
+      const folded = trigger.classList.contains('flower-tool-sequence-preview');
+      const animation = folded ? animateFlowerFoldLabel(node) : animateTitle(node, width);
       // Keep the complete row measurable and accessible while placement and
       // both viewport owners make room. Nothing paints at the stale position.
       animation.pause();
@@ -195,9 +197,9 @@ export function createFlowerActivityTitleReveal(options: {
         if (animations.get(key) !== active) return;
         const delay = options.prepareArrival(key);
         animation.effect!.updateTiming({ delay });
-        entrance.effect!.updateTiming({ delay });
         animation.play();
-        entrance.play();
+        if (folded && !delay) entrance.cancel();
+        else { entrance.effect!.updateTiming({ delay }); entrance.play(); }
       });
       void Promise.allSettled([animation.finished, entrance.finished]).then(() => {
         if (animations.get(key) === active) active.cancel();

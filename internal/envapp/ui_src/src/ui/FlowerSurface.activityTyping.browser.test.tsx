@@ -100,7 +100,7 @@ const heading = (root: HTMLElement, source?: HTMLElement | null) => {
 };
 const title = (root: HTMLElement, id: string) => heading(root, row(root, id))?.querySelector<HTMLElement>('.flower-activity-inline-title');
 const reveals = (node: HTMLElement) => node.getAnimations().filter(animation =>
-  (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'clipPath' in frame));
+  animation.id === 'flower-fold-label' || (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'clipPath' in frame));
 afterEach(async () => { await media.emulateMediaPreferences({ reducedMotion: 'no-preference' }); });
 
 it.each([false, true])('settles title and icon motion during shared manipulation without replaying old arrivals (child=%s)', async child => {
@@ -352,6 +352,7 @@ it('finishes the first tool title even when an empty conversation completes in o
   await waitFor(() => Boolean(title(root, 'only')));
   const label = title(root, 'only')!;
   expect(reveals(label)).toHaveLength(1);
+  expect(reveals(label)[0].effect!.getTiming().easing).toMatch(/^steps\(/);
   expect(label.closest('[inert]')).toBeNull();
   await Promise.all(reveals(label).map(animation => animation.finished));
   await expect.poll(() => root.querySelector('.flower-turn-summary-button')?.getAttribute('aria-expanded')).toBe('false');
@@ -403,7 +404,7 @@ it('shows new rows immediately at the tail when reduced motion is already enable
   expect(getComputedStyle(title(root, 'static')!.closest('.flower-tool-sequence-preview')!).opacity).toBe('1');
 });
 
-it('reveals fresh titles concurrently within 360ms while keeping full text, geometry and controls', async () => {
+it('introduces parallel folded titles at readable contrast without clipping, resizing or queueing them', async () => {
   const { root, push } = await mount();
   expect(reveals(title(root, 'history')!)).toHaveLength(0);
   const items = [tool('history', 'success'), ...Array.from({ length: 8 }, (_, i) => tool(`new-${i}`))];
@@ -419,11 +420,11 @@ it('reveals fresh titles concurrently within 360ms while keeping full text, geom
     animation.pause();
     const timing = animation.effect!.getTiming();
     expect(Number(timing.duration)).toBeLessThanOrEqual(360);
-    expect(timing.easing?.startsWith('steps(')).toBe(true);
+    expect(timing.easing?.startsWith('cubic-bezier(')).toBe(true);
     animation.currentTime = Number(timing.duration) / 2;
     expect(labels[index].textContent).toContain(titleText);
-    expect(getComputedStyle(labels[index]).clipPath).not.toBe('none');
-    expect(getComputedStyle(labels[index]).clipPath).not.toBe('inset(0px 0% 0px 0px)');
+    expect(getComputedStyle(labels[index]).clipPath).toBe('none');
+    expect(Number(getComputedStyle(labels[index]).opacity)).toBeGreaterThan(0.8);
   });
   await page.screenshot({ element: root, path: '__screenshots__/flower-activity-typing-midpoint.png' });
   animations.forEach(animation => animation.finish());

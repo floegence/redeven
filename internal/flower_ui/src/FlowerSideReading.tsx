@@ -1,6 +1,5 @@
 import { flowerLatestUserMessageID } from './composer/flowerInputHistory';
 import { createFlowerToolHeadings } from './flowerToolHeadings';
-import { createFlowerMotionPreference } from './flowerMotionPreference';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type Accessor } from 'solid-js';
 import { FileText } from '@floegence/floe-webapp-core/icons';
 import { FlowerReadingMessage, FlowerReadingRangeBody } from './FlowerReadingMessage';
@@ -10,6 +9,7 @@ import { belongsInReadingTail } from './flowerReadingTail';
 import { createFlowerReadingProcess } from './createFlowerReadingProcess';
 import { createFlowerTimelineProjection, type FlowerTimelineEntry } from './flowerTimelineProjection';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
+import type { FlowerTimelineReceipt } from './flowerTimelineReceipt';
 import { createFlowerTurnDisclosureStore } from './flowerTurnDisclosure';
 import { FlowerSequenceHeadingPart, FlowerToolSequenceNode } from './FlowerToolSequenceNode';
 import { flowerActivityIdentity } from './flowerActivityIdentity';
@@ -63,6 +63,7 @@ export function FlowerSideReading(props: {
   editScope?: UserMessageEditScope;
   onError: (error: unknown) => void;
   runtimeID: string; clock: Accessor<number>;
+  receipt: FlowerTimelineReceipt;
   scroll: FlowerScrollTailController; tail:(marker:HTMLElement|undefined)=>void; published:(requestKey:string)=>void;
 }) {
   const { session, execution } = props;
@@ -77,7 +78,7 @@ export function FlowerSideReading(props: {
   const liveEntries = createMemo(() => project(props.view.thread).filter(belongsInReadingTail));
   const process = createFlowerReadingProcess(session, () => props.view.thread, liveEntries);
   const choices = createFlowerTurnDisclosureStore();
-  const reducedMotion = createFlowerMotionPreference();
+  const reducedMotion = props.scroll.reducedMotionPreferred;
   const headings = createFlowerToolHeadings(() => props.copy, () => Boolean(execution()), reducedMotion, props.clock);
   const present = (item: FlowerActivityItem) => {
     const chat = props.copy.chat;
@@ -166,7 +167,7 @@ export function FlowerSideReading(props: {
     tool: item => heading(item, () => Boolean(execution())), preview: headings.argumentPreviewHeading});
   return <div class="flower-transcript-flow">
     <Show when={session.failure()}><p role="alert" class="flower-side-notice">{props.copy.chat.history.failed}</p></Show>
-    <Show when={owner()} keyed>{o => <FlowerReadingTimeline document={o.document} revision={session.revision} scroll={props.scroll} copy={props.copy.chat} activeExecution={execution()} {...activity}
+    <Show when={owner()} keyed>{o => <FlowerReadingTimeline document={o.document} revision={session.revision} liveReceipt={props.receipt.live} scroll={props.scroll} copy={props.copy.chat} activeExecution={execution()} {...activity}
       renderBodyBoundary={(parent,node,direction) => <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => o.document.hydrateText(parent,node,api().loadHistoryBody,signal,direction)}/>}
       renderNode={(parent,node) => {
         if (!node().tool) return <FlowerReadingMessage threadID={props.child} document={o.document} parent={parent} node={node()} scroll={props.scroll} transport={o.api} copy={props.copy.chat} presentedText={() => process.presentedText(node())} render={entry => renderEntry(entry,parent,node)}/>;
@@ -177,7 +178,7 @@ export function FlowerSideReading(props: {
           timeline: () => readingToolBlock(props.child, node(), item()), item, node, confirmed, scroll: props.scroll, renderImage: props.renderImage,
           reader: pinnedActivityReader(fields(), {parent, generation: o.document.generation(), revision})})}</Show>;
       }}/>}</Show>
-    <FlowerTurnTimeline entries={process.remainingTail()} thread={props.view.thread} publishedRuns={process.publishedRuns()} scope="private"
+    <FlowerTurnTimeline entries={process.remainingTail()} thread={props.view.thread} publishedRuns={process.publishedRuns()} scope="private" receipt={props.receipt}
       runtimeID={props.runtimeID} liveConfirmed={() => Boolean(execution())} choices={choices} scroll={props.scroll} reducedMotion={reducedMotion} clock={props.clock}
       copy={props.copy.chat.turnProcess} errorStatusLabel={props.copy.chat.toolStatuses.error} failureNoticeVisible={Boolean(props.view.thread.error)}
       visible={() => !document.hidden} renderEntry={entry => {

@@ -11,6 +11,7 @@ import { readingMessage } from './flowerReadingMessageProjection';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
+import { createFlowerTimelineReceipt } from './flowerTimelineReceipt';
 import { activeFlowerReadingExecution, createFlowerReadingSession } from './flowerReadingSession';
 import { readingIdentity, readingRoot } from './flowerReadingDocument';
 import { createFlowerReadingProcess } from './createFlowerReadingProcess';
@@ -1233,14 +1234,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [selectedThreadTailReveal, setSelectedThreadTailReveal] = createSignal<SelectedThreadTailReveal | null>(null);
   // Receipt provenance belongs to the two visible presentations, not durable
   // history. A restore revision survives batched baseline/live handoffs.
-  const [selectedTimelineReceipt, setSelectedTimelineReceipt] = createSignal({ live: false, restoration: 0 });
-  const [subagentTimelineReceipt, setSubagentTimelineReceipt] = createSignal({ live: false, restoration: 0 });
+  const selectedTimeline = createFlowerTimelineReceipt();
+  const subagentTimeline = createFlowerTimelineReceipt();
   const recordTimelineReceipt = (threadID: string, live: boolean) => {
-    const record = (set: typeof setSelectedTimelineReceipt) => set(previous => live
-      ? previous.live ? previous : { ...previous, live: true }
-      : { live: false, restoration: previous.restoration + 1 });
-    if (threadID === selectedThreadID()) record(setSelectedTimelineReceipt);
-    if (threadID === activeSubagentID()) record(setSubagentTimelineReceipt);
+    if (threadID === selectedThreadID()) selectedTimeline.observe(live);
+    if (threadID === activeSubagentID()) subagentTimeline.observe(live);
   };
   const [threadSwitcherOpen, setThreadSwitcherOpen] = createSignal(false);
   const [threadSwitcherQuery, setThreadSwitcherQuery] = createSignal('');
@@ -14640,6 +14638,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return props.adapter.reading ? entries.filter(belongsInReadingTail) : entries;
     });
     const { rootRows, publishedRuns, presentedText, remainingTail, timelineProps, toolTitle } = createFlowerReadingProcess(session, thread, liveEntries);
+    const receipt = (child ? subagentTimeline : selectedTimeline).receipt;
     const failureNotice = createMemo(() => {
       const current = thread();
       const entry = remainingTail().find(entry => entry.type === 'error');
@@ -14692,13 +14691,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const renderToolHeading = (heading: Accessor<FlowerActivityItem>) => toolHeading(heading, item => presentTool(item, child ? [] : selectedSubagentSummaries() ?? []), bindTitle);
         const activity = timelineProps({ preview: argumentPreviewHeading, tool: renderToolHeading,
           entry: entry => timelineEntry(entry, scroll, thread, media, visible, events) });
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} currentFailure={publishedFailure()} {...activity} renderNode={render} renderBodyBoundary={bodyBoundary}
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} liveReceipt={visible() && livePresentationConfirmed() && receipt().live} activeExecution={activeReadingExecution(owner.threadID)} currentFailure={publishedFailure()} {...activity} renderNode={render} renderBodyBoundary={bodyBoundary}
           renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
       }}</Show>
       <FlowerTurnTimeline entries={unpublishedTail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}
         runtimeID={props.adapter.runtime.runtime_id} choices={turnDisclosureChoices} reducedMotion={reducedMotionPreferred} scroll={scroll} clock={activityClockNow}
         copy={copy().chat.turnProcess} visible={visible} liveConfirmed={livePresentationConfirmed} failureNoticeVisible={!!failureNotice()}
-        receipt={child ? subagentTimelineReceipt() : selectedTimelineReceipt()} errorStatusLabel={copy().chat.toolStatuses.error}
+        receipt={receipt()} errorStatusLabel={copy().chat.toolStatuses.error}
         renderError={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(thread()!.thread_id, turnID, runID, label))}
         renderEntry={(entry, shown) => timelineEntry(entry, scroll, thread, media, shown, events)} />
     </div>;

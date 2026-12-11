@@ -4,6 +4,7 @@ import type { FlowerThreadStatus } from './contracts/flowerSurfaceContracts';
 import type { FlowerTurnProcessCopy } from './copy';
 import { flowerDurationParts, type FlowerTurnProcess } from './flowerTurnPresentation';
 import { flowerTurnElapsedMS, type FlowerTurnClockSample } from './flowerTurnClock';
+import { bindFlowerFoldSpace } from './flowerFoldMotion';
 
 export function FlowerTurnHeader(props: Readonly<{
   group: FlowerTurnProcess;
@@ -13,6 +14,7 @@ export function FlowerTurnHeader(props: Readonly<{
   visible: Accessor<boolean>;
   connected: Accessor<boolean>;
   animate: Accessor<boolean>;
+  inserted?: boolean;
   reducedMotion: Accessor<boolean>;
   viewport: () => HTMLElement | undefined;
   toggleable: boolean;
@@ -131,7 +133,11 @@ export function FlowerTurnHeader(props: Readonly<{
       <Show when={details()}><span class="flower-turn-header-details">{(headerStatus() || timeLabel()) && ' · '}{details()}</span></Show>
     </span>
   </span>;
-  return <div ref={header} class="flower-turn-summary" data-flower-turn-header={props.group.turnID}
+  return <div ref={node => {
+    header = node;
+    if (props.inserted) bindFlowerFoldSpace(node, { lines: () => 1, active: () => true, appended: true, expanded: () => props.expanded,
+      enabled: () => props.animate() && !props.reducedMotion() && props.visible() && props.connected(), gap: () => [node, 'marginBlockEnd'] });
+  }} class="flower-turn-summary" data-flower-turn-header={props.group.turnID}
     onPointerDown={finishMotion} onFocusIn={finishMotion}>
     <Show when={props.toggleable} fallback={<div class="flower-turn-summary-label" title={timingDetail()} aria-description={timingDetail()}>
       {content}

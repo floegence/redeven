@@ -1,4 +1,5 @@
 import { FlowerTurnHeader } from './FlowerTurnHeader';
+import type { FlowerTimelineReceipt } from './flowerTimelineReceipt';
 import { hasSelectedRange } from './flowerSelection';
 import { createFlowerKeyedSubscriptions, createFlowerMembershipSubscriptions, createFlowerEntrySubscriptions, createFlowerSequenceSubscriptions, createFlowerProcessSubscriptions } from './flowerPresentationSubscriptions';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
@@ -32,7 +33,7 @@ type TimelineProps = Readonly<{
   liveConfirmed?: Accessor<boolean>;
   clock: Accessor<number>;
   visible: Accessor<boolean>;
-  receipt?: Readonly<{ live: boolean; restoration: number }>;
+  receipt?: FlowerTimelineReceipt;
   copy: FlowerTurnProcessCopy;
   errorStatusLabel?: string;
   readingBreaks?: ReadonlySet<string>;
@@ -192,6 +193,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     }
   };
   let previousProjection: { threadID?: string; value: FlowerTurnProcessProjection } | undefined;
+  let insertedHeader: string | undefined;
   const processes = createMemo(() => {
     const current = props.thread;
     const threadID = current?.thread_id;
@@ -205,6 +207,9 @@ export function FlowerTurnTimeline(props: TimelineProps) {
       });
     // Protect newly classified process before any row can become inert or hidden.
     const previous = previousProjection;
+    const turnID = current?.current_execution?.turn_id;
+    insertedHeader = previous && previous.threadID === threadID && turnID && !previous.value.groups.get(turnID)?.summaryKey && untrack(liveArrival)
+      ? value.groups.get(turnID)?.summaryKey : undefined;
     if (previous && previous.threadID === threadID) untrack(() => {
       for (const group of value.groups.values()) {
         const prior = previous.value.groups.get(group.turnID);
@@ -477,7 +482,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     const Header = () => <Show when={state()?.summary?.turn}><FlowerTurnHeader
       group={state()!.summary!} copy={props.copy} errorStatusLabel={props.errorStatusLabel} tick={props.clock} visible={props.visible}
       connected={() => props.liveConfirmed?.() ?? true} viewport={props.scroll.viewport}
-      animate={liveArrival} reducedMotion={props.reducedMotion}
+      animate={liveArrival} reducedMotion={props.reducedMotion} inserted={insertedHeader === key}
       status={props.thread?.current_execution?.turn_id === state()?.turnID ? props.thread?.status : undefined}
       sample={props.thread?.turn_clock} toggleable={summary()} expanded={turnExpanded()}
       controls={state()!.summary!.processKeys.filter(key => !omittedRows().has(key)).map(contentID).join(' ')} onToggle={toggle} /></Show>;
