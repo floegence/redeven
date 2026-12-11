@@ -1,6 +1,6 @@
 import { Match, Switch, createMemo, type Accessor, type JSX } from 'solid-js';
 import { FlowerKeyedList } from './FlowerKeyedList';
-import { readingRoot, type ReadingExecution } from './flowerReadingDocument';
+import { readingRoot, type ReadingExecution, type ReadingNode } from './flowerReadingDocument';
 import type { createFlowerReadingSession } from './flowerReadingSession';
 import { createFlowerReadingTail } from './flowerReadingTail';
 import { readingCallTotals, readingDraftCalls, readingProcessGroups, readingProcessTail, readingPublishedCalls, type ReadingDisplayNode } from './flowerReadingActivityGroups';
@@ -33,6 +33,25 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
     return process;
   });
   const tail = createFlowerReadingTail(session, thread, liveEntries);
+  const liveAssistantIDs = createMemo(() => {
+    const owner = session.current();
+    if (!owner) return new Set<string>();
+    return new Set(tail().flatMap(entry => {
+      if (entry.type !== 'message') return [];
+      const message = entry.message;
+      if (message.thread_id !== owner.threadID || message.role !== 'assistant' || !message.turn_id || !message.run_id
+        || !entry.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking')
+        || !owner.document.awaitingText({ turn_id: message.turn_id, run_id: message.run_id }, message.id)) return [];
+      return [JSON.stringify([message.turn_id, message.run_id, message.id])];
+    }));
+  });
+  const preservesLiveText = (node: ReadingNode) => {
+    if (node.item?.kind !== 'assistant' || !node.turn_id || !node.run_id) return false;
+    return liveAssistantIDs().has(JSON.stringify([node.turn_id, node.run_id, node.key.id]));
+  };
+  const isPendingAssistantText = (entry: FlowerTimelineEntry) => entry.type === 'message' && entry.message.role === 'assistant'
+    && entry.message.turn_id && entry.message.run_id
+    && liveAssistantIDs().has(JSON.stringify([entry.message.turn_id, entry.message.run_id, entry.message.id]));
   const activeGroups = createMemo(() => {
     session.revision();
     const owner = session.current(), process = activeProcess();
@@ -139,7 +158,8 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
       get hasDraftWork() { return hasDraftWork(); },
       get draftApprovalIDs() { return draftApprovalIDs(); },
       get draftTail() { return draftTail(); },
+      preserveLiveText: preservesLiveText,
     };
   }
-  return { rootRows, publishedRuns, tail, remainingTail, timelineProps };
+  return { rootRows, publishedRuns, tail, remainingTail, timelineProps, isPendingAssistantText };
 }

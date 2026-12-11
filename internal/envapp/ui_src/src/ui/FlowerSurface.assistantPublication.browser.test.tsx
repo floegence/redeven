@@ -91,23 +91,24 @@ it.each([
   } finally { publish.resolve(); cancelAnimationFrame(frame); }
 });
 
-it.each(['tool', 'completed', 'body', 'long body', 'withdrawn', 'new run', 'retry'] as const)('keeps assistant prose continuous through a %s delta', async boundary => {
+it.each(['tool', 'tool body', 'completed', 'body', 'long body', 'partial tool body', 'withdrawn', 'new run', 'retry'] as const)('keeps assistant prose continuous through a %s delta', async boundary => {
   await page.viewport(1000, 800);
   const seed = thread({ thread_id: 'publication', messages: [] });
   const sentinel = 'Checking the query plan.';
-  const text = boundary === 'long body' ? 'Prior paragraph. '.repeat(1200) + '\n\n' + sentinel : sentinel;
+  const text = boundary === 'long body' || boundary === 'tool body' || boundary === 'partial tool body' ? 'Prior paragraph. '.repeat(3000) + '\n\n' + sentinel : sentinel;
   const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-12-06T18:00:00Z' };
   const draft = { id: 'answer', kind: 'assistant' as const, ordinal: 1, live: true, text, turn_id: 'turn', run_id: 'run' };
-  const deferredBody = boundary === 'body' || boundary === 'long body';
-  const finished = boundary === 'completed' || deferredBody;
+  const deferredBody = boundary === 'body' || boundary === 'long body' || boundary === 'tool body' || boundary === 'partial tool body';
+  const finished = boundary === 'completed' || boundary === 'body' || boundary === 'long body';
   const published = publishedItem({ ...draft, canonical_ordinal: 2, body: deferredBody ? { field: 'content', bytes: text.length, preview_bytes: 0, source_id: draft.id } : undefined }, finished);
+  const partial = boundary === 'partial tool body' ? { ...published, textRange: { start: 0, end: 16 * 1024, extent: text.length, parts: [{ start: 0, text: text.slice(0, 16 * 1024) }] } } : published;
   const gate = deferred<void>(), read = deferred<void>(), bodyGate = deferred<void>(), bodyRead = deferred<void>();
   let advanced = false, subscription: number | undefined;
   const history = () => publishedTranscript(seed, finished && advanced ? [process, published] : [process], 0, {
     leaf: advanced ? 'published' : 'opening', current: { view_version: advanced ? 2 : 1, turn_id: 'turn', run_id: 'run', items: advanced ? [] : [draft],
       ...(finished && advanced ? { activity: 'idle', last_outcome: 'completed' } : { activity: 'active', run_progress: { phase: 'streaming' } }) },
     turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } },
-    children: new Map([['turn', advanced && !finished ? [published] : []]]),
+    children: new Map([['turn', advanced && !finished ? [partial] : []]]),
     beforeRead: async () => { if (advanced) { read.resolve(); await gate.promise; } },
   });
   const baseline = (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
@@ -121,7 +122,7 @@ it.each(['tool', 'completed', 'body', 'long body', 'withdrawn', 'new run', 'retr
   const count = () => [...root.querySelectorAll<HTMLElement>('[data-flower-message-id="answer"] p')].filter(element => {
     const rect = element.getBoundingClientRect(), bounds = element.closest('.flower-chat-transcript')?.getBoundingClientRect();
     return element.innerText === sentinel && rect.height > 0 && bounds && rect.bottom > bounds.top && rect.top < bounds.bottom;
-  }).length;
+  }).length + Number(Boolean(root.querySelector('[data-flower-reading-item="answer"] [data-flower-passage-text]')?.textContent?.includes(sentinel)));
   await expect.poll(count).toBe(1);
   const frames: number[] = [];
   let frame = requestAnimationFrame(function sample() { frames.push(count()); frame = requestAnimationFrame(sample); });
@@ -139,8 +140,14 @@ it.each(['tool', 'completed', 'body', 'long body', 'withdrawn', 'new run', 'retr
     await paint(); await paint();
     gate.resolve();
     if (deferredBody) { await bodyRead.promise; await paint(); await paint(); bodyGate.resolve(); }
-    await expect.poll(() => root.querySelector('[data-flower-reading-item="answer"] p:last-of-type') && count()).toBe(1);
-    expect([...root.querySelectorAll('[data-flower-reading-item="answer"] p')].at(-1)?.textContent).toBe(sentinel);
+    if (boundary === 'partial tool body') {
+      await expect.poll(() => Boolean(root.querySelector('[data-flower-reading-item="answer"] .flower-history-body-control'))).toBe(true);
+      await expect.poll(() => root.querySelector('[data-flower-reading-item="answer"] [data-flower-passage-text]')?.textContent === text).toBe(true);
+      expect(root.querySelector('[data-flower-reading-item="answer"] [data-flower-passage-text]')?.textContent).toBe(text);
+    } else {
+      await expect.poll(() => Boolean(root.querySelector('[data-flower-reading-item="answer"] p:last-of-type')) && count() === 1).toBe(true);
+      expect([...root.querySelectorAll('[data-flower-reading-item="answer"] p')].at(-1)?.textContent).toBe(sentinel);
+    }
     await paint(); await paint();
     expect(new Set(frames)).toEqual(new Set([1]));
   } finally { gate.resolve(); bodyGate.resolve(); cancelAnimationFrame(frame); }

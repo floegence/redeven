@@ -497,7 +497,10 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     awaitingText(execution: ReadingExecution, itemID: string) {
       for (const parent of [readingRoot, { kind: 'process' as const, id: execution.turn_id }]) {
         const row = opened.get(readingIdentity(parent))?.rows.find(row => row.key.kind === 'item' && row.key.id === itemID);
-        if (row?.turn_id === execution.turn_id && row.run_id === execution.run_id && row.item?.kind === 'assistant') return Boolean(row.item.body && !row.textRange);
+        if (row?.turn_id === execution.turn_id && row.run_id === execution.run_id && row.item?.kind === 'assistant' && row.item.body) {
+          const range = row.textRange;
+          return !range || range.start !== 0 || range.end !== range.extent || range.extent !== row.item.body.bytes;
+        }
       }
       return false;
     },

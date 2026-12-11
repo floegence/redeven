@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readingMessage } from './flowerReadingMessageProjection';
 import { createFlowerReadingDocument, readingRoot, type ReadingNode } from './flowerReadingDocument';
+import type { FlowerHistoryBodyRequest } from './contracts/flowerSurfaceContracts';
 
 const row = (item: NonNullable<ReadingNode['item']>): ReadingNode => ({ key: { kind: 'item', id: 'msg' }, created_at: '2026-01-01T00:00:00Z', revision: 7, turn_id: 'turn', run_id: 'run', item });
 
@@ -24,6 +25,36 @@ describe('committed reading messages', () => {
         }
       } finally { document.dispose(); }
     }
+  });
+
+  it('keeps a published body pending until its complete canonical text range is loaded', async () => {
+    const text = 'a中'.repeat(9000);
+    const firstChunk = 'a中'.repeat(4096);
+    const bytes = new TextEncoder().encode(text).byteLength;
+    const body = { source_id: 'msg', field: 'content', bytes, preview_bytes: 0 };
+    const answer = row({ kind: 'assistant', canonical_ordinal: 1, body });
+    const document = createFlowerReadingDocument('thread', async ({ parent }) => ({ thread_id: 'thread', parent, generation: 1, leaf_id: 'leaf', nodes: [answer] }), () => {});
+    const execution = { turn_id: 'turn', run_id: 'run' };
+    const read = async (_id: string, request: FlowerHistoryBodyRequest) => {
+      const start = request.offset_bytes / 2;
+      return { ...request, thread_id: 'thread', bytes, text: text.slice(start, start + firstChunk.length) };
+    };
+    try {
+      await document.read(readingRoot, 'before');
+      expect(document.awaitingText(execution, 'msg')).toBe(true);
+      await document.hydrateText(readingRoot, answer, read, new AbortController().signal);
+      const partial = document.rows(readingRoot)[0];
+      expect(partial.textRange?.end).toBe(16 * 1024);
+      expect(document.awaitingText(execution, 'msg')).toBe(true);
+      await document.hydrateText(readingRoot, partial, read, new AbortController().signal);
+      const middle = document.rows(readingRoot)[0];
+      expect(middle.textRange?.end).toBe(32 * 1024);
+      expect(document.awaitingText(execution, 'msg')).toBe(true);
+      await document.hydrateText(readingRoot, middle, read, new AbortController().signal);
+      expect(document.rows(readingRoot)[0].textRange).toMatchObject({ start: 0, end: bytes, extent: bytes });
+      expect(document.rows(readingRoot)[0].item?.body).toEqual(body);
+      expect(document.awaitingText(execution, 'msg')).toBe(false);
+    } finally { document.dispose(); }
   });
 
   it('retains hydrated interaction details only while the page still publishes their digest', async () => {

@@ -8,6 +8,7 @@ import type { FlowerSurfaceCopy } from './copy';
 type Message = Extract<FlowerTimelineEntry, { type: 'message' }>;
 export type ReadingMessageOwner = Readonly<{
   document: ReturnType<typeof createFlowerReadingDocument>; parent: ReadingKey; node: ReadingNode; threadID: string; transport: FlowerReadingTransport;
+  presentedText?: Accessor<string | undefined>;
 }>;
 const ReadingOwner = createContext<ReadingMessageOwner>();
 export const useReadingMessageOwner = () => useContext(ReadingOwner);
@@ -17,12 +18,14 @@ export function FlowerReadingRangeBody(props: {
 }) {
   const reading = useReadingMessageOwner()!;
   const range = () => reading.node.textRange;
+  const presentedText = () => reading.presentedText?.();
+  const hasAfterBoundary = () => range() ? range()!.end < range()!.extent : Boolean(reading.node.item?.body && presentedText() !== undefined);
   return <div class="flower-reading-text-range">
     <Show when={range()?.start} keyed>{_offset => props.boundary('before')}</Show>
-    <span data-flower-passage-text=""><For each={range()?.parts}>{part =>
-      <span class="flower-message-plain-text" data-flower-text-offset={part.start}>{part.text}</span>
-    }</For></span>
-    <Show when={range() && range()!.end < range()!.extent ? range()!.end : undefined} keyed>{_offset => props.boundary('after')}</Show>
+    <span data-flower-passage-text="">{presentedText() !== undefined
+      ? <span class="flower-message-plain-text" data-flower-text-offset="0">{presentedText()}</span>
+      : <For each={range()?.parts}>{part => <span class="flower-message-plain-text" data-flower-text-offset={part.start}>{part.text}</span>}</For>}</span>
+    <Show when={hasAfterBoundary()}>{props.boundary('after')}</Show>
     <Show when={props.markdown && range()?.start === 0 && range()?.end === range()?.extent}>
       <button type="button" class="flower-history-body-control" onClick={() => reading.document.formatText(reading.parent, reading.node)}>{props.formatLabel}</button>
     </Show>
@@ -32,7 +35,7 @@ export function FlowerReadingRangeBody(props: {
 
 export function FlowerReadingMessage(props: {
   threadID: string; document: ReturnType<typeof createFlowerReadingDocument>; parent: ReadingKey; node: ReadingNode;
-  transport: FlowerReadingTransport; scroll: FlowerScrollTailController; copy: FlowerSurfaceCopy['chat'];
+  transport: FlowerReadingTransport; scroll: FlowerScrollTailController; copy: FlowerSurfaceCopy['chat']; presentedText?: Accessor<string | undefined>;
   render: (entry: Accessor<Message>) => JSX.Element;
 }) {
   const entry = createMemo(() => readingMessage(props.threadID, props.node));

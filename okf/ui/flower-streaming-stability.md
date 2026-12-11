@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower streaming stability
 tags: [flower, streaming, performance, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-09"
+reviewed_at: "2026-12-10"
 ---
 # Summary
 
@@ -23,7 +23,7 @@ Mutations read zero geometry. Tail and disclosure share one prepaint correction.
 
 Published `createIncrementalMarkdownParser` owns Marked/CJK/GFM reset/append/finish. Preserve tokens, offsets and authored blocks across fold, completion and replacement. Disable lexer-confirmed unfinished links. Reconcile final escapes. Update changed table cells/rows at stable widths, scroll and selection. Delivery and viewport remain independent. Media resolution, decode and error preserve geometry until expansion. [Code](flower-code-highlighting.md) · [Diagrams](markdown-diagrams.md) · [Media](flower-inline-media.md)
 
-Across settlement and a newer leaf, retain displayed assistant rows until their document, generation, turn and run publish the replacement. Retire same-leaf withdrawals and replaced attempts promptly. Transfer prose after bounded canonical reads. Verify full draft bytes before reuse.
+Across settlement and a newer leaf, retain displayed assistant rows until their document, generation, turn and run publish the replacement. A body handoff remains pending until its canonical text range covers the complete body byte extent; partial ranges keep the exact live text in the canonical row's display slot. Remove the duplicate tail copy in the same presentation update, then switch to canonical text once. Retire same-leaf withdrawals and replaced attempts promptly. Verify full draft bytes before reuse.
 
 Streamed link labels in lists and blockquotes retain layout through destination completion. Preserve tail follow and manual reading position.
 
