@@ -57,7 +57,8 @@ it.each(['receipt-first', 'page-first', 'late-error', 'earlier-question', 'secre
   root.style.cssText = 'width:100%;height:850px;position:relative';
   const viewport = () => root.querySelector<HTMLElement>('.flower-chat-transcript')!;
   const rows = () => [...viewport().querySelectorAll<HTMLElement>(`[data-flower-message-id="${rowID}"]`)];
-  await waitFor(() => !!viewport()?.querySelector(`[data-flower-reading-item="${rowID}"]`));
+  await waitFor(() => !!viewport()?.querySelector('[data-flower-reading-item^="old-"]'));
+  expect(rows()).toHaveLength(0);
   expect(viewport().scrollHeight).toBeGreaterThan(viewport().clientHeight);
   const invalidFrames: unknown[] = [];
   let samples = 0;

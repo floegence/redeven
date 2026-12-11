@@ -1,4 +1,4 @@
-import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
+import { For, Show, batch, children, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
 import { ChevronRight, Layers } from '@floegence/floe-webapp-core/icons';
 import { readingIdentity, readingRoot, type createFlowerReadingDocument, type ReadingKey, type ReadingNode } from './flowerReadingDocument';
 import { headingActive, publishedHeading, readingHeadings, type ReadingHeading } from './flowerReadingHeadings';
@@ -159,8 +159,9 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       const key = row().key;
       if (key.kind === 'item' && row().item?.kind === 'thinking') return null;
       if (key.kind !== 'sequence' && key.kind !== 'process') {
-        const content = untrack(() => props.renderNode(props.parent, row));
-        return <div ref={props.trackRow} data-flower-reading-node={id}>{content}</div>;
+        const rendered = untrack(() => props.renderNode(props.parent, row));
+        const content = children(() => rendered);
+        return <Show when={content()}>{visible => <div ref={props.trackRow} data-flower-reading-node={id}>{visible()}</div>}</Show>;
       }
       const controls = createUniqueId();
       const sequence = key.kind === 'sequence';

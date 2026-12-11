@@ -12903,7 +12903,7 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-reading-timeline > [data-flower-reading-node][hidden] { display: none; }
 .flower-reading-pending { display: block; padding-block: 0.25rem; color: var(--muted-foreground); font-size: 0.8125rem; }
 .flower-reading-process-body, .flower-reading-sequence-content { display: flow-root; }
-.flower-reading-timeline .flower-reading-process-body { padding-block-start: var(--flower-transcript-row-gap); }
+.flower-reading-timeline .flower-reading-process-body:not(:empty) { padding-block-start: var(--flower-transcript-row-gap); }
 .flower-reading-process-body > :is([data-flower-reading-node], [data-flower-reading-draft]):first-child { margin-block-start: 0; }
 .flower-reading-process-body > [data-flower-reading-node] { display: flow-root; }
 .flower-turn-timeline, .flower-turn-row { min-width: 0; }

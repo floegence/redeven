@@ -8,7 +8,7 @@ import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import { createI18nHelpers } from './i18n/createI18n';
 import { loadEnvAppDictionary, type EnvAppTranslationKey } from './i18n/locales';
-import { TestFlowerSurface, adapter, deferred, liveBootstrap, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { TestFlowerSurface, adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { GlobalFlowerContextMenu } from '../../../../flower_ui/src/GlobalFlowerContextMenu';
 import { DEFAULT_FLOWER_SURFACE_COPY as labels } from '../../../../flower_ui/src/copy';
 import type { SideConversationAdapter } from '../../../../flower_ui/src/sideConversation';
@@ -787,6 +787,64 @@ it('keeps transcript spacing and fetch headings consistent across parent and pri
     expect(document.activeElement).toBe(toggle());
   }
   expect(contentGaps).toEqual([[12, 12], [12, 12]]);
+});
+
+it.each(['pending', 'answered', 'deferred'] as const)('spaces only visible interaction rows between distinct tool groups in both panes (%s)', async state => {
+  await page.viewport(1400, 850);
+  await motion.emulateMediaPreferences({reducedMotion: 'reduce'});
+  const common = {turn_id: 'turn', run_id: 'run', revision: 1, created_at: new Date(1).toISOString()};
+  const process: ReadingNode = {...common, key: {kind: 'process', id: 'turn'}, tool_count: 5};
+  const groups: ReadingNode[] = [2, 3].map(count => ({...common, key: {kind: 'sequence', id: `group-${count}`}, tool_count: count}));
+  const pending = {turn_id: common.turn_id, run_id: common.run_id, id: 'reply', kind: 'input' as const, resolved: false,
+    input: {summary: '', questions: [{id: 'choice', kind: 'write', prompt: 'Which chart?'}]}};
+  const interaction: ReadingNode = {...common, key: {kind: 'item', id: 'reply'}, item: {kind: 'interaction', canonical_ordinal: 3,
+    ...(state === 'deferred' ? {deferred: {interaction: true, sha256: 'a'.repeat(64)}} : {interaction: state === 'pending' ? pending :
+      {...pending, resolved: true, resolution: {accepted: true, input: {choice: 'Harbor chart'}}}})}};
+  const children = new Map<string, ReadingNode[]>([['turn', [groups[0], interaction, groups[1]]]]);
+  for (const group of groups) children.set(group.key.id, Array.from({length: group.tool_count!}, (_, index) => ({...common,
+    key: {kind: 'item', id: `${group.key.id}-${index}`}, tool: {name: 'read_file', status: 'success'}})));
+  const parent = thread({thread_id: 'parent', persistent_side_threads: 'create', messages: []}), child = thread({thread_id: 'private', messages: []});
+  const parentHistory = publishedTranscript(parent, [process], 0, {children});
+  const childHistory = publishedTranscript(child, [process], 0, {children});
+  const loadDetails = async () => ({interaction: pending});
+  const side: SideConversationAdapter = {reading: () => ({...reader(), ...childHistory.reading, details: loadDetails}), list: async () => ({threads: [child]}),
+    open: (_parent, id, request, signal) => childHistory.loadHistory(id, request, signal),
+    async *connect(_parent, _child, signal) {
+      yield {schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'private'};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once: true}));
+    }, start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn()};
+  const root = renderSurfaceWithAdapterProps({...adapter(), ...parentHistory, reading: {...parentHistory.reading, details: loadDetails}, listThreads: async () => [parent], sideConversations: side},
+    {focusThreadRequest: {request_id: 'open', thread_id: parent.thread_id}});
+  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  await userEvent.click(root.querySelector('.flower-side-trigger')!);
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  const measurements: number[][] = [];
+  for (const selector of ['.flower-chat-transcript', '.flower-side-transcript']) {
+    const pane = root.querySelector<HTMLElement>(selector)!;
+    await waitFor(() => !!pane.querySelector('.flower-turn-summary-button'));
+    const header = pane.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+    if (header.getAttribute('aria-expanded') === 'false') await userEvent.click(header);
+    const buttons = () => [...pane.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle')];
+    await expect.poll(() => buttons().map(button => button.textContent?.trim())).toEqual([2, 3].map(labels.chat.turnProcess.toolCalls));
+    const [before, after] = buttons();
+    const receipt = pane.querySelector<HTMLElement>('[data-flower-message-id="reply"]');
+    const details = pane.querySelector<HTMLElement>('[data-flower-reading-item="reply"] .flower-history-gap-button');
+    if (state === 'answered') expect(receipt?.textContent).toContain('Harbor chart'); else expect(receipt).toBeNull();
+    if (state === 'deferred') expect(details?.textContent).toBe(labels.chat.history.expand); else expect(details).toBeNull();
+    const rows = [header, before, ...(receipt ? [receipt] : details ? [details] : []), after].map(row => row.getBoundingClientRect());
+    measurements.push(rows.slice(1).map((row, index) => row.top - rows[index].bottom));
+    if (details) {
+      await userEvent.click(details);
+      await expect.poll(() => details.isConnected).toBe(false);
+      expect(after.getBoundingClientRect().top - before.getBoundingClientRect().bottom).toBe(12);
+    }
+    await userEvent.click(before);
+    expect(before.getAttribute('aria-expanded')).toBe('true');
+    expect(after.getAttribute('aria-expanded')).toBe('false');
+  }
+  const expected = state === 'pending' ? [12, 12] : [12, 12, 12];
+  expect(measurements).toEqual([expected, expected]);
 });
 
 it('reads public prose from the selected private child without fetching saved reasoning', async () => {

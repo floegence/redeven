@@ -68,12 +68,12 @@ export function FlowerReadingMessage(props: {
     const ref = props.node.item?.deferred;
     return ref && (!ref.steering || ref.context || ref.attachments || ref.references || ref.sources || ref.interaction || ref.goal || failed());
   };
-  return <div class="flower-reading-message" data-flower-reading-item={props.node.key.id}>
+  return <Show when={entry() || expandable()}><div class="flower-reading-message" data-flower-reading-item={props.node.key.id}>
     <ReadingOwner.Provider value={props}><Show when={entry()}>{value => props.render(value)}</Show></ReadingOwner.Provider>
     <Show when={expandable()}>
       <button type="button" class="flower-history-gap-button" aria-busy={opening()} onClick={event => void details(event.currentTarget)}>
         {failed() ? props.copy.history.failed : props.copy.history.expand}
       </button>
     </Show>
-  </div>;
+  </div></Show>;
 }
