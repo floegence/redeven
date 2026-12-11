@@ -638,6 +638,11 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     loadedTailRevision: () => loadedTailRevision,
     ready: () => opened.get(readingIdentity(readingRoot))?.initialized === true,
     initialized: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.initialized === true,
+    latestUserAtTail() {
+      const root = opened.get(readingIdentity(readingRoot));
+      if (!root || root.after) return;
+      for (let i = root.rows.length - 1; i >= 0; i--) if (root.rows[i].item?.kind === 'user') return root.rows[i].key.id;
+    },
     rows: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.rows ?? [],
     finalResponseItems,
     isLastFinalResponseItem(parent: ReadingKey, node: ReadingNode) {

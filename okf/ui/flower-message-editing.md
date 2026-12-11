@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower latest user message editing
 tags: [flower, composer, revisions, history]
 lifecycle: contract
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-12-11"
 ---
 # Summary
 
@@ -25,7 +25,7 @@ Published `runtime.ThreadMessageEditor` (Floret v7.111.3+) takes thread/source/e
 
 ## Reads and failures
 
-User actions request complete canonical draft; offer Edit only on returned item and open synchronously. Mount/scroll/selection cause zero edit reads. Selection intent, eligibility change or disposal cancels pending read. Refresh open actions on thread/latest user/status/access/confirmed edit. Inspect versions with cancellable deadline and result in dialog.
+Use the same inline actions in root and private conversations. The latest displayed user input offers a direct Edit read; a replacement can also offer Previous version. Focus, pointer interaction and activation share one canonical draft request per transcript. Open only for the returned item, synchronously when prepared; never edit another row or infer revision authority from an ID. Mount, scroll and thread selection do not request drafts. Changes of host, selection, eligibility or access invalidate prepared input and cancel pending reads. Private reads, version inspection and submission use the creator-bound parent/child route; never fall back to the root editor.
 
 Rejection keeps draft/error. Lost receipt/5xx freezes payload/key. Each explicit Retry resends exact command once; no hidden retry, rekey, cancel or resource removal to discard uncertainty. If observed source disappears, retain presentation only until ACK or explicit cancel after rejection. Never cache it as history, provide it to model or use it to authorize superseded reads. Browser drafts are not durable operations; restart never resubmits.
 

@@ -512,6 +512,96 @@ it('remembers the side pane independently when switching to a conversation with 
   expect(pane()).toBeNull();
 });
 
+it('shows the private user message time and actions together and previews its own original', async () => {
+  await page.viewport(1400, 850);
+  const parent = thread({thread_id: 'parent', persistent_side_threads: 'create'});
+  const child = thread({thread_id: 'private-question', title: 'Private question'});
+  const original = '**Private**  question';
+  const node = {...messageNode('user:private', original), item: {kind: 'user' as const, canonical_ordinal: 1, text: original}};
+  const canonical = {item_id: node.key.id, input_fingerprint: 'private-input', storage_generation: 'private-generation',
+    turn_id: 'turn-a', prompt: original, reference_ids: [], references: [], attachments: [], revision_request_key: 'previous'};
+  const prepare = vi.fn(async () => canonical), edit = vi.fn(async () => {});
+  const history = vi.fn(async () => ({draft: {...canonical, prompt: 'Earlier private question'}, items: []}));
+  const messageEditor = vi.fn(() => ({prepareMessageEdit: prepare, editLastMessage: edit, loadMessageEditHistory: history}));
+  const fileScope = {staging_scope_id:'private-scope', target_id:child.thread_id, capability:'test', expires_at_unix_ms:Date.now()+60000};
+  const preview = vi.fn(async () => new Blob(['private'], {type:'text/plain'}));
+  const createScope = vi.fn(async () => fileScope), release = vi.fn(async () => {});
+  const upload = vi.fn<NonNullable<SideConversationAdapter['attachments']>['uploadAttachment']>(async ({file,source}) => ({
+    attachment_id:'private-file', name:file.name, mime_type:file.type, size_bytes:file.size, digest_sha256:'a'.repeat(64),
+    locator:'staged', source, capability_revision:'private',
+  })).mockRejectedValueOnce(new Error('Interrupted upload'));
+  const side: SideConversationAdapter = {reading: reader, messageEditor, attachments: {
+    loadAttachmentCapability: async model_id => ({model_id, revision:'private', enabled:true, supports_long_text:true,
+      max_attachments:4, max_file_size_bytes:10000, max_total_size_bytes:40000, routes:{'text/plain':'tool_read'}}),
+    uploadAttachment:upload, createAttachmentStagingScope:createScope, releaseAttachmentStagingScope:release, loadStagedAttachmentPreview:preview,
+  }, list: async () => ({threads: [child]}), open: async () => published(child,[node]),
+    async *connect(_parent, _child, signal) {
+      yield {schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'private'};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once: true}));
+    },
+    start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn()};
+  const rootEdit = vi.fn();
+  const host = {...adapter(), ...publishedTranscript(parent,[],0), listThreads: async () => [parent], sideConversations: side, editLastMessage: rootEdit};
+  const root = document.createElement('div'); root.style.height = '100vh'; document.body.append(root);
+  const dispose = render(() => <TestFlowerSurface adapter={host} copy={labels} notify={vi.fn()}
+    focusThreadRequest={{request_id: 'actions', thread_id: parent.thread_id}} />,root);
+  onTestFinished(() => {dispose();root.remove();});
+  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  await userEvent.click(root.querySelector('.flower-side-trigger')!);
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  await waitFor(() => !!root.querySelector('.flower-side-message[data-role="user"]'));
+  const row = root.querySelector<HTMLElement>('.flower-side-message[data-role="user"]')!;
+  const footer = row.querySelector('.flower-message-action-row-user');
+  expect(footer).not.toBeNull();
+  expect(footer!.querySelector('time')?.dateTime).toBe(node.created_at);
+  const copy = footer!.querySelector<HTMLButtonElement>('.flower-message-copy-button-user')!;
+  const toggle = footer!.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+  const pencil = footer!.querySelector<HTMLButtonElement>('[data-flower-message-edit]')!;
+  expect(pencil).not.toBeNull(); expect(prepare).not.toHaveBeenCalled();
+  const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  onTestFinished(() => clipboard.mockRestore());
+  expect(copy.getAttribute('aria-label')).toBe(labels.chat.copyOriginal);
+  const rects = [copy, toggle, pencil, footer!.querySelector('time')!].map(el => el.getBoundingClientRect());
+  expect(Math.max(...rects.map(r => r.top))).toBeLessThan(Math.min(...rects.map(r => r.bottom)));
+  toggle.click(); await waitFor(() => row.querySelector('strong')?.textContent === 'Private');
+  copy.click(); await vi.waitFor(() => expect(clipboard).toHaveBeenCalledExactlyOnceWith(original));
+  toggle.click(); await waitFor(() => row.querySelector('.flower-message-plain-text')?.textContent === original);
+  pencil.click(); await waitFor(() => row.querySelector<HTMLTextAreaElement>('textarea')?.value === original);
+  expect(messageEditor).toHaveBeenCalledWith(parent.thread_id,child.thread_id);
+  expect(prepare).toHaveBeenCalledExactlyOnceWith(child.thread_id, expect.any(AbortSignal));
+  row.querySelector<HTMLButtonElement>('[data-flower-message-edit-cancel]')!.click();
+  const controls = [...row.querySelectorAll('.flower-message-action-row-user button, .flower-message-action-row-user time')];
+  expect(controls).toHaveLength(5);
+  const bounds = controls.map(control => control.getBoundingClientRect());
+  const rowBounds = row.getBoundingClientRect();
+  expect(Math.max(...bounds.map(r => r.top))).toBeLessThan(Math.min(...bounds.map(r => r.bottom)));
+  expect(Math.min(...bounds.map(r => r.left))).toBeGreaterThanOrEqual(rowBounds.left);
+  expect(Math.max(...bounds.map(r => r.right))).toBeLessThanOrEqual(rowBounds.right);
+  row.querySelector<HTMLButtonElement>(`[aria-label="${labels.chat.messageEditPrevious}"]`)!.click();
+  await waitFor(() => !!document.querySelector('.flower-message-version-dialog'));
+  expect(history).toHaveBeenCalledExactlyOnceWith(child.thread_id,'previous',expect.any(AbortSignal));
+  const restore = [...document.querySelectorAll<HTMLButtonElement>('.flower-message-version-dialog button')].find(button => button.textContent === labels.chat.messageEditUseVersion)!;
+  restore.click(); await waitFor(() => row.querySelector<HTMLTextAreaElement>('textarea')?.value === 'Earlier private question');
+  expect(edit).not.toHaveBeenCalled();
+  const picker = row.querySelector<HTMLInputElement>('input[type="file"]')!;
+  Object.defineProperty(picker,'files',{value:[new File(['private'],'child.txt',{type:'text/plain'})]});
+  picker.dispatchEvent(new Event('change', {bubbles:true}));
+  await waitFor(() => !!row.querySelector('[data-attachment-status="upload_error"]'));
+  row.querySelector<HTMLButtonElement>('[aria-label="Retry upload"]')!.click();
+  await waitFor(() => !!row.querySelector('[data-attachment-status="staged_ready"]'));
+  expect(createScope).toHaveBeenCalledExactlyOnceWith(child.thread_id, {kind:'thread'});
+  expect(upload).toHaveBeenCalledTimes(2);
+  expect(upload.mock.calls.map(([input]) => input.staging_scope)).toEqual([fileScope,fileScope]);
+  row.querySelector<HTMLButtonElement>('.flower-attachment-preview-trigger')!.click();
+  await vi.waitFor(() => expect(preview).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({attachment_id:'private-file'}), fileScope, expect.any(AbortSignal)));
+  document.querySelector<HTMLButtonElement>('.flower-attachment-preview-window [aria-label="Close"]')!.click();
+  row.querySelector<HTMLButtonElement>('[data-flower-primary-action="send"]')!.click();
+  await vi.waitFor(() => expect(edit).toHaveBeenCalledExactlyOnceWith(child.thread_id,expect.objectContaining({item_id: node.key.id, prompt: 'Earlier private question', restore_revision_key:'previous', staging_scope:fileScope, attachment_ids:['private-file']})));
+  await vi.waitFor(() => expect(release).toHaveBeenCalledExactlyOnceWith(fileScope));
+  expect(rootEdit).not.toHaveBeenCalled();
+});
+
 it('resumes only the displayed private execution from its empty composer', async () => {
   await page.viewport(1400, 850);
   const parent = thread({thread_id: 'parent', persistent_side_threads: 'create', status: 'canceled', settings_revision: 31});

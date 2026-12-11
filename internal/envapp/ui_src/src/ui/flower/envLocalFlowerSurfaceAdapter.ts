@@ -74,7 +74,7 @@ import {
 } from '../../../../../flower_ui/src/flowerRequestIdentity';
 import {
   buildFlowerTurnHTTPBody,
-  buildFlowerQueuedEditHTTPBody,
+  buildFlowerMessageEditHTTPBody, buildFlowerQueuedEditHTTPBody,
   flowerTurnAdmissionError,
   normalizeFlowerTurnLaunchReceipt,
   type FlowerTurnHTTPResponse,
@@ -573,6 +573,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     transport: {
       sideRequest: (method, path, body, staging, signal) => fetchFlowerJSON(path, { method, signal, ...(body === undefined ? {} : { body: JSON.stringify(body) }), ...(staging ? { headers: flowerAttachmentStagingHeaders(staging) } : {}) }),
       sideAttachments: {loadAttachmentCapability: loadEnvAttachmentCapability, createAttachmentStagingScope: createEnvAttachmentStagingScope,
+        loadMessageAttachment: ({url, signal}) => loadEnvMessageAttachment(url, signal), loadStagedAttachmentPreview: loadEnvStagedAttachmentPreview,
         uploadAttachment, releaseAttachmentStagingScope: releaseEnvAttachmentStagingScope},
       connectSideStream: (path, signal) => readSessionEvents(path, {method: 'GET', signal}),
       listThreads: input => fetchFlowerJSON('/_redeven_proxy/api/ai/threads?' + new URLSearchParams({ limit: String(input?.limit ?? 25), ...(input?.cursor ? { cursor: input.cursor } : {}) }), { method: 'GET', signal: input?.signal }),
@@ -677,8 +678,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       prepareMessageEdit: (threadID, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/message-edit`, { method: 'GET', signal }),
       loadMessageEditHistory: (threadID, key, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/message-edit?revision_request_key=${encodeURIComponent(key)}`, { method: 'GET', signal }),
       editLastMessage: async (threadID, input) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/message-edit`, {
-        method: 'POST', body: JSON.stringify({ ...buildFlowerQueuedEditHTTPBody(input), item_id: input.item_id, stop_active: input.stop_active,
-          restore_revision_key: input.restore_revision_key, storage_generation: input.storage_generation }),
+        method: 'POST', body: JSON.stringify(buildFlowerMessageEditHTTPBody(input)),
         ...(input.staging_scope ? { headers: flowerAttachmentStagingHeaders(input.staging_scope) } : {}),
       }),
       editQueuedTurn: (threadID, queueID, input) => fetchFlowerJSON(

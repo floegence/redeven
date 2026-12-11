@@ -1,4 +1,5 @@
-import type { FlowerAttachmentStagingScope, FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerStopThreadInput, FlowerSurfaceAdapter, FlowerThreadSnapshot, FlowerThreadView } from './contracts/flowerSurfaceContracts';
+import { buildFlowerMessageEditHTTPBody } from './flowerTurnAdmission';
+import type { FlowerMessageEditDraft, FlowerMessageEditInput, FlowerMessageEditHistory, FlowerAttachmentStagingScope, FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerStopThreadInput, FlowerSurfaceAdapter, FlowerThreadSnapshot, FlowerThreadView } from './contracts/flowerSurfaceContracts';
 import type { FlowerReadingTransport } from './flowerReadingDocument';
 
 export type SidePassage = Readonly<{ item_id: string; source_sha256: string; reuse_snapshot?: boolean; label: string; text: string }>;
@@ -11,7 +12,8 @@ export type SideTurnReceipt = Readonly<{ parent_id: string; child_id: string; fi
   client_request_id: string; kind: 'start' | 'queued'; turn_id?: string; run_id?: string;
 } }>;
 export type SideFollowUp = Readonly<{ client_request_id: string; storage_generation: string; submission_mode?: 'steer' | 'queue'; staging_scope_id?: string; input: {text: string; context_action?: import('./contextActionWire').ContextActionEnvelope; attachments?: readonly {attachment_id: string}[]} }>;
-export type SideAttachmentHost = Required<Pick<FlowerSurfaceAdapter, 'loadAttachmentCapability' | 'createAttachmentStagingScope' | 'uploadAttachment' | 'releaseAttachmentStagingScope'>>;
+export type SideAttachmentHost = Required<Pick<FlowerSurfaceAdapter, 'loadAttachmentCapability' | 'createAttachmentStagingScope' | 'uploadAttachment' | 'releaseAttachmentStagingScope'>>
+  & Pick<FlowerSurfaceAdapter, 'loadMessageAttachment' | 'loadStagedAttachmentPreview'>;
 
 // The public first-send receipt covers a fork and a send. Published user
 // items carry only the latter's request key, including after a queued start.
@@ -43,6 +45,7 @@ export async function freezeSideTurn(parent: string, input: SideFirstInput): Pro
 export type SideConversationAdapter = Readonly<{
   reading(parent: string, child: string): FlowerReadingTransport & Required<Pick<FlowerSurfaceAdapter, 'loadHistoryBody'>>
     & Pick<FlowerSurfaceAdapter, 'loadActivityStructure' | 'loadActivityValue' | 'loadActivityField'>;
+  messageEditor?(parent: string, child: string): Required<Pick<FlowerSurfaceAdapter, 'prepareMessageEdit' | 'loadMessageEditHistory' | 'editLastMessage'>>;
   attachments?: SideAttachmentHost;
   connect?(parent: string, child: string, signal: AbortSignal): AsyncIterable<FlowerLiveStreamEnvelope>;
   reviewDeletion(parent: string): Promise<{ count: number; scope: string }>;
@@ -76,6 +79,17 @@ export function sideConversationAdapter(
   const childPath = (parent: string, child: string) => base(parent) + '/' + segment(child);
   return {
     attachments,
+    messageEditor(parent, child) {
+      const path = (id: string) => {
+        if (id !== child) throw new Error('Unexpected private message edit destination.');
+        return childPath(parent, child) + '/message-edit';
+      };
+      return {
+        prepareMessageEdit: (id, signal) => request<FlowerMessageEditDraft>('GET', path(id), undefined, undefined, signal),
+        loadMessageEditHistory: (id, key, signal) => request<FlowerMessageEditHistory>('GET', path(id) + '?revision_request_key=' + encodeURIComponent(key), undefined, undefined, signal),
+        editLastMessage: async (id, input: FlowerMessageEditInput) => { await request('POST', path(id), buildFlowerMessageEditHTTPBody(input), input.staging_scope); },
+      };
+    },
     reading(parent, child) {
       const path = childPath(parent, child);
       const post = <T>(id: string, action: string, input: unknown, signal: AbortSignal): Promise<T> => {

@@ -23,6 +23,8 @@ User text and assistant replies share weight 500 for plain text, Markdown paragr
 
 Sent text and answered receipts use `floe-well-on-plane` with 4% foreground mix, group corners and 16px horizontal padding. Body ink ≥7:1 and at least as strong as assistant ink on the same surface. Only status/redaction is secondary. Separate responses with quiet dividers. Align text/placeholders/actions at right. Fit short text intrinsically; cap at 78% of full transcript on desktop, full column on narrow. Code/error insets and queued input retain independent readable selection roles.
 
+Root and side conversations place the user message time, Copy original, Markdown preview/original toggle and available edit/version actions in a single right-aligned row, without a More menu. Copy always reads authored text, including the complete scoped body for paged history. Format only complete text. Pending sends cannot authorize history edits.
+
 ## Queued input beside the composer
 
 Shared Flower renders a neutral borderless list: 32px rows, 2px gaps, 4px composer inset, scroll at min(10rem, 30vh). Truncate visually with full tooltip. Drag/edit/send-now/delete and previews retain existing authority. Reserve ≥24px actions, reveal on hover/focus, visible on touch; pending/stream updates never shift neighbors.

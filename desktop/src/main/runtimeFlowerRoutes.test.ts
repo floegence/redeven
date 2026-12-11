@@ -344,8 +344,8 @@ it('allows only bounded read-only conversation material requests', () => {
     expect(() => runtimeFlowerPath(path + suffix)).toThrow();
 });
 
- it('bounds message revision reads and commands to one thread and exact methods', () => {
-  const path = '/_redeven_proxy/api/ai/threads/thread-1/message-edit';
+ it.each(['thread-1', 'parent/side/child'])('bounds message revision reads and commands to %s and exact methods', thread => {
+  const path = `/_redeven_proxy/api/ai/threads/${thread}/message-edit`;
   expect(runtimeFlowerPath(path)).toBe(path);
   for (const method of ['GET','POST','PATCH','PUT','DELETE'] as const) expect(runtimeFlowerMethodAllowed(path,method)).toBe(method === 'GET' || method === 'POST');
   const history = path + '?revision_request_key=edit-message%3Arevision';

@@ -325,13 +325,13 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	}
 	call("POST", parent.ThreadID+"/message-edit", "rw", string(editBody), 200)
 	for deadline := time.Now().Add(10 * time.Second); ; {
-		var state struct {
-			Data struct{ Current struct{ Activity string } }
-		}
-		if err := json.Unmarshal([]byte(call("GET", parent.ThreadID, "rw", "", 200)), &state); err != nil {
+		// Poll execution, not a multi-read history snapshot that can legitimately
+		// invalidate its baseline while the replacement is being published.
+		state, err := service.GetThread(t.Context(), &meta, parent.ThreadID)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if state.Data.Current.Activity != "active" {
+		if state.ActiveRunID == "" {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -371,6 +371,25 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	call("GET", child, "ro", "", 200)
 	siblingPath := base + "/" + sibling.Data.ChildID
 	call("GET", siblingPath, "ro", "", 200)
+	editPath := siblingPath + "/message-edit"
+	call("GET", editPath, "ro", "", 403)
+	call("GET", editPath, "otheruser", "", 404)
+	call("GET", other.ThreadID+"/side/"+sibling.Data.ChildID+"/message-edit", "rw", "", 404)
+	var sideDraft struct{ Data ai.MessageEditDraft }
+	if err := json.Unmarshal([]byte(call("GET", editPath, "rw", "", 200)), &sideDraft); err != nil || sideDraft.Data.Prompt != question {
+		t.Fatal("expected editable private question", err, sideDraft.Data.Prompt)
+	}
+	source := sideDraft.Data
+	privateRevision, err := json.Marshal(ai.EditMessageRequest{ClientRequestID: "private-revision", StorageGeneration: source.StorageGeneration, ItemID: source.ItemID, StopActive: true,
+		Content: ai.EditQueuedContent{Text: "Revised private question", ExpectedInputFingerprint: source.InputFingerprint, RetainedReferenceIDs: source.ReferenceIDs}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call("POST", editPath, "ro", string(privateRevision), 403)
+	call("POST", editPath, "rw", string(privateRevision), 200)
+	if history := call("GET", editPath+"?revision_request_key=edit-message:private-revision", "rw", "", 200); !strings.Contains(history, question) {
+		t.Fatal("missing private revision history")
+	}
 	call("DELETE", siblingPath+"?force=true", "otheruser", "", 404)
 	call("DELETE", other.ThreadID+"/side/"+sibling.Data.ChildID+"?force=true", "rw", "", 404)
 	_, third := sideWireCommand(t, parent.ThreadID, "individual-delete", question, nil)

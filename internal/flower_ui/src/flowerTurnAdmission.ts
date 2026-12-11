@@ -1,4 +1,4 @@
-import type { FlowerQueuedTurnEditInput } from './contracts/flowerSurfaceContracts';
+import type { FlowerMessageEditInput, FlowerQueuedTurnEditInput } from './contracts/flowerSurfaceContracts';
 import type {
   FlowerPermissionType,
   FlowerRuntimeCurrentView,
@@ -151,4 +151,9 @@ export function buildFlowerQueuedEditHTTPBody(input: FlowerQueuedTurnEditInput) 
     ...(input.context_action ? { context_action: input.context_action } : {}),
     ...(input.staging_scope ? { staging_scope_id: input.staging_scope.staging_scope_id } : {}),
   } };
+}
+
+export function buildFlowerMessageEditHTTPBody(input: FlowerMessageEditInput) {
+  return { ...buildFlowerQueuedEditHTTPBody(input), item_id: input.item_id, stop_active: input.stop_active,
+    restore_revision_key: input.restore_revision_key, storage_generation: input.storage_generation };
 }

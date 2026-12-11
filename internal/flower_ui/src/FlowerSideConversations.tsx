@@ -3,7 +3,7 @@ import { FlowerRequestDeadlineError, withFlowerRequestDeadline } from './request
 import { FlowerProgressIndicator } from './chat/FlowerProgressIndicator';
 import { flowerRunProgress } from './flowerLiveProgress';
 import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor, type JSX } from 'solid-js';
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
 import { Check, ChevronLeft, Copy, ExternalLink, Pencil, Plus, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
 import { FlowerSideResizeHandle } from './FlowerSideResizeHandle';
@@ -22,6 +22,8 @@ import { activeFlowerReadingExecution, createFlowerReadingSession } from './flow
 import { FlowerReplyOutcome, FlowerTurnError } from './FlowerTurnError';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
 import { hasVisibleFlowerText } from './authoredText';
+import { FlowerUserMessageActions, type UserMessageEditScope } from './chat/FlowerUserMessageActions';
+import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
 import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
 import { composerQueueShortcut, FlowerComposerTextarea, submitComposerOnEnter } from './composer/FlowerComposerTextarea';
 import { createFlowerScrollTailController } from './flowerScrollTail';
@@ -48,6 +50,7 @@ type SideDeletionStatus = Readonly<{ parent: string; child: string; title: strin
 export function createFlowerSideConversations(options: {
   parent: Accessor<string>; parentModel: Accessor<string>; canCreate: Accessor<boolean>; adapter: Accessor<FlowerSurfaceAdapter>; copy: Accessor<FlowerSurfaceCopy>;
   presentRunError?: (error: FlowerThreadSnapshot['error']) => string;
+  editScope?: () => UserMessageEditScope;
   renderTool?: (row: import('./privateActivityScope').PrivateActivityRow) => import('solid-js').JSX.Element;
   openImage?: (source: FlowerAttachmentPreviewSource) => void;
   clock?: Accessor<number>;
@@ -80,7 +83,7 @@ export function createFlowerSideConversations(options: {
     listRead?.abort();
     setListRevision(value => value + 1);
   };
-  const [admitted, setAdmitted] = createSignal<readonly { key: string; text: string; files: readonly File[] }[]>([]);
+  const [admitted, setAdmitted] = createSignal<readonly { key: string; text: string; sentAt: number; files: readonly File[] }[]>([]);
   const images = createMemo(() => { options.adapter(); return createSubmittedImages(); });
   const rememberImages = (key: string, ids: readonly string[], files: readonly File[]) => {
     files.forEach((file, index) => { if (file.type.startsWith('image/') && ids[index]) images().remember(key, ids[index]!, file); });
@@ -117,7 +120,7 @@ export function createFlowerSideConversations(options: {
   let fileInput: HTMLInputElement | undefined;
   let disposed = false;
   const coordinator = createFlowerComposerDraftCoordinator();
-  const submissions = new Map<string, SideDraft>();
+  const submissions = new Map<string, SideDraft & { sentAt: number }>();
   onCleanup(() => {disposed = true; drafts.clear(); submissions.clear(); coordinator.dispose();});
   const drafts = new Map<string, SideDraft>();
   const draftKey = (p: Location) => JSON.stringify([p.parent, p.child]);
@@ -358,7 +361,7 @@ export function createFlowerSideConversations(options: {
         submissions.delete(key);
         rememberImages(command.client_request_id, command.input.attachments?.map(item => item.attachment_id) ?? [], sent.files);
         if (!view.current.queue?.some(turn => turn.request_key === command.client_request_id)) {
-          setAdmitted(rows => [...rows, {key:command.client_request_id, text:command.input.text, files:sent.files}]);
+          setAdmitted(rows => [...rows, {key:command.client_request_id, text:command.input.text, sentAt:sent.sentAt, files:sent.files}]);
         }
         void releaseSubmissionScope(sent, adapter);
         changed();
@@ -413,7 +416,7 @@ export function createFlowerSideConversations(options: {
     if (!p || !current(p) || p.child === null || !api || host.canMutate === false) return;
     const key = draftKey(p), authoring = draftFor(p), previous = submissions.get(key);
     if (retry ? !previous || (!previous.first && !previous.next) : !!previous) return;
-    const d = previous ?? {...authoring};
+    const d = previous ?? {...authoring, sentAt: Date.now()};
     if (!hasQuestion(d) || d.busy || d.changed || resuming() || stopPending() || incoming() || editor() || (p.child && !d.next && quoteLocked())) return;
     if (!previous) {
       const session = coordinator.open(key), snapshot = session.snapshot();
@@ -476,7 +479,7 @@ export function createFlowerSideConversations(options: {
         if (current(p) && options.adapter() === host) {
           navigate(dest);
           rememberImages(key, d.first.attachment_ids, d.files);
-          setAdmitted([{key, text:d.first.question, files:d.files}]);
+          setAdmitted([{key, text:d.first.question, sentAt:d.sentAt, files:d.files}]);
         }
       } else {
         d.next ??= { storage_generation: await host.resolveStorageGeneration?.() ?? '', client_request_id: nonce, submission_mode: submissionMode, ...(d.scope ? {staging_scope_id:d.scope.staging_scope_id} : {}), input: {text: flowerDraftPrompt(d.question,d.quotes), context_action:flowerDraftContextAction(d.quotes,copy().chat.titleFallback), ...(ids.length ? {attachments:ids.map(attachment_id => ({attachment_id}))} : {})} };
@@ -487,7 +490,7 @@ export function createFlowerSideConversations(options: {
         if (submissions.get(draftKey(p)) !== d) return;
         submissions.delete(draftKey(p));
         if (current(p) && options.adapter() === host) {
-          const sent = {key:d.next.client_request_id, text:d.next.input.text, files:d.files};
+          const sent = {key:d.next.client_request_id, text:d.next.input.text, sentAt:d.sentAt, files:d.files};
           rememberImages(sent.key, d.next.input.attachments?.map(item => item.attachment_id) ?? [], d.files);
           setAdmitted(rows => [...rows,sent]);
         }
@@ -685,6 +688,22 @@ export function createFlowerSideConversations(options: {
     if (state.status === 'conflict') return copy().threadList.sideDeleteConflict;
     return '';
   };
+  const LocalUserMessage = (row: { text: string; sentAt: number; files: readonly File[]; children?: JSX.Element }) => {
+    const [formatted, setFormatted] = createSignal(false);
+    return <div class="flower-side-message flower-message-row flower-message-row-user" data-role="user">
+      <div class="flower-message-block-stack flower-message-block-stack-user">
+        {localImages(row.files)}
+        <FlowerMessageBubble user><Show when={formatted()} fallback={<div class="flower-message-plain-text">{row.text}</div>}>
+          <FlowerMarkdownBlock content={row.text} userLineBreaks mediaEnabled={false} diagramLabels={copy().chat.diagram}
+            copyCodeLabel={copy().chat.copyCode} codeCopiedLabel={copy().chat.codeCopied}/>
+        </Show></FlowerMessageBubble>
+        <FlowerUserMessageActions createdAt={row.sentAt} labels={copy().chat} formatted={formatted()}
+          original={row.text ? () => row.text : undefined} toggle={row.text ? () => setFormatted(value => !value) : undefined} onError={fail}>
+          {row.children}
+        </FlowerUserMessageActions>
+      </div>
+    </div>;
+  };
   const composingFirst = () => place()?.child === '' && !submission() && !admitted().length;
   const openRow = (id: string) => {
     const next = {parent:options.parent(), child:id};
@@ -756,7 +775,7 @@ export function createFlowerSideConversations(options: {
       <div class="flower-side-transcript" data-flower-transcript-menu="" ref={el => { scroll.bind(el); scroll.startFollowing(); onCleanup(() => scroll.bind(undefined)); }} tabIndex={composingFirst() ? -1 : 0} aria-busy={loading()} onScroll={scroll.onScroll} onWheel={scroll.onWheel} onPointerDown={scroll.onPointerDown} onTouchMove={scroll.onTouchMove} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e); else scroll.onKeyDown(e);}}>
         <div>
           <div class="flower-side-context"><Workflow aria-hidden="true" class="h-4 w-4"/><Show when={composingFirst()}><h3>{copy().threadList.newSideChat}</h3></Show><span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span></div>
-          <Show when={detail()}>{view => <FlowerSideReading child={view().thread.thread_id} view={view()} scroll={scroll} copy={copy()} api={readingAPI()!} session={reading} execution={execution} tail={setReadMarker}
+          <Show when={detail()}>{view => <FlowerSideReading editScope={options.editScope?.()} onError={fail} child={view().thread.thread_id} view={view()} scroll={scroll} copy={copy()} api={readingAPI()!} session={reading} execution={execution} tail={setReadMarker}
             renderTool={options.renderTool} renderImage={(src, name, messageID) => {
               const parent = place()!.parent, child = view().thread.thread_id, host = options.adapter();
               const request = messageID.replace(/^(?:user|steer):/u, ''), upload = previewUploadID(src);
@@ -770,17 +789,16 @@ export function createFlowerSideConversations(options: {
             }}
             runtimeID={options.adapter().runtime.runtime_id} clock={options.clock ?? Date.now}
             published={key => {if (admitted().some(row => row.key === key)) setAdmitted(rows => rows.filter(row => row.key !== key));}}/>}</Show>
-          <For each={admitted()}>{row => <div class="flower-side-message flower-message-row flower-message-row-user" data-role="user"><div class="flower-message-block-stack flower-message-block-stack-user">{localImages(row.files)}<FlowerMessageBubble user><div class="flower-message-plain-text">{row.text}</div></FlowerMessageBubble></div></div>}</For>
+          <For each={admitted()}>{row => <LocalUserMessage text={row.text} sentAt={row.sentAt} files={row.files}/>}</For>
           <Show when={detail()?.thread.error} keyed>{replyFailure}</Show>
-          <Show when={submission()}>{sent => <div class="flower-side-message flower-message-row flower-message-row-user" data-role="user">
-            {localImages(sent().files)}
-            <FlowerMessageBubble user><div class="flower-message-plain-text">{flowerDraftPrompt(sent().question,sent().quotes) || sent().files.map(f=>f.name).join(', ') || sent().passages.map(p=>p.text).join('\n')}</div></FlowerMessageBubble>
+          <Show when={submission()}>{sent => <LocalUserMessage sentAt={sent().sentAt} files={sent().files}
+            text={flowerDraftPrompt(sent().question,sent().quotes) || sent().files.map(f=>f.name).join(', ') || sent().passages.map(p=>p.text).join('\n')}>
             <Show when={!submission()?.busy && options.adapter().canMutate !== false}>
               <Show when={sent().first || sent().next} fallback={<button type="button" class="flower-queued-turn-action" aria-label={copy().chat.restoreSend} title={copy().chat.restoreSend} disabled={!emptyEditor(draft()!)} onClick={() => restoreSubmission(place()!,sent())}><Pencil aria-hidden="true"/></button>}>
                 <Show when={!sent().deliveryError}><FlowerFailureRetry onClick={() => void submit(true)}>{copy().chat.retrySend}</FlowerFailureRetry></Show>
               </Show>
             </Show>
-          </div>}</Show>
+          </LocalUserMessage>}</Show>
           <Show when={failedSubmission()}>{sent => <FlowerInlineFailure class="flower-side-failure"
             label={copy().chat.sendUnknownDescription} detailsLabel={copy().chat.runErrorDetails}
             action={<FlowerFailureRetry loading={sent().busy} onClick={() => void submit(true)}>{copy().chat.retrySend}</FlowerFailureRetry>}>{sent().deliveryError}</FlowerInlineFailure>}</Show>
@@ -855,5 +873,5 @@ export function createFlowerSideConversations(options: {
       onComment={comment => setEditor(edit => edit && {...edit, quote:{...edit.quote,quoteComment:comment}})} onSave={saveQuote} onClose={() => setEditor(undefined)} />
     <ConfirmDialog open={Boolean(deletion())} onOpenChange={open => {if (!open) setDeletion(undefined);}} variant="destructive" title={copy().threadList.deleteDialogTitle} confirmText={copy().threadList.deleteConfirm} onConfirm={()=>void remove()}>{copy().threadList.deleteDialogDescription(deletion()?.title || copy().threadList.untitled)}</ConfirmDialog>
   </aside>;
-  return {active, close, openList, openDraft, body, count:()=>rows().length ? `${rows().length}${cursor()?'+':''}` : ''};
+  return {detail, scroll, readOnly: quoteLocked, refresh: refreshAll, focusComposer: () => textarea?.focus({preventScroll:true}), active, close, openList, openDraft, body, count:()=>rows().length ? `${rows().length}${cursor()?'+':''}` : ''};
 }

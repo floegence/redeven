@@ -65,7 +65,10 @@ it.each([1440, 900, 375])('aligns reopened user messages and caps their width on
   expect.soft(longMessage.bubble, 'long text uses the full allowed width').toBeCloseTo(longMessage.row * (width <= 780 ? 1 : 0.78), 0);
   expect.soft(geometry[0].bubble, 'short messages remain compact').toBeLessThan(100);
   const row = rows.at(-1)!;
-  row.querySelector<HTMLButtonElement>('[data-flower-message-actions]')!.click();
+  expect(row.querySelector('[data-flower-message-actions]')).toBeNull();
+  const controls = [...row.querySelectorAll('.flower-message-action-row-user > :is(time,button)')].map(el => el.getBoundingClientRect());
+  expect(controls.length).toBeGreaterThanOrEqual(3);
+  expect(Math.max(...controls.map(r => r.top))).toBeLessThan(Math.min(...controls.map(r => r.bottom)));
   const toggle = row.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
   toggle.click();
   await waitFor(() => Boolean(row.querySelector('ol > li')));

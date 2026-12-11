@@ -29,9 +29,9 @@ async function mount(extra: Partial<FlowerSurfaceAdapter> = {}, active = false) 
  surface.style.height = '760px';
  await waitFor(() => !!surface.querySelector('[data-thread-id="edit-message"] button'));
  (surface.querySelector('[data-thread-id="edit-message"] button') as HTMLButtonElement).click();
- await waitFor(() => !!surface.querySelector('[data-flower-message-actions="user:old"]'));
- surface.querySelector<HTMLButtonElement>('[data-flower-message-actions="user:old"]')!.click();
- await waitFor(() => !!surface.querySelector('[data-flower-message-edit="user:old"]'));
+ await waitFor(() => !!surface.querySelector('[data-flower-message-id="user:old"] .flower-message-copy-button-user'));
+ surface.querySelector<HTMLButtonElement>('[data-flower-message-id="user:old"] .flower-message-copy-button-user')!.focus();
+ await waitFor(() => !!surface.querySelector('[data-flower-message-edit="user:old"][aria-busy="false"]'));
  return { surface, stop };
 }
 function composerScope(surface: HTMLElement): HTMLElement {
@@ -350,21 +350,27 @@ describe('Flower latest message editing', () => {
  });
 
  it('uses matching copy, edit and version controls with mobile touch targets', async () => {
-  const { surface } = await mount({ prepareMessageEdit: async () => ({ ...draft, revision_request_key: 'previous' }) });
+  const { surface } = await mount({ prepareMessageEdit: async () => ({ ...draft, revision_request_key: 'previous' }), loadMessageEditHistory: vi.fn() });
   const actions = surface.querySelector<HTMLElement>('.flower-message-action-row-user')!;
   const buttons = [...actions.querySelectorAll<HTMLButtonElement>('button')];
-  expect(buttons).toHaveLength(5);
+  expect(buttons).toHaveLength(4);
   const visual = (button: HTMLButtonElement) => {
    const style = getComputedStyle(button);
    const icon = getComputedStyle(button.querySelector('svg')!);
    return { width: style.width, height: style.height, color: style.color, opacity: style.opacity, border: style.border, radius: style.borderRadius, background: style.backgroundColor, iconWidth: icon.width, iconHeight: icon.height, stroke: icon.strokeWidth };
   };
-  for (const button of buttons.slice(1)) expect(visual(button)).toEqual(visual(buttons[0]!));
+  // mount prepares via keyboard focus; compare all buttons in the same idle state.
+  buttons[0]!.blur();
+  await vi.waitFor(() => { for (const button of buttons.slice(1)) expect(visual(button)).toEqual(visual(buttons[0]!)); });
   buttons[1]!.focus({ preventScroll: true });
   expect(getComputedStyle(buttons[1]!).outlineStyle).toBe('solid');
   buttons[1]!.blur();
   await page.screenshot({ element: surface, path: '__screenshots__/flower-message-actions-desktop.png' });
-  await page.viewport(390, 844);
+  await page.viewport(375, 844);
+  const rects = [...buttons, actions.querySelector('time')!].map(el => el.getBoundingClientRect());
+  expect(Math.max(...rects.map(r => r.top))).toBeLessThan(Math.min(...rects.map(r => r.bottom)));
+  expect(Math.min(...rects.map(r => r.left))).toBeGreaterThanOrEqual(0);
+  expect(Math.max(...rects.map(r => r.right))).toBeLessThanOrEqual(375);
   for (const button of buttons) {
    expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -586,9 +592,9 @@ describe('Flower latest message editing', () => {
   onTestFinished(() => { dispose(); surface.remove(); });
   await waitFor(() => !!surface.querySelector('[data-thread-id="edit-message"] button'));
   surface.querySelector<HTMLButtonElement>('[data-thread-id="edit-message"] button')!.click();
-  await waitFor(() => !!surface.querySelector('[data-flower-message-actions="user:old"]'));
-  surface.querySelector<HTMLButtonElement>('[data-flower-message-actions="user:old"]')!.click();
-  await waitFor(() => !!surface.querySelector('[data-flower-message-edit="user:old"]'));
+  await waitFor(() => !!surface.querySelector('[data-flower-message-id="user:old"] .flower-message-copy-button-user'));
+  surface.querySelector<HTMLButtonElement>('[data-flower-message-id="user:old"] .flower-message-copy-button-user')!.focus();
+  await waitFor(() => !!surface.querySelector('[data-flower-message-edit="user:old"][aria-busy="false"]'));
   setText(surface, 'Ordinary draft'); await open(surface); setText(surface, 'Replacement'); send(surface);
   await waitFor(() => edit.mock.calls.length === 1);
   const key = edit.mock.calls[0]![1].client_request_id;
@@ -754,8 +760,8 @@ describe('Flower edit read navigation ownership', () => {
   await vi.waitFor(() => expect(surface.querySelector('[data-flower-message-id="user:old"]'), 'source row revealed').not.toBeNull());
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   expect(reads).toHaveLength(0);
-  const actions = surface.querySelector<HTMLButtonElement>('[data-flower-message-actions="user:old"]')!;
-  actions.click();
+  const actions = surface.querySelector<HTMLButtonElement>('[data-flower-message-id="user:old"] .flower-message-copy-button-user')!;
+  actions.focus();
   await vi.waitFor(() => expect(reads.some(read => read.id === 'edit-message'), 'eligibility requested').toBe(true));
   const active = reads.filter(read => read.id === 'edit-message').at(-1)!;
   surface.querySelector<HTMLButtonElement>('[data-thread-id="other"] .flower-thread-card-select-button')!.click();

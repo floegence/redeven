@@ -4,6 +4,7 @@ import { createFlowerToolHeadings, formatActivityDuration } from './flowerToolHe
 import { belongsInReadingTail } from './flowerReadingTail';
 import { deepActiveElement, composedEventTarget } from '@floegence/floe-webapp-core';
 import { applyFlowerChildChange, type FlowerChildChange } from './flowerChildDirectory';
+import { createMessageEditAvailability } from './composer/createMessageEditAvailability';
 import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
 import { FlowerReadingMessage, FlowerReadingRangeBody, useReadingMessageOwner, type ReadingMessageOwner } from './FlowerReadingMessage';
 import { readingMessage } from './flowerReadingMessageProjection';
@@ -14,6 +15,7 @@ import { activeFlowerReadingExecution, createFlowerReadingSession } from './flow
 import { readingIdentity, readingRoot } from './flowerReadingDocument';
 import { createFlowerReadingProcess } from './createFlowerReadingProcess';
 import { PrivateActivityScope } from './privateActivityScope';
+import { sideMessageAttachmentPath } from '../host/messageAttachmentPath';
 import { createFlowerSideConversations } from './FlowerSideConversations';
 import { hasSelectedRange } from './flowerSelection';
 import { createFlowerPathPickerMenu, type FlowerPathPicker } from './composer/flowerPathPickerMenu';
@@ -129,6 +131,7 @@ import {
   replaceFlowerTextSelection,
 } from './attachments/flowerAttachmentModel';
 import { FlowerQueuedMessage, formatMessageTime } from './chat/FlowerQueuedMessage';
+import { FlowerUserMessageActions } from './chat/FlowerUserMessageActions';
 import { FlowerUserMessageBody } from './chat/FlowerUserMessageBody';
 import { hasVisibleFlowerText } from './authoredText';
 import { FlowerChatContextChips } from './chat/FlowerChatContextChips';
@@ -2103,151 +2106,230 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 	};
   type MessageEditSession = Readonly<{ threadID: string; sessionKey: string; target: FlowerMessageEditDraft; source: FlowerMessageEditDraft;
     row: Extract<FlowerTimelineEntry, { type: 'message' }>; rowIndex: number;
+    sideHost?: import('./sideConversation').SideConversationAdapter;
     restoreKey?: string; command?: FlowerMessageEditInput; state: 'editing' | 'submitting' | 'unknown'; error?: string }>;
   const [messageEdits, setMessageEdits] = createSignal<ReadonlyMap<string, MessageEditSession>>(new Map());
-  const currentMessageEdit = createMemo(() => messageEdits().get(selectedThreadID()));
-  let messageEditInput: HTMLTextAreaElement | undefined;
   const [referenceEditSessionKey, setReferenceEditSessionKey] = createSignal<string>();
-  const referenceMessageEdit = createMemo(() => currentMessageEdit()?.sessionKey === referenceEditSessionKey() ? currentMessageEdit() : undefined);
-  const [editableMessage, setEditableMessage] = createSignal<FlowerMessageEditDraft>();
-  const [messageActions, setMessageActions] = createSignal<Extract<FlowerTimelineEntry, { type: 'message' }>>();
-  const [checkingMessageActions, setCheckingMessageActions] = createSignal(false);
-  const [messageVersionLoading, setMessageVersionLoading] = createSignal(false);
-  const [messageEditRefresh, setMessageEditRefresh] = createSignal(0);
-  const [messageVersion, setMessageVersion] = createSignal<{ threadID: string; key: string; history: FlowerMessageEditHistory }>();
-  let messageEditReadSequence = 0;
-  let messageEditSelectionController = new AbortController();
-  createEffect(on(activeThreadID, () => {
-    messageEditSelectionController.abort();
-    messageEditSelectionController = new AbortController();
-    setMessageVersionLoading(false);
-    setMessageActions(undefined);
-    onCleanup(() => messageEditSelectionController.abort());
-  }));
-  const messageEditEligibility = createMemo(() => messageActions() && JSON.stringify([selectedThreadID(),
-    flowerLatestUserMessageID(selectedThread()?.messages ?? []),
-    selectedThread()?.status, selectedThreadReadOnly(), messageEditRefresh(), selectedThreadLoading(), selectedThreadTailPreparing(), pendingThreadSelection()]));
-  createEffect(on([messageEditEligibility, messageActions], () => {
-    const threadID = selectedThreadID();
-    const item = messageActions()?.message;
-    const sequence = ++messageEditReadSequence;
-    setEditableMessage(undefined);
-    setCheckingMessageActions(false);
-    if (!item || !threadID || !props.adapter.prepareMessageEdit || selectedThreadReadOnly() || selectedThreadLoading() || selectedThreadTailPreparing() || pendingThreadSelection()) return;
-    const controller = new AbortController();
-    setCheckingMessageActions(true);
-    void withFlowerReadDeadline(signal => props.adapter.prepareMessageEdit!(threadID, signal), copy().chat.syncTimeout, controller.signal).then(draft => {
-      if (draft.item_id === item.id && !controller.signal.aborted && !surfaceDisposed && sequence === messageEditReadSequence) setEditableMessage(draft);
-    }).catch(() => {}).finally(() => { if (!controller.signal.aborted) setCheckingMessageActions(false); });
-    onCleanup(() => controller.abort());
-  }));
-  const putMessageEdit = (edit: MessageEditSession) => setMessageEdits(previous => new Map(previous).set(edit.threadID, edit));
-  const closeMessageEdit = (accepted = false, target = currentMessageEdit()) => {
-    if (!target || !accepted && target.state !== 'editing') return;
-    if (!accepted && selectedThreadID() === target.threadID) {
-      const row = surfaceRef?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(target.target.item_id)}"]`);
-      if (row) transcriptScroll.activateReading(row);
-    }
-    const focusOwner = deepActiveElement(document);
-    const editOwnedFocus = focusOwner instanceof Element && focusOwner.closest('[data-flower-message-editing]')?.getAttribute('data-flower-message-editing') === target.target.item_id;
-    const controller = attachmentControllerFor(target.sessionKey);
-    if (accepted) controller.consumeReady(controller.snapshot().items.map(item => item.local_id));
-    else if (target.state !== 'unknown') for (const item of controller.snapshot().items) controller.remove(item.local_id);
-    // Unknown commands retain their uploads until the server settles or the scope expires.
-    if (target.state !== 'unknown' || accepted) releaseAttachmentStagingScope(target.sessionKey);
-    draftSessionFor(target.sessionKey).mutate(value => ({ ...value, text: '', references: [], attachments: [] }));
-    setMessageEdits(previous => { const next = new Map(previous); next.delete(target.threadID); return next; });
-    if (selectedThreadID() === target.threadID) queueMicrotask(() => {
-      if (surfaceDisposed || selectedThreadID() !== target.threadID) return;
-      if (accepted) {
-        if ((editOwnedFocus || focusOwner === document.body) && (deepActiveElement(document) === focusOwner || deepActiveElement(document) === document.body)) focusComposerIfConnected();
-      } else surfaceRef?.querySelector<HTMLButtonElement>(`[data-flower-message-edit="${CSS.escape(target.target.item_id)}"]`)?.focus({ preventScroll: true });
+  type EditAPI = Pick<FlowerSurfaceAdapter, 'prepareMessageEdit' | 'loadMessageEditHistory' | 'editLastMessage'>;
+  type MessageEntry = Extract<FlowerTimelineEntry, {type: 'message'}>;
+  function createMessageEditScope(scope: {
+    id: Accessor<string>; selection: Accessor<unknown>; api: Accessor<EditAPI | undefined>; thread: Accessor<FlowerThreadSnapshot | undefined | null>;
+    scroll: FlowerScrollTailController; readOnly: Accessor<boolean>; waiting: Accessor<boolean>; revision: Accessor<unknown>;
+    entries: () => readonly FlowerTimelineEntry[]; canStop: Accessor<boolean>; opened: () => void; focusComposer: () => void;
+    follow: () => void; refresh: (id: string) => unknown; directory: Accessor<string>; private?: boolean;
+    attachment: (value: FlowerMessageEditDraft['attachments'][number]) => FlowerMessageEditDraft['attachments'][number];
+  }) {
+    const currentMessageEdit = createMemo(() => {
+      const edit = messageEdits().get(scope.id());
+      return scope.private && edit?.sideHost !== props.adapter.sideConversations ? undefined : edit;
     });
-  };
-  const openMessageEdit = (source?: FlowerMessageEditDraft, restoreKey?: string) => {
-    const threadID = selectedThreadID();
-    // Eligibility already loaded the complete canonical input. Opening is local;
-    // admission checks this exact generation, source and fingerprint on Send.
-    const target = editableMessage();
-    if (!threadID || !target || !props.adapter.editLastMessage || selectedThreadReadOnly() || messageVersionLoading() || currentMessageEdit()) return;
-    try {
-      if (surfaceDisposed) return;
-      const entries = selectedTimelineEntries();
-      const rowIndex = entries.findIndex(entry => entry.type === 'message' && entry.message.id === target.item_id);
-      const retainedRow = entries[rowIndex] ?? messageActions();
-      if (retainedRow?.type !== 'message' || retainedRow.message.id !== target.item_id) throw new Error(copy().chat.history.failed);
-      const draft = source ?? target;
-      const sessionKey = `message-edit:${threadID}:${createFlowerClientRequestID()}`;
-      const attachments = draft.attachments.map(admitted => ({ local_id: `retained:${admitted.attachment_id}`, source: 'file' as const,
-        name: admitted.name, mime_type: admitted.mime_type, size_bytes: admitted.size_bytes ?? 0, upload_request_id: '', request_id: '', attempt_state: 'staged_ready', admitted }));
-      draftSessionFor(sessionKey).mutate(value => ({ ...value, text: draft.prompt, references: flowerQueuedDraftReferences(draft), attachments,
-        mode: 'ordinary', goal_command: undefined, page_context_captured: true, omit_embedded_context: true }));
-      attachmentControllerFor(sessionKey).hydrateDraft(attachments);
-      const row = surfaceRef?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(target.item_id)}"]`);
-      if (row) transcriptScroll.activateReading(row);
-      putMessageEdit({ threadID, sessionKey, target, source: draft, row: retainedRow, rowIndex, restoreKey, state: 'editing' });
-      setMessageVersion(undefined); composerHistory.reset(); returnToChat();
-      queueMicrotask(() => { if (selectedThreadID() !== threadID || !messageEditInput?.isConnected) return;
-        messageEditInput.focus({ preventScroll: true });
-        messageEditInput.setSelectionRange(messageEditInput.value.length, messageEditInput.value.length); });
-    } catch (error) { if (selectedThreadID() === threadID) notifyComposerError(getErrorMessage(error)); }
-  };
-  const openMessageVersion = async (key: string) => {
-    const threadID = selectedThreadID();
-    if (!props.adapter.loadMessageEditHistory || messageVersionLoading()) return;
-    const selection = messageEditSelectionController;
-    setMessageVersionLoading(true);
-    try {
-      const history = await withFlowerReadDeadline(signal => props.adapter.loadMessageEditHistory!(threadID, key, signal), copy().chat.syncTimeout, selection.signal);
-      if (!selection.signal.aborted && !surfaceDisposed && selectedThreadID() === threadID) setMessageVersion({ threadID, key, history });
-    } catch (error) { if (!selection.signal.aborted && selectedThreadID() === threadID) notifyThreadActionError(getErrorMessage(error)); }
-    finally { if (selection === messageEditSelectionController) setMessageVersionLoading(false); }
-  };
-  const submitMessageEdit = async () => {
-    let edit = currentMessageEdit();
-    if (!edit || !props.adapter.editLastMessage || edit.state === 'submitting' || selectedThreadReadOnly() || pendingThreadSelection()) return;
-    const adapter = props.adapter;
-    if (!edit.command) {
-      const draft = draftSessionFor(edit.sessionKey).snapshot().value;
-      const controller = attachmentControllerFor(edit.sessionKey);
-      const snapshot = controller.snapshot();
-      if (snapshot.items.some(item => item.status !== 'staged_ready')) return;
-      if (!hasVisibleFlowerText(draft.text) && !snapshot.items.length && !draft.references.some(reference => reference.kind !== 'page_context')) return;
-      const inspection = inspectFlowerText(draft.text);
-      if (!inspection || inspection.codePoints > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT) return;
-      const retained = new Map(edit.source.reference_ids.map((id, index) => [`restored:${index}`, id]));
-      const added = draft.references.filter(ref => !retained.has(ref.local_id)).map(flowerDraftReferenceContextItem);
-      const command: FlowerMessageEditInput = { client_request_id: createFlowerClientRequestID(),
-        storage_generation: edit.target.storage_generation, item_id: edit.target.item_id, expected_input_fingerprint: edit.target.input_fingerprint,
-        prompt: draft.text, stop_active: selectedRootCanStop(), restore_revision_key: edit.restoreKey,
-        retained_reference_ids: draft.references.flatMap(ref => retained.has(ref.local_id) ? [retained.get(ref.local_id)!] : []),
-        retained_attachment_ids: snapshot.items.flatMap(item => item.admitted ? [item.admitted.attachment_id] : []),
-        attachment_ids: snapshot.items.flatMap(item => item.staged ? [item.staged.attachment_id] : []),
-        ...(snapshot.staging_scope ? { staging_scope: snapshot.staging_scope } : {}),
-        ...(added.length ? { context_action: { schema_version: CONTEXT_ACTION_SCHEMA_VERSION, action_id: 'assistant.ask.flower', provider: 'flower',
-          target: { target_id: 'current', locality: 'auto' }, source: { surface: 'flower_composer' }, context: added,
-          presentation: { label: copy().chat.titleFallback, priority: 100 } } } : {}) };
-      edit = { ...edit, command };
-    }
-    const submitted = { ...edit, state: 'submitting' as const, error: undefined };
-    const navigationSequence = threadLoadSequence;
-    const interruption = transcriptScroll.userInterruptionRevision();
-    putMessageEdit(submitted);
-    try {
-      await withFlowerRequestDeadline(() => adapter.editLastMessage!(submitted.threadID, submitted.command!), copy().chat.syncTimeout);
-      closeMessageEdit(true, submitted);
-      if (!surfaceDisposed && selectedThreadID() === submitted.threadID && threadLoadSequence === navigationSequence
-        && transcriptScroll.userInterruptionRevision() === interruption) followLatestThread();
-      setMessageEditRefresh(value => value + 1);
-      if (!surfaceDisposed) await requestThreadDetail(submitted.threadID, 'background_refresh', true, true);
-    } catch (error) {
-      // A failed refresh after admission must never turn an accepted command into a retry.
-      if (!messageEdits().has(submitted.threadID)) return;
-      const unknown = flowerTurnAdmissionFailureKind(error) !== 'rejected';
-      putMessageEdit({ ...submitted, state: unknown ? 'unknown' : 'editing', command: unknown ? submitted.command : undefined,
-        error: unknown ? copy().chat.messageEditUnknown : getErrorMessage(error) });
-    }
-  };
+    let messageEditInput: HTMLTextAreaElement | undefined;
+    const [messageVersionLoading, setMessageVersionLoading] = createSignal(false);
+    const [messageEditRefresh, setMessageEditRefresh] = createSignal(0);
+    const [messageVersion, setMessageVersion] = createSignal<{ entry: MessageEntry; threadID: string; key: string; history: FlowerMessageEditHistory }>();
+    const eligibility = createMemo(() => JSON.stringify([scope.id(), scope.selection(), scope.thread()?.status,
+      flowerLatestUserMessageID(scope.thread()?.messages ?? []), scope.readOnly(), scope.waiting(), scope.revision(), messageEditRefresh()]));
+    let messageEditSelectionController = new AbortController();
+    createEffect(on([eligibility, scope.api], () => {
+      messageEditSelectionController = new AbortController();
+      setMessageVersionLoading(false); setMessageVersion(undefined);
+      onCleanup(() => messageEditSelectionController.abort());
+    }));
+    const availability = createMessageEditAvailability(() => { scope.api(); return eligibility(); }, signal =>
+      withFlowerReadDeadline(request => scope.api()!.prepareMessageEdit!(scope.id(), request), copy().chat.syncTimeout, signal));
+    const editableMessage = availability.draft;
+    const putMessageEdit = (edit: MessageEditSession) => setMessageEdits(previous => new Map(previous).set(edit.threadID, edit));
+    const closeMessageEdit = (accepted = false, target = currentMessageEdit()) => {
+      if (!target || !accepted && target.state !== 'editing') return;
+      if (!accepted && scope.id() === target.threadID) {
+        const row = scope.scroll.viewport()?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(target.target.item_id)}"]`);
+        if (row) scope.scroll.activateReading(row);
+      }
+      const focusOwner = deepActiveElement(document);
+      const editOwnedFocus = focusOwner instanceof Element && focusOwner.closest('[data-flower-message-editing]')?.getAttribute('data-flower-message-editing') === target.target.item_id;
+      const controller = attachmentControllerFor(target.sessionKey);
+      if (accepted) controller.consumeReady(controller.snapshot().items.map(item => item.local_id));
+      else if (target.state !== 'unknown') for (const item of controller.snapshot().items) controller.remove(item.local_id);
+      // Unknown commands retain their uploads until the server settles or the scope expires.
+      if (target.state !== 'unknown' || accepted) releaseAttachmentStagingScope(target.sessionKey);
+      draftSessionFor(target.sessionKey).mutate(value => ({ ...value, text: '', references: [], attachments: [] }));
+      setMessageEdits(previous => { const next = new Map(previous); next.delete(target.threadID); return next; });
+      if (scope.id() === target.threadID) queueMicrotask(() => {
+        if (surfaceDisposed || scope.id() !== target.threadID) return;
+        if (accepted) {
+          if ((editOwnedFocus || focusOwner === document.body) && (deepActiveElement(document) === focusOwner || deepActiveElement(document) === document.body)) scope.focusComposer();
+        } else scope.scroll.viewport()?.querySelector<HTMLButtonElement>(`[data-flower-message-edit="${CSS.escape(target.target.item_id)}"]`)?.focus({ preventScroll: true });
+      });
+    };
+    const openMessageEdit = (entry: MessageEntry, source?: FlowerMessageEditDraft, restoreKey?: string) => {
+      const threadID = scope.id();
+      // Eligibility already loaded the complete canonical input. Opening is local;
+      // admission checks this exact generation, source and fingerprint on Send.
+      const target = editableMessage();
+      if (!threadID || !target || !scope.api()?.editLastMessage || scope.readOnly() || messageVersionLoading() || currentMessageEdit()) return;
+      try {
+        if (surfaceDisposed) return;
+        const entries = scope.entries();
+        const rowIndex = entries.findIndex(entry => entry.type === 'message' && entry.message.id === target.item_id);
+        const retainedRow = entries[rowIndex] ?? entry;
+        if (retainedRow?.type !== 'message' || retainedRow.message.id !== target.item_id) throw new Error(copy().chat.history.failed);
+        const draft = source ?? target;
+        const sessionKey = `message-edit:${threadID}:${createFlowerClientRequestID()}`;
+        const attachments = draft.attachments.map(value => scope.attachment(value)).map(admitted => ({ local_id: `retained:${admitted.attachment_id}`, source: 'file' as const,
+          name: admitted.name, mime_type: admitted.mime_type, size_bytes: admitted.size_bytes ?? 0, upload_request_id: '', request_id: '', attempt_state: 'staged_ready', admitted }));
+        draftSessionFor(sessionKey).mutate(value => ({ ...value, text: draft.prompt, references: flowerQueuedDraftReferences(draft), attachments,
+          mode: 'ordinary', goal_command: undefined, page_context_captured: true, omit_embedded_context: true }));
+        const sideHost = scope.private ? props.adapter.sideConversations : undefined;
+        attachmentControllerFor(sessionKey, sideHost).hydrateDraft(attachments);
+        const row = scope.scroll.viewport()?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(target.item_id)}"]`);
+        if (row) scope.scroll.activateReading(row);
+        putMessageEdit({ threadID, sessionKey, sideHost, target, source: draft, row: retainedRow, rowIndex, restoreKey, state: 'editing' });
+        setMessageVersion(undefined); scope.opened();
+        queueMicrotask(() => { if (scope.id() !== threadID || !messageEditInput?.isConnected) return;
+          messageEditInput.focus({ preventScroll: true });
+          messageEditInput.setSelectionRange(messageEditInput.value.length, messageEditInput.value.length); });
+      } catch (error) { if (scope.id() === threadID) notifyComposerError(getErrorMessage(error)); }
+    };
+    const openMessageVersion = async (entry: MessageEntry, key: string) => {
+      const threadID = scope.id();
+      if (!scope.api()?.loadMessageEditHistory || messageVersionLoading()) return;
+      const selection = messageEditSelectionController;
+      setMessageVersionLoading(true);
+      try {
+        const history = await withFlowerReadDeadline(signal => scope.api()!.loadMessageEditHistory!(threadID, key, signal), copy().chat.syncTimeout, selection.signal);
+        if (!selection.signal.aborted && !surfaceDisposed && scope.id() === threadID) setMessageVersion({ entry, threadID, key, history });
+      } catch (error) { if (!selection.signal.aborted && scope.id() === threadID) notifyThreadActionError(getErrorMessage(error)); }
+      finally { if (selection === messageEditSelectionController) setMessageVersionLoading(false); }
+    };
+    const submitMessageEdit = async () => {
+      let edit = currentMessageEdit();
+      if (!edit || !scope.api()?.editLastMessage || edit.state === 'submitting' || scope.readOnly() || scope.waiting()) return;
+      const adapter = scope.api()!;
+      if (!edit.command) {
+        const draft = draftSessionFor(edit.sessionKey).snapshot().value;
+        const controller = attachmentControllerFor(edit.sessionKey);
+        const snapshot = controller.snapshot();
+        if (snapshot.items.some(item => item.status !== 'staged_ready')) return;
+        if (!hasVisibleFlowerText(draft.text) && !snapshot.items.length && !draft.references.some(reference => reference.kind !== 'page_context')) return;
+        const inspection = inspectFlowerText(draft.text);
+        if (!inspection || inspection.codePoints > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT) return;
+        const retained = new Map(edit.source.reference_ids.map((id, index) => [`restored:${index}`, id]));
+        const added = draft.references.filter(ref => !retained.has(ref.local_id)).map(flowerDraftReferenceContextItem);
+        const command: FlowerMessageEditInput = { client_request_id: createFlowerClientRequestID(),
+          storage_generation: edit.target.storage_generation, item_id: edit.target.item_id, expected_input_fingerprint: edit.target.input_fingerprint,
+          prompt: draft.text, stop_active: scope.canStop(), restore_revision_key: edit.restoreKey,
+          retained_reference_ids: draft.references.flatMap(ref => retained.has(ref.local_id) ? [retained.get(ref.local_id)!] : []),
+          retained_attachment_ids: snapshot.items.flatMap(item => item.admitted ? [item.admitted.attachment_id] : []),
+          attachment_ids: snapshot.items.flatMap(item => item.staged ? [item.staged.attachment_id] : []),
+          ...(snapshot.staging_scope ? { staging_scope: snapshot.staging_scope } : {}),
+          ...(added.length ? { context_action: { schema_version: CONTEXT_ACTION_SCHEMA_VERSION, action_id: 'assistant.ask.flower', provider: 'flower',
+            target: { target_id: 'current', locality: 'auto' }, source: { surface: 'flower_composer' }, context: added,
+            presentation: { label: copy().chat.titleFallback, priority: 100 } } } : {}) };
+        edit = { ...edit, command };
+      }
+      const submitted = { ...edit, state: 'submitting' as const, error: undefined };
+      const navigationSequence = threadLoadSequence;
+      const interruption = scope.scroll.userInterruptionRevision();
+      putMessageEdit(submitted);
+      try {
+        await withFlowerRequestDeadline(() => adapter.editLastMessage!(submitted.threadID, submitted.command!), copy().chat.syncTimeout);
+        closeMessageEdit(true, submitted);
+        if (!surfaceDisposed && scope.id() === submitted.threadID && threadLoadSequence === navigationSequence
+          && scope.scroll.userInterruptionRevision() === interruption) scope.follow();
+        setMessageEditRefresh(value => value + 1);
+        if (!surfaceDisposed) await scope.refresh(submitted.threadID);
+      } catch (error) {
+        // A failed refresh after admission must never turn an accepted command into a retry.
+        if (!messageEdits().has(submitted.threadID)) return;
+        const unknown = flowerTurnAdmissionFailureKind(error) !== 'rejected';
+        putMessageEdit({ ...submitted, state: unknown ? 'unknown' : 'editing', command: unknown ? submitted.command : undefined,
+          error: unknown ? copy().chat.messageEditUnknown : getErrorMessage(error) });
+      }
+    };
+    const actions = (entry: MessageEntry, latest: boolean) => {
+      if (scope.readOnly() || scope.waiting() || entry.message.status === 'sending' || !scope.api()?.prepareMessageEdit || !scope.api()?.editLastMessage) return;
+      const draft = editableMessage();
+      const eligible = draft?.item_id === entry.message.id;
+      const useConfirmed = (run: (target: FlowerMessageEditDraft) => void) => {
+        if (draft && eligible) { run(draft); return; }
+        const selection = messageEditSelectionController;
+        void availability.request(true).then(confirmed => {
+          if (selection.signal.aborted) return;
+          if (confirmed.item_id === entry.message.id) run(confirmed);
+          else notifyThreadActionError(copy().chat.history.failed);
+        }).catch(error => { if (!selection.signal.aborted) notifyThreadActionError(getErrorMessage(error)); });
+      };
+      const candidate = eligible || !draft && latest;
+      // A replacement has the published user:<request key> identity. Its actual
+      // history key (like its editable source) always comes from Floret.
+      const hasVersion = draft ? Boolean(draft.revision_request_key) : entry.message.id.startsWith('user:edit-message:');
+      return {
+        request: () => { if (!draft) void availability.request().catch(() => {}); },
+        edit: candidate ? () => useConfirmed(() => openMessageEdit(entry)) : undefined,
+        version: candidate && hasVersion && scope.api()?.loadMessageEditHistory ? () => useConfirmed(target => {
+          if (target.revision_request_key) void openMessageVersion(entry, target.revision_request_key);
+        }) : undefined,
+        busy: messageVersionLoading() || Boolean(currentMessageEdit()), reading: availability.pending(),
+      };
+    };
+    return { currentMessageEdit, input: () => messageEditInput, actions,
+      editing: (id: string) => currentMessageEdit()?.target.item_id === id,
+      editor: () => {
+        const edit = untrack(currentMessageEdit)!;
+        const [privateCapability, setPrivateCapability] = createSignal<FlowerAttachmentControllerSnapshot['capability']>(null);
+        if (scope.private) createEffect(() => {
+          const files = edit.sideHost?.attachments, model = scope.thread()?.model_id;
+          setPrivateCapability(null);
+          if (!files || !model) return;
+          let active = true;
+          void files.loadAttachmentCapability(model).then(capability => {
+            if (active && capability.model_id === model) setPrivateCapability(capability);
+          }).catch(() => {});
+          onCleanup(() => { active = false; });
+        });
+        return <FlowerMessageEditor session={draftSessionFor(edit.sessionKey)} controller={attachmentControllerFor(edit.sessionKey)}
+          itemID={edit.target.item_id} state={currentMessageEdit()?.state ?? 'submitting'} error={currentMessageEdit()?.error}
+          copy={copy()} adapter={props.adapter} workingDirectory={scope.directory()} listWorkingFiles={scope.private ? undefined : listComposerWorkingFiles} reducedMotion={reducedMotionPreferred()}
+          capability={scope.private ? privateCapability() : currentAttachmentSnapshot().capability} readOnly={scope.readOnly() || !settingsReady() || scope.waiting()} canStop={scope.canStop()}
+          inputRef={input => { messageEditInput = input; }} onFocus={() => setReferenceEditSessionKey(scope.private ? undefined : edit.sessionKey)} onCancel={() => closeMessageEdit()} onSubmit={() => void submitMessageEdit()}
+          ensureStaging={() => ensureAttachmentStagingScope(edit.sessionKey)}
+          onAttachFiles={(files, source, localID) => queueComposerAttachmentIntent(edit.sessionKey,
+            localID ? { kind: 'reselect', localID, file: files[0]! } : { kind: 'add', files, source })}
+          onRetryAttachment={localID => retryComposerAttachment({ sessionKey: edit.sessionKey, session: draftSessionFor(edit.sessionKey), controller: attachmentControllerFor(edit.sessionKey) }, localID,
+            () => !surfaceDisposed && currentMessageEdit()?.sessionKey === edit.sessionKey && currentMessageEdit()?.state === 'editing' && !scope.readOnly(), edit.sideHost ? {
+              model: () => scope.thread()?.model_id ?? '', files: edit.sideHost.attachments,
+            } : undefined)}
+          onPreviewAttachment={item => void previewStagedAttachment(item, attachmentControllerFor(edit.sessionKey).snapshot().staging_scope, edit.sideHost)}
+          loadAdmittedPreview={edit.sideHost ? (url, signal) => readPrivateAttachment(edit.sideHost!, url, signal) : loadMessageAttachmentBlob}
+          onPreviewReference={reference => { captureSnapshotPreviewFocus(); setComposerSnapshotPreviewID({ sessionKey: edit.sessionKey, localID: reference.local_id }); }}
+          notifyError={notifyComposerError} />;
+      },
+      dialog: () => (
+          <Dialog open={Boolean(messageVersion()) && messageVersion()?.threadID === scope.id()} onOpenChange={open => { if (!open) setMessageVersion(undefined); }}
+            title={copy().chat.messageEditPrevious} closeLabel={copy().computer.close} presentation="dialog" class="flower-message-version-dialog"
+            footer={<Button variant="primary" disabled={!editableMessage() || scope.readOnly() || Boolean(currentMessageEdit()) || messageVersionLoading()}
+              onClick={() => { const version = messageVersion(); if (version) openMessageEdit(version.entry, version.history.draft, version.key); }}>{copy().chat.messageEditUseVersion}</Button>}>
+            <Show when={messageVersion()}>{version => <div class="flower-message-version-content">
+              <For each={version().history.items.filter(item => item.turn_id === version().history.draft.turn_id && (item.kind === 'user' || item.kind === 'assistant'))}>{item =>
+                <article data-message-version-kind={item.kind}><p>{item.text}</p><For each={item.attachments}>{attachment => <span>{attachment.name}</span>}</For></article>
+              }</For>
+            </div>}</Show>
+          </Dialog>
+      ),
+    };
+  }
+  const latestRootUser = createMemo(() => {
+    mainReading.revision();
+    return flowerLatestUserMessageID(selectedThread()?.messages ?? []) ?? mainReading.current()?.document.latestUserAtTail();
+  });
+  const rootMessageEdit = createMessageEditScope({ id: selectedThreadID, selection: activeThreadID, thread: selectedThread, scroll: transcriptScroll,
+    api: () => props.adapter, readOnly: selectedThreadReadOnly, waiting: () => selectedThreadLoading() || selectedThreadTailPreparing() || Boolean(pendingThreadSelection()),
+    revision: latestRootUser, entries: () => selectedTimelineEntries(), canStop: () => selectedRootCanStop(), opened: () => { composerHistory.reset(); returnToChat(); },
+    follow: () => followLatestThread(), focusComposer: () => focusComposerIfConnected(), refresh: id => requestThreadDetail(id, 'background_refresh', true, true),
+    directory: () => composerReferenceRoot(), attachment: value => value,
+  });
+  const currentMessageEdit = rootMessageEdit.currentMessageEdit;
+  const referenceMessageEdit = createMemo(() => currentMessageEdit()?.sessionKey === referenceEditSessionKey() ? currentMessageEdit() : undefined);
   const currentComposerSessionKey = createMemo(() => trimString(selectedThreadID()) || pendingDraftKey());
   const bottomActionMode = createMemo<'chat' | 'input_request' | 'approval'>(() => {
     if (reactiveDraftSnapshotFor(currentComposerSessionKey()).value.goal_command) return 'chat';
@@ -2455,7 +2537,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   type ComposerAttachmentIntent =
     | Readonly<{ kind: 'add'; files: readonly File[]; source: 'file' | 'paste' | 'drop' }>
     | Readonly<{ kind: 'reselect'; localID: string; file: File }>;
-  const attachmentControllerFor = (rawSessionKey: string): FlowerAttachmentController => {
+  const attachmentControllerFor = (rawSessionKey: string, sideHost?: MessageEditSession['sideHost']): FlowerAttachmentController => {
     const sessionKey = trimString(rawSessionKey) || pendingDraftKey();
     const controller = draftCoordinator.attachmentController(sessionKey, () => createFlowerAttachmentController({
       stagingScope: draftCoordinator.attachmentStagingScope(sessionKey),
@@ -2463,7 +2545,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (attachmentBindings.has(controller)) return controller;
     batch(() => {
       const binding = controller.attachTransport({
-        get upload() { return props.adapter.uploadAttachment; },
+        get upload() { return sideHost ? sideHost.attachments?.uploadAttachment : props.adapter.uploadAttachment; },
         get deleteStaged() { return props.adapter.deleteStagedAttachment; },
         get readStagedLongText() { return props.adapter.readStagedLongText; },
       }, !surfaceReadOnly() && settingsReady());
@@ -2474,7 +2556,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const ensureAttachmentStagingScope = async (rawSessionKey: string): Promise<FlowerAttachmentStagingScope> => {
     const sessionKey = trimString(rawSessionKey) || pendingDraftKey();
-    if (!props.adapter.createAttachmentStagingScope) {
+    const edit = [...messageEdits().values()].find(value => value.sessionKey === sessionKey);
+    const staging = edit?.sideHost ? edit.sideHost.attachments : props.adapter;
+    if (!staging?.createAttachmentStagingScope) {
       return Promise.reject(new Error('Attachment staging is unavailable.'));
     }
     const session = draftSessionFor(sessionKey);
@@ -2482,15 +2566,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ? session.mutate((value) => value.client_request_id
         ? value
         : { ...value, client_request_id: createFlowerClientRequestID() }).snapshot.value.client_request_id
-      : [...messageEdits().values()].find(edit => edit.sessionKey === sessionKey)?.threadID ?? sessionKey;
+      : edit?.threadID ?? sessionKey;
     if (!targetID) return Promise.reject(new Error('Attachment staging request identity is unavailable.'));
     const scope = await draftCoordinator.ensureAttachmentStagingScope(
       sessionKey,
-      () => props.adapter.createAttachmentStagingScope!(targetID, { kind: isPendingDraftKey(sessionKey) ? 'draft' : 'thread' }),
-      (scope) => props.adapter.releaseAttachmentStagingScope?.(scope) ?? Promise.resolve(),
+      () => staging.createAttachmentStagingScope!(targetID, { kind: isPendingDraftKey(sessionKey) ? 'draft' : 'thread' }),
+      (scope) => staging.releaseAttachmentStagingScope?.(scope) ?? Promise.resolve(),
     );
     if (scope.target_id === targetID || isPendingDraftKey(sessionKey)) return scope;
-    if (!props.adapter.bindAttachmentStagingScope) throw new Error('Attachment staging binding is unavailable.');
+    if (edit?.sideHost || !props.adapter.bindAttachmentStagingScope) throw new Error('Attachment staging binding is unavailable.');
     const bound = await props.adapter.bindAttachmentStagingScope(scope, targetID);
     if (bound.target_id !== targetID) throw new Error('Attachment staging binding returned a different target.');
     draftCoordinator.updateAttachmentStagingScope(sessionKey, scope, bound);
@@ -2538,22 +2622,25 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     () => props.adapter.loadAttachmentCapability!(modelID), attachmentCopy().errorUploadFailed,
   );
   const retryComposerAttachment = (operation: ComposerDraftOperation, localID: string,
-    isCurrent = () => composerDraftOperationCurrent(operation)) => {
-    const modelID = selectedComposerModelID();
+    isCurrent = () => composerDraftOperationCurrent(operation),
+    side?: {model: Accessor<string>; files: NonNullable<MessageEditSession['sideHost']>['attachments']}) => {
+    const model = side?.model ?? selectedComposerModelID;
+    const files = side ? side.files : props.adapter;
+    const modelID = model();
     void ensureAttachmentStagingScope(operation.sessionKey).then(async () => {
-      if (!isCurrent() || selectedComposerModelID() !== modelID
+      if (!isCurrent() || model() !== modelID
         || draftSubmissionActive(operation.session.snapshot().value)) return;
-      if (!operation.controller.snapshot().capability && props.adapter.loadAttachmentCapability) {
-        const capability = await loadComposerAttachmentCapability(modelID);
-        if (!isCurrent() || selectedComposerModelID() !== modelID) return;
+      if (!operation.controller.snapshot().capability && files?.loadAttachmentCapability) {
+        const capability = await withFlowerReadDeadline(() => files.loadAttachmentCapability!(modelID), attachmentCopy().errorUploadFailed);
+        if (!isCurrent() || model() !== modelID) return;
         if (capability.model_id !== modelID) throw new Error('Attachment capability model identity changed.');
         operation.controller.setCapability(capability);
       }
-      if (!isCurrent() || selectedComposerModelID() !== modelID
+      if (!isCurrent() || model() !== modelID
         || draftSubmissionActive(operation.session.snapshot().value)) return;
       operation.controller.retry(localID);
     }).catch(() => {
-      if (!isCurrent() || selectedComposerModelID() !== modelID
+      if (!isCurrent() || model() !== modelID
         || draftSubmissionActive(operation.session.snapshot().value)) return;
       operation.controller.markStagingUnavailable();
       notifyComposerError(attachmentCopy().errorUploadFailed);
@@ -5522,8 +5609,18 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     renderTool: row => <PrivateActivityScope.Provider value={row}>{activityRow(row.messageID, () => 0, row.timeline, row.item, row.scroll, undefined, row.node ? {
       identity: detailDisclosureKey(row.threadID, 'tool', row.messageID()), node: row.node, reader: row.reader,
     } : undefined)}</PrivateActivityScope.Provider>,
+    editScope: () => privateMessageEdit,
     launcher: () => sideLauncher,
     openImage: source => { captureSnapshotPreviewFocus(); setAttachmentPreview(source); } });
+  const privateID = createMemo(() => sideParent() && sideChats.detail()?.thread.thread_id || '');
+  const privateAPI = createMemo(() => privateID() ? props.adapter.sideConversations?.messageEditor?.(sideParent(), privateID()) : undefined);
+  const privateMessageEdit = createMessageEditScope({ private: true, id: privateID, selection: privateID, api: privateAPI,
+    thread: () => sideChats.detail()?.thread, scroll: sideChats.scroll, readOnly: () => !privateID() || sideChats.readOnly() || selectedThreadReadOnly(),
+    waiting: () => !sideChats.detail(), revision: () => sideChats.detail()?.leaf, entries: () => [], canStop: () => sideChats.detail()?.current.activity === 'active',
+    opened: () => {}, follow: () => sideChats.scroll.scrollToBottom(), focusComposer: sideChats.focusComposer,
+    refresh: id => { if (privateID() === id) sideChats.refresh(); }, directory: () => sideChats.detail()?.thread.working_dir ?? '',
+    attachment: value => value.url ? {...value, url: sideMessageAttachmentPath(value.url, sideParent(), privateID())} : value,
+  });
   const selectionLauncher = useTranscriptLauncher();
   const editingLabels = useTranscriptEditingLabels();
   const canAskAboutThread = () => !props.embeddedConversation && surfaceEngaged() && props.adapter.canMutate !== false && selectionLauncher?.();
@@ -10442,8 +10539,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       notifyComposerError(attachmentCopy().restoreFailed);
     }
   };
-  const previewStagedAttachment = async (item: FlowerAttachmentItem, scope = currentAttachmentSnapshot().staging_scope) => {
-    if (item.admitted?.url) { openMessageAttachmentPreview({ id: item.local_id, name: item.name, mimeType: item.mime_type, url: item.admitted.url }); return; }
+  const readPrivateAttachment = async (side: NonNullable<MessageEditSession['sideHost']>, url: string, signal: AbortSignal) => {
+    if (!side.attachments?.loadMessageAttachment) throw new Error(copy().chat.media.unavailable);
+    return side.attachments.loadMessageAttachment({url, signal});
+  };
+  const previewStagedAttachment = async (item: FlowerAttachmentItem, scope = currentAttachmentSnapshot().staging_scope, side?: MessageEditSession['sideHost']) => {
+    const previews = side ? side.attachments : props.adapter;
+    if (item.admitted?.url) { openMessageAttachmentPreview({ id: item.local_id, name: item.name, mimeType: item.mime_type, url: item.admitted.url }, side ? (url, signal) => readPrivateAttachment(side, url, signal) : loadMessageAttachmentBlob); return; }
     if (!item.staged && item.preview_url) {
       setAttachmentPreview({
         id: `local:${item.local_id}`,
@@ -10459,17 +10561,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     if (!item.staged) return;
     if (!scope) return;
-    if (props.adapter.loadStagedAttachmentPreview) {
+    if (previews?.loadStagedAttachmentPreview) {
       const attachment = item.staged;
       setAttachmentPreview({
         id: `staged:${attachment.attachment_id}`,
         name: attachment.name,
         mimeType: attachment.mime_type,
-        load: (signal) => props.adapter.loadStagedAttachmentPreview!(attachment, scope, signal),
+        load: (signal) => previews.loadStagedAttachmentPreview!(attachment, scope, signal),
       });
       return;
     }
-    if (!props.adapter.previewStagedAttachment) return;
+    if (side || !props.adapter.previewStagedAttachment) return;
     try {
       await props.adapter.previewStagedAttachment(item.staged, scope);
     } catch (error) {
@@ -10816,7 +10918,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setThreadNavigationOpen(false);
     returnToChat();
     if (edit) requestAnimationFrame(() => {
-      if (currentMessageEdit()?.sessionKey === edit.sessionKey && messageEditInput?.isConnected) messageEditInput.focus({ preventScroll: true });
+      if (currentMessageEdit()?.sessionKey === edit.sessionKey && rootMessageEdit.input()?.isConnected) rootMessageEdit.input()!.focus({ preventScroll: true });
     });
     else focusComposerAt(composerSelection().start, true);
   };
@@ -13832,14 +13934,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     mimeType: string;
     url: string;
     local?: Blob;
-  }>) => {
+  }>, load = loadMessageAttachmentBlob) => {
     const url = trimString(input.url);
     if (!url) return;
     setAttachmentPreview({
       id: input.id,
       name: trimString(input.name) || attachmentCopy().preview,
       mimeType: trimString(input.mimeType),
-      load: (signal) => input.local ? Promise.resolve(input.local) : loadMessageAttachmentBlob(url, signal),
+      load: (signal) => input.local ? Promise.resolve(input.local) : load(url, signal),
     });
   };
 
@@ -14109,7 +14211,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const message = createMemo(() => entry().message);
     const messageArrival = message().role === 'user' && submittedMessageArrivalIDs.delete(message().id);
     const [formattedUser, setFormattedUser] = createSignal(false);
-    const [userActionsOpen, setUserActionsOpen] = createSignal(false);
     const reading = useReadingMessageOwner();
     const activeCursor = createMemo(() => (
       message().role === 'assistant' && message().active_cursor === true && livePresentationConfirmed()
@@ -14336,40 +14437,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 <Show when={message().rule_sources?.length}><details class="text-xs text-muted-foreground"><summary>{copy().settings.globalRules.turn}</summary>
                   <ul><For each={message().rule_sources}>{doc => <li class="break-words"><code>{doc.source}</code> · {doc.scope === 'personal' ? copy().settings.globalRules.title : doc.scope} · {doc.status === 'complete' ? copy().settings.globalRules.complete : doc.status === 'unreadable' ? copy().settings.globalRules.unreadable : copy().settings.globalRules.pending}</li>}</For></ul>
                 </details></Show>
-                <div class="flower-message-action-row flower-message-action-row-user">
-                  <Show when={messageTime()}>
-                    {(value) => <time class="flower-message-time" datetime={new Date(message().created_at_ms).toISOString()}>{value()}</time>}
-                  </Show>
-                  <MessageCopyButton message={message()} text={copyText()} pending={Boolean(message().body_pending)} placement="user" />
-                  <Show when={copyText() || message().body_pending?.kind === 'text' || viewportScope === transcriptScroll && props.adapter.prepareMessageEdit && !selectedThreadReadOnly()}>
-                    <button type="button" class="flower-message-action" aria-label={copy().chat.media.more} title={copy().chat.media.more}
-                      data-flower-message-actions={message().id} aria-expanded={userActionsOpen()}
-                      onClick={() => {
-                        const open = !userActionsOpen();
-                        setUserActionsOpen(open);
-                        if (viewportScope === transcriptScroll && message().status !== 'sending' && !pendingDelivery() && !selectedThreadReadOnly()) setMessageActions(open ? entry() : undefined);
-                      }}>
-                      <MoreHorizontal class="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </Show>
-                  <Show when={messageActions()?.message.id === message().id && checkingMessageActions()}><HistoryReadPending /></Show>
-                  <Show when={userActionsOpen() && blocks().some(block => block.type === 'content' && block.block_type === 'markdown')}>
-                    <button type="button" class="flower-message-action" aria-pressed={formattedUser()} disabled={Boolean(reading?.node.textRange && (reading.node.textRange.start !== 0 || reading.node.textRange.end !== reading.node.textRange.extent))}
-                      aria-label={formattedUser() ? copy().chat.viewOriginal : copy().chat.previewMarkdown} title={formattedUser() ? copy().chat.viewOriginal : copy().chat.previewMarkdown}
-                      onClick={() => {
-                        if (reading?.node.textRange) reading.document.formatText(reading.parent, reading.node);
-                        setFormattedUser(value => !value);
-                      }}><Show when={formattedUser()} fallback={<Eye class="h-3.5 w-3.5" aria-hidden="true" />}><FileText class="h-3.5 w-3.5" aria-hidden="true" /></Show></button>
-                  </Show>
-                  <Show when={editableMessage()?.item_id === message().id && !pendingDelivery() && !selectedThreadReadOnly()}>
-                    <button type="button" class="flower-message-action" aria-label={copy().chat.messageEditTitle} title={copy().chat.messageEditTitle}
-                      data-flower-message-edit={message().id} disabled={messageVersionLoading() || Boolean(currentMessageEdit())} onClick={() => openMessageEdit()}>
-                      <Pencil class="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <Show when={editableMessage()?.revision_request_key}>{key => <button type="button" class="flower-message-action"
-                      aria-label={copy().chat.messageEditPrevious} title={copy().chat.messageEditPrevious} disabled={messageVersionLoading()}
-                      onClick={() => void openMessageVersion(key())}><Clock class="h-3.5 w-3.5" aria-hidden="true" /></button>}</Show>
-                  </Show>
+                <FlowerUserMessageActions id={message().id} createdAt={message().created_at_ms} labels={copy().chat}
+                  original={reading?.node.item?.body ? async signal => {
+                    const full = await readActionMessage(reading, signal, false); return messageCopyText(full.message, full.blocks);
+                  } : !message().body_pending && copyText() ? copyText : undefined} copyPending={Boolean(message().body_pending)}
+                  formatted={formattedUser()} toggle={blocks().some(block => block.type === 'content' && block.block_type === 'markdown') || reading?.node.item?.body ? () => {
+                    if (reading?.node.textRange) reading.document.formatText(reading.parent, reading.node);
+                    setFormattedUser(value => !value);
+                  } : undefined} formatPending={Boolean(reading?.node.item?.body && (!reading.node.textRange || reading.node.textRange.start !== 0 || reading.node.textRange.end !== reading.node.textRange.extent))}
+                  onError={error => notifyThreadActionError(getErrorMessage(error))}
+                  editing={viewportScope === transcriptScroll && !pendingDelivery() ? rootMessageEdit.actions(entry(), latestRootUser() === message().id) : undefined}>
                   <Show when={pendingDelivery()}>{pending => <Switch fallback={<MessageSendSpinner label={copy().chat.pendingSending} />}>
                     <Match when={pending().delivery === 'accepted'}><span role="status" class="sr-only">{copy().chat.sendAcceptedSyncing}</span></Match>
                     <Match when={pending().delivery === 'failed' || pending().delivery === 'unknown'}><span role="status" title={pending().deliveryError}>
@@ -14393,7 +14470,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       <span role="alert">{subagentInputCommand(message().id)?.error}</span>
                     </Show>
                   </span>}</Show>
-                </div>
+                </FlowerUserMessageActions>
               </Show>
               <Show when={pendingDelivery() && (pendingDelivery()!.delivery === 'failed' || pendingDelivery()!.delivery === 'unknown' || pendingDelivery()!.terminalError) ? pendingDelivery() : undefined}>{pending =>
                 <div class="flower-send-recovery" data-flower-transport-outbox-id={pending().requestId}
@@ -14403,23 +14480,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 </div>
               }</Show>
             </div>
-            )}>{(() => {
-              const edit = untrack(currentMessageEdit)!;
-              return <FlowerMessageEditor session={draftSessionFor(edit.sessionKey)} controller={attachmentControllerFor(edit.sessionKey)}
-                itemID={edit.target.item_id} state={currentMessageEdit()?.state ?? 'submitting'} error={currentMessageEdit()?.error}
-                copy={copy()} adapter={props.adapter} workingDirectory={composerReferenceRoot()} listWorkingFiles={listComposerWorkingFiles} reducedMotion={reducedMotionPreferred()}
-                capability={currentAttachmentSnapshot().capability} readOnly={selectedThreadReadOnly() || !settingsReady() || Boolean(pendingThreadSelection())} canStop={selectedRootCanStop()}
-                inputRef={input => { messageEditInput = input; }} onFocus={() => setReferenceEditSessionKey(edit.sessionKey)} onCancel={() => closeMessageEdit()} onSubmit={() => void submitMessageEdit()}
-                ensureStaging={() => ensureAttachmentStagingScope(edit.sessionKey)}
-                onAttachFiles={(files, source, localID) => queueComposerAttachmentIntent(edit.sessionKey,
-                  localID ? { kind: 'reselect', localID, file: files[0]! } : { kind: 'add', files, source })}
-                onRetryAttachment={localID => retryComposerAttachment({ sessionKey: edit.sessionKey, session: draftSessionFor(edit.sessionKey), controller: attachmentControllerFor(edit.sessionKey) }, localID,
-                  () => !surfaceDisposed && currentMessageEdit()?.sessionKey === edit.sessionKey && currentMessageEdit()?.state === 'editing' && !selectedThreadReadOnly())}
-                onPreviewAttachment={item => void previewStagedAttachment(item, attachmentControllerFor(edit.sessionKey).snapshot().staging_scope)}
-                loadAdmittedPreview={loadMessageAttachmentBlob}
-                onPreviewReference={reference => { captureSnapshotPreviewFocus(); setComposerSnapshotPreviewID({ sessionKey: edit.sessionKey, localID: reference.local_id }); }}
-                notifyError={notifyComposerError} />;
-            })()}</Show>
+            )}>{rootMessageEdit.editor()}</Show>
           </Show>
         </div>
         </Show>
@@ -17304,16 +17365,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </div>
       </ConfirmDialog>
       <DialogPlacementProvider mode="global">
-        <Dialog open={Boolean(messageVersion()) && messageVersion()?.threadID === selectedThreadID()} onOpenChange={open => { if (!open) setMessageVersion(undefined); }}
-          title={copy().chat.messageEditPrevious} closeLabel={copy().computer.close} presentation="dialog" class="flower-message-version-dialog"
-          footer={<Button variant="primary" disabled={!editableMessage() || selectedThreadReadOnly() || Boolean(currentMessageEdit()) || messageVersionLoading()}
-            onClick={() => { const version = messageVersion(); if (version) openMessageEdit(version.history.draft, version.key); }}>{copy().chat.messageEditUseVersion}</Button>}>
-          <Show when={messageVersion()}>{version => <div class="flower-message-version-content">
-            <For each={version().history.items.filter(item => item.turn_id === version().history.draft.turn_id && (item.kind === 'user' || item.kind === 'assistant'))}>{item =>
-              <article data-message-version-kind={item.kind}><p>{item.text}</p><For each={item.attachments}>{attachment => <span>{attachment.name}</span>}</For></article>
-            }</For>
-          </div>}</Show>
-        </Dialog>
+        {rootMessageEdit.dialog()}
+        {privateMessageEdit.dialog()}
       </DialogPlacementProvider>
       <DialogPlacementProvider mode="global">
         <Dialog

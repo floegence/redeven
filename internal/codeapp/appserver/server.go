@@ -5333,7 +5333,8 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusOK, apiResp{OK: true, Data: view})
 				return
 			}
-			if r.URL.RawQuery != "" && r.Method != http.MethodDelete {
+			revisionRead := len(parts) == 4 && parts[3] == "message-edit" && r.Method == http.MethodGet
+			if r.URL.RawQuery != "" && r.Method != http.MethodDelete && !revisionRead {
 				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "unexpected side conversation query"})
 				return
 			}
@@ -5421,6 +5422,8 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			case r.Method == http.MethodPost && (action == "reading-page" || action == "reading-locate" || action == "reading-details"):
 			case r.Method == http.MethodPost && (action == "activity-structure" || action == "activity-field" || action == "activity-value"):
 			case r.Method == http.MethodPost && (action == "history" || action == "history-page" || action == "history-release" || action == "history-item" || action == "history-body" || action == "turn-error" || action == "read"):
+			case action == "message-edit" && (r.Method == http.MethodGet || r.Method == http.MethodPost):
+				permission = requiredPermissionFull
 			case (action == "" && r.Method == http.MethodDelete) || (r.Method == http.MethodPost && (action == "turns" || action == "cancel" || action == "retry" || action == "resume" || action == "reading-controls")):
 				permission = requiredPermissionFull
 			default:
@@ -6505,7 +6508,11 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			return
 
 		case action == "message-edit" && len(parts) == 2 && (r.Method == http.MethodGet || r.Method == http.MethodPost):
-			query := r.URL.Query()
+			query, parseErr := url.ParseQuery(r.URL.RawQuery)
+			if parseErr != nil {
+				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid message edit query"})
+				return
+			}
 			if len(query) > 0 {
 				keys := query["revision_request_key"]
 				if r.Method != http.MethodGet || len(query) != 1 || len(keys) != 1 || strings.TrimSpace(keys[0]) == "" || len(keys[0]) > 512 {

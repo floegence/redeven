@@ -77,7 +77,7 @@ import {
 } from '../../../../internal/flower_ui/src/flowerRequestIdentity';
 import {
   buildFlowerTurnHTTPBody,
-  buildFlowerQueuedEditHTTPBody,
+  buildFlowerMessageEditHTTPBody, buildFlowerQueuedEditHTTPBody,
   normalizeFlowerTurnLaunchReceipt,
   flowerTurnAdmissionError,
   type FlowerTurnHTTPResponse,
@@ -805,9 +805,9 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
     if (options.isAvailable?.() === false) throw new DOMException('Settings target is unavailable.', 'NotAllowedError');
     return transport.requestRuntimeFlower({ ...request, ...(options.runtimeEnvironmentID ? { environment_id: options.runtimeEnvironmentID, ...(options.expectedRuntimeStartedAt !== undefined ? { expected_runtime_started_at_unix_ms: options.expectedRuntimeStartedAt } : {}) } : {}) });
   } };
-  const readAttachment = async (path: string, signal: AbortSignal, scope?: FlowerAttachmentStagingScope): Promise<Blob> => {
+  const readAttachment = async (path: string, signal: AbortSignal, scope?: FlowerAttachmentStagingScope, reader = bridge): Promise<Blob> => {
     signal.throwIfAborted();
-    const media = await runtimeJSON<RuntimeFlowerMedia>(bridge, 'GET', path, undefined, scope, options.runtimeEnvironmentID, signal);
+    const media = await runtimeJSON<RuntimeFlowerMedia>(reader, 'GET', path, undefined, scope, options.runtimeEnvironmentID, signal);
     signal.throwIfAborted();
     if (!(media.bytes instanceof Uint8Array)) throw new Error('Attachment preview is unavailable.');
     return new Blob([new Uint8Array(media.bytes)], { type: media.mime_type });
@@ -851,6 +851,8 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
       },
       sideRequest: sideTarget ? (method, path, body, staging, signal) => runtimeJSON(sideBridge, method, path, body, staging, options.runtimeEnvironmentID, signal) : undefined,
       sideAttachments: sideTarget ? {
+        loadMessageAttachment: ({url, signal}) => readAttachment(messageAttachmentPath(url), signal, undefined, sideBridge),
+        loadStagedAttachmentPreview: (file, scope, signal) => readAttachment(`/_redeven_proxy/api/ai/uploads/${encodeURIComponent(file.attachment_id)}`, signal, scope, sideBridge),
         loadAttachmentCapability: modelID => loadDesktopAttachmentCapability(sideBridge, modelID),
         createAttachmentStagingScope: id => createDesktopAttachmentStagingScope(sideBridge, id),
         releaseAttachmentStagingScope: scope => releaseDesktopAttachmentScope(sideBridge, scope),
@@ -998,8 +1000,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
       prepareMessageEdit: (threadID, signal) => runtimeJSON(bridge, 'GET', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/message-edit`, undefined, undefined, options.runtimeEnvironmentID, signal),
       loadMessageEditHistory: (threadID, key, signal) => runtimeJSON(bridge, 'GET', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/message-edit?revision_request_key=${encodeURIComponent(key)}`, undefined, undefined, options.runtimeEnvironmentID, signal),
       editLastMessage: async (threadID, input) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/message-edit`,
-        { ...buildFlowerQueuedEditHTTPBody(input), item_id: input.item_id, stop_active: input.stop_active,
-          restore_revision_key: input.restore_revision_key, storage_generation: input.storage_generation }, input.staging_scope),
+        buildFlowerMessageEditHTTPBody(input), input.staging_scope),
       editQueuedTurn: (threadID, queueID, input) => runtimeJSON(
         bridge, 'PATCH', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/queue/${encodeURIComponent(queueID)}`,
         buildFlowerQueuedEditHTTPBody(input), input.staging_scope,

@@ -35,6 +35,8 @@ RPC: scoped list/bounded open need Read. Start/send/stop/delete need full access
 
 The side list is a view of the authorized server membership, not a durable client cache. Refresh its first page when the list opens or is revisited, after an acknowledged first send, and after a delete result. Scope each read to its parent, host and latest request generation; discard late responses and keep the existing rows visible when refresh fails. A successful first-send receipt may produce one short-lived pending row keyed by its exact child ID while the list catches up. Replace it only when the authorized list returns that child. Never persist the presentation or retry the first send to make the row appear.
 
+Private `message-edit` preparation, version reads and replacement require full access and exact creator/parent/child membership. Floret authorizes the target input and revision; a visible pencil is not edit authority. See [message editing](../ui/flower-message-editing.md).
+
 The private reply details dialog reads its retained failure through scoped `turn-error`. Full-access `POST retry` pins the failed turn and run. `POST resume` requires the same membership and full access. The composer supplies the observed child’s turn, run and settings revision to ordinary execution recovery. An uncertain send retries its frozen receipt.
 
 ## Deletion

@@ -1,3 +1,4 @@
+import { flowerLatestUserMessageID } from './composer/flowerInputHistory';
 import { createFlowerToolHeadings } from './flowerToolHeadings';
 import { createFlowerMotionPreference } from './flowerMotionPreference';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type Accessor } from 'solid-js';
@@ -13,6 +14,7 @@ import { createFlowerTurnDisclosureStore } from './flowerTurnDisclosure';
 import { FlowerSequenceHeadingPart, FlowerToolSequenceNode } from './FlowerToolSequenceNode';
 import { flowerActivityIdentity } from './flowerActivityIdentity';
 import { flowerToolCallPreviewIdentity } from './toolCallPreview';
+import { FlowerUserMessageActions, type UserMessageEditScope } from './chat/FlowerUserMessageActions';
 import { FlowerQueuedMessage } from './chat/FlowerQueuedMessage';
 import type { createFlowerReadingSession } from './flowerReadingSession';
 import { readingRoot, type ReadingExecution, type ReadingKey, type ReadingNode } from './flowerReadingDocument';
@@ -21,7 +23,7 @@ import type { PrivateActivityRow } from './privateActivityScope';
 import { readingToolBlock } from './flowerReadingTool';
 import { presentFlowerActivityItem } from './flowerActivityPresentation';
 import type { FlowerScrollTailController } from './flowerScrollTail';
-import type { FlowerActivityItem, FlowerChatMessage } from './contracts/flowerSurfaceContracts';
+import type { FlowerActivityItem } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
 import { FlowerMessageBubble } from './chat/FlowerConversationPresentation';
@@ -58,6 +60,8 @@ export function FlowerSideReading(props: {
   renderTool?: (row: PrivateActivityRow) => import('solid-js').JSX.Element;
   renderImage: (src: string, name: string, messageID: string) => import('solid-js').JSX.Element;
   child: string; api: ReturnType<SideConversationAdapter['reading']>; session: ReturnType<typeof createFlowerReadingSession>; execution: Accessor<ReadingExecution | undefined>; view: SideDetail; copy: FlowerSurfaceCopy;
+  editScope?: UserMessageEditScope;
+  onError: (error: unknown) => void;
   runtimeID: string; clock: Accessor<number>;
   scroll: FlowerScrollTailController; tail:(marker:HTMLElement|undefined)=>void; published:(requestKey:string)=>void;
 }) {
@@ -91,6 +95,7 @@ export function FlowerSideReading(props: {
     </div>
   );
   const owner = () => { session.revision(); const o = session.current(); return o?.prepared && o.document.ready() ? o : undefined; };
+  const latestUser = createMemo(() => flowerLatestUserMessageID(props.view.thread.messages) ?? owner()?.document.latestUserAtTail());
   const tailNode = createMemo(() => {
     const o = owner(), v = props.view;
     if (!o || session.failure() || execution() || v.current.activity === 'active' || !v.leaf || o.document.leaf() !== v.leaf || o.document.hasMore(readingRoot,'after') || v.openingActivityRevision !== v.thread.read_status.snapshot.activity_revision || v.opening.leaf_id !== v.leaf) return;
@@ -98,32 +103,45 @@ export function FlowerSideReading(props: {
     return last?.item && !last.item.deferred && (last.item.kind === 'user' || last.item.kind === 'assistant') ? last : undefined;
   });
   const tailRef = (marker:HTMLElement) => { props.tail(marker); onCleanup(() => props.tail(undefined)); };
-  const renderMessage = (message:Accessor<FlowerChatMessage>, parent?:ReadingKey, node?:Accessor<ReadingNode>) => {
+  const renderMessage = (entry:Accessor<MessageEntry>, parent?:ReadingKey, node?:Accessor<ReadingNode>) => {
+    const message = () => entry().message;
+    const [formatted, setFormatted] = createSignal(false);
     const range = () => node?.().textRange;
     const presented = () => node && process.presentedText(node());
     const complete = () => !node?.().item?.body || range()?.start === 0 && range()?.end === range()?.extent;
     const settled = () => isSettledPassage(message(), node?.());
     const edge = (direction:'before'|'after') => parent && node && <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => owner()!.document.hydrateText(parent,node(),api().loadHistoryBody,signal,direction,presented())}/>;
-    return <div class={`flower-side-message flower-message-row flower-message-row-${message().role}`} data-role={message().role}
+    return <div class={`flower-side-message flower-message-row flower-message-row-${message().role}`} data-role={message().role} data-flower-message-id={message().id}
       ref={() => { if (node) createEffect(() => {
         const item = node(), key = admittedMessageRequestKey(item.item?.kind,item.key.id);
         if (key && (message().content || message().blocks?.some(block => block.type === 'image' || block.type === 'file') || range()?.parts.some(part => part.text))) props.published(key);
       }); }}>
+      <Show when={message().role === 'user' && props.editScope?.editing(message().id)} fallback={
       <div class={`flower-message-block-stack flower-message-block-stack-${message().role}`}>
       <For each={message().blocks?.filter(block => block.type === 'image')}>{block => props.renderImage(block.src, block.alt || props.copy.attachments.preview, message().id)}</For>
       <FlowerMessageBubble user={message().role === 'user'} streaming={message().live} data-flower-selectable-passage={settled() ? '' : undefined}>
       <Show when={message().blocks?.some(block => block.type === 'file')}>
         <ul class="flower-side-files" aria-label={props.copy.attachments.listLabel}><For each={message().blocks}>{block => block.type === 'file' && <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/>{block.name}</li>}</For></ul>
       </Show>
-      <Show when={range() || presented() !== undefined} fallback={<Show when={message().role === 'user'} fallback={<FlowerMarkdownBlock content={message().content} streaming={message().live}
+      <Show when={range() || presented() !== undefined} fallback={<Show when={message().role === 'user' && !formatted()} fallback={<FlowerMarkdownBlock userLineBreaks={message().role === 'user'} content={message().content} streaming={message().live}
         codePreviews mediaLabels={props.copy.chat.media} mediaEnabled={false} diagramLabels={props.copy.chat.diagram}
         copyCodeLabel={props.copy.chat.copyCode} codeCopiedLabel={props.copy.chat.codeCopied}/>}><span class="flower-message-plain-text">{message().content}</span></Show>}>
         <FlowerReadingRangeBody markdown={message().role !== 'user'} formatLabel={props.copy.chat.history.expand} boundary={edge} />
       </Show>
       <For each={message().references}>{ref => ref.kind === 'text' && ref.text && <blockquote>{ref.text}</blockquote>}</For>
       </FlowerMessageBubble>
+      <Show when={message().role === 'user'}>
+        <FlowerUserMessageActions id={message().id} createdAt={message().created_at_ms} labels={props.copy.chat}
+          original={parent && node && node().item?.body ? signal => owner()!.document.textForAction(parent,node(),api().loadHistoryBody,signal)
+            : !message().body_pending && message().content ? () => message().content : undefined} copyPending={Boolean(message().body_pending)}
+          formatted={formatted()} toggle={message().content || node?.().item?.body ? () => {
+            if (parent && node && range()) owner()!.document.formatText(parent,node());
+            setFormatted(value => !value);
+          } : undefined} formatPending={!complete()} editing={props.editScope?.actions(entry(), latestUser() === message().id)} onError={props.onError}/>
+      </Show>
       <Show when={node && node() === tailNode() && settled() && complete() && (message().content || range()?.extent)}><div ref={tailRef} aria-hidden="true" style={{height:'1px'}}/></Show>
       </div>
+      }>{props.editScope!.editor()}</Show>
     </div>;
   };
   type MessageEntry = Extract<FlowerTimelineEntry, {type: 'message'}>;
@@ -142,7 +160,7 @@ export function FlowerSideReading(props: {
   }}</FlowerKeyedList>;
   const renderEntry = (entry: Accessor<MessageEntry>, parent?: ReadingKey, node?: Accessor<ReadingNode>) => {
     const onlyActivity = () => entry().blocks.length > 0 && entry().blocks.every(block => block.type === 'activity' || block.type === 'tool_preview');
-    return <Show when={onlyActivity()} fallback={renderMessage(() => entry().message, parent, node)}>{activityBody(entry)}</Show>;
+    return <Show when={onlyActivity()} fallback={renderMessage(entry, parent, node)}>{activityBody(entry)}</Show>;
   };
   const activity = process.timelineProps({entry: renderEntry,
     tool: item => heading(item, () => Boolean(execution())), preview: headings.argumentPreviewHeading});
