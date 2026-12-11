@@ -68,15 +68,15 @@ describe('consecutive tool presentation', () => {
     expect(readingActivityGroups([left, { ...command, run_id: 'other' }, right])).toHaveLength(3);
   });
   it('bridges adjacent reading sequences across a confirmed no-op goal review', () => {
-    const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run' };
+    const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, revision: 1, created_at: '', turn_id: 'turn', run_id: 'run' };
     const before: ReadingNode = { ...process, key: { kind: 'sequence', id: 'before' }, tool_count: 3 };
     const review: ReadingNode = { ...process, key: { kind: 'item', id: 'review' }, tool: {
       name: 'goal_manage', status: 'success', facts: 8,
       goal: { operation: 'review', version: 1, applied: false, outcome: 'completed' },
     } };
     const after: ReadingNode = { ...process, key: { kind: 'sequence', id: 'after' }, tool_count: 4 };
-    const pendingReview = { ...review, tool: { ...review.tool!, status: 'running' } };
-    const unknownReview = { ...review, tool: { ...review.tool!, goal: { operation: 'review', version: 1, applied: false } } };
+    const pendingReview: ReadingNode = { ...review, tool: { ...review.tool!, status: 'running' } };
+    const unknownReview: ReadingNode = { ...review, tool: { ...review.tool!, goal: { operation: 'review', version: 1, applied: false } } };
 
     expect(readingActivityGroups([before, review, after])).toMatchObject([{
       key: before.key,
