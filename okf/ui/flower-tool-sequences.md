@@ -19,7 +19,7 @@ Show counts, failures and unconfirmed outcomes only with exact boundary/item/eve
 
 ## Disclosure and bodies
 
-Private conversations place live tools and thinking in their owning turn using the same timeline as the parent. Once that turn appears in the child's history, its disclosure reconciles current activity, counts and published members by thread, turn, run and item. Reads and actions use the child's parent-scoped adapter.
+Private conversations place live tools and thinking in their owning turn using the same timeline as the parent. Once that turn appears in the child's history, its disclosure reconciles current activity, counts and published members by thread, turn, run and item. Reads and actions use the child's parent-scoped adapter. Child message wrappers add no outer vertical margin; the shared timeline alone owns spacing between adjacent visible blocks.
 
 In the published timeline a complete activity-only process starts behind one turn button showing turn status and known totals. While folded, the active turn shows its current activity on a separate, noninteractive line below that button. Opening a sole sequence reveals its members directly. Mixed prose, incomplete reading windows and attention boundaries retain their chronological rows. Count approval-bearing tools only from a complete process page. On inspection, use the matching authorized Floret item and leaf for the approval decision. Unknown decisions remain explicit. Pending actions stay in the composer, whose permission selector applies to the next turn.
 
@@ -35,7 +35,7 @@ Only explicit opening completes boundaries. If the first node changes, transfer 
 
 ## Geometry and input
 
-Space adjacent turn blocks 0.75 rem apart across prose, tool summaries, standalone tools, parent events and Goal updates, including the final reply. Turn/reading rows own this gap; parent-event rows add no outer margins. Live and published rows share this spacing. Keep members compact inside an expanded sequence. Use muted tool headings. Reveal new live titles and changed previews at measured final width. Open, page, reopen, reconnect and reduced motion show titles immediately.
+Space adjacent turn blocks 0.75 rem apart across prose, tool summaries, standalone tools, parent events and Goal updates, including the final reply. Turn/reading rows own this gap; parent-event rows and private message wrappers add no outer margins. Live and published rows share this spacing. Keep members compact inside an expanded sequence. Use muted tool headings. Reveal new live titles and changed previews at measured final width. Open, page, reopen, reconnect and reduced motion show titles immediately.
 
 Align the full-width keyboard button with thinking, tool and Goal rows. Use a transparent resting surface and regular secondary text for settled work. Place the chevron beside the count, timing or description. On open emphasize the total, indent once, fade the body and rotate the chevron at final geometry. Draw the guide from the summary icon center to the last elbow. Keep its 1.5 rem hit area (2.75 rem touch) clear of controls. Deep fold restores the button to view. Reduced motion is immediate.
 

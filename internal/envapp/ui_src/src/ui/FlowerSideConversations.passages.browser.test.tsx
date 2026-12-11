@@ -568,7 +568,7 @@ it.each([true, false])('places live private tool calls and thinking inside their
   releaseStop.resolve();
 });
 
-it('opens the same three fetch headings in the parent and private panes with a long URL', async () => {
+it('keeps transcript spacing and fetch headings consistent across parent and private panes', async () => {
   await page.viewport(1400, 850);
   const locale = 'zh-CN';
   const helpers = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
@@ -609,10 +609,15 @@ it('opens the same three fetch headings in the parent and private panes with a l
   await userEvent.click(root.querySelector('.flower-side-trigger')!);
   await waitFor(() => !!root.querySelector('.flower-side-row'));
   await userEvent.click(root.querySelector('.flower-side-row')!);
+  const contentGaps: number[][] = [];
   for (const selector of ['.flower-chat-transcript', '.flower-side-transcript']) {
     const pane = root.querySelector<HTMLElement>(selector)!;
     const toggle = () => pane.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle');
     await expect.poll(() => toggle()?.innerText).toContain(copy.chat.turnProcess.toolCalls(3));
+    const intro = pane.querySelector<HTMLElement>('[data-flower-reading-item="intro"] .flower-message-row')!.getBoundingClientRect();
+    const summary = toggle()!.getBoundingClientRect();
+    const answer = pane.querySelector<HTMLElement>('[data-flower-reading-item="answer"] .flower-message-row')!.getBoundingClientRect();
+    contentGaps.push([summary.top - intro.bottom, answer.top - summary.bottom]);
     toggle()!.focus(); await userEvent.keyboard('{Enter}');
     const targets = () => [...pane.querySelectorAll<HTMLElement>('.flower-activity-inline-row .flower-activity-web-fetch-title-url')];
     await expect.poll(() => targets().map(el => el.title)).toEqual(urls);
@@ -636,6 +641,7 @@ it('opens the same three fetch headings in the parent and private panes with a l
     expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(toggle());
   }
+  expect(contentGaps).toEqual([[12, 12], [12, 12]]);
 });
 
 it('reads saved thinking from the selected private child only after its disclosure is opened', async () => {

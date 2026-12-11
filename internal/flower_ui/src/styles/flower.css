@@ -1418,7 +1418,7 @@
 .flower-side-context { color: var(--muted-foreground); font-size: var(--floe-type-caption); }
 .flower-side-context { display: flex; align-items: center; gap: .5rem; padding-block: .25rem .875rem; }
 .flower-side-context svg { flex-shrink: 0; }
-.flower-side-message { margin-block: .75rem; overflow-wrap: anywhere; }
+.flower-side-message { overflow-wrap: anywhere; }
 .flower-side-conversation blockquote { white-space: pre-wrap; }
 .flower-side-conversation blockquote { border-inline-start: 2px solid var(--primary); margin: .375rem 0; padding-inline-start: .625rem; overflow-wrap: anywhere; color: var(--muted-foreground); }
 .flower-side-conversation > .flower-side-compose { flex: none; margin: 0 .75rem .75rem; }
