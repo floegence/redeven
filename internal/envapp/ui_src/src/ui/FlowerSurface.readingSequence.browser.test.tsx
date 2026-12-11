@@ -4,9 +4,9 @@ import { expect, it, vi } from 'vitest';
 import { cdp, commands, page, userEvent } from 'vitest/browser';
 import { createFlowerReadingDocument, readingRoot, type FlowerReadingTransport, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
 import { projectReadingProcess, readingActivityGroups } from '../../../../flower_ui/src/flowerReadingActivityGroups';
-import type { FlowerRuntimeCurrentItem, FlowerRuntimeUpdate } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerRuntimeCurrentItem, FlowerRuntimeUpdate, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { adapter, deferred, renderSurfaceWithAdapterProps, renderSurfaceWithFocusController, thread } from './FlowerSurface.navigation.testHarness';
-import { liveStream, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
+import { fixtureChunk, liveStream, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 
 const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-12-06T09:00:00Z' };
 const text = (id: string, value: string, ordinal: number): ReadingNode => ({ ...process, key: { kind: 'item', id }, item: { kind: 'assistant', text: value, canonical_ordinal: ordinal } });
@@ -79,15 +79,22 @@ it('settles the exact occurrence without a second timer during the final answer'
   await expect.poll(() => root.querySelector(`[data-flower-activity-item-id="${id}"]`)?.getAttribute('data-flower-activity-status')).toBe('success');
 });
 
-it('keeps nine invocations before the answer through reading deltas, settlement and switching away and back', async () => {
-  const seed = thread({ thread_id: 'continuity', updated_at_ms: Date.parse(process.created_at), messages: [] }), other = thread({ thread_id: 'other', messages: [] });
+it.each([
+  ['main', 'delta'], ['private', 'delta'], ['main', 'current'], ['private', 'current'],
+] as const)('keeps nine invocations before the answer through publication, settlement and switching away and back (%s, %s)', async (pane, updateKind) => {
+  const seed = thread({ thread_id: 'continuity', updated_at_ms: Date.parse(process.created_at), messages: [] }), other = thread({ thread_id: 'other', persistent_side_threads: 'create', messages: [] });
   const calls = Array.from({ length: 9 }, (_, index) => occurrence(`command-${index}`, index + 2, 'success'));
-  const final = { ...text('answer', 'The verified result.', 11), item: { kind: 'assistant' as const, canonical_ordinal: 11, final: true, text: 'The verified result.' } };
+  const resultText = 'The verified result.';
+  const final: ReadingNode = { ...text('answer', resultText, 11), item: { kind: 'assistant', canonical_ordinal: 11, final: true, body: { field: 'content', source_id: 'answer', bytes: resultText.length, preview_bytes: 0 } } };
   const members = calls.map(call => ({ ...tool(call.id), tool: { ...tool(call.id).tool!, description: `Inspect ${call.activity!.tool_id}` } }));
   let version = 1, revision: number | undefined, leaf = 'commands', done = false;
   const preview = (index: number, status: 'running' | 'success') => ({ ...members[index].tool, item_id: calls[index].id, status, started_at_unix_ms: 1000, ...(status === 'success' && { ended_at_unix_ms: 6000 }) });
   const group = () => ({ ...sequence(calls[0].id, 9), sequence_previews: done ? [] : leaf === 'commands' ? [preview(8, 'running'), preview(7, 'running')] : [preview(8, 'success')] });
-  const blocked = deferred<void>(), reading = deferred<void>();
+  const blocked = deferred<void>(), readStarted = deferred<void>();
+  const bodyBlocked = deferred<void>();
+  const loadHistoryBody = vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryBody']>>(async (id, req) => {
+    await bodyBlocked.promise; return fixtureChunk(id, req, resultText);
+  });
   const turn = { ...process, tool_count: 9 };
   const history = () => publishedTranscript(seed, done ? [turn, final] : [turn], 0, { leaf,
     current: { activity: done ? 'idle' : 'active', run_progress: done ? undefined : { phase: 'tool_execution' }, last_outcome: done ? 'completed' : undefined, turn_id: 'turn', run_id: 'run', view_version: version, items: [] },
@@ -96,15 +103,26 @@ it('keeps nine invocations before the answer through reading deltas, settlement 
   const second = publishedTranscript(other, [text('other-row', 'Other conversation.', 1)], 0);
   const baseline = (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
   const live = liveStream(baseline);
-  live.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: [seed, other] });
-  const { runtime: root, setFocusThreadRequest } = renderSurfaceWithFocusController({ ...adapter(true), listThreads: async () => [seed, other], connectLiveStream: live.connect,
-    loadHistory: (id, req, signal) => { if (id === seed.thread_id && req.observer_id) revision = req.reading_revision; return (id === seed.thread_id ? history() : second).loadHistory(id, req, signal); },
-    reading: { ...second.reading, page: async (id, req, signal) => {
-      if (id === seed.thread_id && leaf === 'first-result' && req.parent.kind === 'process') leaf = 'both-results';
-      if (done && id === seed.thread_id) { reading.resolve(); await blocked.promise; }
-      return (id === seed.thread_id ? history() : second).reading.page(id, req, signal);
-    } } }, { request_id: 'open', thread_id: seed.thread_id });
+  const ready = () => live.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: pane === 'main' ? [seed, other] : [seed] });
+  const loadHistory: NonNullable<FlowerSurfaceAdapter['loadHistory']> = (id, req, signal) => {
+    if (id === seed.thread_id && req.observer_id) revision = req.reading_revision;
+    return (id === seed.thread_id ? history() : second).loadHistory(id, req, signal);
+  };
+  const reading: FlowerReadingTransport = { ...second.reading, page: async (id, req, signal) => {
+    if (id === seed.thread_id && leaf === 'first-result' && req.parent.kind === 'process') leaf = 'both-results';
+    if (done && id === seed.thread_id) { readStarted.resolve(); await blocked.promise; }
+    return (id === seed.thread_id ? history() : second).reading.page(id, req, signal);
+  } };
+  ready();
+  const { runtime: root, setFocusThreadRequest } = renderSurfaceWithFocusController(pane === 'main'
+    ? { ...adapter(true), listThreads: async () => [seed, other], connectLiveStream: live.connect, loadHistory, loadHistoryBody, reading }
+    : { ...adapter(), ...second, listThreads: async () => [other], sideConversations: {
+      list: async () => ({ threads: [seed] }), open: (_parent, id, req, signal) => loadHistory(id, req, signal), connect: (_parent, _id, signal) => live.connect({ signal }),
+      reading: () => ({ ...reading, loadHistoryBody }), start: vi.fn(), stop: vi.fn(), send: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn(),
+    } }, { request_id: 'open', thread_id: pane === 'main' ? seed.thread_id : other.thread_id });
   root.style.height = '720px';
+  const click = async (selector: string) => { await expect.poll(() => root.querySelector(selector)).toBeTruthy(); await userEvent.click(root.querySelector(selector)!); };
+  if (pane === 'private') { await click('.flower-side-trigger'); await click('.flower-side-row'); }
   const delta = (items: NonNullable<FlowerRuntimeUpdate['items']>) => {
     live.envelope({ schema_version: 3, kind: 'thread.batch', reading_revision: revision, thread_id: seed.thread_id, update: { thread_id: seed.thread_id, turn_id: 'turn', run_id: 'run', base_version: version, view_version: ++version,
       reading_leaf: leaf, facts: { activity: done ? 'idle' : 'active', queue_count: 0, ...(done ? { last_outcome: 'completed' } : { run_progress: { phase: 'streaming' } }) }, items } });
@@ -112,18 +130,26 @@ it('keeps nine invocations before the answer through reading deltas, settlement 
   const heading = () => root.querySelector<HTMLElement>('.flower-turn-activity-preview');
   await expect.poll(() => heading()?.querySelector('[data-floe-progress-shimmer]')).toBeTruthy();
   leaf = 'first-result';
-  delta([]);
+  if (updateKind === 'delta') delta([]);
+  else {
+    const { window, ...current } = baseline;
+    const { reading_page: _opening, ...bounds } = window!;
+    live.envelope({ schema_version: 3, kind: 'thread.batch', reading_revision: revision, thread_id: seed.thread_id,
+      current: { ...current, view_version: ++version }, window: { ...bounds, leaf_id: leaf } });
+  }
   await expect.poll(() => heading()?.querySelector('.flower-activity-inline-duration')?.textContent).toBe('5s');
   expect(heading()?.querySelector('[data-floe-progress-shimmer]')).toBeNull();
-  const draft = { ...thought, kind: 'assistant' as const, id: 'answer', ordinal: 11, text: final.item.text };
+  const draft = { ...thought, kind: 'assistant' as const, id: 'answer', ordinal: 11, text: resultText };
   const last = calls[8];
   delta([{ kind: 'add', item_id: last.id, item: last }, { kind: 'add', item_id: draft.id, item: draft }]);
-  const answer = () => [...root.querySelectorAll<HTMLElement>('[data-flower-message-id="answer"] p, [data-flower-reading-item="answer"] p')].find(row => row.checkVisibility());
+  const answers = () => [...root.querySelectorAll<HTMLElement>('[data-flower-message-id="answer"] p, [data-flower-reading-item="answer"] p, [data-flower-reading-item="answer"] [data-flower-text-offset], .flower-side-message[data-role="assistant"] p')].filter(row => row.checkVisibility() && row.textContent === draft.text);
+  const answer = () => answers()[0];
   await expect.poll(() => answer()?.textContent).toBe(draft.text);
   const violations: string[] = [];
   const sample = () => {
     const row = answer();
     if (!row) { violations.push('answer disappeared'); return; }
+    if (answers().length !== 1) violations.push('answer duplicated');
     for (const tool of root.querySelectorAll<HTMLElement>('.flower-tool-sequence-preview, .flower-activity-inline-row')) {
       if (tool.checkVisibility() && tool.getBoundingClientRect().top >= row.getBoundingClientRect().bottom) violations.push('command below answer');
     }
@@ -133,19 +159,26 @@ it('keeps nine invocations before the answer through reading deltas, settlement 
   try {
     leaf = 'complete'; done = true;
     delta([last, draft].map(item => ({ kind: 'remove' as const, item_id: item.id })));
-    await reading.promise; await paint(); blocked.resolve();
+    await readStarted.promise; await paint(); blocked.resolve();
     await expect.poll(summary).toContain('Completed'); await paint(); sample();
+    await expect.poll(() => loadHistoryBody.mock.calls.length).toBeGreaterThan(0);
+    expect(answer()?.closest('[data-flower-reading-item="answer"]')).toBeTruthy();
+    bodyBlocked.resolve(); await expect.poll(() => answer()?.tagName).toBe('P'); await paint(); sample();
     expect(violations).toEqual([]);
-  } finally { cancelAnimationFrame(frame); blocked.resolve(); }
+  } finally { cancelAnimationFrame(frame); blocked.resolve(); bodyBlocked.resolve(); }
   const before = summary();
   expect(before).toContain('9 tool calls');
-  setFocusThreadRequest({ request_id: 'away', thread_id: other.thread_id });
-  await expect.poll(() => root.innerText).toContain('Other conversation.');
-  setFocusThreadRequest({ request_id: 'back', thread_id: seed.thread_id });
+  if (pane === 'main') {
+    setFocusThreadRequest({ request_id: 'away', thread_id: other.thread_id });
+    await expect.poll(() => root.innerText).toContain('Other conversation.');
+    setFocusThreadRequest({ request_id: 'back', thread_id: seed.thread_id });
+  } else {
+    await click('.flower-side-back'); ready(); await click('.flower-side-row');
+  }
   await expect.poll(() => answer()?.textContent).toBe(draft.text);
   expect(summary()).toBe(before);
   await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!);
-  await expect.poll(() => [...root.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')].filter(row => row.checkVisibility()).map(row => row.dataset.flowerActivityItemId)).toEqual(calls.map(call => call.id));
+  await expect.poll(() => [...root.querySelectorAll<HTMLElement>('[data-flower-activity-status]')].filter(row => row.checkVisibility()).map(row => row.closest<HTMLElement>('[data-flower-reading-node]')?.dataset.flowerReadingNode)).toEqual(calls.map(call => JSON.stringify(['item', call.id])));
 });
 
 it.each([390, 1200])('keeps approval-separated activity in one turn disclosure at %i px', async width => {

@@ -1,7 +1,11 @@
 import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import { readingIdentity, createFlowerReadingDocument, type FlowerReadingTransport, type ReadingChoices, type ReadingExecution, type ReadingKey, type ReadingPage } from './flowerReadingDocument';
 import type { FlowerScrollTailController } from './flowerScrollTail';
-import type { FlowerRuntimeCurrentView } from './contracts/flowerSurfaceContracts';
+import type { FlowerRuntimeCurrentView, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
+
+export function activeFlowerReadingExecution(thread?: FlowerThreadSnapshot) {
+  return thread?.active_run_id && thread.active_run_id === thread.current_execution?.run_id ? thread.current_execution : undefined;
+}
 
 function interruptedOpeningTurn(page: ReadingPage, current: FlowerRuntimeCurrentView) {
   const { thread_id, turn_id, run_id, activity, last_outcome } = current;

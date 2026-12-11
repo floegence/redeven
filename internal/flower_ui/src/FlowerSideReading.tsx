@@ -1,6 +1,6 @@
 import { createFlowerToolHeadings } from './flowerToolHeadings';
 import { createFlowerMotionPreference } from './flowerMotionPreference';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type Accessor } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type Accessor } from 'solid-js';
 import { FileText } from '@floegence/floe-webapp-core/icons';
 import { FlowerReadingMessage, FlowerReadingRangeBody } from './FlowerReadingMessage';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
@@ -14,8 +14,8 @@ import { FlowerSequenceHeadingPart, FlowerToolSequenceNode } from './FlowerToolS
 import { flowerActivityIdentity } from './flowerActivityIdentity';
 import { flowerToolCallPreviewIdentity } from './toolCallPreview';
 import { FlowerQueuedMessage } from './chat/FlowerQueuedMessage';
-import { createFlowerReadingSession } from './flowerReadingSession';
-import { readingRoot, type ReadingKey, type ReadingNode } from './flowerReadingDocument';
+import type { createFlowerReadingSession } from './flowerReadingSession';
+import { readingRoot, type ReadingExecution, type ReadingKey, type ReadingNode } from './flowerReadingDocument';
 import { createActivityFieldReader, pinnedActivityReader } from './activityFieldReader';
 import type { PrivateActivityRow } from './privateActivityScope';
 import { readingToolBlock } from './flowerReadingTool';
@@ -57,24 +57,18 @@ function BodyEdge(props: {direction:'before'|'after'; scroll:FlowerScrollTailCon
 export function FlowerSideReading(props: {
   renderTool?: (row: PrivateActivityRow) => import('solid-js').JSX.Element;
   renderImage: (src: string, name: string, messageID: string) => import('solid-js').JSX.Element;
-  parent: string; child: string; api: SideConversationAdapter; view: SideDetail; copy: FlowerSurfaceCopy;
+  child: string; api: ReturnType<SideConversationAdapter['reading']>; session: ReturnType<typeof createFlowerReadingSession>; execution: Accessor<ReadingExecution | undefined>; view: SideDetail; copy: FlowerSurfaceCopy;
   runtimeID: string; clock: Accessor<number>;
   scroll: FlowerScrollTailController; tail:(marker:HTMLElement|undefined)=>void; published:(requestKey:string)=>void;
 }) {
-  // Observer frames replace the detail snapshot, not the identity of its reader.
-  const child = createMemo(() => props.child);
-  const api = createMemo(() => props.api.reading(props.parent,child()));
+  const { session, execution } = props;
+  const api = () => props.api;
   const fields = createMemo(() => {
     const reader = createActivityFieldReader(api());
     onCleanup(reader.dispose);
     return reader;
   });
   const connection = () => props.view.observation.epoch;
-  const execution = () => {
-    const v = props.view.current;
-    return v.activity === 'active' && v.run_id && v.turn_id ? {turn_id:v.turn_id,run_id:v.run_id,status:props.view.thread.status} : undefined;
-  };
-  const session = createFlowerReadingSession(child, api, props.scroll, () => props.api, execution);
   const project = createFlowerTimelineProjection();
   const liveEntries = createMemo(() => project(props.view.thread).filter(belongsInReadingTail));
   const process = createFlowerReadingProcess(session, () => props.view.thread, liveEntries);
@@ -96,9 +90,6 @@ export function FlowerSideReading(props: {
       </div></div>
     </div>
   );
-  const opening = createMemo(() => props.view.opening);
-  createEffect(() => { const page = opening(); untrack(() => session.acceptOpening(page,props.view.current)); });
-  createEffect(() => session.observe(props.child,props.view.leaf,Boolean(execution())));
   const owner = () => { session.revision(); const o = session.current(); return o?.prepared && o.document.ready() ? o : undefined; };
   const tailNode = createMemo(() => {
     const o = owner(), v = props.view;
@@ -109,9 +100,10 @@ export function FlowerSideReading(props: {
   const tailRef = (marker:HTMLElement) => { props.tail(marker); onCleanup(() => props.tail(undefined)); };
   const renderMessage = (message:Accessor<FlowerChatMessage>, parent?:ReadingKey, node?:Accessor<ReadingNode>) => {
     const range = () => node?.().textRange;
+    const presented = () => node && process.presentedText(node());
     const complete = () => !node?.().item?.body || range()?.start === 0 && range()?.end === range()?.extent;
     const settled = () => isSettledPassage(message(), node?.());
-    const edge = (direction:'before'|'after') => parent && node && <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => owner()!.document.hydrateText(parent,node(),api().loadHistoryBody,signal,direction)}/>;
+    const edge = (direction:'before'|'after') => parent && node && <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => owner()!.document.hydrateText(parent,node(),api().loadHistoryBody,signal,direction,presented())}/>;
     return <div class={`flower-side-message flower-message-row flower-message-row-${message().role}`} data-role={message().role}
       ref={() => { if (node) createEffect(() => {
         const item = node(), key = admittedMessageRequestKey(item.item?.kind,item.key.id);
@@ -123,7 +115,7 @@ export function FlowerSideReading(props: {
       <Show when={message().blocks?.some(block => block.type === 'file')}>
         <ul class="flower-side-files" aria-label={props.copy.attachments.listLabel}><For each={message().blocks}>{block => block.type === 'file' && <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/>{block.name}</li>}</For></ul>
       </Show>
-      <Show when={range()} fallback={<Show when={message().role === 'user'} fallback={<FlowerMarkdownBlock content={message().content} streaming={message().live}
+      <Show when={range() || presented() !== undefined} fallback={<Show when={message().role === 'user'} fallback={<FlowerMarkdownBlock content={message().content} streaming={message().live}
         codePreviews mediaLabels={props.copy.chat.media} mediaEnabled={false} diagramLabels={props.copy.chat.diagram}
         copyCodeLabel={props.copy.chat.copyCode} codeCopiedLabel={props.copy.chat.codeCopied}/>}><span class="flower-message-plain-text">{message().content}</span></Show>}>
         <FlowerReadingRangeBody markdown={message().role !== 'user'} formatLabel={props.copy.chat.history.expand} boundary={edge} />
@@ -159,7 +151,7 @@ export function FlowerSideReading(props: {
     <Show when={owner()} keyed>{o => <FlowerReadingTimeline document={o.document} revision={session.revision} scroll={props.scroll} copy={props.copy.chat} activeExecution={execution()} {...activity}
       renderBodyBoundary={(parent,node,direction) => <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => o.document.hydrateText(parent,node,api().loadHistoryBody,signal,direction)}/>}
       renderNode={(parent,node) => {
-        if (!node().tool) return <FlowerReadingMessage threadID={props.child} document={o.document} parent={parent} node={node()} scroll={props.scroll} transport={o.api} copy={props.copy.chat} render={entry => renderEntry(entry,parent,node)}/>;
+        if (!node().tool) return <FlowerReadingMessage threadID={props.child} document={o.document} parent={parent} node={node()} scroll={props.scroll} transport={o.api} copy={props.copy.chat} presentedText={() => process.presentedText(node())} render={entry => renderEntry(entry,parent,node)}/>;
         const item = createMemo(() => process.toolTitle(node()));
         const confirmed = () => matchesExecution(node().turn_id, node().run_id);
         if (!props.renderTool || !api().loadActivityStructure) return toolRow(item, confirmed);

@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-11: Specify the shared tool and reply handoff for private and main Flower transcripts.
+
 - 2026-12-11: Bind Flower tool status and placement to the same occurrence through streaming, publication and reopening.
 
 - 2026-12-10: Unify Flower detail read demand and bind snapshot-only status to each retained conversation.

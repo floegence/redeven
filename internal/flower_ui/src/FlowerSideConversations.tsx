@@ -18,6 +18,7 @@ import type { FlowerAttachmentPreviewSource } from './attachments/FlowerAttachme
 import { observeSideConversation, type SideDetail } from './sideConversationObservation';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerSideReading } from './FlowerSideReading';
+import { activeFlowerReadingExecution, createFlowerReadingSession } from './flowerReadingSession';
 import { FlowerReplyOutcome, FlowerTurnError } from './FlowerTurnError';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
 import { hasVisibleFlowerText } from './authoredText';
@@ -106,6 +107,10 @@ export function createFlowerSideConversations(options: {
     smoothContentGrowth: true, liveContentGrowing: () => detail()?.current.activity === 'active',
     requestAnimationFrame: cb => requestAnimationFrame(cb), cancelAnimationFrame: id => cancelAnimationFrame(id) });
   onCleanup(() => scroll.dispose());
+  const readingChild = createMemo(() => detail()?.thread.thread_id ?? '');
+  const readingAPI = createMemo(() => readingChild() ? options.adapter().sideConversations?.reading(options.parent(), readingChild()) : undefined);
+  const execution = () => activeFlowerReadingExecution(detail()?.thread);
+  const reading = createFlowerReadingSession(readingChild, readingAPI, scroll, () => options.adapter().sideConversations, execution);
   const [readMarker,setReadMarker] = createSignal<HTMLElement>();
   const receiptScope = () => ({seen:new Map<string,number>(), marking:new Set<string>()});
   let receipts = receiptScope();
@@ -346,7 +351,7 @@ export function createFlowerSideConversations(options: {
     const p = place(), adapter = options.adapter().sideConversations, parent = options.parent(); reload();
     if (!p || !p.child || p.parent !== parent || !adapter) {setLoading(false); return;}
     setLoading(true);
-    const reader = observeSideConversation(adapter, parent, p.child, view => {
+    const reader = observeSideConversation(adapter, parent, p.child, (view, live, page) => {
       if (!current(p)) return;
       const key = draftKey(p), sent = submissions.get(key), command = sent?.next;
       if (sent && command && view.current.thread_id === p.child && observedTurnRequestKeys(view.current).has(command.client_request_id)) {
@@ -358,7 +363,10 @@ export function createFlowerSideConversations(options: {
         void releaseSubmissionScope(sent, adapter);
         changed();
       }
-      setDetail(view); setLoading(false);
+      setDetail(view);
+      if (page) reading.acceptOpening(page, view.current);
+      reading.observe(view.thread.thread_id, view.leaf, live);
+      setLoading(false);
     }, error => { if (current(p)) { setAdmitted([]); setMenu(undefined); setEditor(undefined); setDetail(undefined); setLoading(false); fail(error); } }, () => {if(current(p)) { setLoading(true); setMenu(undefined); setEditor(undefined); setDetail(undefined); }});
     onCleanup(() => reader.close());
   });
@@ -748,7 +756,7 @@ export function createFlowerSideConversations(options: {
       <div class="flower-side-transcript" data-flower-transcript-menu="" ref={el => { scroll.bind(el); scroll.startFollowing(); onCleanup(() => scroll.bind(undefined)); }} tabIndex={composingFirst() ? -1 : 0} aria-busy={loading()} onScroll={scroll.onScroll} onWheel={scroll.onWheel} onPointerDown={scroll.onPointerDown} onTouchMove={scroll.onTouchMove} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e); else scroll.onKeyDown(e);}}>
         <div>
           <div class="flower-side-context"><Workflow aria-hidden="true" class="h-4 w-4"/><Show when={composingFirst()}><h3>{copy().threadList.newSideChat}</h3></Show><span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span></div>
-          <Show when={detail()}>{view => <FlowerSideReading parent={place()!.parent} child={view().thread.thread_id} view={view()} scroll={scroll} copy={copy()} api={options.adapter().sideConversations!} tail={setReadMarker}
+          <Show when={detail()}>{view => <FlowerSideReading child={view().thread.thread_id} view={view()} scroll={scroll} copy={copy()} api={readingAPI()!} session={reading} execution={execution} tail={setReadMarker}
             renderTool={options.renderTool} renderImage={(src, name, messageID) => {
               const parent = place()!.parent, child = view().thread.thread_id, host = options.adapter();
               const request = messageID.replace(/^(?:user|steer):/u, ''), upload = previewUploadID(src);

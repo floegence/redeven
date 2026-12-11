@@ -10,7 +10,7 @@ import { readingMessage } from './flowerReadingMessageProjection';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
-import { createFlowerReadingSession } from './flowerReadingSession';
+import { activeFlowerReadingExecution, createFlowerReadingSession } from './flowerReadingSession';
 import { readingIdentity, readingRoot } from './flowerReadingDocument';
 import { createFlowerReadingProcess } from './createFlowerReadingProcess';
 import { PrivateActivityScope } from './privateActivityScope';
@@ -1659,10 +1659,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!transport || transport !== previous?.[1] || runtimeID !== previous?.[2] || entry?.threadId !== threadID) setAdmittedPreview(key, undefined);
     }
   }));
-  const activeReadingExecution = (threadID: string) => {
-    const current = threadCache().views.get(threadID)?.thread;
-    return current?.active_run_id && current.active_run_id === current.current_execution?.run_id ? current.current_execution : undefined;
-  };
+  const activeReadingExecution = (threadID: string) => activeFlowerReadingExecution(threadCache().views.get(threadID)?.thread);
   const mainReading = createFlowerReadingSession(selectedThreadID, readingTransport, transcriptScroll, () => props.adapter.runtime.runtime_id, activeReadingExecution);
   const selectedContentRevision = createMemo(() => {
     mainReading.revision();
@@ -14581,8 +14578,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const entries = subagentDetailTimelineEntries();
       return props.adapter.reading ? entries.filter(belongsInReadingTail) : entries;
     });
-    const { rootRows, publishedRuns, tail, remainingTail, timelineProps, toolTitle, isPendingAssistantText } = createFlowerReadingProcess(session, thread, liveEntries);
-    type AssistantRow = Extract<FlowerTimelineEntry, { type: 'message' }>;
+    const { rootRows, publishedRuns, presentedText, remainingTail, timelineProps, toolTitle } = createFlowerReadingProcess(session, thread, liveEntries);
     const failureNotice = createMemo(() => {
       const current = thread();
       const entry = remainingTail().find(entry => entry.type === 'error');
@@ -14598,7 +14594,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
     const unpublishedTail = createMemo(() => {
       const published = publishedFailure();
-      return remainingTail().filter(entry => entry !== published?.entry && !isPendingAssistantText(entry));
+      return remainingTail().filter(entry => entry !== published?.entry);
     });
     return <div class="flower-transcript-flow">
       <Show when={session.failure()}><button type="button" class="flower-history-gap-button" onClick={() => void session.open()}>{copy().chat.history.failed}</button></Show>
@@ -14623,19 +14619,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               reader: pinnedActivityReader(surfaceActivityFields, { parent, generation: owner.document.generation(), revision }),
             })}</Show>;
           }
-          const presentedText = () => {
-            const source = node();
-            if (!source.turn_id || !source.run_id || !owner.document.awaitingText({ turn_id: source.turn_id, run_id: source.run_id }, source.key.id)) return;
-            return tail().find((entry): entry is AssistantRow => entry.type === 'message' && entry.message.role === 'assistant'
-              && entry.message.id === source.key.id && entry.message.run_id === source.run_id && entry.message.turn_id === source.turn_id
-              && entry.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking'))?.message.content;
-          };
           return <FlowerReadingMessage threadID={owner.threadID} document={owner.document} parent={parent} node={node()} transport={owner.api} copy={copy().chat} scroll={scroll}
-            presentedText={presentedText} render={entry => messageEntry(entry, scroll, thread, media)} />;
+            presentedText={() => presentedText(node())} render={entry => messageEntry(entry, scroll, thread, media)} />;
         };
         const bodyBoundary = (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => {
-          const presented = createMemo(() => tail().find((entry): entry is AssistantRow => entry.type === 'message' && entry.message.role === 'assistant'
-            && entry.message.id === node.key.id && entry.message.run_id === node.run_id && entry.message.turn_id === node.turn_id)?.message.content);
+          const presented = createMemo(() => presentedText(node));
           return historyProseBoundary(() => owner.threadID, scroll, node.key.id, direction,
             signal => requestReadingText({ threadID: owner.threadID, parent, node, document: owner.document }, direction, signal, 'visible', presented()),
             () => visible() && Boolean(presented()));

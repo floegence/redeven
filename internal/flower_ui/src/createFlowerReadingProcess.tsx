@@ -32,25 +32,23 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
     return rootRows()?.find(node => node.key.kind === 'process' && node.turn_id === execution.turn_id && node.run_id === execution.run_id);
   });
   const tail = createFlowerReadingTail(session, thread, liveEntries);
-  const liveAssistantIDs = createMemo(() => {
+  const liveText = createMemo(() => {
+    session.revision();
     const owner = session.current();
-    if (!owner) return new Set<string>();
-    return new Set(tail().flatMap(entry => {
-      if (entry.type !== 'message') return [];
+    const text = new Map<string, string>();
+    if (!owner) return text;
+    for (const entry of tail()) {
+      if (entry.type !== 'message') continue;
       const message = entry.message;
       if (message.thread_id !== owner.threadID || message.role !== 'assistant' || !message.turn_id || !message.run_id
         || !entry.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking')
-        || !owner.document.awaitingText({ turn_id: message.turn_id, run_id: message.run_id }, message.id)) return [];
-      return [JSON.stringify([message.turn_id, message.run_id, message.id])];
-    }));
+        || !owner.document.awaitingText({ turn_id: message.turn_id, run_id: message.run_id }, message.id)) continue;
+      text.set(JSON.stringify([message.turn_id, message.run_id, message.id]), message.content);
+    }
+    return text;
   });
-  const preservesLiveText = (node: ReadingNode) => {
-    if (node.item?.kind !== 'assistant' || !node.turn_id || !node.run_id) return false;
-    return liveAssistantIDs().has(JSON.stringify([node.turn_id, node.run_id, node.key.id]));
-  };
-  const isPendingAssistantText = (entry: FlowerTimelineEntry) => entry.type === 'message' && entry.message.role === 'assistant'
-    && entry.message.turn_id && entry.message.run_id
-    && liveAssistantIDs().has(JSON.stringify([entry.message.turn_id, entry.message.run_id, entry.message.id]));
+  const presentedText = (node: ReadingNode) => node.item?.kind === 'assistant'
+    ? liveText().get(JSON.stringify([node.turn_id, node.run_id, node.key.id])) : undefined;
   const observedHeadings = createMemo(() => {
     const process = activeProcess();
     const entries = process ? tail().filter((entry): entry is Extract<FlowerTimelineEntry, { type: 'message' }> => entry.type === 'message'
@@ -126,11 +124,12 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
   };
   const placement = createMemo(() => {
     const process = activeProcess(), rows = rootRows(), owner = session.current();
-    const rest = unsettledEntries().slice(projection()?.entries.length ?? 0);
+    const rest = unsettledEntries().slice(projection()?.entries.length ?? 0).filter(entry => entry.type !== 'message' || entry.message.role !== 'assistant'
+      || !liveText().has(JSON.stringify([entry.message.turn_id, entry.message.run_id, entry.message.id])));
     const owned: Extract<FlowerTimelineEntry, { type: 'message' }>[] = [];
     if (!owner || !process) return { owned, rest };
     const afterProcess = rows!.slice(rows!.indexOf(process) + 1);
-    const publishedText = new Set([...afterProcess, ...owner.document.rows(process.key)].filter(node => node.item && !preservesLiveText(node)).map(node => node.key.id));
+    const publishedText = new Set([...afterProcess, ...owner.document.rows(process.key)].filter(node => node.item).map(node => node.key.id));
     const remaining = rest.filter(entry => entry.type !== 'message' || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id
       || !publishedText.has(entry.message.id));
     let through = -1;
@@ -179,8 +178,8 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
       get hasDraftWork() { return hasDraftWork(); },
       get draftApprovalIDs() { return draftApprovalIDs(); },
       get draftTail() { return draftTail(); },
-      preserveLiveText: preservesLiveText,
+      preserveLiveText: (node: ReadingNode) => presentedText(node) !== undefined,
     };
   }
-  return { rootRows, publishedRuns, tail, remainingTail, timelineProps, toolTitle, isPendingAssistantText };
+  return { rootRows, publishedRuns, presentedText, remainingTail, timelineProps, toolTitle };
 }
