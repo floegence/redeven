@@ -1,4 +1,5 @@
 import unavailableBaseline from './testdata/unavailableThreadBaseline.json';
+import { mapFlowerThreadSummary } from './flowerLiveMapper';
 import { createThreadCache } from './threadCache';
 import hostWorkDetail from './testdata/hostWorkCompletedDetail.json';
 import passiveHostWorkDetail from './testdata/hostWorkPassiveDetail.json';
@@ -181,11 +182,36 @@ describe('runtime Flower surface adapter read state', () => {
     { summary_unavailable: undefined }, { summary_unavailable: { code: 'network' } },
     { created_at_unix_ms: 1 }, { active_run_id: 'invented-run' }, { run_status: 'idle' },
     { approval_pending_count: 1 }, { input_request: {} }, { run_error: 'fabricated' }, { summary_unavailable: [] },
-  ])('rejects malformed unavailable summaries %j', async patch => {
-    const adapter = createRuntimeFlowerSurfaceAdapter(adapterOptions({ connectLiveStream: async function* () {
-      yield { ...unavailableBaseline, summaries: [{ ...unavailableBaseline.summaries[0], ...patch }] };
-    } }));
-    await expect(adapter.connectLiveStream!({ signal: new AbortController().signal })[Symbol.asyncIterator]().next()).rejects.toThrow('Flower contract error');
+  ])('rejects malformed unavailable summaries %j', patch => {
+    const raw = { ...unavailableBaseline.summaries[0], ...patch };
+    expect(() => mapFlowerThreadSummary(raw, [], adapterOptions().mapperOptions)).toThrow('Flower contract error');
+  });
+
+  it('keeps a terminal peer with stale progress unavailable without invalidating other summaries', async () => {
+    const healthy = { ...unavailableBaseline.summaries[1], read_status: readStatus() };
+    const broken = { ...healthy, thread_id: 'peer', run_status: 'success', active_run_id: '', run_progress: { phase: 'finalizing', run_id: 'old-run', turn_id: 'old-turn' } };
+    const repaired = { ...healthy, thread_id: 'peer', run_status: 'success' };
+    expect(() => mapFlowerThreadSummary(broken, [], adapterOptions().mapperOptions)).toThrow('requires exact active run and turn identity');
+    const adapter = createRuntimeFlowerSurfaceAdapter(adapterOptions({
+      listThreads: async () => ({ threads: [broken, healthy] }),
+      connectLiveStream: async function* () {
+        yield { ...unavailableBaseline, summaries: [healthy, broken] };
+        yield { schema_version: 3, kind: 'summary.batch', summaries: [repaired] };
+      },
+    }));
+    const unavailable = { thread_id: 'peer', status: 'read_only', title: '', summary_unavailable: { code: 'summary_read_failed' } };
+    const page = await adapter.listThreads();
+    expect(page).toMatchObject([unavailable, { thread_id: healthy.thread_id, status: 'idle' }]);
+    expect(page[0]).not.toHaveProperty('run_progress');
+    expect(page[0]).not.toHaveProperty('active_run_id');
+    const reader = adapter.connectLiveStream!({ signal: new AbortController().signal })[Symbol.asyncIterator]();
+    expect((await reader.next()).value).toMatchObject({ summaries: [{ thread_id: healthy.thread_id }, unavailable] });
+    expect((await reader.next()).value).toMatchObject({ summaries: [{ thread_id: 'peer', status: 'success' }] });
+  });
+
+  it.each([[null], [{ thread_id: ' ' }], [{ thread_id: ' peer ' }], [{ thread_id: 7 }], [unavailableBaseline.summaries[1], unavailableBaseline.summaries[1]]])('rejects an unattributable summary batch %#', async (...summaries) => {
+    const adapter = createRuntimeFlowerSurfaceAdapter(adapterOptions({ connectLiveStream: async function* () { yield { ...unavailableBaseline, summaries }; } }));
+    await expect(adapter.connectLiveStream!({ signal: new AbortController().signal })[Symbol.asyncIterator]().next()).rejects.toThrow();
   });
 
   it('passes the independent source icon resolver through read-only adapters', async () => {
@@ -1013,13 +1039,16 @@ describe('runtime Flower surface adapter read state', () => {
 
 describe('canonical title wire contract', () => {
   it('rejects a summary from a runtime without title generation', async () => {
-    const listThreads = vi.fn(async () => ({ threads: [{
+    const row = {
       thread_id: 'old-runtime', title: 'Old title', title_status: 'ready',
       run_status: 'idle', created_at_unix_ms: 1, updated_at_unix_ms: 1,
       read_status: readStatus(),
-    }] }));
-    const adapter = createRuntimeFlowerSurfaceAdapter(adapterOptions({ listThreads }));
-    await expect(adapter.listThreads()).rejects.toThrow('Flower contract error: invalid canonical title snapshot');
+    };
+    const options = adapterOptions({ listThreads: async () => ({ threads: [row] }) });
+    expect(() => mapFlowerThreadSummary(row, [], options.mapperOptions)).toThrow('Flower contract error: invalid canonical title snapshot');
+    await expect(createRuntimeFlowerSurfaceAdapter(options).listThreads()).resolves.toMatchObject([
+      { thread_id: 'old-runtime', status: 'read_only', summary_unavailable: { code: 'summary_read_failed' } },
+    ]);
   });
 });
 

@@ -265,10 +265,28 @@ function mapRuntimeThreadDetailBase(thread: ThreadView, options: Pick<RuntimeFlo
   }, options);
 }
 
-function mapRuntimeSummaryThread(thread: ThreadView, options: RuntimeFlowerSurfaceAdapterOptions): FlowerThreadSummary {
-  const updatedAt = Math.max(0, Math.floor(Number(thread.updated_at_unix_ms ?? 0)));
-  const lastMessageAt = Math.max(0, Math.floor(Number(thread.last_message_at_unix_ms ?? updatedAt)));
-  return mapFlowerThreadSummary({ ...thread, updated_at_unix_ms: Math.max(updatedAt, lastMessageAt) }, [], options.mapperOptions);
+function mapCatalogPage(rows: unknown, source: 'list' | 'live', options: RuntimeFlowerSurfaceAdapterOptions): FlowerThreadSummary[] {
+  if (!Array.isArray(rows)) throw new Error('Flower contract error: summaries must be an array.');
+  const seen = new Set<string>();
+  return rows.map(thread => {
+    const id = thread?.thread_id;
+    if (typeof id !== 'string' || !id || id !== id.trim() || seen.has(id)) {
+      throw new Error('Flower contract error: summary page requires distinct thread identities.');
+    }
+    seen.add(id);
+    try {
+      const summary = source === 'live' && thread.summary_unavailable === undefined
+        ? { ...thread, updated_at_unix_ms: Math.max(0, Math.floor(Number(thread.updated_at_unix_ms ?? 0)), Math.floor(Number(thread.last_message_at_unix_ms ?? 0))) }
+        : thread;
+      return mapFlowerThreadSummary(summary, [], options.mapperOptions);
+    } catch {
+      const { runtimeID, runtimeKind, originEnvPublicID, sourceLabel, targetLabels } = options.mapperOptions;
+      return { thread_id: id, status: 'read_only', summary_unavailable: { code: 'summary_read_failed' },
+        title: '', title_status: 'unset', title_generation: 0, model_id: '', working_dir: '', settings_revision: 0,
+        created_at_ms: 0, updated_at_ms: 0, messages: [], home_runtime_id: runtimeID, home_runtime_kind: runtimeKind,
+        origin_env_public_id: originEnvPublicID, source_label: sourceLabel, target_labels: targetLabels };
+    }
+  });
 }
 
 function mapHistoryWindow(raw: unknown, current?: FlowerRuntimeCurrentView): NonNullable<FlowerRuntimeCurrentView['window']> {
@@ -418,11 +436,7 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
     || value.baseline_complete !== undefined && (typeof value.baseline_complete !== 'boolean' || kind !== 'ready' && kind !== 'summary.batch')) {
     throw new Error('Flower live stream returned an invalid baseline boundary.');
   }
-  const summaries = Array.isArray(value.summaries)
-    ? value.summaries
-        .filter((thread): thread is ThreadView => Boolean(thread && typeof thread === 'object'))
-        .map((thread) => mapRuntimeSummaryThread(thread, options))
-    : undefined;
+  const summaries = value.summaries === undefined ? undefined : mapCatalogPage(value.summaries, 'live', options);
   if (value.viewer_baseline_complete !== undefined && (value.viewer_baseline_complete !== true || !(kind === 'viewer.read_state' && trim(value.thread_id) && value.read_status
     || (kind === 'ready' || kind === 'summary.batch') && value.baseline_complete === true && !summaries?.length))) {
     throw new Error('Flower live stream returned an invalid viewer baseline boundary.');
@@ -580,10 +594,10 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
         signal?.throwIfAborted();
         const result = await options.transport.listThreads({ cursor, limit: 25, signal });
         signal?.throwIfAborted();
-        for (const thread of result.threads ?? []) {
-          const mapped = mapRuntimeThread(thread, options);
-          threads.set(mapped.thread_id, mapped);
-        }
+        const rows = result.threads ?? [];
+        mapCatalogPage(rows, 'list', options).forEach((summary, index) => {
+          threads.set(summary.thread_id, { ...summary, read_status: mapFlowerReadStatus(rows[index].read_status) });
+        });
         read.onPage?.([...threads.values()]);
         cursor = trim(result.next_cursor);
         if (cursor && cursors.has(cursor)) throw new Error('Conversation pagination did not advance.');

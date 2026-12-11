@@ -27,6 +27,8 @@ declare global {
       releaseRuntime: () => void;
       releaseBaseline: () => void;
       releaseFirstPage: () => void;
+      invalidatePeerSummary: () => void;
+      disconnectStream: () => void;
       refreshHealth: () => void;
       publishHTML: (text: string, generating: boolean) => void;
       fileHTML?: string;
@@ -52,6 +54,8 @@ const settledHistory = new URLSearchParams(location.search).has('settled-history
 const densityMode = new URLSearchParams(location.search).has('density');
 const activeTail = new URLSearchParams(location.search).has('active-tail');
 const sendLatest = new URLSearchParams(location.search).has('send-latest');
+const summaryIsolation = new URLSearchParams(location.search).has('summary-isolation');
+let invalidPeerSummary = false;
 let readingInterest: FlowerHistoryRequest = {};
 let goal: FlowerGoal = { version: 1, text: 'Confirm the release and preserve every requirement.', actor: 'user', status: 'active' };
 let releaseGoalRead: ((fail: boolean) => void) | undefined;
@@ -79,9 +83,17 @@ const fixture = window.navigationFixture = {
       receiveStream?.({ stream_id: receiveStreamID, kind: 'chunk', chunk: new TextEncoder().encode('data: ' + frame.data + '\n\n') });
   },
   releaseFirstPage() {
-    for (const frame of flowerLiveWireFixture({ schema_version: 3, kind: 'ready', baseline_complete: !progressiveMode, summaries: [thread], ...(sendLatest ? { observer_id: 'desktop-send-observer' } : {}) }, 'navigation-ready'))
+    const summaries = summaryIsolation ? [peerSummary(), thread] : [thread];
+    const observer = summaryIsolation ? { observer_id: `observer-${fixture.streams}` } : sendLatest ? { observer_id: 'desktop-send-observer' } : {};
+    for (const frame of flowerLiveWireFixture({ schema_version: 3, kind: 'ready', baseline_complete: !progressiveMode, summaries, ...observer }, 'navigation-ready'))
       receiveStream?.({ stream_id: receiveStreamID, kind: 'chunk', chunk: new TextEncoder().encode('data: ' + frame.data + '\n\n') });
   },
+  invalidatePeerSummary() {
+    invalidPeerSummary = true;
+    for (const frame of flowerLiveWireFixture({ schema_version: 3, kind: 'summary.batch', summaries: [peerSummary(), thread] }, 'peer-update'))
+      receiveStream?.({ stream_id: receiveStreamID, kind: 'chunk', chunk: new TextEncoder().encode('data: ' + frame.data + '\n\n') });
+  },
+  disconnectStream() { receiveStream?.({ stream_id: receiveStreamID, kind: 'end' }); },
   releaseBaseline() {
     for (const frame of flowerLiveWireFixture({ schema_version: 3, kind: 'summary.batch', baseline_complete: true, summaries: [{ ...thread, thread_id: 'older-thread', title: 'Older conversation' }] }, 'navigation-complete'))
       receiveStream?.({ stream_id: receiveStreamID, kind: 'chunk', chunk: new TextEncoder().encode('data: ' + frame.data + '\n\n') });
@@ -124,6 +136,10 @@ const thread = {
   created_at_unix_ms: 1, updated_at_unix_ms: 2, last_message_at_unix_ms: 2,
   read_status: { is_unread: false, snapshot: { activity_revision: 1 }, read_state: { last_seen_activity_revision: 1 } },
 };
+function peerSummary() {
+  return { ...thread, thread_id: 'peer-thread', title: 'Completed conversation', run_status: 'success', active_run_id: '',
+    ...(invalidPeerSummary ? { run_progress: { phase: 'finalizing', turn_id: 'peer-turn', run_id: 'peer-run' } } : {}) };
+}
 const mediaMode = new URLSearchParams(location.search).has('media');
 const mediaRef = `computer://browser-main/${'a'.repeat(64)}`;
 const mediaHTML = '<h1>Daily brief</h1><input aria-label="Reading note"><button onclick="this.textContent=\'Updated\'">Update report</button><a href="#economy">Economy</a><a href="https://example.com/news">News source</a><a href="javascript:alert(1)">Unsupported link</a><section id="economy" style="margin-top:1200px">Economy section</section>';
@@ -192,6 +208,12 @@ const settings: DesktopWelcomeRuntime['settings'] = {
     }
     if (route === 'ai/threads') return { ok: true, data: { threads: [thread] } };
     if (route === 'ai/storage-generation') return { ok: true, data: { storage_generation: 'a'.repeat(32) } };
+    if (summaryIsolation && route === 'ai/threads/peer-thread/history') return { ok: true, data: {
+      thread: peerSummary(), current: { thread_id: 'peer-thread', view_version: 1, activity: 'idle', last_outcome: 'completed',
+        items: [{ id: 'peer-answer', ordinal: 1, kind: 'assistant', turn_id: 'peer-turn', run_id: 'peer-run', text: 'The peer has completed.' }], queue: [], interactions: [] },
+    } };
+    if (summaryIsolation && route === 'ai/threads/peer-thread/history-release') return { ok: true, data: {} };
+    if (summaryIsolation && route === 'ai/threads/peer-thread/read') return { ok: true, data: { read_status: thread.read_status } };
     if (route === 'ai/thread-goal' && goalMode) {
       const input = request.body as FlowerGoalInput;
       fixture.goalRequests.push(input);
@@ -214,7 +236,7 @@ const settings: DesktopWelcomeRuntime['settings'] = {
           reading_page: { parent: { kind: '', id: '' }, thread_id: thread.thread_id, generation: 1, leaf_id: leaf, nodes } };
         return { ok: true, data: { thread, current: { ...current, items: [], window } } };
       }
-      if (sendLatest) {
+      if (sendLatest || summaryIsolation) {
         const input = request.body as FlowerHistoryRequest ?? {};
         fixture.historyRequests.push(input);
         if (input.observer_id) readingInterest = input;
@@ -246,8 +268,18 @@ const settings: DesktopWelcomeRuntime['settings'] = {
       supports_long_text: true, max_count: 10, max_item_bytes: 1000000, max_turn_bytes: 5000000, media_types: [] } };
     if (route === 'ai/upload-staging-scopes') return { ok: true, stagingCapability: 'fixture-capability', data: {
       staging_scope_id: 'scope-1', target_id: (request.body as { target_id: string }).target_id, expires_at_unix_ms: Date.now() + 60000 } };
-    if (route === 'ai/turns' || sendLatest && route === `ai/threads/${thread.thread_id}/turns`) {
+    if (route === 'ai/turns' || (sendLatest || summaryIsolation) && route === `ai/threads/${thread.thread_id}/turns`) {
       fixture.turnRequests.push(request.body);
+      if (summaryIsolation) {
+        const input = request.body as { client_request_id: string; input: { text: string } };
+        current = { ...current, view_version: current.view_version + 1, last_outcome: 'completed',
+          turns: [...current.turns ?? [], { turn_id: 'sent-turn', run_id: 'sent-run', started_at: '2026-10-23T12:02:00Z', ended_at: '2026-10-23T12:02:01Z',
+            outcome: 'completed', elapsed_ms: 1000, waiting_ms: 0, work_duration_ms: 1000, intermediate_item_ids: [], final_item_ids: ['sent-reply'], final_boundary_complete: true }],
+          items: [...current.items ?? [],
+          { id: `user:${input.client_request_id}`, ordinal: 3, kind: 'user', turn_id: 'sent-turn', run_id: 'sent-run', text: input.input.text },
+          { id: 'sent-reply', ordinal: 4, kind: 'assistant', turn_id: 'sent-turn', run_id: 'sent-run', text: 'Command received.' }] };
+        return { ok: true, data: { client_request_id: input.client_request_id, thread_id: thread.thread_id } };
+      }
       if (sendLatest) {
         const input = request.body as { client_request_id: string; input: { text: string } };
         thread.run_status = 'running';
@@ -259,7 +291,7 @@ const settings: DesktopWelcomeRuntime['settings'] = {
       }
       return { ok: false, failureKind: 'transport_unknown', error: { message: 'Delivery is still being confirmed.' } };
     }
-    if (sendLatest && route === `ai/threads/${thread.thread_id}/history-release`) return { ok: true, data: {} };
+    if ((sendLatest || summaryIsolation) && route === `ai/threads/${thread.thread_id}/history-release`) return { ok: true, data: {} };
     return { ok: false, error: { code: 'fixture_unexpected_route', message: `Unexpected fixture route: ${route}` } };
   },
   async prepareRuntimeFlowerAttachment(request) {

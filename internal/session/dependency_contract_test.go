@@ -28,7 +28,7 @@ const (
 	flowersecCoreVersion = "8.3.1"
 	floeWebappVersion    = "0.107.3"
 	floeEnvCoreVersion   = floeWebappVersion
-	floretVersion        = "v7.159.2-0.20261211070621-a4a13f28426c"
+	floretVersion        = "v7.159.2-0.20261211075438-3319a81f3358"
 )
 
 var flowersecNPMPackages = []string{
