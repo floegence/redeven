@@ -826,7 +826,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('request', (request) => void (async () => {
     const pathname = new URL(request.url()).pathname;
-    if (pathname.includes('/_redevplugin/api/plugins/') || pathname.includes('/_redeven_proxy/api/plugins/market')) {
+    if (pathname.includes('/_redevplugin/api/plugins/') || pathname.includes('/_redeven_proxy/api/app-market')) {
       const observation = { method: request.method(), pathname };
       if (pathname.endsWith('/plugins/rpc')) {
         const body = request.postDataJSON();
@@ -841,7 +841,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
     const request = response.request();
     const pathname = new URL(response.url()).pathname;
     if (response.status() >= 400) failedResponses.push({ method: request.method(), pathname, status: response.status() });
-    if (pathname.includes('/_redevplugin/api/plugins/') || pathname.includes('/_redeven_proxy/api/plugins/market')) {
+    if (pathname.includes('/_redevplugin/api/plugins/') || pathname.includes('/_redeven_proxy/api/app-market')) {
       if (/\/_redevplugin\/api\/plugins\/[^/]+\/icon\/[0-9a-f]{64}$/u.test(pathname)) {
         pluginIconResponses.push({
           method: request.method(),

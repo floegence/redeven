@@ -122,7 +122,7 @@ func TestThreadWorkspacePackagedExecution(t *testing.T) {
 	if r.projectDir != "" {
 		t.Fatalf("ambient project inherited: %q", r.projectDir)
 	}
-	if _, err := systemSkillFS.ReadFile("system_skills/redeven-plugin-authoring/SKILL.md"); err != nil {
+	if _, err := systemSkillFS.ReadFile("system_skills/redeven-app-authoring/SKILL.md"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := systemSkillFS.ReadFile("system_skills/redeven-tessiven/SKILL.md"); err != nil {

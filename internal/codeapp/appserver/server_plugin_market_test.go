@@ -15,12 +15,12 @@ import (
 	"github.com/floegence/redeven/internal/pluginmarket"
 )
 
-const pluginMarketCatalogPath = "/_redeven_proxy/api/plugins/market/catalog"
+const pluginMarketCatalogPath = "/_redeven_proxy/api/app-market/catalog"
 const pluginMarketRefreshPath = pluginMarketCatalogPath + "/refresh"
 const pluginMarketEventsPath = pluginMarketCatalogPath + "/events"
-const pluginMarketDetailPath = "/_redeven_proxy/api/plugins/market/plugins/com.example.plugin?generation=41"
+const pluginMarketDetailPath = "/_redeven_proxy/api/app-market/apps/com.example.plugin?generation=41"
 const pluginMarketIconDigest = "949adb221cd3e990ebe350947cc17d1b415d6175f99df98aeb5c47d70fb3cce1"
-const pluginMarketIconPath = "/_redeven_proxy/api/plugins/market/plugins/com.example.plugin/icon?sha256=" + pluginMarketIconDigest
+const pluginMarketIconPath = "/_redeven_proxy/api/app-market/apps/com.example.plugin/icon?sha256=" + pluginMarketIconDigest
 
 func performPluginMarketRequest(server *Server, route func(*http.Request) *http.Request) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(http.MethodGet, pluginMarketCatalogPath, nil)
@@ -43,7 +43,7 @@ func TestServerPluginMarketCatalogReturnsFrozenSnapshot(t *testing.T) {
 		CachedAt:      cachedAt,
 		Stale:         true,
 		Source:        pluginmarket.SnapshotSourceCache,
-		Plugins:       []pluginmarket.CatalogPlugin{},
+		Apps:          []pluginmarket.CatalogApp{},
 	}
 	cap := config.PermissionSet{Read: true}
 	server := &Server{
@@ -120,6 +120,20 @@ func TestServerPluginMarketCatalogFailsClosed(t *testing.T) {
 			t.Fatalf("status = %d, callback called = %t", response.Code, called)
 		}
 	})
+}
+
+func TestAppMarketRetiredCatalogRoute(t *testing.T) {
+	permission := config.PermissionSet{Read: true}
+	server := &Server{localPermissionCap: &permission, pluginMarketSnapshot: func(context.Context) (pluginmarket.Snapshot, error) {
+		t.Fatal("retired route reached the catalog")
+		return pluginmarket.Snapshot{}, nil
+	}}
+	response := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/_redeven_proxy/api/plugins/market/catalog", nil)
+	server.ServeHTTP(response, WithLocalUIEnvRoute(request))
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("retired route returned %d", response.Code)
+	}
 }
 
 func TestServerPluginMarketRefreshUsesExplicitPOST(t *testing.T) {
@@ -248,16 +262,16 @@ func TestServerPluginMarketDetailReturnsManifestPresentation(t *testing.T) {
 	cap := config.PermissionSet{Read: true}
 	server := &Server{
 		localPermissionCap: &cap,
-		pluginMarketDetail: func(_ context.Context, pluginID string) (pluginmarket.PluginDetail, int64, error) {
+		pluginMarketDetail: func(_ context.Context, pluginID string) (pluginmarket.AppDetail, int64, error) {
 			if pluginID != "com.example.plugin" {
 				t.Fatalf("plugin id = %q", pluginID)
 			}
-			return pluginmarket.PluginDetail{
-				PluginID:    pluginID,
+			return pluginmarket.AppDetail{
+				AppID:       pluginID,
 				PublisherID: "com.example.publisher",
 				Presentation: pluginmarket.PresentationFull{
 					DefaultLocale: "en-US",
-					Locales:       []pluginmarket.PresentationFullLocale{{Locale: "en-US", Name: "Example", Summary: "Example summary.", Description: []string{"Example description."}, Keywords: []string{"example"}}},
+					Locales:       []pluginmarket.PresentationFullLocale{{Locale: "en-US", AppName: "Example", Summary: "Example summary.", Description: []string{"Example description."}, Keywords: []string{"example"}}},
 				},
 				Status: "active",
 			}, 41, nil
@@ -275,7 +289,7 @@ func TestServerPluginMarketDetailReturnsManifestPresentation(t *testing.T) {
 		Meta struct {
 			Generation int64 `json:"generation"`
 		} `json:"meta"`
-		Data pluginmarket.PluginDetail `json:"data"`
+		Data pluginmarket.AppDetail `json:"data"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
 		t.Fatal(err)
@@ -303,8 +317,8 @@ func TestServerPluginMarketDetailRequiresMatchingGeneration(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			server := &Server{
 				localPermissionCap: &cap,
-				pluginMarketDetail: func(_ context.Context, pluginID string) (pluginmarket.PluginDetail, int64, error) {
-					return pluginmarket.PluginDetail{PluginID: pluginID}, testCase.generation, nil
+				pluginMarketDetail: func(_ context.Context, pluginID string) (pluginmarket.AppDetail, int64, error) {
+					return pluginmarket.AppDetail{AppID: pluginID}, testCase.generation, nil
 				},
 			}
 			response := performPluginMarketRequest(server, func(request *http.Request) *http.Request {

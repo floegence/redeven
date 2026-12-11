@@ -63,7 +63,7 @@ type Options struct {
 
 type pluginMarketService interface {
 	Refresh(context.Context) (pluginmarket.Snapshot, error)
-	Detail(context.Context, string) (pluginmarket.PluginDetail, int64, error)
+	Detail(context.Context, string) (pluginmarket.AppDetail, int64, error)
 	Icon(context.Context, string, pluginmarket.PresentationIcon) (pluginmarket.IconAsset, error)
 }
 
@@ -275,9 +275,9 @@ func openIntegration(ctx context.Context, opts Options) (opened *Integration, er
 	return integration, nil
 }
 
-func (i *Integration) MarketDetail(ctx context.Context, pluginID string) (pluginmarket.PluginDetail, int64, error) {
+func (i *Integration) MarketDetail(ctx context.Context, pluginID string) (pluginmarket.AppDetail, int64, error) {
 	if i == nil || i.marketService == nil {
-		return pluginmarket.PluginDetail{}, -1, pluginmarket.ErrUnavailable
+		return pluginmarket.AppDetail{}, -1, pluginmarket.ErrUnavailable
 	}
 	return i.marketService.Detail(ctx, pluginID)
 }
@@ -296,9 +296,9 @@ func (i *Integration) MarketIcon(ctx context.Context, pluginID, digest string) (
 	if snapshot == nil {
 		return pluginmarket.IconAsset{}, pluginmarket.ErrReleaseMissing
 	}
-	for _, plugin := range snapshot.Plugins {
+	for _, plugin := range snapshot.Apps {
 		icon := plugin.Presentation.Icon
-		if plugin.PluginID == pluginID && icon != nil && icon.SHA256 == digest {
+		if plugin.AppID == pluginID && icon != nil && icon.SHA256 == digest {
 			return i.marketService.Icon(ctx, pluginID, *icon)
 		}
 	}

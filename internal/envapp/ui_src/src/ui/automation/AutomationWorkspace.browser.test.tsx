@@ -977,7 +977,7 @@ it('opens all three extension catalogs for the current workflow only', async () 
 it.each([1440, 390])('keeps workflow extensions aligned and reachable at %s', async width => {
   localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
   document.documentElement.classList.toggle('dark', width === 1440);
-  const names = ['redeven-automation-authoring', 'redeven-environment', 'redeven-plugin-authoring', 'redeven-tessiven'];
+  const names = ['redeven-automation-authoring', 'redeven-environment', 'redeven-app-authoring', 'redeven-tessiven'];
   state.workflowSkills = Array.from({ length: 16 }, (_, index) => {
     const name = names[index] ?? `research-skill-${index}`;
     return { id: name, name, path: `/skills/${name}/SKILL.md`, description: 'Review the project and prepare a concise report for this workflow.', scope: 'system_bundle', enabled: true, effective: true };

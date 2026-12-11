@@ -98,7 +98,7 @@ func TestAuthorWorkspaceRealHostInstallRecoveryAndDeletion(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(directory, "ui/assets"), 0700); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(directory, "ui/assets/plugin-icon.png"), imageBytes.Bytes(), 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(directory, "ui/assets/app-icon.png"), imageBytes.Bytes(), 0600); err != nil {
 				t.Fatal(err)
 			}
 			path := filepath.Join(directory, "manifest.json")
@@ -110,7 +110,7 @@ func TestAuthorWorkspaceRealHostInstallRecoveryAndDeletion(t *testing.T) {
 			if err := json.Unmarshal(raw, &document); err != nil {
 				t.Fatal(err)
 			}
-			document["presentation"].(map[string]any)["icon"] = map[string]any{"path": "ui/assets/plugin-icon.png"}
+			document["presentation"].(map[string]any)["icon"] = map[string]any{"path": "ui/assets/app-icon.png"}
 			raw, _ = json.Marshal(document)
 			if err := os.WriteFile(path, raw, 0600); err != nil {
 				t.Fatal(err)
@@ -289,7 +289,7 @@ func TestAuthorWorkspaceRealHostInstallRecoveryAndDeletion(t *testing.T) {
 		t.Fatal(err)
 	}
 	encoded, _ := json.Marshal(conflicting)
-	if !bytes.Contains(encoded, []byte(`"ready_for_install":false`)) || !bytes.Contains(encoded, []byte(`plugin_author_package_conflict`)) {
+	if !bytes.Contains(encoded, []byte(`"ready_for_install":false`)) || !bytes.Contains(encoded, []byte(`app_author_package_conflict`)) {
 		t.Fatalf("Flower did not receive actionable installation readiness: %s", encoded)
 	}
 	var conflictResult struct {
@@ -327,7 +327,7 @@ func TestAuthorWorkspaceRealHostInstallRecoveryAndDeletion(t *testing.T) {
 	}
 	before := env.Snapshot()
 	checked := call("check", map[string]any{"artifact_id": conflictResult.Artifact.ID}, true)
-	if checked.Code != 409 || !bytes.Contains(checked.Body.Bytes(), []byte(`plugin_author_package_conflict`)) {
+	if checked.Code != 409 || !bytes.Contains(checked.Body.Bytes(), []byte(`app_author_package_conflict`)) {
 		t.Fatalf("check: %d %s", checked.Code, checked.Body.String())
 	}
 	if after := env.Snapshot(); after.ArtifactID != before.ArtifactID || after.Generation != before.Generation {

@@ -132,7 +132,7 @@ func qualifyAuthorWorkspaceBrowser(t *testing.T, browserScript, reports string) 
 		t.Fatal(err)
 	}
 	dist := filepath.Join(reports, "browser-dist")
-	build := exec.CommandContext(ctx, "node", "scripts/check_plugin_author_browser.mjs", "--build", dist)
+	build := exec.CommandContext(ctx, "node", "scripts/check_app_author_browser.mjs", "--build", dist)
 	build.Dir = repo
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build preview carrier: %v\n%s", err, out)

@@ -440,7 +440,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
           }>{(preview) => (
             <section data-plugin-download-preview class="min-w-0 space-y-3 break-words">
               <div class="flex items-center gap-3"><Package class="h-5 w-5 shrink-0 text-muted-foreground" /><div class="min-w-0">
-                <h2 class="font-semibold">{props.updateItem?.displayName ?? preview().release.plugin_id}</h2>
+                <h2 class="font-semibold">{props.updateItem?.displayName ?? preview().release.app_id}</h2>
                 <p class="text-sm text-muted-foreground">{props.updateItem?.publisher ?? preview().release.publisher_id} · v{preview().release.version} · {formatBytes(preview().release.asset.size, i18n.locale())}</p>
               </div></div>
               <Show when={marketInstall()}><InstallPermissionChoices permissions={marketOptions()} selected={marketSelection()} onChange={setMarketSelection} disabled={pending()} /></Show>

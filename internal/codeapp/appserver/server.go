@@ -108,7 +108,7 @@ type Options struct {
 	PluginMarketSnapshot  func(context.Context) (pluginmarket.Snapshot, error)
 	PluginMarketRefresh   func(context.Context) (pluginmarket.Snapshot, error)
 	PluginMarketSubscribe func(context.Context, int64) ([]pluginmarket.RefreshEvent, <-chan pluginmarket.RefreshEvent, error)
-	PluginMarketDetail    func(context.Context, string) (pluginmarket.PluginDetail, int64, error)
+	PluginMarketDetail    func(context.Context, string) (pluginmarket.AppDetail, int64, error)
 	PluginMarketIcon      func(context.Context, string, string) (pluginmarket.IconAsset, error)
 	// AgentHomeDir is the canonical absolute path to the default home directory.
 	AgentHomeDir                  string
@@ -297,7 +297,7 @@ type Server struct {
 	pluginMarketSnapshot  func(context.Context) (pluginmarket.Snapshot, error)
 	pluginMarketRefresh   func(context.Context) (pluginmarket.Snapshot, error)
 	pluginMarketSubscribe func(context.Context, int64) ([]pluginmarket.RefreshEvent, <-chan pluginmarket.RefreshEvent, error)
-	pluginMarketDetail    func(context.Context, string) (pluginmarket.PluginDetail, int64, error)
+	pluginMarketDetail    func(context.Context, string) (pluginmarket.AppDetail, int64, error)
 	pluginMarketIcon      func(context.Context, string, string) (pluginmarket.IconAsset, error)
 	pluginConnMu          sync.Mutex
 	pluginConns           map[*pluginAdmissionConn]struct{}
@@ -2952,52 +2952,52 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 	}))
 	defer func() { releaseAI() }()
 	switch {
-	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/plugins/market/catalog/events":
+	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/app-market/catalog/events":
 		if _, ok := g.requirePermission(w, r, requiredPermissionRead); !ok {
 			return
 		}
 		g.handlePluginMarketEventStream(w, r)
 		return
 
-	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/plugins/market/catalog/refresh":
+	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/app-market/catalog/refresh":
 		if _, ok := g.requirePermission(w, r, requiredPermissionRead); !ok {
 			return
 		}
 		if r.URL.RawQuery != "" || r.ContentLength != 0 {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid plugin market refresh request"})
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid app market refresh request"})
 			return
 		}
 		if g.pluginMarketRefresh == nil {
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "plugin market is unavailable"})
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "app market is unavailable"})
 			return
 		}
 		snapshot, err := g.pluginMarketRefresh(r.Context())
 		if err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "plugin market refresh failed"})
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "app market refresh failed"})
 			return
 		}
 		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: snapshot})
 		return
 
-	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/_redeven_proxy/api/plugins/market/plugins/") && strings.HasSuffix(r.URL.Path, "/icon"):
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/_redeven_proxy/api/app-market/apps/") && strings.HasSuffix(r.URL.Path, "/icon"):
 		if _, ok := g.requirePermission(w, r, requiredPermissionRead); !ok {
 			return
 		}
-		prefix := "/_redeven_proxy/api/plugins/market/plugins/"
+		prefix := "/_redeven_proxy/api/app-market/apps/"
 		pluginID := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, prefix), "/icon")
 		query, queryErr := url.ParseQuery(r.URL.RawQuery)
 		digests := query["sha256"]
 		if queryErr != nil || !pluginmarketPluginIDPattern.MatchString(pluginID) || len(query) != 1 || len(digests) != 1 || !pluginmarketIconDigestPattern.MatchString(digests[0]) {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid plugin icon request"})
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid app icon request"})
 			return
 		}
 		if g.pluginMarketIcon == nil {
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "plugin market icon is unavailable"})
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "app market icon is unavailable"})
 			return
 		}
 		asset, err := g.pluginMarketIcon(r.Context(), pluginID, digests[0])
 		if err != nil || len(asset.Data) == 0 || asset.SHA256 != digests[0] || (asset.MediaType != "image/png" && asset.MediaType != "image/webp") {
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "plugin market icon is unavailable"})
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "app market icon is unavailable"})
 			return
 		}
 		w.Header().Set("Content-Type", asset.MediaType)
@@ -3008,41 +3008,41 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(asset.Data)
 		return
 
-	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/_redeven_proxy/api/plugins/market/plugins/"):
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/_redeven_proxy/api/app-market/apps/"):
 		if _, ok := g.requirePermission(w, r, requiredPermissionRead); !ok {
 			return
 		}
 		if g.pluginMarketDetail == nil {
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "plugin market is unavailable"})
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "app market is unavailable"})
 			return
 		}
 		query, queryErr := url.ParseQuery(r.URL.RawQuery)
 		generationValues := query["generation"]
 		if queryErr != nil || len(query) != 1 || len(generationValues) != 1 {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid plugin market generation"})
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid app market generation"})
 			return
 		}
 		requestedGeneration, generationErr := strconv.ParseInt(generationValues[0], 10, 64)
 		if generationErr != nil || requestedGeneration < 0 || strconv.FormatInt(requestedGeneration, 10) != generationValues[0] {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid plugin market generation"})
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid app market generation"})
 			return
 		}
-		pluginID := strings.TrimPrefix(r.URL.Path, "/_redeven_proxy/api/plugins/market/plugins/")
+		pluginID := strings.TrimPrefix(r.URL.Path, "/_redeven_proxy/api/app-market/apps/")
 		if !pluginmarketPluginIDPattern.MatchString(pluginID) {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid plugin id"})
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid app id"})
 			return
 		}
 		detail, generation, err := g.pluginMarketDetail(r.Context(), pluginID)
 		if err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "plugin market detail is unavailable"})
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "app market detail is unavailable"})
 			return
 		}
 		if generation < 0 {
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "plugin market detail generation is unavailable"})
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "app market detail generation is unavailable"})
 			return
 		}
 		if generation != requestedGeneration {
-			writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "plugin market generation changed"})
+			writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "app market generation changed"})
 			return
 		}
 		writeJSON(w, http.StatusOK, apiResp{OK: true, Meta: struct {
@@ -3050,17 +3050,17 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}{Generation: generation}, Data: detail})
 		return
 
-	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/plugins/market/catalog":
+	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/app-market/catalog":
 		if _, ok := g.requirePermission(w, r, requiredPermissionRead); !ok {
 			return
 		}
 		if g.pluginMarketSnapshot == nil {
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "plugin market is unavailable"})
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "app market is unavailable"})
 			return
 		}
 		snapshot, err := g.pluginMarketSnapshot(r.Context())
 		if err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "plugin market is unavailable"})
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "app market is unavailable"})
 			return
 		}
 		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: snapshot})

@@ -89,7 +89,7 @@ func TestReceiptIdentityIsPrivateAndScopedToItemAndEnvironment(t *testing.T) {
 		}
 		defer s.Close()
 		for _, id := range []string{"github.repo.123.alpha", "github.repo.123.beta"} {
-			if e := s.Record(t.Context(), "plugin", id, time.Now().UnixMilli()); e != nil {
+			if e := s.Record(t.Context(), "app", id, time.Now().UnixMilli()); e != nil {
 				t.Fatal(e)
 			}
 		}
@@ -117,7 +117,7 @@ func TestCoverageRedirectCancellationAndMalformedAcknowledgement(t *testing.T) {
 				t.Fatal(e)
 			}
 			defer s.Close()
-			s.Record(t.Context(), "plugin", "github.repo.123.alpha", time.Now().UnixMilli())
+			s.Record(t.Context(), "app", "github.repo.123.alpha", time.Now().UnixMilli())
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Location", "/leak")
 				if status == 422 {
@@ -175,6 +175,30 @@ func TestStatisticsSnapshotValidatesIdentityBoundsAndUnknown(t *testing.T) {
 	}
 }
 
+func TestAppReceiptKeepsStoredIdentityAndSendsOnlyAppKind(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "statistics.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	const id = "github.repo.123.weather"
+	at := time.Now().UnixMilli()
+	if err := store.Record(t.Context(), "plugin", id, at); err == nil {
+		t.Fatal("accepted retired public kind")
+	}
+	if err := store.Record(t.Context(), "app", id, at); err != nil {
+		t.Fatal(err)
+	}
+	var storedID string
+	if err := store.db.QueryRow("SELECT event_id FROM adoptions WHERE kind='plugin' AND item_id=?", id).Scan(&storedID); err != nil {
+		t.Fatal(err)
+	}
+	events, err := store.pending(t.Context())
+	if err != nil || len(events) != 1 || events[0].Kind != "app" || events[0].EventID != storedID {
+		t.Fatalf("unexpected App receipt: %v, %v", events, err)
+	}
+}
+
 func TestStoreRejectsSchemaAndRecordDriftWithoutChangingFile(t *testing.T) {
 	for _, statement := range []string{
 		"ALTER TABLE adoptions ADD COLUMN surprise TEXT",
@@ -190,7 +214,7 @@ func TestStoreRejectsSchemaAndRecordDriftWithoutChangingFile(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err = s.Record(t.Context(), "plugin", "github.repo.123.test", time.Now().UnixMilli()); err != nil {
+			if err = s.Record(t.Context(), "app", "github.repo.123.test", time.Now().UnixMilli()); err != nil {
 				t.Fatal(err)
 			}
 			if _, err = s.db.Exec(statement); err != nil {
@@ -227,7 +251,7 @@ func TestUnknownDiscoveryAndMalformedCoverageNeverDiscardReceipts(t *testing.T) 
 	defer s.Close()
 	now := time.Now().UnixMilli()
 	for _, id := range []string{"github.repo.123.unknown", "github.repo.123.known"} {
-		if err = s.Record(t.Context(), "plugin", id, now); err != nil {
+		if err = s.Record(t.Context(), "app", id, now); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -279,7 +303,7 @@ func TestReporterRecoversLazyStoreAndStopsOwnedBackgroundWork(t *testing.T) {
 	var collected atomic.Int32
 	reporter := Reporter{Path: path, Collect: func(ctx context.Context, s *Store) error {
 		collected.Add(1)
-		return s.Record(ctx, "plugin", "github.repo.123.background", time.Now().UnixMilli())
+		return s.Record(ctx, "app", "github.repo.123.background", time.Now().UnixMilli())
 	}}
 	if err := reporter.Flush(t.Context()); err == nil || collected.Load() != 0 {
 		t.Fatal("unavailable outbox was used", err)
@@ -324,12 +348,12 @@ func TestReporterRecoversLazyStoreAndStopsOwnedBackgroundWork(t *testing.T) {
 
 func TestPluginIdentityUsesReleasedRepositoryAndSlugRules(t *testing.T) {
 	for _, id := range []string{"github.repo.123.3d-viewer", "github.repo.9007199254740991." + strings.Repeat("x", 80)} {
-		if !ValidID("plugin", id) {
+		if !ValidID("app", id) {
 			t.Fatalf("valid upstream identity rejected: %s", id)
 		}
 	}
 	for _, id := range []string{"github.repo.123.foo.bar", "github.repo.123.under_score", "github.repo.9007199254740992.name", "github.repo.0123.name", "github.repo.123." + strings.Repeat("x", 81)} {
-		if ValidID("plugin", id) {
+		if ValidID("app", id) {
 			t.Fatalf("invalid upstream identity accepted: %s", id)
 		}
 	}

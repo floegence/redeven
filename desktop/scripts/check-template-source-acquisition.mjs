@@ -18,7 +18,7 @@ await session.run(async () => {
   for (const name of ['template-acquisition-electron', 'template-acquisition-preload']) {
     await build({ entryPoints: [`scripts/fixtures/${name}.ts`], outfile: path.join(temporary, `${name}.cjs`), bundle: true, platform: 'node', format: 'cjs', external: ['electron'] });
   }
-  const result = await fetch('https://plugins.redeven.com/v1/service-templates/catalog', { redirect: 'error' });
+  const result = await fetch('https://apps.redeven.com/v1/service-templates/catalog', { redirect: 'error' });
   assert.equal(result.status, 200);
   const catalog = await result.json();
   assert.ok(catalog.data?.length > 0);

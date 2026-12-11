@@ -541,7 +541,7 @@ func TestNewCreatesDurableReDevPluginState(t *testing.T) {
 
 func TestNewKeepsPackageInspectionAvailableWhileMarketIsOffline(t *testing.T) {
 	market, err := pluginmarket.NewService(pluginmarket.ServiceOptions{
-		Origin:    "https://plugins.redeven.com",
+		Origin:    "https://apps.redeven.com",
 		CachePath: filepath.Join(t.TempDir(), "market-lkg.json"),
 		HTTPClient: &http.Client{Transport: blockingMarketTransport(func(*http.Request) (*http.Response, error) {
 			return nil, errors.New("market offline")
@@ -655,8 +655,8 @@ func (service *controlledMarketService) Refresh(ctx context.Context) (pluginmark
 	return service.snapshot.Clone(), service.err
 }
 
-func (*controlledMarketService) Detail(context.Context, string) (pluginmarket.PluginDetail, int64, error) {
-	return pluginmarket.PluginDetail{}, -1, pluginmarket.ErrUnavailable
+func (*controlledMarketService) Detail(context.Context, string) (pluginmarket.AppDetail, int64, error) {
+	return pluginmarket.AppDetail{}, -1, pluginmarket.ErrUnavailable
 }
 
 func (*controlledMarketService) Icon(context.Context, string, pluginmarket.PresentationIcon) (pluginmarket.IconAsset, error) {
@@ -682,8 +682,8 @@ func (service *scriptedMarketService) Refresh(ctx context.Context) (pluginmarket
 	}
 }
 
-func (*scriptedMarketService) Detail(context.Context, string) (pluginmarket.PluginDetail, int64, error) {
-	return pluginmarket.PluginDetail{}, -1, pluginmarket.ErrUnavailable
+func (*scriptedMarketService) Detail(context.Context, string) (pluginmarket.AppDetail, int64, error) {
+	return pluginmarket.AppDetail{}, -1, pluginmarket.ErrUnavailable
 }
 
 func (*scriptedMarketService) Icon(context.Context, string, pluginmarket.PresentationIcon) (pluginmarket.IconAsset, error) {
@@ -693,7 +693,7 @@ func (*scriptedMarketService) Icon(context.Context, string, pluginmarket.Present
 func TestNewDoesNotWaitForRemotePluginMarket(t *testing.T) {
 	requestStarted := make(chan struct{}, 1)
 	market, err := pluginmarket.NewService(pluginmarket.ServiceOptions{
-		Origin:    "https://plugins.redeven.com",
+		Origin:    "https://apps.redeven.com",
 		CachePath: filepath.Join(t.TempDir(), "market-lkg.json"),
 		HTTPClient: &http.Client{Transport: blockingMarketTransport(func(request *http.Request) (*http.Response, error) {
 			select {
@@ -1031,7 +1031,7 @@ func TestMarketIconUsesVerifiedSnapshotWithoutRefreshingCatalog(t *testing.T) {
 	digest := fmt.Sprintf("%x", sha256.Sum256(data))
 	var requestedPaths []string
 	market, err := pluginmarket.NewService(pluginmarket.ServiceOptions{
-		Origin:    "https://plugins.redeven.com",
+		Origin:    "https://apps.redeven.com",
 		CachePath: filepath.Join(t.TempDir(), "market-lkg.json"),
 		HTTPClient: &http.Client{Transport: blockingMarketTransport(func(request *http.Request) (*http.Response, error) {
 			requestedPaths = append(requestedPaths, request.URL.Path)
@@ -1046,14 +1046,14 @@ func TestMarketIconUsesVerifiedSnapshotWithoutRefreshingCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	icon := &pluginmarket.PresentationIcon{
-		URL:       "/v1/plugins/com.example.metrics/icon?sha256=" + digest,
+		URL:       "/v1/apps/com.example.metrics/icon?sha256=" + digest,
 		MediaType: "image/png",
 		Width:     512,
 		Height:    512,
 		SHA256:    digest,
 	}
-	snapshot := pluginmarket.Snapshot{Plugins: []pluginmarket.CatalogPlugin{{
-		PluginID: "com.example.metrics",
+	snapshot := pluginmarket.Snapshot{Apps: []pluginmarket.CatalogApp{{
+		AppID: "com.example.metrics",
 		Presentation: pluginmarket.PresentationCompact{
 			Icon: icon,
 		},
@@ -1067,7 +1067,7 @@ func TestMarketIconUsesVerifiedSnapshotWithoutRefreshingCatalog(t *testing.T) {
 	if string(asset.Data) != string(data) || asset.SHA256 != digest || asset.MediaType != "image/png" {
 		t.Fatalf("MarketIcon() = %#v", asset)
 	}
-	if len(requestedPaths) != 1 || requestedPaths[0] != "/v1/plugins/com.example.metrics/icon" {
+	if len(requestedPaths) != 1 || requestedPaths[0] != "/v1/apps/com.example.metrics/icon" {
 		t.Fatalf("MarketIcon() requests = %v, want icon only", requestedPaths)
 	}
 }
@@ -1173,7 +1173,7 @@ func TestNewDoesNotTouchRetiredReleaseDocumentCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	market, err := pluginmarket.NewService(pluginmarket.ServiceOptions{
-		Origin: "https://plugins.redeven.com", CachePath: filepath.Join(t.TempDir(), "market.json"),
+		Origin: "https://apps.redeven.com", CachePath: filepath.Join(t.TempDir(), "market.json"),
 		HTTPClient: &http.Client{Transport: blockingMarketTransport(func(*http.Request) (*http.Response, error) { return nil, errors.New("market offline") })},
 	})
 	if err != nil {

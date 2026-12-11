@@ -207,7 +207,7 @@ const pluginPlatformMocks = vi.hoisted(() => {
   };
 });
 const examplePluginCatalog = {
-  pluginID: EXAMPLE_PLUGIN_PACKAGE.plugin_id,
+  pluginID: EXAMPLE_PLUGIN_PACKAGE.app_id,
   publisherID: EXAMPLE_PLUGIN_PACKAGE.publisher_id,
   sourceKind: 'official',
   pluginInstanceID: 'plugin_example_metrics',

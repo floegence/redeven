@@ -21,7 +21,7 @@ const terminalAgentIconManifestPath = path.join(repoRoot, 'assets/terminal_agent
 const flowersecSmokePeerDir = path.join(scriptDir, 'flowersec-smoke-peer');
 const entryPath = '/_redeven_proxy/env/';
 const assetPrefix = `${entryPath}assets/`;
-const pluginMarketCatalogPath = '/_redeven_proxy/api/plugins/market/catalog';
+const pluginMarketCatalogPath = '/_redeven_proxy/api/app-market/catalog';
 const pluginMarketRefreshPath = `${pluginMarketCatalogPath}/refresh`;
 const pluginMarketEventsPath = `${pluginMarketCatalogPath}/events`;
 const hashedAssetPattern = /-[A-Za-z0-9_-]{8,}\.(?:css|js)$/;
@@ -31,7 +31,7 @@ const builtPluginPackageHashes = Object.freeze({
   entries_sha256: 'sha256:8b043db413f20ae08be6252f74bbd82fc17a82592192d40c9947a5fcb9983c0f',
 });
 const builtPluginRelease = Object.freeze({
-  channel: 'stable', publisher_id: 'github.repo.1289352675', plugin_id: 'github.repo.1289352675.metrics', version: '4.4.9',
+  channel: 'stable', publisher_id: 'github.repo.1289352675', app_id: 'github.repo.1289352675.metrics', version: '4.4.9',
   ...Object.fromEntries(Object.entries(builtPluginPackageHashes).map(([key, value]) => [key, value.slice('sha256:'.length)])),
   source: { provider: 'github', repository_id: 1289352675, repository_owner: 'floegence',
     repository_name: 'redeven-official-plugins', release_id: 21, tag: 'metrics-v4.4.9', target_commit: 'a'.repeat(40) },
@@ -56,11 +56,11 @@ const builtPluginInstallPreview = {
 const builtPluginInspectRequest = {
   intent: { action: 'install' },
   expected_archive_sha256: builtPluginRelease.asset.sha256,
-  expected_plugin_id: builtPluginRelease.plugin_id, expected_publisher_id: builtPluginRelease.publisher_id,
+  expected_plugin_id: builtPluginRelease.app_id, expected_publisher_id: builtPluginRelease.publisher_id,
   expected_version: builtPluginRelease.version, expected_package_sha256: builtPluginPackageHashes.package_sha256,
   expected_security_summary_sha256: builtPluginSummarySHA256, expected_contract_set_sha256: builtPluginContractSetSHA256,
   source: { kind: 'github_repository', url: 'https://github.com/floegence/redeven-official-plugins', host: 'redeven',
-    tag: builtPluginRelease.source.tag, plugin_id: builtPluginRelease.plugin_id,
+    tag: builtPluginRelease.source.tag, plugin_id: builtPluginRelease.app_id,
     repository_id: '1289352675', release_id: '21', asset_id: '22' },
 };
 const builtPluginProvenance = {
@@ -73,13 +73,13 @@ const builtPluginProvenance = {
 const builtPluginInspection = {
   inspection_id: 'inspection_built_renderer', expires_at: '2099-01-01T00:00:00Z',
   intent: { action: 'install', plugin_instance_id: builtPluginInstanceID },
-  publisher_id: builtPluginRelease.publisher_id, plugin_id: builtPluginRelease.plugin_id, version: builtPluginRelease.version,
+  publisher_id: builtPluginRelease.publisher_id, plugin_id: builtPluginRelease.app_id, version: builtPluginRelease.version,
   inspected_hashes: builtPluginPackageHashes, source_provenance: builtPluginProvenance,
   execution_approval: { state: 'pending', reason_codes: [], assessed_at: '2026-11-06T00:00:00Z' },
   update_eligibility: { state: 'manual_only', reason_codes: [], assessed_at: '2026-11-06T00:00:00Z' },
   security_summary: builtPluginSecuritySummary, presentation: builtPluginPresentationCatalog(),
 };
-const pluginMarketDetailPath = `/_redeven_proxy/api/plugins/market/plugins/${builtPluginRelease.plugin_id}`;
+const pluginMarketDetailPath = `/_redeven_proxy/api/app-market/apps/${builtPluginRelease.app_id}`;
 const builtPluginPackageURL = builtPluginRelease.asset.url;
 
 const builtDistProxyRuntimeProjection = JSON.stringify({
@@ -303,27 +303,27 @@ async function readJSONRequest(request) {
 
 function builtPluginMarketSnapshot() {
   return {
-    schema_version: 'redeven.plugin_market_snapshot.v2',
+    schema_version: 'redeven.app_market_snapshot.v1',
     generation: 1,
     etag: '"catalog-g1"',
     cached_at: '2026-08-01T10:00:00Z',
     stale: false,
     source: 'remote',
-    plugins: [{
-      plugin_id: builtPluginRelease.plugin_id,
+    apps: [{
+      app_id: builtPluginRelease.app_id,
       publisher_id: builtPluginRelease.publisher_id,
       source_kind: 'official',
       presentation: {
         default_locale: 'en-US',
         locales: [{
           locale: 'en-US',
-          name: 'Fixture Plugin',
+          app_name: 'Fixture Plugin',
           publisher_name: 'Fixture Publisher',
           summary: 'A repository-bound plugin fixture for renderer verification.',
           keywords: ['fixture'],
         }],
       },
-      categories: ['metrics', 'development'],
+      categories: ['development'],
       channels: ['stable'],
       latest: {
         channel: 'stable',
@@ -356,11 +356,11 @@ function builtPluginPresentationCatalog() {
 function builtPluginMarketDetail() {
   const presentation = builtPluginPresentationCatalog();
   return {
-    plugin_id: builtPluginRelease.plugin_id,
+    app_id: builtPluginRelease.app_id,
     publisher_id: builtPluginRelease.publisher_id,
     presentation: {
       default_locale: presentation.default_locale,
-      locales: presentation.locales.map(({ plugin_name: name, ...locale }) => ({ ...locale, name })),
+      locales: presentation.locales.map(({ plugin_name: app_name, ...locale }) => ({ ...locale, app_name })),
     },
     categories: ['development'],
     channels: ['stable'],
@@ -380,7 +380,7 @@ function builtPluginInstalledPlugin() {
   return {
     plugin_instance_id: builtPluginInstanceID,
     publisher_id: builtPluginRelease.publisher_id,
-    plugin_id: builtPluginRelease.plugin_id,
+    plugin_id: builtPluginRelease.app_id,
     version: builtPluginRelease.version,
     active_fingerprint: builtPluginPackageHashes.package_sha256,
     package_hash: builtPluginPackageHashes.package_sha256,
@@ -405,7 +405,7 @@ function builtPluginInstalledPlugin() {
       schema_version: 'redevplugin.manifest.v9',
       publisher: { publisher_id: builtPluginRelease.publisher_id, display_name: 'Fixture Publisher' },
       plugin: {
-        plugin_id: builtPluginRelease.plugin_id,
+        plugin_id: builtPluginRelease.app_id,
         display_name: 'Fixture Plugin',
         version: builtPluginRelease.version,
       },
@@ -748,7 +748,7 @@ async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = 
             kind: 'operation', status: 'running', cursor: 1, cancelable: true,
             created_at: '2026-11-06T00:00:00Z', updated_at: '2026-11-06T00:00:01Z' },
           request_id: expected.request_id, inspection_id: expected.inspection_id,
-          plugin_id: builtPluginRelease.plugin_id, version: builtPluginRelease.version,
+          plugin_id: builtPluginRelease.app_id, version: builtPluginRelease.version,
           package_sha256: expected.expected_package_sha256, mutation_outcome: 'unknown',
         };
         jsonResponse(response, { ok: true, data: installOperation });

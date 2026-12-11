@@ -27,7 +27,7 @@ func buildFlowerConsumer(t *testing.T, ctx context.Context, directory, buildMode
 	}
 	for _, task := range [][]string{
 		{"scripts/check_plugin_flower_browser.mjs", buildMode, filepath.Join(directory, "plugin-ui")},
-		{"scripts/check_plugin_author_browser.mjs", "--build", filepath.Join(directory, "host-ui")},
+		{"scripts/check_app_author_browser.mjs", "--build", filepath.Join(directory, "host-ui")},
 	} {
 		command := exec.CommandContext(ctx, "node", task...)
 		command.Dir = repo

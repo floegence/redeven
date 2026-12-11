@@ -18,7 +18,7 @@ func TestAuthorCapabilityFactsSurviveTheFinalModelBoundary(t *testing.T) {
 		methods = append(methods, map[string]any{"method": fmt.Sprintf("example.method%d", i), "declared": false,
 			"missing_permissions": []string{}, "blockers": []string{"method_not_declared"}})
 	}
-	result := ToolResult{ToolName: "plugin_author_get_status", Status: toolResultStatusSuccess, Data: map[string]any{
+	result := ToolResult{ToolName: "app_author_get_status", Status: toolResultStatusSuccess, Data: map[string]any{
 		"workspace": map[string]any{"source_directory": "/managed/source"}, "documentation": authorguide.Catalog(),
 		"build": map[string]any{"output": strings.Repeat("log", 20000)}, "artifacts": []any{},
 		"preview_inspection": map[string]any{"scope": "author_preview", "state": "observed",
@@ -78,7 +78,7 @@ func TestReleasedAuthorGuidesReachTheModelWithoutLosingExamples(t *testing.T) {
 			if (section == "sdk" || reference.ID != "agent-conversation") && document.Content != published.Content {
 				t.Fatal("platform examples lost")
 			}
-			encoded, err := encodeModelToolResult(ToolResult{ToolName: "plugin_author_read_guide", Status: toolResultStatusSuccess,
+			encoded, err := encodeModelToolResult(ToolResult{ToolName: "app_author_read_guide", Status: toolResultStatusSuccess,
 				Data: data})
 			if err != nil || encoded.result.Truncated || len(encoded.text) > 12000 {
 				t.Fatalf("guide lost at model boundary: %s %v %d", reference.ID, err, len(encoded.text))
@@ -108,7 +108,7 @@ func TestReleasedAuthorGuidesReachTheModelWithoutLosingExamples(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				encoded, err := encodeModelToolResult(ToolResult{ToolName: "plugin_author_read_guide", Status: toolResultStatusSuccess, Data: exact})
+				encoded, err := encodeModelToolResult(ToolResult{ToolName: "app_author_read_guide", Status: toolResultStatusSuccess, Data: exact})
 				var result struct {
 					Data struct{ Method authorguide.Method }
 				}
@@ -121,7 +121,7 @@ func TestReleasedAuthorGuidesReachTheModelWithoutLosingExamples(t *testing.T) {
 }
 
 func TestPluginAuthorStatusRetainsNamingContextInLargeModelResult(t *testing.T) {
-	encoded, err := encodeModelToolResult(ToolResult{ToolName: "plugin_author_get_status", Status: toolResultStatusSuccess, Data: map[string]any{
+	encoded, err := encodeModelToolResult(ToolResult{ToolName: "app_author_get_status", Status: toolResultStatusSuccess, Data: map[string]any{
 		"project":   map[string]any{"title": "Focus timer", "revision": 17},
 		"workspace": map[string]any{"source_directory": "/managed/project/source"},
 		"artifacts": []any{map[string]any{"artifact_id": "latest-build", "stages": strings.Repeat("build evidence ", 1000)}},
@@ -152,10 +152,10 @@ func TestPluginAuthorToolDefinitionsRespectRuntimeEffects(t *testing.T) {
 		if _, err = fltools.ValidateDefinition(normalized); err != nil {
 			t.Fatal(def.Name, err)
 		}
-		if def.Name == "plugin_author_build" && !def.HasCapability(ToolCapabilityShell) {
+		if def.Name == "app_author_build" && !def.HasCapability(ToolCapabilityShell) {
 			t.Fatal("build lost command approval boundary")
 		}
-		if def.Name != "plugin_author_get_status" && def.Name != "plugin_author_read_guide" && !def.RequiresApproval {
+		if def.Name != "app_author_get_status" && def.Name != "app_author_read_guide" && !def.RequiresApproval {
 			t.Fatal("mutation bypasses approval", def.Name)
 		}
 	}
@@ -163,7 +163,7 @@ func TestPluginAuthorToolDefinitionsRespectRuntimeEffects(t *testing.T) {
 
 func TestPluginAuthorInitializationUsesOnlyAnAuthorSlug(t *testing.T) {
 	for _, def := range builtInPluginAuthorToolDefinitions() {
-		if def.Name != "plugin_author_initialize" {
+		if def.Name != "app_author_initialize" {
 			continue
 		}
 		var schema struct {

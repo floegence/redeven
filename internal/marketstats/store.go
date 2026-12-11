@@ -27,6 +27,16 @@ type Event struct {
 const schema = `CREATE TABLE identity (id INTEGER PRIMARY KEY CHECK(id=1),secret BLOB NOT NULL CHECK(length(secret)=32));
 CREATE TABLE adoptions (kind TEXT NOT NULL CHECK(kind IN ('plugin','template')),item_id TEXT NOT NULL,event_id TEXT NOT NULL UNIQUE CHECK(length(event_id)=64),occurred_at INTEGER NOT NULL CHECK(occurred_at>0),state TEXT NOT NULL CHECK(state IN ('pending','sent','excluded')),next_attempt_at INTEGER NOT NULL DEFAULT 0 CHECK(next_attempt_at>=0),PRIMARY KEY(kind,item_id));`
 
+func publicAdoptionKind(stored string) string {
+	if stored == "plugin" {
+		return "app"
+	}
+	if stored == "template" {
+		return stored
+	}
+	return ""
+}
+
 func Open(path string) (*Store, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, errors.New("statistics store path is required")
@@ -127,7 +137,7 @@ func verify(tx *sql.Tx) error {
 			return errors.New("invalid stored adoption identity")
 		}
 		decoded, err := hex.DecodeString(eventID)
-		if !ValidID(kind, id) || err != nil || len(decoded) != 32 || eventID != strings.ToLower(eventID) || at <= 0 || nextAttempt < 0 || (state != "pending" && state != "sent" && state != "excluded") {
+		if !ValidID(publicAdoptionKind(kind), id) || err != nil || len(decoded) != 32 || eventID != strings.ToLower(eventID) || at <= 0 || nextAttempt < 0 || (state != "pending" && state != "sent" && state != "excluded") {
 			return errors.New("invalid stored adoption")
 		}
 	}
@@ -145,6 +155,9 @@ func (s *Store) Close() error {
 func (s *Store) Record(ctx context.Context, kind, id string, at int64) error {
 	if !ValidID(kind, id) || at <= 0 {
 		return errors.New("invalid adoption event")
+	}
+	if kind == "app" {
+		kind = "plugin"
 	}
 	var secret []byte
 	if err := s.db.QueryRowContext(ctx, "SELECT secret FROM identity WHERE id=1").Scan(&secret); err != nil {
@@ -168,6 +181,7 @@ func (s *Store) pending(ctx context.Context) ([]Event, error) {
 		if err := rows.Scan(&e.EventID, &e.Kind, &e.ItemID, &e.OccurredAt); err != nil {
 			return nil, err
 		}
+		e.Kind = publicAdoptionKind(e.Kind)
 		out = append(out, e)
 	}
 	return out, rows.Err()

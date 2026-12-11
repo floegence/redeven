@@ -1932,7 +1932,7 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 	if strings.HasPrefix(toolName, "automation_") {
 		return r.execAutomationTool(ctx, meta, toolName, args)
 	}
-	if strings.HasPrefix(toolName, "plugin_author_") {
+	if strings.HasPrefix(toolName, "app_author_") {
 		return r.execPluginAuthorTool(ctx, meta, toolName, args)
 	}
 	if strings.HasPrefix(toolName, "tessiven_") {

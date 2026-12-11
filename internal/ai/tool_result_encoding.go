@@ -137,7 +137,7 @@ func encodeModelToolResult(result ToolResult) (encodedModelToolResult, error) {
 			preview["error"] = map[string]any{"code": result.Error.Code, "retryable": result.Error.Retryable, "message": toolHeadTailPreview(result.Error.Message, 256)}
 		}
 		// Plugin build/status contracts keep actionable identity and readiness.
-		if strings.HasPrefix(result.ToolName, "plugin_author_") {
+		if strings.HasPrefix(result.ToolName, "app_author_") {
 			data, _, projectionErr := normalizeTruncatedToolPayload(result.ToolName, prepared.Data)
 			if projectionErr != nil {
 				return encodedModelToolResult{}, projectionErr
@@ -258,7 +258,7 @@ func ownsModelOutputBoundary(name string) bool {
 		return true
 	}
 	switch name {
-	case "plugin_author_read_guide":
+	case "app_author_read_guide":
 		// A closed, versioned catalog owns this bounded reference. Keep complete
 		// declarations with their explanation, as with an activated Skill.
 		return true

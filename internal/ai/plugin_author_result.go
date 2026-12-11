@@ -21,7 +21,7 @@ func boundAuthorCapabilityPreview(record map[string]any) (bool, error) {
 		return false, err
 	}
 	inspection["truncated"] = true
-	inspection["read_more"] = "Read the retained full output or call plugin_author_get_status with binding_id and/or method. Omitted methods have not been summarized."
+	inspection["read_more"] = "Read the retained full output or call app_author_get_status with binding_id and/or method. Omitted methods have not been summarized."
 	capabilities["bindings_total"] = len(bindings)
 	capabilities["bindings"] = []any{}
 	for _, raw := range bindings {

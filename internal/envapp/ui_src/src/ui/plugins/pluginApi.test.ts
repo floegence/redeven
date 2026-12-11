@@ -265,18 +265,18 @@ describe('plugin lifecycle client integration', () => {
 
   it('preserves the market detail generation from the local proxy envelope', async () => {
     vi.mocked(fetchLocalApiJSONResponse).mockResolvedValueOnce({
-      data: { plugin_id: 'com.example.plugin', presentation: { default_locale: 'en-US', locales: [] } },
+      data: { app_id: 'com.example.plugin', presentation: { default_locale: 'en-US', locales: [] } },
       meta: { generation: 41 },
       headers: new Headers(),
       status: 200,
     });
 
     await expect(loadPluginMarketDetail('com.example.plugin', 41)).resolves.toMatchObject({
-      plugin_id: 'com.example.plugin',
+      app_id: 'com.example.plugin',
       generation: 41,
     });
     expect(fetchLocalApiJSONResponse).toHaveBeenCalledWith(
-      '/_redeven_proxy/api/plugins/market/plugins/com.example.plugin?generation=41',
+      '/_redeven_proxy/api/app-market/apps/com.example.plugin?generation=41',
       expect.anything(),
     );
   });
@@ -368,7 +368,7 @@ describe('plugin lifecycle client integration', () => {
 
   it('marks an empty stale cache unavailable so the UI can offer a retry', async () => {
     const { mocks } = createClientHarness();
-    const staleSnapshot = { ...OFFICIAL_PLUGIN_MARKET_SNAPSHOT, plugins: [], stale: true, source: 'cache' as const };
+    const staleSnapshot = { ...OFFICIAL_PLUGIN_MARKET_SNAPSHOT, apps: [], stale: true, source: 'cache' as const };
     const lifecycle = createPluginLifecycleAPI(
       mocks as unknown as PluginPlatformClient,
       undefined,
@@ -426,7 +426,7 @@ describe('plugin lifecycle client integration', () => {
     await connectPluginMarketEventStream({ afterSeq: 6, signal, onEvent });
 
     expect(fetchLocalApi).toHaveBeenCalledWith(
-      '/_redeven_proxy/api/plugins/market/catalog/events?after_seq=6',
+      '/_redeven_proxy/api/app-market/catalog/events?after_seq=6',
       expect.objectContaining({ method: 'GET', signal }),
     );
     expect(onEvent).toHaveBeenCalledOnce();
@@ -678,7 +678,7 @@ describe('plugin lifecycle client integration', () => {
   it('observes statistics changes independently of immutable catalog generation', async () => {
     const { mocks } = createClientHarness();
     const next = structuredClone(OFFICIAL_PLUGIN_MARKET_SNAPSHOT);
-    next.plugins[0].adoption = { total: 12, recent: 3, started_at: 1, sampled_at: 2 };
+    next.apps[0].adoption = { total: 12, recent: 3, started_at: 1, sampled_at: 2 };
     const load = vi.fn().mockResolvedValueOnce(OFFICIAL_PLUGIN_MARKET_SNAPSHOT).mockResolvedValue(next);
     const lifecycle = createPluginLifecycleAPI(mocks as unknown as PluginPlatformClient, undefined, load);
     await lifecycle.loadCachedMarketCatalog();
@@ -896,5 +896,5 @@ it('forwards exact recovery targets, reviewed plans and cancellation through the
 });
 
 function installReceipt(): PluginInspectedInstallOperation {
-  return { execution: { ...releaseInstallExecution(), plugin_instance_id: generatedMetricsInstanceID }, request_id: releaseInstallRequestID, inspection_id: 'inspection-1', plugin_id: EXAMPLE_PLUGIN_PACKAGE.plugin_id, version: EXAMPLE_PLUGIN_PACKAGE.version, package_sha256: `sha256:${EXAMPLE_PLUGIN_PACKAGE.package_sha256}`, mutation_outcome: 'committed' };
+  return { execution: { ...releaseInstallExecution(), plugin_instance_id: generatedMetricsInstanceID }, request_id: releaseInstallRequestID, inspection_id: 'inspection-1', plugin_id: EXAMPLE_PLUGIN_PACKAGE.app_id, version: EXAMPLE_PLUGIN_PACKAGE.version, package_sha256: `sha256:${EXAMPLE_PLUGIN_PACKAGE.package_sha256}`, mutation_outcome: 'committed' };
 }

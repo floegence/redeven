@@ -249,12 +249,12 @@ func TestPluginDraftManagedSourceAdmissionRecoveryAndScope(t *testing.T) {
 		if section.Key == "work_binding" {
 			t.Fatal("ordinary model context contains plugin workspace guidance")
 		}
-		if section.Key == "skills" && strings.Contains(section.Text, "redeven-plugin-authoring") {
+		if section.Key == "skills" && strings.Contains(section.Text, "redeven-app-authoring") {
 			t.Fatal("ordinary model context advertises plugin authoring")
 		}
 	}
 	activationContext := contextWithToolAuthorizationSnapshot(t.Context(), PermissionSnapshot{SnapshotID: "authoring", PermissionType: FlowerPermissionFullAccess})
-	if _, _, err := ordinaryRun.activateSkill(activationContext, "redeven-plugin-authoring"); err == nil {
+	if _, _, err := ordinaryRun.activateSkill(activationContext, "redeven-app-authoring"); err == nil {
 		t.Fatal("ordinary run activated dedicated authoring skill")
 	}
 	assertAuthorTools := func(run *run, want int) {
@@ -265,7 +265,7 @@ func TestPluginDraftManagedSourceAdmissionRecoveryAndScope(t *testing.T) {
 		}
 		count := 0
 		for _, def := range registry.Snapshot() {
-			if strings.HasPrefix(def.Name, "plugin_author_") {
+			if strings.HasPrefix(def.Name, "app_author_") {
 				count++
 			}
 		}
@@ -284,7 +284,7 @@ func TestPluginDraftManagedSourceAdmissionRecoveryAndScope(t *testing.T) {
 	for _, section := range contextSnapshot.Sections {
 		if section.Key == "work_binding" {
 			guidanceCount++
-			if !strings.Contains(section.Text, "plugin_author_get_status") || !strings.Contains(section.Text, pluginAuthoringSkillName) {
+			if !strings.Contains(section.Text, "app_author_get_status") || !strings.Contains(section.Text, pluginAuthoringSkillName) {
 				t.Fatal("dedicated runtime context lost authoring guidance")
 			}
 		}
@@ -292,7 +292,7 @@ func TestPluginDraftManagedSourceAdmissionRecoveryAndScope(t *testing.T) {
 	if guidanceCount != 1 {
 		t.Fatalf("plugin workspace context sections=%d want=1", guidanceCount)
 	}
-	if _, _, err := r.activateSkill(activationContext, "redeven-plugin-authoring"); err != nil {
+	if _, _, err := r.activateSkill(activationContext, "redeven-app-authoring"); err != nil {
 		t.Fatal(err)
 	}
 	scope, err := r.runPathScope()

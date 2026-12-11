@@ -21,8 +21,8 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/pluginpkg"
 )
 
-const generatedPluginIconSource = "ui/assets/plugin-icon.svg"
-const generatedPluginIconRaster = "ui/assets/plugin-icon.png"
+const generatedPluginIconSource = "ui/assets/app-icon.svg"
+const generatedPluginIconRaster = "ui/assets/app-icon.png"
 
 // Product qualification only, not an SVG admission parser or sanitizer. The
 // platform validates package and raster evidence; the host never renders SVG.

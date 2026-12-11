@@ -18,7 +18,7 @@ export function officialPluginCatalog(
 const SHA256_DIGEST = /^sha256:[0-9a-f]{64}$/u;
 
 function normalizedInstallPreview(
-  plugin: PluginMarketSnapshot['plugins'][number],
+  plugin: PluginMarketSnapshot['apps'][number],
 ): PluginMarketInstallPreview | undefined {
   const preview = plugin.latest.install_preview;
   if (!preview || !preview.security_summary || !Array.isArray(preview.security_summary.permissions)) return undefined;
@@ -27,9 +27,9 @@ function normalizedInstallPreview(
     || !SHA256_DIGEST.test(preview.contract_set_sha256)
     || !SHA256_DIGEST.test(preview.summary_sha256)) return undefined;
   const release = preview.release;
-  if (!release || release.plugin_id !== plugin.plugin_id || release.publisher_id !== plugin.publisher_id
+  if (!release || release.app_id !== plugin.app_id || release.publisher_id !== plugin.publisher_id
     || release.channel !== plugin.latest.channel || release.version !== plugin.latest.version) return undefined;
-  try { validateGitHubPluginIdentity(release.source.repository_id, release.publisher_id, release.plugin_id); }
+  try { validateGitHubPluginIdentity(release.source.repository_id, release.publisher_id, release.app_id); }
   catch { return undefined; }
   return preview;
 }
@@ -93,7 +93,7 @@ function compactPresentationCatalog(presentation: OfficialPluginCatalogItem['pre
     default_locale: presentation.default_locale,
     locales: presentation.locales.map((locale) => ({
       locale: locale.locale,
-      plugin_name: locale.name,
+      plugin_name: locale.app_name,
       ...(locale.publisher_name ? { publisher_name: locale.publisher_name } : {}),
       summary: locale.summary,
       description: [],
@@ -106,7 +106,7 @@ function compactPresentationCatalog(presentation: OfficialPluginCatalogItem['pre
 }
 
 function validatedMarketIcon(
-  icon: PluginMarketSnapshot['plugins'][number]['presentation']['icon'],
+  icon: PluginMarketSnapshot['apps'][number]['presentation']['icon'],
   pluginID: string,
 ): string | undefined {
   if (!icon || !Number.isSafeInteger(icon.width) || !Number.isSafeInteger(icon.height)
@@ -119,10 +119,10 @@ function validatedMarketIcon(
     const marketOrigin = 'https://plugin-market.invalid';
     const url = new URL(icon.url, marketOrigin);
     const digests = url.searchParams.getAll('sha256');
-    if (url.origin !== marketOrigin || url.pathname !== `/v1/plugins/${pluginID}/icon`
+    if (url.origin !== marketOrigin || url.pathname !== `/v1/apps/${pluginID}/icon`
       || url.hash || [...url.searchParams.keys()].length !== 1 || digests.length !== 1
       || digests[0] !== icon.sha256) return undefined;
-    return `/_redeven_proxy/api/plugins/market/plugins/${pluginID}/icon?sha256=${icon.sha256}`;
+    return `/_redeven_proxy/api/app-market/apps/${pluginID}/icon?sha256=${icon.sha256}`;
   } catch {
     return undefined;
   }
@@ -133,7 +133,7 @@ function fullPresentationCatalog(presentation: PluginAuthorPresentation | Plugin
     default_locale: presentation.default_locale,
     locales: presentation.locales.map((locale) => ({
       locale: locale.locale,
-      plugin_name: 'plugin_name' in locale ? locale.plugin_name : locale.name,
+      plugin_name: 'plugin_name' in locale ? locale.plugin_name : locale.app_name,
       ...(locale.publisher_name ? { publisher_name: locale.publisher_name } : {}),
       summary: locale.summary,
       description: [...locale.description],
@@ -150,18 +150,18 @@ function fullPresentationCatalog(presentation: PluginAuthorPresentation | Plugin
 }
 
 function projectMarketSnapshot(snapshot: PluginMarketSnapshot): OfficialPluginCatalogItem[] {
-  if (snapshot.schema_version !== 'redeven.plugin_market_snapshot.v2'
+  if (snapshot.schema_version !== 'redeven.app_market_snapshot.v1'
     || !Number.isSafeInteger(snapshot.generation)
     || snapshot.generation < 0
-    || !Array.isArray(snapshot.plugins)) {
+    || !Array.isArray(snapshot.apps)) {
     throw new Error('Plugin market snapshot metadata is invalid');
   }
-  return snapshot.plugins.flatMap((plugin) => {
+  return snapshot.apps.flatMap((plugin) => {
     const installPreview = normalizedInstallPreview(plugin);
     if (plugin.latest.channel !== 'stable' || !installPreview) return [];
     const release = installPreview.release;
     if (release.publisher_id !== plugin.publisher_id
-      || release.plugin_id !== plugin.plugin_id
+      || release.app_id !== plugin.app_id
       || release.channel !== plugin.latest.channel
       || release.version !== plugin.latest.version) return [];
     const presentation = plugin.presentation;
@@ -171,11 +171,11 @@ function projectMarketSnapshot(snapshot: PluginMarketSnapshot): OfficialPluginCa
     return [{
       adoption: plugin.adoption,
       updatedAt: plugin.updated_at,
-      pluginID: plugin.plugin_id,
+      pluginID: plugin.app_id,
       publisherID: plugin.publisher_id,
       sourceKind: plugin.source_kind,
-      pluginInstanceID: `catalog_${plugin.publisher_id}_${plugin.plugin_id}`,
-      displayName: defaultLocale.name,
+      pluginInstanceID: `catalog_${plugin.publisher_id}_${plugin.app_id}`,
+      displayName: defaultLocale.app_name,
       description: defaultLocale.summary,
       presentation,
       publisher: defaultLocale.publisher_name ?? plugin.publisher_id,
@@ -183,7 +183,7 @@ function projectMarketSnapshot(snapshot: PluginMarketSnapshot): OfficialPluginCa
       latestVersion: plugin.latest.version,
       stableVersion: plugin.latest.version,
       rolloutState: marketRolloutState(plugin.latest.availability_status),
-      iconURL: validatedMarketIcon(presentation.icon, plugin.plugin_id),
+      iconURL: validatedMarketIcon(presentation.icon, plugin.app_id),
       iconFallback: 'generic' as const,
       category: resolvePluginCategory(plugin.categories[0]),
       searchKeywords: [...new Set(presentation.locales.flatMap((locale) => locale.keywords))],
@@ -194,7 +194,7 @@ function projectMarketSnapshot(snapshot: PluginMarketSnapshot): OfficialPluginCa
           sourceKind: 'github_repository' as const,
           url: `https://github.com/${release.source.repository_owner}/${release.source.repository_name}`,
           tag: release.source.tag,
-          pluginID: release.plugin_id,
+          pluginID: release.app_id,
           repositoryID: String(release.source.repository_id),
           releaseID: String(release.source.release_id),
           assetID: String(release.asset.asset_id),

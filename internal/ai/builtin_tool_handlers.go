@@ -244,7 +244,7 @@ func normalizeTruncatedToolPayload(toolName string, payload any) (any, bool, err
 	}
 	payload = normalized
 	switch toolName {
-	case "plugin_author_get_status", "plugin_author_build", "plugin_author_capture":
+	case "app_author_get_status", "app_author_build", "app_author_capture":
 		// Preserve identity and actionable readiness even when command output or
 		// retained build evidence exceeds the ordinary result budget.
 		record, ok := payload.(map[string]any)

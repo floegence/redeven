@@ -25,23 +25,23 @@ func TestOptionalAdoptionEvidencePreservesCatalogAndLastGoodCounts(t *testing.T)
 	}
 	defer s.Close()
 	first, err := s.Refresh(context.Background())
-	if err != nil || first.Plugins[0].Adoption == nil || first.Plugins[0].Adoption.Total != 12 {
+	if err != nil || first.Apps[0].Adoption == nil || first.Apps[0].Adoption.Total != 12 {
 		t.Fatal(first, err)
 	}
-	first.Plugins[0].Adoption.Total = 999
+	first.Apps[0].Adoption.Total = 999
 	status = 503
 	second, err := s.Refresh(context.Background())
-	if err != nil || second.Plugins[0].Adoption.Total != 12 {
+	if err != nil || second.Apps[0].Adoption.Total != 12 {
 		t.Fatal("optional failure lost evidence", second, err)
 	}
 	cached, ok := s.CachedSnapshot()
-	if !ok || cached.Plugins[0].Adoption.Total != 12 {
+	if !ok || cached.Apps[0].Adoption.Total != 12 {
 		t.Fatal(cached, ok)
 	}
 	status = 200
 	body["data"] = []any{}
 	empty, err := s.Refresh(context.Background())
-	if err != nil || empty.Plugins[0].Adoption != nil {
+	if err != nil || empty.Apps[0].Adoption != nil {
 		t.Fatal("unknown fabricated", empty, err)
 	}
 }

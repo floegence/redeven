@@ -99,7 +99,7 @@ check_public_domain_literals() {
     cleaned_line="${cleaned_line//https:\/\/version.agent.redeven.com\/v1\/manifest.json/}"
     cleaned_line="${cleaned_line//https:\/\/version.agent.redeven.com\/v1\/browser-editor\/code-server\/latest.json/}"
     cleaned_line="${cleaned_line//https:\/\/agent.package.redeven.com/}"
-    cleaned_line="${cleaned_line//https:\/\/plugins.redeven.com/}"
+    cleaned_line="${cleaned_line//https:\/\/apps.redeven.com/}"
     cleaned_line="$(printf '%s\n' "$cleaned_line" | perl -pe 's{https://redeven\.com(?=[\s"\x27`<>,;)]|$)}{}g')"
     if printf '%s\n' "$cleaned_line" | rg -q --pcre2 "(?i)\\b(redeven\\.com|version\\.agent\\.redeven\\.com|agent\\.package\\.redeven\\.com)\\b"; then
       printf '%s:%s:%s\n' "$file_path" "$line_number" "$line_text"

@@ -36,13 +36,13 @@ func (g *Server) handlePluginMarketEventStream(w http.ResponseWriter, r *http.Re
 		afterSeq = value
 	}
 	if g.pluginMarketSubscribe == nil {
-		writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "plugin market is unavailable"})
+		writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "app market is unavailable"})
 		return
 	}
 
 	baseline, events, err := g.pluginMarketSubscribe(r.Context(), afterSeq)
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "plugin market is unavailable"})
+		writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "app market is unavailable"})
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")

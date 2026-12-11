@@ -91,7 +91,7 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 		if snapshot.Stale || snapshot.Source != pluginmarket.SnapshotSourceRemote {
 			t.Fatal("live acceptance requires a fresh remote market snapshot")
 		}
-		t.Logf("validated live market generation %d with %d listings", snapshot.Generation, len(snapshot.Plugins))
+		t.Logf("validated live market generation %d with %d listings", snapshot.Generation, len(snapshot.Apps))
 	}
 	release, err := snapshot.LatestRelease(pluginID, "stable")
 	if err != nil {
@@ -99,8 +99,8 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 	}
 	var preview *pluginmarket.InstallPreview
 	var expectedCategory string
-	for _, item := range snapshot.Plugins {
-		if item.PluginID == pluginID {
+	for _, item := range snapshot.Apps {
+		if item.AppID == pluginID {
 			preview = item.Latest.InstallPreview
 			if len(item.Categories) != 1 {
 				t.Fatalf("expected one published category: %v", item.Categories)

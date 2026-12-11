@@ -206,7 +206,7 @@ func TestPluginConversationContinuesAcrossDisconnectAndRetry(t *testing.T) {
 				live.Store(nil)
 			}
 			if n == 1 || n == 3 {
-				output = []any{map[string]any{"type": "function_call", "id": fmt.Sprintf("item-%d", n), "call_id": fmt.Sprintf("call-%d", n), "name": "plugin_author_get_status", "arguments": "{}"}}
+				output = []any{map[string]any{"type": "function_call", "id": fmt.Sprintf("item-%d", n), "call_id": fmt.Sprintf("call-%d", n), "name": "app_author_get_status", "arguments": "{}"}}
 			} else if n == 2 || n == 4 {
 				raw, _ := json.Marshal(body["input"])
 				if !strings.Contains(string(raw), "source_directory") || strings.Contains(string(raw), "session is not available") {
@@ -226,7 +226,7 @@ func TestPluginConversationContinuesAcrossDisconnectAndRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	options := ai.RunOptions{NoUserInteraction: true, ToolAllowlist: []string{"plugin_author_get_status"}}
+	options := ai.RunOptions{NoUserInteraction: true, ToolAllowlist: []string{"app_author_get_status"}}
 	receipt, err := svc.SendUserTurn(t.Context(), meta, ai.SendUserTurnRequest{StorageGeneration: svc.StorageGeneration(), PluginDraftID: draft.ID, Create: &ai.CreateThreadRequest{ClientRequestID: "first", PermissionType: config.AIPermissionFullAccess}, Input: ai.RunInput{Text: "Read project status."}, Options: options})
 	if err != nil {
 		t.Fatal(err)

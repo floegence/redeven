@@ -65,16 +65,16 @@ const viewportCases = [
 ] as const;
 
 const metricsHostPresentation = {
-  default_locale: OFFICIAL_PLUGIN_MARKET_SNAPSHOT.plugins[0]!.presentation.default_locale,
-  locales: OFFICIAL_PLUGIN_MARKET_SNAPSHOT.plugins[0]!.presentation.locales.map((locale) => ({
+  default_locale: OFFICIAL_PLUGIN_MARKET_SNAPSHOT.apps[0]!.presentation.default_locale,
+  locales: OFFICIAL_PLUGIN_MARKET_SNAPSHOT.apps[0]!.presentation.locales.map((locale) => ({
     locale: locale.locale,
-    plugin_name: locale.name,
+    plugin_name: locale.app_name,
     ...(locale.publisher_name ? { publisher_name: locale.publisher_name } : {}),
     summary: locale.summary,
     description: [locale.summary],
     highlights: [locale.keywords.join(', ')],
     keywords: [...locale.keywords],
-    surfaces: [{ surface_id: 'metrics.dashboard', label: locale.name }],
+    surfaces: [{ surface_id: 'metrics.dashboard', label: locale.app_name }],
     settings: [],
   })),
 };
@@ -1015,7 +1015,7 @@ describe('plugin management browser geometry and interaction', () => {
   });
 
   it('keeps decoded icons and labels stable on repeated Activity launcher hover', async () => {
-    const iconURL = '/_redeven_proxy/api/plugins/market/plugins/test-hover/icon';
+    const iconURL = '/_redeven_proxy/api/app-market/apps/test-hover/icon';
     const fetchAsset = window.fetch.bind(window);
     using iconFetch = vi.spyOn(window, 'fetch').mockImplementation((input, init) =>
       fetchAsset(input === iconURL ? '/logo.png' : input, init));

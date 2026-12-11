@@ -209,7 +209,7 @@ func (i *Integration) MarketSnapshot(ctx context.Context) (pluginmarket.Snapshot
 		return pluginmarket.Snapshot{}, pluginmarket.ErrUnavailable
 	}
 	if ctx == nil {
-		return pluginmarket.Snapshot{}, errors.New("plugin market snapshot context is required")
+		return pluginmarket.Snapshot{}, errors.New("app market snapshot context is required")
 	}
 	if err := ctx.Err(); err != nil {
 		return pluginmarket.Snapshot{}, err

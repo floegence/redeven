@@ -137,28 +137,28 @@ test('packaged renderer fixture uses repository-bound inspection and durable ins
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   });
   try {
-    const snapshot = await (await fetch(new URL('/_redeven_proxy/api/plugins/market/catalog', server.baseURL))).json();
-    const plugin = snapshot.data.plugins[0];
-    assert.equal(plugin.plugin_id, 'github.repo.1289352675.metrics');
+    const snapshot = await (await fetch(new URL('/_redeven_proxy/api/app-market/catalog', server.baseURL))).json();
+    const plugin = snapshot.data.apps[0];
+    assert.equal(plugin.app_id, 'github.repo.1289352675.metrics');
     assert.equal(plugin.publisher_id, 'github.repo.1289352675');
     assert.equal(plugin.source_kind, 'official');
     const preview = plugin.latest.install_preview;
     assert.equal(preview.release.source.repository_id, 1289352675);
     assert.equal(preview.release.publisher_id, plugin.publisher_id);
-    assert.equal(preview.release.plugin_id, plugin.plugin_id);
+    assert.equal(preview.release.app_id, plugin.app_id);
     assert.equal(preview.release_ref, undefined);
     const request = {
       intent: { action: 'install' },
       transfer_id: '00000000-0000-4000-8000-000000000002',
       expected_archive_sha256: preview.release.asset.sha256,
-      expected_plugin_id: plugin.plugin_id,
+      expected_plugin_id: plugin.app_id,
       expected_publisher_id: plugin.publisher_id,
       expected_version: preview.release.version,
       expected_package_sha256: `sha256:${preview.release.package_sha256}`,
       expected_security_summary_sha256: preview.summary_sha256,
       expected_contract_set_sha256: preview.contract_set_sha256,
       source: { kind: 'github_repository', url: 'https://github.com/floegence/redeven-official-plugins',
-        host: 'redeven', tag: 'metrics-v4.4.9', plugin_id: plugin.plugin_id,
+        host: 'redeven', tag: 'metrics-v4.4.9', plugin_id: plugin.app_id,
         repository_id: '1289352675', release_id: '21', asset_id: '22' },
     };
     const badSource = await post('/_redevplugin/api/plugins/external-packages/inspect', {
@@ -185,7 +185,7 @@ test('packaged renderer fixture uses repository-bound inspection and durable ins
     assert.equal(receipt.mutation_outcome, 'committed');
     const catalog = await post('/_redevplugin/api/plugins/catalog/query', {});
     const record = (await catalog.json()).data.plugins[0];
-    assert.equal(record.plugin_id, plugin.plugin_id);
+    assert.equal(record.plugin_id, plugin.app_id);
     assert.equal(record.publisher_id, plugin.publisher_id);
     assert.equal(record.source_provenance.repository_id, '1289352675');
     assert.equal(record.trust_state, undefined);

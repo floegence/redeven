@@ -86,7 +86,7 @@ describe('plugin icon loader', () => {
       { status: 200, headers: { 'Content-Type': 'image/webp' } },
     ));
     vi.stubGlobal('fetch', marketFetch);
-    const marketURL = '/_redeven_proxy/api/plugins/market/plugins/com.example.plugin/icon?sha256=' + 'b'.repeat(64);
+    const marketURL = '/_redeven_proxy/api/app-market/apps/com.example.plugin/icon?sha256=' + 'b'.repeat(64);
 
     const icon = await loadPluginIcon(marketURL);
 

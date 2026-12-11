@@ -29,7 +29,7 @@ func qualifyGeneratedAuthorBrowser(t *testing.T, ctx context.Context, integratio
 	}
 	dist := filepath.Join(reports, "browser-dist")
 	if _, err := os.Stat(filepath.Join(dist, "index.html")); os.IsNotExist(err) {
-		command := exec.CommandContext(ctx, "node", "scripts/check_plugin_author_browser.mjs", "--build", dist)
+		command := exec.CommandContext(ctx, "node", "scripts/check_app_author_browser.mjs", "--build", dist)
 		command.Dir = repo
 		if out, err := command.CombinedOutput(); err != nil {
 			t.Fatalf("build author browser: %v\n%s", err, out)
@@ -196,7 +196,7 @@ func qualifyGeneratedAuthorBrowser(t *testing.T, ctx context.Context, integratio
 	if formal {
 		name = "installed-browser.json"
 	}
-	script := "scripts/check_plugin_author_browser.mjs"
+	script := "scripts/check_app_author_browser.mjs"
 	if len(scripts) > 0 {
 		script = scripts[0]
 	}

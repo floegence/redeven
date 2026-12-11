@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	defaultMarketOrigin  = "https://plugins.redeven.com"
+	defaultMarketOrigin  = "https://apps.redeven.com"
 	maxMarketResponse    = 8 << 20
 	maxMarketIcon        = 512 << 10
 	marketRequestTimeout = 15 * time.Second
@@ -61,11 +61,11 @@ func NewService(options ServiceOptions) (*Service, error) {
 	}
 	origin, err := url.Parse(originValue)
 	if err != nil || !validMarketOrigin(origin) {
-		return nil, errors.New("plugin market origin must be an HTTPS origin")
+		return nil, errors.New("app market origin must be an HTTPS origin")
 	}
 	cachePath := strings.TrimSpace(options.CachePath)
 	if cachePath == "" {
-		return nil, errors.New("plugin market cache path is required")
+		return nil, errors.New("app market cache path is required")
 	}
 	client := options.HTTPClient
 	var closeIdle func()
@@ -117,23 +117,23 @@ func (service *Service) Refresh(ctx context.Context) (Snapshot, error) {
 		return Snapshot{}, invalid("catalog generation moved backwards")
 	}
 	service.mu.RUnlock()
-	ids := make([]string, 0, len(snapshot.Plugins))
-	for _, p := range snapshot.Plugins {
-		ids = append(ids, p.PluginID)
+	ids := make([]string, 0, len(snapshot.Apps))
+	for _, p := range snapshot.Apps {
+		ids = append(ids, p.AppID)
 	}
-	stats, statsErr := marketstats.Fetch(ctx, service.httpClient, service.origin.String(), "plugin", ids)
+	stats, statsErr := marketstats.Fetch(ctx, service.httpClient, service.origin.String(), "app", ids)
 	if statsErr != nil && last != nil {
-		stats = make(map[string]*marketstats.Count, len(last.Plugins))
-		for _, old := range last.Plugins {
-			stats[old.PluginID] = old.Adoption
+		stats = make(map[string]*marketstats.Count, len(last.Apps))
+		for _, old := range last.Apps {
+			stats[old.AppID] = old.Adoption
 		}
 	}
-	for index := range snapshot.Plugins {
-		snapshot.Plugins[index].Adoption = stats[snapshot.Plugins[index].PluginID]
+	for index := range snapshot.Apps {
+		snapshot.Apps[index].Adoption = stats[snapshot.Apps[index].AppID]
 	}
 
 	if err := service.writeCache(snapshot); err != nil {
-		return Snapshot{}, fmt.Errorf("persist plugin market cache: %w", err)
+		return Snapshot{}, fmt.Errorf("persist app market cache: %w", err)
 	}
 	service.mu.Lock()
 	service.last = &snapshot
@@ -172,35 +172,35 @@ func (service *Service) CachedSnapshot() (Snapshot, bool) {
 	return cloneSnapshot(*last), true
 }
 
-func (service *Service) Detail(ctx context.Context, pluginID string) (PluginDetail, int64, error) {
-	if service == nil || !idPattern.MatchString(pluginID) {
-		return PluginDetail{}, -1, ErrInvalidResponse
+func (service *Service) Detail(ctx context.Context, appID string) (AppDetail, int64, error) {
+	if service == nil || !idPattern.MatchString(appID) {
+		return AppDetail{}, -1, ErrInvalidResponse
 	}
-	endpoint := service.endpoint("/v1/plugins/" + url.PathEscape(pluginID))
-	var response PluginDetailResponse
+	endpoint := service.endpoint("/v1/apps/" + url.PathEscape(appID))
+	var response AppDetailResponse
 	if _, err := service.getJSON(ctx, endpoint, &response); err != nil {
-		return PluginDetail{}, -1, err
+		return AppDetail{}, -1, err
 	}
-	if response.Meta.Generation < 0 || response.Meta.Stale || response.Data.PluginID != pluginID || !idPattern.MatchString(response.Data.PublisherID) || response.Data.Status == "" || len(response.Data.Presentation.Locales) == 0 {
-		return PluginDetail{}, -1, invalid("plugin detail is invalid")
+	if response.Meta.Generation < 0 || response.Meta.Stale || response.Data.AppID != appID || !idPattern.MatchString(response.Data.PublisherID) || response.Data.Status == "" || len(response.Data.Presentation.Locales) == 0 {
+		return AppDetail{}, -1, invalid("app detail is invalid")
 	}
-	if err := pluginidentity.ValidateGitHub(response.Data.Repository.RepositoryID, response.Data.PublisherID, response.Data.PluginID); err != nil {
-		return PluginDetail{}, -1, invalid("plugin detail repository identity is invalid")
+	if err := pluginidentity.ValidateGitHub(response.Data.Repository.RepositoryID, response.Data.PublisherID, response.Data.AppID); err != nil {
+		return AppDetail{}, -1, invalid("app detail repository identity is invalid")
 	}
-	if !validateFullPresentation(response.Data.Presentation, pluginID) {
-		return PluginDetail{}, -1, invalid("plugin detail presentation is invalid")
+	if !validateFullPresentation(response.Data.Presentation, appID) {
+		return AppDetail{}, -1, invalid("app detail presentation is invalid")
 	}
 	if !validCategories(response.Data.Categories) {
-		return PluginDetail{}, -1, invalid("plugin detail category must be a predefined primary category")
+		return AppDetail{}, -1, invalid("app detail category must be a predefined primary category")
 	}
 	return response.Data, response.Meta.Generation, nil
 }
 
-func (service *Service) Icon(ctx context.Context, pluginID string, expected PresentationIcon) (IconAsset, error) {
-	if service == nil || !validatePresentationIcon(&expected, pluginID) {
+func (service *Service) Icon(ctx context.Context, appID string, expected PresentationIcon) (IconAsset, error) {
+	if service == nil || !validatePresentationIcon(&expected, appID) {
 		return IconAsset{}, ErrInvalidResponse
 	}
-	endpoint := service.endpoint("/v1/plugins/" + url.PathEscape(pluginID) + "/icon")
+	endpoint := service.endpoint("/v1/apps/" + url.PathEscape(appID) + "/icon")
 	query := endpoint.Query()
 	query.Set("sha256", expected.SHA256)
 	endpoint.RawQuery = query.Encode()
@@ -218,28 +218,28 @@ func (service *Service) Icon(ctx context.Context, pluginID string, expected Pres
 	}
 	defer response.Body.Close()
 	if response.Request != nil && response.Request.URL.String() != endpoint.String() {
-		return IconAsset{}, invalid("plugin icon redirected outside its evidence-bound URL")
+		return IconAsset{}, invalid("app icon redirected outside its evidence-bound URL")
 	}
 	if response.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
-		return IconAsset{}, fmt.Errorf("plugin market returned HTTP %d", response.StatusCode)
+		return IconAsset{}, fmt.Errorf("app market returned HTTP %d", response.StatusCode)
 	}
 	mediaType := strings.TrimSpace(strings.Split(response.Header.Get("Content-Type"), ";")[0])
 	if mediaType != expected.MediaType {
-		return IconAsset{}, invalid("plugin icon media type does not match catalog evidence")
+		return IconAsset{}, invalid("app icon media type does not match catalog evidence")
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxMarketIcon+1))
 	if err != nil {
 		return IconAsset{}, err
 	}
 	if len(data) == 0 || len(data) > maxMarketIcon || fmt.Sprintf("%x", sha256.Sum256(data)) != expected.SHA256 {
-		return IconAsset{}, invalid("plugin icon bytes do not match catalog evidence")
+		return IconAsset{}, invalid("app icon bytes do not match catalog evidence")
 	}
 	return IconAsset{Data: data, MediaType: mediaType, SHA256: expected.SHA256}, nil
 }
 
 func (service *Service) refresh(ctx context.Context) (Snapshot, error) {
-	plugins := make([]CatalogPlugin, 0)
+	apps := make([]CatalogApp, 0)
 	cursor := ""
 	generation := int64(-1)
 	etag := ""
@@ -268,24 +268,24 @@ func (service *Service) refresh(ctx context.Context) (Snapshot, error) {
 			return Snapshot{}, invalid("catalog generation changed during pagination")
 		}
 		for _, summary := range page.Data {
-			if err := validatePluginSummary(summary); err != nil {
+			if err := validateAppSummary(summary); err != nil {
 				return Snapshot{}, err
 			}
-			if _, exists := seen[summary.PluginID]; exists {
-				return Snapshot{}, invalid("catalog contains a duplicate plugin")
+			if _, exists := seen[summary.AppID]; exists {
+				return Snapshot{}, invalid("catalog contains a duplicate app")
 			}
-			seen[summary.PluginID] = struct{}{}
-			plugin := CatalogPlugin{
-				UpdatedAt: summary.UpdatedAt, PluginID: summary.PluginID, PublisherID: summary.PublisherID, SourceKind: summary.SourceKind, Presentation: cloneCompactPresentation(summary.Presentation),
+			seen[summary.AppID] = struct{}{}
+			app := CatalogApp{
+				UpdatedAt: summary.UpdatedAt, AppID: summary.AppID, PublisherID: summary.PublisherID, SourceKind: summary.SourceKind, Presentation: cloneCompactPresentation(summary.Presentation),
 				Categories: slices.Clone(summary.Categories), Channels: slices.Clone(summary.Channels), Latest: summary.Latest,
 			}
 			if summary.Latest.AvailabilityStatus == "visible" {
 				if summary.Latest.InstallPreview == nil {
 					return Snapshot{}, invalid("visible catalog release is missing its install preview")
 				}
-				plugin.Release = cloneLatestRelease(&summary.Latest.InstallPreview.Release)
+				app.Release = cloneLatestRelease(&summary.Latest.InstallPreview.Release)
 			}
-			plugins = append(plugins, plugin)
+			apps = append(apps, app)
 		}
 		if page.Meta.NextCursor == "" {
 			break
@@ -298,14 +298,14 @@ func (service *Service) refresh(ctx context.Context) (Snapshot, error) {
 	if generation < 0 {
 		return Snapshot{}, invalid("catalog response is empty")
 	}
-	slices.SortFunc(plugins, func(left, right CatalogPlugin) int { return strings.Compare(left.PluginID, right.PluginID) })
+	slices.SortFunc(apps, func(left, right CatalogApp) int { return strings.Compare(left.AppID, right.AppID) })
 	snapshot := Snapshot{
 		SchemaVersion: SnapshotSchemaVersion,
 		Generation:    generation,
 		ETag:          etag,
 		CachedAt:      service.now().UTC(),
 		Source:        SnapshotSourceRemote,
-		Plugins:       plugins,
+		Apps:          apps,
 	}
 	if err := validateSnapshot(snapshot); err != nil {
 		return Snapshot{}, err
@@ -329,7 +329,7 @@ func (service *Service) getJSON(parent context.Context, endpoint url.URL, destin
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
-		return "", fmt.Errorf("plugin market returned HTTP %d", response.StatusCode)
+		return "", fmt.Errorf("app market returned HTTP %d", response.StatusCode)
 	}
 	decoder := json.NewDecoder(io.LimitReader(response.Body, maxMarketResponse+1))
 	decoder.DisallowUnknownFields()
@@ -379,7 +379,7 @@ func (service *Service) writeCache(snapshot Snapshot) error {
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		return err
 	}
-	temporary, err := os.CreateTemp(directory, ".plugin-market-lkg-*")
+	temporary, err := os.CreateTemp(directory, ".app-market-lkg-*")
 	if err != nil {
 		return err
 	}
@@ -412,25 +412,25 @@ func (service *Service) writeCache(snapshot Snapshot) error {
 
 func cloneSnapshot(snapshot Snapshot) Snapshot {
 	result := snapshot
-	result.Plugins = make([]CatalogPlugin, len(snapshot.Plugins))
-	for index, plugin := range snapshot.Plugins {
-		result.Plugins[index] = plugin
-		result.Plugins[index].InstallPermissionOptions = nil
-		if preview := plugin.Latest.InstallPreview; preview != nil {
+	result.Apps = make([]CatalogApp, len(snapshot.Apps))
+	for index, app := range snapshot.Apps {
+		result.Apps[index] = app
+		result.Apps[index].InstallPermissionOptions = nil
+		if preview := app.Latest.InstallPreview; preview != nil {
 			var ids []string
 			for _, permission := range preview.SecuritySummary.Permissions {
 				ids = append(ids, permission.PermissionID)
 			}
-			result.Plugins[index].InstallPermissionOptions = permissions.MethodGrantIDs(ids)
+			result.Apps[index].InstallPermissionOptions = permissions.MethodGrantIDs(ids)
 		}
-		if plugin.Adoption != nil {
-			copy := *plugin.Adoption
-			result.Plugins[index].Adoption = &copy
+		if app.Adoption != nil {
+			copy := *app.Adoption
+			result.Apps[index].Adoption = &copy
 		}
-		result.Plugins[index].Categories = slices.Clone(plugin.Categories)
-		result.Plugins[index].Channels = slices.Clone(plugin.Channels)
-		result.Plugins[index].Presentation = cloneCompactPresentation(plugin.Presentation)
-		result.Plugins[index].Release = cloneLatestRelease(plugin.Release)
+		result.Apps[index].Categories = slices.Clone(app.Categories)
+		result.Apps[index].Channels = slices.Clone(app.Channels)
+		result.Apps[index].Presentation = cloneCompactPresentation(app.Presentation)
+		result.Apps[index].Release = cloneLatestRelease(app.Release)
 	}
 	return result
 }

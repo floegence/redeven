@@ -17,7 +17,7 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/pluginidentity"
 )
 
-const DefaultOrigin = "https://plugins.redeven.com"
+const DefaultOrigin = "https://apps.redeven.com"
 
 var templateID = regexp.MustCompile(`^git_[a-f0-9]{48}$`)
 
@@ -29,7 +29,7 @@ func ValidID(kind, id string) bool {
 		return templateID.MatchString(id)
 	}
 	parts := strings.Split(id, ".")
-	return kind == "plugin" && len(parts) == 4 && pluginidentity.Validate(pluginidentity.Identity{
+	return kind == "app" && len(parts) == 4 && pluginidentity.Validate(pluginidentity.Identity{
 		PublisherID: strings.Join(parts[:3], "."), PluginID: id,
 	}) == nil
 }

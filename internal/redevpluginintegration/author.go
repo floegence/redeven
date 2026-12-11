@@ -395,17 +395,17 @@ func authorErrorCode(err error) string {
 	}
 	switch {
 	case errors.Is(err, host.ErrExternalPackageConfirmation):
-		return "plugin_author_package_conflict"
+		return "app_author_package_conflict"
 	case errors.Is(err, errAuthorPermission), errors.Is(err, sessionctx.ErrSessionRequired):
-		return "plugin_author_permission_denied"
+		return "app_author_permission_denied"
 	case errors.Is(err, plugincreation.ErrConflict), errors.Is(err, authoring.ErrWorkspaceConflict):
-		return "plugin_author_conflict"
+		return "app_author_conflict"
 	case errors.Is(err, plugincreation.ErrDeleting):
-		return "plugin_author_deleting"
+		return "app_author_deleting"
 	case errors.Is(err, plugincreation.ErrNotFound), errors.Is(err, authoring.ErrWorkspaceNotFound), errors.Is(err, authoring.ErrArtifactNotFound):
-		return "plugin_author_not_found"
+		return "app_author_not_found"
 	default:
-		return "plugin_author_request_failed"
+		return "app_author_request_failed"
 	}
 }
 func decodeAuthorRequest(r *http.Request, out any) error {

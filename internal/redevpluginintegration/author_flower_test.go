@@ -628,7 +628,7 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 			}
 		}
 	}()
-	qualifyGeneratedAuthorBrowser(t, ctx, f.integration, f.service, f.meta, d.WorkspaceID, p.installed, false, reports, "scripts/check_plugin_author_flower_browser.mjs")
+	qualifyGeneratedAuthorBrowser(t, ctx, f.integration, f.service, f.meta, d.WorkspaceID, p.installed, false, reports, "scripts/check_app_author_flower_browser.mjs")
 	if calls.Load() < 4 || nativeResults.Load() == 0 {
 		t.Fatalf("browser never completed native method and model roundtrip: %d", calls.Load())
 	}

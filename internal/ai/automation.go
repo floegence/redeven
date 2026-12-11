@@ -401,7 +401,7 @@ func (s *Service) AutomationOptions(ctx context.Context, meta *session.Meta) (Au
 		if !isolatedAutomationTool(name) {
 			continue
 		}
-		if strings.HasPrefix(name, "automation_") || strings.HasPrefix(name, "plugin_author_") || strings.HasPrefix(name, "tessiven_") || name == "subagent_manage" || name == "user_ask" {
+		if strings.HasPrefix(name, "automation_") || strings.HasPrefix(name, "app_author_") || strings.HasPrefix(name, "tessiven_") || name == "subagent_manage" || name == "user_ask" {
 			continue
 		}
 		if _, ok := tools.LookupDefinition(name); ok {
@@ -531,7 +531,7 @@ func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *sessi
 		if !isolatedAutomationTool(name) {
 			return fmt.Errorf("%w: tool unavailable in isolated workflow: %s", automation.ErrInvalid, name)
 		}
-		if strings.HasPrefix(name, "automation_") || strings.HasPrefix(name, "plugin_author_") || strings.HasPrefix(name, "tessiven_") || name == "subagent_manage" {
+		if strings.HasPrefix(name, "automation_") || strings.HasPrefix(name, "app_author_") || strings.HasPrefix(name, "tessiven_") || name == "subagent_manage" {
 			return fmt.Errorf("%w: work-owned tool %s", automation.ErrInvalid, name)
 		}
 		if _, ok := tools.LookupDefinition(name); !ok && !slices.ContainsFunc(extensionTools, func(option AutomationToolOption) bool { return option.Name == name }) {

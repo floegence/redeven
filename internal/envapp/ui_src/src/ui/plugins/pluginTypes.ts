@@ -53,7 +53,7 @@ export type OfficialPluginDistribution = {
 };
 
 export type PluginMarketLatestRelease = {
-  plugin_id: string;
+  app_id: string;
   publisher_id: string;
   channel: string;
   version: string;
@@ -76,17 +76,17 @@ export type PluginMarketInstallPreview = Readonly<{
 }>;
 
 export type PluginMarketSnapshot = {
-  schema_version: 'redeven.plugin_market_snapshot.v2';
+  schema_version: 'redeven.app_market_snapshot.v1';
   generation: number;
   etag?: string;
   cached_at: string;
   stale: boolean;
   source: 'remote' | 'cache';
-  plugins: Array<{
+  apps: Array<{
     install_permission_options?: readonly string[];
     adoption?: AdoptionCount;
     updated_at?: string;
-    plugin_id: string;
+    app_id: string;
     publisher_id: string;
     source_kind: 'official' | 'community';
     presentation: PluginMarketPresentation;
@@ -113,7 +113,7 @@ export type PluginMarketRefreshEvent = Readonly<{
 
 export type PluginMarketPresentationLocale = Readonly<{
   locale: string;
-  name: string;
+  app_name: string;
   publisher_name?: string;
   summary: string;
   keywords: readonly string[];
@@ -142,7 +142,7 @@ export type PluginMarketPresentationFullLocale = PluginMarketPresentationLocale 
 
 export type PluginMarketDetail = Readonly<{
   generation?: number;
-  plugin_id: string;
+  app_id: string;
   publisher_id: string;
   presentation: Readonly<{ default_locale: string; locales: readonly PluginMarketPresentationFullLocale[]; icon?: PluginMarketIcon }>;
   categories: readonly string[];

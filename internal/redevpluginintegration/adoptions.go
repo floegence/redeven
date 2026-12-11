@@ -21,10 +21,10 @@ func newPluginAdoptionCollector(audit *observability.SQLiteStore) func(context.C
 			}
 			for _, entry := range events {
 				e := entry.Event
-				if e.Details["installation_action"] == "install" && e.Details["package_source_kind"] == "github_repository" && e.Details["mutation_outcome"] == "committed" && e.Details["status"] == "committed" && e.Details["failure"] == nil && marketstats.ValidID("plugin", e.PluginID) {
+				if e.Details["installation_action"] == "install" && e.Details["package_source_kind"] == "github_repository" && e.Details["mutation_outcome"] == "committed" && e.Details["status"] == "committed" && e.Details["failure"] == nil && marketstats.ValidID("app", e.PluginID) {
 					// Released SQLite audit snapshots normalize integer details to float64.
 					if at, ok := e.Details["completed_at_unix_ms"].(float64); ok && at > 0 {
-						if err := store.Record(ctx, "plugin", e.PluginID, int64(at)); err != nil {
+						if err := store.Record(ctx, "app", e.PluginID, int64(at)); err != nil {
 							return err
 						}
 					}

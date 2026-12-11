@@ -44,7 +44,7 @@ func TestFailedAdapterDoesNotDowngradeToOrdinaryWork(t *testing.T) {
 
 func TestProfileExposesOnlyDeclaredToolSurface(t *testing.T) {
 	profile := Profile{ToolNames: []string{"automation_read_context", "automation_submit_result"}}
-	for _, name := range []string{"automation_read_definition", "automation_save_definition", "plugin_author_build", "terminal.exec"} {
+	for _, name := range []string{"automation_read_definition", "automation_save_definition", "app_author_build", "terminal.exec"} {
 		if profile.AllowsTool(name) {
 			t.Fatal("undeclared tool", name)
 		}
@@ -52,8 +52,8 @@ func TestProfileExposesOnlyDeclaredToolSurface(t *testing.T) {
 	if !profile.AllowsTool("automation_read_context") {
 		t.Fatal("declared tool missing")
 	}
-	author := Profile{ToolPrefixes: []string{"plugin_author_"}}
-	if !author.AllowsTool("plugin_author_build") || author.AllowsTool("tessiven_save_canvas") {
+	author := Profile{ToolPrefixes: []string{"app_author_"}}
+	if !author.AllowsTool("app_author_build") || author.AllowsTool("tessiven_save_canvas") {
 		t.Fatal("namespace crossover")
 	}
 }

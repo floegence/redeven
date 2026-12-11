@@ -22,21 +22,21 @@ import (
 
 const validCatalogResponse = `{
   "data": [{
-    "plugin_id": "github.repo.1289352675.metrics",
+    "app_id": "github.repo.1289352675.metrics",
     "publisher_id": "github.repo.1289352675",
     "source_kind": "official",
     "presentation": {
       "default_locale": "en-US",
       "icon": {
-        "url": "/v1/plugins/github.repo.1289352675.metrics/icon?sha256=949adb221cd3e990ebe350947cc17d1b415d6175f99df98aeb5c47d70fb3cce1",
+        "url": "/v1/apps/github.repo.1289352675.metrics/icon?sha256=949adb221cd3e990ebe350947cc17d1b415d6175f99df98aeb5c47d70fb3cce1",
         "media_type": "image/png",
         "width": 512,
         "height": 512,
         "sha256": "949adb221cd3e990ebe350947cc17d1b415d6175f99df98aeb5c47d70fb3cce1"
       },
       "locales": [
-        {"locale": "en-US", "name": "Metrics", "publisher_name": "Redeven Official", "summary": "Collect and display service metrics.", "keywords": ["metrics", "monitoring"]},
-        {"locale": "zh-CN", "name": "指标", "publisher_name": "Redeven 官方", "summary": "收集并展示服务指标。", "keywords": ["指标", "监控"]}
+        {"locale": "en-US", "app_name": "Metrics", "publisher_name": "Redeven Official", "summary": "Collect and display service metrics.", "keywords": ["metrics", "monitoring"]},
+        {"locale": "zh-CN", "app_name": "指标", "publisher_name": "Redeven 官方", "summary": "收集并展示服务指标。", "keywords": ["指标", "监控"]}
       ]
     },
     "categories": ["infrastructure"],
@@ -48,7 +48,7 @@ const validCatalogResponse = `{
 
 const validLatestResponse = `{
   "data": {
-    "plugin_id": "github.repo.1289352675.metrics",
+    "app_id": "github.repo.1289352675.metrics",
     "channel": "stable",
     "version": "4.0.0",
     "source": {
@@ -82,19 +82,19 @@ const validLatestResponse = `{
 
 const validDetailResponse = `{
   "data": {
-    "plugin_id": "github.repo.1289352675.metrics",
+    "app_id": "github.repo.1289352675.metrics",
     "publisher_id": "github.repo.1289352675",
     "source_kind": "official",
     "presentation": {
       "default_locale": "en-US",
       "icon": {
-        "url": "/v1/plugins/github.repo.1289352675.metrics/icon?sha256=949adb221cd3e990ebe350947cc17d1b415d6175f99df98aeb5c47d70fb3cce1",
+        "url": "/v1/apps/github.repo.1289352675.metrics/icon?sha256=949adb221cd3e990ebe350947cc17d1b415d6175f99df98aeb5c47d70fb3cce1",
         "media_type": "image/png",
         "width": 512,
         "height": 512,
         "sha256": "949adb221cd3e990ebe350947cc17d1b415d6175f99df98aeb5c47d70fb3cce1"
       },
-      "locales": [{"locale": "en-US", "name": "Metrics", "publisher_name": "Redeven Official", "summary": "Collect and display service metrics.", "description": ["Display endpoint metrics."], "highlights": ["Compare metric history."], "keywords": ["metrics"]}]
+      "locales": [{"locale": "en-US", "app_name": "Metrics", "publisher_name": "Redeven Official", "summary": "Collect and display service metrics.", "description": ["Display endpoint metrics."], "highlights": ["Compare metric history."], "keywords": ["metrics"]}]
     },
     "categories": ["infrastructure"],
     "channels": ["stable"],
@@ -158,9 +158,9 @@ func TestSnapshotInstallOptionsExcludeResourceCeilingsAndIgnoreStoredSuggestions
 	preview := InstallPreview{SecuritySummary: host.ExternalPackageSecuritySummary{Permissions: []host.ExternalPackagePermissionSummary{
 		{PermissionID: "fs.selected.read"}, {PermissionID: "network.client"},
 	}}}
-	plugin := CatalogPlugin{Latest: LatestPointer{InstallPreview: &preview}, InstallPermissionOptions: []string{"unexpected"}}
-	snapshot := Snapshot{Plugins: []CatalogPlugin{plugin}}
-	options := snapshot.Clone().Plugins[0].InstallPermissionOptions
+	plugin := CatalogApp{Latest: LatestPointer{InstallPreview: &preview}, InstallPermissionOptions: []string{"unexpected"}}
+	snapshot := Snapshot{Apps: []CatalogApp{plugin}}
+	options := snapshot.Clone().Apps[0].InstallPermissionOptions
 	if len(options) != 1 || options[0] != "network.client" {
 		t.Fatalf("unexpected install permission options: %v", options)
 	}
@@ -226,7 +226,7 @@ func TestMarketAcceptsCommunityWithoutClientNegotiation(t *testing.T) {
 	}
 	catalog.Data[0].SourceKind = "community"
 	catalog.Data[0].Categories = []string{"other"}
-	if err := validatePluginSummary(catalog.Data[0]); err != nil {
+	if err := validateAppSummary(catalog.Data[0]); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -247,7 +247,7 @@ func TestServiceRefreshesAndKeepsValidatedCacheSeparate(t *testing.T) {
 		}
 	})
 	service, err := NewService(ServiceOptions{
-		Origin:     "https://plugins.redeven.com",
+		Origin:     "https://apps.redeven.com",
 		CachePath:  cachePath,
 		HTTPClient: &http.Client{Transport: transport},
 		Now:        func() time.Time { return now },
@@ -260,18 +260,18 @@ func TestServiceRefreshesAndKeepsValidatedCacheSeparate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Refresh() error = %v", err)
 	}
-	if snapshot.Stale || snapshot.Generation != 7 || snapshot.ETag != `"catalog-g7"` || len(snapshot.Plugins) != 1 {
+	if snapshot.Stale || snapshot.Generation != 7 || snapshot.ETag != `"catalog-g7"` || len(snapshot.Apps) != 1 {
 		t.Fatalf("unexpected live snapshot: %#v", snapshot)
 	}
-	if snapshot.Plugins[0].Release == nil || snapshot.Plugins[0].Release.Version != "4.0.0" {
-		t.Fatalf("missing exact latest release: %#v", snapshot.Plugins[0])
+	if snapshot.Apps[0].Release == nil || snapshot.Apps[0].Release.Version != "4.0.0" {
+		t.Fatalf("missing exact latest release: %#v", snapshot.Apps[0])
 	}
-	if snapshot.Plugins[0].Presentation.Icon == nil || snapshot.Plugins[0].Presentation.Icon.SHA256 != "949adb221cd3e990ebe350947cc17d1b415d6175f99df98aeb5c47d70fb3cce1" {
-		t.Fatalf("missing verified market icon: %#v", snapshot.Plugins[0].Presentation.Icon)
+	if snapshot.Apps[0].Presentation.Icon == nil || snapshot.Apps[0].Presentation.Icon.SHA256 != "949adb221cd3e990ebe350947cc17d1b415d6175f99df98aeb5c47d70fb3cce1" {
+		t.Fatalf("missing verified market icon: %#v", snapshot.Apps[0].Presentation.Icon)
 	}
 
 	offline, err := NewService(ServiceOptions{
-		Origin:    "https://plugins.redeven.com",
+		Origin:    "https://apps.redeven.com",
 		CachePath: cachePath,
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 			return nil, errors.New("offline")
@@ -297,7 +297,7 @@ func TestServiceRefreshUsesCatalogInstallPreviewWithoutLatestRequest(t *testing.
 		return response(http.StatusOK, catalogResponseWithInstallPreview(t), nil), nil
 	})
 	service, err := NewService(ServiceOptions{
-		Origin: "https://plugins.redeven.com", CachePath: filepath.Join(t.TempDir(), "market.json"),
+		Origin: "https://apps.redeven.com", CachePath: filepath.Join(t.TempDir(), "market.json"),
 		HTTPClient: &http.Client{Transport: transport},
 	})
 	if err != nil {
@@ -310,15 +310,15 @@ func TestServiceRefreshUsesCatalogInstallPreviewWithoutLatestRequest(t *testing.
 	if !slices.Equal(requestedPaths, []string{"/v1/catalog", "/v1/adoptions"}) {
 		t.Fatalf("requested paths = %v", requestedPaths)
 	}
-	if len(snapshot.Plugins) != 1 || snapshot.Plugins[0].Release == nil || snapshot.Plugins[0].Release.Version != "4.0.0" {
-		t.Fatalf("snapshot release = %#v", snapshot.Plugins)
+	if len(snapshot.Apps) != 1 || snapshot.Apps[0].Release == nil || snapshot.Apps[0].Release.Version != "4.0.0" {
+		t.Fatalf("snapshot release = %#v", snapshot.Apps)
 	}
 }
 
 func TestServiceRefreshRejectsVisibleReleaseWithoutInstallPreview(t *testing.T) {
 	t.Parallel()
 	service, err := NewService(ServiceOptions{
-		Origin:    "https://plugins.redeven.com",
+		Origin:    "https://apps.redeven.com",
 		CachePath: filepath.Join(t.TempDir(), "market.json"),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 			return response(http.StatusOK, validCatalogResponse, nil), nil
@@ -337,7 +337,7 @@ func TestServiceRefreshDoesNotReplaceCacheWithOlderGeneration(t *testing.T) {
 	cachePath := filepath.Join(t.TempDir(), "market.json")
 	requestCount := 0
 	service, err := NewService(ServiceOptions{
-		Origin:    "https://plugins.redeven.com",
+		Origin:    "https://apps.redeven.com",
 		CachePath: cachePath,
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 			requestCount++
@@ -359,7 +359,7 @@ func TestServiceRefreshDoesNotReplaceCacheWithOlderGeneration(t *testing.T) {
 		t.Fatalf("older Refresh() error = %v", err)
 	}
 
-	reloaded, err := NewService(ServiceOptions{Origin: "https://plugins.redeven.com", CachePath: cachePath})
+	reloaded, err := NewService(ServiceOptions{Origin: "https://apps.redeven.com", CachePath: cachePath})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,10 +372,10 @@ func TestServiceRefreshDoesNotReplaceCacheWithOlderGeneration(t *testing.T) {
 func TestServiceDetailReturnsMarketGeneration(t *testing.T) {
 	t.Parallel()
 	service, err := NewService(ServiceOptions{
-		Origin:    "https://plugins.redeven.com",
+		Origin:    "https://apps.redeven.com",
 		CachePath: filepath.Join(t.TempDir(), "plugin-market-lkg.json"),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
-			if request.URL.Path != "/v1/plugins/github.repo.1289352675.metrics" {
+			if request.URL.Path != "/v1/apps/github.repo.1289352675.metrics" {
 				return response(http.StatusNotFound, `{}`, nil), nil
 			}
 			return response(http.StatusOK, validDetailResponse, nil), nil
@@ -388,7 +388,7 @@ func TestServiceDetailReturnsMarketGeneration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Detail() error = %v", err)
 	}
-	if generation != 41 || detail.PluginID != "github.repo.1289352675.metrics" {
+	if generation != 41 || detail.AppID != "github.repo.1289352675.metrics" {
 		t.Fatalf("detail = %#v, generation = %d", detail, generation)
 	}
 	if detail.Presentation.Icon == nil || detail.Presentation.Icon.SHA256 != "949adb221cd3e990ebe350947cc17d1b415d6175f99df98aeb5c47d70fb3cce1" {
@@ -404,7 +404,7 @@ func TestServiceDetailCategoryContract(t *testing.T) {
 		}
 		body := strings.Replace(validDetailResponse, `"categories": ["infrastructure"]`, `"categories": `+string(raw), 1)
 		service, err := NewService(ServiceOptions{
-			Origin: "https://plugins.redeven.com", CachePath: filepath.Join(t.TempDir(), "market.json"),
+			Origin: "https://apps.redeven.com", CachePath: filepath.Join(t.TempDir(), "market.json"),
 			HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 				return response(http.StatusOK, body, nil), nil
 			})},
@@ -428,7 +428,7 @@ func TestServiceDetailRejectsStaleGeneration(t *testing.T) {
 	t.Parallel()
 	stale := strings.Replace(validDetailResponse, `"stale": false`, `"stale": true`, 1)
 	service, err := NewService(ServiceOptions{
-		Origin:    "https://plugins.redeven.com",
+		Origin:    "https://apps.redeven.com",
 		CachePath: filepath.Join(t.TempDir(), "plugin-market-lkg.json"),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 			return response(http.StatusOK, stale, nil), nil
@@ -447,17 +447,17 @@ func TestServiceIconReturnsEvidenceBoundBytes(t *testing.T) {
 	data := []byte("verified market icon")
 	digest := fmt.Sprintf("%x", sha256.Sum256(data))
 	icon := PresentationIcon{
-		URL:       "/v1/plugins/github.repo.1289352675.metrics/icon?sha256=" + digest,
+		URL:       "/v1/apps/github.repo.1289352675.metrics/icon?sha256=" + digest,
 		MediaType: "image/png",
 		Width:     128,
 		Height:    128,
 		SHA256:    digest,
 	}
 	service, err := NewService(ServiceOptions{
-		Origin:    "https://plugins.redeven.com",
+		Origin:    "https://apps.redeven.com",
 		CachePath: filepath.Join(t.TempDir(), "plugin-market-lkg.json"),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
-			if request.URL.Path != "/v1/plugins/github.repo.1289352675.metrics/icon" || request.URL.Query().Get("sha256") != digest {
+			if request.URL.Path != "/v1/apps/github.repo.1289352675.metrics/icon" || request.URL.Query().Get("sha256") != digest {
 				t.Fatalf("request URL = %s", request.URL)
 			}
 			return response(http.StatusOK, string(data), http.Header{"Content-Type": {"image/png"}}), nil
@@ -480,7 +480,7 @@ func TestServiceIconRejectsUnverifiedResponses(t *testing.T) {
 	data := []byte("verified market icon")
 	digest := fmt.Sprintf("%x", sha256.Sum256(data))
 	icon := PresentationIcon{
-		URL:       "/v1/plugins/github.repo.1289352675.metrics/icon?sha256=" + digest,
+		URL:       "/v1/apps/github.repo.1289352675.metrics/icon?sha256=" + digest,
 		MediaType: "image/png",
 		Width:     128,
 		Height:    128,
@@ -508,7 +508,7 @@ func TestServiceIconRejectsUnverifiedResponses(t *testing.T) {
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			service, err := NewService(ServiceOptions{
-				Origin:    "https://plugins.redeven.com",
+				Origin:    "https://apps.redeven.com",
 				CachePath: filepath.Join(t.TempDir(), "plugin-market-lkg.json"),
 				HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 					return testCase.response(request), nil
@@ -528,7 +528,7 @@ func TestServiceIconRejectsInvalidEvidenceBeforeRequest(t *testing.T) {
 	t.Parallel()
 	called := false
 	service, err := NewService(ServiceOptions{
-		Origin:    "https://plugins.redeven.com",
+		Origin:    "https://apps.redeven.com",
 		CachePath: filepath.Join(t.TempDir(), "plugin-market-lkg.json"),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 			called = true
@@ -538,7 +538,7 @@ func TestServiceIconRejectsInvalidEvidenceBeforeRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	invalid := PresentationIcon{URL: "/v1/plugins/com.example.plugin/icon?sha256=abc", MediaType: "image/png", Width: 128, Height: 128, SHA256: "abc"}
+	invalid := PresentationIcon{URL: "/v1/apps/com.example.plugin/icon?sha256=abc", MediaType: "image/png", Width: 128, Height: 128, SHA256: "abc"}
 	if _, err := service.Icon(context.Background(), "BadPlugin", invalid); !errors.Is(err, ErrInvalidResponse) || called {
 		t.Fatalf("Icon() error = %v, request called = %t", err, called)
 	}
@@ -548,7 +548,7 @@ func TestServiceRejectsUnknownFieldsWithoutReplacingCache(t *testing.T) {
 	t.Parallel()
 	invalid := strings.Replace(validCatalogResponse, `"generation": 7`, `"generation": 7, "unexpected": true`, 1)
 	service, err := NewService(ServiceOptions{
-		Origin:    "https://plugins.redeven.com",
+		Origin:    "https://apps.redeven.com",
 		CachePath: filepath.Join(t.TempDir(), "plugin-market-lkg.json"),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 			return response(http.StatusOK, invalid, nil), nil
@@ -562,12 +562,41 @@ func TestServiceRejectsUnknownFieldsWithoutReplacingCache(t *testing.T) {
 	}
 }
 
+func TestMarketRefreshRejectsLegacyAppFieldsAndKeepsAcceptedGeneration(t *testing.T) {
+	valid := catalogResponseWithInstallPreview(t)
+	for _, alias := range []struct{ current, retired string }{{`"app_id":`, `"plugin_id":`}, {`"app_name":`, `"name":`}} {
+		t.Run(alias.retired, func(t *testing.T) {
+			body := valid
+			service, err := NewService(ServiceOptions{CachePath: filepath.Join(t.TempDir(), "catalog.json"), HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+				return response(http.StatusOK, body, nil), nil
+			})}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			accepted, err := service.Refresh(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, replacement := range []string{alias.retired, alias.retired + `"old",` + alias.current} {
+				body = strings.Replace(valid, alias.current, replacement, 1)
+				if _, err := service.Refresh(t.Context()); !errors.Is(err, ErrInvalidResponse) {
+					t.Fatalf("expected invalid catalog field, got %v", err)
+				}
+				cached, ok := service.CachedSnapshot()
+				if !ok || cached.Generation != accepted.Generation || len(cached.Apps) != 1 || cached.Apps[0].AppID != accepted.Apps[0].AppID {
+					t.Fatalf("accepted catalog changed: %#v", cached)
+				}
+			}
+		})
+	}
+}
+
 func TestServiceRejectsNonCanonicalOrDuplicatePresentation(t *testing.T) {
 	t.Parallel()
 	invalid := strings.ReplaceAll(validCatalogResponse, `"en-US"`, `"en-us"`)
 	invalid = strings.Replace(invalid, `"keywords": ["metrics", "monitoring"]`, `"keywords": ["metrics", "METRICS"]`, 1)
 	service, err := NewService(ServiceOptions{
-		Origin:    "https://plugins.redeven.com",
+		Origin:    "https://apps.redeven.com",
 		CachePath: filepath.Join(t.TempDir(), "plugin-market-lkg.json"),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 			return response(http.StatusOK, invalid, nil), nil
@@ -587,8 +616,8 @@ func TestPresentationValidationRejectsUnsafeAndIncompleteFields(t *testing.T) {
 	compact := PresentationCompact{
 		DefaultLocale: "en-US",
 		Locales: []PresentationCompactLocale{
-			{Locale: "en-US", Name: "Example", PublisherName: "Publisher", Summary: "Summary", Keywords: []string{"example"}},
-			{Locale: "zh-CN", Name: "示例", PublisherName: "发布者", Summary: "摘要", Keywords: []string{"示例"}},
+			{Locale: "en-US", AppName: "Example", PublisherName: "Publisher", Summary: "Summary", Keywords: []string{"example"}},
+			{Locale: "zh-CN", AppName: "示例", PublisherName: "发布者", Summary: "摘要", Keywords: []string{"示例"}},
 		},
 	}
 	compactCases := []struct {
@@ -630,13 +659,13 @@ func validFullPresentationForTest() PresentationFull {
 		DefaultLocale: "en-US",
 		Locales: []PresentationFullLocale{
 			{
-				Locale: "en-US", Name: "Example", PublisherName: "Publisher", Summary: "Summary",
+				Locale: "en-US", AppName: "Example", PublisherName: "Publisher", Summary: "Summary",
 				Description: []string{"Description"}, Highlights: []string{"Highlight"}, Keywords: []string{"example"},
 				Surfaces: []PresentationSurface{{SurfaceID: "example.main", Label: "Example"}},
 				Settings: []PresentationSetting{{Key: "mode", Label: "Mode", Options: []PresentationSettingOption{{Value: "safe", Label: "Safe"}}}},
 			},
 			{
-				Locale: "zh-CN", Name: "示例", PublisherName: "发布者", Summary: "摘要",
+				Locale: "zh-CN", AppName: "示例", PublisherName: "发布者", Summary: "摘要",
 				Description: []string{"介绍"}, Highlights: []string{"亮点"}, Keywords: []string{"示例"},
 				Surfaces: []PresentationSurface{{SurfaceID: "example.main", Label: "示例"}},
 				Settings: []PresentationSetting{{Key: "mode", Label: "模式", Options: []PresentationSettingOption{{Value: "safe", Label: "安全"}}}},
@@ -648,7 +677,7 @@ func validFullPresentationForTest() PresentationFull {
 func TestCatalogInstallPreviewRetainsExactOrdinaryPackage(t *testing.T) {
 	t.Parallel()
 	service, err := NewService(ServiceOptions{
-		Origin:    "https://plugins.redeven.com",
+		Origin:    "https://apps.redeven.com",
 		CachePath: filepath.Join(t.TempDir(), "plugin-market-lkg.json"),
 		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			if request.URL.Path == "/v1/catalog" {
@@ -681,7 +710,7 @@ func TestMarketReleaseRejectsRepositoryIdentityImpersonation(t *testing.T) {
 	for _, mutate := range []func(*LatestRelease){
 		func(r *LatestRelease) { r.Source.RepositoryID = 42 },
 		func(r *LatestRelease) { r.PublisherID = "github.repo.42" },
-		func(r *LatestRelease) { r.PluginID = "github.repo.12893526750.metrics" },
+		func(r *LatestRelease) { r.AppID = "github.repo.12893526750.metrics" },
 	} {
 		release := response.Data
 		mutate(&release)
@@ -697,7 +726,7 @@ func TestMarketSummaryRequiresMatchingPublisherInPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	response.Data[0].PublisherID = "github.repo.42"
-	if validatePluginSummary(response.Data[0]) == nil {
+	if validateAppSummary(response.Data[0]) == nil {
 		t.Fatal("accepted preview for another publisher")
 	}
 }
@@ -754,10 +783,10 @@ func TestRepositoryIdentityMismatchPreservesValidatedCache(t *testing.T) {
 		t.Fatalf("invalid refresh changed the durable cache: %v", err)
 	}
 	if cached, ok := service.CachedSnapshot(); !ok || cached.Generation != valid.Generation ||
-		cached.Plugins[0].Release.Source.RepositoryID != valid.Plugins[0].Release.Source.RepositoryID {
+		cached.Apps[0].Release.Source.RepositoryID != valid.Apps[0].Release.Source.RepositoryID {
 		t.Fatalf("invalid refresh changed the in-memory snapshot: %+v", cached)
 	}
-	valid.Plugins[0].Release.Source.RepositoryID = 42
+	valid.Apps[0].Release.Source.RepositoryID = 42
 	poisoned, err := json.Marshal(valid)
 	if err != nil {
 		t.Fatal(err)
@@ -782,13 +811,13 @@ func TestMarketCategoryContract(t *testing.T) {
 	}
 	for _, category := range []string{"development", "infrastructure", "utilities", "data", "collaboration", "productivity", "games", "lifestyle", "health", "education", "finance", "media", "other"} {
 		catalog.Data[0].Categories = []string{category}
-		if err := validatePluginSummary(catalog.Data[0]); err != nil {
+		if err := validateAppSummary(catalog.Data[0]); err != nil {
 			t.Fatalf("%s: %v", category, err)
 		}
 	}
 	for _, categories := range [][]string{{}, {"weather"}, {"Data"}, {""}, {"data", "utilities"}} {
 		catalog.Data[0].Categories = categories
-		if err := validatePluginSummary(catalog.Data[0]); err == nil {
+		if err := validateAppSummary(catalog.Data[0]); err == nil {
 			t.Fatalf("accepted %v", categories)
 		}
 	}

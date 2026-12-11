@@ -65,8 +65,8 @@ export function createPluginLifecycleAPI(
     }
     // Statistics are passive evidence and intentionally do not change the
     // immutable package catalog generation. Compare their closed fields too.
-    const nextAdoptionEvidence = JSON.stringify(snapshot.plugins.map(plugin => [
-      plugin.plugin_id, plugin.adoption?.total, plugin.adoption?.recent,
+    const nextAdoptionEvidence = JSON.stringify(snapshot.apps.map(plugin => [
+      plugin.app_id, plugin.adoption?.total, plugin.adoption?.recent,
       plugin.adoption?.started_at, plugin.adoption?.sampled_at,
     ]));
     const changed = marketGeneration !== snapshot.generation || adoptionEvidence !== nextAdoptionEvidence;
@@ -241,7 +241,7 @@ export function createPluginLifecycleAPI(
       intent: request.intent,
       ...(transfer ? { transfer_id: transfer } : {}),
       ...(request.sourceKind === 'github_repository' && request.expected ? {
-        expected_plugin_id: request.expected.release.plugin_id,
+        expected_plugin_id: request.expected.release.app_id,
         expected_publisher_id: request.expected.release.publisher_id,
         expected_version: request.expected.release.version,
         expected_archive_sha256: request.expected.release.asset.sha256,
@@ -494,14 +494,14 @@ async function withAbortTimeout<T>(
 
 async function loadPluginMarketSnapshot(signal?: AbortSignal): Promise<PluginMarketSnapshot> {
   return fetchLocalApiJSON<PluginMarketSnapshot>(
-    '/_redeven_proxy/api/plugins/market/catalog',
+    '/_redeven_proxy/api/app-market/catalog',
     { method: 'GET', signal },
   );
 }
 
 async function refreshPluginMarketSnapshot(signal?: AbortSignal): Promise<PluginMarketSnapshot> {
   return fetchLocalApiJSON<PluginMarketSnapshot>(
-    '/_redeven_proxy/api/plugins/market/catalog/refresh',
+    '/_redeven_proxy/api/app-market/catalog/refresh',
     { method: 'POST', signal },
   );
 }
@@ -511,7 +511,7 @@ export async function connectPluginMarketEventStream(args: {
   signal: AbortSignal;
   onEvent: (event: PluginMarketRefreshEvent) => void;
 }): Promise<void> {
-  for await (const frame of readSessionEvents(`/_redeven_proxy/api/plugins/market/catalog/events?after_seq=${encodeURIComponent(String(args.afterSeq))}`, { method: 'GET', signal: args.signal })) {
+  for await (const frame of readSessionEvents(`/_redeven_proxy/api/app-market/catalog/events?after_seq=${encodeURIComponent(String(args.afterSeq))}`, { method: 'GET', signal: args.signal })) {
     if (!frame.data) continue;
     const event = normalizePluginMarketRefreshEvent(JSON.parse(frame.data));
     if (!event) throw new Error('Plugin market event stream returned an invalid event');
@@ -535,7 +535,7 @@ export async function loadPluginMarketDetail(pluginID: string, generation: numbe
   if (!/^[a-z][a-z0-9._-]{0,127}$/.test(pluginID)) throw new Error('Invalid plugin id');
   if (!Number.isSafeInteger(generation) || generation < 0) throw new Error('Invalid plugin market generation');
   const response = await fetchLocalApiJSONResponse<PluginMarketDetail>(
-    `/_redeven_proxy/api/plugins/market/plugins/${encodeURIComponent(pluginID)}?generation=${generation}`,
+    `/_redeven_proxy/api/app-market/apps/${encodeURIComponent(pluginID)}?generation=${generation}`,
     await prepareLocalApiRequestInit({ signal }),
   );
   const meta = response.meta as { generation?: unknown } | undefined;

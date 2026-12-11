@@ -428,7 +428,7 @@ it('keeps the live canvas and composer on package conflict and sends one explici
   await expect.poll(() => surface.opens).toBe(1);
   const original = fixture.fetch.getMockImplementation()!;
   fixture.fetch.mockImplementation(async input => String(input).endsWith('/inspect')
-    ? Response.json({ error: { code: 'plugin_author_package_conflict', message: 'raw integrity error' } }, { status: 409 })
+    ? Response.json({ error: { code: 'app_author_package_conflict', message: 'raw integrity error' } }, { status: 409 })
     : original(input));
   const frame = fixture.host.querySelector('iframe');
   await page.getByRole('textbox', { name: 'Ordinary draft' }).fill('Keep this unsent note');

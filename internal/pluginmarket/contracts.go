@@ -22,9 +22,9 @@ import (
 )
 
 var (
-	ErrInvalidResponse = errors.New("plugin market response is invalid")
-	ErrUnavailable     = errors.New("plugin market is unavailable")
-	ErrReleaseMissing  = errors.New("plugin market release is unavailable")
+	ErrInvalidResponse = errors.New("app market response is invalid")
+	ErrUnavailable     = errors.New("app market is unavailable")
+	ErrReleaseMissing  = errors.New("app market release is unavailable")
 )
 
 var (
@@ -52,9 +52,9 @@ type LatestPointer struct {
 	InstallPreview     *InstallPreview `json:"install_preview,omitempty"`
 }
 
-type PluginSummary struct {
+type AppSummary struct {
 	UpdatedAt    string              `json:"updated_at,omitempty"`
-	PluginID     string              `json:"plugin_id"`
+	AppID        string              `json:"app_id"`
 	PublisherID  string              `json:"publisher_id"`
 	SourceKind   string              `json:"source_kind"`
 	Presentation PresentationCompact `json:"presentation"`
@@ -79,7 +79,7 @@ type PresentationIcon struct {
 
 type PresentationCompactLocale struct {
 	Locale        string   `json:"locale"`
-	Name          string   `json:"name"`
+	AppName       string   `json:"app_name"`
 	PublisherName string   `json:"publisher_name,omitempty"`
 	Summary       string   `json:"summary"`
 	Keywords      []string `json:"keywords"`
@@ -93,7 +93,7 @@ type PresentationFull struct {
 
 type PresentationFullLocale struct {
 	Locale        string                `json:"locale"`
-	Name          string                `json:"name"`
+	AppName       string                `json:"app_name"`
 	PublisherName string                `json:"publisher_name,omitempty"`
 	Summary       string                `json:"summary"`
 	Description   []string              `json:"description"`
@@ -117,7 +117,7 @@ func ResolvePresentation(presentation PresentationCatalog, requestedLocale strin
 	catalog := pluginmanifest.PresentationCatalog{DefaultLocale: presentation.DefaultLocale}
 	for _, locale := range presentation.Locales {
 		resolved := pluginmanifest.PresentationLocale{
-			Locale: locale.Locale, PluginName: locale.Name, PublisherName: locale.PublisherName,
+			Locale: locale.Locale, PluginName: locale.AppName, PublisherName: locale.PublisherName,
 			Summary: locale.Summary, Description: slices.Clone(locale.Description),
 			Highlights: slices.Clone(locale.Highlights), Keywords: slices.Clone(locale.Keywords),
 			Surfaces: make([]pluginmanifest.ResolvedSurfacePresentation, len(locale.Surfaces)),
@@ -155,8 +155,8 @@ type PresentationSettingOption struct {
 }
 
 type CatalogResponse struct {
-	Data []PluginSummary `json:"data"`
-	Meta Meta            `json:"meta"`
+	Data []AppSummary `json:"data"`
+	Meta Meta         `json:"meta"`
 }
 
 type ReleaseSource struct {
@@ -178,7 +178,7 @@ type ReleaseAsset struct {
 }
 
 type LatestRelease struct {
-	PluginID              string          `json:"plugin_id"`
+	AppID                 string          `json:"app_id"`
 	Channel               string          `json:"channel"`
 	Version               string          `json:"version"`
 	Source                ReleaseSource   `json:"source"`
@@ -208,7 +208,7 @@ type LatestReleaseResponse struct {
 	Meta Meta          `json:"meta"`
 }
 
-type PluginRepository struct {
+type AppRepository struct {
 	Provider     string `json:"provider"`
 	RepositoryID int64  `json:"repository_id"`
 	Owner        string `json:"owner"`
@@ -216,28 +216,28 @@ type PluginRepository struct {
 	URL          string `json:"url"`
 }
 
-type PluginDetail struct {
+type AppDetail struct {
 	SourceKind   string           `json:"source_kind"`
-	PluginID     string           `json:"plugin_id"`
+	AppID        string           `json:"app_id"`
 	PublisherID  string           `json:"publisher_id"`
 	Presentation PresentationFull `json:"presentation"`
 	Categories   []string         `json:"categories"`
 	Channels     []string         `json:"channels"`
-	Repository   PluginRepository `json:"repository"`
+	Repository   AppRepository    `json:"repository"`
 	Status       string           `json:"status"`
 	Latest       []LatestPointer  `json:"latest"`
 }
 
-type PluginDetailResponse struct {
-	Data PluginDetail `json:"data"`
-	Meta Meta         `json:"meta"`
+type AppDetailResponse struct {
+	Data AppDetail `json:"data"`
+	Meta Meta      `json:"meta"`
 }
 
-type CatalogPlugin struct {
+type CatalogApp struct {
 	InstallPermissionOptions []string            `json:"install_permission_options,omitempty"`
 	Adoption                 *marketstats.Count  `json:"adoption,omitempty"`
 	UpdatedAt                string              `json:"updated_at,omitempty"`
-	PluginID                 string              `json:"plugin_id"`
+	AppID                    string              `json:"app_id"`
 	PublisherID              string              `json:"publisher_id"`
 	SourceKind               string              `json:"source_kind"`
 	Presentation             PresentationCompact `json:"presentation"`
@@ -248,29 +248,29 @@ type CatalogPlugin struct {
 }
 
 const (
-	SnapshotSchemaVersion = "redeven.plugin_market_snapshot.v2"
+	SnapshotSchemaVersion = "redeven.app_market_snapshot.v1"
 	SnapshotSourceRemote  = "remote"
 	SnapshotSourceCache   = "cache"
 )
 
 type Snapshot struct {
-	SchemaVersion string          `json:"schema_version"`
-	Generation    int64           `json:"generation"`
-	ETag          string          `json:"etag,omitempty"`
-	CachedAt      time.Time       `json:"cached_at"`
-	Stale         bool            `json:"stale"`
-	Source        string          `json:"source"`
-	Plugins       []CatalogPlugin `json:"plugins"`
+	SchemaVersion string       `json:"schema_version"`
+	Generation    int64        `json:"generation"`
+	ETag          string       `json:"etag,omitempty"`
+	CachedAt      time.Time    `json:"cached_at"`
+	Stale         bool         `json:"stale"`
+	Source        string       `json:"source"`
+	Apps          []CatalogApp `json:"apps"`
 }
 
 func (snapshot Snapshot) Clone() Snapshot {
 	return cloneSnapshot(snapshot)
 }
 
-func (snapshot Snapshot) LatestRelease(pluginID, channel string) (LatestRelease, error) {
-	for _, plugin := range snapshot.Plugins {
-		if plugin.PluginID == pluginID && plugin.Latest.Channel == channel && plugin.Release != nil {
-			return *cloneLatestRelease(plugin.Release), nil
+func (snapshot Snapshot) LatestRelease(appID, channel string) (LatestRelease, error) {
+	for _, app := range snapshot.Apps {
+		if app.AppID == appID && app.Latest.Channel == channel && app.Release != nil {
+			return *cloneLatestRelease(app.Release), nil
 		}
 	}
 	return LatestRelease{}, ErrReleaseMissing
@@ -281,26 +281,26 @@ func validateSnapshot(snapshot Snapshot) error {
 		(snapshot.Source != SnapshotSourceRemote && snapshot.Source != SnapshotSourceCache) {
 		return invalid("snapshot metadata is invalid")
 	}
-	seen := make(map[string]struct{}, len(snapshot.Plugins))
-	for _, plugin := range snapshot.Plugins {
-		if plugin.Adoption != nil && !plugin.Adoption.Valid() {
+	seen := make(map[string]struct{}, len(snapshot.Apps))
+	for _, app := range snapshot.Apps {
+		if app.Adoption != nil && !app.Adoption.Valid() {
 			return invalid("invalid adoption evidence")
 		}
-		if err := validatePluginSummary(PluginSummary{
-			UpdatedAt: plugin.UpdatedAt, PluginID: plugin.PluginID, PublisherID: plugin.PublisherID, SourceKind: plugin.SourceKind, Presentation: plugin.Presentation,
-			Categories: plugin.Categories, Channels: plugin.Channels, Latest: plugin.Latest,
+		if err := validateAppSummary(AppSummary{
+			UpdatedAt: app.UpdatedAt, AppID: app.AppID, PublisherID: app.PublisherID, SourceKind: app.SourceKind, Presentation: app.Presentation,
+			Categories: app.Categories, Channels: app.Channels, Latest: app.Latest,
 		}); err != nil {
 			return err
 		}
-		if _, exists := seen[plugin.PluginID]; exists {
-			return invalid("snapshot contains a duplicate plugin")
+		if _, exists := seen[app.AppID]; exists {
+			return invalid("snapshot contains a duplicate app")
 		}
-		seen[plugin.PluginID] = struct{}{}
-		if plugin.Release != nil {
-			if plugin.Release.PluginID != plugin.PluginID || plugin.Release.PublisherID != plugin.PublisherID || plugin.Release.Channel != plugin.Latest.Channel || plugin.Release.Version != plugin.Latest.Version {
+		seen[app.AppID] = struct{}{}
+		if app.Release != nil {
+			if app.Release.AppID != app.AppID || app.Release.PublisherID != app.PublisherID || app.Release.Channel != app.Latest.Channel || app.Release.Version != app.Latest.Version {
 				return invalid("snapshot release does not match its catalog pointer")
 			}
-			if err := validateLatestRelease(*plugin.Release); err != nil {
+			if err := validateLatestRelease(*app.Release); err != nil {
 				return err
 			}
 		}
@@ -312,48 +312,48 @@ func validCategories(categories []string) bool {
 	return len(categories) == 1 && pluginmanifest.PluginCategory(categories[0]).Valid()
 }
 
-func validatePluginSummary(plugin PluginSummary) error {
-	if plugin.UpdatedAt != "" {
-		if _, err := time.Parse(time.RFC3339Nano, plugin.UpdatedAt); err != nil {
+func validateAppSummary(app AppSummary) error {
+	if app.UpdatedAt != "" {
+		if _, err := time.Parse(time.RFC3339Nano, app.UpdatedAt); err != nil {
 			return invalid("catalog update time is invalid")
 		}
 	}
-	if plugin.SourceKind != "official" && plugin.SourceKind != "community" {
+	if app.SourceKind != "official" && app.SourceKind != "community" {
 		return invalid("catalog source kind is invalid")
 	}
-	if !idPattern.MatchString(plugin.PluginID) || !idPattern.MatchString(plugin.PublisherID) || !validateCompactPresentation(plugin.Presentation, plugin.PluginID) ||
-		len(plugin.Channels) == 0 || !idPattern.MatchString(plugin.Latest.Channel) || !semverPattern.MatchString(plugin.Latest.Version) {
-		return invalid("catalog plugin is invalid")
+	if !idPattern.MatchString(app.AppID) || !idPattern.MatchString(app.PublisherID) || !validateCompactPresentation(app.Presentation, app.AppID) ||
+		len(app.Channels) == 0 || !idPattern.MatchString(app.Latest.Channel) || !semverPattern.MatchString(app.Latest.Version) {
+		return invalid("catalog app is invalid")
 	}
-	if plugin.Latest.AvailabilityStatus != "visible" && plugin.Latest.AvailabilityStatus != "disabled" && plugin.Latest.AvailabilityStatus != "revoked" {
+	if app.Latest.AvailabilityStatus != "visible" && app.Latest.AvailabilityStatus != "disabled" && app.Latest.AvailabilityStatus != "revoked" {
 		return invalid("catalog availability is invalid")
 	}
-	if !validCategories(plugin.Categories) {
+	if !validCategories(app.Categories) {
 		return invalid("catalog category must be a predefined primary category")
 	}
-	for _, values := range [][]string{plugin.Categories, plugin.Channels} {
+	for _, values := range [][]string{app.Categories, app.Channels} {
 		for index, value := range values {
 			if !idPattern.MatchString(value) || (index > 0 && value <= values[index-1]) {
 				return invalid("catalog arrays must contain stable-sorted identifiers")
 			}
 		}
 	}
-	if !slices.Contains(plugin.Channels, plugin.Latest.Channel) {
+	if !slices.Contains(app.Channels, app.Latest.Channel) {
 		return invalid("catalog latest channel is not declared")
 	}
-	if plugin.Latest.InstallPreview != nil {
-		if plugin.Latest.InstallPreview.Release.PublisherID != plugin.PublisherID {
+	if app.Latest.InstallPreview != nil {
+		if app.Latest.InstallPreview.Release.PublisherID != app.PublisherID {
 			return invalid("catalog publisher differs from install preview")
 		}
-		if err := validateInstallPreview(*plugin.Latest.InstallPreview, plugin.PluginID, plugin.Latest.Channel, plugin.Latest.Version); err != nil {
+		if err := validateInstallPreview(*app.Latest.InstallPreview, app.AppID, app.Latest.Channel, app.Latest.Version); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func validateCompactPresentation(presentation PresentationCompact, pluginID string) bool {
-	if presentation.DefaultLocale == "" || len(presentation.Locales) == 0 || len(presentation.Locales) > 16 || !validatePresentationIcon(presentation.Icon, pluginID) {
+func validateCompactPresentation(presentation PresentationCompact, appID string) bool {
+	if presentation.DefaultLocale == "" || len(presentation.Locales) == 0 || len(presentation.Locales) > 16 || !validatePresentationIcon(presentation.Icon, appID) {
 		return false
 	}
 	seen := make(map[string]struct{}, len(presentation.Locales))
@@ -365,7 +365,7 @@ func validateCompactPresentation(presentation PresentationCompact, pluginID stri
 		}
 	}
 	for _, locale := range presentation.Locales {
-		if !validPresentationLocale(locale.Locale) || !validPresentationText(locale.Name, 128) ||
+		if !validPresentationLocale(locale.Locale) || !validPresentationText(locale.AppName, 128) ||
 			(locale.PublisherName != "" && !validPresentationText(locale.PublisherName, 128)) ||
 			(defaultPublisherPresent != (locale.PublisherName != "")) || !validPresentationText(locale.Summary, 240) ||
 			len(locale.Keywords) == 0 || len(locale.Keywords) > 12 || hasDuplicateKeywords(locale.Keywords) {
@@ -385,15 +385,15 @@ func validateCompactPresentation(presentation PresentationCompact, pluginID stri
 	return exists && validPresentationLocale(presentation.DefaultLocale)
 }
 
-func validateFullPresentation(presentation PresentationFull, pluginID string) bool {
-	if len(presentation.Locales) == 0 || len(presentation.Locales) > 16 || !validPresentationLocale(presentation.DefaultLocale) || !validatePresentationIcon(presentation.Icon, pluginID) {
+func validateFullPresentation(presentation PresentationFull, appID string) bool {
+	if len(presentation.Locales) == 0 || len(presentation.Locales) > 16 || !validPresentationLocale(presentation.DefaultLocale) || !validatePresentationIcon(presentation.Icon, appID) {
 		return false
 	}
 	seen := make(map[string]struct{}, len(presentation.Locales))
 	var defaultLocale *PresentationFullLocale
 	for index := range presentation.Locales {
 		locale := &presentation.Locales[index]
-		if !validPresentationLocale(locale.Locale) || !validPresentationText(locale.Name, 128) || !validPresentationText(locale.Summary, 240) || len(locale.Description) == 0 || len(locale.Description) > 12 || len(locale.Keywords) == 0 || len(locale.Keywords) > 12 || len(locale.Highlights) > 8 || hasDuplicateKeywords(locale.Keywords) {
+		if !validPresentationLocale(locale.Locale) || !validPresentationText(locale.AppName, 128) || !validPresentationText(locale.Summary, 240) || len(locale.Description) == 0 || len(locale.Description) > 12 || len(locale.Keywords) == 0 || len(locale.Keywords) > 12 || len(locale.Highlights) > 8 || hasDuplicateKeywords(locale.Keywords) {
 			return false
 		}
 		if locale.PublisherName != "" && !validPresentationText(locale.PublisherName, 128) {
@@ -486,18 +486,18 @@ func validateFullPresentation(presentation PresentationFull, pluginID string) bo
 	return true
 }
 
-func validatePresentationIcon(icon *PresentationIcon, pluginID string) bool {
+func validatePresentationIcon(icon *PresentationIcon, appID string) bool {
 	if icon == nil {
 		return true
 	}
-	if !idPattern.MatchString(pluginID) || !shaPattern.MatchString(icon.SHA256) ||
+	if !idPattern.MatchString(appID) || !shaPattern.MatchString(icon.SHA256) ||
 		(icon.MediaType != "image/png" && icon.MediaType != "image/webp") ||
 		icon.Width < 1 || icon.Width > 512 || icon.Height < 1 || icon.Height > 512 {
 		return false
 	}
 	parsed, err := url.ParseRequestURI(icon.URL)
 	if err != nil || parsed.IsAbs() || parsed.Host != "" || parsed.Fragment != "" ||
-		parsed.Path != "/v1/plugins/"+url.PathEscape(pluginID)+"/icon" {
+		parsed.Path != "/v1/apps/"+url.PathEscape(appID)+"/icon" {
 		return false
 	}
 	query := parsed.Query()
@@ -562,10 +562,10 @@ func validateLatestRelease(release LatestRelease) error {
 }
 
 func validateLatestReleaseWithPreview(release LatestRelease, validatePreview bool) error {
-	if err := pluginidentity.ValidateGitHub(release.Source.RepositoryID, release.PublisherID, release.PluginID); err != nil {
+	if err := pluginidentity.ValidateGitHub(release.Source.RepositoryID, release.PublisherID, release.AppID); err != nil {
 		return invalid("release repository identity: " + err.Error())
 	}
-	if !idPattern.MatchString(release.PluginID) || !idPattern.MatchString(release.PublisherID) || release.Channel != "stable" || !semverPattern.MatchString(release.Version) ||
+	if !idPattern.MatchString(release.AppID) || !idPattern.MatchString(release.PublisherID) || release.Channel != "stable" || !semverPattern.MatchString(release.Version) ||
 		release.Source.Provider != "github" || release.Source.RepositoryID <= 0 || release.Source.ReleaseID <= 0 ||
 		!regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,99}$`).MatchString(release.Source.RepositoryOwner) ||
 		!regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`).MatchString(release.Source.RepositoryName) ||
@@ -586,15 +586,15 @@ func validateLatestReleaseWithPreview(release LatestRelease, validatePreview boo
 		return invalid("package URL differs from its exact source identity")
 	}
 	if validatePreview && release.InstallPreview != nil {
-		if err := validateInstallPreview(*release.InstallPreview, release.PluginID, release.Channel, release.Version); err != nil {
+		if err := validateInstallPreview(*release.InstallPreview, release.AppID, release.Channel, release.Version); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func validateInstallPreview(preview InstallPreview, pluginID, channel, version string) error {
-	if preview.Release.PluginID != pluginID || preview.Release.Channel != channel || preview.Release.Version != version {
+func validateInstallPreview(preview InstallPreview, appID, channel, version string) error {
+	if preview.Release.AppID != appID || preview.Release.Channel != channel || preview.Release.Version != version {
 		return invalid("install preview release does not match catalog pointer")
 	}
 	if err := validateLatestReleaseWithPreview(preview.Release, false); err != nil {

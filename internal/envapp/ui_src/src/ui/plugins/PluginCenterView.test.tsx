@@ -609,7 +609,7 @@ describe('PluginCenterView', () => {
     const mount = document.createElement('div');
     document.body.append(mount);
     const onLoadMarketDetail = vi.fn(async (): Promise<PluginMarketDetail> => ({
-      plugin_id: 'github.repo.1289352675.metrics',
+      app_id: 'github.repo.1289352675.metrics',
       publisher_id: 'github.repo.1289352675',
       presentation: { default_locale: 'en-US', locales: [] },
       categories: ['infrastructure'],

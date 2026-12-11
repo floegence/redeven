@@ -49,7 +49,7 @@ The public manifest endpoint is https://version.agent.redeven.com/v1/manifest.js
 The canonical Cloud origin is `https://redeven.com`.
 The public Browser Editor catalog endpoint is https://version.agent.redeven.com/v1/browser-editor/code-server/latest.json.
 The public Browser Editor package origin is https://agent.package.redeven.com.
-The public plugin market origin is https://plugins.redeven.com.
+The public plugin market origin is https://apps.redeven.com.
 Solid <Portal>, body-level portal, overlay portal, and npm portal: are technical terms.
 EOF
 

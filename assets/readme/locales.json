@@ -88,7 +88,7 @@
       "reason": "This is a machine-consumed runtime skill source, not maintained repository knowledge documentation."
     },
     {
-      "path": "internal/ai/system_skills/redeven-plugin-authoring/SKILL.md",
+      "path": "internal/ai/system_skills/redeven-app-authoring/SKILL.md",
       "reason": "Embedded runtime skill that guides application authoring through the exact published ReDevPlugin toolchain."
     },
     {

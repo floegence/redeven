@@ -13,7 +13,7 @@ Flower authors through released ReDevPlugin CLI/SDK and matching guidance. Plugi
 
 ## Upstream workflow and authority
 
-Only authenticated active creation threads discover `redeven-plugin-authoring` and `plugin_author_*`; ordinary threads see neither. Settings can browse/disable skill. Enforce normal permissions. Use released version's guides and reports, no host checkout. Preserve project identity/data; choose smallest technically suitable template. Pure Web can use declared private resources without Worker; WASM needs published tools and verified runtime. Report missing capability, never guess.
+Only authenticated active App creation threads discover `redeven-app-authoring` and `app_author_*`; ordinary threads see neither. Settings can browse/disable skill. Enforce normal permissions. Use released version's guides and reports, no host checkout. Preserve project identity/data; choose smallest technically suitable template. Pure Web can use declared private resources without Worker; WASM needs published tools and verified runtime. Report missing capability, never guess.
 
 Upstream owns doctor/build/test/package, watch, roots, candidates and sessions. Preserve valid frames/drafts across builds and roots across restart. Reset is destructive; standalone CLI Apply manual, connections reviewed.
 
@@ -23,7 +23,7 @@ Authenticated `plugin.author` → `work_binding` ModelContextSnapshot. Floret ow
 
 ## Capability references and preview facts
 
-`plugin_author_get_status` returns released guide catalog and `author_preview`; `plugin_author_read_guide` requires owned thread/read permission/catalog ID. Report version/declarations/upstream ref/host notes, not grants. Inspection binds artifact/generation/instance/hash/auth revisions/time. Binding does not declare methods; declared development resources need no install grant. Distinguish undeclared, denied, missing adapter, unavailable and unapplied. Filter exact matches. Keep identity/blockers/counts and full result behind bounded output. Historical rejections show method/reason/code/time only, no private chat or current authority. [Preview checks](../ui/plugin-creation-interaction.md) exercise actual flow. Inspection is effect-free; use released `agent.configure` for trusted configuration.
+`app_author_get_status` returns released guide catalog and `author_preview`; `app_author_read_guide` requires owned thread/read permission/catalog ID. Report version/declarations/upstream ref/host notes, not grants. Inspection binds artifact/generation/instance/hash/auth revisions/time. Binding does not declare methods; declared development resources need no install grant. Distinguish undeclared, denied, missing adapter, unavailable and unapplied. Filter exact matches. Keep identity/blockers/counts and full result behind bounded output. Historical rejections show method/reason/code/time only, no private chat or current authority. [Preview checks](../ui/plugin-creation-interaction.md) exercise actual flow. Inspection is effect-free; use released `agent.configure` for trusted configuration.
 
 ## Candidate and installation lifecycle
 
@@ -37,7 +37,7 @@ Delete freezes admission, reconciles pending create/install, cancels/deletes own
 
 ## Delivery
 
-Before first runnable milestone create purpose-specific standalone `ui/assets/plugin-icon.svg`. Locked build ships SVG and 256×256 PNG at `presentation.icon.path=ui/assets/plugin-icon.png`. Reject stock, invalid, active/external or disguised raster. Inspect 16/24/32px in both themes. Preserve unrelated icon. Platform PNG/WebP rules unchanged.
+Before first runnable milestone create purpose-specific standalone `ui/assets/app-icon.svg`. Locked build ships SVG and 256×256 PNG at `presentation.icon.path=ui/assets/app-icon.png`. Reject stock, invalid, active/external or disguised raster. Inspect 16/24/32px in both themes. Preserve unrelated icon. Platform PNG/WebP rules unchanged.
 
 Deliver source/package at requested destination. Center reviews exact bytes; install approval, execution grants and auto-update eligibility are independent. Ordinary packages need no publisher signature; platform/runtime releases remain verified. Use canonical Floret approvals; reconcile uncertainty. Check real sandbox content, not fixture geometry.
 
@@ -49,4 +49,4 @@ No direct registry writes, minted tokens, product-route assets, inspection/sourc
 
 `author_capabilities_test.go` checks that a declared method can run without stored grants and that an undeclared method is diagnosed correctly. Final-encoding tests preserve exact identity, partial markers and full output. Author browser acceptance covers first use with no grant prompts, formal install review and deterministic native execution.
 
-`system_skills/redeven-plugin-authoring/SKILL.md` and AI authoring tests own guidance/scope. `author_icon_qualification_test.go` checks packaging, not aesthetics. `PluginFlowerAdmission` uses fixtures; `PluginCanvasWorkflow` verifies real WebGL annotation. `desktop/scripts/check-plugin-comment-capture.mjs` verifies post-query-navigation compositor capture excludes chrome. `plugin_comment_image_integration_test.go` verifies immutable image admission and restart bytes.
+`system_skills/redeven-app-authoring/SKILL.md` and AI authoring tests own guidance/scope. `author_icon_qualification_test.go` checks packaging, not aesthetics. `PluginFlowerAdmission` uses fixtures; `PluginCanvasWorkflow` verifies real WebGL annotation. `desktop/scripts/check-plugin-comment-capture.mjs` verifies post-query-navigation compositor capture excludes chrome. `plugin_comment_image_integration_test.go` verifies immutable image admission and restart bytes.

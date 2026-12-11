@@ -160,7 +160,7 @@ function createLoadedIcon(blob: Blob): LoadedPluginIcon {
 
 function isSupportedPluginIconURL(url: string): boolean {
   return url.startsWith('/_redevplugin/api/plugins/')
-    || url.startsWith('/_redeven_proxy/api/plugins/market/plugins/');
+    || url.startsWith('/_redeven_proxy/api/app-market/apps/');
 }
 
 function decodeImage(objectURL: string): Promise<void> {

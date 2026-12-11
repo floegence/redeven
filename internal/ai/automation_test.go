@@ -33,7 +33,7 @@ func TestOrdinaryFlowerSurfaceDoesNotExposeOwnedWorkTools(t *testing.T) {
 	}
 	for _, item := range surface.FloretToolItems {
 		name := item.Definition.Name
-		if strings.HasPrefix(name, "automation_") || strings.HasPrefix(name, "plugin_author_") || strings.HasPrefix(name, "tessiven_") {
+		if strings.HasPrefix(name, "automation_") || strings.HasPrefix(name, "app_author_") || strings.HasPrefix(name, "tessiven_") {
 			t.Fatal("owner-specific tool leaked into ordinary model surface", name)
 		}
 	}
@@ -434,7 +434,7 @@ func TestAutomationOptionsUseCanonicalToolPermissionMetadata(t *testing.T) {
 		if string(expected) != string(actual) {
 			t.Fatal("permission metadata drift", tool.Name, string(expected), string(actual))
 		}
-		if strings.HasPrefix(tool.Name, "automation_") || strings.HasPrefix(tool.Name, "tessiven_") || strings.HasPrefix(tool.Name, "plugin_author_") || tool.Name == "subagent_manage" || tool.Name == "user_ask" {
+		if strings.HasPrefix(tool.Name, "automation_") || strings.HasPrefix(tool.Name, "tessiven_") || strings.HasPrefix(tool.Name, "app_author_") || tool.Name == "subagent_manage" || tool.Name == "user_ask" {
 			t.Fatal("work-owned tool leaked", tool.Name)
 		}
 	}

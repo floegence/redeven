@@ -191,7 +191,7 @@ func TestPluginOriginalHistoryContinuesAfterDisconnect(t *testing.T) {
 		_ = os.WriteFile(filepath.Join(root, "report.json"), data, 0600)
 	}()
 	for turn := 0; turn < 2; turn++ {
-		request := ai.SendUserTurnRequest{StorageGeneration: svc.StorageGeneration(), ThreadID: thread, ClientRequestID: fmt.Sprintf("qualification-%d", turn), Input: ai.RunInput{Text: "This is an explicit read-only continuation qualification in an isolated copy of the original history. Do not resume the earlier UI editing task. Call plugin_author_get_status for the current managed workspace. Report its source directory and finish with CONTINUED. Do not modify files, build, install, delegate or request user input."}, Options: ai.RunOptions{NoUserInteraction: true, MaxOutputTokens: 2048, ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelHigh}, ToolAllowlist: []string{"plugin_author_get_status"}}}
+		request := ai.SendUserTurnRequest{StorageGeneration: svc.StorageGeneration(), ThreadID: thread, ClientRequestID: fmt.Sprintf("qualification-%d", turn), Input: ai.RunInput{Text: "This is an explicit read-only continuation qualification in an isolated copy of the original history. Do not resume the earlier UI editing task. Call app_author_get_status for the current managed workspace. Report its source directory and finish with CONTINUED. Do not modify files, build, install, delegate or request user input."}, Options: ai.RunOptions{NoUserInteraction: true, MaxOutputTokens: 2048, ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelHigh}, ToolAllowlist: []string{"app_author_get_status"}}}
 		receipt, e := svc.SendUserTurn(ctx, meta, request)
 		if e != nil {
 			t.Fatal(e)
@@ -228,7 +228,7 @@ func TestPluginOriginalHistoryContinuesAfterDisconnect(t *testing.T) {
 		}
 		found := false
 		for _, item := range after.Current.Items {
-			if item.TurnID.String() == receipt.TurnID && item.Activity != nil && item.Activity.ToolName == "plugin_author_get_status" {
+			if item.TurnID.String() == receipt.TurnID && item.Activity != nil && item.Activity.ToolName == "app_author_get_status" {
 				if item.Activity.Status != "success" {
 					t.Fatalf("author status tool failed: %+v", item.Activity)
 				}

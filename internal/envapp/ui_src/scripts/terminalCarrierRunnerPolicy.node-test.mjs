@@ -130,12 +130,12 @@ test('reports Chromium readback diagnostics without weakening renderer failures'
   assert.equal(classifyTerminalCarrierConsoleMessage({
     type: 'error',
     text: 'Failed to load resource: the server responded with a status of 503 (Service Unavailable)',
-    location: { url: 'http://127.0.0.1:1234/_redeven_proxy/api/plugins/market/catalog' },
+    location: { url: 'http://127.0.0.1:1234/_redeven_proxy/api/app-market/catalog' },
   }), 'expected_environment');
   assert.equal(classifyTerminalCarrierConsoleMessage({
     type: 'error',
     text: 'Failed to load resource: the server responded with a status of 503 (Service Unavailable)',
-    location: { url: 'http://127.0.0.1:1234/_redeven_proxy/api/plugins/market/catalog/refresh' },
+    location: { url: 'http://127.0.0.1:1234/_redeven_proxy/api/app-market/catalog/refresh' },
   }), 'renderer_problem');
 });
 

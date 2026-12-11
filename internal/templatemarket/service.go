@@ -123,7 +123,7 @@ func (s *Service) Refresh(ctx context.Context) (Snapshot, error) {
 func (s *Service) refresh(ctx context.Context) (Snapshot, error) {
 	origin := s.Origin
 	if origin == "" {
-		origin = "https://plugins.redeven.com"
+		origin = "https://apps.redeven.com"
 	}
 	u, err := url.Parse(origin)
 	if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" || (u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost"))) {

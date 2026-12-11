@@ -873,7 +873,7 @@
             "concept_id": "architecture.plugin-market-consumption",
             "path": "architecture/plugin-market-consumption.md",
             "type": "Architecture Contract",
-            "title": "Plugin market consumption",
+            "title": "App market consumption",
             "tags": [
               "architecture",
               "market",
@@ -4237,7 +4237,7 @@
         "label": "Plugin market consumption",
         "path": "architecture/plugin-market-consumption.md",
         "concept_id": "architecture.plugin-market-consumption",
-        "title": "Plugin market consumption"
+        "title": "App market consumption"
       },
       {
         "label": "Plugin platform integration",
@@ -8062,15 +8062,15 @@
         "title": "Flower plugin generation",
         "type": "AI Product Contract"
       },
-      "body_length": 5946,
+      "body_length": 5929,
       "summary": "Flower authors through released ReDevPlugin CLI/SDK and matching guidance. Plugin Center owns dedicated conversations, while Floret retains canonical streaming, approvals and dispatch. Verified reports publish candidates without replacing a valid preview on failure. Upstream tooling owns validation/development lifecycle; applying candidates requires explicitly saved application state.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Upstream workflow and authority\n\nOnly authenticated active creation threads discover `redeven-plugin-authoring` and `plugin_author_*`; ordinary threads see neither. Settings can browse/disable skill. Enforce normal permissions. Use released version's guides and reports, no host checkout. Preserve project identity/data; choose smallest technically suitable template. Pure Web can use declared private resources without Worker; WASM needs published tools and verified runtime. Report missing capability, never guess.\n\nUpstream owns doctor/build/test/package, watch, roots, candidates and sessions. Preserve valid frames/drafts across builds and roots across restart. Reset is destructive; standalone CLI Apply manual, connections reviewed.\n\nBind each draft to one [private conversation](flower-plugin-conversations.md) and opaque workspace. Page past owned/deleting/deleted roots in ordinary inventory. Empty reconnect baseline preserves embed. `/plugin` navigates before model setup; ordinary thread ref attaches only on first new-thread send. Never adopt/delete or synthesize prompt.\n\nAuthenticated `plugin.author` → `work_binding` ModelContextSnapshot. Floret owns chronological context changes/history. Continue via authenticated Environment HTTP, not synthetic Local UI. Freeze create and bind owner/user/Environment before root settings. Reconcile interrupted settings by original request, never turn replay. Separate [thread cwd](flower-task-files.md) from platform source. Tools stay owner-scoped. Admitted build/capture can finish after disconnect under original owner/current policy. Explicit Retry keeps failed record/options, authorizes anew; re-review session-bound install readiness. Names confer no grants.\n\n## Capability references and preview facts\n\n`plugin_author_get_status` returns released guide catalog and `author_preview`; `plugin_author_read_guide` requires owned thread/read permission/catalog ID. Report version/declarations/upstream ref/host notes, not grants. Inspection binds artifact/generation/instance/hash/auth revisions/time. Binding does not declare methods; declared development resources need no install grant. Distinguish undeclared, denied, missing adapter, unavailable and unapplied. Filter exact matches. Keep identity/blockers/counts and full result behind bounded output. Historical rejections show method/reason/code/time only, no private chat or current authority. [Preview checks](../ui/plugin-creation-interaction.md) exercise actual flow. Inspection is effect-free; use released `agent.configure` for trusted configuration.\n\n## Candidate and installation lifecycle\n\nPreview may iterate at same version; changed release bytes require higher source SemVer and stable identity. Released Host inspects builds/captures. Retain `ready_for_install` and structured `installation_check` even in truncated logs. Passed/failed/interrupted/not-run differ. Repair rejected packages; readiness changes neither frame nor grants. Build useful milestones, not demos, invented data or every edit. [Live build visibility](../ui/plugin-build-visibility.md) remains unshipped.\n\nDelete freezes admission, reconciles pending create/install, cancels/deletes owned thread then removes workspace. Resume by stage; unknown install reconciles first. Preserve installed instances. Same review for legacy deletion.\n\n## Visual revision\n\n[Visual comments](../ui/plugin-visual-comments.md) owns capture/review; [host](../architecture/redevplugin-boundary.md#frozen-visual-comments) owns trusted target/coordinates. Freeze original, annotated PNG and text together outside composer. No partial send on upload failure; unknown ACK retains command and file IDs. Snapshot is not a live selector or grant.\n\n## Delivery\n\nBefore first runnable milestone create purpose-specific standalone `ui/assets/plugin-icon.svg`. Locked build ships SVG and 256×256 PNG at `presentation.icon.path=ui/assets/plugin-icon.png`. Reject stock, invalid, active/external or disguised raster. Inspect 16/24/32px in both themes. Preserve unrelated icon. Platform PNG/WebP rules unchanged.\n\nDeliver source/package at requested destination. Center reviews exact bytes; install approval, execution grants and auto-update eligibility are independent. Ordinary packages need no publisher signature; platform/runtime releases remain verified. Use canonical Floret approvals; reconcile uncertainty. Check real sandbox content, not fixture geometry.",
-          "char_count": 4431
+          "body": "## Upstream workflow and authority\n\nOnly authenticated active App creation threads discover `redeven-app-authoring` and `app_author_*`; ordinary threads see neither. Settings can browse/disable skill. Enforce normal permissions. Use released version's guides and reports, no host checkout. Preserve project identity/data; choose smallest technically suitable template. Pure Web can use declared private resources without Worker; WASM needs published tools and verified runtime. Report missing capability, never guess.\n\nUpstream owns doctor/build/test/package, watch, roots, candidates and sessions. Preserve valid frames/drafts across builds and roots across restart. Reset is destructive; standalone CLI Apply manual, connections reviewed.\n\nBind each draft to one [private conversation](flower-plugin-conversations.md) and opaque workspace. Page past owned/deleting/deleted roots in ordinary inventory. Empty reconnect baseline preserves embed. `/plugin` navigates before model setup; ordinary thread ref attaches only on first new-thread send. Never adopt/delete or synthesize prompt.\n\nAuthenticated `plugin.author` → `work_binding` ModelContextSnapshot. Floret owns chronological context changes/history. Continue via authenticated Environment HTTP, not synthetic Local UI. Freeze create and bind owner/user/Environment before root settings. Reconcile interrupted settings by original request, never turn replay. Separate [thread cwd](flower-task-files.md) from platform source. Tools stay owner-scoped. Admitted build/capture can finish after disconnect under original owner/current policy. Explicit Retry keeps failed record/options, authorizes anew; re-review session-bound install readiness. Names confer no grants.\n\n## Capability references and preview facts\n\n`app_author_get_status` returns released guide catalog and `author_preview`; `app_author_read_guide` requires owned thread/read permission/catalog ID. Report version/declarations/upstream ref/host notes, not grants. Inspection binds artifact/generation/instance/hash/auth revisions/time. Binding does not declare methods; declared development resources need no install grant. Distinguish undeclared, denied, missing adapter, unavailable and unapplied. Filter exact matches. Keep identity/blockers/counts and full result behind bounded output. Historical rejections show method/reason/code/time only, no private chat or current authority. [Preview checks](../ui/plugin-creation-interaction.md) exercise actual flow. Inspection is effect-free; use released `agent.configure` for trusted configuration.\n\n## Candidate and installation lifecycle\n\nPreview may iterate at same version; changed release bytes require higher source SemVer and stable identity. Released Host inspects builds/captures. Retain `ready_for_install` and structured `installation_check` even in truncated logs. Passed/failed/interrupted/not-run differ. Repair rejected packages; readiness changes neither frame nor grants. Build useful milestones, not demos, invented data or every edit. [Live build visibility](../ui/plugin-build-visibility.md) remains unshipped.\n\nDelete freezes admission, reconciles pending create/install, cancels/deletes owned thread then removes workspace. Resume by stage; unknown install reconciles first. Preserve installed instances. Same review for legacy deletion.\n\n## Visual revision\n\n[Visual comments](../ui/plugin-visual-comments.md) owns capture/review; [host](../architecture/redevplugin-boundary.md#frozen-visual-comments) owns trusted target/coordinates. Freeze original, annotated PNG and text together outside composer. No partial send on upload failure; unknown ACK retains command and file IDs. Snapshot is not a live selector or grant.\n\n## Delivery\n\nBefore first runnable milestone create purpose-specific standalone `ui/assets/app-icon.svg`. Locked build ships SVG and 256×256 PNG at `presentation.icon.path=ui/assets/app-icon.png`. Reject stock, invalid, active/external or disguised raster. Inspect 16/24/32px in both themes. Preserve unrelated icon. Platform PNG/WebP rules unchanged.\n\nDeliver source/package at requested destination. Center reviews exact bytes; install approval, execution grants and auto-update eligibility are independent. Ordinary packages need no publisher signature; platform/runtime releases remain verified. Use canonical Floret approvals; reconcile uncertainty. Check real sandbox content, not fixture geometry.",
+          "char_count": 4417
         },
         {
           "id": "boundaries",
@@ -8083,8 +8083,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "`author_capabilities_test.go` checks that a declared method can run without stored grants and that an undeclared method is diagnosed correctly. Final-encoding tests preserve exact identity, partial markers and full output. Author browser acceptance covers first use with no grant prompts, formal install review and deterministic native execution.\n\n`system_skills/redeven-plugin-authoring/SKILL.md` and AI authoring tests own guidance/scope. `author_icon_qualification_test.go` checks packaging, not aesthetics. `PluginFlowerAdmission` uses fixtures; `PluginCanvasWorkflow` verifies real WebGL annotation. `desktop/scripts/check-plugin-comment-capture.mjs` verifies post-query-navigation compositor capture excludes chrome. `plugin_comment_image_integration_test.go` verifies immutable image admission and restart bytes.",
-          "char_count": 819
+          "body": "`author_capabilities_test.go` checks that a declared method can run without stored grants and that an undeclared method is diagnosed correctly. Final-encoding tests preserve exact identity, partial markers and full output. Author browser acceptance covers first use with no grant prompts, formal install review and deterministic native execution.\n\n`system_skills/redeven-app-authoring/SKILL.md` and AI authoring tests own guidance/scope. `author_icon_qualification_test.go` checks packaging, not aesthetics. `PluginFlowerAdmission` uses fixtures; `PluginCanvasWorkflow` verifies real WebGL annotation. `desktop/scripts/check-plugin-comment-capture.mjs` verifies post-query-navigation compositor capture excludes chrome. `plugin_comment_image_integration_test.go` verifies immutable image admission and restart bytes.",
+          "char_count": 816
         }
       ],
       "snippet": "Flower authors through released ReDevPlugin CLI/SDK and matching guidance. Plugin Center owns dedicated conversations, while Floret retains canonical streaming, approvals and dispatch. Verified reports publish candidates without replacing a",
@@ -13457,7 +13457,7 @@
       "path": "architecture/plugin-market-consumption.md",
       "concept_id": "architecture.plugin-market-consumption",
       "type": "Architecture Contract",
-      "title": "Plugin market consumption",
+      "title": "App market consumption",
       "tags": [
         "architecture",
         "market",
@@ -13466,25 +13466,25 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-22",
+        "reviewed_at": "2026-12-10",
         "tags": [
           "architecture",
           "market",
           "plugins",
           "release"
         ],
-        "title": "Plugin market consumption",
+        "title": "App market consumption",
         "type": "Architecture Contract"
       },
-      "body_length": 3893,
+      "body_length": 4374,
       "summary": "Redeven consumes complete public market generations and ordinary GitHub Release packages through released Host inspection/install APIs. Official/community classifications grant no privilege. Installed packages remain authoritative for permissions and presentation; optional adoption evidence affects discovery only.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Start from validated cache. Refresh all ordered pages and inspected previews of one generation before replacing it. No per-plugin latest fan-out or partial fallback. Discover by numeric GitHub repo ID, fixed-commit `.redevplugin/index.json` and `\u003crelease-key\u003e-v{version}`. Source/index use slug only: `build --release` compiles `github.repo.\u003crepository-id\u003e.\u003cslug\u003e` before bindings/build/hash without modifying source. Offline development needs no Git. Forks differ; rename/transfer retain identity. Local/upload/URL confer no provenance. Schema 11 retires non-derived current listings while retaining audit history, never aliases packages.\n\nKeep one release per plugin/channel. Opening Install shows bounded verified presentation, version, size and access without archive fetch. Validate summary digest; explicit consent starts download. Host verifies repository/release/tag/asset, identity, bytes and package/security/contract hashes. Reject takeover/same-version replacement. UI displays slug but submits generated ID. Missing listing does not revoke; only installed manifest/contracts own installed facts.\n\n## Author categories\n\nConsume upstream category resolver/types. Missing category maps to `other`; invalid explicit or mismatched market evidence fails. Installed category comes from installed version, discovery from inspected release. Never infer category from names or permission from category/provenance.\n\n## Network behavior\n\nUse current product/system proxy and OS DNS/VPN. Singleflight,bounded backoff/jitter/cancellation/generation reconciliation prevent storms. Failures neither remove installs nor block Runtime; close only owned transports.\n\n## Adoption statistics\n\nOptional Worker/D1 GET/POST `/v1/adoptions` is separate from catalog. Count first successful install/deploy per Environment/item, not people/downloads; popular = 30 days, total since displayed coverage. Unknown is not zero/backfill. Self-reported, reset can recount. Exclude preview/download/failed/canceled/update/reinstall/personal/local-author.\n\nLazy product outbox avoids startup/install dependency. Persistent secret derives item-scoped HMAC; send only event ID, kind, stable item and time, no identity/path/token/cross-item linkage. Retain accepted/excluded for dedupe, bounded immutable retries across restart. Discovery 404 defers, only structured pre-coverage excludes. Worker verifies public IDs, dedupes exact replay, rejects changed reuse, rate-limits short-lived salted buckets without raw addresses.\n\nPublished 3.25.2 `ListPluginAudits` reads successful committed external installs with verified GitHub provenance and completion time. Advance cursor after durable record; don't inspect SQL/change install. Audit retention limits coverage. Templates keep transactional success after uninstall. No dependency on UI visibility.\n\nKeep last-good optional stats, separate from catalog generation. Popular/total/updated/name across sources; passive updates retain order, explicit sort/filter/refresh/Environment rerank. Fixed metadata explains coverage/recent count without loading rows.",
-          "char_count": 3079
+          "body": "Start from validated cache. Refresh all ordered pages and inspected previews of one generation before replacing it. No per-plugin latest fan-out or partial fallback. Discover by numeric GitHub repo ID, fixed-commit `.redevplugin/index.json` and `\u003crelease-key\u003e-v{version}`. Source/index use slug only: `build --release` compiles `github.repo.\u003crepository-id\u003e.\u003cslug\u003e` before bindings/build/hash without modifying source. Offline development needs no Git. Forks differ; rename/transfer retain identity. Local/upload/URL confer no provenance. Schema 11 retires non-derived current listings while retaining audit history, never aliases packages.\n\nThe host reads `/v1/catalog` and `/v1/apps/{app_id}` from the App market. Its local `/_redeven_proxy/api/app-market` routes return `apps` in `redeven.app_market_snapshot.v1`, with `app_id` and localized `app_name`. Details bind the selected generation. Icons bind the same App ID and SHA-256 digest as the verified catalog evidence.\n\nKeep one release per App and channel. Opening Install shows verified presentation, version, size and access. Explicit consent starts download. The Host verifies the repository, release, tag, asset, identity, bytes and package/security/contract hashes. It rejects takeover and same-version replacement. The UI displays the slug and submits the generated ID. Installed manifests and contracts remain authoritative if a listing disappears.\n\n## Author categories\n\nConsume upstream category resolver/types. Missing category maps to `other`; invalid explicit or mismatched market evidence fails. Installed category comes from installed version, discovery from inspected release. Never infer category from names or permission from category/provenance.\n\n## Network behavior\n\nUse current product/system proxy and OS DNS/VPN. Singleflight,bounded backoff/jitter/cancellation/generation reconciliation prevent storms. Failures neither remove installs nor block Runtime; close only owned transports.\n\n## Adoption statistics\n\nOptional Worker/D1 GET/POST `/v1/adoptions` is separate from catalog. Count first successful install/deploy per Environment/item, not people/downloads; popular = 30 days, total since displayed coverage. Unknown is not zero/backfill. Self-reported, reset can recount. Exclude preview/download/failed/canceled/update/reinstall/personal/local-author.\n\nApp adoption events carry `kind: app`. The private outbox preserves its original storage and HMAC namespace so retries reuse the exact receipt ID across the terminology change.\n\nLazy product outbox avoids startup/install dependency. Persistent secret derives item-scoped HMAC; send only event ID, kind, stable item and time, no identity/path/token/cross-item linkage. Retain accepted/excluded for dedupe, bounded immutable retries across restart. Discovery 404 defers, only structured pre-coverage excludes. Worker verifies public IDs, dedupes exact replay, rejects changed reuse, rate-limits short-lived salted buckets without raw addresses.\n\nPublished 3.25.2 `ListPluginAudits` reads successful committed external installs with verified GitHub provenance and completion time. Advance cursor after durable record; don't inspect SQL/change install. Audit retention limits coverage. Templates keep transactional success after uninstall. No dependency on UI visibility.\n\nKeep last-good optional stats, separate from catalog generation. Popular/total/updated/name across sources; passive updates retain order, explicit sort/filter/refresh/Environment rerank. Fixed metadata explains coverage/recent count without loading rows.",
+          "char_count": 3560
         },
         {
           "id": "boundaries",
@@ -13885,7 +13885,7 @@
           "label": "Market",
           "path": "architecture/plugin-market-consumption.md",
           "concept_id": "architecture.plugin-market-consumption",
-          "title": "Plugin market consumption"
+          "title": "App market consumption"
         },
         {
           "label": "Package lifecycle",
@@ -14042,10 +14042,10 @@
       "snippet": "ReDevPlugin owns package inspection, installation, source identity, durable receipts, runtime readiness and retained data. The Host validates ordinary package structure, hashes, manifest, capability contracts and source policy. Plugin signa",
       "backlinks": [
         {
-          "label": "Plugin market consumption",
+          "label": "App market consumption",
           "path": "architecture/plugin-market-consumption.md",
           "concept_id": "architecture.plugin-market-consumption",
-          "title": "Plugin market consumption"
+          "title": "App market consumption"
         },
         {
           "label": "Plugin platform integration",
@@ -15548,7 +15548,7 @@
           "label": "statistics outbox",
           "path": "architecture/plugin-market-consumption.md",
           "concept_id": "architecture.plugin-market-consumption",
-          "title": "Plugin market consumption"
+          "title": "App market consumption"
         },
         {
           "label": "continuity",
@@ -26572,5 +26572,5 @@
       ]
     }
   ],
-  "source_sha256": "51b0de1c3e30e049b449fb0035da5e00a3940f4ebb3fe9b72cd5c6d95ea6e1cd"
+  "source_sha256": "897dd17cf23ce51450a2c09ec0615e7bf1222f6a7a38e127f41414b5236e3772"
 }

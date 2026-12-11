@@ -35,7 +35,7 @@ func embeddedSystemSkills() []embeddedSkill {
 			continue
 		}
 		resolved := string(content)
-		if name == "redeven-plugin-authoring" {
+		if name == "redeven-app-authoring" {
 			resolved = strings.ReplaceAll(resolved, "{{REDEVPLUGIN_PLATFORM_VERSION}}", platformversion.CurrentPlatformVersion())
 		}
 		out = append(out, embeddedSkill{

@@ -42,7 +42,7 @@ func IsFirstParty(name string) bool {
 	switch name {
 	case "extension_query", "extension_change":
 		return true
-	case "plugin_author_read_guide", "content_read", "tool_output_search", "web_fetch", "automation_read_schema", "automation_read_definition", "automation_save_definition", "automation_edit_definition", "automation_read_context", "automation_contribute", "automation_submit_result":
+	case "app_author_read_guide", "content_read", "tool_output_search", "web_fetch", "automation_read_schema", "automation_read_definition", "automation_save_definition", "automation_edit_definition", "automation_read_context", "automation_contribute", "automation_submit_result":
 		return true
 	}
 	for _, n := range historical {
