@@ -46,7 +46,7 @@ func TestPluginConversationContinuesAfterSourceRelocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	owner, _ := plugincreation.OwnerFromSession(meta)
-	req := CreateThreadRequest{ClientRequestID: "relocated-launch", WorkingDir: new(source.Directory), managedSource: &source, pluginDraftID: draft.ID}
+	req := CreateThreadRequest{ClientRequestID: "relocated-launch", WorkingDir: new(source.Directory), managedSource: &source, appDraftID: draft.ID}
 	raw, _ := json.Marshal(req)
 	if _, err := store.FreezeLaunch(t.Context(), owner, draft.ID, req.ClientRequestID, string(raw)); err != nil {
 		t.Fatal(err)

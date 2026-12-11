@@ -7,7 +7,7 @@ import { assertIsolatedSmokeConfiguration } from './smoke_desktop_plugins.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(import.meta.dirname, '..');
-const hostSelector = '[data-redeven-plugin-workbench-surface] [data-plugin-surface-host]';
+const hostSelector = '[data-redeven-app-workbench-surface] [data-app-surface-host]';
 const ids = ['github.repo.1289352675.mind-map', 'github.repo.1289352675.weather'];
 
 async function eventually(read, label, timeout = 40_000) {
@@ -58,7 +58,7 @@ async function changeDesktopWindowState(config, origin, state) {
 
 export async function verifyWorkbenchPluginOpening(page, reportRoot, config) {
   const report = { scenarios: [], plugins: [] };
-  const host = (id) => page.locator(`${hostSelector}[data-plugin-id="${id}"]`);
+  const host = (id) => page.locator(`${hostSelector}[data-app-id="${id}"]`);
   const switchMode = async (name) => {
     const tab = page.getByRole('tab', { name, exact: true }).filter({ visible: true });
     await tab.evaluate((node) => node.click());
@@ -67,14 +67,14 @@ export async function verifyWorkbenchPluginOpening(page, reportRoot, config) {
   const ready = async (id) => {
     await eventually(async () => {
       const surface = host(id);
-      assert.equal(await surface.locator('[data-plugin-surface-error]').count(), 0, `${id} failed to open`);
+      assert.equal(await surface.locator('[data-app-surface-error]').count(), 0, `${id} failed to open`);
       return surface.getAttribute('data-surface-instance-id').catch(() => null);
     }, `${id} first commit`);
     return (await host(id).locator('iframe').elementHandle()).contentFrame();
   };
   const launch = async (id, label) => {
-    await page.locator('[data-workbench-dock-action="plugins"]').click();
-    const tile = page.locator('[data-plugin-panel-tile]').filter({ hasText: label }).first();
+    await page.locator('[data-workbench-dock-action="apps"]').click();
+    const tile = page.locator('[data-app-panel-tile]').filter({ hasText: label }).first();
     await tile.click();
     await host(id).waitFor({ state: 'attached', timeout: 30_000 });
   };
@@ -103,7 +103,7 @@ export async function verifyWorkbenchPluginOpening(page, reportRoot, config) {
   const snapshot = () => page.locator(hostSelector).evaluateAll((surfaces) => surfaces.map((surface) => {
     const widget = surface.closest('[data-floe-workbench-widget-id]');
     return {
-      plugin: surface.getAttribute('data-plugin-id'),
+      plugin: surface.getAttribute('data-app-id'),
       surface: surface.getAttribute('data-surface-instance-id'),
       widget: widget?.getAttribute('data-floe-workbench-widget-id'),
       iframes: surface.querySelectorAll('iframe').length,
@@ -111,14 +111,14 @@ export async function verifyWorkbenchPluginOpening(page, reportRoot, config) {
   }).sort((a, b) => a.plugin.localeCompare(b.plugin)));
   const assertRetained = async (before, name) => {
     assert.deepEqual(await snapshot(), before, `${name} replaced a healthy surface or its container`);
-    assert.equal(await page.locator(`${hostSelector} [data-plugin-surface-error]`).count(), 0);
+    assert.equal(await page.locator(`${hostSelector} [data-app-surface-error]`).count(), 0);
     report.scenarios.push(name);
     console.log(`[opening] ${name}`);
   };
 
   await switchMode('Activity');
-  for (const existing of await page.locator('[data-redeven-plugin-activity-window="true"]').all()) {
-    if (await existing.locator('[data-plugin-id="github.repo.1289352675.weather"], [data-plugin-id="github.repo.1289352675.mind-map"]').count() === 0) continue;
+  for (const existing of await page.locator('[data-redeven-app-activity-window="true"]').all()) {
+    if (await existing.locator('[data-app-id="github.repo.1289352675.weather"], [data-app-id="github.repo.1289352675.mind-map"]').count() === 0) continue;
     await existing.getByRole('button', { name: 'Close', exact: true }).click();
     await existing.waitFor({ state: 'detached' });
   }
@@ -259,12 +259,12 @@ export async function verifyWorkbenchPluginOpening(page, reportRoot, config) {
     { urlPattern: '*/_redevplugin/api/plugins/surfaces/*/prepare', requestStage: 'Response' },
     { urlPattern: '*/_redevplugin/api/plugins/surfaces/*/dispose', requestStage: 'Response' },
   ] });
-  const activity = page.locator('[data-redeven-plugin-activity-window="true"] [data-plugin-surface-host][data-plugin-id="github.repo.1289352675.weather"]');
+  const activity = page.locator('[data-redeven-app-activity-window="true"] [data-app-surface-host][data-app-id="github.repo.1289352675.weather"]');
   try {
-    await page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first().click();
-    await page.locator('[data-plugin-panel-tile]').filter({ hasText: 'Weather' }).first().click();
-    await activity.locator('[data-plugin-surface-error]').waitFor({ timeout: 40_000 });
-    const diagnostic = JSON.parse(await activity.locator('[data-plugin-surface-diagnostics]').textContent());
+    await page.locator('[aria-controls="redeven-app-switcher"]').filter({ visible: true }).first().click();
+    await page.locator('[data-app-panel-tile]').filter({ hasText: 'Weather' }).first().click();
+    await activity.locator('[data-app-surface-error]').waitFor({ timeout: 40_000 });
+    const diagnostic = JSON.parse(await activity.locator('[data-app-surface-diagnostics]').textContent());
     assert.equal(diagnostic.error_code, 'PLUGIN_BRIDGE_TIMEOUT');
     assert.equal(diagnostic.opening.stage, 'preparing');
     assert.deepEqual(diagnostic.opening.pendingMilestones, ['prepare']);
@@ -279,10 +279,10 @@ export async function verifyWorkbenchPluginOpening(page, reportRoot, config) {
     await network.send('Fetch.disable');
     await network.detach();
   }
-  await activity.locator('[data-plugin-surface-open-retry]').click();
+  await activity.locator('[data-app-surface-open-retry]').click();
   await eventually(() => activity.getAttribute('data-surface-instance-id'), 'retry after exact close reconciliation');
   assert.equal(await activity.locator('iframe').count(), 1);
-  await activity.locator('xpath=ancestor::*[@data-redeven-plugin-activity-window="true"]').first()
+  await activity.locator('xpath=ancestor::*[@data-redeven-app-activity-window="true"]').first()
     .getByRole('button', { name: 'Close', exact: true }).click();
   await activity.waitFor({ state: 'detached' });
   await assertRetained(before, 'retry_reconciles_lost_close_response');

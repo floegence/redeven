@@ -34,8 +34,8 @@ let RealEnvFlowerLauncher: typeof import('./widgets/FlowerTurnLauncherWindow').F
 let registeredCommands: Array<{ id: string; execute: () => void }> = [];
 let pluginCreationNavigationFixture: { open: (instanceID: string) => Promise<void>; saved?: (id: string) => void; navigate?: (commit: () => unknown) => Promise<boolean> } | undefined;
 let pluginCreationInventory: any | undefined;
-let pluginHistoryFixture: readonly import('./plugins/appCreationApi').AppDraft[] | undefined;
-let lookupSourceThread: typeof import('./plugins/appCreationApi').appDraftForThread | undefined;
+let pluginHistoryFixture: readonly import('./apps/appCreationApi').AppDraft[] | undefined;
+let lookupSourceThread: typeof import('./apps/appCreationApi').appDraftForThread | undefined;
 let pluginCreationSessionReady: (() => void) | undefined;
 let testInitialURL: string;
 const [assetRecoveryReason, setAssetRecoveryReason] = createSignal<DocumentAssetRecoveryReason>(null);
@@ -48,10 +48,10 @@ vi.mock('./services/pluginSessionReadinessCoordinator', async (importOriginal) =
   } };
 });
 
-vi.mock('./plugins/pluginApi', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./plugins/pluginApi')>();
-  return { ...actual, createPluginLifecycleAPI: (...args: Parameters<typeof actual.createPluginLifecycleAPI>) => {
-    const api = actual.createPluginLifecycleAPI(...args);
+vi.mock('./apps/appApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./apps/appApi')>();
+  return { ...actual, createAppLifecycleAPI: (...args: Parameters<typeof actual.createAppLifecycleAPI>) => {
+    const api = actual.createAppLifecycleAPI(...args);
     return { ...api, loadInventoryProjection: (...options: Parameters<typeof api.loadInventoryProjection>) =>
       pluginCreationInventory ? Promise.resolve(pluginCreationInventory) : api.loadInventoryProjection(...options),
       loadCachedMarketCatalog: (...options: Parameters<typeof api.loadCachedMarketCatalog>) =>
@@ -61,16 +61,16 @@ vi.mock('./plugins/pluginApi', async (importOriginal) => {
     };
   } };
 });
-vi.mock('./plugins/appCreationApi', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./plugins/appCreationApi')>();
+vi.mock('./apps/appCreationApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./apps/appCreationApi')>();
   return { ...actual, listAppDrafts: (...args: Parameters<typeof actual.listAppDrafts>) =>
     pluginHistoryFixture ? Promise.resolve(pluginHistoryFixture) : actual.listAppDrafts(...args),
     appDraftForThread: (id: string) => (lookupSourceThread ?? actual.appDraftForThread)(id) };
 });
-vi.mock('./plugins/PluginCreationWorkspace', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./plugins/PluginCreationWorkspace')>();
-  return { PluginCreationWorkspace: (props: Parameters<typeof actual.PluginCreationWorkspace>[0]) => {
-    if (!pluginCreationNavigationFixture) return <actual.PluginCreationWorkspace {...props} />;
+vi.mock('./apps/AppCreationWorkspace', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./apps/AppCreationWorkspace')>();
+  return { AppCreationWorkspace: (props: Parameters<typeof actual.AppCreationWorkspace>[0]) => {
+    if (!pluginCreationNavigationFixture) return <actual.AppCreationWorkspace {...props} />;
     pluginCreationNavigationFixture.open = async instanceID => { await props.onOpenInstalled?.(instanceID); };
     pluginCreationNavigationFixture.saved = props.onSaved;
     props.onNavigationReady?.(
@@ -87,10 +87,10 @@ vi.mock('./plugins/PluginCreationWorkspace', async (importOriginal) => {
 });
 
 let pluginDocumentFixture = false;
-vi.mock('./plugins/PluginSurfaceFrame', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./plugins/PluginSurfaceFrame')>();
-  return { ...actual, PluginSurfaceBody: (props: Parameters<typeof actual.PluginSurfaceBody>[0]) => {
-    if (!pluginDocumentFixture) return <actual.PluginSurfaceBody {...props} />;
+vi.mock('./apps/AppSurfaceFrame', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./apps/AppSurfaceFrame')>();
+  return { ...actual, AppSurfaceBody: (props: Parameters<typeof actual.AppSurfaceBody>[0]) => {
+    if (!pluginDocumentFixture) return <actual.AppSurfaceBody {...props} />;
     onMount(() => props.registerClose?.(async () => true));
     onCleanup(() => props.registerClose?.(null));
     return <iframe title="Plugin continuity fixture" srcdoc="<body><input aria-label='Plugin draft' value='Retained plugin draft'></body>" />;
@@ -1496,7 +1496,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     more().focus(); await userEvent.keyboard('{Escape}');
     expect(more().getAttribute('aria-expanded')).toBe('false');
     await userEvent.click(more());
-    await openPluginPanel(document.querySelector('[data-floe-shell-slot=activity-bar] [aria-controls=redeven-plugin-switcher]')!);
+    await openPluginPanel(document.querySelector('[data-floe-shell-slot=activity-bar] [aria-controls=redeven-app-switcher]')!);
     expect(more().getAttribute('aria-expanded')).toBe('false');
     await userEvent.keyboard('{Escape}');
     await userEvent.click(more());
@@ -1589,14 +1589,14 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginCenter = true;
     pluginCreationInventory = { items: [] };
     const fixture = await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
-    const trigger = () => document.querySelector<HTMLButtonElement>('[data-floe-shell-slot=activity-bar] [aria-controls="redeven-plugin-switcher"]')!;
+    const trigger = () => document.querySelector<HTMLButtonElement>('[data-floe-shell-slot=activity-bar] [aria-controls="redeven-app-switcher"]')!;
     fixture.input.focus();
     const focused = document.activeElement;
     await page.elementLocator(trigger()).hover();
     await expect.element(page.getByRole('dialog', { name: 'Applications', exact: true })).toBeVisible();
     expect(document.activeElement).toBe(focused);
-    expect(document.querySelector('[data-redeven-plugin-center-page]')).toBeNull();
-    const panel = document.querySelector<HTMLElement>('[data-plugin-panel-motion-kind="activity-popover"]')!;
+    expect(document.querySelector('[data-redeven-app-center-page]')).toBeNull();
+    const panel = document.querySelector<HTMLElement>('[data-app-panel-motion-kind="activity-popover"]')!;
     await page.elementLocator(panel.querySelector('input')!).hover();
     await new Promise(resolve => setTimeout(resolve, 350));
     expect(trigger().getAttribute('aria-expanded')).toBe('true');
@@ -1605,16 +1605,16 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await page.elementLocator(trigger()).hover();
     await expect.poll(() => trigger().getAttribute('aria-expanded')).toBe('true');
     await page.elementLocator(trigger()).click();
-    await expect.poll(() => document.querySelector('[data-redeven-plugin-center-page]')).not.toBeNull();
+    await expect.poll(() => document.querySelector('[data-redeven-app-center-page]')).not.toBeNull();
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
-    const center = document.querySelector('[data-redeven-plugin-center-page]');
+    const center = document.querySelector('[data-redeven-app-center-page]');
     await page.getByRole('button', { name: 'Apps', exact: true }).click();
-    expect(document.querySelector('[data-redeven-plugin-center-page]')).toBe(center);
+    expect(document.querySelector('[data-redeven-app-center-page]')).toBe(center);
     // Activity clicks commit in the next macrotask. Complete that action before
     // beginning the independent keyboard disclosure assertion.
     await flushAsync();
     await openPluginPanel(trigger());
-    await expect.poll(() => document.activeElement?.closest('[data-plugin-panel-motion-kind]')).not.toBeNull();
+    await expect.poll(() => document.activeElement?.closest('[data-app-panel-motion-kind]')).not.toBeNull();
     await userEvent.keyboard('{Escape}');
     await expect.poll(() => trigger().getAttribute('aria-expanded')).toBe('false');
   });
@@ -1625,26 +1625,26 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await page.viewport(1280, 800);
     await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
     await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
-    const trigger = () => document.querySelector<HTMLButtonElement>('[data-workbench-dock-action="plugins"]')!;
+    const trigger = () => document.querySelector<HTMLButtonElement>('[data-workbench-dock-action="apps"]')!;
     await expect.poll(() => trigger()).not.toBeNull();
     await page.elementLocator(trigger()).hover();
     await expect.element(page.getByRole('dialog', { name: 'Applications', exact: true })).toBeVisible();
-    expect(document.querySelector('[data-redeven-plugin-center-page]')).toBeNull();
+    expect(document.querySelector('[data-redeven-app-center-page]')).toBeNull();
     await page.getByRole('tab', { name: 'Workbench', exact: true }).hover();
-    await expect.poll(() => document.querySelector('[data-plugin-panel-motion-kind="workbench-popover"][role="dialog"]')).toBeNull();
+    await expect.poll(() => document.querySelector('[data-app-panel-motion-kind="workbench-popover"][role="dialog"]')).toBeNull();
     await openPluginPanel(trigger());
-    await expect.poll(() => document.activeElement?.closest('[data-plugin-panel-motion-kind]')).not.toBeNull();
+    await expect.poll(() => document.activeElement?.closest('[data-app-panel-motion-kind]')).not.toBeNull();
     await userEvent.keyboard('{Escape}');
     await expect.element(page.elementLocator(trigger())).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await expect.poll(() => document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')?.dataset.pageVisible).toBe('true');
+    await expect.poll(() => document.querySelector<HTMLElement>('[data-redeven-app-center-page]')?.dataset.pageVisible).toBe('true');
     registeredCommands.find(command => command.id === 'redeven.env.goToFiles')!.execute();
     await flushAsync();
     await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
     await page.elementLocator(trigger()).hover();
     await expect.element(page.getByRole('dialog', { name: 'Applications', exact: true })).toBeVisible();
     await page.elementLocator(trigger()).click();
-    await expect.poll(() => document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')?.dataset.pageVisible).toBe('true');
+    await expect.poll(() => document.querySelector<HTMLElement>('[data-redeven-app-center-page]')?.dataset.pageVisible).toBe('true');
   });
 
   it.each(['return', 'mode'] as const)('returns to the retained Workbench from App Center through %s', async entry => {
@@ -1654,14 +1654,14 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
     const mode = page.getByRole('tab', { name: 'Workbench', exact: true });
     await mode.click();
-    await expect.poll(() => document.querySelector('[data-workbench-dock-action="plugins"]')).not.toBeNull();
-    const canvas = document.querySelector<HTMLElement>('[data-plugin-creation-content-host="workbench"]')!;
-    const trigger = canvas.querySelector<HTMLButtonElement>('[data-workbench-dock-action="plugins"]')!;
+    await expect.poll(() => document.querySelector('[data-workbench-dock-action="apps"]')).not.toBeNull();
+    const canvas = document.querySelector<HTMLElement>('[data-app-creation-content-host="workbench"]')!;
+    const trigger = canvas.querySelector<HTMLButtonElement>('[data-workbench-dock-action="apps"]')!;
     const flower = document.querySelector('#redeven-activity-flower-product');
     await page.elementLocator(trigger).click();
-    await expect.poll(() => document.querySelector('[data-plugin-center-search]')).not.toBeNull();
-    const center = document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')!;
-    const search = center.querySelector<HTMLInputElement>('[data-plugin-center-search]')!;
+    await expect.poll(() => document.querySelector('[data-app-center-search]')).not.toBeNull();
+    const center = document.querySelector<HTMLElement>('[data-redeven-app-center-page]')!;
+    const search = center.querySelector<HTMLInputElement>('[data-app-center-search]')!;
     await page.elementLocator(search).fill('Keep my search');
     if (entry === 'return') {
       const back = page.getByRole('button', { name: 'Back to Workbench', exact: true });
@@ -1670,14 +1670,14 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       await back.click();
     } else await mode.click();
     await expect.poll(() => center.dataset.pageVisible).toBe('false');
-    expect(document.querySelector('[data-plugin-creation-content-host="workbench"]')).toBe(canvas);
+    expect(document.querySelector('[data-app-creation-content-host="workbench"]')).toBe(canvas);
     expect(document.querySelector('#redeven-activity-flower-product')).toBe(flower);
     await expect.element(page.elementLocator(trigger)).toBeVisible();
     await expect.element(entry === 'return' ? page.elementLocator(trigger) : mode).toHaveFocus();
     expect(trigger.getAttribute('aria-expanded')).not.toBe('true');
     await page.elementLocator(trigger).click();
     await expect.poll(() => center.dataset.pageVisible).toBe('true');
-    expect(document.querySelector('[data-plugin-center-search]')).toBe(search);
+    expect(document.querySelector('[data-app-center-search]')).toBe(search);
     expect(search.value).toBe('Keep my search');
   });
 
@@ -1697,7 +1697,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     pluginCreationSessionReady?.(); await flushAsync();
     const bar = fixture.host.querySelector(`[data-floe-shell-slot="${mobile ? 'mobile-tab-bar' : 'activity-bar'}"]`)!;
     const automation = bar.querySelector<HTMLButtonElement>('[aria-label="Automations"]')!;
-    const plugins = bar.querySelector<HTMLButtonElement>('[aria-controls="redeven-plugin-switcher"]')!;
+    const plugins = bar.querySelector<HTMLButtonElement>('[aria-controls="redeven-app-switcher"]')!;
     const selected = () => Array.from(bar.querySelectorAll(`[${mobile ? 'aria-selected' : 'aria-pressed'}="true"]`), item => item.getAttribute('aria-label'));
     await userEvent.click(automation);
     await expect.poll(selected).toEqual(['Automations']);
@@ -1735,26 +1735,26 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await page.viewport(1280, 800);
     await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
     await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
-    await expect.poll(() => document.querySelector('[data-workbench-dock-action="plugins"]')).not.toBeNull();
-    const canvas = document.querySelector('[data-plugin-creation-content-host="workbench"]')!;
-    const trigger = canvas.querySelector<HTMLButtonElement>('[data-workbench-dock-action="plugins"]')!;
+    await expect.poll(() => document.querySelector('[data-workbench-dock-action="apps"]')).not.toBeNull();
+    const canvas = document.querySelector('[data-app-creation-content-host="workbench"]')!;
+    const trigger = canvas.querySelector<HTMLButtonElement>('[data-workbench-dock-action="apps"]')!;
     await page.elementLocator(trigger).click();
     await page.getByRole('button', { name: 'Creation history', exact: true }).click();
     await expect.element(page.getByRole('button', { name: 'Back to Workbench', exact: true })).toBeVisible();
-    const navigation = document.querySelector('[data-plugin-page-navigation]')!;
-    const root = navigation.querySelector<HTMLElement>('[data-plugin-workspace-return]')!;
+    const navigation = document.querySelector('[data-app-page-navigation]')!;
+    const root = navigation.querySelector<HTMLElement>('[data-app-workspace-return]')!;
     const origin = root.getBoundingClientRect().toJSON();
     await page.screenshot({ path: '__screenshots__/plugin-navigation-history.png' });
     await page.getByRole('button', { name: 'Create an app', exact: true }).click();
     await expect.element(page.getByRole('button', { name: 'Fixture creation history', exact: true })).toBeVisible();
     await expect.element(page.elementLocator(navigation).getByRole('button', { name: 'Back to creation history', exact: true })).toBeVisible();
-    expect(document.querySelector('[data-plugin-page-navigation]')).toBe(navigation);
+    expect(document.querySelector('[data-app-page-navigation]')).toBe(navigation);
     expect(root.getBoundingClientRect().toJSON()).toEqual(origin);
     await page.getByRole('button', { name: 'Back to Workbench', exact: true }).click();
-    await expect.poll(() => document.querySelector('[data-redeven-plugin-creation-page]')).toBeNull();
-    expect(document.querySelector('[data-plugin-creation-content-host="workbench"]')).toBe(canvas);
+    await expect.poll(() => document.querySelector('[data-redeven-app-creation-page]')).toBeNull();
+    expect(document.querySelector('[data-app-creation-content-host="workbench"]')).toBe(canvas);
     await expect.element(page.elementLocator(trigger)).toHaveFocus();
-    expect(new URL(window.location.href).searchParams.has('plugin_draft')).toBe(false);
+    expect(new URL(window.location.href).searchParams.has('app_draft')).toBe(false);
   });
 
   it.each(['center', 'history'].flatMap(destination => ['saved', 'canceled'].map(outcome => ({ destination, outcome }))))(
@@ -1766,25 +1766,25 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       pluginHistoryFixture = []; pluginCreationInventory = { items: [] };
       testRealPluginCenter = true; testRealFlowerLauncher = true; testRealFlowerPreview = true;
       await page.viewport(1280, 800); await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
-      window.history.pushState({}, '', '/?plugin_draft=draft-1'); window.dispatchEvent(new PopStateEvent('popstate'));
+      window.history.pushState({}, '', '/?app_draft=draft-1'); window.dispatchEvent(new PopStateEvent('popstate'));
       await expect.element(page.getByRole('textbox', { name: 'Creation draft' })).toBeVisible();
       const workspace = document.querySelector('[data-plugin-creation-navigation-fixture]')!;
-      const navigation = document.querySelector('[data-plugin-page-navigation]')!;
+      const navigation = document.querySelector('[data-app-page-navigation]')!;
       const historyLength = window.history.length;
       await page.elementLocator(navigation).getByRole('button', { name: destination === 'center' ? 'Back to App Center' : 'Back to creation history', exact: true }).click();
       expect(navigate).toHaveBeenCalledTimes(1);
       await expect.element(page.getByRole('button', { name: 'Back to Activity', exact: true })).toBeDisabled();
       expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).toBe(workspace);
-      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-1');
+      expect(new URL(window.location.href).searchParams.get('app_draft')).toBe('draft-1');
       finish();
       await expect.element(page.getByRole('button', { name: 'Back to Activity', exact: true })).toBeEnabled();
-      expect(document.querySelector('[data-plugin-page-navigation]')).toBe(navigation);
+      expect(document.querySelector('[data-app-page-navigation]')).toBe(navigation);
       if (outcome === 'canceled') {
         expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).toBe(workspace);
         expect(window.history.length).toBe(historyLength);
       } else {
         await expect.poll(() => document.querySelector('[data-plugin-creation-navigation-fixture]')).toBeNull();
-        expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe(destination === 'history' ? 'library' : null);
+        expect(new URL(window.location.href).searchParams.get('app_draft')).toBe(destination === 'history' ? 'library' : null);
         expect(window.history.length).toBe(historyLength + 1);
         await expect.element(page.elementLocator(navigation.querySelector('h1')!)).toHaveFocus();
       }
@@ -1808,27 +1808,27 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(lookupSourceThread).toHaveBeenCalledWith('original-thread');
     const focused = page.getByTestId(mode === 'activity' ? 'activity-flower-focused-thread' : 'env-ai-focused-thread');
     await page.getByRole('button', { name: 'Release checklist', exact: true }).click();
-    expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('new');
+    expect(new URL(window.location.href).searchParams.get('app_draft')).toBe('new');
     expect(focused.element().textContent).not.toBe('original-thread');
     allowLeave = true;
     await page.getByRole('button', { name: 'Release checklist', exact: true }).click();
     await expect.element(focused).toHaveTextContent('original-thread');
-    expect(new URL(window.location.href).searchParams.has('plugin_draft')).toBe(false);
+    expect(new URL(window.location.href).searchParams.has('app_draft')).toBe(false);
   });
 
   it('keeps workspace navigation available while creation waits for session readiness', async () => {
     await page.viewport(1280, 800); await mountShell();
-    window.history.pushState({}, '', '/?plugin_draft=draft-1'); window.dispatchEvent(new PopStateEvent('popstate'));
+    window.history.pushState({}, '', '/?app_draft=draft-1'); window.dispatchEvent(new PopStateEvent('popstate'));
     await page.getByRole('button', { name: 'Back to Activity', exact: true }).click();
-    await expect.poll(() => document.querySelector('[data-redeven-plugin-creation-page]')).toBeNull();
-    expect(new URL(window.location.href).searchParams.has('plugin_draft')).toBe(false);
+    await expect.poll(() => document.querySelector('[data-redeven-app-creation-page]')).toBeNull();
+    expect(new URL(window.location.href).searchParams.has('app_draft')).toBe(false);
   });
 
   it('uses the pinned Activity document from the launcher and keeps it beneath unrelated windows', async () => {
     testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginPages = true; pluginDocumentFixture = true;
     await page.viewport(1280, 800);
     pluginCreationInventory = { items: Array.from({ length: 3 }, (_, index) => {
-      const target = { pluginID: `dev.example.launch${index}`, pluginInstanceID: `launch-${index}`, surfaceID: 'main', expectedManagementRevision: 1 };
+      const target = { appID: `dev.example.launch${index}`, appInstanceID: `launch-${index}`, surfaceID: 'main', expectedManagementRevision: 1 };
       return { inventoryKey: `instance:launch-${index}`, ...target, displayName: `Launch ${index}`, description: 'A retained document',
         lifecycleState: 'enabled', trustBadge: 'unknown', managementRevision: 1, publisher: 'Example', category: 'productivity',
         iconFallback: 'generic', searchKeywords: [], sourceKind: 'community', pinned: false, defaultLaunchTarget: target, launchTargets: [target] };
@@ -1839,15 +1839,15 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const rail = document.querySelector<HTMLElement>('[data-floe-shell-slot="activity-bar"]')!;
     await expect.element(page.elementLocator(rail).getByRole('button', { name: 'Launch 0', exact: true })).toBeVisible();
     const openFromPanel = async (index: number) => {
-      await page.elementLocator(rail.querySelector('[aria-controls="redeven-plugin-switcher"]')!).hover();
-      await expect.poll(() => document.querySelector(`[data-plugin-panel-tile="instance:launch-${index}"]`)).not.toBeNull();
-      await page.elementLocator(document.querySelector(`[data-plugin-panel-tile="instance:launch-${index}"]`)!).click();
+      await page.elementLocator(rail.querySelector('[aria-controls="redeven-app-switcher"]')!).hover();
+      await expect.poll(() => document.querySelector(`[data-app-panel-tile="instance:launch-${index}"]`)).not.toBeNull();
+      await page.elementLocator(document.querySelector(`[data-app-panel-tile="instance:launch-${index}"]`)!).click();
       expect(document.querySelector('.plugin-panel-surface')).toBeNull();
     };
     // First launch of a fixed plugin already uses its page, with no transient window.
     await openFromPanel(0);
-    await expect.poll(() => document.querySelector('[data-activity-plugin-surface-page] iframe')).not.toBeNull();
-    const firstFrame = document.querySelector<HTMLIFrameElement>('[data-activity-plugin-surface-page] iframe')!;
+    await expect.poll(() => document.querySelector('[data-activity-app-surface-page] iframe')).not.toBeNull();
+    const firstFrame = document.querySelector<HTMLIFrameElement>('[data-activity-app-surface-page] iframe')!;
     await expect.poll(() => firstFrame.contentDocument?.querySelector('input')).not.toBeNull();
     await expect.element(page.elementLocator(fixture.input)).not.toBeVisible();
     await expect.element(page.elementLocator(fixture.companion.querySelector('.flower-island-trigger')!)).toBeVisible();
@@ -1867,28 +1867,28 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const pinnedEntry = rail.querySelector<HTMLButtonElement>('[aria-label="Launch 0"]')!;
     pinnedEntry.focus(); await userEvent.keyboard('{Alt>}{Shift>}{ArrowUp}{/Shift}{/Alt}');
     const orderedKeys = [...rail.querySelectorAll<HTMLElement>('[data-floe-bar-key]')].map(entry => entry.dataset.floeBarKey);
-    expect(orderedKeys.indexOf(pinnedEntry.dataset.floeBarKey)).toBeLessThan(orderedKeys.indexOf('plugins'));
+    expect(orderedKeys.indexOf(pinnedEntry.dataset.floeBarKey)).toBeLessThan(orderedKeys.indexOf('apps'));
     expect(document.activeElement).toBe(pinnedEntry);
     expect(firstFrame.contentDocument).toBe(firstDocument);
     expect(firstDocument.querySelector('input')!.value).toBe('Keep pinned edits');
     await openFromPanel(0);
-    expect(document.querySelector('[data-redeven-plugin-activity-window]')).toBeNull();
+    expect(document.querySelector('[data-redeven-app-activity-window]')).toBeNull();
     expect(firstFrame.contentDocument).toBe(firstDocument);
     await openFromPanel(1);
-    await expect.poll(() => document.querySelectorAll('[data-activity-plugin-surface-page] iframe').length).toBe(2);
+    await expect.poll(() => document.querySelectorAll('[data-activity-app-surface-page] iframe').length).toBe(2);
     await expect.element(page.elementLocator(firstFrame)).not.toBeVisible();
     expect(firstFrame.closest('[inert]')).not.toBeNull();
     expect(firstFrame.getBoundingClientRect().width).toBe(firstBounds.width);
     expect(firstFrame.getBoundingClientRect().height).toBe(firstBounds.height);
-    expect(document.querySelector('[data-redeven-plugin-activity-window]')).toBeNull();
+    expect(document.querySelector('[data-redeven-app-activity-window]')).toBeNull();
     await page.elementLocator(rail).getByRole('button', { name: 'Launch 0', exact: true }).click();
     await expect.element(page.elementLocator(firstFrame)).toBeVisible();
     await openFromPanel(2);
-    await expect.poll(() => document.querySelector('[data-redeven-plugin-activity-window]')).not.toBeNull();
+    await expect.poll(() => document.querySelector('[data-redeven-app-activity-window]')).not.toBeNull();
     await expect.element(page.elementLocator(firstFrame)).toBeVisible();
-    const windowSurface = document.querySelector<HTMLElement>('[data-redeven-plugin-activity-window]')!;
+    const windowSurface = document.querySelector<HTMLElement>('[data-redeven-app-activity-window]')!;
     await page.elementLocator(windowSurface).getByRole('button', { name: 'Close', exact: true }).click();
-    await expect.poll(() => document.querySelector('[data-redeven-plugin-activity-window]')).toBeNull();
+    await expect.poll(() => document.querySelector('[data-redeven-app-activity-window]')).toBeNull();
     expect(firstFrame.contentDocument).toBe(firstDocument);
     expect(firstDocument.querySelector('input')!.value).toBe('Keep pinned edits');
     await expect.element(page.elementLocator(firstFrame)).toBeVisible();
@@ -1908,31 +1908,31 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await page.viewport(390, 800);
     await mountProductionMobileShell(); pluginCreationSessionReady?.(); await flushAsync();
     await page.getByRole('tab', { name: 'Apps', exact: true }).click();
-    await expect.poll(() => document.querySelector('[data-redeven-plugin-center-page]')).not.toBeNull();
+    await expect.poll(() => document.querySelector('[data-redeven-app-center-page]')).not.toBeNull();
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await expect.poll(() => document.querySelector('[data-mobile-tool="plugins"]')).not.toBeNull();
     await page.elementLocator(document.querySelector('[data-mobile-tool="plugins"]')!).click();
     await expect.element(page.elementLocator(document.querySelector('.mobile-plugin-content-host')!).getByRole('button', { name: 'Creation history', exact: true })).toBeVisible();
-    expect(document.querySelector('[data-redeven-plugin-center-page]')).not.toBeNull();
+    expect(document.querySelector('[data-redeven-app-center-page]')).not.toBeNull();
   });
 
   it('remembers the saved project identity without replacing the open new-project workspace', async () => {
     pluginCreationNavigationFixture = { open: async () => {} };
     await page.viewport(1280, 800);
     await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
-    window.history.pushState({}, '', '/?plugin_draft=new');
+    window.history.pushState({}, '', '/?app_draft=new');
     window.dispatchEvent(new PopStateEvent('popstate'));
     await expect.poll(() => pluginCreationNavigationFixture?.saved).toBeTypeOf('function');
     const workspace = document.querySelector('[data-plugin-creation-navigation-fixture]');
     pluginCreationNavigationFixture.saved!('draft-saved');
     await flushAsync();
     expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).toBe(workspace);
-    expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-saved');
+    expect(new URL(window.location.href).searchParams.get('app_draft')).toBe('draft-saved');
     registeredCommands.find(command => command.id === 'redeven.env.goToFiles')!.execute();
-    await expect.poll(() => document.querySelector('[data-redeven-plugin-creation-page]')).toBeNull();
-    const trigger = document.querySelector<HTMLButtonElement>('[data-floe-shell-slot="activity-bar"] [aria-controls="redeven-plugin-switcher"]')!;
+    await expect.poll(() => document.querySelector('[data-redeven-app-creation-page]')).toBeNull();
+    const trigger = document.querySelector<HTMLButtonElement>('[data-floe-shell-slot="activity-bar"] [aria-controls="redeven-app-switcher"]')!;
     await page.elementLocator(trigger).click();
-    await expect.poll(() => new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-saved');
+    await expect.poll(() => new URL(window.location.href).searchParams.get('app_draft')).toBe('draft-saved');
     const remembered = [...uiStorageItems.entries()].find(([key]) => key.endsWith('-activity-navigation-plugins'));
     expect(JSON.parse(remembered![1])).toEqual({ version: 1, active: true, destination: { kind: 'creation', draftID: 'draft-saved' } });
   });
@@ -2852,9 +2852,9 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await page.viewport(1280, 800);
     pluginCreationNavigationFixture = { open: async () => { throw new Error('Workspace not mounted'); } };
     publishProtocolConnected();
-    const target = { pluginID: 'dev.example.focus', pluginInstanceID: 'installed-1', surfaceID: 'focus.view', expectedManagementRevision: 1 };
+    const target = { appID: 'dev.example.focus', appInstanceID: 'installed-1', surfaceID: 'focus.view', expectedManagementRevision: 1 };
     pluginCreationInventory = { items: state === 'missing' ? [] : [{
-      inventoryKey: 'instance:installed-1', pluginID: target.pluginID, pluginInstanceID: target.pluginInstanceID,
+      inventoryKey: 'instance:installed-1', appID: target.appID, appInstanceID: target.appInstanceID,
       displayName: 'Focus', description: '', lifecycleState: 'enabled', trustBadge: 'unknown',
       defaultLaunchTarget: target, launchTargets: [{ ...target, expectedManagementRevision: 2 }],
     }] };
@@ -2864,7 +2864,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await flushAsync();
     const initial = window.location.href;
     try {
-      const url = new URL(initial); url.searchParams.set('plugin_draft', 'draft-1');
+      const url = new URL(initial); url.searchParams.set('app_draft', 'draft-1');
       window.history.pushState(window.history.state, '', url);
       window.dispatchEvent(new PopStateEvent('popstate'));
       // The first workspace navigation loads the real module before the mock
@@ -2876,7 +2876,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       } else {
         await expect(pluginCreationNavigationFixture.open('installed-1')).rejects.toThrow('Plugin surface failed');
       }
-      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-1');
+      expect(new URL(window.location.href).searchParams.get('app_draft')).toBe('draft-1');
       expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).not.toBeNull();
     } finally {
       window.history.replaceState(window.history.state, '', initial);
@@ -2888,9 +2888,9 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await page.viewport(mode === 'mobile' ? 390 : 1280, 800);
     pluginCreationNavigationFixture = { open: async () => { throw new Error('Workspace not mounted'); } };
     publishProtocolConnected();
-    const target = { pluginID: 'dev.example.focus', pluginInstanceID: 'installed-1', surfaceID: 'focus.view', expectedManagementRevision: 1 };
+    const target = { appID: 'dev.example.focus', appInstanceID: 'installed-1', surfaceID: 'focus.view', expectedManagementRevision: 1 };
     pluginCreationInventory = { items: [{
-      inventoryKey: 'instance:installed-1', pluginID: target.pluginID, pluginInstanceID: target.pluginInstanceID,
+      inventoryKey: 'instance:installed-1', appID: target.appID, appInstanceID: target.appInstanceID,
       displayName: 'Focus', description: '', lifecycleState: 'enabled', trustBadge: 'unknown',
       defaultLaunchTarget: target, launchTargets: [target],
     }] };
@@ -2901,7 +2901,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await flushAsync();
     const initial = window.location.href;
     try {
-      const url = new URL(initial); url.searchParams.set('plugin_draft', 'draft-1');
+      const url = new URL(initial); url.searchParams.set('app_draft', 'draft-1');
       window.history.pushState(window.history.state, '', url);
       window.dispatchEvent(new PopStateEvent('popstate'));
       await expect.poll(() => document.querySelector('[data-plugin-creation-navigation-fixture]'), { timeout: 15000 }).not.toBeNull();
@@ -2910,17 +2910,17 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       expect(window.location.href).toBe(url.href);
       expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).toBe(workspace);
       await expect.element(page.getByRole('dialog', { name: /dev.example.focus/ })).toBeVisible();
-      const windowSurface = document.querySelector<HTMLElement>('[data-redeven-plugin-activity-window]')!;
+      const windowSurface = document.querySelector<HTMLElement>('[data-redeven-app-activity-window]')!;
       expect(windowSurface.closest('[hidden], [inert]')).toBeNull();
-      expect(Boolean(document.querySelector<HTMLElement>('[data-redeven-plugin-creation-page]')!.closest('[inert]'))).toBe(mode === 'mobile');
+      expect(Boolean(document.querySelector<HTMLElement>('[data-redeven-app-creation-page]')!.closest('[inert]'))).toBe(mode === 'mobile');
       await pluginCreationNavigationFixture.open('installed-1');
-      expect(document.querySelectorAll('[data-redeven-plugin-activity-window]')).toHaveLength(1);
-      expect(document.querySelector('[data-redeven-plugin-activity-window]')).toBe(windowSurface);
+      expect(document.querySelectorAll('[data-redeven-app-activity-window]')).toHaveLength(1);
+      expect(document.querySelector('[data-redeven-app-activity-window]')).toBe(windowSurface);
       await page.elementLocator(windowSurface).getByRole('button', { name: 'Close', exact: true }).click();
-      await expect.poll(() => document.querySelector('[data-redeven-plugin-activity-window]')).toBeNull();
+      await expect.poll(() => document.querySelector('[data-redeven-app-activity-window]')).toBeNull();
       expect(window.location.href).toBe(url.href);
       expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).toBe(workspace);
-      expect(Boolean(document.querySelector<HTMLElement>('[data-redeven-plugin-creation-page]')!.closest('[inert]'))).toBe(false);
+      expect(Boolean(document.querySelector<HTMLElement>('[data-redeven-app-creation-page]')!.closest('[inert]'))).toBe(false);
     } finally {
       window.history.replaceState(window.history.state, '', initial);
       window.dispatchEvent(new PopStateEvent('popstate'));
@@ -2943,20 +2943,20 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await flushAsync();
     const initial = window.location.href;
     try {
-      const url = new URL(initial); url.searchParams.set('plugin_draft', 'draft-1');
+      const url = new URL(initial); url.searchParams.set('app_draft', 'draft-1');
       window.history.pushState(window.history.state, '', url);
       window.dispatchEvent(new PopStateEvent('popstate'));
       await expect.poll(() => document.querySelector('[data-plugin-creation-navigation-fixture]')).not.toBeNull();
       window.history.back();
       await expect.poll(() => navigate.mock.calls.length).toBe(1);
-      expect(document.querySelector('[data-redeven-plugin-creation-page]')).not.toBeNull();
+      expect(document.querySelector('[data-redeven-app-creation-page]')).not.toBeNull();
       finish?.();
-      await expect.poll(() => Boolean(document.querySelector('[data-redeven-plugin-creation-page]'))).toBe(outcome === 'failed');
-      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe(outcome === 'failed' ? 'draft-1' : null);
+      await expect.poll(() => Boolean(document.querySelector('[data-redeven-app-creation-page]'))).toBe(outcome === 'failed');
+      expect(new URL(window.location.href).searchParams.get('app_draft')).toBe(outcome === 'failed' ? 'draft-1' : null);
       if (outcome === 'saved') {
         window.history.forward();
-        await expect.poll(() => document.querySelector('[data-redeven-plugin-creation-page]')).not.toBeNull();
-        expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-1');
+        await expect.poll(() => document.querySelector('[data-redeven-app-creation-page]')).not.toBeNull();
+        expect(new URL(window.location.href).searchParams.get('app_draft')).toBe('draft-1');
       }
     } finally {
       finish?.();
@@ -2969,11 +2969,11 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     pluginCreationNavigationFixture = { open: async () => {} };
     try {
       await mountShell();
-      const url = new URL(initial); url.searchParams.set('plugin_draft', 'draft-1');
+      const url = new URL(initial); url.searchParams.set('app_draft', 'draft-1');
       window.history.pushState(window.history.state, '', url);
       window.dispatchEvent(new PopStateEvent('popstate'));
       await flushAsync();
-      expect(document.querySelector('[data-redeven-plugin-creation-page]')).not.toBeNull();
+      expect(document.querySelector('[data-redeven-app-creation-page]')).not.toBeNull();
       expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).toBeNull();
       pluginCreationSessionReady?.();
       await expect.poll(() => document.querySelector('[data-plugin-creation-navigation-fixture]')).not.toBeNull();
@@ -2995,33 +2995,33 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       const flower = document.querySelector('#redeven-activity-flower-product');
       fixture.input.value = 'Retain my ordinary draft';
       const enter = async () => {
-        await openPluginPanel(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!);
+        await openPluginPanel(document.querySelector('[aria-controls="redeven-app-switcher"]')!);
         await page.getByRole('button', { name: 'App Center', exact: true }).click();
-        await expect.poll(() => document.querySelector('[data-plugin-center-search]')).not.toBeNull();
-        await expect.element(page.elementLocator(document.querySelector('[data-plugin-center-search]')!)).toBeVisible();
+        await expect.poll(() => document.querySelector('[data-app-center-search]')).not.toBeNull();
+        await expect.element(page.elementLocator(document.querySelector('[data-app-center-search]')!)).toBeVisible();
       };
       await enter();
-      const center = document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')!;
-      const content = document.querySelector<HTMLElement>('[data-plugin-creation-content-host="activity"]')!;
-      await expect.poll(() => Math.abs(center.getBoundingClientRect().top - document.querySelector('[data-plugin-page-navigation]')!.getBoundingClientRect().bottom)).toBeLessThan(1);
+      const center = document.querySelector<HTMLElement>('[data-redeven-app-center-page]')!;
+      const content = document.querySelector<HTMLElement>('[data-app-creation-content-host="activity"]')!;
+      await expect.poll(() => Math.abs(center.getBoundingClientRect().top - document.querySelector('[data-app-page-navigation]')!.getBoundingClientRect().bottom)).toBeLessThan(1);
       for (const side of ['left', 'right', 'bottom', 'width'] as const) {
         expect(Math.abs(center.getBoundingClientRect()[side] - content.getBoundingClientRect()[side])).toBeLessThan(1);
       }
       expect(center.closest('[role="dialog"]')).toBeNull();
-      expect(document.querySelector('.redeven-plugin-center-drawer')).toBeNull();
+      expect(document.querySelector('.redeven-app-center-drawer')).toBeNull();
       const chrome = document.querySelector(width < 720 ? '[data-floe-shell-slot="mobile-tab-bar"]' : '[data-floe-shell-slot="activity-bar"]')!;
       await expect.element(page.elementLocator(chrome)).toBeVisible();
       expect(chrome.closest('[inert]')).toBeNull();
       expect(document.querySelector('#redeven-activity-flower-product')).toBe(flower);
       expect(fixture.input.value).toBe('Retain my ordinary draft');
-      const search = center.querySelector<HTMLInputElement>('[data-plugin-center-search]')!;
+      const search = center.querySelector<HTMLInputElement>('[data-app-center-search]')!;
       await page.elementLocator(search).fill('keep this search');
       await page.screenshot({ path: `__screenshots__/plugin-center-page-${width}-${theme}.png` });
       await page.getByRole('button', { name: 'Back to Activity', exact: true }).click();
       await expect.poll(() => center.dataset.pageVisible).toBe('false');
       expect(fixture.input.value).toBe('Retain my ordinary draft');
       await enter();
-      expect(document.querySelector('[data-redeven-plugin-center-page]')).toBe(center);
+      expect(document.querySelector('[data-redeven-app-center-page]')).toBe(center);
       expect(search.value).toBe('keep this search');
       if (width >= 720) {
         await page.getByRole('button', { name: 'File Browser', exact: true }).first().click();
@@ -3029,9 +3029,9 @@ describe('EnvAppShell Activity Flower browser integration', () => {
         await enter();
         const mode = page.getByRole('tab', { name: 'Workbench', exact: true });
         await mode.click();
-        const workbench = () => document.querySelector<HTMLElement>('[data-plugin-creation-content-host="workbench"]')!;
-        await expect.poll(() => Math.abs(center.getBoundingClientRect().top - document.querySelector('[data-plugin-page-navigation]')!.getBoundingClientRect().bottom)).toBeLessThan(1);
-        expect(document.querySelector('[data-redeven-plugin-center-page]')).toBe(center);
+        const workbench = () => document.querySelector<HTMLElement>('[data-app-creation-content-host="workbench"]')!;
+        await expect.poll(() => Math.abs(center.getBoundingClientRect().top - document.querySelector('[data-app-page-navigation]')!.getBoundingClientRect().bottom)).toBeLessThan(1);
+        expect(document.querySelector('[data-redeven-app-center-page]')).toBe(center);
         expect(search.value).toBe('keep this search');
         await page.screenshot({ path: `__screenshots__/plugin-center-page-workbench-${theme}.png` });
         await page.getByRole('button', { name: 'Back to Workbench', exact: true }).click();
@@ -3046,8 +3046,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     pluginDocumentFixture = true;
     await page.viewport(mode === 'mobile' ? 390 : 1280, 800);
     pluginCreationInventory = { items: Array.from({ length: 16 }, (_, index) => {
-      const target = { pluginID: `dev.example.focus${index}`, pluginInstanceID: `installed-${index}`, surfaceID: 'focus.view', expectedManagementRevision: 1 };
-      return { inventoryKey: `instance:installed-${index}`, pluginID: target.pluginID, pluginInstanceID: target.pluginInstanceID,
+      const target = { appID: `dev.example.focus${index}`, appInstanceID: `installed-${index}`, surfaceID: 'focus.view', expectedManagementRevision: 1 };
+      return { inventoryKey: `instance:installed-${index}`, appID: target.appID, appInstanceID: target.appInstanceID,
         displayName: `Focus ${String(index).padStart(2, '0')}`, description: 'A retained plugin document', lifecycleState: 'enabled', trustBadge: 'unknown',
         managementRevision: 1, publisher: 'Example', category: 'productivity', iconFallback: 'generic', searchKeywords: [], sourceKind: 'community', pinned: false,
         defaultLaunchTarget: target, launchTargets: [target] };
@@ -3055,23 +3055,23 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     if (mode === 'mobile') await mountProductionMobileShell(); else await mountShell();
     pluginCreationSessionReady?.();
     await flushAsync();
-    await openPluginPanel(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!);
+    await openPluginPanel(document.querySelector('[aria-controls="redeven-app-switcher"]')!);
     await page.getByRole('button', { name: 'App Center', exact: true }).click();
-    await expect.poll(() => document.querySelector('[data-plugin-center-search]')).not.toBeNull();
-    const center = document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')!;
-    const search = center.querySelector<HTMLInputElement>('[data-plugin-center-search]')!;
+    await expect.poll(() => document.querySelector('[data-app-center-search]')).not.toBeNull();
+    const center = document.querySelector<HTMLElement>('[data-redeven-app-center-page]')!;
+    const search = center.querySelector<HTMLInputElement>('[data-app-center-search]')!;
     await page.elementLocator(search).fill('Focus');
     if (mode === 'workbench') await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
-    const list = center.querySelector<HTMLElement>('[data-plugin-center-list]')!;
+    const list = center.querySelector<HTMLElement>('[data-app-center-list]')!;
     for (const entry of ['card', 'detail']) {
-      const card = center.querySelector<HTMLElement>('[data-plugin-directory-card="instance:installed-9"]')!;
-      if (entry === 'detail') await page.elementLocator(card.querySelector('[data-plugin-center-item]')!).click();
-      const trigger = entry === 'card' ? card.querySelector<HTMLButtonElement>('[data-plugin-center-card-primary]')!
-        : center.querySelector<HTMLButtonElement>('[data-plugin-center-details="instance:installed-9"] [data-plugin-action="open"]')!;
+      const card = center.querySelector<HTMLElement>('[data-app-directory-card="instance:installed-9"]')!;
+      if (entry === 'detail') await page.elementLocator(card.querySelector('[data-app-center-item]')!).click();
+      const trigger = entry === 'card' ? card.querySelector<HTMLButtonElement>('[data-app-center-card-primary]')!
+        : center.querySelector<HTMLButtonElement>('[data-app-center-details="instance:installed-9"] [data-app-action="open"]')!;
       await page.elementLocator(trigger).click();
       const scrollTop = list.scrollTop;
       await expect.element(page.getByRole('dialog', { name: /dev.example.focus9/ })).toBeVisible();
-      const windowSurface = document.querySelector<HTMLElement>('[data-redeven-plugin-activity-window]')!;
+      const windowSurface = document.querySelector<HTMLElement>('[data-redeven-app-activity-window]')!;
       const frame = windowSurface.querySelector<HTMLIFrameElement>('iframe')!;
       await expect.poll(() => frame.contentDocument?.querySelector('input')?.value).toBe('Retained plugin draft');
       const pluginDocument = frame.contentDocument;
@@ -3084,23 +3084,23 @@ describe('EnvAppShell Activity Flower browser integration', () => {
           await page.getByRole('tab', { name: nextMode, exact: true }).click();
           await expect.element(page.elementLocator(windowSurface)).toBeVisible();
           expect(frame.contentDocument).toBe(pluginDocument);
-          expect(document.querySelector('[data-redeven-plugin-center-page]')).toBe(center);
+          expect(document.querySelector('[data-redeven-app-center-page]')).toBe(center);
           expect(center.dataset.pageVisible).toBe('true');
         }
       }
       await page.screenshot({ path: `__screenshots__/plugin-center-open-${mode}-${entry}.png` });
       await page.elementLocator(windowSurface).getByRole('button', { name: 'Close', exact: true }).click();
-      await expect.poll(() => document.querySelector('[data-redeven-plugin-activity-window]')).toBeNull();
+      await expect.poll(() => document.querySelector('[data-redeven-app-activity-window]')).toBeNull();
       expect(center.dataset.pageVisible).toBe('true');
       expect(center.inert).toBe(false);
       expect(search.value).toBe('Focus');
       expect(list.scrollTop).toBe(scrollTop);
       await expect.poll(() => document.activeElement).toBe(trigger);
-      if (entry === 'detail') expect(center.querySelector('[data-plugin-center-details]')?.getAttribute('data-plugin-center-details')).toBe('instance:installed-9');
+      if (entry === 'detail') expect(center.querySelector('[data-app-center-details]')?.getAttribute('data-app-center-details')).toBe('instance:installed-9');
     }
     await userEvent.keyboard('{Escape}');
     expect(center.dataset.pageVisible).toBe('true');
-    await page.elementLocator(document.querySelector('[data-plugin-workspace-return]')!).click();
+    await page.elementLocator(document.querySelector('[data-app-workspace-return]')!).click();
     expect(center.dataset.pageVisible).toBe('false');
   });
 
@@ -3114,9 +3114,9 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await flushAsync();
     fixture.input.value = 'Keep this conversation draft';
     const initial = window.location.href;
-    const launcher = () => page.elementLocator(document.querySelector(width < 720 ? '.mobile-plugin-content-host' : '#redeven-plugin-switcher')!);
+    const launcher = () => page.elementLocator(document.querySelector(width < 720 ? '.mobile-plugin-content-host' : '#redeven-app-switcher')!);
     const openPanel = async () => {
-      await openPluginPanel(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!);
+      await openPluginPanel(document.querySelector('[aria-controls="redeven-app-switcher"]')!);
       await expect.element(launcher().getByRole('button', { name: 'Add app', exact: true })).toBeVisible();
     };
     const choose = async (name: string) => {
@@ -3126,16 +3126,16 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     };
     try {
       await choose('Create an app');
-      await expect.poll(() => new URL(window.location.href).searchParams.get('plugin_draft')).toBe('new');
+      await expect.poll(() => new URL(window.location.href).searchParams.get('app_draft')).toBe('new');
       await expect.element(page.getByRole('button', { name: 'Fixture creation history', exact: true })).toBeVisible();
       await openPanel();
       await launcher().getByRole('button', { name: 'Creation history', exact: true }).click();
-      await expect.poll(() => new URL(window.location.href).searchParams.get('plugin_draft')).toBe('library');
-      await expect.poll(() => document.querySelector('[data-plugin-draft-library]')).not.toBeNull();
+      await expect.poll(() => new URL(window.location.href).searchParams.get('app_draft')).toBe('library');
+      await expect.poll(() => document.querySelector('[data-app-draft-library]')).not.toBeNull();
       await choose('Install from marketplace');
       await expect.element(page.getByRole('tab', { name: /Discover/ })).toHaveAttribute('aria-selected', 'true');
-      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBeNull();
-      const search = document.querySelector<HTMLInputElement>('[data-plugin-center-search]')!;
+      expect(new URL(window.location.href).searchParams.get('app_draft')).toBeNull();
+      const search = document.querySelector<HTMLInputElement>('[data-app-center-search]')!;
       await page.elementLocator(search).fill('clear this market filter');
       await choose('Install from marketplace');
       await expect.element(page.elementLocator(search)).toHaveValue('');
@@ -3164,25 +3164,25 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const activity = document.querySelector('[data-testid="activity-body-content"]');
     fixture.input.value = 'Keep this ordinary conversation draft';
     const initial = window.location.href;
-    const url = new URL(initial); url.searchParams.set('plugin_draft', 'new');
+    const url = new URL(initial); url.searchParams.set('app_draft', 'new');
     window.history.pushState(window.history.state, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
-    await expect.poll(() => document.querySelector('[data-plugin-creation-workspace]'), { timeout: 15000 }).not.toBeNull();
-    const shell = document.querySelector<HTMLElement>('[data-plugin-creation-retained-shell]')!;
+    await expect.poll(() => document.querySelector('[data-app-creation-workspace]'), { timeout: 15000 }).not.toBeNull();
+    const shell = document.querySelector<HTMLElement>('[data-app-creation-retained-shell]')!;
     expect(shell.hidden).toBe(false);
     expect(shell.inert).toBe(false);
     await expect.element(page.elementLocator(document.querySelector('[data-floe-shell-slot=activity-bar]')!)).toBeVisible();
-    const creation = document.querySelector<HTMLElement>('[data-redeven-plugin-creation-page]')!;
-    await expect.poll(() => Math.abs(creation.getBoundingClientRect().top - document.querySelector('[data-plugin-page-navigation]')!.getBoundingClientRect().bottom)).toBeLessThan(1);
+    const creation = document.querySelector<HTMLElement>('[data-redeven-app-creation-page]')!;
+    await expect.poll(() => Math.abs(creation.getBoundingClientRect().top - document.querySelector('[data-app-page-navigation]')!.getBoundingClientRect().bottom)).toBeLessThan(1);
     expect(creation.getBoundingClientRect().left).toBeGreaterThan(0);
     await page.screenshot({ path: '__screenshots__/plugin-creation-retained-shell.png' });
-    expect(document.querySelector('[data-redeven-plugin-creation-page] .display-mode-page-shell, [data-redeven-plugin-creation-page] [data-testid="display-mode-page-shell"]')).toBeNull();
+    expect(document.querySelector('[data-redeven-app-creation-page] .display-mode-page-shell, [data-redeven-app-creation-page] [data-testid="display-mode-page-shell"]')).toBeNull();
     expect(flower.isConnected).toBe(true);
     expect(document.querySelector('[data-testid="file-preview-host"]')).toBe(preview);
     expect(document.querySelector('[data-testid="activity-body-content"]')).toBe(activity);
     window.history.replaceState(window.history.state, '', initial);
     window.dispatchEvent(new PopStateEvent('popstate'));
-    await expect.poll(() => document.querySelector<HTMLElement>('[data-plugin-creation-retained-shell]')?.hidden).toBe(false);
+    await expect.poll(() => document.querySelector<HTMLElement>('[data-app-creation-retained-shell]')?.hidden).toBe(false);
     expect(document.querySelector('[data-testid="env-ai-page"]')).toBe(flower);
     expect(fixture.input.value).toBe('Keep this ordinary conversation draft');
     expect(document.querySelector('[data-testid="file-preview-host"]')).toBe(preview);
@@ -3202,11 +3202,11 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     pluginCreationSessionReady?.();
     await flushAsync();
     if (mode === 'workbench') await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
-    const url = new URL(window.location.href); url.searchParams.set('plugin_draft', draft);
+    const url = new URL(window.location.href); url.searchParams.set('app_draft', draft);
     window.history.pushState(window.history.state, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
-    await expect.poll(() => document.querySelector(draft === 'library' ? '[data-plugin-history-entry]' : '[data-plugin-creation-navigation-fixture]'), { timeout: 15000 }).not.toBeNull();
-    const retainedPage = document.querySelector<HTMLElement>('[data-redeven-plugin-creation-page]')!;
+    await expect.poll(() => document.querySelector(draft === 'library' ? '[data-app-history-entry]' : '[data-plugin-creation-navigation-fixture]'), { timeout: 15000 }).not.toBeNull();
+    const retainedPage = document.querySelector<HTMLElement>('[data-redeven-app-creation-page]')!;
     const field = retainedPage.querySelector<HTMLInputElement | HTMLTextAreaElement>(draft === 'library' ? 'input[type="search"]' : 'textarea')!;
     await page.elementLocator(field).fill(draft === 'library' ? 'Draft 1' : 'Keep my unsent plugin request');
     const frame = retainedPage.querySelector('iframe');
@@ -3219,8 +3219,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     }
     const scrollTop = scroll?.scrollTop;
     const assertRetained = () => {
-      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe(draft);
-      expect(document.querySelector('[data-redeven-plugin-creation-page]')).toBe(retainedPage);
+      expect(new URL(window.location.href).searchParams.get('app_draft')).toBe(draft);
+      expect(document.querySelector('[data-redeven-app-creation-page]')).toBe(retainedPage);
       expect(retainedPage.querySelector(draft === 'library' ? 'input[type="search"]' : 'textarea')).toBe(field);
       expect(field.value).toBe(draft === 'library' ? 'Draft 1' : 'Keep my unsent plugin request');
       if (frame) expect(frame.contentDocument).toBe(previewDocument);
@@ -3265,7 +3265,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const navigate = vi.fn(async () => false);
     pluginCreationNavigationFixture = { open: async () => {}, navigate };
     await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
-    const url = new URL(window.location.href); url.searchParams.set('plugin_draft', 'new');
+    const url = new URL(window.location.href); url.searchParams.set('app_draft', 'new');
     window.history.pushState(window.history.state, '', url); window.dispatchEvent(new PopStateEvent('popstate'));
     await expect.poll(() => document.querySelector('[data-plugin-creation-navigation-fixture]')).not.toBeNull();
     const workspace = document.querySelector('[data-plugin-creation-navigation-fixture]');
@@ -3273,7 +3273,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     for (const action of ['switch', 'launchpad']) {
       await page.elementLocator(rail.querySelector(`[data-floe-rail-icon="${action}"]`)!.closest('button')!).click();
       expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).toBe(workspace);
-      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('new');
+      expect(new URL(window.location.href).searchParams.get('app_draft')).toBe('new');
       expect(navigate).not.toHaveBeenCalled();
       if (action === 'launchpad') await userEvent.keyboard('{Escape}');
     }
@@ -3282,7 +3282,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       registeredCommands.find(command => command.id === id)!.execute();
       await expect.element(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
       expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).toBe(workspace);
-      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('new');
+      expect(new URL(window.location.href).searchParams.get('app_draft')).toBe('new');
       expect(navigate).not.toHaveBeenCalled();
       await page.getByRole('button', { name: 'Close settings', exact: true }).click();
       await expect.poll(() => document.querySelector('[data-testid="settings-overlay"]')).toBeNull();
@@ -3297,17 +3297,17 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await flushAsync();
     const initial = window.location.href;
     try {
-      const url = new URL(initial); url.searchParams.set('plugin_draft', 'draft-1');
+      const url = new URL(initial); url.searchParams.set('app_draft', 'draft-1');
       window.history.pushState(window.history.state, '', url);
       window.dispatchEvent(new PopStateEvent('popstate'));
       await expect.element(page.getByRole('button', { name: 'Fixture creation history', exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Fixture creation history', exact: true }).click();
-      await expect.poll(() => new URL(window.location.href).searchParams.get('plugin_draft')).toBe('library');
-      await expect.poll(() => document.querySelector('[data-plugin-draft-library]')).not.toBeNull();
-      expect(document.querySelector<HTMLElement>('[data-plugin-creation-retained-shell]')!.hidden).toBe(false);
+      await expect.poll(() => new URL(window.location.href).searchParams.get('app_draft')).toBe('library');
+      await expect.poll(() => document.querySelector('[data-app-draft-library]')).not.toBeNull();
+      expect(document.querySelector<HTMLElement>('[data-app-creation-retained-shell]')!.hidden).toBe(false);
       await page.screenshot({ path: '__screenshots__/plugin-history-retained-shell.png' });
       await page.getByRole('button', { name: 'Back to App Center', exact: true }).click();
-      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBeNull();
+      expect(new URL(window.location.href).searchParams.get('app_draft')).toBeNull();
     } finally {
       window.history.replaceState(window.history.state, '', initial);
       window.dispatchEvent(new PopStateEvent('popstate'));
@@ -3322,11 +3322,11 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await flushAsync();
     await openPluginPanel(document.querySelector<HTMLButtonElement>('[data-floe-shell-slot=activity-bar] button[aria-label=Plugins]')!);
     await page.getByRole('button', { name: 'App Center', exact: true }).click();
-    const url = new URL(window.location.href); url.searchParams.set('plugin_draft', 'draft-1');
+    const url = new URL(window.location.href); url.searchParams.set('app_draft', 'draft-1');
     window.history.pushState(window.history.state, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
     await expect.element(page.getByRole('button', { name: 'Fixture creation history', exact: true })).toBeVisible();
-    const creation = document.querySelector<HTMLElement>('[data-redeven-plugin-creation-page]')!;
+    const creation = document.querySelector<HTMLElement>('[data-redeven-app-creation-page]')!;
     const frame = creation.querySelector('iframe')!;
     await expect.poll(() => frame.contentDocument?.body.textContent).toBe('Creation preview');
     const previewDocument = frame.contentDocument;
@@ -3335,8 +3335,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
         .find(element => element.textContent?.trim() === mode && element.getBoundingClientRect().width > 0)!;
       await userEvent.click(tab);
       await page.viewport(width, 800);
-      const content = () => document.querySelector<HTMLElement>(`[data-plugin-creation-content-host=${mode.toLowerCase()}]`)!;
-      await expect.poll(() => Math.abs(creation.getBoundingClientRect().top - document.querySelector('[data-plugin-page-navigation]')!.getBoundingClientRect().bottom)).toBeLessThan(1);
+      const content = () => document.querySelector<HTMLElement>(`[data-app-creation-content-host=${mode.toLowerCase()}]`)!;
+      await expect.poll(() => Math.abs(creation.getBoundingClientRect().top - document.querySelector('[data-app-page-navigation]')!.getBoundingClientRect().bottom)).toBeLessThan(1);
       await expect.poll(() => Math.abs(creation.getBoundingClientRect().width - content().getBoundingClientRect().width)).toBeLessThan(1);
       expect(creation.getBoundingClientRect().height).toBeGreaterThan(600);
       const headers = Array.from(document.querySelectorAll<HTMLElement>('[data-floe-shell-slot=top-bar]'))
@@ -3344,8 +3344,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       expect(headers).toHaveLength(1);
       expect(creation.getBoundingClientRect().top).toBeGreaterThanOrEqual(headers[0]!.getBoundingClientRect().bottom);
       if (mode === 'Activity') await expect.element(page.elementLocator(document.querySelector('[data-floe-shell-slot=activity-bar]')!)).toBeVisible();
-      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-1');
-      expect(document.querySelector('[data-redeven-plugin-creation-page]')).toBe(creation);
+      expect(new URL(window.location.href).searchParams.get('app_draft')).toBe('draft-1');
+      expect(document.querySelector('[data-redeven-app-creation-page]')).toBe(creation);
       expect(creation.querySelector('iframe')).toBe(frame);
       expect(frame.contentDocument).toBe(previewDocument);
     }
@@ -3363,9 +3363,9 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     pluginCreationNavigationFixture = { open: async () => {}, navigate };
     const mobile = destination.startsWith('mobile');
     testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginCenter = true;
-    const target = { pluginID: 'dev.example.pinned', pluginInstanceID: 'installed-1', surfaceID: 'pinned.view', expectedManagementRevision: 1 };
+    const target = { appID: 'dev.example.pinned', appInstanceID: 'installed-1', surfaceID: 'pinned.view', expectedManagementRevision: 1 };
     if (destination === 'pinned-plugin') pluginCreationInventory = { items: [{ inventoryKey: 'instance:installed-1',
-      pluginID: target.pluginID, pluginInstanceID: target.pluginInstanceID, displayName: 'Pinned plugin', description: '', lifecycleState: 'enabled',
+      appID: target.appID, appInstanceID: target.appInstanceID, displayName: 'Pinned plugin', description: '', lifecycleState: 'enabled',
       publisher: 'Example', category: 'productivity', iconFallback: 'generic', searchKeywords: [], sourceKind: 'community', pinned: false,
       managementRevision: 1, defaultLaunchTarget: target, launchTargets: [target] }] };
     await page.viewport(mobile ? 390 : 1280, 800);
@@ -3373,17 +3373,17 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     pluginCreationSessionReady?.();
     await flushAsync();
     if (destination === 'pinned-plugin') {
-      await openPluginPanel(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!);
+      await openPluginPanel(document.querySelector('[aria-controls="redeven-app-switcher"]')!);
       await page.getByRole('button', { name: 'App Center', exact: true }).click();
-      await expect.poll(() => document.querySelector('[data-plugin-quick-pin]')).not.toBeNull();
-      await page.elementLocator(document.querySelector('[data-plugin-quick-pin]')!).click();
+      await expect.poll(() => document.querySelector('[data-app-quick-pin]')).not.toBeNull();
+      await page.elementLocator(document.querySelector('[data-app-quick-pin]')!).click();
       await expect.element(page.getByRole('button', { name: 'Pinned plugin', exact: true })).toBeVisible();
     }
     if ((destination === 'workbench-return' || destination === 'workspace-breadcrumb')) {
       await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
-      await expect.poll(() => document.querySelector('[data-plugin-creation-content-host=workbench]')).not.toBeNull();
+      await expect.poll(() => document.querySelector('[data-app-creation-content-host=workbench]')).not.toBeNull();
     }
-    const url = new URL(window.location.href); url.searchParams.set('plugin_draft', 'draft-1');
+    const url = new URL(window.location.href); url.searchParams.set('app_draft', 'draft-1');
     window.history.pushState(window.history.state, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
     await expect.element(page.getByRole('button', { name: 'Fixture creation history', exact: true })).toBeVisible();
@@ -3400,12 +3400,12 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       await page.getByRole('button', { name: 'Codespaces', exact: true }).click();
     } else await page.elementLocator(rail).getByRole(mobile ? 'tab' : 'button', { name: label, exact: true }).click();
     await expect.poll(() => navigate.mock.calls.length).toBe(1);
-    expect(document.querySelector('[data-redeven-plugin-creation-page]')).not.toBeNull();
-    expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-1');
+    expect(document.querySelector('[data-redeven-app-creation-page]')).not.toBeNull();
+    expect(new URL(window.location.href).searchParams.get('app_draft')).toBe('draft-1');
     if (mobile) expect(rail.querySelector('[aria-expanded="true"]')).toBeNull();
     finish();
-    await expect.poll(() => Boolean(document.querySelector('[data-redeven-plugin-creation-page]'))).toBe(outcome === 'canceled');
-    expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe(outcome === 'canceled' ? 'draft-1' : null);
+    await expect.poll(() => Boolean(document.querySelector('[data-redeven-app-creation-page]'))).toBe(outcome === 'canceled');
+    expect(new URL(window.location.href).searchParams.get('app_draft')).toBe(outcome === 'canceled' ? 'draft-1' : null);
     const remembered = [...uiStorageItems.entries()].find(([key]) => key.endsWith('-activity-navigation-plugins'));
     expect(remembered).toBeDefined();
     expect(JSON.parse(remembered![1])).toEqual({ version: 1, active: outcome === 'canceled', destination: { kind: 'creation', draftID: 'draft-1' } });
@@ -3420,24 +3420,24 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const fixture = await mountProductionMobileShell();
     pluginCreationSessionReady?.();
     await flushAsync();
-    const url = new URL(window.location.href); url.searchParams.set('plugin_draft', 'draft-1');
+    const url = new URL(window.location.href); url.searchParams.set('app_draft', 'draft-1');
     window.history.pushState(window.history.state, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
     await expect.element(page.getByRole('button', { name: 'Fixture creation history', exact: true })).toBeVisible();
     for (const history of [false, true]) {
       if (history) {
-        await page.elementLocator(document.querySelector('[data-plugin-page-navigation]')!).getByRole('button', { name: 'More actions', exact: true }).click();
+        await page.elementLocator(document.querySelector('[data-app-page-navigation]')!).getByRole('button', { name: 'More actions', exact: true }).click();
         await page.getByRole('menuitem', { name: 'Creation history', exact: true }).click();
       }
       await expect.element(page.elementLocator(fixture.mobileTabBar)).toBeVisible();
-      const creation = document.querySelector<HTMLElement>('[data-redeven-plugin-creation-page]')!;
+      const creation = document.querySelector<HTMLElement>('[data-redeven-app-creation-page]')!;
       await expect.poll(() => creation.getBoundingClientRect().height).toBeGreaterThan(500);
       expect(creation.getBoundingClientRect().bottom).toBeLessThanOrEqual(fixture.mobileTabBar.getBoundingClientRect().top);
       expect(creation.scrollWidth).toBeLessThanOrEqual(creation.clientWidth);
     }
-    await page.elementLocator(document.querySelector('[data-plugin-page-navigation]')!).getByRole('button', { name: 'More actions', exact: true }).click();
+    await page.elementLocator(document.querySelector('[data-app-page-navigation]')!).getByRole('button', { name: 'More actions', exact: true }).click();
     await page.getByRole('menuitem', { name: 'App Center', exact: true }).click();
-    await expect.poll(() => document.querySelector('[data-redeven-plugin-creation-page]')).toBeNull();
+    await expect.poll(() => document.querySelector('[data-redeven-app-creation-page]')).toBeNull();
   });
 
   it('retains the Workbench page and island editors independently through disclosure', async () => {

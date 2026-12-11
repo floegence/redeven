@@ -249,7 +249,7 @@ func normalizeTruncatedToolPayload(toolName string, payload any) (any, bool, err
 		// retained build evidence exceeds the ordinary result budget.
 		record, ok := payload.(map[string]any)
 		if !ok {
-			return nil, false, fmt.Errorf("invalid plugin author result")
+			return nil, false, fmt.Errorf("invalid app author result")
 		}
 		truncated := false
 		for _, field := range []string{"artifacts", "build"} {

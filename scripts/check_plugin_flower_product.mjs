@@ -127,10 +127,10 @@ const openProduct = async (ready, draftID) => {
   pluginCredential='';pluginSessionReady=false;
   // Reuse only the opaque credential issued to this disposable browser's own
   // authenticated Local UI generation. Never fabricate a session or log it.
-  context.on('request', request=>{ const value=request.headers()['x-redeven-plugin-session'];if(value)pluginCredential=value; });
-  context.on('response', response=>{ if(new URL(response.url()).pathname==='/api/local/plugin/session/ready' && response.status()===204) pluginSessionReady=true; });
+  context.on('request', request=>{ const value=request.headers()['x-redeven-app-session'];if(value)pluginCredential=value; });
+  context.on('response', response=>{ if(new URL(response.url()).pathname==='/api/local/app/session/ready' && response.status()===204) pluginSessionReady=true; });
   const url = new URL('_redeven_proxy/env/', ready.local_ui_url);
-  if (draftID) url.searchParams.set('plugin_draft', draftID);
+  if (draftID) url.searchParams.set('app_draft', draftID);
   ({ page } = await openEnvPage(context, url.href));
   page.on('console', message => {if(message.type()==='error') (report.consoleErrors??=[]).push(message.text());});
   page.on('pageerror', error => errors.push({ phase: report.phase, message: error.message, stack: error.stack }));
@@ -141,7 +141,7 @@ const openProduct = async (ready, draftID) => {
   page.on('response', async response => {
     const pathname = new URL(response.url()).pathname;
     if(response.status()>=400) (report.httpErrors??=[]).push({phase:report.phase,pathname,status:response.status()});
-    if (response.status() >= 400 && (pathname.includes('/_redevplugin/') || pathname.includes('/api/plugins/flower/'))) {
+    if (response.status() >= 400 && (pathname.includes('/_redevplugin/') || pathname.includes('/api/apps/flower/'))) {
       const body = await response.text().catch(() => 'Response body unavailable');
       let code;try{code=JSON.parse(body).error?.code;}catch{}
       if(response.status()===409 && code==='PLUGIN_CONFIRMATION_REQUIRED'){report.confirmationChallenges=(report.confirmationChallenges??0)+1;return;}
@@ -153,7 +153,7 @@ const openProduct = async (ready, draftID) => {
 
 const client = new PluginPlatformClient({ fetch: async (input, init = {}) => {
   await expect.poll(()=>pluginSessionReady && !!pluginCredential,{timeout:30000}).toBe(true);
-  const headers = {...Object.fromEntries(new Headers(init.headers)), 'X-Redeven-Plugin-Session':pluginCredential, 'X-ReDevPlugin-CSRF':'redeven-env-v1', Origin:new URL(page.url()).origin};
+  const headers = {...Object.fromEntries(new Headers(init.headers)), 'X-Redeven-App-Session':pluginCredential, 'X-ReDevPlugin-CSRF':'redeven-env-v1', Origin:new URL(page.url()).origin};
   const body = init.body instanceof Blob ? Buffer.from(await init.body.arrayBuffer()) : init.body;
   const response = await page.request.fetch(new URL(String(input), page.url()).href, { method: init.method, headers, data: body });
   return new Response(await response.body(), { status: response.status(), headers: response.headers() });
@@ -163,13 +163,13 @@ const openInstalled = async () => {
   await page.locator('nav[data-floe-shell-slot="activity-bar"]').getByRole('button',{name:'Plugins',exact:true}).click();
   const installedTab=page.getByRole('tab',{name:/^Installed/});
   if(!await installedTab.isVisible()) {
-    try {await page.locator('[data-plugin-center-market-action]').click({timeout:5000});}
+    try {await page.locator('[data-app-center-market-action]').click({timeout:5000});}
     catch(error) {if(!await installedTab.isVisible())throw error;}
   }
   await installedTab.click();
-  const card=page.locator('[data-plugin-directory-card]').filter({hasText:'Flower integration acceptance'});
+  const card=page.locator('[data-app-directory-card]').filter({hasText:'Flower integration acceptance'});
   await card.getByRole('button',{name:'Open',exact:true}).click();
-  const host=page.locator('[data-redeven-plugin-activity-window]').filter({visible:true});
+  const host=page.locator('[data-redeven-app-activity-window]').filter({visible:true});
   const frame=host.frameLocator('iframe');
   await expect(frame.locator('#status')).toHaveText('Ready',{timeout:60000});
   return {host,frame,composer:frame.locator('.flower-composer textarea').first()};
@@ -194,12 +194,12 @@ try {
   await client.startInspectedInstall({request_id:requestID,inspection_id:inspection.inspection_id,expected_package_sha256:inspection.inspected_hashes.package_sha256});
   let operation;
   await expect.poll(async()=>{operation=await client.getInspectedInstall(requestID);return operation.execution.status;},{timeout:60000}).toBe('completed');
-  report.pluginInstanceID=operation.execution.plugin_instance_id;
+  report.appInstanceID=operation.execution.plugin_instance_id;
   const current=async()=>{
     const catalog=await client.catalog();
     const records=catalog.plugins ?? catalog;
     assert.ok(Array.isArray(records),'published catalog must contain plugin records');
-    const record=records.find(item=>item.plugin_instance_id===report.pluginInstanceID);
+    const record=records.find(item=>item.plugin_instance_id===report.appInstanceID);
     assert.ok(record,'installed package is in the authoritative inventory');
     return record;
   };
@@ -220,9 +220,9 @@ try {
   await surface.composer.fill('Set the document value to exactly product-approval-verified with document.confirmedApply. Use that exact method, wait for approval and read it back. After reading it back, reply with the exact final value.');
   await surface.frame.getByRole('button',{name:'Send',exact:true}).click();
   await surface.frame.locator('[data-flower-approval-action-id]').getByRole('button',{name:/^Approve/}).first().click({timeout:90000});
-  await expect(page.locator('[data-plugin-flower-approval]')).toContainText('document.confirmedApply');
+  await expect(page.locator('[data-app-flower-approval]')).toContainText('document.confirmedApply');
   await expect(surface.frame.locator('#value')).toHaveText('browser-document-observed');
-  await page.locator('[data-plugin-flower-approve]').click();
+  await page.locator('[data-app-flower-approve]').click();
   await expect(surface.frame.locator('#value')).toHaveText('product-approval-verified',{timeout:90000});
   await expect(surface.frame.locator('[data-flower-selected-thread-status]')).toHaveAttribute('data-flower-selected-thread-status','success',{timeout:90000});
   await expect(surface.frame.locator('[data-flower-message-role="assistant"]').last()).toContainText('product-approval-verified',{timeout:30000});
@@ -265,8 +265,8 @@ try {
   report.passed=true;
 } catch(error) {
   report.error=String(error);
-  if(report.pluginInstanceID) report.diagnostics=await client.listDiagnosticEvents({plugin_instance_id:report.pluginInstanceID,limit:50}).catch(error=>({error:String(error)}));
-  if(report.pluginInstanceID) report.executions=await client.listExecutions({plugin_instance_id:report.pluginInstanceID,limit:50}).catch(error=>({error:String(error)}));
+  if(report.appInstanceID) report.diagnostics=await client.listDiagnosticEvents({plugin_instance_id:report.appInstanceID,limit:50}).catch(error=>({error:String(error)}));
+  if(report.appInstanceID) report.executions=await client.listExecutions({plugin_instance_id:report.appInstanceID,limit:50}).catch(error=>({error:String(error)}));
   if(page){report.visibleText=await page.locator('body').innerText().catch(()=>'');await page.screenshot({path:path.join(reportRoot,'failure.png')}).catch(()=>{});}
   throw error;
 } finally {

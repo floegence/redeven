@@ -16,7 +16,7 @@ const surfaces = {
   ports: { ready: '[data-testid="unified-web-services-list"] .web-service-row', header: '.web-services-header', limit: 56, search: '.web-services-search input' },
   applications: { ready: 'button.host-app-tile', header: '.host-apps-header', limit: 56, search: '.host-apps-search input' },
   containers: { ready: 'button.container-mobile-card', header: '.container-resource-toolbar', limit: 48, search: '.container-search-control input' },
-  'plugin-center': { ready: '[data-plugin-center-item]', header: '[data-plugin-center-toolbar]', limit: 156, search: '[data-plugin-center-search]' },
+  'plugin-center': { ready: '[data-app-center-item]', header: '[data-app-center-toolbar]', limit: 156, search: '[data-app-center-search]' },
   files: { ready: '[data-file-browser-item-id="/workspace/continuity-file.txt"]', search: '[data-toolbar-layout] label input' },
   codespaces: { ready: '.codespace-card:not([data-codespace-skeleton])', header: '.codespaces-header', limit: 56 },
   settings: { ready: '.redeven-settings-mobile-nav', header: '.redeven-settings-header', limit: 56 },

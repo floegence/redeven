@@ -215,7 +215,7 @@ test('keeps the presentation engine out of every initial chunk', () => {
 
 
 test('loads plugin management surfaces only through dynamic navigation', () => {
-  for (const page of ['plugins/PluginCenterView.tsx', 'plugins/PluginCreationWorkspace.tsx', 'plugins/PluginPageViewport.tsx', 'plugins/PluginCreationCanvasBackground.tsx', 'plugins/PluginDraftLibrary.tsx']) {
+  for (const page of ['plugins/AppCenterView.tsx', 'plugins/AppCreationWorkspace.tsx', 'plugins/AppPageViewport.tsx', 'plugins/AppCreationCanvasBackground.tsx', 'plugins/AppDraftLibrary.tsx']) {
     const module = '/workspace/redeven/internal/envapp/ui_src/src/ui/' + page;
     const manifest = {
       'index.html': entry('assets/index.js', { dynamicImports: ['creation'] }),

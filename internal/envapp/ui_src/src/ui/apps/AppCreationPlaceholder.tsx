@@ -1,0 +1,27 @@
+import { Show } from 'solid-js';
+import { useI18n } from '../i18n';
+import { AppCreationAnimation } from './AppCreationAnimation';
+import { AppCreationCanvasBackground } from './AppCreationCanvasBackground';
+import './app-creation-placeholder.css';
+
+/** Decorative composition, not a generated application or simulated build progress. */
+export function AppCreationPlaceholder(props: { active: boolean; state: 'running' | 'failed' | 'passed' | 'not_run'; onChecks: () => void }) {
+  const i18n = useI18n();
+  const label = () => props.state === 'running' ? 'uiCopy.app.creation.building'
+    : props.state === 'failed' ? 'uiCopy.app.creation.failed' : 'uiCopy.app.creation.preview';
+  return (
+    <div class="plugin-creation-empty-preview" data-build-state={props.state}>
+      <AppCreationCanvasBackground active={props.active && props.state !== 'failed'} />
+      <div class="plugin-creation-placeholder">
+        <AppCreationAnimation />
+        <div class="plugin-creation-placeholder-caption" role="status" aria-live="polite">
+          <span class="plugin-creation-placeholder-state"><i aria-hidden="true" />{i18n.t(label())}</span>
+          <p>{i18n.t('uiCopy.app.creation.emptyPreview')}</p>
+        </div>
+        <Show when={props.state === 'failed'}>
+          <button type="button" class="plugin-creation-placeholder-checks" onClick={props.onChecks}>{i18n.t('uiCopy.app.creation.checks')}<span aria-hidden="true">↗</span></button>
+        </Show>
+      </div>
+    </div>
+  );
+}

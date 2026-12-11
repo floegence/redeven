@@ -7,7 +7,7 @@ import { assertIsolatedSmokeConfiguration, waitFor } from './smoke_desktop_plugi
 
 const root = path.resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
-const hosts = '[data-redeven-plugin-workbench-surface] [data-plugin-surface-host][data-surface-instance-id]';
+const hosts = '[data-redeven-app-workbench-surface] [data-app-surface-host][data-surface-instance-id]';
 
 async function main() {
   const config = JSON.parse(await fs.readFile(process.argv[2], 'utf8'));

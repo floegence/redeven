@@ -232,7 +232,7 @@ describe('controlplaneApi local access flow', () => {
       expect(init?.signal?.aborted).toBe(false);
       expect(new Headers(init?.headers).get(auth.getLocalAccessResumeHeaderName())).toBe('resume123');
       return jsonResponse({
-        plugin_session_credential: 'plugin-generation-secret',
+        app_session_credential: 'plugin-generation-secret',
         channel_id: 'ch_local',
         v: 1,
         connect_artifact: JSON.stringify(validDirectArtifact()),
@@ -324,11 +324,11 @@ describe('controlplaneApi local access flow', () => {
     expect(binding).toMatchObject({ channelID: 'ch-ready', generation: expect.any(Number) });
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      expect(String(input)).toBe('/api/local/plugin/session/ready');
+      expect(String(input)).toBe('/api/local/app/session/ready');
       expect(init?.method).toBe('POST');
       expect(init?.credentials).toBe('same-origin');
       expect(String(init?.body)).toBe(JSON.stringify({ channel_id: 'ch-ready' }));
-      expect(new Headers(init?.headers).get('X-Redeven-Plugin-Session')).toBe('ready-secret');
+      expect(new Headers(init?.headers).get('X-Redeven-App-Session')).toBe('ready-secret');
       expect(new Headers(init?.headers).get(auth.getLocalAccessResumeHeaderName())).toBe('resume-ready');
       return new Response(null, { status: 204 });
     });

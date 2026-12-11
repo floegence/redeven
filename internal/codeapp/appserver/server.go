@@ -105,11 +105,11 @@ type Options struct {
 	// PluginPlatform is the released ReDevPlugin HTTP handler mounted behind Redeven routes.
 	PluginPlatform        http.Handler
 	PluginWebSurface      http.Handler
-	PluginMarketSnapshot  func(context.Context) (pluginmarket.Snapshot, error)
+	AppMarketSnapshot  func(context.Context) (pluginmarket.Snapshot, error)
 	PluginMarketRefresh   func(context.Context) (pluginmarket.Snapshot, error)
 	PluginMarketSubscribe func(context.Context, int64) ([]pluginmarket.RefreshEvent, <-chan pluginmarket.RefreshEvent, error)
-	PluginMarketDetail    func(context.Context, string) (pluginmarket.AppDetail, int64, error)
-	PluginMarketIcon      func(context.Context, string, string) (pluginmarket.IconAsset, error)
+	AppMarketDetail    func(context.Context, string) (pluginmarket.AppDetail, int64, error)
+	AppMarketIcon      func(context.Context, string, string) (pluginmarket.IconAsset, error)
 	// AgentHomeDir is the canonical absolute path to the default home directory.
 	AgentHomeDir                  string
 	FilesystemScope               *filesystemscope.Registry
@@ -510,11 +510,11 @@ func New(opts Options) (*Server, error) {
 		chatGPT:               chatGPTClient,
 		pluginPlatform:        opts.PluginPlatform,
 		pluginWebSurface:      opts.PluginWebSurface,
-		pluginMarketSnapshot:  opts.PluginMarketSnapshot,
+		pluginMarketSnapshot:  opts.AppMarketSnapshot,
 		pluginMarketRefresh:   opts.PluginMarketRefresh,
 		pluginMarketSubscribe: opts.PluginMarketSubscribe,
-		pluginMarketDetail:    opts.PluginMarketDetail,
-		pluginMarketIcon:      opts.PluginMarketIcon,
+		pluginMarketDetail:    opts.AppMarketDetail,
+		pluginMarketIcon:      opts.AppMarketIcon,
 		pluginConns:           make(map[*pluginAdmissionConn]struct{}),
 		distFS:                opts.DistFS,
 		addr:                  addr,
@@ -4726,28 +4726,28 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"web_search_provider_api_key_set": set}})
 		return
 
-	case r.URL.Path == "/_redeven_proxy/api/plugins/flower/selection":
+	case r.URL.Path == "/_redeven_proxy/api/apps/flower/selection":
 		meta, ok := g.requirePermission(w, r, requiredPermissionFull)
 		if !ok || !g.requireAIService(w, aiSvc) {
 			return
 		}
 		g.handlePluginFlowerSelection(w, r, aiSvc, meta)
 		return
-	case r.URL.Path == "/_redeven_proxy/api/plugins/flower/configuration":
+	case r.URL.Path == "/_redeven_proxy/api/apps/flower/configuration":
 		meta, ok := g.requirePermission(w, r, requiredPermissionFull)
 		if !ok || !g.requireAIService(w, aiSvc) {
 			return
 		}
 		g.handlePluginFlowerConfiguration(w, r, aiSvc, meta)
 		return
-	case r.URL.Path == "/_redeven_proxy/api/plugins/flower/computer":
+	case r.URL.Path == "/_redeven_proxy/api/apps/flower/computer":
 		meta, ok := g.requirePermission(w, r, requiredPermissionFull)
 		if !ok || !g.requireAIService(w, aiSvc) {
 			return
 		}
 		g.handlePluginFlowerComputer(w, r, aiSvc, meta)
 		return
-	case r.URL.Path == "/_redeven_proxy/api/plugins/flower/approval":
+	case r.URL.Path == "/_redeven_proxy/api/apps/flower/approval":
 		meta, ok := g.requirePermission(w, r, requiredPermissionFull)
 		if !ok || !g.requireAIService(w, aiSvc) {
 			return

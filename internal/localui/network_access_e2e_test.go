@@ -168,8 +168,8 @@ func waitPublicSessionReady(t *testing.T, client *http.Client, base string, enve
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	body, _ := json.Marshal(pluginSessionReadyRequest{ChannelID: envelope.ChannelID})
-	req, _ := http.NewRequestWithContext(ctx, "POST", base+"/api/local/plugin/session/ready", bytes.NewReader(body))
-	req.Header.Set(sessionhop.HeaderPluginSessionCredential, envelope.PluginSessionCredential)
+	req, _ := http.NewRequestWithContext(ctx, "POST", base+"/api/local/app/session/ready", bytes.NewReader(body))
+	req.Header.Set(sessionhop.HeaderAppSessionCredential, envelope.PluginSessionCredential)
 	req.Header.Set("Origin", base)
 	ready, err := client.Do(req)
 	if err != nil {

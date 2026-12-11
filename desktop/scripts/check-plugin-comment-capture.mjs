@@ -55,7 +55,7 @@ await session.run(async () => {
   assert.ok(sceneFrame, 'The owned preview frame is available');
   await sceneFrame.waitForFunction(() => window.framesDrawn > 2);
   const result = await page.evaluate(async () => {
-    history.pushState(null, '', '?plugin_draft=visual-comment#preview');
+    history.pushState(null, '', '?app_draft=visual-comment#preview');
     const element = document.querySelector('iframe');
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const image = await window.manualCapture.captureManualScreenshot({ element, valid: () => true }, new AbortController().signal, window.redevenDesktopShell.captureScreenshot);
@@ -63,7 +63,7 @@ await session.run(async () => {
     const rejected = await window.redevenDesktopShell.captureScreenshot({ url: location.origin + '/other', region: { x: 100, y: 80, width: 640, height: 400 } }).then(() => false, () => true);
     return { bytes, url: location.href, rejected, restored: [...document.querySelectorAll('.floe-prompt-card-positioner, [data-flower-capture-exclude]')].every(element => getComputedStyle(element).opacity === '1') };
   });
-  assert.ok(result.url.includes('plugin_draft=visual-comment'));
+  assert.ok(result.url.includes('app_draft=visual-comment'));
   assert.equal(result.rejected, true); assert.equal(result.restored, true);
   const pixels = PNG.sync.read(Buffer.from(result.bytes));
   assert.equal(pixels.width / pixels.height, 640 / 400);
@@ -82,6 +82,6 @@ await session.run(async () => {
   assert.ok(orange > 1000 && blue > pixels.width * pixels.height * .8, 'Native compositor captures the sandboxed animated WebGL frame');
   assert.equal(red, 0, 'Comment chrome is excluded from the captured attachment');
   assert.equal(magenta, 0, 'Selection and frozen review overlays are excluded from the captured attachment');
-  await writeFile(path.join(output, 'native-capture.json'), JSON.stringify({ route: 'plugin_draft', width: pixels.width, height: pixels.height, orange, blue, chromeExcluded: true, mismatchedURLRejected: result.rejected }, null, 2));
+  await writeFile(path.join(output, 'native-capture.json'), JSON.stringify({ route: 'app_draft', width: pixels.width, height: pixels.height, orange, blue, chromeExcluded: true, mismatchedURLRejected: result.rejected }, null, 2));
   await session.closeElectron(application);
 });

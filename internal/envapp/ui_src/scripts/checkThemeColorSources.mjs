@@ -162,7 +162,7 @@ export const THEME_COLOR_EXCEPTIONS = Object.freeze([
     },
   ),
   exception(
-    'internal/envapp/ui_src/src/ui/plugins/pluginSurfaceContext.ts',
+    'internal/envapp/ui_src/src/ui/apps/appSurfaceContext.ts',
     'plugin-protocol',
     'The cross-origin plugin context requires concrete hex fallbacks before computed Redeven theme tokens are available.',
     ({ source, offset }) => ['lightSurfaceColorFallbacks', 'darkSurfaceColorFallbacks'].some((name) => {

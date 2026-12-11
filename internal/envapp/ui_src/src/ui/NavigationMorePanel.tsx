@@ -91,7 +91,7 @@ export function NavigationMorePanel(props: {
     });
   });
   const pinLabel = () =>
-    i18n.t(props.placement === 'workbench' ? 'uiCopy.plugin.pinToWorkbenchDock' : 'uiCopy.plugin.pinToActivityBar');
+    i18n.t(props.placement === 'workbench' ? 'uiCopy.app.pinToWorkbenchDock' : 'uiCopy.app.pinToActivityBar');
   const pin = (id: string) => {
     const index = props.entries.findIndex((entry) => entry.id === id);
     props.onPin(id);

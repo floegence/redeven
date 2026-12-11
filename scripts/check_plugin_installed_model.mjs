@@ -10,7 +10,7 @@ try {
   await page.goto(origin);
   const frame = page.frameLocator('iframe');
   await expect(frame.locator('#status')).toHaveText('Ready', { timeout: 60000 });
-  const endpoint = '/api/plugins/flower/configuration';
+  const endpoint = '/api/apps/flower/configuration';
   const open = async button => {
     const [response] = await Promise.all([
       page.waitForResponse(response => response.url().includes(endpoint) && response.request().method() === 'GET'),

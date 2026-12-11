@@ -57,7 +57,7 @@ func TestStickyTitleMigrationAndEdits(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = svc.Close() }()
-	assertCompositionVersion(t, svc.store.db, 6, 6)
+	assertCompositionVersion(t, svc.store.db, currentSchemaVersion, currentSchemaVersion)
 	snapshot, err := svc.Snapshot(context.Background())
 	if err != nil {
 		t.Fatal(err)

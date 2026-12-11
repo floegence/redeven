@@ -305,7 +305,7 @@
       "codespacesTooling": "Codespaces e ferramentas",
       "security": "Segurança",
       "aiConfiguration": "Configuração de IA",
-      "plugins": "Apps instalados",
+      "apps": "Apps instalados",
       "diagnostics": "Diagnóstico"
     },
     "autoSave": {
@@ -383,7 +383,7 @@
         "terminal": "Terminal"
       }
     },
-    "plugins": {
+    "apps": {
       "installed": "Apps instalados",
       "generation": "Criação de apps",
       "previewEmpty": "Nenhuma prévia de app disponível",
@@ -6918,7 +6918,7 @@
     }
   },
   "uiCopy": {
-    "plugin": {
+    "app": {
       "filterPlugins": "Filtrar apps",
       "continuity": {
         "ready": "Pronto",
@@ -8020,7 +8020,7 @@
       "homeDirectoryDescription": "Diretório inicial do ambiente de execução, usado para o estado local e os padrões do shell.",
       "shellDescription": "Executável de shell padrão usado em novas sessões de terminal do ambiente de execução."
     },
-    "pluginFlower": {
+    "appFlower": {
       "conversationEnded": "Esta conversa foi encerrada.",
       "reviewUnavailable": "Não foi possível confirmar as configurações. Reabra o painel para verificar os valores atuais.",
       "title": "Flower para este app",
@@ -8593,7 +8593,7 @@
       "configuration": "Configuração e identidade",
       "credentials": "Credenciais",
       "flower": "Flower",
-    "plugins": "Apps",
+    "apps": "Apps",
       "skills": "Habilidades gerenciadas",
       "computer": "Computador e navegador",
       "task_files": "Arquivos de trabalho",
@@ -8605,7 +8605,7 @@
       "terminal": "Terminal",
       "favorites": "Diretórios favoritos",
       "read_state": "Estado de leitura",
-      "plugin_drafts": "Rascunhos de apps",
+      "app_drafts": "Rascunhos de apps",
       "snapshots": "Instantâneos de recuperação",
       "cache": "Cache",
       "runtime": "Coordenação do mecanismo",
@@ -8716,7 +8716,7 @@
         "configuration": "Configurações e identidade necessárias para reconhecer e configurar este ambiente.",
         "credentials": "Credenciais salvas de conexões e provedores de modelos. Gerencie-as nas configurações correspondentes.",
         "flower": "Dados de conversas do Flower, capturas de tela e imagens preservadas e arquivos de trabalho. Os arquivos de trabalho podem ser apagados separadamente sem excluir o histórico das conversas.",
-        "plugins": "Apps instalados, seus dados e recursos de criação. Gerencie instalações na Central de apps.",
+        "apps": "Apps instalados, seus dados e recursos de criação. Gerencie instalações na Central de apps.",
         "skills": "Pacotes de habilidades gerenciados e configurações. Habilidades compartilhadas externas são excluídas.",
         "computer": "Programa do navegador, perfis e registros de conexão. As capturas de tela e imagens do Flower são contabilizadas em Flower. Apenas os caches listados explicitamente podem ser limpos aqui.",
         "task_files": "Arquivos temporários e de preparação do Flower. Limpe por conversa após o término do trabalho ativo.",
@@ -8729,7 +8729,7 @@
         "terminal": "Configurações do terminal e dados de sessões retidos. Gerencie a retenção nas configurações do terminal.",
         "favorites": "Diretórios favoritos salvos, sem incluir o conteúdo dos diretórios referenciados.",
         "read_state": "Posições de leitura e estado de não lido das conversas.",
-        "plugin_drafts": "Rascunhos de apps e seu estado. Gerencie-os pelo histórico de criação.",
+        "app_drafts": "Rascunhos de apps e seu estado. Gerencie-os pelo histórico de criação.",
         "snapshots": "Material de recuperação gerenciado pelos diagnósticos do Flower, não cache descartável do navegador.",
         "cache": "Dados regeneráveis. Apenas caches com uma ação explícita de limpeza podem ser removidos aqui.",
         "runtime": "Coordenação de execução e estado dos processos. Serviços ativos podem precisar desses registros.",

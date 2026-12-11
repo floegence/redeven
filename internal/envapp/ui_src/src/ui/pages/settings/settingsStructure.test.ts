@@ -38,7 +38,7 @@ describe('settingsStructure', () => {
     expect(SETTINGS_GROUPS.find((group) => group.id === 'overview')?.sections).toEqual(['appearance', 'connection', 'agent']);
     expect(SETTINGS_GROUPS.find((group) => group.id === 'runtime_configuration')?.sections).toEqual(['terminal', 'applications', 'containers', 'services', 'runtime', 'codespaces']);
     expect(SETTINGS_GROUPS.find((group) => group.id === 'ai_configuration')?.sections).toEqual(['ai', 'browser', 'extensions']);
-    expect(SETTINGS_GROUPS.find((group) => group.id === 'plugins')?.sections).toEqual(['plugins']);
+    expect(SETTINGS_GROUPS.find((group) => group.id === 'apps')?.sections).toEqual(['apps']);
     expect(SETTINGS_GROUPS.find((group) => group.id === 'diagnostics')?.sections).toEqual(['storage', 'flower_recovery', 'config', 'logging', 'debug_console']);
   });
 

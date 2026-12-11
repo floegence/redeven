@@ -151,14 +151,14 @@ test('packaged renderer fixture uses repository-bound inspection and durable ins
       intent: { action: 'install' },
       transfer_id: '00000000-0000-4000-8000-000000000002',
       expected_archive_sha256: preview.release.asset.sha256,
-      expected_plugin_id: plugin.app_id,
+      expected_app_id: plugin.app_id,
       expected_publisher_id: plugin.publisher_id,
       expected_version: preview.release.version,
       expected_package_sha256: `sha256:${preview.release.package_sha256}`,
       expected_security_summary_sha256: preview.summary_sha256,
       expected_contract_set_sha256: preview.contract_set_sha256,
       source: { kind: 'github_repository', url: 'https://github.com/floegence/redeven-official-plugins',
-        host: 'redeven', tag: 'metrics-v4.4.9', plugin_id: plugin.app_id,
+        host: 'redeven', tag: 'metrics-v4.4.9', app_id: plugin.app_id,
         repository_id: '1289352675', release_id: '21', asset_id: '22' },
     };
     const badSource = await post('/_redevplugin/api/plugins/external-packages/inspect', {
@@ -198,7 +198,7 @@ test('locked packaged renderer verifies the access gate without opening privileg
     packagedRendererSource.indexOf('const overlayCount'),
   );
   assert.match(lockedCheck, /getByRole\('heading', \{ name: 'Unlock local runtime'/u);
-  assert.match(lockedCheck, /\[data-plugin-panel-tile\]/u);
+  assert.match(lockedCheck, /\[data-app-panel-tile\]/u);
   assert.doesNotMatch(lockedCheck, /pluginEntry\.click\(\)/u);
   assert.match(lockedCheck, /const expectedPluginRequests = \[\]/u);
   assert.doesNotMatch(packagedRendererSource, /pluginEntryCount/u);
@@ -217,8 +217,8 @@ test('unlocked packaged renderer opens Plugin Center through the empty launcher 
     packagedRendererSource.indexOf('async function verifyBuiltPluginInstallRouting'),
     packagedRendererSource.indexOf('async function verifyBuiltPluginPresentation'),
   );
-  assert.match(pluginInstallCheck, /\[data-plugin-center-market-action\]/u);
-  assert.doesNotMatch(pluginInstallCheck, /\[data-plugin-panel-tile="plugin-center"\]/u);
+  assert.match(pluginInstallCheck, /\[data-app-center-market-action\]/u);
+  assert.doesNotMatch(pluginInstallCheck, /\[data-app-panel-tile="plugin-center"\]/u);
   assert.match(pluginInstallCheck, /requiredPluginRequests/u);
   assert.match(pluginInstallCheck, /exactRequestCounts/u);
   assert.doesNotMatch(pluginInstallCheck, /JSON\.stringify\(normalizedPluginRequests\)\s*!==/u);

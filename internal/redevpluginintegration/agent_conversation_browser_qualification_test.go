@@ -53,7 +53,7 @@ func runInstalledFlowerConsumer(t *testing.T, ctx context.Context, f *installedC
 	var target map[string]any
 	for _, record := range records {
 		if record.PluginInstanceID == f.installed {
-			target = map[string]any{"pluginID": record.PluginID, "pluginInstanceID": record.PluginInstanceID, "surfaceID": "document.view", "displayName": record.Manifest.Plugin.DisplayName, "expectedManagementRevision": record.ManagementRevision}
+			target = map[string]any{"appID": record.PluginID, "appInstanceID": record.PluginInstanceID, "surfaceID": "document.view", "displayName": record.Manifest.App.DisplayName, "expectedManagementRevision": record.ManagementRevision}
 		}
 	}
 	if target == nil {
@@ -86,18 +86,18 @@ func runInstalledFlowerConsumer(t *testing.T, ctx context.Context, f *installedC
 			f.integration.Handler().ServeHTTP(w, WithRouteRole(bound, RouteRoleEnvTrusted))
 			return
 		}
-		if r.URL.Path == "/_redeven_proxy/api/plugins/flower/approval" || r.URL.Path == "/_redeven_proxy/api/plugins/flower/selection" {
+		if r.URL.Path == "/_redeven_proxy/api/apps/flower/approval" || r.URL.Path == "/_redeven_proxy/api/apps/flower/selection" {
 			cookie, cookieErr := r.Cookie("flower-qualification")
 			if cookieErr != nil || cookie.Value != "authenticated" {
 				http.Error(w, "session required", 401)
 				return
 			}
 			var result any
-			if r.URL.Path == "/_redeven_proxy/api/plugins/flower/selection" {
+			if r.URL.Path == "/_redeven_proxy/api/apps/flower/selection" {
 				switch r.Method {
 				case http.MethodGet:
 					q := r.URL.Query()
-					result, err = f.service.PluginSelectionCandidates(r.Context(), f.meta, ai.PluginFlowerConfigurationScope{Installation: q.Get("installation"), BindingID: q.Get("binding_id")}, q.Get("query"), q.Get("cursor"))
+					result, err = f.service.PluginSelectionCandidates(r.Context(), f.meta, ai.PluginFlowerConfigurationScope{Installation: q.Get("app_instance_id"), BindingID: q.Get("binding_id")}, q.Get("query"), q.Get("cursor"))
 				case http.MethodPut:
 					var review ai.PluginSelectionReview
 					if err = json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&review); err == nil {

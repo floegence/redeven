@@ -1055,7 +1055,7 @@ func pluginRequestStatus(t *testing.T, client *http.Client, bridgeURL, credentia
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", bridgeURL)
 	req.Header.Set("X-ReDevPlugin-CSRF", "redeven-env-v1")
-	req.Header.Set(sessionhop.HeaderPluginSessionCredential, credential)
+	req.Header.Set(sessionhop.HeaderAppSessionCredential, credential)
 	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("plugin API request error = %v", err)

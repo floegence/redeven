@@ -846,7 +846,7 @@ func (s *Service) buildThreadCreateSettings(ctx context.Context, meta *session.M
 	if req.TessivenCanvasID != "" {
 		workingDir = ""
 	}
-	if req.WorkingDir == nil && req.TessivenCanvasID == "" && req.automationWork == nil && req.pluginDraftID == "" {
+	if req.WorkingDir == nil && req.TessivenCanvasID == "" && req.automationWork == nil && req.appDraftID == "" {
 		workingDir = preferences.WorkingDir
 	}
 	scope := s.scope
@@ -865,13 +865,13 @@ func (s *Service) buildThreadCreateSettings(ctx context.Context, meta *session.M
 	}
 	now := time.Now().UnixMilli()
 	endpoint, namespace := strings.TrimSpace(meta.EndpointID), strings.TrimSpace(meta.NamespacePublicID)
-	if req.pluginConversationID == "" && req.automationWork == nil && req.TessivenCanvasID == "" && req.managedSource == nil && req.pluginDraftID == "" && s.writesSharedWorkspace(ctx, meta) {
+	if req.pluginConversationID == "" && req.automationWork == nil && req.TessivenCanvasID == "" && req.managedSource == nil && req.appDraftID == "" && s.writesSharedWorkspace(ctx, meta) {
 		endpoint, namespace = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace
 	}
 	return threadstore.ThreadSettings{
 		EndpointID: endpoint, NamespacePublicID: namespace,
 		ModelID: modelID, ReasoningSelectionJSON: reasoningSelectionJSON, PermissionType: permissionTypeString(permissionType), WorkingDir: workingDir,
-		WorkingDirBound:         workingDir != "" && req.automationWork == nil && req.pluginDraftID == "" && req.managedSource == nil && req.pluginConversationID == "",
+		WorkingDirBound:         workingDir != "" && req.automationWork == nil && req.appDraftID == "" && req.managedSource == nil && req.pluginConversationID == "",
 		SettingsCreatedAtUnixMs: now, SettingsUpdatedAtUnixMs: now,
 	}, nil
 }
@@ -935,10 +935,10 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 		}
 		if lookupErr == nil {
 			expected, ownerErr := plugincreation.OwnerFromSession(meta)
-			if ownerErr != nil || owner != expected || draft.ID != req.pluginDraftID || draft.LaunchRequestID != clientRequestID {
+			if ownerErr != nil || owner != expected || draft.ID != req.appDraftID || draft.LaunchRequestID != clientRequestID {
 				return nil, threadstore.ErrCanonicalThreadSettingsConflict
 			}
-		} else if req.pluginDraftID != "" {
+		} else if req.appDraftID != "" {
 			existing, lookupErr := db.GetThreadSettingsByCanonicalThreadID(ctxOrBackground(ctx), t.ThreadID)
 			if lookupErr != nil {
 				return nil, lookupErr
@@ -973,7 +973,7 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 	}
 	// Persist project ownership before publishing a root settings row. A list
 	// or runtime summary racing first creation can never see a temporary chat.
-	if req.pluginDraftID != "" {
+	if req.appDraftID != "" {
 		if s.pluginCreation == nil || req.managedSource == nil {
 			return nil, plugincreation.ErrNotFound
 		}
@@ -981,7 +981,7 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 		if err != nil {
 			return nil, err
 		}
-		if _, err := s.pluginCreation.Store.BindThread(ctx, owner, req.pluginDraftID, clientRequestID, t.ThreadID); err != nil {
+		if _, err := s.pluginCreation.Store.BindThread(ctx, owner, req.appDraftID, clientRequestID, t.ThreadID); err != nil {
 			return nil, err
 		}
 	}
@@ -1828,7 +1828,7 @@ func (s *Service) resumeAppDraftThread(ctx context.Context, meta *session.Meta, 
 		return d, err
 	}
 	creation.managedSource = &source
-	creation.pluginDraftID = d.ID
+	creation.appDraftID = d.ID
 	if _, err := s.CreateThreadWithOptions(ctx, meta, creation); err != nil {
 		return d, err
 	}

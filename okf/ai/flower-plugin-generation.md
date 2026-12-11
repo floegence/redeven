@@ -7,7 +7,7 @@ reviewed_at: "2026-11-17"
 ---
 # Summary
 
-Flower authors through released ReDevPlugin CLI/SDK and matching guidance. Plugin Center owns dedicated conversations, while Floret retains canonical streaming, approvals and dispatch. Verified reports publish candidates without replacing a valid preview on failure. Upstream tooling owns validation/development lifecycle; applying candidates requires explicitly saved application state.
+Flower authors through released ReDevPlugin CLI/SDK and matching guidance. App Center owns dedicated conversations, while Floret retains canonical streaming, approvals and dispatch. Verified reports publish candidates without replacing a valid preview on failure. Upstream tooling owns validation/development lifecycle; applying candidates requires explicitly saved application state.
 
 # Contract
 
@@ -19,7 +19,7 @@ Upstream owns doctor/build/test/package, watch, roots, candidates and sessions. 
 
 Bind each draft to one [private conversation](flower-plugin-conversations.md) and opaque workspace. Page past owned/deleting/deleted roots in ordinary inventory. Empty reconnect baseline preserves embed. `/plugin` navigates before model setup; ordinary thread ref attaches only on first new-thread send. Never adopt/delete or synthesize prompt.
 
-Authenticated `plugin.author` → `work_binding` ModelContextSnapshot. Floret owns chronological context changes/history. Continue via authenticated Environment HTTP, not synthetic Local UI. Freeze create and bind owner/user/Environment before root settings. Reconcile interrupted settings by original request, never turn replay. Separate [thread cwd](flower-task-files.md) from platform source. Tools stay owner-scoped. Admitted build/capture can finish after disconnect under original owner/current policy. Explicit Retry keeps failed record/options, authorizes anew; re-review session-bound install readiness. Names confer no grants.
+Authenticated `app.author` → `work_binding` ModelContextSnapshot. Floret owns chronological context changes/history. Continue via authenticated Environment HTTP, not synthetic Local UI. Freeze create and bind owner/user/Environment before root settings. Reconcile interrupted settings by original request, never turn replay. Separate [thread cwd](flower-task-files.md) from platform source. Tools stay owner-scoped. Admitted build/capture can finish after disconnect under original owner/current policy. Explicit Retry keeps failed record/options, authorizes anew; re-review session-bound install readiness. Names confer no grants.
 
 ## Capability references and preview facts
 
@@ -49,4 +49,4 @@ No direct registry writes, minted tokens, product-route assets, inspection/sourc
 
 `author_capabilities_test.go` checks that a declared method can run without stored grants and that an undeclared method is diagnosed correctly. Final-encoding tests preserve exact identity, partial markers and full output. Author browser acceptance covers first use with no grant prompts, formal install review and deterministic native execution.
 
-`system_skills/redeven-app-authoring/SKILL.md` and AI authoring tests own guidance/scope. `author_icon_qualification_test.go` checks packaging, not aesthetics. `PluginFlowerAdmission` uses fixtures; `PluginCanvasWorkflow` verifies real WebGL annotation. `desktop/scripts/check-plugin-comment-capture.mjs` verifies post-query-navigation compositor capture excludes chrome. `plugin_comment_image_integration_test.go` verifies immutable image admission and restart bytes.
+`system_skills/redeven-app-authoring/SKILL.md` and AI authoring tests own guidance/scope. `author_icon_qualification_test.go` checks packaging, not aesthetics. `AppFlowerAdmission` uses fixtures; `AppCanvasWorkflow` verifies real WebGL annotation. `desktop/scripts/check-plugin-comment-capture.mjs` verifies post-query-navigation compositor capture excludes chrome. `plugin_comment_image_integration_test.go` verifies immutable image admission and restart bytes.

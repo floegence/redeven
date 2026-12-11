@@ -1,4 +1,4 @@
-const PLUGIN_SESSION_HEADER = 'X-Redeven-Plugin-Session';
+const PLUGIN_SESSION_HEADER = 'X-Redeven-App-Session';
 
 export type PluginSessionCredentialBinding = Readonly<{
   generation: number;

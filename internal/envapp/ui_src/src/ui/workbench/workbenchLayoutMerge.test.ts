@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mergeWorkbenchLayoutChanges } from './workbenchLayoutMerge';
-const widget = (id: string, x = 1) => ({ widget_id: id, widget_type: 'redeven.plugin', x, y: 2, width: 500, height: 400, z_index: 1, created_at_unix_ms: 1 });
+const widget = (id: string, x = 1) => ({ widget_id: id, widget_type: 'redeven.app', x, y: 2, width: 500, height: 400, z_index: 1, created_at_unix_ms: 1 });
 const layout = (widgets: ReturnType<typeof widget>[]) => ({ widgets, sticky_notes: [], annotations: [], background_layers: [] });
 describe('unsaved Workbench layout changes', () => {
   it('keeps local edits and concurrent additions without reverting other fields', () => {

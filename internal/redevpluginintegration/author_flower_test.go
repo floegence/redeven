@@ -103,8 +103,8 @@ func stageAuthorConversation(t *testing.T, f *installedConversationFixture, requ
 			if err = json.Unmarshal(raw, &source); err != nil {
 				t.Fatal(err)
 			}
-			source["schema_version"] = "redevplugin.source.v1"
-			source["plugin"] = map[string]any{"slug": "conversation-preview", "display_name": "Conversation preview", "version": "1.0.0"}
+			source["schema_version"] = "redevplugin.source.v2"
+			source["app"] = map[string]any{"slug": "conversation-preview", "display_name": "Conversation preview", "version": "1.0.0"}
 			source["publisher"] = map[string]any{"display_name": "Local Generated"}
 			for _, transform := range transforms {
 				transform(source)
@@ -190,7 +190,7 @@ func TestAuthorFlowerRebuildRestoresUnchangedConversation(t *testing.T) {
 		if err = json.Unmarshal(raw, &m); err != nil {
 			t.Fatal(err)
 		}
-		m["plugin"].(map[string]any)["version"] = "1.0.1"
+		m["app"].(map[string]any)["version"] = "1.0.1"
 		raw, err = json.Marshal(m)
 		if err != nil {
 			t.Fatal(err)

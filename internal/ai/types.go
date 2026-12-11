@@ -263,7 +263,7 @@ type CreateThreadRequest struct {
 	TessivenCanvasID     string `json:"tessiven_canvas_id,omitempty"`
 	// managedSource is assigned only after authenticated draft resolution.
 	managedSource      *plugincreation.SourceScope
-	pluginDraftID      string
+	appDraftID      string
 	ClientRequestID    string                      `json:"client_request_id"`
 	Title              string                      `json:"title"`
 	ModelID            string                      `json:"model_id,omitempty"`

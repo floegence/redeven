@@ -277,7 +277,7 @@ fn run(params: Value) -> WorkerResult {
     }
     udp.close().map_err(platform_error)?;
     Ok(json!({
-        "manifest": "redevplugin.manifest.v9", "fs": {"bytes": stat.size, "sha256": upload_sha256, "expected_sha256": EXPECTED_SHA256, "list": !page.entries.is_empty(), "stat": stat.size == BYTES as u64, "rename": true, "watch": event.sequence > 0, "remove": true},
+        "manifest": "redevplugin.manifest.v10", "fs": {"bytes": stat.size, "sha256": upload_sha256, "expected_sha256": EXPECTED_SHA256, "list": !page.entries.is_empty(), "stat": stat.size == BYTES as u64, "rename": true, "watch": event.sequence > 0, "remove": true},
         "http": {"download_bytes": download_bytes, "upload_bytes": uploaded_bytes, "sha256": upload_sha256, "request_bytes": HTTP_SEGMENT, "requests_per_direction": BYTES / HTTP_SEGMENT, "upload_limit_enforced": upload_limit, "download_limit_enforced": true}, "websocket": {"messages": 100}, "tcp": {"exchanges": 100}, "udp": {"datagrams": 100}
     }))
 }

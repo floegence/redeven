@@ -39,4 +39,4 @@ never authorize plugin execution or replay an uncertain submission.
 
 `desktop/scripts/check-plugin-comment-native-input.mjs <runtime-bundle> <evidence-directory>` requires macOS native input permission and a foreground isolated Electron Env App. Six overlapping CoreGraphics drags verify image coordinates, placement, undo/redo and reload; CDP alone misses capture-loss ordering.
 
-`PluginCommentCanvas.browser.test.tsx` verifies entrance-frame input and exit release. `PluginCanvasWorkflow.browser.test.tsx` checks grouped WebGL regions, editing, migration, mobile and model-bound payload. `TestAuthorCommentInteractionBrowser` covers published Host hover, rapid selection, motion/geometry and submission with a fixture callback.
+`AppCommentCanvas.browser.test.tsx` verifies entrance-frame input and exit release. `AppCanvasWorkflow.browser.test.tsx` checks grouped WebGL regions, editing, migration, mobile and model-bound payload. `TestAuthorCommentInteractionBrowser` covers published Host hover, rapid selection, motion/geometry and submission with a fixture callback.

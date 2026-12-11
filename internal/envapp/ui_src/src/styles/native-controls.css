@@ -18,7 +18,7 @@
   .floe-field,
   [data-floe-input-surface],
   [data-floe-input-surface] *,
-  [data-plugin-launcher-category-filter]
+  [data-app-launcher-category-filter]
 ) {
   min-height: var(--floe-control-height-md, 2rem);
   padding-inline: 0.625rem;
@@ -38,7 +38,7 @@
   .floe-field,
   [data-floe-input-surface],
   [data-floe-input-surface] *,
-  [data-plugin-launcher-category-filter]
+  [data-app-launcher-category-filter]
 ):hover:not(:disabled):not([aria-disabled='true']) {
   border-color: var(--floe-field-edge-hover);
 }
@@ -55,7 +55,7 @@
     .floe-field,
     [data-floe-input-surface],
     [data-floe-input-surface] *,
-    [data-plugin-launcher-category-filter]
+    [data-app-launcher-category-filter]
   ) {
     min-height: 44px;
     font-size: 16px;

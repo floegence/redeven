@@ -30,7 +30,7 @@ import { canLaunchProcess } from '../utils/permission';
 import { envWidgetTypeForSurface, type EnvWorkbenchHandoffAnchor } from '../envViewMode';
 import { useI18n } from '../i18n';
 import { useEnvContext } from '../pages/EnvContext';
-import type { PluginSurfaceLaunchTarget } from '../plugins/pluginTypes';
+import type { AppSurfaceLaunchTarget } from '../apps/appTypes';
 import { isDesktopStateStorageAvailable, readUIStorageJSON, writeUIStorageJSON } from '../services/uiStorage';
 import { useTerminalSessionCatalog } from '../services/terminalSessionCatalog';
 import { createUIPresentationEventRecorder } from '../services/uiPresentationTransactions';
@@ -51,7 +51,7 @@ import {
   getWorkbenchLayoutSnapshot,
   openWorkbenchPreview,
   openWorkbenchGitDiff,
-  openWorkbenchPlugin,
+  openWorkbenchApp,
   putWorkbenchLayout,
   putWorkbenchWidgetState,
   WorkbenchLayoutConflictError,
@@ -744,7 +744,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
   const [layoutError, setLayoutError] = createSignal<'load' | 'save' | 'conflict' | null>(null);
   const [layoutLoadAttempt, setLayoutLoadAttempt] = createSignal(0);
   const [pluginPlacementState, setPluginPlacementState] = createSignal<{
-    target: PluginSurfaceLaunchTarget; placement?: WorkbenchCanvasWidgetPlacement; pending: boolean;
+    target: AppSurfaceLaunchTarget; placement?: WorkbenchCanvasWidgetPlacement; pending: boolean;
   } | null>(null);
   const [submitQueued, setSubmitQueued] = createSignal(false);
   const [submitInFlight, setSubmitInFlight] = createSignal(false);
@@ -1344,7 +1344,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
       return item;
     };
     const localizedContextItems = context.items.flatMap((item) => (
-      ['redeven.plugin', 'redeven.git-diff'].includes(workbenchWidgetTypeFromMenuID(item.id, 'add') ?? '')
+      ['redeven.app', 'redeven.git-diff'].includes(workbenchWidgetTypeFromMenuID(item.id, 'add') ?? '')
         ? []
         : [localizeWorkbenchMenuItem(item)]
     ));
@@ -2306,35 +2306,35 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
 
   createEffect(() => {
     for (const state of runtimeSnapshot().widget_states) {
-      if (state.widget_type !== 'redeven.plugin' || state.state.kind !== 'plugin') continue;
-      updateWidgetTitle(state.widget_id, state.state.display_name || state.state.plugin_id);
+      if (state.widget_type !== 'redeven.app' || state.state.kind !== 'app') continue;
+      updateWidgetTitle(state.widget_id, state.state.display_name || state.state.app_id);
     }
   });
 
   const pluginStateMatchesTarget = (
     state: RuntimeWorkbenchWidgetState,
-    target: Pick<PluginSurfaceLaunchTarget, 'pluginInstanceID' | 'surfaceID'>,
-  ) => state.widget_type === 'redeven.plugin'
-    && state.state.kind === 'plugin'
-    && state.state.plugin_instance_id === target.pluginInstanceID
+    target: Pick<AppSurfaceLaunchTarget, 'appInstanceID' | 'surfaceID'>,
+  ) => state.widget_type === 'redeven.app'
+    && state.state.kind === 'app'
+    && state.state.app_instance_id === target.appInstanceID
     && state.state.surface_id === target.surfaceID;
 
-  const pluginWidgetState = (target: PluginSurfaceLaunchTarget) => ({
-    kind: 'plugin' as const,
-    plugin_instance_id: target.pluginInstanceID,
-    plugin_id: target.pluginID,
+  const pluginWidgetState = (target: AppSurfaceLaunchTarget) => ({
+    kind: 'app' as const,
+    app_instance_id: target.appInstanceID,
+    app_id: target.appID,
     surface_id: target.surfaceID,
-    display_name: target.displayName ?? target.pluginID,
+    display_name: target.displayName ?? target.appID,
     expected_management_revision: target.expectedManagementRevision,
   });
 
   const openPluginWorkbenchSurface = async (
-    target: PluginSurfaceLaunchTarget,
+    target: AppSurfaceLaunchTarget,
     placement?: WorkbenchCanvasWidgetPlacement,
   ): Promise<void> => {
     const api = surfaceApi();
-    if (!api || !runtimeLayoutReady()) throw new Error(i18n.t('uiCopy.plugin.surfaceFailed'));
-    const definition = redevenWorkbenchWidgets.find((entry) => entry.type === 'redeven.plugin')!;
+    if (!api || !runtimeLayoutReady()) throw new Error(i18n.t('uiCopy.app.surfaceFailed'));
+    const definition = redevenWorkbenchWidgets.find((entry) => entry.type === 'redeven.app')!;
     const center = placement
       ? { x: placement.centerWorld.worldX, y: placement.centerWorld.worldY }
       : resolveViewportWorldCenter(workbenchState().viewport, resolveCanvasFrameSize());
@@ -2349,8 +2349,8 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
     const generation = runtimeLayoutGeneration;
     setPluginPlacementState({ target, placement, pending: true });
     try {
-      const result = await openWorkbenchPlugin(request);
-      if (generation !== runtimeLayoutGeneration) throw new Error(i18n.t('uiCopy.plugin.continuity.loading'));
+      const result = await openWorkbenchApp(request);
+      if (generation !== runtimeLayoutGeneration) throw new Error(i18n.t('uiCopy.app.continuity.loading'));
       // An explicit open may follow a locally removed but not yet saved widget.
       // Reusing its authoritative placement is itself the new user intent.
       const base = runtimeSnapshot();
@@ -2370,7 +2370,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
         if (generation !== runtimeLayoutGeneration) throw error;
         applySnapshotPreservingEdits(snapshot);
         const saved = snapshot.widget_states.find((state) => pluginStateMatchesTarget(state, target)
-          && state.state.kind === 'plugin' && state.state.plugin_id === target.pluginID
+          && state.state.kind === 'app' && state.state.app_id === target.appID
           && state.state.expected_management_revision >= target.expectedManagementRevision);
         if (saved) {
           const widget = api.findWidgetById(saved.widget_id);
@@ -2385,12 +2385,12 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
     }
   };
 
-  const releasePluginWorkbenchSurfaces = async (pluginInstanceID?: string): Promise<void> => {
+  const releasePluginWorkbenchSurfaces = async (appInstanceID?: string): Promise<void> => {
     for (const state of runtimeSnapshot().widget_states) {
-      if (state.widget_type !== 'redeven.plugin' || state.state.kind !== 'plugin'
-        || (pluginInstanceID && state.state.plugin_instance_id !== pluginInstanceID)) continue;
+      if (state.widget_type !== 'redeven.app' || state.state.kind !== 'app'
+        || (appInstanceID && state.state.app_instance_id !== appInstanceID)) continue;
       const close = pluginSurfaceCloseByWidgetID.get(state.widget_id);
-      if (close && !(await close())) throw new Error(i18n.t('uiCopy.plugin.surfaceCleanupFailed'));
+      if (close && !(await close())) throw new Error(i18n.t('uiCopy.app.surfaceCleanupFailed'));
       pluginSurfaceCloseByWidgetID.delete(state.widget_id);
     }
   };
@@ -2403,7 +2403,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
   };
   const pluginSurfaceController: WorkbenchPluginSurfaceController = {
     open: (target, placement) => serializePluginControllerOperation(() => openPluginWorkbenchSurface(target, placement)),
-    releasePlugin: (pluginInstanceID) => serializePluginControllerOperation(() => releasePluginWorkbenchSurfaces(pluginInstanceID)),
+    releasePlugin: (appInstanceID) => serializePluginControllerOperation(() => releasePluginWorkbenchSurfaces(appInstanceID)),
     releaseAll: () => serializePluginControllerOperation(() => releasePluginWorkbenchSurfaces()),
     focus: (target) => {
       const state = runtimeSnapshot().widget_states.find((state) => pluginStateMatchesTarget(state, target));
@@ -2416,9 +2416,9 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
     const resolver = props.pluginSurfaceHost?.resolveTarget;
     if (!resolver) return;
     for (const state of runtimeSnapshot().widget_states) {
-      if (state.widget_type !== 'redeven.plugin' || state.state.kind !== 'plugin') continue;
+      if (state.widget_type !== 'redeven.app' || state.state.kind !== 'app') continue;
       const target = resolver({
-        pluginID: state.state.plugin_id, pluginInstanceID: state.state.plugin_instance_id,
+        appID: state.state.app_id, appInstanceID: state.state.app_instance_id,
         surfaceID: state.state.surface_id, displayName: state.state.display_name,
         expectedManagementRevision: state.state.expected_management_revision,
       });
@@ -2427,8 +2427,8 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
       reconcilingPluginWidgetIDs.add(state.widget_id);
       // Refresh only this existing binding; a concurrent explicit removal must
       // never turn a background refresh into a new placement or focus request.
-      void putSharedWidgetState(state.widget_id, 'redeven.plugin', pluginWidgetState(target))
-        .then((saved) => { if (!saved) throw new Error(i18n.t('uiCopy.plugin.surfaceFailed')); })
+      void putSharedWidgetState(state.widget_id, 'redeven.app', pluginWidgetState(target))
+        .then((saved) => { if (!saved) throw new Error(i18n.t('uiCopy.app.surfaceFailed')); })
         .catch(props.pluginSurfaceHost.onRetirementError)
         .finally(() => reconcilingPluginWidgetIDs.delete(state.widget_id));
     }
@@ -2488,7 +2488,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
       return;
     }
     const widget = workbenchState().widgets.find((entry) => entry.id === normalizedWidgetId);
-    if (widget?.type === 'redeven.plugin') {
+    if (widget?.type === 'redeven.app') {
       if (closingPluginWidgetIDs.has(normalizedWidgetId)) return;
       closingPluginWidgetIDs.add(normalizedWidgetId);
       const host = surfaceHost();
@@ -3030,7 +3030,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
     },
     pluginSurfaceState: (widgetId) => {
       const state = runtimeWidgetStateById()[compact(widgetId)];
-      return state?.widget_type === 'redeven.plugin' && state.state.kind === 'plugin'
+      return state?.widget_type === 'redeven.app' && state.state.kind === 'app'
         ? state.state
         : null;
     },
@@ -3103,13 +3103,13 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
         </div>
         <Show when={layoutError()}>
           {(error) => <div class="absolute left-1/2 top-4 z-30 flex max-w-[90%] -translate-x-1/2 items-center gap-3 rounded-lg border bg-background px-4 py-3 shadow-lg" role="status" data-workbench-layout-error={error()}>
-            <span class="text-[length:var(--floe-type-body)]">{i18n.t(`uiCopy.plugin.continuity.${error()}Layout`)}</span>
+            <span class="text-[length:var(--floe-type-body)]">{i18n.t(`uiCopy.app.continuity.${error()}Layout`)}</span>
             <Button size="sm" onClick={() => error() === 'load' ? setLayoutLoadAttempt((n) => n + 1) : setLayoutError(null)}>{i18n.t('common.actions.retry')}</Button>
           </div>}
         </Show>
         <Show when={pluginPlacementState()}>
-          {(request) => <div class="absolute bottom-20 left-1/2 z-30 flex max-w-[90%] -translate-x-1/2 items-center gap-3 rounded-lg border bg-background px-4 py-3 shadow-lg" role="status" data-workbench-plugin-placement>
-            <span class="text-[length:var(--floe-type-body)]">{i18n.t(request().pending ? 'uiCopy.plugin.continuity.placing' : 'uiCopy.plugin.continuity.placementFailed')}</span>
+          {(request) => <div class="absolute bottom-20 left-1/2 z-30 flex max-w-[90%] -translate-x-1/2 items-center gap-3 rounded-lg border bg-background px-4 py-3 shadow-lg" role="status" data-workbench-app-placement>
+            <span class="text-[length:var(--floe-type-body)]">{i18n.t(request().pending ? 'uiCopy.app.continuity.placing' : 'uiCopy.app.continuity.placementFailed')}</span>
             <Show when={!request().pending}>
               <Button size="sm" onClick={() => void pluginSurfaceController.open(request().target, request().placement).catch(props.pluginSurfaceHost?.onRetirementError)}>{i18n.t('common.actions.retry')}</Button>
               <Button size="sm" variant="ghost" onClick={() => setPluginPlacementState(null)}>{i18n.t('common.actions.cancel')}</Button>

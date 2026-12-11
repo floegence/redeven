@@ -92,9 +92,9 @@ html,body{margin:0;height:100%;font:13px system-ui}body{display:flex;flex-direct
     await composer.fill('Set the document value to exactly browser-approval-verified using document.confirmedApply. Use that exact method and wait for its approval. Read back the document to verify.');
     await frame.getByRole('button', { name: 'Send', exact: true }).click();
     await frame.locator('[data-flower-approval-action-id]').getByRole('button', {name:/^Approve/u}).first().click({timeout:45000});
-    await expect(page.locator('[data-plugin-flower-approval]')).toContainText('document.confirmedApply');
+    await expect(page.locator('[data-app-flower-approval]')).toContainText('document.confirmedApply');
     await expect(frame.locator('#value')).toHaveText('browser-document-observed');
-    await page.locator('[data-plugin-flower-approve]').click();
+    await page.locator('[data-app-flower-approve]').click();
     await expect(frame.locator('#value')).toHaveText('browser-approval-verified',{timeout:45000});
     await expect(frame.locator('[data-flower-selected-thread-status]')).not.toHaveAttribute('data-flower-selected-thread-status','running',{timeout:45000});
     report.assertions.push('A real model mandatory-confirmation method runs only after the official trusted parent approval');

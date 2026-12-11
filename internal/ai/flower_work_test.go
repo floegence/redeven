@@ -40,7 +40,7 @@ func TestFlowerWorkProfileConformance(t *testing.T) {
 				return
 			}
 			contract := profile.ResultContract
-			required := profile.ID == "automation.execute" || profile.ID == "plugin.analyze"
+			required := profile.ID == "automation.execute" || profile.ID == "app.analyze"
 			if contract.Required != required || contract.Kind == "" || contract.Description == "" {
 				t.Fatalf("incomplete result contract: %+v", contract)
 			}

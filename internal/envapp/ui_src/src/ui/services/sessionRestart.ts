@@ -1,11 +1,11 @@
 import { SESSION_RESTART_MAX_BYTES, validSessionRestartState, type SessionRestartBridge, type SessionRestartState } from '../../../../../../desktop/src/shared/sessionRestartIPC';
 import type { FlowerComposerDraftCoordinator, FlowerComposerRestartDraft } from '../../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 import { readDesktopHostBridge } from './desktopHostWindow';
-import type { PluginCommentSnapshot } from '../plugins/pluginCommentSnapshot';
+import type { AppCommentSnapshot } from '../apps/appCommentSnapshot';
 
-export type RestartWorkspace = Readonly<{ viewMode: 'activity' | 'workbench'; activityID: string; pluginDraftID?: string }>;
+export type RestartWorkspace = Readonly<{ viewMode: 'activity' | 'workbench'; activityID: string; appDraftID?: string }>;
 type SavedDraft = Readonly<{ scope_id: string; value: FlowerComposerRestartDraft['value']; files: readonly Readonly<{ id: string; local_id: string }>[] }>;
-type SavedComment = Omit<PluginCommentSnapshot, 'capture'> & { capture?: Omit<NonNullable<PluginCommentSnapshot['capture']>, 'original'> & { fileID: string } };
+type SavedComment = Omit<AppCommentSnapshot, 'capture'> & { capture?: Omit<NonNullable<AppCommentSnapshot['capture']>, 'original'> & { fileID: string } };
 type SavedRestartState = Readonly<{
   workspace: RestartWorkspace;
   drafts: readonly SavedDraft[];
@@ -23,8 +23,8 @@ export function desktopSessionRestartBridge(): SessionRestartBridge | null {
 
 export async function captureSessionRestartState(coordinator: FlowerComposerDraftCoordinator, workspace: RestartWorkspace): Promise<SessionRestartState> {
   const drafts = coordinator.exportForRestart();
-  const { capturePluginDraftsForRestart } = await import('../plugins/pluginComposerPersistence');
-  const pluginDrafts = await capturePluginDraftsForRestart();
+  const { captureAppDraftsForRestart } = await import('../apps/appComposerPersistence');
+  const pluginDrafts = await captureAppDraftsForRestart();
   const allDrafts = [...drafts, ...pluginDrafts.flatMap(entry => entry.composer ? [entry.composer] : [])];
   const totalFileBytes = allDrafts.reduce((total, draft) => total + draft.files.reduce((sum, entry) => sum + entry.file.size, 0), 0)
     + pluginDrafts.reduce((total, entry) => total + (entry.comment?.capture?.original.size ?? 0), 0);
@@ -62,10 +62,10 @@ export async function restoreSessionRestartState(coordinator: FlowerComposerDraf
   if (!saved || !Array.isArray(saved.drafts) || !saved.workspace
     || !['activity', 'workbench'].includes(saved.workspace.viewMode)
     || typeof saved.workspace.activityID !== 'string'
-    || (saved.workspace.pluginDraftID !== undefined && typeof saved.workspace.pluginDraftID !== 'string')
+    || (saved.workspace.appDraftID !== undefined && typeof saved.workspace.appDraftID !== 'string')
     || (saved.pluginDrafts !== undefined && !Array.isArray(saved.pluginDrafts))) throw new Error('Invalid Env App restart state.');
-  const [{ restorePluginDraftsAfterRestart }, { normalizePluginComment }] = await Promise.all([
-    import('../plugins/pluginComposerPersistence'), import('../plugins/pluginCommentSnapshot'),
+  const [{ restoreAppDraftsAfterRestart }, { normalizeAppComment }] = await Promise.all([
+    import('../apps/appComposerPersistence'), import('../apps/appCommentSnapshot'),
   ]);
   const files = new Map(state.files.map(file => [file.id, file]));
   const restoreDraft = (draft: SavedDraft): FlowerComposerRestartDraft => ({
@@ -79,7 +79,7 @@ export async function restoreSessionRestartState(coordinator: FlowerComposerDraf
   const drafts = saved.drafts.map(restoreDraft);
   const pluginDrafts = (saved.pluginDrafts ?? []).map(entry => ({ ...entry,
     composer: entry.composer ? restoreDraft(entry.composer) : undefined,
-    comment: typeof entry.comment === 'string' ? normalizePluginComment(entry.comment) : entry.comment ? (() => {
+    comment: typeof entry.comment === 'string' ? normalizeAppComment(entry.comment) : entry.comment ? (() => {
       const { capture, ...draft } = entry.comment as SavedComment;
       if (!capture) return draft;
       const { fileID, ...metadata } = capture;
@@ -89,7 +89,7 @@ export async function restoreSessionRestartState(coordinator: FlowerComposerDraf
     })() : undefined,
   }));
   // Acknowledge Desktop only after the new origin has committed its cache.
-  await restorePluginDraftsAfterRestart(pluginDrafts);
+  await restoreAppDraftsAfterRestart(pluginDrafts);
   coordinator.restoreAfterRestart(drafts);
   return saved.workspace;
 }

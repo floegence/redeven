@@ -32,7 +32,7 @@ const NAV_SEARCH_KEYWORDS: Record<EnvSettingsSection, string[]> = {
   containers: ['containers', 'docker', 'podman', 'proxy', 'credentials'],
   services: ['services', 'network', 'storage', 'resources'],
   extensions: ['skills', 'mcp', 'agent plugins'],
-  plugins: ['plugin', 'connections'],
+  apps: ['app', 'connections'],
   storage: ['storage', 'data', 'space', 'usage'],
   flower_recovery: ['flower', 'status', 'health', 'diagnostics'],
   config: ['path', 'config file', 'configuration', 'json', 'config_path', 'toml'],
@@ -65,7 +65,7 @@ function navLabel(section: EnvSettingsSection, fallback: string, t: ReturnType<t
     case 'containers': return t('settings.nav.containers');
     case 'services': return t('settings.nav.services');
     case 'extensions': return t('settings.nav.extensions');
-    case 'plugins': return t('settings.plugins.target');
+    case 'apps': return t('settings.apps.target');
     case 'flower_recovery': return t('storage.flower');
     case 'storage': return t('storage.title');
     case 'config':
@@ -101,8 +101,8 @@ function groupTitle(groupID: SettingsGroupID, fallback: string, t: ReturnType<ty
       return t('settings.groups.security');
     case 'ai_configuration':
       return t('settings.groups.aiConfiguration');
-    case 'plugins':
-      return t('settings.groups.plugins');
+    case 'apps':
+      return t('settings.groups.apps');
     case 'diagnostics':
       return t('settings.groups.diagnostics');
     default:

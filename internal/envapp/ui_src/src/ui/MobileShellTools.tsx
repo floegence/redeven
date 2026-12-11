@@ -33,7 +33,7 @@ export function MobileShellTools(props: {
   const title = () => props.page === 'downloads' ? i18n.t('uiCopy.downloads.title') : i18n.t('shell.mobileTools.more');
   const entries = (): { id: string; label: string; icon: Component<{ class?: string }>; onClick: () => void; detail?: string | number }[] => [
     { id: 'search', label: i18n.t('shell.mobileTools.search'), icon: Search, onClick: props.onSearch },
-    ...(props.onPlugins ? [{ id: 'plugins', label: i18n.t('uiCopy.plugin.panelTitle'), icon: Package, onClick: props.onPlugins }] : []),
+    ...(props.onPlugins ? [{ id: 'apps', label: i18n.t('uiCopy.app.panelTitle'), icon: Package, onClick: props.onPlugins }] : []),
     { id: 'downloads', label: i18n.t('uiCopy.downloads.title'), icon: Download, onClick: () => props.onPageChange('downloads'), detail: badge() },
     ...(i18n.source() === 'browser' ? [{ id: 'language', label: i18n.t('language.label'), icon: Globe,
       onClick: props.onSettings, detail: localeDisplayName(i18n.locale()) }] : []),

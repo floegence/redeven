@@ -28,8 +28,8 @@ export function initialBuildSizeFailures(javascriptBytes, cssBytes) {
 }
 
 function isForbiddenInitialModule(moduleId) {
-  if (['PluginCenterView.tsx', 'PluginCreationWorkspace.tsx', 'PluginPageViewport.tsx', 'PluginCreationCanvasBackground.tsx', 'PluginDraftLibrary.tsx'].some(page =>
-    moduleId.endsWith(`/src/ui/plugins/${page}`))) return true;
+  if (['AppCenterView.tsx', 'AppCreationWorkspace.tsx', 'AppPageViewport.tsx', 'AppCreationCanvasBackground.tsx', 'AppDraftLibrary.tsx'].some(page =>
+    moduleId.endsWith(`/src/ui/apps/${page}`))) return true;
   if (moduleId.startsWith('@floegence/floebrowser/dist/viewer/')) return true;
   if (moduleId === '@floegence/floe-webapp-core/dist/pptx.js'
       || moduleId.startsWith('@aiden0z/pptx-renderer/')

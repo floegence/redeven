@@ -94,7 +94,7 @@ func qualifyAuthorWorkspaceBrowser(t *testing.T, browserScript, reports string) 
 			if err := json.Unmarshal(raw, &document); err != nil {
 				return authoring.Artifact{}, err
 			}
-			document["plugin"].(map[string]any)["version"] = version
+			document["app"].(map[string]any)["version"] = version
 			raw, _ = json.Marshal(document)
 			if err := os.WriteFile(manifestPath, raw, 0600); err != nil {
 				return authoring.Artifact{}, err

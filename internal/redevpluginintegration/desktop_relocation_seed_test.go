@@ -105,7 +105,7 @@ func TestSeedDesktopPluginRelocation(t *testing.T) {
 		if err := json.Unmarshal(raw, &document); err != nil {
 			t.Fatal(err)
 		}
-		document["plugin"].(map[string]any)["version"] = "0.2.0"
+		document["app"].(map[string]any)["version"] = "0.2.0"
 		raw, err = json.Marshal(document)
 		if err != nil {
 			t.Fatal(err)

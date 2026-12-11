@@ -33,7 +33,7 @@ func builtInPluginAuthorToolDefinitions() []ToolDef {
 }
 func (r *run) execPluginAuthorTool(ctx context.Context, meta *session.Meta, name string, args map[string]any) (any, error) {
 	if r.host.pluginCreation == nil {
-		return nil, errors.New("plugin authoring is unavailable")
+		return nil, errors.New("app authoring is unavailable")
 	}
 	operation := ""
 	switch name {
@@ -50,10 +50,10 @@ func (r *run) execPluginAuthorTool(ctx context.Context, meta *session.Meta, name
 	case "app_author_capture":
 		operation = "capture"
 	default:
-		return nil, errors.New("unknown plugin author operation")
+		return nil, errors.New("unknown app author operation")
 	}
 	if operation != "initialize" && operation != "rename" && operation != "status" && operation != "read_guide" && len(args) != 0 {
-		return nil, errors.New("unexpected plugin author arguments")
+		return nil, errors.New("unexpected app author arguments")
 	}
 	return r.host.pluginCreation.AuthorOperation(ctx, meta, r.host.authorityThreadID, operation, args)
 }

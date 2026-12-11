@@ -11,9 +11,9 @@ import { InputDialog } from './widgets/InputDialog';
 import { TerminalGroupEditorDialog, TerminalGroupDeleteDialog } from './widgets/TerminalGroupDialogs';
 import { FileBrowserRecoveryView } from './widgets/FileBrowserRecoveryView';
 import { ArchiveExtractionDialog } from './widgets/ArchiveExtractionDialog';
-import { ExternalPluginInstallDialog } from './plugins/ExternalPluginInstallDialog';
-import { PluginUpdateReviewDialog } from './plugins/PluginUpdateReviewDialog';
-import { PluginCenterView } from './plugins/PluginCenterView';
+import { ExternalAppInstallDialog } from './apps/ExternalAppInstallDialog';
+import { AppUpdateReviewDialog } from './apps/AppUpdateReviewDialog';
+import { AppCenterView } from './apps/AppCenterView';
 import { EnvironmentAccessGate } from './EnvironmentAccessGate';
 import { FlowerComputerUseSettings } from '../../../../flower_ui/src/settings/FlowerComputerUseSettings';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
@@ -80,7 +80,7 @@ it('keeps archive warnings and inputs compact', async () => {
   await expectSize('[data-testid="archive-extraction-dialog"] input:not([type="checkbox"])', '13px');
 });
 it.each([false, true])('keeps plugin source fields and actions on their roles, touch=%s', async touch => {
-  await mount(() => <ExternalPluginInstallDialog open onOpenChange={noop} onInspect={resolved} onCommit={resolved} onCommitted={noop} />, touch);
+  await mount(() => <ExternalAppInstallDialog open onOpenChange={noop} onInspect={resolved} onCommit={resolved} onCommitted={noop} />, touch);
   // Standalone dialogs use the published control role, outside the compact Plugin Center scope.
   await expectSize('[data-external-plugin-source-input]', touch ? '16px' : '13px');
   await expectSize('[data-external-plugin-inspect]', '13px');
@@ -88,12 +88,12 @@ it.each([false, true])('keeps plugin source fields and actions on their roles, t
   if (touch) expect(document.querySelector('[data-external-plugin-inspect]')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(43.5);
 });
 it('keeps plugin update status at the body scale', async () => {
-  await mount(() => <PluginUpdateReviewDialog open canManage onOpenChange={noop} onInspect={resolved} onCommitExternal={resolved} onRefresh={resolved} onCommitted={noop} onOpenSurface={noop} onViewPermissions={noop} />);
-  await expectSize('[data-plugin-update-dialog] [role="status"]', '13px');
+  await mount(() => <AppUpdateReviewDialog open canManage onOpenChange={noop} onInspect={resolved} onCommitExternal={resolved} onRefresh={resolved} onCommitted={noop} onOpenSurface={noop} onViewPermissions={noop} />);
+  await expectSize('[data-app-update-dialog] [role="status"]', '13px');
 });
 it.each([false, true])('separates narrow Plugin Center search from touch, touch=%s', async touch => {
-  await mount(() => <PluginCenterView projection={{ items: [] }} loading={false} canManagePlugins canOpenPluginSurfaces onRefresh={resolved} onCommand={resolved} />, touch, 390);
-  await expectSize('[data-plugin-center-search]', touch ? '16px' : '12px');
+  await mount(() => <AppCenterView projection={{ items: [] }} loading={false} canManagePlugins canOpenPluginSurfaces onRefresh={resolved} onCommand={resolved} />, touch, 390);
+  await expectSize('[data-app-center-search]', touch ? '16px' : '12px');
 });
 it.each([false, true])('separates narrow access fields from touch, touch=%s', async touch => {
   await mount(() => <EnvironmentAccessGate phase="unlock_required" local environmentName="Local environment" pending={false} unlocking={false} recoveryBusy={false} retryActive={false} retryDuration="" password="" feedback={null} languageMenu={null} inputRef={noop} onPasswordInput={noop} onSubmit={resolved} onRetry={resolved} onReload={noop} />, touch, 390);

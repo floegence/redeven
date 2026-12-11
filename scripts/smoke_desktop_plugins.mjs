@@ -8,7 +8,7 @@ import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
 const SHARED_PORTS = new Set([23998, 9222, 9230]);
-const PLUGIN_TRIGGER_SELECTOR = '[aria-controls="redeven-plugin-switcher"], [data-workbench-dock-action="plugins"]';
+const PLUGIN_TRIGGER_SELECTOR = '[aria-controls="redeven-app-switcher"], [data-workbench-dock-action="apps"]';
 const require = createRequire(import.meta.url);
 
 export function assertIsolatedSmokeConfiguration(config) {
@@ -60,28 +60,28 @@ export function assertExtensionIOEvidence(evidence, { requireRevoke = true, requ
     || !String(target.state_root ?? '').startsWith('/')) {
     throw new Error('Linux target provenance is incomplete');
   }
-  const v9 = evidence?.v9;
-  if (v9?.manifest_schema !== 'redevplugin.manifest.v9' || v9.enabled_after_install !== true) {
-    throw new Error('v9 install evidence is incomplete');
+  const v10 = evidence?.v10;
+  if (v10?.manifest_schema !== 'redevplugin.manifest.v10' || v10.enabled_after_install !== true) {
+    throw new Error('v10 install evidence is incomplete');
   }
-  if (!Number.isInteger(v9.fs?.bytes) || v9.fs.bytes < 64 * 1024 * 1024
-    || !/^[0-9a-f]{64}$/u.test(String(v9.fs.sha256 ?? ''))
-    || v9.fs.sha256 !== v9.fs.expected_sha256
-    || ['list', 'stat', 'rename', 'watch', 'remove'].some((key) => v9.fs[key] !== true)) {
-    throw new Error('v9 FS streaming/list/stat/rename/watch/remove evidence is incomplete');
+  if (!Number.isInteger(v10.fs?.bytes) || v10.fs.bytes < 64 * 1024 * 1024
+    || !/^[0-9a-f]{64}$/u.test(String(v10.fs.sha256 ?? ''))
+    || v10.fs.sha256 !== v10.fs.expected_sha256
+    || ['list', 'stat', 'rename', 'watch', 'remove'].some((key) => v10.fs[key] !== true)) {
+    throw new Error('v10 FS streaming/list/stat/rename/watch/remove evidence is incomplete');
   }
-  if (!Number.isInteger(v9.http?.download_bytes) || v9.http.download_bytes < 64 * 1024 * 1024
-    || !Number.isInteger(v9.http?.upload_bytes) || v9.http.upload_bytes < 64 * 1024 * 1024
-    || !/^[0-9a-f]{64}$/u.test(String(v9.http.sha256 ?? ''))) {
-    throw new Error('v9 HTTP streaming evidence is incomplete');
+  if (!Number.isInteger(v10.http?.download_bytes) || v10.http.download_bytes < 64 * 1024 * 1024
+    || !Number.isInteger(v10.http?.upload_bytes) || v10.http.upload_bytes < 64 * 1024 * 1024
+    || !/^[0-9a-f]{64}$/u.test(String(v10.http.sha256 ?? ''))) {
+    throw new Error('v10 HTTP streaming evidence is incomplete');
   }
-  if (v9.http.request_bytes !== 1024 * 1024 || v9.http.requests_per_direction !== 64
-    || v9.http.upload_limit_enforced !== true || v9.http.download_limit_enforced !== true) {
-    throw new Error('v9 bounded HTTP request and quota evidence is incomplete');
+  if (v10.http.request_bytes !== 1024 * 1024 || v10.http.requests_per_direction !== 64
+    || v10.http.upload_limit_enforced !== true || v10.http.download_limit_enforced !== true) {
+    throw new Error('v10 bounded HTTP request and quota evidence is incomplete');
   }
-  if (!Number.isInteger(v9.websocket?.messages) || v9.websocket.messages < 100) throw new Error('v9 WebSocket evidence is incomplete');
-  if (!Number.isInteger(v9.tcp?.exchanges) || v9.tcp.exchanges < 100) throw new Error('v9 TCP evidence is incomplete');
-  if (!Number.isInteger(v9.udp?.datagrams) || v9.udp.datagrams < 100) throw new Error('v9 UDP evidence is incomplete');
+  if (!Number.isInteger(v10.websocket?.messages) || v10.websocket.messages < 100) throw new Error('v10 WebSocket evidence is incomplete');
+  if (!Number.isInteger(v10.tcp?.exchanges) || v10.tcp.exchanges < 100) throw new Error('v10 TCP evidence is incomplete');
+  if (!Number.isInteger(v10.udp?.datagrams) || v10.udp.datagrams < 100) throw new Error('v10 UDP evidence is incomplete');
   if (requireRevoke) {
     const revoke = evidence?.revoke;
     if (revoke?.disabled !== true || revoke.pending_rpc_rejected !== true
@@ -184,7 +184,7 @@ async function responseJSON(response) {
 
 async function requestPluginJSON(page, pathname, body = {}, inheritedHeaders = {}) {
   const headers = Object.fromEntries(Object.entries(inheritedHeaders).filter(([key]) => (
-    /^(x-redevplugin-csrf|x-redeven-plugin-session|content-type)$/iu.test(key)
+    /^(x-redevplugin-csrf|x-redeven-app-session|content-type)$/iu.test(key)
   )));
   headers['content-type'] ??= 'application/json';
   return page.evaluate(async ({ pathname: requestPath, body: requestBody, requestHeaders }) => {
@@ -391,7 +391,7 @@ async function installUploadedSmokePlugin(page, sessionHeaders, config, pluginRe
       headers: {
         'content-type': 'application/vnd.redevplugin.package+zip',
         ...(payload.csrf ? { 'x-redevplugin-csrf': payload.csrf } : {}),
-        ...(payload.pluginSession ? { 'x-redeven-plugin-session': payload.pluginSession } : {}),
+        ...(payload.pluginSession ? { 'x-redeven-app-session': payload.pluginSession } : {}),
       },
       credentials: 'include',
       body: bytes,
@@ -400,7 +400,7 @@ async function installUploadedSmokePlugin(page, sessionHeaders, config, pluginRe
   }, {
     bytes: encoded,
     csrf: sessionHeaders['x-redevplugin-csrf'],
-    pluginSession: sessionHeaders['x-redeven-plugin-session'],
+    pluginSession: sessionHeaders['x-redeven-app-session'],
   });
   pluginResponses.push({ method: 'POST', pathname: '/_redevplugin/api/plugins/external-packages/upload/inspect', ...inspectionResponse });
   if (inspectionResponse.status !== 200) throw new Error(`I/O package inspection failed: ${JSON.stringify(inspectionResponse)}`);
@@ -419,9 +419,9 @@ async function installUploadedSmokePlugin(page, sessionHeaders, config, pluginRe
   };
 }
 
-async function verifyIOSmokeRevoke(page, frame, sessionHeaders, catalog, config, pluginResponses, pluginInstanceID, guestOutcomes) {
-  const plugin = enabledPlugins(catalog).find((candidate) => candidate.plugin_instance_id === pluginInstanceID) ?? enabledPlugins(catalog)[0];
-  if (!plugin) throw new Error('v9 I/O revoke smoke requires an enabled plugin');
+async function verifyIOSmokeRevoke(page, frame, sessionHeaders, catalog, config, pluginResponses, appInstanceID, guestOutcomes) {
+  const plugin = enabledPlugins(catalog).find((candidate) => candidate.plugin_instance_id === appInstanceID) ?? enabledPlugins(catalog)[0];
+  if (!plugin) throw new Error('v10 I/O revoke smoke requires an enabled plugin');
   const holdRPCStart = guestOutcomes.length;
   const holdButton = frame.locator('[data-redevplugin-action="hold-smoke"]');
   await holdButton.waitFor({ state: 'visible', timeout: 30_000 });
@@ -431,7 +431,7 @@ async function verifyIOSmokeRevoke(page, frame, sessionHeaders, catalog, config,
     const response = await fetch(stateURL, { redirect: 'error' });
     const state = await response.json();
     return state.http_active > 0 && state.ws_active > 0 && state.tcp_active > 0 ? state : null;
-  }, 30_000, 'v9 hold resource activation');
+  }, 30_000, 'v10 hold resource activation');
   const disableResponse = await requestPluginJSON(page, '/_redevplugin/api/plugins/disable', {
     plugin_instance_id: plugin.plugin_instance_id,
     expected_management_revision: plugin.management_revision,
@@ -448,7 +448,7 @@ async function verifyIOSmokeRevoke(page, frame, sessionHeaders, catalog, config,
     await fs.writeFile(path.join(config.reportRoot, `${config.phase}-revoke-diagnostics.json`), JSON.stringify({
       activeBefore, disableResponse, fixtureState, diagnostics, guestOutcomes,
     }, null, 2));
-    throw new Error(`v9 I/O disable failed: ${JSON.stringify(disableResponse)}`);
+    throw new Error(`v10 I/O disable failed: ${JSON.stringify(disableResponse)}`);
   }
   const closed = await waitFor(async () => {
     const response = await fetch(stateURL, { redirect: 'error' });
@@ -457,21 +457,21 @@ async function verifyIOSmokeRevoke(page, frame, sessionHeaders, catalog, config,
       && state.http_closed >= activeBefore.http_closed + activeBefore.http_active
       && state.ws_closed >= activeBefore.ws_closed + activeBefore.ws_active
       && state.tcp_closed >= activeBefore.tcp_closed + activeBefore.tcp_active ? state : null;
-  }, 60_000, 'v9 resource closure after revoke');
+  }, 60_000, 'v10 resource closure after revoke');
   const holdOutcome = await waitFor(() => guestOutcomes.slice(holdRPCStart).find((entry) =>
-    entry.method === 'smoke.hold') ?? null, 30_000, 'v9 hold RPC revocation');
+    entry.method === 'smoke.hold') ?? null, 30_000, 'v10 hold RPC revocation');
   const disabled = await waitFor(async () => {
     const response = await requestPluginJSON(page, '/_redevplugin/api/plugins/catalog/query', {}, sessionHeaders);
     if (response.status !== 200) return null;
     const next = response.body?.data ?? response.body;
     return installedPlugins(next).find((item) => item.plugin_instance_id === plugin.plugin_instance_id && item.enable_state === 'disabled_by_user') ?? null;
-  }, 30_000, 'v9 disabled state');
+  }, 30_000, 'v10 disabled state');
   const enableResponse = await requestPluginJSON(page, '/_redevplugin/api/plugins/enable', {
     plugin_instance_id: disabled.plugin_instance_id,
     expected_management_revision: disabled.management_revision,
   }, sessionHeaders);
   pluginResponses.push({ method: 'POST', pathname: '/_redevplugin/api/plugins/enable', ...enableResponse });
-  if (enableResponse.status !== 200) throw new Error(`v9 I/O re-enable failed: ${JSON.stringify(enableResponse)}`);
+  if (enableResponse.status !== 200) throw new Error(`v10 I/O re-enable failed: ${JSON.stringify(enableResponse)}`);
   await approveSmokeConnections(page, sessionHeaders, config, pluginResponses, plugin.plugin_instance_id);
   return {
     disabled: true,
@@ -488,7 +488,7 @@ async function verifyIOSmokeRevoke(page, frame, sessionHeaders, catalog, config,
 
 async function verifyUninstall(page, sessionHeaders, catalog, pluginResponses) {
   const plugin = installedPlugins(catalog).find((candidate) => candidate.plugin_id === 'dev.redeven.smoke.io');
-  if (!plugin) throw new Error('v9 uninstall smoke requires the installed I/O plugin');
+  if (!plugin) throw new Error('v10 uninstall smoke requires the installed I/O plugin');
   const response = await requestPluginJSON(page, '/_redevplugin/api/plugins/uninstall', {
     plugin_instance_id: plugin.plugin_instance_id,
     expected_management_revision: plugin.management_revision,
@@ -496,7 +496,7 @@ async function verifyUninstall(page, sessionHeaders, catalog, pluginResponses) {
   }, sessionHeaders);
   pluginResponses.push({ method: 'POST', pathname: '/_redevplugin/api/plugins/uninstall', ...response });
   if (response.status !== 200 || response.body?.ok !== true) {
-    throw new Error(`v9 I/O uninstall failed: ${JSON.stringify(response)}`);
+    throw new Error(`v10 I/O uninstall failed: ${JSON.stringify(response)}`);
   }
   await waitFor(async () => {
     const next = await requestPluginJSON(page, '/_redevplugin/api/plugins/catalog/query', {}, sessionHeaders);
@@ -505,7 +505,7 @@ async function verifyUninstall(page, sessionHeaders, catalog, pluginResponses) {
     return installedPlugins(nextCatalog).some((candidate) => candidate.plugin_instance_id === plugin.plugin_instance_id)
       ? null
       : true;
-  }, 30_000, 'v9 plugin removal after uninstall');
+  }, 30_000, 'v10 plugin removal after uninstall');
   return {
     plugin_instance_id: plugin.plugin_instance_id,
     delete_data: true,
@@ -513,9 +513,9 @@ async function verifyUninstall(page, sessionHeaders, catalog, pluginResponses) {
   };
 }
 
-async function approveSmokeConnections(page, sessionHeaders, config, pluginResponses, pluginInstanceID) {
+async function approveSmokeConnections(page, sessionHeaders, config, pluginResponses, appInstanceID) {
   const listed = successfulPluginResponse(await requestPluginJSON(page,
-    '/_redevplugin/api/plugins/connections/query', { plugin_instance_id: pluginInstanceID }, sessionHeaders), 'list smoke connections');
+    '/_redevplugin/api/plugins/connections/query', { plugin_instance_id: appInstanceID }, sessionHeaders), 'list smoke connections');
   const revisions = new Map((listed.connections ?? []).map((item) => [item.connector_id, item.revision]));
     // Use the released two-step connection contract. No fixed loopback target
     // is admitted from package metadata, and no permission is inferred.
@@ -531,12 +531,12 @@ async function approveSmokeConnections(page, sessionHeaders, config, pluginRespo
         return response.body?.data ?? response.body;
       };
       const review = await request('review', {
-        plugin_instance_id: pluginInstanceID, connector_id: 'smoke.' + connector,
+        plugin_instance_id: appInstanceID, connector_id: 'smoke.' + connector,
         destination: scheme + '://127.0.0.1:' + port + (connector === 'http' ? '/' : ''),
         expected_revision: revisions.get('smoke.' + connector) ?? 0, private_prefixes: ['127.0.0.1/32'],
         ...(connector === 'http' ? { http_methods: ['GET', 'POST'] } : {}),
       });
-      await request('approve', { plugin_instance_id: pluginInstanceID, review_id: review.review.review_id });
+      await request('approve', { plugin_instance_id: appInstanceID, review_id: review.review.review_id });
     }
 }
 
@@ -576,7 +576,7 @@ async function ensureInitialEnabledPlugin(page, sessionHeaders, config, pluginRe
       if (response.status !== 200) return null;
       const catalog = response.body?.data ?? response.body;
       return installedPlugins(catalog).find((plugin) => plugin.plugin_instance_id === installed.plugin_instance_id) ?? null;
-    }, 120_000, 'v9 plugin installation projection');
+    }, 120_000, 'v10 plugin installation projection');
     const requiredPermissions = installedCatalog.security_summary?.permissions ?? [];
     for (const requirement of requiredPermissions) {
       const permissionID = String(requirement.permission_id ?? '').trim();
@@ -589,7 +589,7 @@ async function ensureInitialEnabledPlugin(page, sessionHeaders, config, pluginRe
         expected_revoke_epoch: installedCatalog.revoke_epoch,
       }, sessionHeaders);
       pluginResponses.push({ method: 'POST', pathname: '/_redevplugin/api/plugins/permissions/grant', ...grant });
-      if (grant.status !== 200) throw new Error(`v9 permission grant failed: ${JSON.stringify(grant)}`);
+      if (grant.status !== 200) throw new Error(`v10 permission grant failed: ${JSON.stringify(grant)}`);
       const revisions = grant.body?.data?.revisions ?? grant.body?.revisions;
       installedCatalog = {
         ...installedCatalog,
@@ -606,15 +606,15 @@ async function ensureInitialEnabledPlugin(page, sessionHeaders, config, pluginRe
       const active = enabledPlugins(catalog);
       return active.some((plugin) => plugin.plugin_instance_id === installed.plugin_instance_id
         && plugin.action_state?.can_open === true) ? catalog : null;
-    }, 120_000, 'v9 plugin activation');
+    }, 120_000, 'v10 plugin activation');
     return { ...installed, enabledCount: enabledPlugins(enabled).length };
   }
 
-  const openCenter = page.locator('[data-plugin-center-market-action]').first();
+  const openCenter = page.locator('[data-app-center-market-action]').first();
   await openCenter.waitFor({ state: 'visible', timeout: 30_000 });
   await openCenter.click();
-  await waitFor(() => page.locator('[data-plugin-center-view]').count(), 30_000, 'Plugin Center');
-  const install = page.locator('[data-plugin-center-install]').first();
+  await waitFor(() => page.locator('[data-app-center-view]').count(), 30_000, 'Plugin Center');
+  const install = page.locator('[data-app-center-install]').first();
   await install.waitFor({ state: 'visible', timeout: 30_000 });
   await install.click();
   const confirm = page.locator('[data-plugin-install-review-confirm]').first();
@@ -761,9 +761,9 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
   page.on("pageerror", (error) => earlyErrors.push(error.message));
   page.on("requestfailed", (request) => earlyErrors.push({ url: new URL(request.url()).origin + new URL(request.url()).pathname, error: request.failure() }));
   page.on('request', (request) => void (async () => {
-    if (new URL(request.url()).pathname === '/api/local/plugin/session/ready') {
+    if (new URL(request.url()).pathname === '/api/local/app/session/ready') {
       const headers = await request.allHeaders();
-      activeSessionCredential = headers['x-redeven-plugin-session'];
+      activeSessionCredential = headers['x-redeven-app-session'];
     }
   })());
   // Observe acquisition before loading the same document generation.
@@ -788,10 +788,10 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
     if (unlock.status !== 200 && unlock.status !== 204) throw new Error(`Linux Local UI unlock failed: ${JSON.stringify(unlock)}`);
   }
   phase = 'surface_reset';
-  const existingSurfaceHosts = page.locator('[data-plugin-surface-host]');
+  const existingSurfaceHosts = page.locator('[data-app-surface-host]');
   while (await existingSurfaceHosts.count() > 0) {
     const host = existingSurfaceHosts.first();
-    const activityWindow = host.locator('xpath=ancestor::*[@data-redeven-plugin-activity-window="true"]').first();
+    const activityWindow = host.locator('xpath=ancestor::*[@data-redeven-app-activity-window="true"]').first();
     const close = activityWindow.getByRole('button', { name: /^(?:Close|关闭)$/u }).first();
     await close.click();
     await host.waitFor({ state: 'detached', timeout: 30_000 });
@@ -803,15 +803,15 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
   const pluginIconResponses = [];
   const projectionCheckpoints = [];
   const inventorySnapshot = async () => {
-    const center = page.locator('[data-plugin-center-view]');
-    const refresh = center.locator('[data-plugin-center-refresh]');
-    const centerItems = center.locator('[data-plugin-center-item]');
-    const panelTiles = page.locator('[data-plugin-panel-tile]:not([data-plugin-panel-tile="plugin-center"])');
+    const center = page.locator('[data-app-center-view]');
+    const refresh = center.locator('[data-app-center-refresh]');
+    const centerItems = center.locator('[data-app-center-item]');
+    const panelTiles = page.locator('[data-app-panel-tile]:not([data-app-panel-tile="plugin-center"])');
     return {
       centerVisible: await center.isVisible().catch(() => false),
       refreshDisabled: await refresh.isDisabled().catch(() => null),
-      centerItemKeys: await centerItems.evaluateAll((items) => items.map((item) => item.getAttribute('data-plugin-center-item'))),
-      panelTileKeys: await panelTiles.evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-plugin-panel-tile'))),
+      centerItemKeys: await centerItems.evaluateAll((items) => items.map((item) => item.getAttribute('data-app-center-item'))),
+      panelTileKeys: await panelTiles.evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-app-panel-tile'))),
     };
   };
   const guestOutcomes = [];
@@ -882,7 +882,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
   mark('shell_ready_ms');
   await waitFor(() => activeSessionCredential, 30_000, 'connected plugin session');
   phase = 'panel_open';
-  const initialPanel = page.locator('#redeven-plugin-switcher').first();
+  const initialPanel = page.locator('#redeven-app-switcher').first();
   if (config.mode === 'attach' && await initialPanel.count() > 0) {
     const initialClose = initialPanel.locator(
       '[aria-label="Close plugins"], [aria-label="关闭插件"]',
@@ -893,17 +893,17 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
   const activityMode = page.getByRole('tab', { name: 'Activity', exact: true });
   await activityMode.click();
   await waitFor(() => activityMode.getAttribute('aria-selected').then((selected) => selected === 'true'), 10_000, 'Activity mode');
-  const visiblePluginTrigger = () => page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first();
+  const visiblePluginTrigger = () => page.locator('[aria-controls="redeven-app-switcher"]').filter({ visible: true }).first();
   await visiblePluginTrigger().waitFor({ state: 'visible', timeout: 30_000 });
   if (config.mode === 'attach' && await visiblePluginTrigger().getAttribute('aria-expanded') === 'true') {
     await visiblePluginTrigger().click();
-    await page.locator('#redeven-plugin-switcher').first().waitFor({ state: 'detached', timeout: 10_000 });
+    await page.locator('#redeven-app-switcher').first().waitFor({ state: 'detached', timeout: 10_000 });
   }
   phase = 'panel_open';
   const firstPanelOpenStartedAt = performance.now();
-  if (!await page.locator('#redeven-plugin-switcher').first().isVisible().catch(() => false)) await visiblePluginTrigger().click();
+  if (!await page.locator('#redeven-app-switcher').first().isVisible().catch(() => false)) await visiblePluginTrigger().click();
   try {
-    await page.locator('#redeven-plugin-switcher').first().waitFor({ state: 'visible', timeout: 10_000 });
+    await page.locator('#redeven-app-switcher').first().waitFor({ state: 'visible', timeout: 10_000 });
   } catch (error) {
     await page.screenshot({ path: path.join(config.reportRoot, config.phase + '-panel-failure.png') });
     await fs.writeFile(path.join(config.reportRoot, config.phase + '-panel-failure.html'), await page.content());
@@ -913,7 +913,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
   phase = 'session_credentials';
   const credential = await waitFor(() => activeSessionCredential, 30_000, 'active plugin session credential');
   const sessionHeaders = {
-    'x-redeven-plugin-session': credential,
+    'x-redeven-app-session': credential,
     'x-redevplugin-csrf': 'redeven-env-v1',
   };
   phase = 'plugin_bootstrap';
@@ -935,16 +935,16 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
     throw error;
   }
   if (bootstrap.performed) {
-    const pluginCenter = page.locator('[data-plugin-center-view]');
-    const pluginCenterRefresh = pluginCenter.locator('[data-plugin-center-refresh]');
+    const pluginCenter = page.locator('[data-app-center-view]');
+    const pluginCenterRefresh = pluginCenter.locator('[data-app-center-refresh]');
     if (config.ioPackagePath) {
       try {
         if (!await pluginCenter.isVisible().catch(() => false)) {
-          await page.locator('#redeven-plugin-switcher [data-plugin-center-market-action]').click();
+          await page.locator('#redeven-app-switcher [data-app-center-market-action]').click();
           await pluginCenter.waitFor({ state: 'visible', timeout: 10_000 });
         }
         await pluginCenterRefresh.click();
-        const centerItems = pluginCenter.locator('[data-plugin-center-item^="instance:"]');
+        const centerItems = pluginCenter.locator('[data-app-center-item^="instance:"]');
         await waitFor(async () => {
           return await centerItems.count() === bootstrap.enabledCount
             && !(await pluginCenterRefresh.isDisabled()) ? true : null;
@@ -968,7 +968,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
     }
     try {
       if (await pluginCenter.isVisible().catch(() => false)) {
-        await page.locator('[data-plugin-workspace-return]').click();
+        await page.locator('[data-app-workspace-return]').click();
         await pluginCenter.waitFor({ state: 'hidden', timeout: 10_000 });
       }
     } catch (error) {
@@ -977,11 +977,11 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
       await fs.writeFile(path.join(config.reportRoot, `${config.phase}-plugin-center-close-diagnostics.json`), JSON.stringify({
         pluginCenterCount: await pluginCenter.count(),
         pluginCenterVisible: await pluginCenter.isVisible().catch(() => false),
-        toolbarButtons: await page.locator('[data-plugin-center-toolbar-primary] button').evaluateAll((buttons) => buttons.map((button) => ({
+        toolbarButtons: await page.locator('[data-app-center-toolbar-primary] button').evaluateAll((buttons) => buttons.map((button) => ({
           ariaLabel: button.getAttribute('aria-label'),
           disabled: button.hasAttribute('disabled'),
         }))),
-        activityPluginTriggers: await page.locator('[aria-controls="redeven-plugin-switcher"]').evaluateAll((triggers) => triggers.map((trigger) => ({
+        activityPluginTriggers: await page.locator('[aria-controls="redeven-app-switcher"]').evaluateAll((triggers) => triggers.map((trigger) => ({
           ariaExpanded: trigger.getAttribute('aria-expanded'),
           ariaPressed: trigger.getAttribute('aria-pressed'),
           visible: Boolean(trigger.getClientRects().length),
@@ -990,8 +990,8 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
       }, null, 2)).catch(() => {});
       throw error;
     }
-    const activityPluginTrigger = page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first();
-    const pluginPanel = page.locator('#redeven-plugin-switcher').first();
+    const activityPluginTrigger = page.locator('[aria-controls="redeven-app-switcher"]').filter({ visible: true }).first();
+    const pluginPanel = page.locator('#redeven-app-switcher').first();
     try {
       if (!await pluginPanel.isVisible().catch(() => false)) {
         await activityPluginTrigger.waitFor({ state: 'visible', timeout: 10_000 });
@@ -1007,9 +1007,9 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
           ariaPressed: node.getAttribute('aria-pressed'),
           className: node.getAttribute('class'),
         })).catch(() => null),
-        panelCount: await page.locator('#redeven-plugin-switcher').count(),
+        panelCount: await page.locator('#redeven-app-switcher').count(),
         panelVisible: await pluginPanel.isVisible().catch(() => false),
-        motionStates: await page.locator('[data-plugin-panel-motion-state]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-plugin-panel-motion-state'))),
+        motionStates: await page.locator('[data-app-panel-motion-state]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-app-panel-motion-state'))),
         workbenchSelected: await page.getByRole('tab', { name: 'Workbench', exact: true }).getAttribute('aria-selected'),
         inventorySnapshot: await inventorySnapshot(),
         error: String(error),
@@ -1019,12 +1019,12 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
   }
   phase = 'panel_close_reopen';
   const panelDismissal = {};
-  const closePanel = page.locator('#redeven-plugin-switcher [aria-label="Close plugins"], #redeven-plugin-switcher [aria-label="关闭插件"]').first();
+  const closePanel = page.locator('#redeven-app-switcher [aria-label="Close plugins"], #redeven-app-switcher [aria-label="关闭插件"]').first();
   await closePanel.click();
   try {
-    await page.locator('#redeven-plugin-switcher').first().waitFor({ state: 'detached', timeout: 10_000 });
+    await page.locator('#redeven-app-switcher').first().waitFor({ state: 'detached', timeout: 10_000 });
   } catch (error) {
-    const panels = page.locator('#redeven-plugin-switcher');
+    const panels = page.locator('#redeven-app-switcher');
     await fs.writeFile(path.join(config.reportRoot, `${config.phase}-panel-close-diagnostics.json`), JSON.stringify({
       trigger: await visiblePluginTrigger().evaluate((node) => ({
         ariaExpanded: node.getAttribute('aria-expanded'),
@@ -1035,7 +1035,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
         const dialog = panel;
         return {
           visible: await panel.isVisible(),
-          motionState: await dialog.getAttribute('data-plugin-panel-motion-state'),
+          motionState: await dialog.getAttribute('data-app-panel-motion-state'),
           ariaModal: await dialog.getAttribute('aria-modal'),
           text: (await dialog.innerText().catch(() => '')).slice(0, 500),
         };
@@ -1047,12 +1047,12 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
   }
   panelDismissal.close_button = { closed: true, panel_count: 0 };
   await visiblePluginTrigger().click();
-  await page.locator('#redeven-plugin-switcher').first().waitFor({ state: 'visible', timeout: 10_000 });
+  await page.locator('#redeven-app-switcher').first().waitFor({ state: 'visible', timeout: 10_000 });
   await page.keyboard.press('Escape');
-  await page.locator('#redeven-plugin-switcher').first().waitFor({ state: 'detached', timeout: 10_000 });
+  await page.locator('#redeven-app-switcher').first().waitFor({ state: 'detached', timeout: 10_000 });
   panelDismissal.escape = { closed: true, panel_count: 0 };
   await visiblePluginTrigger().click();
-  const panel = page.locator('#redeven-plugin-switcher').first();
+  const panel = page.locator('#redeven-app-switcher').first();
   await panel.waitFor({ state: 'visible', timeout: 10_000 });
   await activityMode.click();
   await panel.waitFor({ state: 'detached', timeout: 10_000 });
@@ -1063,10 +1063,10 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
   for (let index = 0; index < 5; index += 1) {
     const openStartedAt = performance.now();
     await visiblePluginTrigger().click();
-    const reopenedPanel = page.locator('#redeven-plugin-switcher').first();
+    const reopenedPanel = page.locator('#redeven-app-switcher').first();
     await reopenedPanel.waitFor({ state: 'visible', timeout: 10_000 });
     const openDurationMS = Number((performance.now() - openStartedAt).toFixed(1));
-    const installedTiles = reopenedPanel.locator('[data-plugin-panel-tile]:not([data-plugin-panel-tile="plugin-center"])');
+    const installedTiles = reopenedPanel.locator('[data-app-panel-tile]:not([data-app-panel-tile="plugin-center"])');
     try {
       await waitFor(async () => (
         await installedTiles.count() === bootstrap.enabledCount ? true : null
@@ -1078,7 +1078,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
         cycle: index + 1,
         expectedEnabledCount: bootstrap.enabledCount,
         installedTileCount: await installedTiles.count(),
-        tileKeys: await installedTiles.evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-plugin-panel-tile'))),
+        tileKeys: await installedTiles.evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-app-panel-tile'))),
         panelText: (await reopenedPanel.innerText().catch(() => '')).slice(0, 4000),
         inventorySnapshot: await inventorySnapshot(),
         pluginResponses,
@@ -1095,7 +1095,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
       throw new Error(`Plugin Panel exposed a loading banner on reopen ${index + 1}`);
     }
     const tileKeys = await installedTiles.evaluateAll((tiles) => tiles.map(
-      (tile) => tile.getAttribute('data-plugin-panel-tile'),
+      (tile) => tile.getAttribute('data-app-panel-tile'),
     ));
     const tileOpacities = await installedTiles.evaluateAll((tiles) => tiles.map(
       (tile) => getComputedStyle(tile).opacity,
@@ -1123,10 +1123,10 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
     }
   }
   await transportGate.resume();
-  const finalPanel = page.locator('#redeven-plugin-switcher').first();
-  await finalPanel.locator('[data-plugin-center-market-action]').click();
-  const pluginCenter = page.locator('[data-plugin-center-view]');
-  const pluginCenterRefresh = pluginCenter.locator('[data-plugin-center-refresh]');
+  const finalPanel = page.locator('#redeven-app-switcher').first();
+  await finalPanel.locator('[data-app-center-market-action]').click();
+  const pluginCenter = page.locator('[data-app-center-view]');
+  const pluginCenterRefresh = pluginCenter.locator('[data-app-center-refresh]');
   await pluginCenter.waitFor({ state: 'visible', timeout: 10_000 });
   let backgroundRefreshEvidence = { delayed: false, reason: 'attached target is not suspended' };
   if (transportGate.available) {
@@ -1138,10 +1138,10 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
     let backgroundRefreshTileKeys;
     try {
       await visiblePluginTrigger().click();
-      const pendingRefreshPanel = page.locator('#redeven-plugin-switcher').first();
+      const pendingRefreshPanel = page.locator('#redeven-app-switcher').first();
       await pendingRefreshPanel.waitFor({ state: 'visible', timeout: 10_000 });
       const pendingRefreshTiles = pendingRefreshPanel.locator(
-        '[data-plugin-panel-tile]:not([data-plugin-panel-tile="plugin-center"])',
+        '[data-app-panel-tile]:not([data-app-panel-tile="plugin-center"])',
       );
       await waitFor(async () => (
         await pendingRefreshTiles.count() === bootstrap.enabledCount ? true : null
@@ -1151,7 +1151,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
         throw new Error('Plugin Panel exposed a loading banner during a background refresh');
       }
       backgroundRefreshTileKeys = await pendingRefreshTiles.evaluateAll((tiles) => tiles.map(
-        (tile) => tile.getAttribute('data-plugin-panel-tile'),
+        (tile) => tile.getAttribute('data-app-panel-tile'),
       ));
     } finally {
       await transportGate.resume();
@@ -1185,8 +1185,8 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
   pluginResponses.push(catalogEntry);
   projectionCheckpoints.push({
     label: 'after_catalog_replay',
-    panelTiles: await page.locator('[data-plugin-panel-tile]:not([data-plugin-panel-tile="plugin-center"])').count(),
-    panelText: (await page.locator('[data-plugin-launcher-grid]').innerText().catch(() => '')).slice(0, 4000),
+    panelTiles: await page.locator('[data-app-panel-tile]:not([data-app-panel-tile="plugin-center"])').count(),
+    panelText: (await page.locator('[data-app-launcher-grid]').innerText().catch(() => '')).slice(0, 4000),
     inventorySnapshot: await inventorySnapshot(),
   });
   const recovery = recoveryEntry.body;
@@ -1210,13 +1210,13 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
     runtimePreparation,
     catalog,
     enabledCount,
-    panelTiles: await page.locator('[data-plugin-panel-tile]:not([data-plugin-panel-tile="plugin-center"])').count(),
-    panelText: (await page.locator('[data-plugin-launcher-grid]').innerText().catch(() => '')).slice(0, 4000),
+    panelTiles: await page.locator('[data-app-panel-tile]:not([data-app-panel-tile="plugin-center"])').count(),
+    panelText: (await page.locator('[data-app-launcher-grid]').innerText().catch(() => '')).slice(0, 4000),
   }, null, 2));
   let panelInstalledCount;
   try {
     panelInstalledCount = await waitFor(async () => {
-      const count = await page.locator('[data-plugin-panel-tile]:not([data-plugin-panel-tile="plugin-center"])').count();
+      const count = await page.locator('[data-app-panel-tile]:not([data-app-panel-tile="plugin-center"])').count();
       return count === enabledCount ? count : null;
     }, 30_000, 'Plugin Panel inventory projection');
   } catch (error) {
@@ -1226,8 +1226,8 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
       recovery,
       catalog,
       enabledCount,
-      panelTiles: await page.locator('[data-plugin-panel-tile]').count(),
-      panelText: (await page.locator('[data-plugin-launcher-grid]').innerText().catch(() => '')).slice(0, 4000),
+      panelTiles: await page.locator('[data-app-panel-tile]').count(),
+      panelText: (await page.locator('[data-app-launcher-grid]').innerText().catch(() => '')).slice(0, 4000),
       inventorySnapshot: await inventorySnapshot(),
       pluginResponses,
       pluginRequests,
@@ -1252,8 +1252,8 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
   });
   if (inventoryAssessment.ok && enabledCount > 0) {
     const firstTile = config.ioPackagePath
-      ? page.locator('[data-plugin-panel-tile]:not([data-plugin-panel-tile="plugin-center"])').filter({ hasText: 'I/O smoke' }).first()
-      : page.locator('[data-plugin-panel-tile]:not([data-plugin-panel-tile="plugin-center"])').first();
+      ? page.locator('[data-app-panel-tile]:not([data-app-panel-tile="plugin-center"])').filter({ hasText: 'I/O smoke' }).first()
+      : page.locator('[data-app-panel-tile]:not([data-app-panel-tile="plugin-center"])').first();
     const icon = await firstTile.locator('img').evaluateAll((images) => images.map((candidate) => {
       const image = candidate;
       return {
@@ -1280,13 +1280,13 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
     }
     const iconEvidence = { image: icon[0], fallback_count: iconFallbackCount, verified_package_sha256: iconDigest, rendered_sha256: renderedIconDigest };
     const tileBeforeOpen = {
-      key: await firstTile.getAttribute('data-plugin-panel-tile'),
+      key: await firstTile.getAttribute('data-app-panel-tile'),
       text: (await firstTile.innerText()).trim(),
       describedBy: await firstTile.getAttribute('aria-describedby'),
     };
     await firstTile.click();
     try {
-      const iframe = page.locator('[data-plugin-surface-iframe]').first();
+      const iframe = page.locator('[data-app-surface-iframe]').first();
       await iframe.waitFor({ state: 'visible', timeout: 30_000 });
       const iframeHandle = await iframe.elementHandle();
       frame = await iframeHandle?.contentFrame();
@@ -1297,9 +1297,9 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
       await fs.writeFile(path.join(config.reportRoot, `${config.phase}-surface-diagnostics.json`), JSON.stringify({
         tileBeforeOpen,
         url: page.url(),
-        surfaceHosts: await page.locator('[data-plugin-surface-host]').count(),
-        surfaceErrors: await page.locator('[data-plugin-surface-error]').allInnerTexts(),
-        panelText: (await page.locator('[data-plugin-launcher-grid]').innerText().catch(() => '')).slice(0, 4_000),
+        surfaceHosts: await page.locator('[data-app-surface-host]').count(),
+        surfaceErrors: await page.locator('[data-app-surface-error]').allInnerTexts(),
+        panelText: (await page.locator('[data-app-launcher-grid]').innerText().catch(() => '')).slice(0, 4_000),
         bodyText: (await page.locator('body').innerText().catch(() => '')).slice(0, 8_000),
         inventorySnapshot: await inventorySnapshot(),
         pluginResponses,
@@ -1313,7 +1313,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
     }
     await waitFor(async () => (await frame.locator('body').innerText()).trim().length > 0, 30_000, 'plugin iframe body');
     surface = { ready: true, url: frame.url(), body: (await frame.locator('body').innerText()).slice(0, 2_000) };
-    const v9Plugin = installedPlugins(catalog).find((candidate) => candidate.plugin_id === 'dev.redeven.smoke.io');
+    const v10Plugin = installedPlugins(catalog).find((candidate) => candidate.plugin_id === 'dev.redeven.smoke.io');
     let rpcEntry;
     try {
       rpcEntry = await waitFor(
@@ -1322,22 +1322,22 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
         'plugin RPC',
       );
     } catch (error) {
-      const matchesV9RPC = (entry) => entry.pathname.endsWith('/plugins/rpc')
-        && entry.rpc_plugin_instance_id === v9Plugin?.plugin_instance_id
+      const matchesV10RPC = (entry) => entry.pathname.endsWith('/plugins/rpc')
+        && entry.rpc_plugin_instance_id === v10Plugin?.plugin_instance_id
         && entry.rpc_method === 'smoke.run';
       const [fixtureState, diagnosticResponse] = await Promise.all([
         fetch(fixtureStateURL(config.fixturePorts.http), { redirect: 'error' })
           .then(async (response) => ({ status: response.status, body: await response.json() }))
           .catch((stateError) => ({ error: String(stateError) })),
         requestPluginJSON(page, '/_redevplugin/api/plugins/diagnostics/query', {
-          plugin_instance_id: v9Plugin?.plugin_instance_id,
+          plugin_instance_id: v10Plugin?.plugin_instance_id,
           limit: 100,
         }, sessionHeaders).catch((diagnosticError) => ({ error: String(diagnosticError) })),
       ]);
       await fs.writeFile(path.join(config.reportRoot, `${config.phase}-rpc-diagnostics.json`), `${JSON.stringify({
         guestOutcomes,
-        matchingRequests: pluginRequests.filter(matchesV9RPC),
-        matchingResponses: pluginResponses.filter(matchesV9RPC),
+        matchingRequests: pluginRequests.filter(matchesV10RPC),
+        matchingResponses: pluginResponses.filter(matchesV10RPC),
         fixtureState,
         diagnosticResponse,
         iframeURL: frame.url(),
@@ -1366,8 +1366,8 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
   let disabledUpdateIntent = null;
   if (config.mode !== 'attach' && config.phase === 'initial' && config.ioPackagePath) {
     phase = 'disabled_revoke';
-    const v9Plugin = installedPlugins(catalog).find((candidate) => candidate.plugin_id === 'dev.redeven.smoke.io');
-    disabledUpdateIntent = await verifyIOSmokeRevoke(page, frame, sessionHeaders, catalog, config, pluginResponses, v9Plugin?.plugin_instance_id, guestOutcomes);
+    const v10Plugin = installedPlugins(catalog).find((candidate) => candidate.plugin_id === 'dev.redeven.smoke.io');
+    disabledUpdateIntent = await verifyIOSmokeRevoke(page, frame, sessionHeaders, catalog, config, pluginResponses, v10Plugin?.plugin_instance_id, guestOutcomes);
   } else if (config.mode !== 'attach' && config.phase === 'initial') {
     phase = 'disabled_update_intent';
     disabledUpdateIntent = await verifyDisabledUpdateIntent(page, sessionHeaders, catalog, pluginResponses);
@@ -1390,7 +1390,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
         local_ui_pid: config.linuxTarget?.local_ui_pid ?? config.linuxTarget?.runtime_pid,
         state_root: config.linuxTarget?.state_root,
       },
-      v9: {
+      v10: {
         manifest_schema: workerResult.manifest ?? workerResult.schema_version,
         enabled_after_install: bootstrap.enabledCount > 0,
         fs: workerResult.fs,
@@ -1444,7 +1444,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
     catalog,
     panel: {
       installed_count: panelInstalledCount,
-      needs_attention: await page.locator('[data-plugin-runtime-recovery]').count(),
+      needs_attention: await page.locator('[data-app-runtime-recovery]').count(),
       dismissal: panelDismissal,
       reopen_cycles: panelReopenCycles,
       snapshot_independent_of_network: transportGate.available,

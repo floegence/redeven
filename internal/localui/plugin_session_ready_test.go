@@ -52,9 +52,9 @@ func newPendingPluginSessionReadyTestServer(credential string, timeout time.Dura
 }
 
 func newPluginSessionReadyHTTPRequest(credential string) *http.Request {
-	request := httptest.NewRequest(http.MethodPost, "http://localhost/api/local/plugin/session/ready", bytes.NewBufferString(`{"channel_id":"channel"}`))
+	request := httptest.NewRequest(http.MethodPost, "http://localhost/api/local/app/session/ready", bytes.NewBufferString(`{"channel_id":"channel"}`))
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set(sessionhop.HeaderPluginSessionCredential, credential)
+	request.Header.Set(sessionhop.HeaderAppSessionCredential, credential)
 	return request
 }
 
@@ -194,6 +194,18 @@ func TestPluginSessionReadyRejectsWrongCredentialImmediately(t *testing.T) {
 	server.handlePluginSessionReady(response, newPluginSessionReadyHTTPRequest("wrong"))
 	if response.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403; body=%q", response.Code, response.Body.String())
+	}
+}
+
+func TestAppSessionReadyDoesNotAcceptRetiredCredentialHeader(t *testing.T) {
+	server := newPluginSessionReadyTestServer("credential", time.Second)
+	request := newPluginSessionReadyHTTPRequest("")
+	request.Header.Del(sessionhop.HeaderAppSessionCredential)
+	request.Header.Set("X-Redeven-Plugin-Session", "credential")
+	response := httptest.NewRecorder()
+	server.handlePluginSessionReady(response, request)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("obsolete credential header returned %d, want 403", response.Code)
 	}
 }
 

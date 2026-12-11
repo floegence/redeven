@@ -12,7 +12,7 @@ export type StorageSnapshot = Readonly<{
 }>;
 export type StorageDestination = Readonly<
   { kind: 'settings'; section: SettingsSection } | { kind: 'surface'; surface: EnvSurfaceId }
-  | { kind: 'thread'; threadID: string; tessivenCanvasID?: string } | { kind: 'plugins' } | { kind: 'files'; path: string } | { kind: 'workbench' } | { kind: 'canvas' } | { kind: 'automation' }
+  | { kind: 'thread'; threadID: string; tessivenCanvasID?: string } | { kind: 'apps' } | { kind: 'files'; path: string } | { kind: 'workbench' } | { kind: 'canvas' } | { kind: 'automation' }
 >;
 
 // IMPORTANT: Inventory grants no deletion or migration authority. Only explicit
@@ -22,7 +22,7 @@ export function storageDestination(entry: StorageEntry): StorageDestination | un
     case 'configuration': return { kind: 'settings', section: 'config' };
     case 'credentials': return { kind: 'settings', section: 'ai' };
     case 'flower': case 'flower_media': case 'read_state': return { kind: 'surface', surface: 'ai' };
-    case 'plugins': case 'plugin_drafts': return { kind: 'plugins' };
+    case 'apps': case 'app_drafts': return { kind: 'apps' };
     case 'mcp': case 'skills': return { kind: 'settings', section: 'extensions' };
     case 'computer': return { kind: 'settings', section: 'browser' };
     case 'task_files': return { kind: 'surface', surface: 'ai' };

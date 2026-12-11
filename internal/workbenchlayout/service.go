@@ -387,9 +387,9 @@ func (s *Store) putWidgetState(ctx context.Context, widgetID string, req PutWidg
 		return WidgetState{}, Event{}, err
 	}
 
-	if current != nil && actualWidgetType == WidgetTypePlugin {
-		if current.State.PluginInstanceID != normalizedReq.State.PluginInstanceID || current.State.PluginID != normalizedReq.State.PluginID || current.State.SurfaceID != normalizedReq.State.SurfaceID {
-			return WidgetState{}, Event{}, &ValidationError{Message: "a placed plugin target cannot change identity"}
+	if current != nil && actualWidgetType == WidgetTypeApp {
+		if current.State.AppInstanceID != normalizedReq.State.AppInstanceID || current.State.AppID != normalizedReq.State.AppID || current.State.SurfaceID != normalizedReq.State.SurfaceID {
+			return WidgetState{}, Event{}, &ValidationError{Message: "a placed app target cannot change identity"}
 		}
 		if current.State.ExpectedManagementRevision > normalizedReq.State.ExpectedManagementRevision {
 			if err := tx.Commit(); err != nil {

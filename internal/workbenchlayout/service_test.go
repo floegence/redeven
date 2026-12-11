@@ -1023,7 +1023,7 @@ func TestServicePutPluginWidgetStateUsesClosedValidatedContract(t *testing.T) {
 	ctx := context.Background()
 	_, err := svc.Replace(ctx, PutLayoutRequest{
 		Widgets: []WidgetLayout{{
-			WidgetID: "widget-plugin-1", WidgetType: WidgetTypePlugin,
+			WidgetID: "widget-plugin-1", WidgetType: WidgetTypeApp,
 			X: 40, Y: 60, Width: 960, Height: 680, ZIndex: 1,
 		}},
 	})
@@ -1032,11 +1032,11 @@ func TestServicePutPluginWidgetStateUsesClosedValidatedContract(t *testing.T) {
 	}
 
 	state, err := svc.PutWidgetState(ctx, "widget-plugin-1", PutWidgetStateRequest{
-		WidgetType: WidgetTypePlugin,
+		WidgetType: WidgetTypeApp,
 		State: WidgetStateData{
-			Kind:                       WidgetStateKindPlugin,
-			PluginInstanceID:           " instance-containers ",
-			PluginID:                   " io.example.metrics ",
+			Kind:                       WidgetStateKindApp,
+			AppInstanceID:           " instance-containers ",
+			AppID:                   " io.example.metrics ",
 			SurfaceID:                  " containers ",
 			DisplayName:                " Containers ",
 			ExpectedManagementRevision: 7,
@@ -1046,9 +1046,9 @@ func TestServicePutPluginWidgetStateUsesClosedValidatedContract(t *testing.T) {
 		t.Fatalf("PutWidgetState() error = %v", err)
 	}
 	wantState := WidgetStateData{
-		Kind:                       WidgetStateKindPlugin,
-		PluginInstanceID:           "instance-containers",
-		PluginID:                   "io.example.metrics",
+		Kind:                       WidgetStateKindApp,
+		AppInstanceID:           "instance-containers",
+		AppID:                   "io.example.metrics",
 		SurfaceID:                  "containers",
 		DisplayName:                "Containers",
 		ExpectedManagementRevision: 7,
@@ -1058,18 +1058,18 @@ func TestServicePutPluginWidgetStateUsesClosedValidatedContract(t *testing.T) {
 	}
 
 	invalid := []WidgetStateData{
-		{Kind: WidgetStateKindPlugin, PluginID: "io.example.metrics", SurfaceID: "containers", ExpectedManagementRevision: 7},
-		{Kind: WidgetStateKindPlugin, PluginInstanceID: "instance-containers", SurfaceID: "containers", ExpectedManagementRevision: 7},
-		{Kind: WidgetStateKindPlugin, PluginInstanceID: "instance-containers", PluginID: "io.example.metrics", ExpectedManagementRevision: 7},
-		{Kind: WidgetStateKindPlugin, PluginInstanceID: "instance-containers", PluginID: "io.example.metrics", SurfaceID: "containers"},
-		{Kind: WidgetStateKindPlugin, PluginInstanceID: "instance-containers", PluginID: "io.example.metrics", SurfaceID: "containers", ExpectedManagementRevision: 7},
-		{Kind: WidgetStateKindPlugin, PluginInstanceID: "instance-containers", PluginID: "io.example.metrics", SurfaceID: "containers", DisplayName: "Containers", ExpectedManagementRevision: 7, CurrentPath: "/not-allowed"},
-		{Kind: WidgetStateKindFiles, PluginInstanceID: "instance-containers", PluginID: "io.example.metrics", SurfaceID: "containers", ExpectedManagementRevision: 7},
+		{Kind: WidgetStateKindApp, AppID: "io.example.metrics", SurfaceID: "containers", ExpectedManagementRevision: 7},
+		{Kind: WidgetStateKindApp, AppInstanceID: "instance-containers", SurfaceID: "containers", ExpectedManagementRevision: 7},
+		{Kind: WidgetStateKindApp, AppInstanceID: "instance-containers", AppID: "io.example.metrics", ExpectedManagementRevision: 7},
+		{Kind: WidgetStateKindApp, AppInstanceID: "instance-containers", AppID: "io.example.metrics", SurfaceID: "containers"},
+		{Kind: WidgetStateKindApp, AppInstanceID: "instance-containers", AppID: "io.example.metrics", SurfaceID: "containers", ExpectedManagementRevision: 7},
+		{Kind: WidgetStateKindApp, AppInstanceID: "instance-containers", AppID: "io.example.metrics", SurfaceID: "containers", DisplayName: "Containers", ExpectedManagementRevision: 7, CurrentPath: "/not-allowed"},
+		{Kind: WidgetStateKindFiles, AppInstanceID: "instance-containers", AppID: "io.example.metrics", SurfaceID: "containers", ExpectedManagementRevision: 7},
 	}
 	for index, invalidState := range invalid {
 		_, err := svc.PutWidgetState(ctx, "widget-plugin-1", PutWidgetStateRequest{
 			BaseRevision: state.Revision,
-			WidgetType:   WidgetTypePlugin,
+			WidgetType:   WidgetTypeApp,
 			State:        invalidState,
 		})
 		var validation *ValidationError
@@ -1081,11 +1081,11 @@ func TestServicePutPluginWidgetStateUsesClosedValidatedContract(t *testing.T) {
 	var polluted PutWidgetStateRequest
 	if err := json.Unmarshal([]byte(`{
   "base_revision": 1,
-  "widget_type": "redeven.plugin",
+  "widget_type": "redeven.app",
   "state": {
-    "kind": "plugin",
-    "plugin_instance_id": "instance-containers",
-    "plugin_id": "io.example.metrics",
+    "kind": "app",
+    "app_instance_id": "instance-containers",
+    "app_id": "io.example.metrics",
     "surface_id": "containers",
     "display_name": "Containers",
     "expected_management_revision": 7,

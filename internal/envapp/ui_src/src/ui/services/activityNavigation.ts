@@ -5,29 +5,29 @@ import { resolveEnvAppStorageBinding } from './uiPersistence';
 
 export type BuiltinActivityPage = EnvSurfaceId | typeof ENV_TESSIVEN_ACTIVITY_ID | 'automation';
 export type ActivityTarget = Readonly<{ kind: 'builtin'; page: BuiltinActivityPage }> | Readonly<{
-  kind: 'plugin'; pluginInstanceID: string; pluginID: string; surfaceID: string;
+  kind: 'app'; appInstanceID: string; appID: string; surfaceID: string;
 }>;
 export type ActivityNavigationRecord = Readonly<{
   version: 1; target: ActivityTarget; recentBuiltins: readonly BuiltinActivityPage[];
 }>;
-export const PENDING_ACTIVITY_PLUGIN_ID = 'redeven.activity-plugin-restore';
-const LEGACY_PLUGIN_PREFIX = 'redeven.plugin.activity:';
-export type ActivityRestoreTarget = ActivityTarget | Readonly<{ kind: 'legacy-plugin'; inventoryKey: string }>;
+export const PENDING_ACTIVITY_APP_ID = 'redeven.activity-app-restore';
+export type ActivityRestoreTarget = ActivityTarget;
 
 export function isBuiltinActivityPage(value: unknown): value is BuiltinActivityPage {
   return typeof value === 'string' && (isEnvSurfaceId(value) || value === ENV_TESSIVEN_ACTIVITY_ID || value === 'automation');
 }
 
 export function activityTargetID(target: ActivityRestoreTarget): string {
-  return target.kind === 'builtin' ? target.page : PENDING_ACTIVITY_PLUGIN_ID;
+  return target.kind === 'builtin' ? target.page : PENDING_ACTIVITY_APP_ID;
 }
 
 function targetFromRecord(value: unknown): ActivityTarget | null {
   if (!value || typeof value !== 'object') return null;
   const target = value as Record<string, unknown>;
   if (target.kind === 'builtin' && isBuiltinActivityPage(target.page)) return { kind: 'builtin', page: target.page };
-  if (target.kind === 'plugin' && ['pluginInstanceID', 'pluginID', 'surfaceID'].every(key => typeof target[key] === 'string' && target[key].trim() && target[key].length <= 512)) {
-    return { kind: 'plugin', pluginInstanceID: target.pluginInstanceID as string, pluginID: target.pluginID as string, surfaceID: target.surfaceID as string };
+  if (target.kind === 'app' && !('pluginID' in target || 'pluginInstanceID' in target)
+    && ['appInstanceID', 'appID', 'surfaceID'].every(key => typeof target[key] === 'string' && target[key].trim() && target[key].length <= 512)) {
+    return { kind: 'app', appInstanceID: target.appInstanceID as string, appID: target.appID as string, surfaceID: target.surfaceID as string };
   }
   return null;
 }
@@ -42,14 +42,7 @@ export function decodeActivityNavigation(value: unknown): ActivityNavigationReco
 }
 
 function legacyTarget(value: unknown): ActivityRestoreTarget | null {
-  if (isBuiltinActivityPage(value)) return { kind: 'builtin', page: value };
-  if (typeof value === 'string' && value.startsWith(LEGACY_PLUGIN_PREFIX)) {
-    try {
-      const inventoryKey = decodeURIComponent(value.slice(LEGACY_PLUGIN_PREFIX.length));
-      if (inventoryKey.startsWith('catalog:') || inventoryKey.startsWith('instance:')) return { kind: 'legacy-plugin', inventoryKey };
-    } catch { /* Reject malformed old IDs. */ }
-  }
-  return null;
+  return isBuiltinActivityPage(value) ? { kind: 'builtin', page: value } : null;
 }
 
 /** One product-owned record. Native UI storage already survives changing loopback ports. */
@@ -79,9 +72,8 @@ export function createActivityNavigation(options: { envID?: string; namespace?: 
     version: 1, target: initial.kind === 'builtin' ? initial : { kind: 'builtin', page: 'terminal' },
     recentBuiltins: initial.kind === 'builtin' ? [initial.page] : [],
   });
-  // Legacy dynamic IDs are validated against the directory before migration is committed.
-  if (!saved && initial.kind === 'builtin') writeUIStorageJSON(key, record());
-  let persisted = saved || initial.kind === 'builtin' ? JSON.stringify(record()) : undefined;
+  if (!saved) writeUIStorageJSON(key, record());
+  let persisted = JSON.stringify(record());
   return {
     key, initial, record,
     commit(target: ActivityTarget) {

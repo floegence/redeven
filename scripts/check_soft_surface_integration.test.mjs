@@ -62,8 +62,8 @@ test('debug settings use the shared Switch with native disabled semantics', () =
 test('high-frequency product actions keep stable geometry under the refined material', () => {
   for (const file of [
     'internal/envapp/ui_src/src/ui/downloads/DownloadTaskPanel.tsx',
-    'internal/envapp/ui_src/src/ui/plugins/ExternalPluginInstallDialog.tsx',
-    'internal/envapp/ui_src/src/ui/plugins/pluginPresentation.ts',
+    'internal/envapp/ui_src/src/ui/apps/ExternalAppInstallDialog.tsx',
+    'internal/envapp/ui_src/src/ui/apps/appPresentation.ts',
   ]) {
     assert.doesNotMatch(read(file), /active:scale/, file);
   }

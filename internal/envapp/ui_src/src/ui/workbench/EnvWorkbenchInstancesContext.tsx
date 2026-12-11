@@ -11,7 +11,7 @@ import type {
   WorkbenchOpenFilePreviewRequest,
   WorkbenchOpenTerminalRequest,
 } from './workbenchInstanceState';
-import type { RuntimeWorkbenchGitDiffTarget, RuntimeWorkbenchPluginWidgetState, RuntimeWorkbenchPreviewItem } from './runtimeWorkbenchLayout';
+import type { RuntimeWorkbenchGitDiffTarget, RuntimeWorkbenchAppWidgetState, RuntimeWorkbenchPreviewItem } from './runtimeWorkbenchLayout';
 
 export type EnvWorkbenchInstancesContextValue = Readonly<{
   terminalWidgets: Accessor<readonly import('../widgets/terminalWidgetViews').TerminalWidgetLocation[]>;
@@ -57,7 +57,7 @@ export type EnvWorkbenchInstancesContextValue = Readonly<{
   dispatchPreviewOpenRequest: (request: WorkbenchOpenFilePreviewRequest) => void;
   consumePreviewOpenRequest: (requestId: string) => void;
   registerWidgetRemoveGuard: (widgetId: string, guard: (() => boolean) | null) => void;
-  pluginSurfaceState: (widgetId: string) => RuntimeWorkbenchPluginWidgetState | null;
+  pluginSurfaceState: (widgetId: string) => RuntimeWorkbenchAppWidgetState | null;
   registerPluginSurfaceClose: (widgetId: string, close: (() => Promise<boolean>) | null) => void;
   removeWidget: (widgetId: string) => void;
   requestWidgetRemoval: (widgetId: string) => void;

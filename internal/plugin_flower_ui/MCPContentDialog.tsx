@@ -39,11 +39,11 @@ export function MCPContentDialog(props: {
       const seen = new Set<string>();
       let cursor = '';
       do {
-        if (seen.has(cursor) || seen.size >= 32) throw new Error(props.t('uiCopy.pluginFlower.catalogLimit'));
+        if (seen.has(cursor) || seen.size >= 32) throw new Error(props.t('uiCopy.appFlower.catalogLimit'));
         seen.add(cursor);
         const page = await props.transport.request<{ resources?: Resource[]; resourceTemplates?: Resource[]; prompts?: Prompt[]; nextCursor?: string }>('execute', 'mcp.content', { slot: selectedSlot, request: { operation, ...(cursor ? { cursor } : {}) } }, controller.signal);
         items.push(...(operation === 'resources/list' ? page.resources ?? [] : operation === 'resources/templates/list' ? page.resourceTemplates ?? [] : page.prompts ?? []));
-        if (items.length > 512) throw new Error(props.t('uiCopy.pluginFlower.catalogLimit'));
+        if (items.length > 512) throw new Error(props.t('uiCopy.appFlower.catalogLimit'));
         cursor = page.nextCursor ?? '';
       } while (cursor);
     }
@@ -64,21 +64,21 @@ export function MCPContentDialog(props: {
         ? resource()?.uriTemplate ? { operation: 'resources/read', template: resource()!.uriTemplate, arguments: arguments_() } : { operation: 'resources/read', uri: selected() }
         : { operation: 'prompts/get', name: selected(), arguments: arguments_() });
       if (attempt !== sequence || controller.signal.aborted) return;
-      const value = readMCPDraftContent(response, { title: `MCP: ${source}`, kind: selectedKind, parameters: selectedParameters }, props.t('uiCopy.pluginFlower.contentLimit'));
+      const value = readMCPDraftContent(response, { title: `MCP: ${source}`, kind: selectedKind, parameters: selectedParameters }, props.t('uiCopy.appFlower.contentLimit'));
       setPreview(value);
     } catch (cause) { if (attempt === sequence && !controller.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { if (attempt === sequence) setLoading(false); }
   };
-  return <Dialog open onOpenChange={open => { if (!open) props.onClose(); }} title={props.t('uiCopy.pluginFlower.mcpContent')}
+  return <Dialog open onOpenChange={open => { if (!open) props.onClose(); }} title={props.t('uiCopy.appFlower.mcpContent')}
     class="w-[min(42rem,calc(100%-1rem))]" footer={<div class="flex justify-end gap-2">
       <button class="rounded-md border px-3 py-2" onClick={props.onClose}>{props.t('common.actions.cancel')}</button>
-      <button class="rounded-md border px-3 py-2 disabled:opacity-50" disabled={!canPreview()} onClick={() => void loadPreview()}>{props.t('uiCopy.pluginFlower.preview')}</button>
-      <button class="rounded-md bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" disabled={!preview()} onClick={() => { if (preview()) { try { props.onInsert(preview()!); } catch (cause) { setError(String(cause)); } } }}>{props.t('uiCopy.pluginFlower.insertContext')}</button>
+      <button class="rounded-md border px-3 py-2 disabled:opacity-50" disabled={!canPreview()} onClick={() => void loadPreview()}>{props.t('uiCopy.appFlower.preview')}</button>
+      <button class="rounded-md bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" disabled={!preview()} onClick={() => { if (preview()) { try { props.onInsert(preview()!); } catch (cause) { setError(String(cause)); } } }}>{props.t('uiCopy.appFlower.insertContext')}</button>
     </div>}>
     <div class="space-y-3" data-plugin-flower-mcp-content>
-      <Select value={slot()} ariaLabel={props.t('uiCopy.pluginFlower.mcp')} options={(connections() ?? []).filter(item => item.resources || item.prompts).map(item => ({ value: item.slot, label: item.name || item.slot, disabled: !item.available }))} onOptionSelect={option => { reset(); setSlot(option.value); const connection = connections()?.find(item => item.slot === option.value); if (!connection?.[kind()]) setKind(connection?.resources ? 'resources' : 'prompts'); }} />
-      <Select value={kind()} ariaLabel={props.t('uiCopy.pluginFlower.mcpContent')} options={(['resources', 'prompts'] as const).map(value => ({ value, label: props.t(`uiCopy.pluginFlower.${value}`), disabled: !connections()?.find(item => item.slot === slot())?.[value] }))} onOptionSelect={option => { reset(); setKind(option.value as 'resources' | 'prompts'); }} />
-      <Select value={selected()} ariaLabel={props.t(`uiCopy.pluginFlower.${kind()}`)} options={(catalog() ?? []).map(item => ({ value: 'uriTemplate' in item && item.uriTemplate ? item.uriTemplate : 'uri' in item && item.uri ? item.uri : item.name, label: item.name }))} onOptionSelect={option => { reset(); setSelected(option.value); }} />
+      <Select value={slot()} ariaLabel={props.t('uiCopy.appFlower.mcp')} options={(connections() ?? []).filter(item => item.resources || item.prompts).map(item => ({ value: item.slot, label: item.name || item.slot, disabled: !item.available }))} onOptionSelect={option => { reset(); setSlot(option.value); const connection = connections()?.find(item => item.slot === option.value); if (!connection?.[kind()]) setKind(connection?.resources ? 'resources' : 'prompts'); }} />
+      <Select value={kind()} ariaLabel={props.t('uiCopy.appFlower.mcpContent')} options={(['resources', 'prompts'] as const).map(value => ({ value, label: props.t(`uiCopy.appFlower.${value}`), disabled: !connections()?.find(item => item.slot === slot())?.[value] }))} onOptionSelect={option => { reset(); setKind(option.value as 'resources' | 'prompts'); }} />
+      <Select value={selected()} ariaLabel={props.t(`uiCopy.appFlower.${kind()}`)} options={(catalog() ?? []).map(item => ({ value: 'uriTemplate' in item && item.uriTemplate ? item.uriTemplate : 'uri' in item && item.uri ? item.uri : item.name, label: item.name }))} onOptionSelect={option => { reset(); setSelected(option.value); }} />
       <For each={parameters()}>{argument => <label class="block text-sm"><span>{argument.name}{argument.required ? ' *' : ''}</span><input class="mt-1 w-full rounded-md border bg-background px-3 py-2" required={argument.required} value={arguments_()[argument.name] ?? ''} onInput={event => { sequence++; setLoading(false); setPreview(); setArguments(values => ({ ...values, [argument.name]: event.currentTarget.value })); }} /><Show when={argument.description}><span class="text-xs text-muted-foreground">{argument.description}</span></Show></label>}</For>
       <Show when={loading() || connections.loading || catalog.loading}><p role="status">{props.t('common.status.loading')}</p></Show>
       <Show when={error() || connections.error || catalog.error}><p role="alert" class="break-words text-sm text-destructive">{error() || String(connections.error || catalog.error)}</p></Show>

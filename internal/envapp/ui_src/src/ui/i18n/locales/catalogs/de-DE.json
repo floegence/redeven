@@ -305,7 +305,7 @@
       "codespacesTooling": "Codespaces & Werkzeuge",
       "security": "Sicherheit",
       "aiConfiguration": "KI-Konfiguration",
-      "plugins": "Installierte Apps",
+      "apps": "Installierte Apps",
       "diagnostics": "Diagnose"
     },
     "autoSave": {
@@ -383,7 +383,7 @@
         "terminal": "Terminal"
       }
     },
-    "plugins": {
+    "apps": {
       "installed": "Installierte Apps",
       "generation": "App-Erstellung",
       "previewEmpty": "Keine App-Vorschau verfügbar",
@@ -6918,7 +6918,7 @@
     }
   },
   "uiCopy": {
-    "plugin": {
+    "app": {
       "filterPlugins": "Apps filtern",
       "continuity": {
         "ready": "Bereit",
@@ -8020,7 +8020,7 @@
       "homeDirectoryDescription": "Laufzeit-Home-Verzeichnis für lokalen Zustand und Shell-Standardeinstellungen.",
       "shellDescription": "Standardmäßige Shell-Datei für neue Terminal-Sitzungen der Laufzeit."
     },
-    "pluginFlower": {
+    "appFlower": {
       "conversationEnded": "Diese Unterhaltung ist beendet.",
       "reviewUnavailable": "Die Einstellungen konnten nicht bestätigt werden. Öffnen Sie das Fenster erneut, um die aktuellen Werte zu prüfen.",
       "title": "Flower für diese App",
@@ -8593,7 +8593,7 @@
       "configuration": "Konfiguration und Identität",
       "credentials": "Zugangsdaten",
       "flower": "Flower",
-    "plugins": "Apps",
+    "apps": "Apps",
       "skills": "Verwaltete Skills",
       "computer": "Computer und Browser",
       "task_files": "Arbeitsdateien",
@@ -8605,7 +8605,7 @@
       "terminal": "Terminal",
       "favorites": "Ordnerfavoriten",
       "read_state": "Lesestatus",
-      "plugin_drafts": "App-Entwürfe",
+      "app_drafts": "App-Entwürfe",
       "snapshots": "Wiederherstellungssnapshots",
       "cache": "Cache",
       "runtime": "Laufzeitkoordination",
@@ -8716,7 +8716,7 @@
         "configuration": "Einstellungen und Identität zur Erkennung und Konfiguration dieser Umgebung.",
         "credentials": "Gespeicherte Zugangsdaten für Verbindungen und Modellanbieter. Über die jeweiligen Einstellungen verwalten.",
         "flower": "Flower-Unterhaltungsdaten, aufbewahrte Screenshots und Bilder sowie Arbeitsdateien. Arbeitsdateien lassen sich separat löschen, ohne den Unterhaltungsverlauf zu entfernen.",
-        "plugins": "Installierte Apps samt Daten und Erstellungsressourcen. Installationen im App Center verwalten.",
+        "apps": "Installierte Apps samt Daten und Erstellungsressourcen. Installationen im App Center verwalten.",
         "skills": "Verwaltete Skill-Pakete und Einstellungen. Geteilte Skills außerhalb der Umgebung sind ausgeschlossen.",
         "computer": "Browsersoftware, Profile und Verbindungsdaten. Screenshots und Bilder von Flower werden unter Flower erfasst. Hier lassen sich nur die ausdrücklich aufgeführten Caches leeren.",
         "task_files": "Temporäre Arbeits- und Bereitstellungsdateien von Flower. Nach Abschluss laufender Aufgaben pro Gespräch bereinigen.",
@@ -8729,7 +8729,7 @@
         "terminal": "Terminaleinstellungen und gespeicherte Sitzungsdaten. Aufbewahrung über die Terminaleinstellungen verwalten.",
         "favorites": "Gespeicherte Ordnerfavoriten. Inhalte der referenzierten Ordner zählen nicht mit.",
         "read_state": "Lesepositionen und Ungelesen-Status für die Gesprächsoberfläche.",
-        "plugin_drafts": "App-Entwürfe und deren Produktzustand. Über den Erstellungsverlauf verwalten.",
+        "app_drafts": "App-Entwürfe und deren Produktzustand. Über den Erstellungsverlauf verwalten.",
         "snapshots": "Von der Flower-Diagnose verwaltete Wiederherstellungsdaten, kein entbehrlicher Browser-Cache.",
         "cache": "Erneuerbare Daten. Nur Caches mit ausdrücklicher Bereinigungsaktion lassen sich hier entfernen.",
         "runtime": "Laufzeitkoordination und Prozesszustand. Aktive Dienste können diese Daten benötigen.",

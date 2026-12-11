@@ -43,7 +43,7 @@ export const enUS = defineDictionary({
     "configuration": "Environment settings and identity. These files are required to recognize and configure this environment.",
     "credentials": "Saved credentials for configured connections and model providers. Manage them through their settings, not by deleting files.",
     "flower": "Flower conversation data, retained screenshots and images, and task working files. Working files can be cleared separately without deleting conversation history.",
-    "plugins": "Installed apps, their data and authoring resources. Manage installations in App Center.",
+    "apps": "Installed apps, their data and authoring resources. Manage installations in App Center.",
     "skills": "Managed skill packages and their configuration. Shared skills outside this environment are excluded.",
     "computer": "Browser software, profiles and connection records. Flower screenshots and images are counted under Flower. Only the explicitly listed caches can be cleared here.",
     "task_files": "Scratch and staging files for Flower conversations. Clear them from the corresponding conversation after active work finishes.",
@@ -56,7 +56,7 @@ export const enUS = defineDictionary({
     "terminal": "Terminal settings and retained session data. Manage retention through Terminal settings.",
     "favorites": "Saved directory favorites. The contents of the bookmarked directories are not included.",
     "read_state": "Conversation read positions and unread state used by the interface.",
-    "plugin_drafts": "App creation drafts and their product state. Manage drafts through creation history.",
+    "app_drafts": "App creation drafts and their product state. Manage drafts through creation history.",
     "snapshots": "Retained recovery material managed by Flower diagnostics. It is not disposable browser cache.",
     "cache": "Regenerable data. Only caches with an explicit owner cleanup action can be removed here.",
     "runtime": "Runtime coordination and process state. These records may be needed by active services.",
@@ -159,7 +159,7 @@ export const enUS = defineDictionary({
     "configuration": "Configuration and identity",
     "credentials": "Credentials",
     "flower": "Flower",
-    "plugins": "Apps",
+    "apps": "Apps",
     "skills": "Managed skills",
     "computer": "Computer and browser",
     "task_files": "Task working files",
@@ -172,7 +172,7 @@ export const enUS = defineDictionary({
     "terminal": "Terminal",
     "favorites": "Directory favorites",
     "read_state": "Conversation read state",
-    "plugin_drafts": "App drafts",
+    "app_drafts": "App drafts",
     "snapshots": "Recovery snapshots",
     "cache": "Cache",
     "runtime": "Runtime coordination",
@@ -964,7 +964,7 @@ export const enUS = defineDictionary({
     },
   },
   uiCopy: {
-    plugin: {
+    app: {
       connections: {
         "title": "Connections",
         "connector": "Connector",
@@ -1730,7 +1730,7 @@ export const enUS = defineDictionary({
         noNewPermissionGrants: 'No new grants',
       },
     },
-    pluginFlower: {
+    appFlower: {
       pickTitle: "Choose a Flower conversation",
       pickFailed: "Could not confirm your selection. No new access was granted.",
       pickRead: "Read the selected conversation",
@@ -2075,7 +2075,7 @@ export const enUS = defineDictionary({
     updatedMessage: 'Redeven will use {language}.',
   },
   settings: {
-    plugins: {"installed": "Installed apps", "generation": "App creation", "previewEmpty": "No app previews available", "target": "App settings", "noOptions": "No configuration options", "unavailable": "Configuration unavailable"},
+    apps: {"installed": "Installed apps", "generation": "App creation", "previewEmpty": "No app previews available", "target": "App settings", "noOptions": "No configuration options", "unavailable": "Configuration unavailable"},
     "conversationDefaults": {"title": "Personal conversation defaults", "description": "Remembered model, reasoning and working directory for new conversations. Composer choices also update these defaults.", "environmentDirectory": "Use the environment working directory"}, "workbench": {"canvasTheme": "Workbench canvas theme", "themes": {"default": "Default", "vibrancy": "Vibrancy", "mica": "Mica", "midnight": "Midnight", "aurora": "Aurora", "terminal": "Terminal"}},
     runtimeTitle: 'Settings',
     operationUnknown: 'The operation result is not confirmed. Refresh to check its status before making another change.',
@@ -2103,7 +2103,7 @@ export const enUS = defineDictionary({
       codespacesTooling: 'Codespaces & Tooling',
       security: 'Security',
       aiConfiguration: 'AI configuration',
-      plugins: 'Installed Apps',
+      apps: 'Installed Apps',
       diagnostics: 'Diagnostics',
     },
     autoSave: {

@@ -305,7 +305,7 @@
       "codespacesTooling": "Codespaces 與工具",
       "security": "安全",
       "aiConfiguration": "AI 設定",
-      "plugins": "已安裝的應用程式",
+      "apps": "已安裝的應用程式",
       "diagnostics": "診斷"
     },
     "autoSave": {
@@ -383,7 +383,7 @@
         "terminal": "終端機"
       }
     },
-    "plugins": {
+    "apps": {
       "installed": "已安裝的應用程式",
       "generation": "應用程式創作",
       "previewEmpty": "目前沒有應用程式預覽",
@@ -6918,7 +6918,7 @@
     }
   },
   "uiCopy": {
-    "plugin": {
+    "app": {
       "filterPlugins": "篩選應用程式",
       "continuity": {
         "ready": "已就緒",
@@ -8016,7 +8016,7 @@
       "homeDirectoryDescription": "執行環境主目錄，用於儲存本機狀態和設定預設 Shell。",
       "shellDescription": "建立執行環境終端工作階段時使用的預設 Shell 執行檔。"
     },
-    "pluginFlower": {
+    "appFlower": {
       "conversationEnded": "此對話已結束。",
       "reviewUnavailable": "無法確認設定，請重新開啟面板查看目前的設定。",
       "title": "此應用程式的 Flower",
@@ -8589,7 +8589,7 @@
       "configuration": "設定與身分",
       "credentials": "憑證",
       "flower": "Flower",
-    "plugins": "應用程式",
+    "apps": "應用程式",
       "skills": "受管理技能",
       "computer": "電腦與瀏覽器",
       "task_files": "任務工作檔案",
@@ -8601,7 +8601,7 @@
       "terminal": "終端機",
       "favorites": "目錄收藏",
       "read_state": "對話已讀狀態",
-      "plugin_drafts": "應用程式草稿",
+      "app_drafts": "應用程式草稿",
       "snapshots": "復原快照",
       "cache": "快取",
       "runtime": "執行階段協調狀態",
@@ -8712,7 +8712,7 @@
         "configuration": "環境設定與身分資訊，是辨識及設定此環境所必需的資料。",
         "credentials": "已設定連線和模型供應商的憑證。請透過對應設定管理，不要直接刪除檔案。",
         "flower": "Flower 對話資料、保留的螢幕擷取與圖片，以及任務工作檔案。工作檔案可單獨清除，不會刪除對話紀錄。",
-        "plugins": "已安裝的應用程式及其資料與創作資源。請在應用程式中心管理安裝。",
+        "apps": "已安裝的應用程式及其資料與創作資源。請在應用程式中心管理安裝。",
         "skills": "受管理的技能套件及其設定，不包含此環境之外的共用技能。",
         "computer": "瀏覽器程式、設定檔與連線紀錄。Flower 的螢幕擷取與圖片計入 Flower，此處僅可清除明確列出的快取。",
         "task_files": "Flower 對話的暫存與待處理檔案。請等待執行中的工作結束，再依對話清除。",
@@ -8725,7 +8725,7 @@
         "terminal": "終端機設定及保留的工作階段資料。請在終端機設定中管理保留原則。",
         "favorites": "已儲存的目錄收藏，不包含所收藏目錄中的內容。",
         "read_state": "介面使用的對話閱讀位置和未讀狀態。",
-        "plugin_drafts": "應用程式創作草稿及其產品狀態。請透過創作紀錄管理草稿。",
+        "app_drafts": "應用程式創作草稿及其產品狀態。請透過創作紀錄管理草稿。",
         "snapshots": "Flower 診斷管理的復原資料，並非可任意捨棄的瀏覽器快取。",
         "cache": "可重新產生的資料。此處僅允許移除具有明確清除操作的快取。",
         "runtime": "執行協調與程序狀態，執行中的服務可能仍需要這些紀錄。",

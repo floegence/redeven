@@ -7,10 +7,10 @@ import { page } from 'vitest/browser';
 import { SettingsDialog } from '../../../../../../settings_ui/src/SettingsDialog';
 import { createSettingsSession } from '../../../../../../settings_ui/src/settingsSession';
 import { HostedSettingsPanel, SettingsPanelContext, type SettingsPanelRegistration } from '../../../../../../settings_ui/src/SettingsPanelHost';
-import { ActivityPluginSurfaceWindow } from '../../plugins/ActivityPluginSurfaceWindow';
+import { ActivityAppSurfaceWindow } from '../../apps/ActivityAppSurfaceWindow';
 import { EnvAppFloatingWindowStackProvider } from '../../context/EnvAppFloatingWindowStackContext';
-vi.mock('../../plugins/PluginSurfaceFrame', () => ({
-  PluginSurfaceBody: () => <iframe title="Plugin content" srcdoc="<button>Plugin action</button>" style={{ width: '100%', height: '100%' }} />,
+vi.mock('../../apps/AppSurfaceFrame', () => ({
+  AppSurfaceBody: () => <iframe title="Plugin content" srcdoc="<button>Plugin action</button>" style={{ width: '100%', height: '100%' }} />,
 }));
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.replaceChildren(); });
@@ -75,18 +75,18 @@ it.each([1280, 390])('hands modal focus and pointer access to a retained Activit
   await page.viewport(width, 850);
   const host = document.createElement('div'); document.body.append(host);
   let session!: ReturnType<typeof createSettingsSession>;
-  const target = { pluginID: 'com.example.metrics', pluginInstanceID: 'metrics', surfaceID: 'dashboard', expectedManagementRevision: 1, displayName: 'Metrics' };
+  const target = { appID: 'com.example.metrics', appInstanceID: 'metrics', surfaceID: 'dashboard', expectedManagementRevision: 1, displayName: 'Metrics' };
   const windowProps = { instanceID: 'settings-handoff-plugin', target,
-    coordinator: {} as Parameters<typeof ActivityPluginSurfaceWindow>[0]['coordinator'],
-    confirmationQueue: {} as Parameters<typeof ActivityPluginSurfaceWindow>[0]['confirmationQueue'],
+    coordinator: {} as Parameters<typeof ActivityAppSurfaceWindow>[0]['coordinator'],
+    confirmationQueue: {} as Parameters<typeof ActivityAppSurfaceWindow>[0]['confirmationQueue'],
     onActivate: () => {}, onClosed: () => {}, onEndPluginSession: async () => true, onRetirementError: () => {},
   };
   dispose = render(() => {
     session = createSettingsSession();
     const [admitted, setAdmitted] = createSignal(false);
     return <FloeProvider><EnvAppFloatingWindowStackProvider>
-      <button onClick={() => session.open({ section: 'plugins' })}>Open settings</button>
-      <Show when={admitted()}><ActivityPluginSurfaceWindow {...windowProps} visible={!session.present()} active={!session.present()} focusRequest={1} /></Show>
+      <button onClick={() => session.open({ section: 'apps' })}>Open settings</button>
+      <Show when={admitted()}><ActivityAppSurfaceWindow {...windowProps} visible={!session.present()} active={!session.present()} focusRequest={1} /></Show>
       <SettingsDialog globalZIndex={4000} open={session.target() !== null} present={session.present()} onPresenceChange={session.setPresent} onClose={session.close} title="Settings" closeLabel="Close settings">
         <button onClick={() => { setAdmitted(true); session.close(); }}>Open plugin</button>
       </SettingsDialog>
@@ -102,7 +102,7 @@ it.each([1280, 390])('hands modal focus and pointer access to a retained Activit
     return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === frame;
   };
   await expect.poll(isHit).toBe(true);
-  session.open({ section: 'plugins' });
+  session.open({ section: 'apps' });
   await expect.element(page.getByRole('button', { name: 'Open plugin', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Open plugin', exact: true }).click();
   await expect.poll(() => session.present()).toBe(false);

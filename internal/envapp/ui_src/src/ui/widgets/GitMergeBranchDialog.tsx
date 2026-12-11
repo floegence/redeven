@@ -73,7 +73,7 @@ function outcomeLabel(outcome: string | undefined, i18n: ReturnType<typeof useI1
     case 'merge_commit':
       return i18n.t('gitPresentation.mergeCommit');
     case 'blocked':
-      return i18n.t('uiCopy.plugin.blocked');
+      return i18n.t('uiCopy.app.blocked');
     default:
       return i18n.t('uiCopy.preview.eyebrow');
   }

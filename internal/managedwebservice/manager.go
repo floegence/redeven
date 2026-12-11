@@ -134,7 +134,7 @@ func New(opts ManagerOptions) (*Manager, error) {
 	}
 	m.adoptionReporter = &marketstats.Reporter{
 		Path: filepath.Join(root, "adoptions.sqlite"), Client: m.downloads.packageHTTPClient(),
-		Origin: strings.TrimSpace(os.Getenv("REDEVEN_PLUGIN_MARKET_ORIGIN")),
+		Origin: strings.TrimSpace(os.Getenv("REDEVEN_APP_MARKET_ORIGIN")),
 		Collect: func(ctx context.Context, store *marketstats.Store) error {
 			return m.registry.CollectTemplateAdoptions(ctx, store.Record)
 		},

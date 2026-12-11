@@ -123,7 +123,7 @@ const openProduct = async (ready, draftID) => {
   browser = await chromium.launch({ headless: true, args: ['--use-mock-keychain', '--password-store=basic'] });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US', colorScheme: 'light' });
   const url = new URL('_redeven_proxy/env/', ready.local_ui_url);
-  if (draftID) url.searchParams.set('plugin_draft', draftID);
+  if (draftID) url.searchParams.set('app_draft', draftID);
   ({ page } = await openEnvPage(context, url.href));
   page.on('pageerror', error => errors.push({ phase: report.phase, message: error.message, stack: error.stack }));
   page.on('framenavigated', frame => {
@@ -158,7 +158,7 @@ const completedTurn = async (priorTurn = '') => {
   (report.turns ??= []).push(detail);
   assert.equal(detail.current.failure ?? null, null);
   assert.ok(detail.thread.model_context?.used_at, 'canonical context use receipt');
-  assert.match(JSON.stringify(detail.thread.model_context), /plugin.author/);
+  assert.match(JSON.stringify(detail.thread.model_context), /app\.author/);
   return detail.current.turn_id;
 };
 
@@ -172,12 +172,12 @@ try {
     .locator('nav[data-floe-shell-slot="activity-bar"]')
     .getByRole('button', { name: 'Plugins', exact: true })
     .click();
-  await page.locator('[data-plugin-center-market-action]').click();
-  await page.locator('[data-plugin-center-create-plugin]').click();
-  let workspace = page.locator('[data-plugin-creation-workspace]');
+  await page.locator('[data-app-center-market-action]').click();
+  await page.locator('[data-app-center-create-app]').click();
+  let workspace = page.locator('[data-app-creation-workspace]');
   await expect(workspace.locator('.plugin-creation-intro h2')).toBeVisible();
   await expect(workspace.locator('textarea').first()).toBeEnabled();
-  await expect(page.locator('[data-redeven-plugin-creation-page] .display-mode-page-shell')).toHaveCount(0);
+  await expect(page.locator('[data-redeven-app-creation-page] .display-mode-page-shell')).toHaveCount(0);
   await page.screenshot({ path: path.join(reportRoot, 'creation-entry.png') });
   await workspace
     .locator('textarea')
@@ -204,7 +204,7 @@ try {
   let frame = workspace.frameLocator('iframe');
   await Promise.race([
     frame.getByRole('button', { name: 'Start', exact: true }).waitFor({ timeout: 900000 }),
-    workspace.locator('[data-plugin-surface-diagnostics]').waitFor({ state: 'attached', timeout: 900000 }).then(async () => { throw new Error('Generated preview failed: ' + await workspace.locator('[aria-label="Preview"]').innerText()); }),
+    workspace.locator('[data-app-surface-diagnostics]').waitFor({ state: 'attached', timeout: 900000 }).then(async () => { throw new Error('Generated preview failed: ' + await workspace.locator('[aria-label="Preview"]').innerText()); }),
   ]);
   // A successful first artifact can appear while Flower is still running its
   // checks. Review its completed result before exercising the retained preview.
@@ -214,7 +214,7 @@ try {
   const initialBuildLabel = await workspace.locator('.plugin-creation-version-label').innerText();
   assert.match(initialBuildLabel, /^Build [1-9][0-9]*$/);
   report.initialPreviewBuild = initialBuildLabel;
-  await expect(workspace.locator('[data-plugin-surface-host]')).toHaveAttribute('data-surface-instance-id', /.+/, { timeout: 30000 });
+  await expect(workspace.locator('[data-app-surface-host]')).toHaveAttribute('data-surface-instance-id', /.+/, { timeout: 30000 });
   await frame.getByText('25:00', { exact: true }).waitFor();
   await frame.getByRole('button', { name: 'Start', exact: true }).click();
   await frame.getByText('24:59', { exact: true }).waitFor({ timeout: 5000 });
@@ -253,11 +253,11 @@ try {
   await page.screenshot({
     path: path.join(reportRoot, 'generated-preview.png'),
   });
-  const previewInstance = await workspace.locator('[data-plugin-surface-host]').getAttribute('data-surface-instance-id');
+  const previewInstance = await workspace.locator('[data-app-surface-host]').getAttribute('data-surface-instance-id');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveClass(/dark/);
   await expect.poll(() => frame.locator('html').evaluate(element => getComputedStyle(element).colorScheme)).toBe('dark');
-  await expect(workspace.locator('[data-plugin-surface-host]')).toHaveAttribute('data-surface-instance-id', previewInstance);
+  await expect(workspace.locator('[data-app-surface-host]')).toHaveAttribute('data-surface-instance-id', previewInstance);
   await page.screenshot({ path: path.join(reportRoot, 'generated-preview-dark.png') });
   await page.setViewportSize({ width: 390, height: 844 });
   await workspace.getByRole('tab', { name: 'Preview', exact: true }).click();
@@ -293,7 +293,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await workspace.getByRole('tab', { name: 'Preview', exact: true }).click();
   await frame.getByText('Focus session ready', { exact: true }).waitFor({ timeout: 60000 });
-  await expect(workspace.locator('[data-plugin-surface-host]')).toHaveAttribute('data-surface-instance-id', /.+/, { timeout: 30000 });
+  await expect(workspace.locator('[data-app-surface-host]')).toHaveAttribute('data-surface-instance-id', /.+/, { timeout: 30000 });
   await workspace.getByRole('button', { name: 'More actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Preview versions', exact: true }).click();
   await page.getByRole('menuitem', { name: new RegExp('^' + initialBuildLabel + ' ·') }).click();
@@ -310,7 +310,7 @@ try {
   await page.keyboard.press('Escape');
   await expect(workspace).toHaveAttribute('data-project-id', report.draftID);
   await expect(workspace).toHaveAttribute('data-thread-id', report.threadID);
-  await expect(workspace.locator('[data-plugin-surface-diagnostics]')).toHaveCount(0);
+  await expect(workspace.locator('[data-app-surface-diagnostics]')).toHaveCount(0);
   await frame.getByRole('button', { name: 'Begin focus', exact: true }).waitFor();
   await page.screenshot({ path: path.join(reportRoot, 'revised-preview-mobile.png') });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -332,12 +332,12 @@ try {
   await writeFile(path.join(reportRoot, 'runtime-before-restart.log'), runtime.state.stdout + runtime.state.stderr, { mode: 0o600 });
   const restarted = await startProduct();
   await openProduct(restarted, report.draftID);
-  workspace = page.locator('[data-plugin-creation-workspace]');
+  workspace = page.locator('[data-app-creation-workspace]');
   frame = workspace.frameLocator('iframe');
   await expect(workspace).toHaveAttribute('data-project-id', report.draftID);
   await expect(workspace).toHaveAttribute('data-thread-id', report.threadID);
   await frame.getByText('Focus session ready', { exact: true }).waitFor({ timeout: 60000 });
-  await expect(workspace.locator('[data-plugin-surface-host]')).toHaveAttribute('data-surface-instance-id', /.+/, { timeout: 30000 });
+  await expect(workspace.locator('[data-app-surface-host]')).toHaveAttribute('data-surface-instance-id', /.+/, { timeout: 30000 });
   await phase('Continuing authoring after full process restart');
   const preRestartBuild = await workspace.locator('.plugin-creation-version-label').innerText();
   await workspace.locator('.plugin-creation-flower-composer textarea').fill(browserReviewBoundary + '\n\n' + `Continue this same app draft. Read redeven-app-authoring and app_author_get_status, inspect the current source, and increment only its current package patch version. Preserve the exact Focus session ready heading, Begin focus, Pause, Reset, timer behavior, identity and layout. Run the real tests and app_author_build. Do not install or grant permissions. Report the successful artifact.`);
@@ -346,15 +346,15 @@ try {
   await expect(workspace.locator('.plugin-creation-version-label')).not.toHaveText(preRestartBuild);
   await expect(frame.getByText('Focus session ready', { exact: true })).toBeVisible();
   await workspace.getByRole('button', { name: 'Update', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Update plugin', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Update app', exact: true }).click();
   await workspace.getByRole('button', { name: 'Open', exact: true }).waitFor({ timeout: 30000 });
   report.assertions.push('The same canonical thread authors and builds a new version after full process restart, then follows the latest preview and updates the installation through explicit review');
   await workspace.getByRole('button', { name: 'Open', exact: true }).click();
   report.assertions.push('A complete product process restart restores the durable draft, canonical thread, revision and installation');
   await expect(workspace).toHaveAttribute('data-project-id', report.draftID);
-  const installedWindow = page.locator('[data-redeven-plugin-activity-window]').filter({ visible: true });
+  const installedWindow = page.locator('[data-redeven-app-activity-window]').filter({ visible: true });
   const installedFrame = installedWindow.frameLocator('iframe');
-  const installedInstanceID = await installedWindow.locator('[data-plugin-surface-host]').getAttribute('data-plugin-instance-id');
+  const installedInstanceID = await installedWindow.locator('[data-app-surface-host]').getAttribute('data-app-instance-id');
   assert.ok(installedInstanceID, 'installed surface has its own durable instance');
   await installedFrame.getByRole('button', { name: 'Begin focus', exact: true }).waitFor();
   await installedFrame.getByText('25:00', { exact: true }).waitFor();
@@ -372,10 +372,10 @@ try {
   });
   try {
     const localizedURL = new URL('_redeven_proxy/env/', restarted.local_ui_url);
-    localizedURL.searchParams.set('plugin_draft', report.draftID);
+    localizedURL.searchParams.set('app_draft', report.draftID);
     const { page: localizedPage } = await openEnvPage(localizedContext, localizedURL.href);
     localizedPage.on('pageerror', error => errors.push({ phase: 'Chinese canvas review', message: error.message, stack: error.stack }));
-    const localizedWorkspace = localizedPage.locator('[data-plugin-creation-workspace]');
+    const localizedWorkspace = localizedPage.locator('[data-app-creation-workspace]');
     await expect(localizedWorkspace).toHaveAttribute('data-thread-id', report.threadID);
     await expect(localizedWorkspace.getByRole('button', { name: '适应画布', exact: true })).toBeVisible();
     const localizedFrame = localizedWorkspace.frameLocator('iframe');
@@ -394,7 +394,7 @@ try {
     await expect(localizedFrame.getByRole('button', { name: 'Begin focus', exact: true })).toBeVisible();
     assert.equal(await localizedWorkspace.evaluate(element => element.scrollWidth > innerWidth), false, 'Chinese canvas fits a narrow viewport');
     await localizedPage.screenshot({ path: path.join(reportRoot, 'revised-preview-mobile-zh-CN.png') });
-    await localizedPage.locator('[data-plugin-workspace-return]').click();
+    await localizedPage.locator('[data-app-workspace-return]').click();
     await localizedWorkspace.waitFor({ state: 'detached' });
     report.assertions.push('The actual restored draft renders Chinese canvas controls and native right-click comments at desktop and mobile widths');
   } finally {
@@ -404,22 +404,22 @@ try {
     'Product review installs the current preview, survives reload and opens the formal application',
   );
   await phase('Formal application verified after reload');
-  await page.locator('[data-plugin-page-navigation]').getByRole('button', { name: 'Back to creation history', exact: true }).click();
-  await page.locator('[data-plugin-history-entry="' + report.draftID + '"]').click();
+  await page.locator('[data-app-page-navigation]').getByRole('button', { name: 'Back to creation history', exact: true }).click();
+  await page.locator('[data-app-history-entry="' + report.draftID + '"]').click();
   await expect(workspace).toHaveAttribute('data-project-id', report.draftID);
   await expect(workspace).toHaveAttribute('data-thread-id', report.threadID);
   await workspace.getByRole('button', { name: 'More actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Delete project', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete project', exact: true }).click();
   await workspace.waitFor({ state: 'detached' });
-  await page.locator('[data-plugin-page-navigation]').getByRole('button', { name: 'Back to App Center', exact: true }).click();
+  await page.locator('[data-app-page-navigation]').getByRole('button', { name: 'Back to App Center', exact: true }).click();
   await page.getByRole('tab', { name: /^Installed/ }).click();
-  const installedCard = page.locator('[data-plugin-directory-card]').filter({ hasText: 'Focus Timer' });
-  const pin = installedCard.locator('[data-plugin-quick-pin]');
+  const installedCard = page.locator('[data-app-directory-card]').filter({ hasText: 'Focus Timer' });
+  const pin = installedCard.locator('[data-app-quick-pin]');
   await expect(pin).toHaveAttribute('aria-pressed', 'false');
   await pin.click();
   await expect(pin).toHaveAttribute('aria-pressed', 'true');
-  await installedCard.locator('[data-plugin-center-item]').hover();
+  await installedCard.locator('[data-app-center-item]').hover();
   await expect.poll(() => pin.evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   assert.deepEqual(await pin.evaluate(element => ({
     border: getComputedStyle(element).borderWidth,
@@ -428,8 +428,8 @@ try {
   })), { border: '0px', shadow: 'none', filled: true });
   await page.reload();
   await page.getByRole('tab', { name: 'Activity', exact: true }).click();
-  await page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first().click();
-  await page.locator('[data-plugin-center-market-action]').click();
+  await page.locator('[aria-controls="redeven-app-switcher"]').filter({ visible: true }).first().click();
+  await page.locator('[data-app-center-market-action]').click();
   await page.getByRole('tab', { name: /^Installed/ }).click();
   await expect(pin).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: path.join(reportRoot, 'installed-pinned-icon.png') });
@@ -437,7 +437,7 @@ try {
   await expect(pin).toHaveAttribute('aria-pressed', 'false');
   report.assertions.push('Installed plugin pin persists across reload and uses only a filled icon, without a resting button enclosure');
   await installedCard.getByRole('button', { name: 'Open', exact: true }).click();
-  const retainedFrame = page.locator(`[data-plugin-surface-host][data-plugin-instance-id="${installedInstanceID}"]`).frameLocator('iframe');
+  const retainedFrame = page.locator(`[data-app-surface-host][data-app-instance-id="${installedInstanceID}"]`).frameLocator('iframe');
   await retainedFrame.getByRole('button', { name: 'Begin focus', exact: true }).click();
   await retainedFrame.getByText('24:59', { exact: true }).waitFor({ timeout: 5000 });
   await retainedFrame.getByRole('button', { name: 'Pause', exact: true }).click();
@@ -449,7 +449,7 @@ try {
 } catch (error) {
   report.error = String(error);
   if (page) {
-    report.surfaceDiagnostics = await page.locator('[data-plugin-surface-diagnostics]').allTextContents().catch(() => []);
+    report.surfaceDiagnostics = await page.locator('[data-app-surface-diagnostics]').allTextContents().catch(() => []);
     report.failedAction = await page.locator('.plugin-creation-submit-intents button').evaluate(element => {
       const describe = node => { const style = getComputedStyle(node); return { tag: node.tagName, class: node.className, inert: node.inert, hidden: node.hidden, attributes: Object.fromEntries(Array.from(node.attributes).filter(a => !['class', 'style'].includes(a.name)).map(a => [a.name, a.value])), pointerEvents: style.pointerEvents, position: style.position, zIndex: style.zIndex, rect: node.getBoundingClientRect().toJSON() }; };
       const ancestors = []; for (let node = element; node; node = node.parentElement) ancestors.push(describe(node));

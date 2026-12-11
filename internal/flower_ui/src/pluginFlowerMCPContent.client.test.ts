@@ -30,13 +30,13 @@ it('requires template parameters and adds selected MCP content without sending o
  });
  dispose=render(()=>createComponent(MCPContentDialog,{transport:{request} as unknown as PluginFlowerTransport,t:key=>key,onClose:vi.fn(),onInsert:inserted}),document.body);
  await vi.waitFor(()=>expect(document.querySelectorAll('option')).toHaveLength(4));
- select('uiCopy.pluginFlower.resources','device://board/{register}');
+ select('uiCopy.appFlower.resources','device://board/{register}');
  await vi.waitFor(()=>expect(document.querySelector('input')).not.toBeNull());
- expect(button('uiCopy.pluginFlower.preview').disabled).toBe(true);
+ expect(button('uiCopy.appFlower.preview').disabled).toBe(true);
  const input=document.querySelector('input')!;input.value='status';input.dispatchEvent(new Event('input',{bubbles:true}));
- button('uiCopy.pluginFlower.preview').click();
+ button('uiCopy.appFlower.preview').click();
  await vi.waitFor(()=>expect(document.querySelector('pre')?.textContent).toContain('21 C'));
- expect(inserted).not.toHaveBeenCalled();button('uiCopy.pluginFlower.insertContext').click();
+ expect(inserted).not.toHaveBeenCalled();button('uiCopy.appFlower.insertContext').click();
  expect(inserted.mock.calls[0]?.[0].content).toContain('21 C');
  expect(request.mock.calls.every(call=>call[1]==='mcp.connections' ? call[0]==='read' : call[1]==='mcp.content' && call[0]==='execute')).toBe(true);
 });

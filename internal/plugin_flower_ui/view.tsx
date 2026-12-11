@@ -86,7 +86,7 @@ export async function mount(options: CapabilityViewMount): Promise<CapabilityVie
     function Content() {
       const theme = useTheme();
       const notifications = useNotification();
-      reportDraftError = error => notifications.error(i18n().t('uiCopy.pluginFlower.title'), error instanceof Error ? error.message : String(error));
+      reportDraftError = error => notifications.error(i18n().t('uiCopy.appFlower.title'), error instanceof Error ? error.message : String(error));
       for (const error of draftErrors.splice(0)) reportDraftError(error);
       const [configurationPending, setConfigurationPending] = createSignal(false);
       const [mcpInsertion, setMCPInsertion] = createSignal<FlowerDraftInsertion>();
@@ -109,7 +109,7 @@ export async function mount(options: CapabilityViewMount): Promise<CapabilityVie
           setSettingsRevision(value => value + 1);
         } catch (error) {
           if (!options.signal.aborted && !isDismissedReview(error)) {
-            notifications.error(i18n().t('uiCopy.pluginFlower.title'), i18n().t('uiCopy.pluginFlower.reviewUnavailable'));
+            notifications.error(i18n().t('uiCopy.appFlower.title'), i18n().t('uiCopy.appFlower.reviewUnavailable'));
           }
         } finally { setConfigurationPending(false); }
       };
@@ -117,11 +117,11 @@ export async function mount(options: CapabilityViewMount): Promise<CapabilityVie
         open: target => { void configure(target.section === 'extensions' ? 'skills' : target.section === 'permission_policy' ? 'permissions' : 'models'); },
         close: () => {}, target: () => null, present: configurationPending, register: () => () => {},
       };
-      const toolbar = <Dropdown trigger={<Settings class="h-4 w-4" />} triggerAriaLabel={i18n().t('uiCopy.pluginFlower.title')}
-        items={(['tools', 'skills', 'mcp', 'mcpContent', 'permissions', 'computer'] as const).map(id => ({ id, label: i18n().t(`uiCopy.pluginFlower.${id}`), disabled: configurationPending() }))}
+      const toolbar = <Dropdown trigger={<Settings class="h-4 w-4" />} triggerAriaLabel={i18n().t('uiCopy.appFlower.title')}
+        items={(['tools', 'skills', 'mcp', 'mcpContent', 'permissions', 'computer'] as const).map(id => ({ id, label: i18n().t(`uiCopy.appFlower.${id}`), disabled: configurationPending() }))}
         onSelect={id => { if (id === 'mcpContent') { const insert = captureDraft?.(); if (insert) setMCPInsertion(() => insert); } else if (['tools', 'skills', 'mcp', 'permissions', 'computer'].includes(id)) void configure(id as 'tools' | 'skills' | 'mcp' | 'permissions' | 'computer'); }} />;
       return <SettingsPanelContext.Provider value={settingsHost}>
-        <Show when={!ended()} fallback={<div class="m-auto p-4 text-sm text-muted-foreground" role="status" data-flower-conversation-ended>{i18n().t('uiCopy.pluginFlower.conversationEnded')}</div>}>
+        <Show when={!ended()} fallback={<div class="m-auto p-4 text-sm text-muted-foreground" role="status" data-flower-conversation-ended>{i18n().t('uiCopy.appFlower.conversationEnded')}</div>}>
         <FlowerSurface restoredTransportOutbox={outbox} adapter={adapter} copy={copy()} draftCoordinator={ownedCoordinator} settingsRevision={settingsRevision}
           filesystemScopeKey={key} threadListPreferenceScope={key} presentation="full" historyNavigation={input.history} modelManagement={false}
           focusThreadRequest={{ request_id: `mount:${input.conversation_id}`, thread_id: threadID }}

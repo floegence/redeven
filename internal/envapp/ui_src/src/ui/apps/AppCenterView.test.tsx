@@ -1,0 +1,2780 @@
+import { controlText } from '../../testSupport/controlText';
+import { PluginPlatformRequestError } from '@floegence/redevplugin-ui';
+// @vitest-environment jsdom
+
+import { render } from 'solid-js/web';
+import { createSignal } from 'solid-js';
+import { NotificationProvider } from '@floegence/floe-webapp-core';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+
+import { AppCenterView } from './AppCenterView';
+import { EXAMPLE_PLUGIN_PACKAGE } from './exampleAppPackage.test-fixture';
+import {
+  OFFICIAL_PLUGIN_CATALOG_SEED,
+  OFFICIAL_PLUGIN_MARKET_DETAIL,
+} from './officialAppCatalog.test-fixture';
+import type {
+  ExternalAppCommitResult,
+  ExternalAppInspection,
+  ExternalAppInspectionRequest,
+  AppDownloadProgress,
+  AppInventoryProjection,
+  AppMarketDetail,
+} from './appTypes';
+
+let dispose: (() => void) | undefined;
+
+afterEach(() => {
+  dispose?.();
+  dispose = undefined;
+  document.body.innerHTML = '';
+});
+
+const metricsReleaseRef = { ...EXAMPLE_PLUGIN_PACKAGE, version: '2.0.0' };
+const metricsPlugin = {
+  inventoryKey: 'catalog:metrics',
+  appID: 'github.repo.1289352675.metrics',
+  displayName: 'Metrics',
+  description: 'Show neutral runtime metrics.',
+  iconFallback: 'generic',
+  category: 'infrastructure',
+  searchKeywords: ['metrics', 'monitoring'],
+  publisher: 'Redeven',
+  lifecycleState: 'not_installed',
+  sourceKind: 'official',
+  pinned: false,
+  officialCatalog: {
+    appID: 'github.repo.1289352675.metrics',
+    publisherID: 'github.repo.1289352675',
+    sourceKind: 'official',
+    appInstanceID: 'plugini_redeven_official_metrics',
+    displayName: 'Metrics',
+    description: 'Show neutral runtime metrics.',
+    publisher: 'Redeven',
+    latestVersion: '2.0.0',
+    stableVersion: '2.0.0',
+    rolloutState: 'stable',
+    iconFallback: 'generic',
+    category: 'infrastructure',
+    searchKeywords: ['metrics', 'monitoring'],
+    installPreview: { ...OFFICIAL_PLUGIN_CATALOG_SEED[0]!.installPreview!, release: metricsReleaseRef },
+    distribution: {
+      installSource: {
+        ...OFFICIAL_PLUGIN_CATALOG_SEED[0]!.distribution.installSource,
+        url: OFFICIAL_PLUGIN_CATALOG_SEED[0]!.distribution.installSource.url,
+      },
+    },
+  },
+} satisfies AppInventoryProjection['items'][number];
+
+const databasePlugin = {
+  ...metricsPlugin,
+  inventoryKey: 'catalog:database',
+  appID: 'com.example.database',
+  displayName: 'Database Tools',
+  description: 'Inspect local database connections.',
+  iconFallback: 'database',
+  category: 'data',
+  searchKeywords: ['database'],
+  officialCatalog: undefined,
+} satisfies AppInventoryProjection['items'][number];
+
+const projection: AppInventoryProjection = {
+  items: [metricsPlugin, databasePlugin],
+};
+
+function metricsPermissionProjection(granted = false): AppInventoryProjection {
+  return {
+    items: [{
+      ...metricsPlugin,
+      appInstanceID: 'plugininst_metrics',
+      version: '2.0.0',
+      managementRevision: 7,
+      canDisable: true,
+      lifecycleState: granted ? 'enabled' : 'needs_attention',
+      attentionReason: granted ? undefined : 'permission_required',
+      authorization: {
+        grants: [],
+        permissions: [{
+          permissionID: 'metrics.read',
+          group: 'read',
+          requiredToOpen: true,
+          methods: ['metrics.status'],
+          requiredToOpenMethods: ['metrics.status'],
+          granted,
+          deniedByGrant: false,
+          blockedByPolicy: false,
+          grantBlockedByPolicy: false,
+          blockedToOpen: false,
+        }],
+        revisions: {
+          policyRevision: 3,
+          managementRevision: 7,
+          revokeEpoch: 2,
+        },
+      },
+    }],
+  };
+}
+
+function findDocumentButton(label: string): HTMLButtonElement {
+  const button = [...document.querySelectorAll<HTMLButtonElement>('button')]
+    .find((candidate) => controlText(candidate)?.trim() === label);
+  if (!button) throw new Error(`Button not found: ${label}`);
+  return button;
+}
+
+function openInventoryDetails(mount: HTMLElement, inventoryKey = 'catalog:metrics'): HTMLButtonElement {
+  const item = mount.querySelector<HTMLButtonElement>(`[data-app-center-item="${inventoryKey}"]`);
+  if (!item) throw new Error(`Plugin Center item not found: ${inventoryKey}`);
+  item.click();
+  return item;
+}
+
+function externalInspectionForCenter(): ExternalAppInspection {
+  const packageHash = 'sha256:8ecf6c0d206ee557c5528e2192b2594b5d097912b83028d43ff1336532b06d13';
+  const manifestHash = 'sha256:f96534ca709165d0e30f6e7713a57ec0754f84f84ccadc2edc000f19dde7cc3d';
+  const entriesHash = 'sha256:8a0048517719d934e52406dc6e9964d9ca165728d3e530d2c4df16f619bf17fa';
+  return {
+    inspection_id: 'inspection_external_center_test',
+    expires_at: '2026-07-27T12:00:00Z',
+    intent: { action: 'install', plugin_instance_id: 'plugini_external_beta' },
+    publisher_id: 'com.example.publisher',
+    app_id: 'com.example.toolbox',
+    version: '1.2.3',
+    inspected_hashes: { package_sha256: packageHash, manifest_sha256: manifestHash, entries_sha256: entriesHash },
+    source_provenance: {
+      kind: 'package_url',
+      source_origin: 'https://plugins.example.com',
+      source_path: '/toolbox.redevplugin',
+      redirect_chain: [],
+      package_sha256: packageHash,
+      resolved_at: '2026-07-27T10:00:00Z',
+    },
+    execution_approval: { state: 'pending', reason_codes: [], assessed_at: '2026-07-27T10:00:00Z' },
+    update_eligibility: { state: 'manual_only', reason_codes: [], assessed_at: '2026-07-27T10:00:00Z' },
+    security_summary: {
+      summary_sha256: 'sha256:9b30eca232030072294fcabdc98df492609672c92d2d04a545d5790119d1822b',
+      permissions: [],
+      methods: [],
+      capability_contracts: [],
+      workers: [],
+      network: [],
+      storage: [],
+      secret_refs: [],
+      core_actions: [],
+      intents: [],
+      surfaces: [],
+    },
+  };
+}
+
+function externalCommitForCenter(source: ExternalAppInspection): ExternalAppCommitResult {
+  const packageHash = source.inspected_hashes.package_sha256;
+  return {
+    plugin: {
+      plugin_instance_id: source.intent.plugin_instance_id,
+      publisher_id: source.publisher_id,
+      app_id: source.app_id,
+      version: source.version,
+      active_fingerprint: packageHash,
+      package_hash: packageHash,
+      manifest_hash: source.inspected_hashes.manifest_sha256,
+      entries_hash: source.inspected_hashes.entries_sha256,
+      source_provenance: source.source_provenance,
+      execution_approval: { ...source.execution_approval, state: 'user_approved' },
+      update_eligibility: source.update_eligibility,
+      security_summary: source.security_summary,
+      automatic_updates: false,
+      enable_state: 'enabled',
+      policy_revision: 1,
+      management_revision: 1,
+      revoke_epoch: 0,
+      manifest: {
+        schema_version: 'redevplugin.manifest.v10',
+        publisher: { publisher_id: source.publisher_id, display_name: 'Example Publisher' },
+        app: {
+          app_id: source.app_id,
+          display_name: 'Toolbox Beta',
+          version: source.version,
+        },
+        api: { major: 1 },
+        permissions: [],
+        presentation: { locales: { default: 'en-US' } },
+        surfaces: [],
+        workers: [],
+        methods: [],
+      },
+      package_entries: [],
+      installed_at: '2026-07-27T10:01:00Z',
+      updated_at: '2026-07-27T10:01:00Z',
+    },
+  operation: { request_id: 'request-1', inspection_id: source.inspection_id, package_sha256: source.inspected_hashes.package_sha256, app_id: source.app_id, version: source.version, mutation_outcome: 'committed', execution: { execution_id: 'execution-1', plugin_instance_id: source.intent.plugin_instance_id, kind: 'operation', status: 'completed', cancelable: false, cursor: 0, created_at: '2026-11-05T00:00:00Z', updated_at: '2026-11-05T00:00:00Z' } },};
+}
+
+describe('AppCenterView', () => {
+  it.each(['market', 'url'])('keeps one %s transfer on its card until canceled, with or without a known size', async source => {
+    let publish!: (value: AppDownloadProgress) => void;
+    const inspect = vi.fn((_request: ExternalAppInspectionRequest, signal: AbortSignal, progress?: typeof publish) => {
+      publish = progress!;
+      return new Promise<ExternalAppInspection>((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+    });
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => <AppCenterView projection={{ items: [metricsPlugin] }} loading={false} canManagePlugins canOpenPluginSurfaces={false}
+      onCommand={vi.fn()} onRefresh={vi.fn()} onInspectExternal={inspect} />, mount);
+    if (source === 'market') mount.querySelector<HTMLButtonElement>('[data-app-center-install]')!.click();
+    else {
+      mount.querySelector<HTMLElement>('[data-app-center-install-external]')!.click();
+      (await vi.waitFor(() => findDocumentButton('Install from source'))).click();
+      const input = await vi.waitFor(() => {
+        const sourceURL = document.querySelector<HTMLInputElement>('[data-external-plugin-source-input]');
+        expect(sourceURL).not.toBeNull();
+        return sourceURL!;
+      });
+      input.value = 'https://example.com/plugin.redevplugin';
+      input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    }
+    expect(inspect).not.toHaveBeenCalled();
+    (await vi.waitFor(() => findDocumentButton(source === 'market' ? 'Install app' : 'Get package'))).click();
+    publish({ stage: 'downloading', received: 512 });
+    const meter = () => document.querySelector<HTMLProgressElement>('[role="dialog"] progress')!;
+    expect(meter().hasAttribute('value')).toBe(false);
+    document.querySelector<HTMLButtonElement>('[data-app-download-hide]')!.click();
+    const card = mount.querySelector<HTMLButtonElement>('[data-app-transfer-open]')!;
+    publish({ stage: 'downloading', received: 1024, total: 2048 });
+    expect(card.textContent).toContain('50%');
+    card.click();
+    await vi.waitFor(() => expect(meter()).not.toBeNull());
+    expect(meter().value).toBe(0.5);
+    expect(inspect).toHaveBeenCalledOnce();
+    findDocumentButton('Cancel').click();
+    expect(inspect.mock.calls[0]![1].aborted).toBe(true);
+    expect(mount.querySelector('[data-app-transfer-open]')).toBeNull();
+    expect(mount.querySelector('[data-app-center-install]')).not.toBeNull();
+  });
+  it('shows a durable first install even without an inventory or market row', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => <AppCenterView projection={{ items: [] }} loading={false}
+      canManagePlugins canOpenPluginSurfaces={false} onCommand={vi.fn()} onRefresh={vi.fn()}
+      installOperations={[{ appID: 'example.unlisted', appInstanceID: 'instance-unlisted', observation: 'reconnecting', progress: [],
+        execution: { execution_id: 'execution-unlisted', plugin_instance_id: 'instance-unlisted', kind: 'operation', status: 'running', cursor: 0, cancelable: false, created_at: '2026-11-05T00:00:00Z', updated_at: '2026-11-05T00:00:00Z' } }]} />, mount);
+    expect(mount.querySelector('[data-app-install-execution="instance-unlisted"]')).not.toBeNull();
+    expect(controlText(mount)).toContain('example.unlisted');
+  });
+  it('shows one concise preparation state while the local plugin session initializes', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [] }}
+        loading={false}
+        preparing
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins={false}
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    const status = mount.querySelector('[data-app-center-preparing]');
+    expect(controlText(status)).toContain('Preparing app features');
+    expect(mount.querySelectorAll('[data-app-center-preparing]')).toHaveLength(1);
+  });
+
+  it('presents Discover plugins with a compact identity and independent install and detail actions', async () => {
+    const onCommand = vi.fn();
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [metricsPlugin] }}
+        loading={false}
+        onCommand={onCommand}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    const details = mount.querySelector('[data-app-center-item="catalog:metrics"]') as HTMLButtonElement;
+    const install = mount.querySelector('[data-app-center-install="catalog:metrics"]') as HTMLButtonElement;
+    expect(details).not.toBeNull();
+    expect(controlText(install)).toContain('Install');
+    expect(install.closest('[data-app-directory-card]')?.querySelector('.h-8.w-8')).not.toBeNull();
+    install.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.querySelector('[data-external-plugin-dialog]')).not.toBeNull();
+    expect(onCommand).not.toHaveBeenCalled();
+  });
+
+  it('shows the installed Host version instead of the newer market version', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const installed = {
+      ...metricsPlugin,
+      appInstanceID: 'plugininst_metrics',
+      version: '1.9.0',
+      managementRevision: 23,
+      lifecycleState: 'disabled' as const,
+    };
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [installed] }}
+        loading={false}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const card = mount.querySelector('[data-app-directory-card="catalog:metrics"]');
+    expect(controlText(card)).toContain('v1.9.0');
+    expect(controlText(card)).not.toContain('v2.0.0');
+  });
+
+  it('omits a repeated author summary and redundant availability badge without replacing author copy', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => <AppCenterView
+      projection={{ items: [{ ...metricsPlugin, officialCatalog: undefined, description: metricsPlugin.displayName }] }}
+      loading={false} onCommand={vi.fn()} onRefresh={vi.fn()} canManagePlugins canOpenPluginSurfaces
+    />, mount);
+    const card = mount.querySelector('[data-app-directory-card]')!;
+    expect(controlText(card)?.match(/Metrics/g)).toHaveLength(1);
+    expect(controlText(card)).not.toContain('Available');
+    openInventoryDetails(mount);
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).toContain('Metrics');
+  });
+
+  it('synchronizes card and detail pins without opening or managing the plugin', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const installed = {
+      ...metricsPlugin, inventoryKey: 'instance:plugininst_metrics', appInstanceID: 'plugininst_metrics',
+      lifecycleState: 'enabled' as const, version: '2.0.0', managementRevision: 23,
+      defaultLaunchTarget: { appID: metricsPlugin.appID, appInstanceID: 'plugininst_metrics', surfaceID: 'metrics.dashboard', expectedManagementRevision: 23 },
+    };
+    const [pins, setPins] = createSignal<string[]>([]);
+    const onCommand = vi.fn();
+    const onSetActivityPin = vi.fn((key: string, pinned: boolean) => { setPins(pinned ? [key] : []); });
+    dispose = render(() => <NotificationProvider><AppCenterView
+      projection={{ items: [installed] }} loading={false} onRefresh={vi.fn()} onCommand={onCommand}
+      canManagePlugins canOpenPluginSurfaces activityPinnedInventoryKeys={pins()} onSetActivityPin={onSetActivityPin}
+    /></NotificationProvider>, mount);
+    const cardPin = mount.querySelector<HTMLButtonElement>('[data-app-center-card-actions] [data-app-quick-pin]')!;
+    expect(cardPin.getAttribute('aria-pressed')).toBe('false');
+    cardPin.click();
+    await Promise.resolve();
+    expect(onSetActivityPin).toHaveBeenCalledWith(installed.inventoryKey, true);
+    expect(cardPin.getAttribute('aria-pressed')).toBe('true');
+    expect(mount.querySelector('[data-app-center-details]')).toBeNull();
+    openInventoryDetails(mount, installed.inventoryKey);
+    const detailPin = mount.querySelector<HTMLButtonElement>('[data-app-center-details] [data-app-quick-pin]')!;
+    expect(detailPin.getAttribute('aria-pressed')).toBe('true');
+    detailPin.click();
+    await Promise.resolve();
+    expect(onSetActivityPin).toHaveBeenLastCalledWith(installed.inventoryKey, false);
+    expect(cardPin.getAttribute('aria-pressed')).toBe('false');
+    expect(detailPin.getAttribute('aria-pressed')).toBe('false');
+    expect(onCommand).not.toHaveBeenCalled();
+  });
+
+  it('opens a real card action menu instead of treating the ellipsis as a detail button', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const installed = {
+      ...metricsPlugin,
+      appInstanceID: 'plugininst_metrics',
+      version: '2.0.0',
+      managementRevision: 23,
+      lifecycleState: 'enabled' as const,
+      defaultLaunchTarget: {
+        appID: metricsPlugin.appID,
+        appInstanceID: 'plugininst_metrics',
+        surfaceID: 'metrics.dashboard',
+        expectedManagementRevision: 23,
+      },
+    };
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [installed] }}
+        loading={false}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    (mount.querySelector('[data-app-center-card-menu="catalog:metrics"]') as HTMLButtonElement).click();
+    await Promise.resolve();
+
+    expect(findDocumentButton('Open')).not.toBeNull();
+    expect(controlText(document.body)).not.toContain('Open in Workbench');
+    findDocumentButton('View app details').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).toContain('Metrics');
+  });
+
+  it('keeps disabled card actions aligned with the lifecycle state', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const disabled = {
+      ...metricsPlugin,
+      appInstanceID: 'plugininst_metrics',
+      version: '2.0.0',
+      managementRevision: 23,
+      lifecycleState: 'disabled' as const,
+      defaultLaunchTarget: {
+        appID: metricsPlugin.appID,
+        appInstanceID: 'plugininst_metrics',
+        surfaceID: 'metrics.dashboard',
+        expectedManagementRevision: 23,
+      },
+    };
+    const onCommand = vi.fn();
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [disabled] }}
+        loading={false}
+        onCommand={onCommand}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const card = mount.querySelector('[data-app-center-card-menu="catalog:metrics"]') as HTMLButtonElement;
+    card.click();
+    await Promise.resolve();
+    expect([...document.querySelectorAll('[role="menu"]')].some((menu) => controlText(menu)?.includes('Open in Activity'))).toBe(false);
+    expect([...document.querySelectorAll('[role="menu"]')].some((menu) => controlText(menu)?.includes('Open in Workbench'))).toBe(false);
+    expect(findDocumentButton('Enable')).not.toBeNull();
+    expect(findDocumentButton('View app details')).not.toBeNull();
+  });
+
+  it('routes blocked primary actions to details instead of opening a surface', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const blocked = {
+      ...metricsPlugin,
+      appInstanceID: 'plugininst_metrics',
+      version: '2.0.0',
+      managementRevision: 23,
+      lifecycleState: 'needs_attention' as const,
+      sourceKind: 'community' as const,
+      attentionReason: 'diagnostic_error' as const,
+      defaultLaunchTarget: {
+        appID: metricsPlugin.appID,
+        appInstanceID: 'plugininst_metrics',
+        surfaceID: 'metrics.dashboard',
+        expectedManagementRevision: 23,
+      },
+    };
+    const onCommand = vi.fn();
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [blocked] }}
+        loading={false}
+        onCommand={onCommand}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const primary = mount.querySelector<HTMLButtonElement>('[data-app-center-card-primary="catalog:metrics"]');
+    expect(controlText(primary)).toContain('View issue');
+    primary?.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onCommand).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'open_surface' }), expect.anything());
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).toContain('Metrics');
+  });
+
+  it('does not use market presentation when an installed record has no host presentation', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [{
+          ...metricsPlugin,
+          displayName: 'Installed Name',
+          description: 'Installed summary',
+          publisher: 'Installed Publisher',
+          appInstanceID: 'plugininst_metrics',
+          version: '2.0.0',
+          lifecycleState: 'disabled',
+        }] }}
+        loading={false}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    (mount.querySelector('[data-app-center-item="catalog:metrics"]') as HTMLButtonElement).click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const details = mount.querySelector('[data-app-center-details]')!;
+    expect(controlText(details.querySelector('[data-app-center-detail-heading]'))).toContain('Installed Name');
+    expect(controlText(details)).toContain('Installed summary');
+    expect(controlText(details)).not.toContain('Show neutral runtime metrics.');
+  });
+
+  it('loads complete market author content only after an uninstalled plugin is selected', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const onLoadMarketDetail = vi.fn(async () => OFFICIAL_PLUGIN_MARKET_DETAIL);
+    const marketItem = {
+      ...metricsPlugin,
+      officialCatalog: OFFICIAL_PLUGIN_CATALOG_SEED[0],
+    } satisfies AppInventoryProjection['items'][number];
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [marketItem] }}
+        loading={false}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        onLoadMarketDetail={onLoadMarketDetail}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    expect(onLoadMarketDetail).not.toHaveBeenCalled();
+    expect(mount.querySelector('[data-app-author-description]')).toBeNull();
+    openInventoryDetails(mount);
+
+    await vi.waitFor(() => expect(onLoadMarketDetail).toHaveBeenCalledWith(
+      'github.repo.1289352675.metrics',
+      OFFICIAL_PLUGIN_CATALOG_SEED[0]!.marketGeneration,
+      expect.any(AbortSignal),
+    ));
+    await vi.waitFor(() => expect(mount.querySelector('[data-app-author-description]')).not.toBeNull());
+    const author = mount.querySelector<HTMLElement>('[data-app-author-content]')!;
+    expect(author.querySelector('[lang="en-US"]')).not.toBeNull();
+    expect(controlText(author)).toContain('Shows neutral runtime metrics for general plugin platform tests.');
+    expect(mount.querySelector('[data-app-author-highlights]')).not.toBeNull();
+  });
+
+  it('reloads selected market detail when the catalog generation changes', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const [currentProjection, setCurrentProjection] = createSignal<AppInventoryProjection>({
+      items: [{
+        ...metricsPlugin,
+        officialCatalog: OFFICIAL_PLUGIN_CATALOG_SEED[0],
+      }],
+    });
+    let generation = OFFICIAL_PLUGIN_CATALOG_SEED[0]!.marketGeneration!;
+    const onLoadMarketDetail = vi.fn(async () => ({
+      ...OFFICIAL_PLUGIN_MARKET_DETAIL,
+      generation,
+    }));
+    dispose = render(() => (
+      <AppCenterView
+        projection={currentProjection()}
+        loading={false}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        onLoadMarketDetail={onLoadMarketDetail}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    openInventoryDetails(mount);
+    await vi.waitFor(() => expect(onLoadMarketDetail).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(mount.querySelector('[data-app-author-description]')).not.toBeNull());
+
+    generation += 1;
+    setCurrentProjection({
+      items: [{
+        ...metricsPlugin,
+        officialCatalog: {
+          ...OFFICIAL_PLUGIN_CATALOG_SEED[0]!,
+          marketGeneration: generation,
+        },
+      }],
+    });
+
+    await vi.waitFor(() => expect(onLoadMarketDetail).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(mount.querySelector('[data-app-author-description]')).not.toBeNull());
+  });
+
+  it('fails closed when market detail has no generation evidence', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const onLoadMarketDetail = vi.fn(async (): Promise<AppMarketDetail> => ({
+      app_id: 'github.repo.1289352675.metrics',
+      publisher_id: 'github.repo.1289352675',
+      presentation: { default_locale: 'en-US', locales: [] },
+      categories: ['infrastructure'],
+      channels: ['stable'],
+      repository: { provider: 'github', repository_id: 1289352675, owner: 'example', name: 'plugin', url: 'https://github.com/example/plugin' },
+      status: 'active',
+      latest: [],
+    }));
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [metricsPlugin] }}
+        loading={false}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        onLoadMarketDetail={onLoadMarketDetail}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    openInventoryDetails(mount);
+    await vi.waitFor(() => expect(onLoadMarketDetail).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(controlText(mount)).toContain('The app catalog is unavailable'));
+    expect(mount.querySelector('[data-app-author-description]')).toBeNull();
+    expect(controlText(mount)).toContain('Show neutral runtime metrics.');
+    expect(mount.querySelector('[data-app-center-install="catalog:metrics"]')).not.toBeNull();
+    expect(findDocumentButton('Retry')).not.toBeNull();
+  });
+
+  it('shows a zero count only after an inventory snapshot is available', () => {
+    const [snapshot, setSnapshot] = createSignal<AppInventoryProjection>();
+    const [failure, setFailure] = createSignal<Error>();
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => <AppCenterView projection={snapshot()} loading={!snapshot() && !failure()}
+      error={failure()} onCommand={vi.fn()} onRefresh={vi.fn()} canManagePlugins canOpenPluginSurfaces={false} />, mount);
+
+    const tabs = () => Array.from(mount.querySelectorAll('[role="tab"]'), controlText).join(' ');
+    expect(tabs()).toContain('Installed');
+    expect(tabs()).not.toMatch(/\(0\)/);
+    setFailure(new Error('Inventory unavailable'));
+    expect(tabs()).not.toMatch(/\(0\)/);
+    setFailure(undefined);
+    setSnapshot({ items: [] });
+    expect(tabs()).toContain('Installed apps (0)');
+    setSnapshot(undefined);
+    expect(tabs()).not.toMatch(/\(0\)/);
+  });
+
+  it('keeps refresh status outside the card grid', () => {
+    const [loading, setLoading] = createSignal(false);
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [metricsPlugin] }}
+        loading={loading()}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    const grid = mount.querySelector('[data-app-center-list]')!;
+    expect(grid.querySelectorAll('[data-app-directory-card]')).toHaveLength(1);
+    expect(grid.querySelector('[data-app-center-add]')).not.toBeNull();
+    setLoading(true);
+    expect(grid.children).toHaveLength(1);
+    expect(grid.getAttribute('aria-busy')).toBe('true');
+    expect(mount.querySelector('[data-app-center-loading]')?.parentElement).not.toBe(grid);
+  });
+
+  it('offers an update action directly in the Updates list', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const updateItem = {
+      ...metricsPlugin,
+      appInstanceID: 'plugininst_metrics',
+      version: '1.9.0',
+      managementRevision: 13,
+      lifecycleState: 'update_available' as const,
+    };
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [updateItem] }}
+        loading={false}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    (mount.querySelector('[role="tab"][id$="-tab-updates"]') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(mount.querySelector('[data-app-center-update="catalog:metrics"]')).not.toBeNull());
+    const update = mount.querySelector('[data-app-center-update="catalog:metrics"]') as HTMLButtonElement;
+    expect(controlText(update)).toContain('Review update');
+    expect(update.closest('[data-app-directory-card]')?.className).not.toContain('border-t-[var(--redeven-status-info-foreground)]');
+    expect(update.getAttribute('data-floe-control')).toBe('button');
+    expect(mount.querySelector('[data-app-center-list]')?.className).toContain('grid');
+  });
+
+  it('keeps the detail primary action and overflow menu in one action row', () => {
+    const updateItem = {
+      ...metricsPlugin,
+      appInstanceID: 'plugininst_metrics',
+      version: '1.9.0',
+      managementRevision: 13,
+      lifecycleState: 'update_available' as const,
+      canDisable: true,
+    };
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [updateItem] }}
+        loading={false}
+        selectedInventoryKey="catalog:metrics"
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    const row = mount.querySelector('[data-app-action-row]');
+    const primary = mount.querySelector('[data-app-action="update-external"]');
+    const overflow = mount.querySelector('[data-app-action="more"]');
+    expect(row).not.toBeNull();
+    expect(primary?.parentElement).toBe(row);
+    expect(overflow?.closest('[data-app-action-row]')).toBe(row);
+    expect(row?.className).toContain('items-center');
+    expect(row?.className).not.toContain('flex-col');
+  });
+
+  it('offers one mode-independent open action from the detail overflow for a runnable update', () => {
+    const target = { appID: 'github.repo.1289352675.metrics', appInstanceID: 'plugininst_metrics', surfaceID: 'metrics.dashboard', expectedManagementRevision: 13 };
+    const updateItem = {
+      ...metricsPlugin,
+      appInstanceID: 'plugininst_metrics',
+      version: '1.9.0',
+      managementRevision: 13,
+      lifecycleState: 'update_available' as const,
+      canDisable: true,
+      defaultLaunchTarget: target,
+    };
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [updateItem] }}
+        loading={false}
+        selectedInventoryKey="catalog:metrics"
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    (mount.querySelector('[data-app-action="more"]') as HTMLButtonElement).click();
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(controlText(menu)).toContain('Open');
+    expect(controlText(menu)).not.toContain('Open in Workbench');
+  });
+
+  it('keeps identity and primary actions outside the independently scrolling detail body', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [metricsPlugin] }}
+        loading={false}
+        selectedInventoryKey="catalog:metrics"
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    const details = mount.querySelector<HTMLElement>('[data-app-center-details]')!;
+    const controls = details.querySelector<HTMLElement>('[data-app-detail-controls]')!;
+    const body = details.querySelector<HTMLElement>('[data-app-detail-scroll-body]')!;
+    const actions = details.querySelector<HTMLElement>('[data-app-action-row]')!;
+    const author = details.querySelector<HTMLElement>('[data-app-author-content]')!;
+
+    expect(details.className).toContain('overflow-hidden');
+    expect(details.className).not.toContain('overflow-y-auto');
+    expect(details.className).not.toContain('absolute');
+    expect(details.hasAttribute('aria-modal')).toBe(false);
+    expect(controls.className).toContain('shrink-0');
+    expect(body.className).toContain('min-h-0');
+    expect(body.className).toContain('flex-1');
+    expect(body.className).toContain('overflow-y-auto');
+    expect(controls.contains(actions)).toBe(true);
+    expect(body.contains(actions)).toBe(false);
+    expect(body.contains(author)).toBe(true);
+  });
+
+  it('groups required and optional permissions without changing switch semantics', () => {
+    const permissionProjection = metricsPermissionProjection();
+    permissionProjection.items[0].authorization!.permissions = [
+      ...permissionProjection.items[0].authorization!.permissions,
+      {
+        ...permissionProjection.items[0].authorization!.permissions[0],
+        permissionID: 'metrics.delete',
+        group: 'delete',
+        requiredToOpen: false,
+        methods: ['metrics.delete'],
+        requiredToOpenMethods: [],
+      },
+    ];
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={permissionProjection}
+        loading={false}
+        selectedInventoryKey="catalog:metrics"
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    expect(mount.querySelector('[data-app-permission-group="required"] [data-app-permission="metrics.read"]')).not.toBeNull();
+    expect(mount.querySelector('[data-app-permission-group="optional"] [data-app-permission="metrics.delete"]')).not.toBeNull();
+    expect(mount.querySelectorAll('[data-app-permission] [role="switch"]')).toHaveLength(2);
+  });
+
+  it('exposes the active Plugin Center view with tab semantics', async () => {
+    let readPage = (): Readonly<Record<string, unknown>> | undefined => undefined;
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [metricsPlugin] }}
+        loading={false}
+        canManagePlugins
+        canOpenPluginSurfaces
+        onRefresh={() => undefined}
+        onCommand={() => undefined}
+        registerPageContext={read => { readPage = read; }}
+      />
+    ), mount);
+
+    const discover = mount.querySelector('[role="tab"][aria-selected="true"]');
+    const panel = mount.querySelector('[role="tabpanel"]');
+    expect(discover?.id).toMatch(/-tab-discover$/);
+    expect(panel?.getAttribute('aria-labelledby')).toBe(discover?.id);
+    expect(discover?.getAttribute('aria-controls')).toBe(panel?.id);
+    expect(readPage()).toMatchObject({ tab: 'discover', query: '' });
+
+    (discover as HTMLButtonElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(mount.querySelector('[role="tab"][aria-selected="true"]')?.id).toMatch(/-tab-installed$/);
+    await vi.waitFor(() => expect(readPage()).toMatchObject({ tab: 'installed' }));
+  });
+
+  it('adopts the first installed projection after mounting with an empty inventory', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const [currentProjection, setCurrentProjection] = createSignal<AppInventoryProjection>({ items: [] });
+    dispose = render(() => (
+      <AppCenterView
+        projection={currentProjection()}
+        loading={false}
+        canManagePlugins
+        canOpenPluginSurfaces
+        onRefresh={() => undefined}
+        onCommand={() => undefined}
+      />
+    ), mount);
+
+    const installed = metricsPermissionProjection().items[0]!;
+    setCurrentProjection({
+      items: [{
+        ...installed,
+        inventoryKey: `instance:${installed.appInstanceID}`,
+        officialCatalog: undefined,
+      }],
+    });
+
+    expect(mount.querySelector('[role="tab"][aria-selected="true"]')?.id).toMatch(/-tab-installed$/);
+    expect(mount.querySelector('[data-app-center-item^="instance:"]')).not.toBeNull();
+  });
+
+  it('renders a dedicated management shell outside Settings with local search', async () => {
+    const mount = document.createElement('div');
+    const onClose = vi.fn();
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={projection}
+        loading={false}
+        error={null}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        onClose={onClose}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    expect(mount.querySelector('[data-app-center-view]')).not.toBeNull();
+    expect(mount.querySelector('[data-app-center-shell]')).not.toBeNull();
+    expect(mount.querySelector('[data-app-center-list]')).not.toBeNull();
+    expect(mount.querySelector('[data-app-center-details]')).toBeNull();
+    expect(mount.querySelector('[data-settings-nav-item="apps"]')).toBeNull();
+    expect(controlText(mount)).toContain('Installed');
+    expect(controlText(mount)).toContain('Discover');
+    expect(controlText(mount)).toContain('Updates');
+    expect(controlText(mount)).toContain('Metrics');
+    expect(controlText(mount)).not.toMatch(/Developer|Install from URL|Install from file|unsigned|marketplace/i);
+    (mount.querySelector('[data-app-center-close]') as HTMLButtonElement).click();
+    expect(onClose).toHaveBeenCalledOnce();
+
+    const search = mount.querySelector('[data-app-center-search]') as HTMLInputElement;
+    search.value = 'database';
+    search.dispatchEvent(new InputEvent('input', { bubbles: true }));
+
+    expect(mount.querySelector('[data-app-center-item="catalog:database"]')).not.toBeNull();
+    expect(mount.querySelector('[data-app-center-item="catalog:metrics"]')).toBeNull();
+
+    search.value = '';
+    search.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    (mount.querySelector('[data-app-center-filter="category"]') as HTMLElement).click();
+    await Promise.resolve();
+    findDocumentButton('Infrastructure').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mount.querySelector('[data-app-center-item="catalog:metrics"]')).not.toBeNull();
+    expect(mount.querySelector('[data-app-center-item="catalog:database"]')).toBeNull();
+  });
+
+  it('groups search sorting and filtering in one responsive toolbar region', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={projection}
+        loading={false}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    const search = mount.querySelector('[data-app-center-search]') as HTMLInputElement;
+    const searchField = search.closest('label') as HTMLElement;
+    const actions = searchField.parentElement as HTMLElement;
+    expect(actions.hasAttribute('data-app-center-search-controls')).toBe(true);
+    expect(actions.querySelector('.plugin-center-sorting')).not.toBeNull();
+    expect(actions.querySelector('.plugin-center-compact-filter')).not.toBeNull();
+    expect(searchField.classList).toContain('min-w-0');
+  });
+
+  it('keeps installed plugins usable while the market is unavailable', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const onRefresh = vi.fn();
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ ...projection, marketUnavailable: true }}
+        loading={false}
+        error={null}
+        onCommand={vi.fn()}
+        onRefresh={onRefresh}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    mount.querySelector<HTMLButtonElement>('[data-floe-status-indicator] button')!.click();
+    const alert = document.querySelector('[data-floe-status-details]');
+    expect(controlText(alert)).toContain('The app catalog is unavailable');
+    expect(mount.querySelector('[data-app-center-item="catalog:metrics"]')).not.toBeNull();
+    (alert?.querySelector('button') as HTMLButtonElement).click();
+    expect(onRefresh).toHaveBeenCalledOnce();
+  });
+
+  it('keeps external installation in the administrative overflow menu', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={projection}
+        loading={false}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    expect(controlText(mount.querySelector('[data-app-center-toolbar]'))).not.toContain('Install from source');
+    (mount.querySelector('[data-app-center-install-external]') as HTMLButtonElement).click();
+    await Promise.resolve();
+    findDocumentButton('Install from source').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.querySelector('[data-external-plugin-dialog]')).not.toBeNull();
+  });
+
+  it('combines source, lifecycle, and category filters without rebuilding identity', async () => {
+    const externalCommunity = {
+      ...databasePlugin,
+      inventoryKey: 'instance:community-database',
+      appInstanceID: 'community-database',
+      managementRevision: 2,
+      lifecycleState: 'disabled',
+      sourceKind: 'community',
+    } satisfies AppInventoryProjection['items'][number];
+    const externalUnsigned = {
+      ...metricsPlugin,
+      inventoryKey: 'instance:unsigned-metrics',
+      appInstanceID: 'unsigned-metrics',
+      managementRevision: 4,
+      lifecycleState: 'needs_attention',
+      sourceKind: 'community',
+      officialCatalog: undefined,
+    } satisfies AppInventoryProjection['items'][number];
+    const officialInstalled = {
+      ...metricsPlugin,
+      inventoryKey: 'instance:official-metrics',
+      appInstanceID: 'official-metrics',
+      managementRevision: 7,
+      lifecycleState: 'enabled',
+    } satisfies AppInventoryProjection['items'][number];
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [officialInstalled, externalCommunity, externalUnsigned] }}
+        loading={false}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    for (const [filter, label] of [
+      ['category', 'Infrastructure'],
+      ['source', 'Community'],
+      ['lifecycle', 'Needs attention'],
+    ] as const) {
+      (mount.querySelector(`[data-app-center-filter="${filter}"]`) as HTMLButtonElement).click();
+      await Promise.resolve();
+      findDocumentButton(label).click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    expect(mount.querySelector('[data-app-center-item="instance:unsigned-metrics"]')).not.toBeNull();
+    expect(mount.querySelector('[data-app-center-item="instance:official-metrics"]')).toBeNull();
+    expect(mount.querySelector('[data-app-center-item="instance:community-database"]')).toBeNull();
+  });
+
+  it('keeps filter dimensions, current values, chevrons, and clear action visible', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={projection}
+        loading={false}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    const source = mount.querySelector<HTMLElement>('[data-app-center-filter="source"]')!;
+    const lifecycle = mount.querySelector<HTMLElement>('[data-app-center-filter="lifecycle"]')!;
+    expect(controlText(source)).toContain('App source: All');
+    expect(controlText(lifecycle)).toContain('Lifecycle: All');
+    for (const trigger of [source, lifecycle]) {
+      const owner = trigger.closest<HTMLElement>('[data-floe-dropdown-trigger]')!;
+      expect(owner.getAttribute('aria-haspopup')).toBe('menu');
+      expect(owner.tabIndex).toBe(0);
+      expect(trigger.tabIndex).toBe(-1);
+      expect(trigger.matches('button, [role="button"]')).toBe(false);
+      expect(trigger.querySelector('svg')).not.toBeNull();
+    }
+
+    source.click();
+    await Promise.resolve();
+    findDocumentButton('Official').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(controlText(source)).toContain('App source: Official');
+    const clear = mount.querySelector<HTMLElement>('[data-app-center-clear-filters]')!;
+    expect(clear).not.toBeNull();
+    expect(clear.closest('[data-app-center-filter-scroll]')).toBeNull();
+
+    (mount.querySelector('[data-app-center-clear-filters]') as HTMLButtonElement).click();
+    expect(controlText(source)).toContain('App source: All');
+    expect(mount.querySelector('[data-app-center-clear-filters]')).toBeNull();
+  });
+
+  it('selects a plugin details inspector from an explicit shell request', () => {
+    const installedProjection: AppInventoryProjection = {
+      items: [
+        {
+          ...metricsPlugin,
+          appInstanceID: 'plugininst_metrics',
+          version: '2.0.0',
+          managementRevision: 7,
+          lifecycleState: 'disabled',
+          attentionReason: 'disabled',
+        },
+      ],
+    };
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={installedProjection}
+        loading={false}
+        error={null}
+        selectedInventoryKey="catalog:metrics"
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).toContain('Metrics');
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).toContain('Disabled');
+  });
+
+  it('consumes an exact shell selection once so inventory refresh does not reopen closed details', async () => {
+    const [currentProjection, setCurrentProjection] = createSignal(metricsPermissionProjection());
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={currentProjection()}
+        loading={false}
+        selectedInventoryKey="catalog:metrics"
+        focusRequest={1}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    await Promise.resolve();
+    expect(mount.querySelector('[data-app-center-details]')).not.toBeNull();
+    (mount.querySelector('[data-app-center-mobile-back]') as HTMLButtonElement).click();
+    await Promise.resolve();
+    expect(mount.querySelector('[data-app-center-details]')).toBeNull();
+
+    setCurrentProjection({ items: currentProjection().items.map((item) => ({ ...item })) });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mount.querySelector('[data-app-center-details]')).toBeNull();
+  });
+
+  it('moves desktop focus into the requested plugin details inspector', async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={metricsPermissionProjection()}
+        loading={false}
+        selectedInventoryKey="catalog:metrics"
+        focusRequest={1}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    await Promise.resolve();
+    await Promise.resolve();
+    const heading = mount.querySelector<HTMLHeadingElement>('[data-app-center-detail-heading]')!;
+    expect(document.activeElement).toBe(heading);
+    expect(controlText(heading)).toBe('Metrics');
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth });
+  });
+
+  it('reopens mobile details for every explicit shell focus request while kept alive', async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 });
+    const [focusRequest, setFocusRequest] = createSignal(1);
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={metricsPermissionProjection()}
+        loading={false}
+        selectedInventoryKey="catalog:metrics"
+        focusRequest={focusRequest()}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    await Promise.resolve();
+    const back = mount.querySelector<HTMLButtonElement>('[data-app-center-mobile-back]')!;
+    expect(document.activeElement).toBe(mount.querySelector('[data-app-center-detail-heading]'));
+    back.click();
+    await Promise.resolve();
+    expect(getComputedStyle(mount.querySelector<HTMLElement>('[data-app-center-master]')!).display).not.toBe('none');
+
+    setFocusRequest(2);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(getComputedStyle(mount.querySelector<HTMLElement>('[data-app-center-details]')!).display).not.toBe('none');
+    expect(document.activeElement).toBe(mount.querySelector('[data-app-center-detail-heading]'));
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth });
+  });
+
+  it('returns mobile details to the list for search and tab changes without losing the initiating focus', async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 });
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={metricsPermissionProjection(true)}
+        loading={false}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const item = mount.querySelector<HTMLButtonElement>('[data-app-center-item="catalog:metrics"]')!;
+    item.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    const master = mount.querySelector<HTMLElement>('[data-app-center-master]')!;
+    const details = mount.querySelector<HTMLElement>('[data-app-center-details]')!;
+    expect(master.classList).toContain('hidden');
+    expect(details.dataset.detailLayout).toBe('page');
+
+    const search = mount.querySelector<HTMLInputElement>('[data-app-center-search]')!;
+    search.focus();
+    search.value = 'metrics';
+    search.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(master.classList).toContain('flex');
+    expect(mount.querySelector('[data-app-center-details]')).toBeNull();
+    expect(document.activeElement).toBe(search);
+
+    item.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    const discover = mount.querySelector<HTMLButtonElement>('[role="tab"][id$="-tab-discover"]')!;
+    discover.focus();
+    discover.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    await vi.waitFor(() => expect(master.classList).toContain('flex'));
+    expect(mount.querySelector('[data-app-center-details]')).toBeNull();
+    expect(document.activeElement).toBe(discover);
+    expect(discover.getAttribute('aria-selected')).toBe('true');
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth });
+  });
+
+  it.each([
+    {
+      action: 'diagnostics',
+      label: 'View issue',
+      attentionReason: 'diagnostic_error',
+      sourceKind: 'community',
+      recovery: 'Resolve the reported host or package issue shown below',
+      evidence: ['attention_reason=diagnostic_error', 'source=community', 'rollout_state=stable'],
+    },
+    {
+      action: 'runtime',
+      label: 'View runtime requirement',
+      attentionReason: 'runtime_missing',
+      sourceKind: 'official',
+      recovery: 'Update Redeven or ReDevPlugin to the required version',
+      evidence: ['attention_reason=runtime_missing', 'source=official', 'rollout_state=stable'],
+    },
+    {
+      action: 'diagnostics',
+      label: 'View issue',
+      attentionReason: 'diagnostic_error',
+      sourceKind: 'official',
+      recovery: 'Resolve the reported host or package issue shown below',
+      evidence: ['attention_reason=diagnostic_error', 'source=official', 'rollout_state=stable'],
+    },
+  ] as const)(
+    'focuses the real $action evidence and recovery from its primary action',
+    ({ action, label, attentionReason, sourceKind, recovery, evidence }) => {
+      const mount = document.createElement('div');
+      document.body.append(mount);
+      const issueProjection: AppInventoryProjection = {
+        items: [{
+          ...metricsPlugin,
+          appInstanceID: 'plugininst_metrics',
+          version: '2.0.0',
+          managementRevision: 7,
+          lifecycleState: 'needs_attention',
+          attentionReason,
+          sourceKind,
+        }],
+      };
+      dispose = render(() => (
+        <AppCenterView
+          projection={issueProjection}
+          loading={false}
+          selectedInventoryKey="catalog:metrics"
+          onCommand={vi.fn()}
+          onRefresh={vi.fn()}
+          canManagePlugins
+          canOpenPluginSurfaces
+        />
+      ), mount);
+
+      const issue = mount.querySelector<HTMLElement>('[data-app-issue-details]')!;
+      const technicalDetails = issue.querySelector<HTMLDetailsElement>('[data-app-issue-evidence]')!;
+      const technicalSummary = technicalDetails.querySelector<HTMLElement>('summary')!;
+      const scrollIntoView = vi.fn();
+      Object.defineProperty(technicalSummary, 'scrollIntoView', { configurable: true, value: scrollIntoView });
+      const primary = mount.querySelector<HTMLButtonElement>(`[data-app-action="${action}"]`)!;
+      expect(controlText(primary)).toContain(label);
+      primary.click();
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' });
+      expect(document.activeElement).toBe(technicalSummary);
+      expect(technicalDetails.open).toBe(false);
+      expect(controlText(issue)).toContain(recovery);
+      const issueEvidence = controlText(issue.querySelector('[data-app-issue-evidence]')) ?? '';
+      for (const fact of evidence) expect(issueEvidence).toContain(fact);
+    },
+  );
+
+  it('describes and focuses technical details for an enabled plugin without a launch surface', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const backgroundProjection: AppInventoryProjection = {
+      items: [{
+        ...metricsPlugin,
+        appInstanceID: 'plugininst_background',
+        managementRevision: 9,
+        lifecycleState: 'enabled',
+        defaultLaunchTarget: undefined,
+      }],
+    };
+    dispose = render(() => (
+      <AppCenterView
+        projection={backgroundProjection}
+        loading={false}
+        selectedInventoryKey="catalog:metrics"
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const details = mount.querySelector<HTMLDetailsElement>('[data-app-technical-details]')!;
+    const summary = details.querySelector<HTMLElement>('summary')!;
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(details, 'scrollIntoView', { configurable: true, value: scrollIntoView });
+    const primary = mount.querySelector<HTMLButtonElement>('[data-app-action="details"]')!;
+    expect(controlText(primary)).toContain('Technical details');
+    expect(controlText(primary)).not.toContain('View issue');
+
+    primary.click();
+
+    expect(details.open).toBe(true);
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' });
+    expect(document.activeElement).toBe(summary);
+  });
+
+  it('keeps the catalog usable while an install task is running', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={projection}
+        loading={false}
+        installOperations={[{
+          appID: metricsPlugin.appID,
+          appInstanceID: metricsPlugin.officialCatalog.appInstanceID,
+          observation: 'watching',
+          execution: {
+            execution_id: 'release_install_metrics', plugin_instance_id: metricsPlugin.officialCatalog.appInstanceID,
+            kind: 'operation', status: 'running', cursor: 3, cancelable: false,
+            created_at: '2026-08-22T00:00:00Z', updated_at: '2026-08-22T00:00:01Z',
+          },
+          progress: [
+            { task_id: 'release_install_metrics', request_id: 'request', stage: 'download', status: 'completed' },
+            { task_id: 'release_install_metrics', request_id: 'request', stage: 'verify', status: 'running' },
+          ],
+        }]}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+    const summary = mount.querySelector('[data-app-center-install-summary]');
+    expect(summary).not.toBeNull();
+    expect(summary?.querySelector('[data-app-install-stage]')).toBeNull();
+    expect(summary?.querySelector('[data-app-install-progress]')?.getAttribute('aria-valuenow')).toBe('1');
+    expect(controlText(summary)).toContain('Security check');
+    expect(controlText(summary)).toContain('2 / 4');
+    expect(mount.querySelector('[data-app-center-item="catalog:database"]')).not.toBeNull();
+  });
+
+  it('uses one finalizing label and locks only the target plugin', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={projection}
+        loading={false}
+        installOperations={[{
+          appID: metricsPlugin.appID,
+          appInstanceID: metricsPlugin.officialCatalog.appInstanceID,
+          observation: 'finalizing',
+          progress: [],
+        }]}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const target = mount.querySelector<HTMLButtonElement>('[data-app-center-install-summary]')!;
+    const other = mount.querySelector<HTMLButtonElement>('[data-app-center-install="catalog:database"]')!;
+    expect(controlText(target)).toContain('Finalizing installation...');
+    expect(target.disabled).toBe(false);
+    expect(mount.querySelector('[data-app-center-install="catalog:metrics"]')).toBeNull();
+    expect(target.closest('[data-app-install-summary]')?.getAttribute('aria-busy')).toBe('true');
+    expect(other.disabled).toBe(false);
+    expect(mount.querySelector<HTMLInputElement>('[data-app-center-search]')!.disabled).toBe(false);
+  });
+
+  it('shows authoritative byte progress only on the target plugin while browsing remains available', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={projection}
+        loading={false}
+        installOperations={[{
+          appID: metricsPlugin.appID,
+          appInstanceID: metricsPlugin.officialCatalog.appInstanceID,
+          observation: 'watching',
+          execution: {
+            execution_id: 'release_install_metrics',
+            plugin_instance_id: metricsPlugin.officialCatalog.appInstanceID,
+            kind: 'operation',
+            status: 'running',
+            cursor: 1,
+            cancelable: false,
+            created_at: '2026-08-05T08:00:00Z',
+            updated_at: '2026-08-05T08:00:01Z',
+          },
+          progress: [{
+            task_id: 'release_install_metrics',
+            request_id: 'request_1',
+            stage: 'download',
+            status: 'running',
+            completed: 262_144,
+            total: 524_288,
+          }],
+        }]}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const target = mount.querySelector('[data-app-directory-card="catalog:metrics"]')!;
+    const other = mount.querySelector('[data-app-directory-card="catalog:database"]')!;
+    const progress = target.querySelector<HTMLElement>('[data-app-install-progress]')!;
+    expect(target.querySelector('[data-app-install-stage]')).toBeNull();
+    expect(progress.getAttribute('aria-valuenow')).toBe('262144');
+    expect(progress.getAttribute('aria-valuemax')).toBe('524288');
+    expect(progress.title).toContain('256');
+    expect(controlText(target.querySelector('[data-app-center-install-summary]'))).toContain('50%');
+    expect(controlText(target.querySelector('[data-app-center-install-summary]'))).toContain('Get package');
+    expect(other.querySelector('[data-app-install-execution]')).toBeNull();
+
+    (mount.querySelector('[data-app-center-item="catalog:database"]') as HTMLButtonElement).click();
+    expect(mount.querySelector('[data-app-center-details="catalog:database"]')).not.toBeNull();
+    const search = mount.querySelector<HTMLInputElement>('[data-app-center-search]')!;
+    expect(search.disabled).toBe(false);
+  });
+
+  it('localizes a release failure and requires a new review', () => {
+    const onRetryInstall = vi.fn();
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={projection}
+        loading={false}
+        installOperations={[{
+          appID: metricsPlugin.appID,
+          appInstanceID: metricsPlugin.officialCatalog.appInstanceID,
+          observation: 'watching',
+          execution: {
+            execution_id: 'release_install_metrics',
+            plugin_instance_id: metricsPlugin.officialCatalog.appInstanceID,
+            kind: 'operation',
+            status: 'failed',
+            cursor: 1,
+            failure_code: 'PLUGIN_RELEASE_NETWORK',
+            cancelable: false,
+            created_at: '2026-08-05T08:00:00Z',
+            updated_at: '2026-08-05T08:00:03Z',
+            terminal_at: '2026-08-05T08:00:03Z',
+          },
+          progress: [],
+          failure: { source: 'execution', code: 'PLUGIN_RELEASE_NETWORK', stage: 'download', retryable: false, recovery: 'review_again' },
+        }]}
+        onRetryInstall={onRetryInstall}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const status = mount.querySelector('[data-app-install-execution]')!;
+    expect(controlText(status)).toContain('The app release could not be reached');
+    expect(controlText(status)).not.toContain('PLUGIN_RELEASE_NETWORK');
+    expect(status.querySelector('[data-app-install-review-again]')).not.toBeNull();
+    expect(status.querySelector('[data-app-install-retry]')).toBeNull();
+    expect(onRetryInstall).not.toHaveBeenCalled();
+  });
+
+  it('does not offer destructive replay for an incompatible retained-data failure', () => {
+    const mount = document.createElement('div'); document.body.append(mount);
+    const onCommand = vi.fn();
+    dispose = render(() => <AppCenterView projection={projection} loading={false}
+      installOperations={[{ appID: metricsPlugin.appID, appInstanceID: metricsPlugin.officialCatalog.appInstanceID,
+        observation: 'failed', progress: [], failure: { source: 'execution', code: 'PLUGIN_RETAINED_DATA_INCOMPATIBLE', retryable: false, recovery: 'review_again' } }]}
+      onCommand={onCommand} onRefresh={vi.fn()} canManagePlugins canOpenPluginSurfaces />, mount);
+    expect(document.querySelector('[data-app-retained-data-confirm]')).toBeNull();
+    expect(onCommand).not.toHaveBeenCalled();
+  });
+
+  it('keeps a package fetch timeout distinct and requires fresh review', () => {
+    const onRetryInstall = vi.fn();
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={projection}
+        loading={false}
+        installOperations={[{
+          appID: metricsPlugin.appID,
+          appInstanceID: metricsPlugin.officialCatalog.appInstanceID,
+          observation: 'watching',
+          execution: {
+            execution_id: 'release_install_metrics',
+            plugin_instance_id: metricsPlugin.officialCatalog.appInstanceID,
+            kind: 'operation',
+            status: 'failed',
+            cursor: 1,
+            failure_code: 'PLUGIN_RELEASE_TIMEOUT',
+            cancelable: false,
+            created_at: '2026-08-05T08:00:00Z',
+            updated_at: '2026-08-05T08:00:30Z',
+            terminal_at: '2026-08-05T08:00:30Z',
+          },
+          progress: [],
+          failure: { source: 'execution', code: 'PLUGIN_RELEASE_TIMEOUT', stage: 'download', retryable: false, recovery: 'review_again' },
+        }]}
+        onRetryInstall={onRetryInstall}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const status = mount.querySelector('[data-app-install-execution]')!;
+    expect(controlText(status)).toContain('did not respond in time');
+    expect(controlText(status)?.toLowerCase()).not.toContain('permission');
+    expect(status.querySelector('[data-app-install-review-again]')).not.toBeNull();
+    expect(status.querySelector('[data-app-install-retry]')).toBeNull();
+    expect(onRetryInstall).not.toHaveBeenCalled();
+  });
+
+  it('keeps a committed installation distinct when inventory refresh needs retrying', () => {
+    const onRetryInstall = vi.fn();
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [metricsPlugin] }}
+        loading={false}
+        installOperations={[{
+          appID: metricsPlugin.appID,
+          appInstanceID: metricsPlugin.officialCatalog.appInstanceID,
+          observation: 'refresh_failed',
+          execution: {
+            execution_id: 'release_install_metrics',
+            plugin_instance_id: metricsPlugin.officialCatalog.appInstanceID,
+            kind: 'operation',
+            status: 'completed',
+            cursor: 1,
+            cancelable: false,
+            created_at: '2026-08-05T08:00:00Z',
+            updated_at: '2026-08-05T08:00:03Z',
+            terminal_at: '2026-08-05T08:00:03Z',
+          },
+          progress: [],
+          failure: { source: 'inventory', code: 'PLUGIN_INVENTORY_REFRESH_FAILED', retryable: true, recovery: 'refresh_inventory' },
+        }]}
+        onRetryInstall={onRetryInstall}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const status = mount.querySelector('[data-app-install-execution]')!;
+    expect(controlText(status)).toContain('installed, but App Center could not refresh');
+    expect(controlText(status)).not.toContain('installation failed');
+    (status.querySelector('[data-app-install-retry]') as HTMLButtonElement).click();
+    expect(onRetryInstall).toHaveBeenCalledWith(metricsPlugin.officialCatalog.appInstanceID);
+  });
+
+  it('lets read-only users open surfaces while keeping management actions disabled', async () => {
+    const onCommand = vi.fn();
+    const installedProjection: AppInventoryProjection = {
+      items: [
+        {
+          ...metricsPlugin,
+          appInstanceID: 'plugininst_metrics',
+          version: '2.0.0',
+          managementRevision: 7,
+          canDisable: true,
+          lifecycleState: 'enabled',
+          defaultLaunchTarget: {
+            appID: 'github.repo.1289352675.metrics',
+            appInstanceID: 'plugininst_metrics',
+            surfaceID: 'metrics.dashboard',
+            expectedManagementRevision: 7,
+          },
+        },
+      ],
+    };
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={installedProjection}
+        loading={false}
+        error={null}
+        onCommand={onCommand}
+        onRefresh={vi.fn()}
+        canManagePlugins={false}
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    openInventoryDetails(mount);
+    expect(mount.querySelector('[data-app-center-install-external]')).toBeNull();
+    const openActivity = mount.querySelector('[data-app-action="open"]') as HTMLButtonElement;
+    expect(openActivity.disabled).toBe(false);
+    expect(mount.querySelector('[data-app-action="open-workbench"]')).toBeNull();
+    (mount.querySelector('[data-app-action="more"]') as HTMLButtonElement).click();
+    await Promise.resolve();
+    expect(findDocumentButton('Open').disabled).toBe(false);
+    expect(findDocumentButton('Disable').disabled).toBe(true);
+    expect(findDocumentButton('Uninstall').disabled).toBe(true);
+    openActivity.click();
+    await vi.waitFor(() => expect(onCommand).toHaveBeenCalledTimes(1));
+    expect(mount.querySelector('[data-app-action="more"]')?.closest('[role="button"]')?.getAttribute('aria-disabled')).not.toBe('true');
+    (mount.querySelector('[data-app-action="more"]') as HTMLButtonElement).click();
+    await Promise.resolve();
+    findDocumentButton('Open').click();
+    await vi.waitFor(() => expect(onCommand).toHaveBeenCalledTimes(2));
+    expect(onCommand).toHaveBeenNthCalledWith(1, expect.objectContaining({ type: 'open_surface' }), expect.any(AbortSignal));
+    expect(onCommand).toHaveBeenNthCalledWith(2, expect.objectContaining({ type: 'open_surface' }), expect.any(AbortSignal));
+  });
+
+  it('keeps Disable available for an enabled plugin that needs permission attention', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const installedProjection: AppInventoryProjection = {
+      items: [{
+        ...metricsPlugin,
+        appInstanceID: 'plugininst_metrics',
+        managementRevision: 7,
+        canDisable: true,
+        lifecycleState: 'needs_attention',
+        attentionReason: 'permission_required',
+      }],
+    };
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={installedProjection}
+        loading={false}
+        error={null}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    openInventoryDetails(mount);
+    (mount.querySelector('[data-app-action="more"]') as HTMLButtonElement).click();
+    await Promise.resolve();
+    expect(findDocumentButton('Disable').disabled).toBe(false);
+  });
+
+  it('keeps permission switches model-driven across cancellation and confirmed grant', async () => {
+    const onCommand = vi.fn();
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={metricsPermissionProjection()}
+        loading={false}
+        error={null}
+        selectedInventoryKey="catalog:metrics"
+        onCommand={onCommand}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const permissionSwitch = mount.querySelector('[data-app-permission="metrics.read"] [role="switch"]') as HTMLButtonElement;
+    expect(permissionSwitch.getAttribute('aria-checked')).toBe('false');
+
+    permissionSwitch.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(permissionSwitch.getAttribute('aria-checked')).toBe('false');
+    expect(findDocumentButton('Cancel').className).toContain('min-h-[46px]');
+    expect(findDocumentButton('Grant').className).toContain('min-h-[46px]');
+    findDocumentButton('Cancel').click();
+    await Promise.resolve();
+    expect(permissionSwitch.getAttribute('aria-checked')).toBe('false');
+    expect(onCommand).not.toHaveBeenCalled();
+
+    permissionSwitch.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    findDocumentButton('Grant').click();
+    await Promise.resolve();
+
+    expect(onCommand).toHaveBeenCalledWith({
+      type: 'grant_permission',
+      appInstanceID: 'plugininst_metrics',
+      permissionID: 'metrics.read',
+      expectedPolicyRevision: 3,
+      expectedManagementRevision: 7,
+      expectedRevokeEpoch: 2,
+    }, expect.any(AbortSignal));
+    expect(permissionSwitch.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('names the actual plugin in permission disclosure and confirmation', async () => {
+    const externalProjection = metricsPermissionProjection();
+    externalProjection.items[0] = {
+      ...externalProjection.items[0],
+      inventoryKey: 'instance:plugininst_toolbox',
+      appID: 'com.example.toolbox',
+      appInstanceID: 'plugininst_toolbox',
+      displayName: 'Example Toolbox',
+      sourceKind: 'community',
+      officialCatalog: undefined,
+    };
+    const [visible, setVisible] = createSignal(true);
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        visible={visible()}
+        projection={externalProjection}
+        loading={false}
+        selectedInventoryKey="instance:plugininst_toolbox"
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    expect(controlText(mount)).toContain('Example Toolbox app permissions');
+    (mount.querySelector('[data-app-permission="metrics.read"] [role="switch"]') as HTMLButtonElement).click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(controlText(document.body)).toContain('Grant Read data to Example Toolbox?');
+    expect(controlText(document.body)).not.toContain('Grant Read data to Metrics?');
+    setVisible(false);
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+    setVisible(true);
+    await vi.waitFor(() => expect(controlText(document.body)).toContain('Grant Read data to Example Toolbox?'));
+  });
+
+  it('distinguishes generic permission IDs in switches and confirmation', async () => {
+    const externalProjection = metricsPermissionProjection();
+    const base = externalProjection.items[0];
+    externalProjection.items[0] = {
+      ...base,
+      inventoryKey: 'instance:plugininst_toolbox',
+      appID: 'com.example.toolbox',
+      appInstanceID: 'plugininst_toolbox',
+      displayName: 'Example Toolbox',
+      sourceKind: 'community',
+      officialCatalog: undefined,
+      authorization: {
+        ...base.authorization!,
+        permissions: [
+          { ...base.authorization!.permissions[0], permissionID: 'workspace.read', group: 'other', requiredToOpen: false, methods: ['workspace.list'] },
+          { ...base.authorization!.permissions[0], permissionID: 'workspace.write', group: 'other', requiredToOpen: false, methods: ['workspace.write'] },
+        ],
+      },
+    };
+    const onCommand = vi.fn();
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={externalProjection}
+        loading={false}
+        selectedInventoryKey="instance:plugininst_toolbox"
+        onCommand={onCommand}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const readSwitch = mount.querySelector('[data-app-permission="workspace.read"] [role="switch"]') as HTMLButtonElement;
+    const writeSwitch = mount.querySelector('[data-app-permission="workspace.write"] [role="switch"]') as HTMLButtonElement;
+    expect(readSwitch.getAttribute('aria-label')).toBe('Change Workspace read permission');
+    expect(writeSwitch.getAttribute('aria-label')).toBe('Change Workspace write permission');
+    expect(controlText(mount)).toContain('Optional');
+    const permissionNames = mount.querySelectorAll<HTMLElement>('[data-app-permission-name]');
+    expect([...permissionNames].map((name) => controlText(name))).toEqual(['Workspace read', 'Workspace write']);
+    const technicalDetails = mount.querySelectorAll<HTMLDetailsElement>('[data-app-permission-technical-details]');
+    expect(technicalDetails).toHaveLength(2);
+    expect([...technicalDetails].every((details) => !details.open)).toBe(true);
+    expect([...technicalDetails].every((details) => !controlText(details.querySelector('summary'))?.includes('workspace.'))).toBe(true);
+    expect(controlText(technicalDetails[1])).toContain('workspace.write');
+    writeSwitch.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(controlText(document.body)).toContain('Grant Workspace write to Example Toolbox?');
+    findDocumentButton('Grant').click();
+    await Promise.resolve();
+    expect(onCommand).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'grant_permission',
+      appInstanceID: 'plugininst_toolbox',
+      permissionID: 'workspace.write',
+    }), expect.any(AbortSignal));
+  });
+
+  it('explains why a policy-managed optional permission cannot be granted', () => {
+    const policyProjection = metricsPermissionProjection();
+    const item = policyProjection.items[0];
+    policyProjection.items[0] = {
+      ...item,
+      authorization: {
+        ...item.authorization!,
+        permissions: [{
+          ...item.authorization!.permissions[0],
+          requiredToOpen: false,
+          blockedByPolicy: true,
+          grantBlockedByPolicy: true,
+        }],
+      },
+    };
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={policyProjection}
+        loading={false}
+        selectedInventoryKey="catalog:metrics"
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const permission = mount.querySelector<HTMLElement>('[data-app-permission="metrics.read"]')!;
+    expect(controlText(permission)).toContain('Optional');
+    expect(controlText(permission)).toContain('Managed by policy');
+    expect(controlText(permission)).toContain('cannot be granted under the current environment policy');
+    expect(permission.querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(true);
+  });
+
+  it('keeps the projected permission state unchanged when a confirmed mutation fails', async () => {
+    const onCommand = vi.fn(async () => {
+      throw new Error('permission update failed');
+    });
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={metricsPermissionProjection()}
+        loading={false}
+        error={null}
+        selectedInventoryKey="catalog:metrics"
+        onCommand={onCommand}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    const permissionSwitch = mount.querySelector('[data-app-permission="metrics.read"] [role="switch"]') as HTMLButtonElement;
+    permissionSwitch.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    findDocumentButton('Grant').click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(permissionSwitch.getAttribute('aria-checked')).toBe('false');
+    expect(controlText(mount)).toContain('permission update failed');
+  });
+
+  it('allows enabled official plugin surfaces to open through the sandbox host', () => {
+    const onCommand = vi.fn();
+    const installedProjection: AppInventoryProjection = {
+      items: [
+        {
+          ...metricsPlugin,
+          appInstanceID: 'plugininst_metrics',
+          version: '2.0.0',
+          managementRevision: 11,
+          lifecycleState: 'enabled',
+          defaultLaunchTarget: {
+            appID: 'github.repo.1289352675.metrics',
+            appInstanceID: 'plugininst_metrics',
+            surfaceID: 'metrics.dashboard',
+            expectedManagementRevision: 11,
+          },
+        },
+      ],
+    };
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={installedProjection}
+        loading={false}
+        error={null}
+        onCommand={onCommand}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    openInventoryDetails(mount);
+    const open = mount.querySelector('[data-app-action="open"]') as HTMLButtonElement;
+    expect(open.disabled).toBe(false);
+    open.click();
+    expect(onCommand).toHaveBeenCalledWith({
+      type: 'open_surface',
+      appID: 'github.repo.1289352675.metrics',
+      appInstanceID: 'plugininst_metrics',
+      surfaceID: 'metrics.dashboard',
+      expectedManagementRevision: 11,
+    }, expect.any(AbortSignal));
+  });
+
+  it('does not offer enable for plugins that need runtime attention or updates', () => {
+    const needsAttentionProjection: AppInventoryProjection = {
+      items: [
+        {
+          ...metricsPlugin,
+          appInstanceID: 'plugininst_metrics',
+          version: '2.0.0',
+          managementRevision: 17,
+          lifecycleState: 'needs_attention',
+          sourceKind: 'community',
+          attentionReason: 'diagnostic_error',
+        },
+      ],
+    };
+    const updatesProjection: AppInventoryProjection = {
+      items: [
+        {
+          ...metricsPlugin,
+          appInstanceID: 'plugininst_metrics',
+          version: '1.9.0',
+          managementRevision: 19,
+          lifecycleState: 'update_available',
+        },
+      ],
+    };
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={needsAttentionProjection}
+        loading={false}
+        error={null}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    openInventoryDetails(mount);
+    expect(controlText(mount)).toContain('Needs attention');
+    expect(mount.querySelector('[data-app-action="enable"]')).toBeNull();
+    expect(mount.querySelector('[data-app-action="open"]')).toBeNull();
+
+    dispose();
+    mount.innerHTML = '';
+    dispose = render(() => (
+      <AppCenterView
+        projection={updatesProjection}
+        loading={false}
+        error={null}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    openInventoryDetails(mount);
+    expect(mount.querySelector('[data-app-action="update-external"]')).not.toBeNull();
+    expect(mount.querySelector('[data-app-action="enable"]')).toBeNull();
+  });
+
+  it('uses explicit inventory and refresh props without owning an implicit API client', () => {
+    const onRefresh = vi.fn();
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={projection}
+        loading={false}
+        error={null}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+        onRefresh={onRefresh}
+        onCommand={vi.fn()}
+      />
+    ), mount);
+
+    (mount.querySelector('[data-app-center-refresh]') as HTMLButtonElement).click();
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables only the refresh control while a background refresh is pending', async () => {
+    let releaseRefresh!: () => void;
+    const onRefresh = vi.fn(() => new Promise<void>((resolve) => {
+      releaseRefresh = resolve;
+    }));
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={projection}
+        loading={false}
+        error={null}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+        onRefresh={onRefresh}
+        onCommand={vi.fn()}
+      />
+    ), mount);
+
+    const refresh = mount.querySelector('[data-app-center-refresh]') as HTMLButtonElement;
+    refresh.click();
+    await Promise.resolve();
+
+    expect(refresh.disabled).toBe(true);
+    expect(mount.querySelector('[data-app-center-loading]')).toBeNull();
+    expect(mount.querySelector('[data-app-center-item]')).not.toBeNull();
+
+    releaseRefresh();
+    await vi.waitFor(() => expect(refresh.disabled).toBe(false));
+    expect(onRefresh).toHaveBeenCalledOnce();
+  });
+
+  it('keeps enabled surfaces closed and exposes an explicit retry after runtime recovery fails', () => {
+    const onRetryRuntimeRecovery = vi.fn();
+    const enabledProjection = metricsPermissionProjection(true);
+    enabledProjection.items[0] = {
+      ...enabledProjection.items[0],
+      defaultLaunchTarget: {
+        appID: 'github.repo.1289352675.metrics',
+        appInstanceID: 'plugininst_metrics',
+        surfaceID: 'metrics.dashboard',
+        expectedManagementRevision: 7,
+      },
+    };
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={enabledProjection}
+        loading={false}
+        error={null}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+        runtimeRecovery={{
+          state: 'failed',
+          error: 'Activation evidence is unavailable.',
+        }}
+        onRetryRuntimeRecovery={onRetryRuntimeRecovery}
+        onRefresh={vi.fn()}
+        onCommand={vi.fn()}
+      />
+    ), mount);
+
+    const recovery = mount.querySelector<HTMLElement>('[data-app-runtime-recovery="failed"]');
+    expect(controlText(recovery)).toContain('Activation evidence is unavailable.');
+    expect(controlText(recovery)).toContain('Review the error above, then retry runtime recovery.');
+    expect(controlText(recovery)).not.toContain('restart the runtime');
+    const retry = recovery?.querySelector<HTMLButtonElement>('[data-app-runtime-recovery-retry]');
+    expect(retry?.disabled).toBe(false);
+    retry?.click();
+    retry?.click();
+    expect(onRetryRuntimeRecovery).toHaveBeenCalledOnce();
+    expect(retry?.disabled).toBe(true);
+
+    const open = mount.querySelector<HTMLButtonElement>('[data-app-center-card-primary="catalog:metrics"]');
+    expect(controlText(open)).toContain('Open');
+    expect(open?.disabled).toBe(true);
+  });
+
+  it('keeps Host-authorized actions available while presenting recovery status', async () => {
+    const onCommand = vi.fn();
+    const enabledProjection = metricsPermissionProjection(true);
+    const metrics = {
+      ...enabledProjection.items[0],
+      defaultLaunchTarget: {
+        appID: 'github.repo.1289352675.metrics',
+        appInstanceID: 'plugininst_metrics',
+        surfaceID: 'metrics.dashboard',
+        expectedManagementRevision: 7,
+      },
+    } as const;
+    const database = {
+      ...metrics,
+      inventoryKey: 'catalog:database',
+      appID: 'com.example.database',
+      appInstanceID: 'plugininst_database',
+      displayName: 'Database Tools',
+      defaultLaunchTarget: {
+        ...metrics.defaultLaunchTarget,
+        appID: 'com.example.database',
+        appInstanceID: 'plugininst_database',
+        surfaceID: 'database.dashboard',
+      },
+      officialCatalog: undefined,
+    } as const;
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [metrics, database] }}
+        loading={false}
+        error={null}
+        canManagePlugins
+        canOpenPluginSurfaces
+        runtimeRecoveryByInstanceID={{
+          plugininst_metrics: { state: 'ready' },
+          plugininst_database: { state: 'recovering' },
+        }}
+        onRetryRuntimeRecovery={vi.fn()}
+        onRefresh={vi.fn()}
+        onCommand={onCommand}
+      />
+    ), mount);
+
+    const readyOpen = mount.querySelector<HTMLButtonElement>('[data-app-center-card-primary="catalog:metrics"]');
+    const recoveringOpen = mount.querySelector<HTMLButtonElement>('[data-app-center-card-primary="catalog:database"]');
+    expect(readyOpen?.disabled).toBe(false);
+    expect(recoveringOpen?.disabled).toBe(false);
+    expect(controlText(mount.querySelector('[data-app-runtime-recovery="recovering"]')))
+      .toContain('This app is still recovering.');
+
+    readyOpen?.click();
+    await Promise.resolve();
+    recoveringOpen?.click();
+    expect(onCommand).toHaveBeenCalledTimes(2);
+    expect(onCommand.mock.calls[0]?.[0]).toMatchObject({
+      type: 'open_surface',
+      appInstanceID: 'plugininst_metrics',
+    });
+    expect(onCommand.mock.calls[1]?.[0]).toMatchObject({
+      type: 'open_surface',
+      appInstanceID: 'plugininst_database',
+    });
+  });
+
+  it('presents typed revoked recovery guidance without suggesting a blind retry', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const enabledProjection = metricsPermissionProjection(true);
+    enabledProjection.items[0] = {
+      ...enabledProjection.items[0],
+      defaultLaunchTarget: {
+        appID: 'github.repo.1289352675.metrics',
+        appInstanceID: 'plugininst_metrics',
+        surfaceID: 'metrics.dashboard',
+        expectedManagementRevision: 7,
+      },
+    };
+    const runtimeRecovery = {
+      state: 'failed',
+      error: 'Plugin recovery failed; reinstall the package',
+      reason: 'unknown',
+      action: 'reinstall',
+    } as const;
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={enabledProjection}
+        loading={false}
+        error={null}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+        runtimeRecovery={runtimeRecovery}
+        onRetryRuntimeRecovery={vi.fn()}
+        onRefresh={vi.fn()}
+        onCommand={vi.fn()}
+      />
+    ), mount);
+
+    const recovery = mount.querySelector<HTMLElement>('[data-app-runtime-recovery="failed"]');
+    expect(controlText(recovery)).toContain('App runtime recovery failed.');
+    expect(controlText(recovery)).toContain('Reinstall the app');
+    expect(controlText(recovery)).not.toContain('then retry runtime recovery');
+    expect(mount.querySelector<HTMLButtonElement>('[data-app-center-card-primary="catalog:metrics"]')?.disabled).toBe(true);
+  });
+
+  it('presents a bounded recovery timeout with one explicit retry and keeps Open disabled', () => {
+    const onRetryRuntimeRecovery = vi.fn();
+    const enabledProjection = metricsPermissionProjection(true);
+    enabledProjection.items[0] = {
+      ...enabledProjection.items[0],
+      defaultLaunchTarget: {
+        appID: 'github.repo.1289352675.metrics',
+        appInstanceID: 'plugininst_metrics',
+        surfaceID: 'metrics.dashboard',
+        expectedManagementRevision: 7,
+      },
+    };
+
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={enabledProjection}
+        loading={false}
+        error={null}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+        runtimeRecovery={{
+          state: 'failed',
+          error: 'Plugin runtime recovery exceeded its bounded deadline',
+          reason: 'recovery_timeout',
+          action: 'retry',
+        }}
+        onRetryRuntimeRecovery={onRetryRuntimeRecovery}
+        onRefresh={vi.fn()}
+        onCommand={vi.fn()}
+      />
+    ), mount);
+
+    const recovery = mount.querySelector<HTMLElement>('[data-app-runtime-recovery="failed"]');
+    expect(controlText(recovery)).toContain('App runtime recovery took longer than expected.');
+    expect(controlText(recovery)).toContain('Review the error above, then retry runtime recovery.');
+    const retry = recovery?.querySelector<HTMLButtonElement>('[data-app-runtime-recovery-retry]');
+    retry?.click();
+    retry?.click();
+    expect(onRetryRuntimeRecovery).toHaveBeenCalledOnce();
+    expect(retry?.disabled).toBe(true);
+    expect(mount.querySelector<HTMLButtonElement>('[data-app-center-card-primary="catalog:metrics"]')?.disabled).toBe(true);
+  });
+
+  it('explains that plugin surfaces remain unavailable while runtime recovery is active', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={metricsPermissionProjection(true)}
+        loading={false}
+        error={null}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+        runtimeRecovery={{ state: 'recovering' }}
+        onRetryRuntimeRecovery={vi.fn()}
+        onRefresh={vi.fn()}
+        onCommand={vi.fn()}
+      />
+    ), mount);
+
+    const recovery = mount.querySelector<HTMLElement>('[data-app-runtime-recovery="recovering"]');
+    expect(controlText(recovery)).toContain('App runtime access is being restored.');
+    expect(controlText(recovery)).toContain('App surfaces will remain unavailable until recovery completes.');
+    expect(recovery?.querySelector('[data-app-runtime-recovery-retry]')).toBeNull();
+  });
+
+  it('uses the combined authorization state instead of a stale enabled lifecycle', () => {
+    const staleProjection = metricsPermissionProjection(false);
+    staleProjection.items[0] = {
+      ...staleProjection.items[0],
+      lifecycleState: 'enabled',
+      defaultLaunchTarget: {
+        appID: 'github.repo.1289352675.metrics',
+        appInstanceID: 'plugininst_metrics',
+        surfaceID: 'metrics.dashboard',
+        expectedManagementRevision: 7,
+      },
+    };
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={staleProjection}
+        loading={false}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    openInventoryDetails(mount);
+    expect(controlText(mount.querySelector('[data-app-primary-actions]'))).toContain('Review required permissions');
+    expect(mount.querySelector('[data-app-action="open"]')).toBeNull();
+    expect(mount.querySelector('[data-app-action="open-workbench"]')).toBeNull();
+  });
+
+  it('submits delete-data uninstall directly after the explicit retention choice', async () => {
+    const onCommand = vi.fn();
+    const installedProjection: AppInventoryProjection = {
+      items: [{
+        ...metricsPlugin,
+        appInstanceID: 'plugininst_metrics',
+        version: '2.0.0',
+        managementRevision: 23,
+        lifecycleState: 'disabled',
+      }],
+    };
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={installedProjection}
+        loading={false}
+        onCommand={onCommand}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    openInventoryDetails(mount);
+    (mount.querySelector('[data-app-action="more"]') as HTMLButtonElement).click();
+    await Promise.resolve();
+    findDocumentButton('Uninstall').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const choices = [...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    expect(choices).toHaveLength(2);
+    expect(choices[0]?.getAttribute('aria-checked')).toBe('true');
+    expect(choices[1]?.getAttribute('aria-checked')).toBe('false');
+    expect((document.querySelector('[data-app-uninstall-confirm]') as HTMLButtonElement).className).toContain('min-h-[46px]');
+    choices[1]?.click();
+    (document.querySelector('[data-app-uninstall-confirm]') as HTMLButtonElement).click();
+
+    expect(onCommand).toHaveBeenCalledWith({
+      type: 'uninstall',
+      appInstanceID: 'plugininst_metrics',
+      expectedManagementRevision: 23,
+      dataRetention: 'delete_data',
+    }, expect.any(AbortSignal));
+  });
+
+  it('restores keep data as the safe default after cancelling an uninstall', async () => {
+    const onCommand = vi.fn();
+    const installedProjection: AppInventoryProjection = {
+      items: [{
+        ...metricsPlugin,
+        appInstanceID: 'plugininst_metrics',
+        version: '2.0.0',
+        managementRevision: 23,
+        lifecycleState: 'disabled',
+      }],
+    };
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={installedProjection}
+        loading={false}
+        onCommand={onCommand}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    openInventoryDetails(mount);
+    const openUninstall = async () => {
+      (mount.querySelector('[data-app-action="more"]') as HTMLButtonElement).click();
+      await Promise.resolve();
+      findDocumentButton('Uninstall').click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    await openUninstall();
+    const choices = [...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    choices[1]?.click();
+    findDocumentButton('Cancel').click();
+    await Promise.resolve();
+
+    await openUninstall();
+    const reopenedChoices = [...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    expect(reopenedChoices[0]?.getAttribute('aria-checked')).toBe('true');
+    expect(reopenedChoices[1]?.getAttribute('aria-checked')).toBe('false');
+    (document.querySelector('[data-app-uninstall-confirm]') as HTMLButtonElement).click();
+    expect(onCommand).toHaveBeenCalledWith({
+      type: 'uninstall',
+      appInstanceID: 'plugininst_metrics',
+      expectedManagementRevision: 23,
+      dataRetention: 'keep_data',
+    }, expect.any(AbortSignal));
+  });
+
+  it('binds Plugin Center errors to a retry action and administrator guidance', () => {
+    const onRefresh = vi.fn();
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={projection}
+        loading={false}
+        error={new Error('Inventory unavailable')}
+        onCommand={vi.fn()}
+        onRefresh={onRefresh}
+        canManagePlugins={false}
+        canOpenPluginSurfaces
+      />
+    ), mount);
+
+    mount.querySelector<HTMLButtonElement>('[data-floe-status-indicator] button')!.click();
+    const error = document.querySelector('[data-floe-status-details]')!;
+    expect(controlText(error)).toContain('Inventory unavailable');
+    expect(controlText(error)).toContain('environment administrator');
+    findDocumentButton('Retry').click();
+    expect(onRefresh).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a subsystem failure local and hides technical startup details', () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView projection={{ ...projection, items: [] }} loading={false}
+        error={new PluginPlatformRequestError('PLUGIN_RUNTIME_UNAVAILABLE', 'private control-store failure')}
+        onCommand={vi.fn()} onRefresh={vi.fn()} canManagePlugins canOpenPluginSurfaces />
+    ), mount);
+    expect(controlText(mount)).toContain('Apps are unavailable. Other features remain available.');
+    expect(controlText(mount)).not.toContain('private control-store failure');
+    expect(controlText(mount)).not.toContain('No apps in this view.');
+    expect(controlText(mount)).toContain('Retry');
+  });
+
+  it('admits one management mutation at a time and supplies an abort signal', async () => {
+    let finish!: () => void;
+    const onCommand = vi.fn((_command, signal: AbortSignal) => {
+      expect(signal.aborted).toBe(false);
+      return new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+    });
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    const installedProjection: AppInventoryProjection = {
+      items: [{
+        ...metricsPlugin,
+        appInstanceID: 'plugininst_metrics',
+        version: '2.0.0',
+        managementRevision: 7,
+        canDisable: true,
+        lifecycleState: 'enabled',
+      }],
+    };
+    dispose = render(() => (
+      <AppCenterView
+        projection={installedProjection}
+        loading={false}
+        error={null}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+        onRefresh={vi.fn()}
+        onCommand={onCommand}
+      />
+    ), mount);
+
+    openInventoryDetails(mount);
+    (mount.querySelector('[data-app-action="more"]') as HTMLButtonElement).click();
+    await Promise.resolve();
+    const disable = findDocumentButton('Disable');
+    disable.click();
+    disable.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onCommand).toHaveBeenCalledTimes(1);
+    (mount.querySelector('[data-app-action="more"]') as HTMLButtonElement).click();
+    await Promise.resolve();
+    expect(findDocumentButton('Disable').disabled).toBe(true);
+
+    finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(findDocumentButton('Disable').disabled).toBe(false);
+  });
+
+  it('selects same-plugin-id instances independently by inventory key', () => {
+    const first = {
+      ...metricsPlugin,
+      inventoryKey: 'instance:plugini_toolbox_alpha',
+      appID: 'com.example.toolbox',
+      appInstanceID: 'plugini_toolbox_alpha',
+      displayName: 'Toolbox Alpha',
+      description: 'First independently installed instance.',
+      publisher: 'Example Publisher',
+      version: '1.0.0',
+      managementRevision: 3,
+      lifecycleState: 'disabled',
+      sourceKind: 'community',
+      officialCatalog: undefined,
+    } satisfies AppInventoryProjection['items'][number];
+    const second = {
+      ...first,
+      inventoryKey: 'instance:plugini_toolbox_beta',
+      appInstanceID: 'plugini_toolbox_beta',
+      displayName: 'Toolbox Beta',
+      description: 'Second independently installed instance.',
+      managementRevision: 8,
+    } satisfies AppInventoryProjection['items'][number];
+    const mount = document.createElement('div');
+    document.body.append(mount);
+
+    const matchingCatalog = {
+      ...metricsPlugin,
+      inventoryKey: 'catalog:toolbox',
+      appID: 'com.example.toolbox',
+      displayName: 'Toolbox Catalog',
+      officialCatalog: undefined,
+    } satisfies AppInventoryProjection['items'][number];
+
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [matchingCatalog, first, second] }}
+        loading={false}
+        error={null}
+        selectedInventoryKey="instance:plugini_toolbox_beta"
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).toContain('Toolbox Beta');
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).not.toContain('Toolbox Catalog');
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).not.toContain('Toolbox Alpha');
+    const beta = mount.querySelector('[data-app-center-item="instance:plugini_toolbox_beta"]') as HTMLButtonElement;
+    const alpha = mount.querySelector('[data-app-center-item="instance:plugini_toolbox_alpha"]') as HTMLButtonElement;
+    expect(beta.getAttribute('aria-current')).toBe('true');
+    expect(alpha.getAttribute('aria-current')).toBeNull();
+    alpha.click();
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).toContain('Toolbox Alpha');
+    expect(beta.getAttribute('aria-current')).toBeNull();
+    expect(alpha.getAttribute('aria-current')).toBe('true');
+  });
+
+  it('keeps the exact committed instance selected while retained filters exclude it', async () => {
+    const inspected = externalInspectionForCenter();
+    const committed = externalCommitForCenter(inspected);
+    const alpha = {
+      ...metricsPermissionProjection().items[0],
+      inventoryKey: 'instance:toolbox-alpha',
+      appID: 'com.example.toolbox',
+      appInstanceID: 'toolbox-alpha',
+      displayName: 'Toolbox Alpha',
+      description: 'Existing external plugin instance.',
+      publisher: 'Example Publisher',
+      version: '1.0.0',
+      managementRevision: 3,
+      lifecycleState: 'disabled',
+      sourceKind: 'community',
+      officialCatalog: undefined,
+    } satisfies AppInventoryProjection['items'][number];
+    const beta = {
+      ...metricsPermissionProjection().items[0],
+      inventoryKey: 'instance:plugini_external_beta',
+      appID: 'com.example.toolbox',
+      appInstanceID: 'plugini_external_beta',
+      displayName: 'Toolbox Beta',
+      description: 'Newly committed external plugin instance.',
+      publisher: 'Example Publisher',
+      version: '1.2.3',
+      managementRevision: 1,
+      lifecycleState: 'needs_attention',
+      sourceKind: 'community',
+      officialCatalog: undefined,
+    } satisfies AppInventoryProjection['items'][number];
+    const [currentProjection, setCurrentProjection] = createSignal<AppInventoryProjection>({ items: [alpha] });
+    const onRefresh = vi.fn(async () => setCurrentProjection({ items: [alpha, beta] }));
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={currentProjection()}
+        loading={false}
+        onInspectExternal={vi.fn(async () => inspected)}
+        onCommitExternal={vi.fn(async () => committed)}
+        onCommand={vi.fn()}
+        onRefresh={onRefresh}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    const search = mount.querySelector<HTMLInputElement>('[data-app-center-search]')!;
+    search.value = 'Alpha';
+    search.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    (mount.querySelector('[data-app-center-install-external]') as HTMLButtonElement).click();
+    await Promise.resolve();
+    findDocumentButton('Install from source').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const source = document.querySelector<HTMLInputElement>('[data-external-plugin-dialog] input[type="url"]')!;
+    source.value = 'https://plugins.example.com/toolbox.redevplugin';
+    source.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    findDocumentButton('Get package').click();
+    await Promise.resolve();
+    await Promise.resolve();
+    document.querySelector<HTMLInputElement>('[data-external-plugin-confirmation] input[type="checkbox"]')!.click();
+    findDocumentButton('Install app').click();
+    await Promise.resolve();
+    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(onRefresh).toHaveBeenCalledOnce();
+    expect(mount.querySelector('[data-app-center-item="instance:plugini_external_beta"]')).toBeNull();
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).toContain('Toolbox Beta');
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).not.toContain('Toolbox Alpha');
+
+    expect(controlText(document.querySelector('[data-external-plugin-complete]'))).not.toContain('Review required permissions');
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).toContain('Toolbox Beta');
+  });
+
+  it('preserves an exact shell detail request when retained filters exclude it', async () => {
+    const alpha = {
+      ...metricsPlugin,
+      inventoryKey: 'instance:toolbox-alpha',
+      appID: 'com.example.toolbox',
+      appInstanceID: 'toolbox-alpha',
+      displayName: 'Toolbox Alpha',
+      managementRevision: 3,
+      lifecycleState: 'disabled',
+      officialCatalog: undefined,
+    } satisfies AppInventoryProjection['items'][number];
+    const beta = {
+      ...alpha,
+      inventoryKey: 'instance:toolbox-beta',
+      appInstanceID: 'toolbox-beta',
+      displayName: 'Toolbox Beta',
+      managementRevision: 8,
+    } satisfies AppInventoryProjection['items'][number];
+    const [selectedKey, setSelectedKey] = createSignal<string>();
+    const [focusRequest, setFocusRequest] = createSignal(0);
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => (
+      <AppCenterView
+        projection={{ items: [alpha, beta] }}
+        loading={false}
+        selectedInventoryKey={selectedKey()}
+        focusRequest={focusRequest()}
+        onCommand={vi.fn()}
+        onRefresh={vi.fn()}
+        canManagePlugins
+        canOpenPluginSurfaces={false}
+      />
+    ), mount);
+
+    const search = mount.querySelector<HTMLInputElement>('[data-app-center-search]')!;
+    search.value = 'Alpha';
+    search.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    expect(mount.querySelector('[data-app-center-item="instance:toolbox-beta"]')).toBeNull();
+
+    setSelectedKey('instance:toolbox-beta');
+    setFocusRequest(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).toContain('Toolbox Beta');
+    expect(controlText(mount.querySelector('[data-app-center-details]'))).not.toContain('Toolbox Alpha');
+
+    const back = mount.querySelector<HTMLButtonElement>('[data-app-center-mobile-back]')!;
+    back.focus();
+    back.click();
+    await Promise.resolve();
+    expect(mount.querySelector('[data-app-center-details]')).toBeNull();
+    expect(document.activeElement).toBe(search);
+  });
+});
+
+
+it('gives retained Activity and Workbench instances independent tab and heading associations', () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  dispose = render(() => <>
+    <AppCenterView projection={{ items: [metricsPlugin] }} loading={false} selectedInventoryKey="catalog:metrics"
+      canManagePlugins canOpenPluginSurfaces onRefresh={vi.fn()} onCommand={vi.fn()} />
+    <AppCenterView projection={{ items: [metricsPlugin] }} loading={false} selectedInventoryKey="catalog:metrics"
+      canManagePlugins canOpenPluginSurfaces onRefresh={vi.fn()} onCommand={vi.fn()} />
+  </>, host);
+  const ids = [...host.querySelectorAll('[id]')].map((element) => element.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  for (const root of host.querySelectorAll('[data-app-center-view]')) {
+    for (const tab of root.querySelectorAll('[role="tab"]')) {
+      expect(root.contains(document.getElementById(tab.getAttribute('aria-controls')!))).toBe(true);
+    }
+    const details = root.querySelector('[data-app-center-details]')!;
+    expect(details.contains(document.getElementById(details.getAttribute('aria-labelledby')!))).toBe(true);
+  }
+});
+
+// jsdom does not implement browser scrolling used by the shared Tabs.
+beforeEach(() => {
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+});

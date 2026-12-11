@@ -763,7 +763,7 @@ func (a *authorBackend) ProjectPresentation(ctx context.Context, meta *session.M
 	if err == nil {
 		value.IconURL = authorPrefix + id + "/icon/" + artifact.ID + "/" + icon.SHA256
 	}
-	value.Title, value.Version = pkg.Manifest.Plugin.DisplayName, pkg.Manifest.Plugin.Version
+	value.Title, value.Version = pkg.Manifest.App.DisplayName, pkg.Manifest.App.Version
 	a.mu.Lock()
 	if a.presentations == nil {
 		a.presentations = map[string]authorPresentation{}

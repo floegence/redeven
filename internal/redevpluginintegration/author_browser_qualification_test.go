@@ -58,7 +58,7 @@ func qualifyGeneratedAuthorBrowser(t *testing.T, ctx context.Context, integratio
 		}
 		for _, surface := range record.Manifest.Surfaces {
 			if surface.Kind == "view" {
-				target = map[string]any{"pluginID": record.PluginID, "pluginInstanceID": instance, "surfaceID": surface.SurfaceID, "displayName": record.Manifest.Plugin.DisplayName, "expectedManagementRevision": record.ManagementRevision}
+				target = map[string]any{"appID": record.PluginID, "appInstanceID": instance, "surfaceID": surface.SurfaceID, "displayName": record.Manifest.App.DisplayName, "expectedManagementRevision": record.ManagementRevision}
 				break
 			}
 		}
@@ -101,7 +101,7 @@ func qualifyGeneratedAuthorBrowser(t *testing.T, ctx context.Context, integratio
 			integration.Handler().ServeHTTP(w, WithRouteRole(bound, RouteRoleEnvTrusted))
 			return
 		}
-		if r.URL.Path == "/_redeven_proxy/api/plugins/flower/configuration" {
+		if r.URL.Path == "/_redeven_proxy/api/apps/flower/configuration" {
 			cookie, cookieErr := r.Cookie("author-qualification")
 			if cookieErr != nil || cookie.Value != "authenticated" {
 				http.Error(w, "session required", 401)
@@ -112,7 +112,7 @@ func qualifyGeneratedAuthorBrowser(t *testing.T, ctx context.Context, integratio
 			if r.Method == http.MethodGet {
 				query := r.URL.Query()
 				result, err = svc.GetPluginFlowerConfiguration(r.Context(), meta, ai.PluginFlowerConfigurationScope{
-					Installation: query.Get("installation"), BindingID: query.Get("binding_id"), ConversationID: query.Get("conversation_id"),
+					Installation: query.Get("app_instance_id"), BindingID: query.Get("binding_id"), ConversationID: query.Get("conversation_id"),
 				})
 			} else if r.Method == http.MethodPut {
 				var input ai.PluginFlowerConfigurationPatch
@@ -127,7 +127,7 @@ func qualifyGeneratedAuthorBrowser(t *testing.T, ctx context.Context, integratio
 			authorJSON(w, result, err)
 			return
 		}
-		if r.URL.Path == "/_redeven_proxy/api/plugins/flower/approval" {
+		if r.URL.Path == "/_redeven_proxy/api/apps/flower/approval" {
 			cookie, cookieErr := r.Cookie("author-qualification")
 			if cookieErr != nil || cookie.Value != "authenticated" {
 				http.Error(w, "session required", 401)

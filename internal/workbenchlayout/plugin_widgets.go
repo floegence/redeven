@@ -7,50 +7,50 @@ import (
 	"time"
 )
 
-// OpenPluginRequest persists product placement only. ReDevPlugin independently
+// OpenAppRequest persists product placement only. ReDevPlugin independently
 // authorizes every live surface opened from this target.
-type OpenPluginRequest struct {
+type OpenAppRequest struct {
 	State    WidgetStateData         `json:"state"`
 	Viewport OpenPreviewViewportHint `json:"viewport,omitempty"`
 }
 
-type OpenPluginResponse struct {
+type OpenAppResponse struct {
 	WidgetID    string      `json:"widget_id"`
 	Created     bool        `json:"created"`
 	Snapshot    Snapshot    `json:"snapshot"`
 	WidgetState WidgetState `json:"widget_state"`
 }
 
-func (s *Service) OpenPlugin(ctx context.Context, req OpenPluginRequest) (OpenPluginResponse, error) {
+func (s *Service) OpenApp(ctx context.Context, req OpenAppRequest) (OpenAppResponse, error) {
 	if s == nil || s.store == nil {
-		return OpenPluginResponse{}, errors.New("workbench layout service not initialized")
+		return OpenAppResponse{}, errors.New("workbench layout service not initialized")
 	}
-	result, event, err := s.store.openPlugin(ctx, req)
+	result, event, err := s.store.openApp(ctx, req)
 	if err == nil {
 		s.broadcast(event)
 	}
 	return result, err
 }
 
-func (s *Service) RemovePluginWidgets(ctx context.Context, pluginInstanceID string) (Snapshot, error) {
+func (s *Service) RemoveAppWidgets(ctx context.Context, appInstanceID string) (Snapshot, error) {
 	if s == nil || s.store == nil {
 		return Snapshot{}, errors.New("workbench layout service not initialized")
 	}
-	pluginInstanceID = strings.TrimSpace(pluginInstanceID)
-	if pluginInstanceID == "" {
-		return Snapshot{}, &ValidationError{Message: "plugin_instance_id is required"}
+	appInstanceID = strings.TrimSpace(appInstanceID)
+	if appInstanceID == "" {
+		return Snapshot{}, &ValidationError{Message: "app_instance_id is required"}
 	}
-	snapshot, event, err := s.store.removePluginWidgets(ctx, pluginInstanceID)
+	snapshot, event, err := s.store.removeAppWidgets(ctx, appInstanceID)
 	if err == nil {
 		s.broadcast(event)
 	}
 	return snapshot, err
 }
 
-func (s *Store) openPlugin(ctx context.Context, req OpenPluginRequest) (OpenPluginResponse, Event, error) {
-	state, err := normalizeWidgetStateData(WidgetTypePlugin, req.State)
+func (s *Store) openApp(ctx context.Context, req OpenAppRequest) (OpenAppResponse, Event, error) {
+	state, err := normalizeWidgetStateData(WidgetTypeApp, req.State)
 	if err != nil {
-		return OpenPluginResponse{}, Event{}, err
+		return OpenAppResponse{}, Event{}, err
 	}
 	now := time.Now().UnixMilli()
 	if req.Viewport.DefaultWidth == 0 {
@@ -61,65 +61,65 @@ func (s *Store) openPlugin(ctx context.Context, req OpenPluginRequest) (OpenPlug
 	}
 	hint, err := normalizeOpenPreviewViewportHint(req.Viewport, now)
 	if err != nil {
-		return OpenPluginResponse{}, Event{}, err
+		return OpenAppResponse{}, Event{}, err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return OpenPluginResponse{}, Event{}, err
+		return OpenAppResponse{}, Event{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	current, err := snapshotTx(ctx, tx)
 	if err != nil {
-		return OpenPluginResponse{}, Event{}, err
+		return OpenAppResponse{}, Event{}, err
 	}
 	for _, existing := range current.WidgetStates {
-		if existing.WidgetType != WidgetTypePlugin || existing.State.PluginInstanceID != state.PluginInstanceID || existing.State.SurfaceID != state.SurfaceID {
+		if existing.WidgetType != WidgetTypeApp || existing.State.AppInstanceID != state.AppInstanceID || existing.State.SurfaceID != state.SurfaceID {
 			continue
 		}
-		if existing.State.PluginID != state.PluginID {
-			return OpenPluginResponse{}, Event{}, &ValidationError{Message: "plugin target identity does not match the placed component"}
+		if existing.State.AppID != state.AppID {
+			return OpenAppResponse{}, Event{}, &ValidationError{Message: "app target identity does not match the placed component"}
 		}
 		// A delayed launch must never roll a newer saved revision backwards.
 		if existing.State.ExpectedManagementRevision > state.ExpectedManagementRevision || widgetStateDataEqual(existing.State, state) {
 			if err := tx.Commit(); err != nil {
-				return OpenPluginResponse{}, Event{}, err
+				return OpenAppResponse{}, Event{}, err
 			}
-			return OpenPluginResponse{WidgetID: existing.WidgetID, Snapshot: current, WidgetState: existing}, Event{}, nil
+			return OpenAppResponse{WidgetID: existing.WidgetID, Snapshot: current, WidgetState: existing}, Event{}, nil
 		}
 		existing.State, existing.Revision, existing.UpdatedAtUnixMs = state, existing.Revision+1, now
 		event, err := upsertWidgetStateTx(ctx, tx, existing)
 		if err != nil {
-			return OpenPluginResponse{}, Event{}, err
+			return OpenAppResponse{}, Event{}, err
 		}
 		snapshot, err := snapshotTx(ctx, tx)
 		if err != nil {
-			return OpenPluginResponse{}, Event{}, err
+			return OpenAppResponse{}, Event{}, err
 		}
 		if err := tx.Commit(); err != nil {
-			return OpenPluginResponse{}, Event{}, err
+			return OpenAppResponse{}, Event{}, err
 		}
-		return OpenPluginResponse{WidgetID: existing.WidgetID, Snapshot: snapshot, WidgetState: existing}, event, nil
+		return OpenAppResponse{WidgetID: existing.WidgetID, Snapshot: snapshot, WidgetState: existing}, event, nil
 	}
-	widget, err := newWorkbenchWidget(current.Widgets, hint, now, WidgetTypePlugin)
+	widget, err := newWorkbenchWidget(current.Widgets, hint, now, WidgetTypeApp)
 	if err != nil {
-		return OpenPluginResponse{}, Event{}, err
+		return OpenAppResponse{}, Event{}, err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO workbench_layout_widgets(widget_id, widget_type, x, y, width, height, z_index, created_at_unix_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, widget.WidgetID, widget.WidgetType, widget.X, widget.Y, widget.Width, widget.Height, widget.ZIndex, widget.CreatedAtUnixMs)
 	if err != nil {
-		return OpenPluginResponse{}, Event{}, err
+		return OpenAppResponse{}, Event{}, err
 	}
-	widgetState := WidgetState{WidgetID: widget.WidgetID, WidgetType: WidgetTypePlugin, Revision: 1, UpdatedAtUnixMs: now, State: state}
+	widgetState := WidgetState{WidgetID: widget.WidgetID, WidgetType: WidgetTypeApp, Revision: 1, UpdatedAtUnixMs: now, State: state}
 	if err := upsertWidgetStateRowTx(ctx, tx, widgetState); err != nil {
-		return OpenPluginResponse{}, Event{}, err
+		return OpenAppResponse{}, Event{}, err
 	}
 	snapshot, event, err := commitWidgetLayoutTx(ctx, tx, current.Revision, now)
 	if err != nil {
-		return OpenPluginResponse{}, Event{}, err
+		return OpenAppResponse{}, Event{}, err
 	}
-	return OpenPluginResponse{WidgetID: widget.WidgetID, Created: true, Snapshot: snapshot, WidgetState: widgetState}, event, nil
+	return OpenAppResponse{WidgetID: widget.WidgetID, Created: true, Snapshot: snapshot, WidgetState: widgetState}, event, nil
 }
 
-func (s *Store) removePluginWidgets(ctx context.Context, pluginInstanceID string) (Snapshot, Event, error) {
+func (s *Store) removeAppWidgets(ctx context.Context, appInstanceID string) (Snapshot, Event, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Snapshot{}, Event{}, err
@@ -131,7 +131,7 @@ func (s *Store) removePluginWidgets(ctx context.Context, pluginInstanceID string
 	}
 	var ids []string
 	for _, state := range current.WidgetStates {
-		if state.WidgetType == WidgetTypePlugin && state.State.PluginInstanceID == pluginInstanceID {
+		if state.WidgetType == WidgetTypeApp && state.State.AppInstanceID == appInstanceID {
 			ids = append(ids, state.WidgetID)
 		}
 	}

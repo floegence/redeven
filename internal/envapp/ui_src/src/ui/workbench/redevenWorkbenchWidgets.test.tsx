@@ -38,9 +38,9 @@ const workbenchMocks = vi.hoisted(() => ({
   deleteTerminalSession: vi.fn(),
   updateWidgetTitle: vi.fn(),
   pluginSurfaceState: vi.fn(() => ({
-    kind: 'plugin' as const,
-    plugin_instance_id: 'instance-containers',
-    plugin_id: 'io.example.metrics',
+    kind: 'app' as const,
+    app_instance_id: 'instance-containers',
+    app_id: 'io.example.metrics',
     surface_id: 'containers',
     display_name: 'Containers',
     expected_management_revision: 7,
@@ -87,8 +87,8 @@ vi.mock('../widgets/TerminalPanel', async () => {
   };
 });
 
-vi.mock('../plugins/PluginSurfaceFrame', () => ({
-  PluginSurfaceBody: (props: any) => {
+vi.mock('../apps/AppSurfaceFrame', () => ({
+  AppSurfaceBody: (props: any) => {
     pluginSurfaceMocks.render(props);
     onCleanup(pluginSurfaceMocks.cleanup);
     props.registerClose?.(async () => true);
@@ -182,7 +182,7 @@ describe('redevenWorkbenchWidgets default geometry', () => {
       'redeven.terminal': { width: 1120, height: 780 },
       'redeven.preview': { width: 1080, height: 700 },
       'redeven.git-diff': { width: 1080, height: 700 },
-      'redeven.plugin': { width: 1120, height: 760 },
+      'redeven.app': { width: 1120, height: 760 },
       'redeven.monitor': { width: 1040, height: 800 },
       'redeven.codespaces': { width: 1040, height: 660 },
       'redeven.applications': { width: 960, height: 680 },
@@ -381,7 +381,7 @@ describe('redevenWorkbenchWidgets plugin behavior', () => {
   });
 
   it('projects the persisted plugin target into one standard Workbench surface', () => {
-    const definition = redevenWorkbenchWidgets.find((widget) => widget.type === 'redeven.plugin');
+    const definition = redevenWorkbenchWidgets.find((widget) => widget.type === 'redeven.app');
     if (!definition) throw new Error('missing plugin widget definition');
     const Body = definition.body;
     const requestActivate = vi.fn();
@@ -397,14 +397,14 @@ describe('redevenWorkbenchWidgets plugin behavior', () => {
         onOpenPluginDetails: vi.fn(),
         onRetirementError: vi.fn(),
       }}>
-        <Body widgetId="widget-plugin-1" title="Containers" type={'redeven.plugin' as any} lifecycle="hot" selected={selected()} requestActivate={requestActivate} />
+        <Body widgetId="widget-plugin-1" title="Containers" type={'redeven.app' as any} lifecycle="hot" selected={selected()} requestActivate={requestActivate} />
       </WorkbenchPluginSurfaceContext.Provider>
     ), host);
 
     expect(pluginSurfaceMocks.render).toHaveBeenCalledWith(expect.objectContaining({
       target: {
-        pluginID: 'io.example.metrics',
-        pluginInstanceID: 'instance-containers',
+        appID: 'io.example.metrics',
+        appInstanceID: 'instance-containers',
         surfaceID: 'containers',
         displayName: 'Containers',
         expectedManagementRevision: 7,
@@ -412,7 +412,7 @@ describe('redevenWorkbenchWidgets plugin behavior', () => {
       visible: true,
       pointerLockEnabled: false,
     }));
-    const wrapper = host.querySelector('[data-redeven-plugin-workbench-surface]');
+    const wrapper = host.querySelector('[data-redeven-app-workbench-surface]');
     expect(wrapper?.getAttribute('data-floe-canvas-wheel-interactive')).toBe('true');
     expect(wrapper?.getAttribute('data-redeven-workbench-text-selection-surface')).toBe('true');
     expect(wrapper?.getAttribute('data-redeven-workbench-action-surface')).toBe('true');
@@ -429,7 +429,7 @@ describe('redevenWorkbenchWidgets plugin behavior', () => {
   });
 
   it('keeps the iframe mounted for unrelated state replacement and remounts for target revisions', async () => {
-    const definition = redevenWorkbenchWidgets.find((widget) => widget.type === 'redeven.plugin');
+    const definition = redevenWorkbenchWidgets.find((widget) => widget.type === 'redeven.app');
     if (!definition) throw new Error('missing plugin widget definition');
     const Body = definition.body;
     const [pluginState, setPluginState] = createSignal(workbenchMocks.pluginSurfaceState());
@@ -445,7 +445,7 @@ describe('redevenWorkbenchWidgets plugin behavior', () => {
         onOpenPluginDetails: vi.fn(),
         onRetirementError: vi.fn(),
       }}>
-        <Body widgetId="widget-plugin-1" title="Containers" type={'redeven.plugin' as any} lifecycle="hot" />
+        <Body widgetId="widget-plugin-1" title="Containers" type={'redeven.app' as any} lifecycle="hot" />
       </WorkbenchPluginSurfaceContext.Provider>
     ), host);
     const initialSurface = host.querySelector('[data-testid="plugin-surface-body"]');
@@ -467,7 +467,7 @@ describe('redevenWorkbenchWidgets plugin behavior', () => {
   it.each(['disabled', 'uninstalled'] as const)(
     'does not mount a restored %s plugin target before inventory reconciliation',
     () => {
-      const definition = redevenWorkbenchWidgets.find((widget) => widget.type === 'redeven.plugin');
+      const definition = redevenWorkbenchWidgets.find((widget) => widget.type === 'redeven.app');
       if (!definition) throw new Error('missing plugin widget definition');
       const Body = definition.body;
       const onOpenPluginDetails = vi.fn();
@@ -482,14 +482,14 @@ describe('redevenWorkbenchWidgets plugin behavior', () => {
           onOpenPluginDetails,
           onRetirementError: vi.fn(),
         }}>
-          <Body widgetId="widget-plugin-1" title="Containers" type={'redeven.plugin' as any} lifecycle="hot" />
+          <Body widgetId="widget-plugin-1" title="Containers" type={'redeven.app' as any} lifecycle="hot" />
         </WorkbenchPluginSurfaceContext.Provider>
       ), host);
 
       expect(pluginSurfaceMocks.render).not.toHaveBeenCalled();
       expect(host.querySelector('[data-testid="plugin-surface-body"]')).toBeNull();
       expect(host.textContent).toContain('App information is unavailable');
-      const recoveryButton = host.querySelector('[data-plugin-workbench-view-issue]') as HTMLButtonElement | null;
+      const recoveryButton = host.querySelector('[data-app-workbench-view-issue]') as HTMLButtonElement | null;
       expect(recoveryButton).not.toBeNull();
       expect(recoveryButton?.textContent).toContain('App details');
       expect(recoveryButton?.className).toContain('min-h-11');

@@ -26,8 +26,8 @@ import {
   type RuntimeWorkbenchOpenGitDiffRequest,
   type RuntimeWorkbenchOpenGitDiffResponse,
   type RuntimeWorkbenchOpenPreviewResponse,
-  type RuntimeWorkbenchOpenPluginRequest,
-  type RuntimeWorkbenchOpenPluginResponse,
+  type RuntimeWorkbenchOpenAppRequest,
+  type RuntimeWorkbenchOpenAppResponse,
   type RuntimeWorkbenchLayoutPutRequest,
   type RuntimeWorkbenchLayoutSnapshot,
   type RuntimeWorkbenchTerminalCreateSessionRequest,
@@ -156,28 +156,28 @@ export async function getWorkbenchLayoutSnapshot(): Promise<RuntimeWorkbenchLayo
   );
 }
 
-export async function openWorkbenchPlugin(request: RuntimeWorkbenchOpenPluginRequest): Promise<RuntimeWorkbenchOpenPluginResponse> {
-  const data = await fetchWorkbenchLayoutJSON<RuntimeWorkbenchOpenPluginResponse>('/_redeven_proxy/api/workbench/actions/open_plugin', {
+export async function openWorkbenchApp(request: RuntimeWorkbenchOpenAppRequest): Promise<RuntimeWorkbenchOpenAppResponse> {
+  const data = await fetchWorkbenchLayoutJSON<RuntimeWorkbenchOpenAppResponse>('/_redeven_proxy/api/workbench/actions/open_app', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request),
   });
   const snapshot = normalizeRuntimeWorkbenchLayoutSnapshot(data.snapshot);
   const widgetState = normalizeRuntimeWorkbenchWidgetState(data.widget_state);
-  if (!widgetState || widgetState.widget_type !== 'redeven.plugin' || widgetState.widget_id !== data.widget_id
-    || widgetState.state.kind !== 'plugin'
-    || widgetState.state.plugin_id !== request.state.plugin_id
-    || widgetState.state.plugin_instance_id !== request.state.plugin_instance_id
+  if (!widgetState || widgetState.widget_type !== 'redeven.app' || widgetState.widget_id !== data.widget_id
+    || widgetState.state.kind !== 'app'
+    || widgetState.state.app_id !== request.state.app_id
+    || widgetState.state.app_instance_id !== request.state.app_instance_id
     || widgetState.state.surface_id !== request.state.surface_id
-    || !snapshot.widget_states.some((state) => state.widget_id === data.widget_id && state.state.kind === 'plugin'
-      && state.state.plugin_id === request.state.plugin_id && state.state.plugin_instance_id === request.state.plugin_instance_id && state.state.surface_id === request.state.surface_id)
-    || !snapshot.widgets.some((widget) => widget.widget_id === data.widget_id && widget.widget_type === 'redeven.plugin')) {
-    throw new Error('Invalid plugin placement response');
+    || !snapshot.widget_states.some((state) => state.widget_id === data.widget_id && state.state.kind === 'app'
+      && state.state.app_id === request.state.app_id && state.state.app_instance_id === request.state.app_instance_id && state.state.surface_id === request.state.surface_id)
+    || !snapshot.widgets.some((widget) => widget.widget_id === data.widget_id && widget.widget_type === 'redeven.app')) {
+    throw new Error('Invalid app placement response');
   }
   return { widget_id: data.widget_id, created: data.created === true, snapshot, widget_state: widgetState };
 }
 
-export async function removeWorkbenchPluginWidgets(pluginInstanceID: string): Promise<RuntimeWorkbenchLayoutSnapshot> {
-  return normalizeRuntimeWorkbenchLayoutSnapshot(await fetchWorkbenchLayoutJSON('/_redeven_proxy/api/workbench/actions/remove_plugin', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plugin_instance_id: pluginInstanceID }),
+export async function removeWorkbenchAppWidgets(appInstanceID: string): Promise<RuntimeWorkbenchLayoutSnapshot> {
+  return normalizeRuntimeWorkbenchLayoutSnapshot(await fetchWorkbenchLayoutJSON('/_redeven_proxy/api/workbench/actions/remove_app', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app_instance_id: appInstanceID }),
   }));
 }
 

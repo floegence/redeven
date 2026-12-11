@@ -37,17 +37,17 @@ func (s *Service) sendInitialUserTurn(ctx context.Context, meta *session.Meta, r
 		return fail(initialTurnPhaseLookupFrozenState, errors.New("invalid client_request_id"))
 	}
 	create := *req.Create
-	if req.PluginDraftID != "" {
+	if req.AppDraftID != "" {
 		if s.pluginCreation == nil {
 			return fail(initialTurnPhaseLookupFrozenState, plugincreation.ErrNotFound)
 		}
-		source, e := s.pluginCreation.SourceScope(ctx, meta, req.PluginDraftID)
+		source, e := s.pluginCreation.SourceScope(ctx, meta, req.AppDraftID)
 		if e != nil {
 			return fail(initialTurnPhaseLookupFrozenState, e)
 		}
 		create.WorkingDir = new(source.Directory)
 		create.managedSource = &source
-		create.pluginDraftID = req.PluginDraftID
+		create.appDraftID = req.AppDraftID
 	}
 	settings, err := s.buildThreadCreateSettings(ctxOrBackground(ctx), meta, create)
 	if err != nil {
@@ -75,7 +75,7 @@ func (s *Service) sendInitialUserTurn(ctx context.Context, meta *session.Meta, r
 	}
 	req.Options.ReasoningSelection = resolvedReasoning.Effective
 
-	if req.PluginDraftID != "" {
+	if req.AppDraftID != "" {
 		owner, e := plugincreation.OwnerFromSession(meta)
 		if e != nil {
 			return fail(initialTurnPhaseLookupFrozenState, e)
@@ -84,7 +84,7 @@ func (s *Service) sendInitialUserTurn(ctx context.Context, meta *session.Meta, r
 		if e != nil {
 			return fail(initialTurnPhaseLookupFrozenState, e)
 		}
-		if _, e = s.pluginCreation.Store.FreezeLaunch(ctx, owner, req.PluginDraftID, clientRequestID, string(frozen)); e != nil {
+		if _, e = s.pluginCreation.Store.FreezeLaunch(ctx, owner, req.AppDraftID, clientRequestID, string(frozen)); e != nil {
 			return fail(initialTurnPhaseLookupFrozenState, e)
 		}
 	}

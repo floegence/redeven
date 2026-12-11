@@ -303,7 +303,7 @@ func (s *Service) admitPluginConversation(ctx context.Context, meta *session.Met
 	if !scoped || s.pluginFlower == nil || meta.UserPublicID != scope.Owner.User || meta.EndpointID != scope.Owner.Environment {
 		return pluginflower.ErrUnavailable
 	}
-	if req.pluginDraftID != "" || req.automationWork != nil || req.TessivenCanvasID != "" {
+	if req.appDraftID != "" || req.automationWork != nil || req.TessivenCanvasID != "" {
 		return threadstore.ErrCanonicalThreadSettingsConflict
 	}
 	if s.pluginCreation != nil {

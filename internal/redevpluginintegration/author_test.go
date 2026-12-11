@@ -61,7 +61,7 @@ func TestAuthorWorkspaceRealHostInstallRecoveryAndDeletion(t *testing.T) {
 	if err != nil || scope.PrivateRoot != filepath.Join(options.StateDir, "apps", "plugins", "platform", "author-workspaces") {
 		t.Fatalf("author source must not fence the entire product state root: %+v %v", scope, err)
 	}
-	if _, err = integration.author.AuthorOperation(ctx, meta, draft.WorkspaceID, "initialize", map[string]any{"plugin_id": "github.repo.42.created", "display_name": "Created", "template": "web"}); err == nil {
+	if _, err = integration.author.AuthorOperation(ctx, meta, draft.WorkspaceID, "initialize", map[string]any{"app_id": "github.repo.42.created", "display_name": "Created", "template": "web"}); err == nil {
 		t.Fatal("generated identity accepted instead of the author slug")
 	}
 	if _, err = integration.author.AuthorOperation(ctx, meta, draft.WorkspaceID, "initialize", map[string]any{"slug": "created", "display_name": "Created", "template": "web"}); err != nil {
@@ -77,13 +77,13 @@ func TestAuthorWorkspaceRealHostInstallRecoveryAndDeletion(t *testing.T) {
 	}
 	var source struct {
 		Schema    string         `json:"schema_version"`
-		Plugin    map[string]any `json:"plugin"`
+		App       map[string]any `json:"app"`
 		Publisher map[string]any `json:"publisher"`
 	}
 	if err := json.Unmarshal(sourceBytes, &source); err != nil {
 		t.Fatal(err)
 	}
-	if source.Schema != "redevplugin.source.v1" || source.Plugin["slug"] != "created" || source.Plugin["plugin_id"] != nil || source.Publisher["publisher_id"] != nil {
+	if source.Schema != "redevplugin.source.v2" || source.App["slug"] != "created" || source.App["app_id"] != nil || source.Publisher["publisher_id"] != nil {
 		t.Fatalf("managed author source contains generated identity: %s", sourceBytes)
 	}
 	writeIcon := func(red uint8) {
@@ -364,7 +364,7 @@ func TestAuthorWorkspaceRealHostInstallRecoveryAndDeletion(t *testing.T) {
 		if err := json.Unmarshal(raw, &document); err != nil {
 			t.Fatal(err)
 		}
-		document["plugin"].(map[string]any)["version"] = "0.2.0"
+		document["app"].(map[string]any)["version"] = "0.2.0"
 		raw, err = json.Marshal(document)
 		if err != nil {
 			t.Fatal(err)

@@ -101,7 +101,7 @@ export function WorkbenchNavigation(props: {
     },
     onOrderChange: (keys) => props.onChange(setBarOrder(props.placement, keys)),
     onContextMenu: (entry, request) => {
-      if (entry.kind === 'host' || entry.id === 'plugins') return;
+      if (entry.kind === 'host' || entry.id === 'apps') return;
       setOpen(false);
       setMenu({ entry: localizedEntry(entry), request });
     },
@@ -127,7 +127,7 @@ export function WorkbenchNavigation(props: {
               {
                 id: 'unpin',
                 kind: 'action',
-                label: i18n.t('uiCopy.plugin.unpinFromWorkbenchDock'),
+                label: i18n.t('uiCopy.app.unpinFromWorkbenchDock'),
                 icon: PinIcon,
                 onSelect: () => {
                   const key = current().entry.key;

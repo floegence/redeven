@@ -194,7 +194,7 @@ test('allows only the exact Desktop preload bootstrap and QR paper surface', () 
 });
 
 test('plugin protocol fallbacks require the exact path and named palette blocks', () => {
-  const pluginContextPath = 'internal/envapp/ui_src/src/ui/plugins/pluginSurfaceContext.ts';
+  const pluginContextPath = 'internal/envapp/ui_src/src/ui/apps/appSurfaceContext.ts';
   const source = [
     'const lightSurfaceColorFallbacks = {',
     "  canvas: '#f4f1ed',",
@@ -210,7 +210,7 @@ test('plugin protocol fallbacks require the exact path and named palette blocks'
   ]);
   assert.equal(findThemeColorViolations(
     source,
-    'internal/envapp/ui_src/src/ui/plugins/OtherSurface.ts',
+    'internal/envapp/ui_src/src/ui/apps/OtherSurface.ts',
     THEME_COLOR_EXCEPTIONS,
   ).length, 3);
 });

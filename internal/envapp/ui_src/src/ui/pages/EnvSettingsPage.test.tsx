@@ -638,7 +638,7 @@ describe('EnvSettingsPage', () => {
     expect(aiGroupSections).toEqual(['ai', 'browser', 'extensions']);
     expect(aiGroup?.querySelector('[data-settings-nav-item="browser"]')?.textContent).toBe('Browser and desktop');
     expect(runtimeGroup?.querySelector('[data-settings-nav-item="browser"]')).toBeNull();
-    expect(host.querySelector('[data-settings-group="plugins"] [data-settings-nav-item="plugins"]')).not.toBeNull();
+    expect(host.querySelector('[data-settings-group="apps"] [data-settings-nav-item="apps"]')).not.toBeNull();
 
     await openSettingsSection(host, 'debug_console');
     expect(host.querySelector('[data-settings-card="Debug Console"]')).toBeTruthy();

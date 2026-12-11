@@ -19,13 +19,13 @@ const (
 	WidgetTypeTerminal = "redeven.terminal"
 	WidgetTypePreview  = "redeven.preview"
 	WidgetTypeGitDiff  = "redeven.git-diff"
-	WidgetTypePlugin   = "redeven.plugin"
+	WidgetTypeApp      = "redeven.app"
 
 	WidgetStateKindFiles    = "files"
 	WidgetStateKindTerminal = "terminal"
 	WidgetStateKindPreview  = "preview"
 	WidgetStateKindGitDiff  = "git_diff"
-	WidgetStateKindPlugin   = "plugin"
+	WidgetStateKindApp      = "app"
 
 	OpenPreviewStrategySameFileOrCreate    = "same_file_or_create"
 	OpenPreviewStrategyFocusLatestOrCreate = "focus_latest_or_create"
@@ -159,8 +159,8 @@ type WidgetStateData struct {
 	FontSize                   *int           `json:"font_size,omitempty"`
 	FontFamilyID               string         `json:"font_family_id,omitempty"`
 	Item                       *PreviewItem   `json:"item,omitempty"`
-	PluginInstanceID           string         `json:"plugin_instance_id,omitempty"`
-	PluginID                   string         `json:"plugin_id,omitempty"`
+	AppInstanceID              string         `json:"app_instance_id,omitempty"`
+	AppID                      string         `json:"app_id,omitempty"`
 	SurfaceID                  string         `json:"surface_id,omitempty"`
 	DisplayName                string         `json:"display_name,omitempty"`
 	ExpectedManagementRevision int64          `json:"expected_management_revision,omitempty"`
@@ -673,8 +673,8 @@ func widgetStateKindForType(widgetType string) (string, bool) {
 		return WidgetStateKindPreview, true
 	case WidgetTypeGitDiff:
 		return WidgetStateKindGitDiff, true
-	case WidgetTypePlugin:
-		return WidgetStateKindPlugin, true
+	case WidgetTypeApp:
+		return WidgetStateKindApp, true
 	default:
 		return "", false
 	}
@@ -727,12 +727,12 @@ func normalizeWidgetStateData(widgetType string, state WidgetStateData) (WidgetS
 			return WidgetStateData{}, err
 		}
 		return WidgetStateData{Kind: kind, Item: item}, nil
-	case WidgetStateKindPlugin:
+	case WidgetStateKindApp:
 		if err := rejectUnexpectedWidgetStateFields(
 			state,
 			"kind",
-			"plugin_instance_id",
-			"plugin_id",
+			"app_instance_id",
+			"app_id",
 			"surface_id",
 			"display_name",
 			"expected_management_revision",
@@ -740,17 +740,17 @@ func normalizeWidgetStateData(widgetType string, state WidgetStateData) (WidgetS
 			return WidgetStateData{}, err
 		}
 		if state.CurrentPath != "" || state.RootID != "" || len(state.SessionIDs) > 0 || state.FontSize != nil || state.FontFamilyID != "" || state.Item != nil {
-			return WidgetStateData{}, &ValidationError{Message: "state contains fields that are not allowed for plugin state"}
+			return WidgetStateData{}, &ValidationError{Message: "state contains fields that are not allowed for app state"}
 		}
-		pluginInstanceID, err := normalizePluginStateIdentifier(state.PluginInstanceID, "plugin_instance_id", 256)
+		appInstanceID, err := normalizeAppStateIdentifier(state.AppInstanceID, "app_instance_id", 256)
 		if err != nil {
 			return WidgetStateData{}, err
 		}
-		pluginID, err := normalizePluginStateIdentifier(state.PluginID, "plugin_id", 256)
+		appID, err := normalizeAppStateIdentifier(state.AppID, "app_id", 256)
 		if err != nil {
 			return WidgetStateData{}, err
 		}
-		surfaceID, err := normalizePluginStateIdentifier(state.SurfaceID, "surface_id", 256)
+		surfaceID, err := normalizeAppStateIdentifier(state.SurfaceID, "surface_id", 256)
 		if err != nil {
 			return WidgetStateData{}, err
 		}
@@ -763,8 +763,8 @@ func normalizeWidgetStateData(widgetType string, state WidgetStateData) (WidgetS
 		}
 		return WidgetStateData{
 			Kind:                       kind,
-			PluginInstanceID:           pluginInstanceID,
-			PluginID:                   pluginID,
+			AppInstanceID:              appInstanceID,
+			AppID:                      appID,
 			SurfaceID:                  surfaceID,
 			DisplayName:                displayName,
 			ExpectedManagementRevision: state.ExpectedManagementRevision,
@@ -790,7 +790,7 @@ func rejectUnexpectedWidgetStateFields(state WidgetStateData, allowed ...string)
 	return nil
 }
 
-func normalizePluginStateIdentifier(value string, fieldName string, maxLength int) (string, error) {
+func normalizeAppStateIdentifier(value string, fieldName string, maxLength int) (string, error) {
 	identifier := strings.TrimSpace(value)
 	if identifier == "" {
 		return "", &ValidationError{Message: fmt.Sprintf("state.%s is required", fieldName)}
@@ -941,7 +941,7 @@ func widgetStateDataEqual(left WidgetStateData, right WidgetStateData) bool {
 	if !gitDiffTargetsEqual(left.Diff, right.Diff) {
 		return false
 	}
-	if left.PluginInstanceID != right.PluginInstanceID || left.PluginID != right.PluginID || left.SurfaceID != right.SurfaceID || left.DisplayName != right.DisplayName || left.ExpectedManagementRevision != right.ExpectedManagementRevision {
+	if left.AppInstanceID != right.AppInstanceID || left.AppID != right.AppID || left.SurfaceID != right.SurfaceID || left.DisplayName != right.DisplayName || left.ExpectedManagementRevision != right.ExpectedManagementRevision {
 		return false
 	}
 	if left.Kind != right.Kind || left.CurrentPath != right.CurrentPath || left.RootID != right.RootID || left.FontFamilyID != right.FontFamilyID {

@@ -154,7 +154,7 @@ func (s *Service) validateTessivenCreate(ctx context.Context, req CreateThreadRe
 	if s.tessiven == nil {
 		return tessiven.ErrNotFound
 	}
-	if req.pluginDraftID != "" {
+	if req.appDraftID != "" {
 		return errors.New("a conversation cannot belong to two product surfaces")
 	}
 	canvas, err := s.tessiven.Canvas(ctx, req.TessivenCanvasID)

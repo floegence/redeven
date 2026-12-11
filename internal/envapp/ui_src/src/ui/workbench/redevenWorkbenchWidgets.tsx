@@ -16,7 +16,7 @@ import { FlowerWorkbenchIcon } from '../icons/FlowerSoftAuraIcon';
 import { useI18n, type I18nHelpers } from '../i18n';
 import { useEnvContext } from '../pages/EnvContext';
 import { hasRWXPermissions } from '../pages/aiPermissions';
-import { PluginSurfaceContainer } from '../plugins/PluginSurfaceContainer';
+import { AppSurfaceContainer } from '../apps/AppSurfaceContainer';
 import { useEnvWorkbenchInstancesContext } from './EnvWorkbenchInstancesContext';
 import { useWorkbenchPluginSurfaceContext } from './WorkbenchPluginSurfaceContext';
 import { WorkbenchGitDiffWidget } from './WorkbenchGitDiffWidget';
@@ -152,17 +152,17 @@ function PluginWidget(props: RedevenWorkbenchWidgetBodyProps) {
   const workbench = useEnvWorkbenchInstancesContext();
   const pluginHost = useWorkbenchPluginSurfaceContext();
   const state = () => workbench.pluginSurfaceState(props.widgetId);
-  registerFlowerPageReader(() => { const current = state(); return current ? { plugin_id: current.plugin_id, instance_id: current.plugin_instance_id, surface_id: current.surface_id } : undefined; });
+  registerFlowerPageReader(() => { const current = state(); return current ? { app_id: current.app_id, instance_id: current.app_instance_id, surface_id: current.surface_id } : undefined; });
   const inventoryKey = createMemo(() => {
     const persisted = state();
-    return persisted ? `instance:${persisted.plugin_instance_id}` : null;
+    return persisted ? `instance:${persisted.app_instance_id}` : null;
   });
   const currentTarget = createMemo(() => {
     const current = state();
     if (!current || !pluginHost) return null;
     return pluginHost.resolveTarget({
-      pluginID: current.plugin_id,
-      pluginInstanceID: current.plugin_instance_id,
+      appID: current.app_id,
+      appInstanceID: current.app_instance_id,
       surfaceID: current.surface_id,
       displayName: current.display_name,
       expectedManagementRevision: current.expected_management_revision,
@@ -175,12 +175,12 @@ function PluginWidget(props: RedevenWorkbenchWidgetBodyProps) {
         {...REDEVEN_WORKBENCH_ACTION_SURFACE_PROPS}
         {...{ [WORKBENCH_WIDGET_ACTIVATION_SURFACE_ATTR]: 'true' }}
         class="redeven-workbench-body-surface h-full min-h-0 overflow-hidden"
-        data-redeven-plugin-workbench-surface>
+        data-redeven-app-workbench-surface>
         <Show when={pluginHost}>
-          {(host) => <PluginSurfaceContainer
+          {(host) => <AppSurfaceContainer
             coordinator={host().coordinator} confirmationQueue={host().confirmationQueue}
             refreshInventory={host().refreshInventory}
-            target={{ pluginID: persisted().plugin_id, pluginInstanceID: persisted().plugin_instance_id,
+            target={{ appID: persisted().app_id, appInstanceID: persisted().app_instance_id,
               surfaceID: persisted().surface_id, displayName: persisted().display_name,
               expectedManagementRevision: persisted().expected_management_revision }}
             resolveSurface={host().resolveSurface ?? (() => ({ target: currentTarget(), generation: 0, status: currentTarget() ? 'ready' : 'unavailable',
@@ -349,7 +349,7 @@ export const redevenWorkbenchWidgets: readonly WorkbenchWidgetDefinition[] = [
     projectedSurfaceScaleBehavior: 'compact_zoom',
   },
   {
-    type: 'redeven.plugin',
+    type: 'redeven.app',
     label: 'Plugin',
     icon: Package,
     body: PluginWidget,
@@ -453,7 +453,7 @@ function localizedWorkbenchWidgetCopy(
       return { label: t('gitDiff.title'), defaultTitle: t('gitDiff.title') };
     case 'redeven.preview':
       return { label: t('workbench.widgets.preview.label'), defaultTitle: t('workbench.widgets.preview.defaultTitle') };
-    case 'redeven.plugin':
+    case 'redeven.app':
       return { label: 'Plugin', defaultTitle: 'Plugin' };
     case 'redeven.monitor':
       return { label: t('workbench.widgets.monitor.label'), defaultTitle: t('workbench.widgets.monitor.defaultTitle') };

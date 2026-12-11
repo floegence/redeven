@@ -13,7 +13,7 @@ import (
 
 const (
 	schemaKind           = "workbench_layout_runtime"
-	currentSchemaVersion = 6
+	currentSchemaVersion = 7
 )
 
 func schemaSpec() sqliteutil.Spec {
@@ -29,6 +29,7 @@ func schemaSpec() sqliteutil.Spec {
 			{FromVersion: 3, ToVersion: 4, Apply: migrateToV4},
 			{FromVersion: 4, ToVersion: 5, Apply: migrateToV5},
 			{FromVersion: 5, ToVersion: 6, Apply: migrateToV6},
+			{FromVersion: 6, ToVersion: 7, Apply: migrateToV7},
 		},
 		Verify: verifySchema,
 	}

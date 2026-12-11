@@ -251,7 +251,7 @@ func (s *Service) SendAutomationDesignerTurn(ctx context.Context, meta *session.
 	if err := validateInlineTurnText(req.Input.Text); err != nil {
 		return SendUserTurnResponse{}, err
 	}
-	if req.ThreadID != "" || req.PluginDraftID != "" {
+	if req.ThreadID != "" || req.AppDraftID != "" {
 		return SendUserTurnResponse{}, automation.ErrInvalid
 	}
 	designerModel := req.Model

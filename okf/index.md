@@ -149,7 +149,7 @@ Repository knowledge derived from current source, generated contracts and releas
 - [Plugin package review](ui/plugin-package-review.md)
 - [File icon presentation](ui/file-icon-presentation.md)
 - [Files context menus](ui/files-context-menu.md)
-- [Plugin Center interaction](ui/plugin-center-interaction.md)
+- [App Center interaction](ui/plugin-center-interaction.md)
 - [Plugin creation interaction](ui/plugin-creation-interaction.md)
 - [Plugin visual comments](ui/plugin-visual-comments.md)
 - [Plugin surfaces](ui/plugin-surfaces.md)

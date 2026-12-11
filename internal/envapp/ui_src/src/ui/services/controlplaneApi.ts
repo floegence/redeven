@@ -532,7 +532,7 @@ export async function createLocalDirectArtifactSource<
       if (!out?.connect_artifact || !out.critical_scope_projection_json || !out.spend_scope || !channelID) {
         throw new Error('Invalid local direct connect artifact');
       }
-      const pluginSessionCredential = asString(out?.plugin_session_credential);
+      const pluginSessionCredential = asString(out?.app_session_credential);
       if (!pluginSessionCredential) {
         throw new Error('Invalid local plugin session credential');
       }
@@ -569,7 +569,7 @@ export async function waitForLocalPluginSessionReady(
   if (!applyPendingPluginSessionCredential(headers, binding)) {
     throw new Error('Plugin session credential binding was superseded');
   }
-  await fetchLocalJSON('/api/local/plugin/session/ready', {
+  await fetchLocalJSON('/api/local/app/session/ready', {
     method: 'POST',
     headers,
     body: JSON.stringify({ channel_id: binding.channelID }),

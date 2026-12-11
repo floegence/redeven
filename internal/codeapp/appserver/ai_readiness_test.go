@@ -197,7 +197,7 @@ func TestPluginFlowerTrustedRoutesAcquireOnlyAfterPermission(t *testing.T) {
 	} {
 		t.Run(route.method+"/"+route.path, func(t *testing.T) {
 			provider := &controlledAIServiceProvider{service: new(ai.Service), snapshot: AIReadinessSnapshot{State: AIReadinessReady}}
-			endpoint := "/_redeven_proxy/api/plugins/flower/" + route.path
+			endpoint := "/_redeven_proxy/api/apps/flower/" + route.path
 			reader, origin := newAIReadinessTestServer(t, provider, session.Meta{CanRead: true})
 			denied := serveAIReadinessTestRequest(reader, origin, route.method, endpoint, []byte("{"))
 			if denied.Code != http.StatusForbidden {

@@ -29,5 +29,5 @@ Serialize owner-bound inventory reads: share same-turn reads, never reuse pre-mu
 
 # Evidence
 
-- `redeven:internal/envapp/ui_src/src/ui/plugins/ExternalPluginInstallDialog.tsx` - Unified installation review.
-- `redeven:internal/envapp/ui_src/src/ui/plugins/PluginUpdateReviewDialog.tsx` - Update review.
+- `redeven:internal/envapp/ui_src/src/ui/apps/ExternalAppInstallDialog.tsx` - Unified installation review.
+- `redeven:internal/envapp/ui_src/src/ui/apps/AppUpdateReviewDialog.tsx` - Update review.

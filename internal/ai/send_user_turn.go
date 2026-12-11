@@ -43,7 +43,7 @@ type SendUserTurnRequest struct {
 	SubmissionMode     string `json:"submission_mode,omitempty"`
 	automationInternal bool
 	// Set only by the authenticated product draft route.
-	PluginDraftID     string               `json:"-"`
+	AppDraftID     string               `json:"-"`
 	StorageGeneration string               `json:"storage_generation,omitempty"`
 	ClientRequestID   string               `json:"client_request_id,omitempty"`
 	ThreadID          string               `json:"thread_id"`
@@ -151,7 +151,7 @@ func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, r
 			return SendUserTurnResponse{}, e
 		}
 	}
-	draftID := req.PluginDraftID
+	draftID := req.AppDraftID
 	if threadID != "" && s.pluginCreation != nil {
 		d, owner, e := s.pluginCreation.Store.ForAnyThread(ctx, threadID)
 		if e == nil {

@@ -3,7 +3,7 @@ import { formatStorageBytes, groupStorageEntries, orderStorageEntries, storageDe
 const entry = (id: string, bytes = 0): StorageEntry => ({ sampled_at: 1794801600000, files: 12, directories: 2, parts: [{ name: 'data', kind: 'directory', bytes: 250, files: 10 }], other_bytes: 0, other_count: 0, id, path: '/environment/task-files', bytes, present: true, complete: true, kind: 'persistent', backup: 'environment' });
 it('routes only declared owners and preserves plugin independence and opaque stores', () => {
   expect(storageDestination(entry('automation'))).toEqual({ kind: 'automation' });
-  expect(storageDestination(entry('plugins'))).toEqual({ kind: 'plugins' });
+  expect(storageDestination(entry('apps'))).toEqual({ kind: 'apps' });
   expect(storageDestination(entry('snapshots'))).toBeUndefined();
   expect(storageDestination(entry('task_files'))).toEqual({ kind: 'surface', surface: 'ai' });
   expect(storageDestination(entry('flower_media'))).toEqual({ kind: 'surface', surface: 'ai' });
@@ -18,7 +18,7 @@ it('orders without mutating the server response and uses appropriate size units'
 });
 
 it('groups physical Flower locations without duplicate totals or partial numbers', () => {
-  const source = [entry('flower', 20), entry('task_files', 30), entry('flower_media', 40), entry('plugins', 5), entry('computer', 10)];
+  const source = [entry('flower', 20), entry('task_files', 30), entry('flower_media', 40), entry('apps', 5), entry('computer', 10)];
   const grouped = groupStorageEntries(source);
   expect(grouped).toHaveLength(3);
   expect(grouped.find(item => item.id === 'flower')?.bytes).toBe(90);

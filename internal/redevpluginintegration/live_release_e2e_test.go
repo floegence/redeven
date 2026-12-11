@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -26,18 +27,18 @@ import (
 // against a live market refresh or a validated snapshot and ordinary release assets.
 // It is opt-in because it performs bounded public HTTPS downloads.
 func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
-	snapshotPath := os.Getenv("REDEVEN_LIVE_PLUGIN_MARKET_SNAPSHOT")
-	liveOrigin := os.Getenv("REDEVEN_LIVE_PLUGIN_MARKET_ORIGIN")
-	pluginID := os.Getenv("REDEVEN_LIVE_PLUGIN_ID")
+	snapshotPath := os.Getenv("REDEVEN_LIVE_APP_MARKET_SNAPSHOT")
+	liveOrigin := os.Getenv("REDEVEN_LIVE_APP_MARKET_ORIGIN")
+	appID := os.Getenv("REDEVEN_LIVE_APP_ID")
 	if snapshotPath == "" && liveOrigin == "" {
-		t.Skip("REDEVEN_LIVE_PLUGIN_MARKET_SNAPSHOT or REDEVEN_LIVE_PLUGIN_MARKET_ORIGIN is not set")
+		t.Skip("REDEVEN_LIVE_APP_MARKET_SNAPSHOT or REDEVEN_LIVE_APP_MARKET_ORIGIN is not set")
 	}
-	runtimePath := os.Getenv("REDEVEN_LIVE_PLUGIN_RUNTIME_PATH")
+	runtimePath := os.Getenv("REDEVEN_LIVE_APP_RUNTIME_PATH")
 	if runtimePath == "" {
-		t.Fatal("live acceptance requires REDEVEN_LIVE_PLUGIN_RUNTIME_PATH from verified published artifacts")
+		t.Fatal("live acceptance requires REDEVEN_LIVE_APP_RUNTIME_PATH from verified published artifacts")
 	}
-	if pluginID == "" {
-		pluginID = "github.repo.1289352675.weather"
+	if appID == "" {
+		appID = "github.repo.1289352675.weather"
 	}
 	stateDir := t.TempDir()
 	var received []marketstats.Event
@@ -53,7 +54,7 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]bool{"accepted": true})
 	}))
 	defer statisticsServer.Close()
-	t.Setenv("REDEVEN_PLUGIN_MARKET_ORIGIN", statisticsServer.URL)
+	t.Setenv("REDEVEN_APP_MARKET_ORIGIN", statisticsServer.URL)
 
 	cachePath := filepath.Join(stateDir, "market-lkg.json")
 	market, err := pluginmarket.NewService(pluginmarket.ServiceOptions{
@@ -93,14 +94,14 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 		}
 		t.Logf("validated live market generation %d with %d listings", snapshot.Generation, len(snapshot.Apps))
 	}
-	release, err := snapshot.LatestRelease(pluginID, "stable")
+	release, err := snapshot.LatestRelease(appID, "stable")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var preview *pluginmarket.InstallPreview
 	var expectedCategory string
 	for _, item := range snapshot.Apps {
-		if item.AppID == pluginID {
+		if item.AppID == appID {
 			preview = item.Latest.InstallPreview
 			if len(item.Categories) != 1 {
 				t.Fatalf("expected one published category: %v", item.Categories)
@@ -135,19 +136,32 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 		}
 	})
 
+	intent := host.ExternalPackageIntent{Action: "install"}
+	if tag := os.Getenv("REDEVEN_LIVE_APP_PREVIOUS_TAG"); tag != "" {
+		prior := installPriorLiveApp(t, integration, channelID, appID, release, tag)
+		intent = host.ExternalPackageIntent{Action: "update", PluginInstanceID: prior.Instance, ExpectedManagementRevision: prior.ManagementRevision}
+	}
 	inspectBody, err := json.Marshal(host.InspectExternalPackageRequest{
-		Intent: host.ExternalPackageIntent{Action: "install"},
-		Source: host.ExternalPackageSource{Kind: "github_repository", Host: "redeven", PluginID: pluginID,
+		Intent: intent,
+		Source: host.ExternalPackageSource{Kind: "github_repository", Host: "redeven", AppID: appID,
 			URL: "https://github.com/" + release.Source.RepositoryOwner + "/" + release.Source.RepositoryName, Tag: release.Source.Tag,
 			RepositoryID: strconv.FormatInt(release.Source.RepositoryID, 10),
 			ReleaseID:    strconv.FormatInt(release.Source.ReleaseID, 10),
 			AssetID:      strconv.FormatInt(release.Asset.AssetID, 10)},
-		ExpectedPublisherID: release.PublisherID, ExpectedPluginID: pluginID, ExpectedVersion: release.Version,
+		ExpectedPublisherID: release.PublisherID, ExpectedAppID: appID, ExpectedVersion: release.Version,
 		ExpectedPackageSHA256: "sha256:" + release.PackageSHA256, ExpectedSecuritySummarySHA256: preview.SummarySHA256,
 		ExpectedContractSetSHA256: preview.ContractSetSHA256,
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	before := liveAppCatalog(t, integration, channelID)
+	grantsBefore := liveAppPermissions(t, integration, channelID)
+	obsoleteBody := bytes.Replace(inspectBody, []byte(`"expected_app_id":`), []byte(`"expected_plugin_id":`), 1)
+	rejected := httptest.NewRecorder()
+	integration.Handler().ServeHTTP(rejected, liveReleaseRequest(t, http.MethodPost, "/_redevplugin/api/plugins/external-packages/inspect", channelID, obsoleteBody))
+	if rejected.Code != http.StatusBadRequest || !slices.Equal(before, liveAppCatalog(t, integration, channelID)) || !slices.Equal(grantsBefore, liveAppPermissions(t, integration, channelID)) {
+		t.Fatalf("obsolete identity must be rejected without changing inventory or grants: HTTP %d", rejected.Code)
 	}
 	inspectedResponse := httptest.NewRecorder()
 	integration.Handler().ServeHTTP(inspectedResponse, liveReleaseRequest(t, http.MethodPost, "/_redevplugin/api/plugins/external-packages/inspect", channelID, inspectBody))
@@ -164,7 +178,11 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 	if string(inspected.Data.Presentation.Category.Effective()) != expectedCategory {
 		t.Fatalf("inspection category differs from market: %s != %s", inspected.Data.Presentation.Category, expectedCategory)
 	}
-	startBody, err := json.Marshal(map[string]any{"request_id": "00000000-0000-4000-8000-000000000001", "inspection_id": inspected.Data.InspectionID, "expected_package_sha256": inspected.Data.InspectedHashes.PackageSHA256})
+	if inspected.Data.AppID != appID || inspected.Data.Version != release.Version || inspected.Data.InspectedHashes.PackageSHA256 != "sha256:"+release.PackageSHA256 {
+		t.Fatal("inspection does not match the market release")
+	}
+	approved := liveAppApprovals(t, inspected.Data)
+	startBody, err := json.Marshal(host.StartInspectedInstallRequest{RequestID: "00000000-0000-4000-8000-000000000001", InspectionID: inspected.Data.InspectionID, ExpectedPackageSHA256: inspected.Data.InspectedHashes.PackageSHA256, ApprovedPermissions: approved})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +216,7 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 			t.Fatalf("decode current execution: value=%#v error=%v", current, err)
 		}
 		if current.Data.Execution.TerminalAt != nil {
-			if current.Data.MutationOutcome != "committed" {
+			if current.Data.MutationOutcome != "committed" || current.Data.AppID != appID || !slices.Equal(current.Data.ApprovedPermissions, approved) || (intent.Action == "update" && current.Data.Execution.PluginInstanceID != intent.PluginInstanceID) {
 				t.Fatalf("release install terminal status = %s failure = %s", current.Data.Execution.Status, current.Data.Execution.FailureCode)
 			}
 			// Inspect durable inventory, then renew the Host and recover the exact
@@ -212,7 +230,7 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 							Category string `json:"category"`
 						} `json:"presentation"`
 						PluginInstanceID string                               `json:"plugin_instance_id"`
-						PluginID         string                               `json:"plugin_id"`
+						AppID            string                               `json:"app_id"`
 						PublisherID      string                               `json:"publisher_id"`
 						PackageHash      string                               `json:"package_hash"`
 						EnableState      string                               `json:"enable_state"`
@@ -230,7 +248,7 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 			if record.PluginInstanceID != current.Data.Execution.PluginInstanceID || record.PackageHash != inspected.Data.InspectedHashes.PackageSHA256 || record.EnableState != "enabled" {
 				t.Fatalf("installed identity: %+v", record)
 			}
-			if record.PluginID != pluginID || record.PublisherID != release.PublisherID ||
+			if record.AppID != appID || record.PublisherID != release.PublisherID ||
 				record.SourceProvenance.Kind != "github_repository" ||
 				record.SourceProvenance.RepositoryID != strconv.FormatInt(release.Source.RepositoryID, 10) ||
 				record.SourceProvenance.ReleaseID != strconv.FormatInt(release.Source.ReleaseID, 10) ||
@@ -262,7 +280,7 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 			if persisted.Presentation.Category != expectedCategory {
 				t.Fatalf("category lost after restart: %s", persisted.Presentation.Category)
 			}
-			if persisted.PluginInstanceID != record.PluginInstanceID || persisted.PluginID != record.PluginID ||
+			if persisted.PluginInstanceID != record.PluginInstanceID || persisted.AppID != record.AppID ||
 				persisted.PublisherID != record.PublisherID || persisted.PackageHash != record.PackageHash ||
 				persisted.SourceProvenance.Kind != "github_repository" ||
 				persisted.SourceProvenance.RepositoryID != record.SourceProvenance.RepositoryID ||
@@ -277,18 +295,20 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 				t.Fatal(err)
 			}
 			receiptsMu.Lock()
-			defer receiptsMu.Unlock()
-			if len(received) == 0 || received[0].ItemID != pluginID || received[0].Kind != "plugin" {
-				t.Fatalf("real plugin adoption mismatch: %+v", received)
+			events := slices.Clone(received)
+			receiptsMu.Unlock()
+			if len(events) == 0 || events[0].ItemID != appID || events[0].Kind != "app" {
+				t.Fatalf("real app adoption mismatch: %+v", events)
 			}
 			// Shutdown may interrupt an acknowledgement after the collector has
 			// received it. Replays must preserve one exact idempotent receipt.
-			for _, event := range received[1:] {
-				if event != received[0] {
-					t.Fatalf("restart created a distinct adoption: %+v", received)
+			for _, event := range events[1:] {
+				if event != events[0] {
+					t.Fatalf("restart created a distinct adoption: %+v", events)
 				}
 			}
-			t.Logf("verified %s %s, exact package %s, durable request %s after Host restart", pluginID, release.Version, record.PackageHash, replay.Data.RequestID)
+			verifyLiveAppLifecycle(t, integration, channelID, inspected.Data, record.PluginInstanceID, approved)
+			t.Logf("verified action=%s app_id=%s app_instance_id=%s version=%s package=%s repository=%s tag=%s asset=%s approved=%v request=%s", intent.Action, appID, record.PluginInstanceID, release.Version, record.PackageHash, record.SourceProvenance.RepositoryID, record.SourceProvenance.ReleaseTag, record.SourceProvenance.AssetID, approved, replay.Data.RequestID)
 			return
 		}
 		time.Sleep(20 * time.Millisecond)

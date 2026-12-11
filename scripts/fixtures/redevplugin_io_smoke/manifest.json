@@ -1,11 +1,11 @@
 {
-  "schema_version": "redevplugin.manifest.v9",
+  "schema_version": "redevplugin.manifest.v10",
   "publisher": {
     "publisher_id": "dev.redeven.smoke",
     "display_name": "Redeven Smoke"
   },
-  "plugin": {
-    "plugin_id": "dev.redeven.smoke.io",
+  "app": {
+    "app_id": "dev.redeven.smoke.io",
     "display_name": "I/O smoke",
     "version": "9.0.0"
   },
@@ -117,7 +117,7 @@
         ],
         "properties": {
           "manifest": {
-            "const": "redevplugin.manifest.v9"
+            "const": "redevplugin.manifest.v10"
           },
           "fs": {
             "type": "object",

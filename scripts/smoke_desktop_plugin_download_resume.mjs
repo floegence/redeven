@@ -67,12 +67,12 @@ try {
   }
   const page = envPage();
   page.setDefaultTimeout(15000);
-  const add = page.locator('[data-plugin-center-install-external]');
-  const plugins = page.locator('[aria-controls="redeven-plugin-switcher"], [data-workbench-dock-action="plugins"]').or(page.getByRole('button', { name: 'Plugins', exact: true })).filter({ visible: true }).first();
+  const add = page.locator('[data-app-center-install-external]');
+  const plugins = page.locator('[aria-controls="redeven-app-switcher"], [data-workbench-dock-action="apps"]').or(page.getByRole('button', { name: 'Plugins', exact: true })).filter({ visible: true }).first();
   await add.or(plugins).filter({ visible: true }).first().waitFor({ timeout: 60000 });
   if (!await add.isVisible()) {
     await plugins.click();
-    const center = page.locator('[data-plugin-center-market-action]').filter({ visible: true }).first();
+    const center = page.locator('[data-app-center-market-action]').filter({ visible: true }).first();
     await add.or(center).filter({ visible: true }).first().waitFor();
     if (!await add.isVisible()) await center.click();
   }
@@ -86,8 +86,8 @@ try {
   const meter = dialog.locator('progress');
   const fraction = () => meter.evaluate(element => element.value / element.max);
   await expect.poll(fraction, { timeout: 15000 }).toBe(offset / total);
-  await dialog.locator('[data-plugin-download-hide]').click();
-  const card = page.locator('[data-plugin-transfer-open="external-source"]');
+  await dialog.locator('[data-app-download-hide]').click();
+  const card = page.locator('[data-app-transfer-open="external-source"]');
   if (!await card.isVisible()) await page.locator('[role="tab"][id$="-tab-installed"]').click();
   interrupt.resolve();
   await expect(card).toContainText('Reconnecting', { timeout: 15000 });

@@ -103,7 +103,7 @@ func TestPluginDraftHistoryShowsCanonicalWorkWhileKeepingLatestBuildVersion(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = svc.SendUserTurn(t.Context(), &meta, ai.SendUserTurnRequest{PluginDraftID: draft.ID, Create: &ai.CreateThreadRequest{ClientRequestID: "history-launch", ModelID: "openai/gpt-5-mini", PermissionType: "full_access"}, Input: ai.RunInput{Text: "Continue the plugin"}})
+	_, err = svc.SendUserTurn(t.Context(), &meta, ai.SendUserTurnRequest{AppDraftID: draft.ID, Create: &ai.CreateThreadRequest{ClientRequestID: "history-launch", ModelID: "openai/gpt-5-mini", PermissionType: "full_access"}, Input: ai.RunInput{Text: "Continue the plugin"}})
 	if err != nil {
 		t.Fatal(err)
 	}

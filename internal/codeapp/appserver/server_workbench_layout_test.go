@@ -864,32 +864,44 @@ func TestServerWorkbenchTerminalWidgetSessionCloseAPIPartialFailure(t *testing.T
 	}
 }
 
-func TestServerWorkbenchPluginPlacementAndRemoval(t *testing.T) {
+func TestServerWorkbenchAppPlacementAndRemoval(t *testing.T) {
 	t.Parallel()
 	svc := openServerWorkbenchLayoutService(t)
 	srv := newWorkbenchLayoutServerForTest(t, svc, config.PermissionSet{Read: true, Write: true})
-	body := `{"state":{"kind":"plugin","plugin_instance_id":"instance-1","plugin_id":"example.plugin","surface_id":"secondary","display_name":"Example","expected_management_revision":7},"viewport":{"center_x":500,"center_y":400,"default_width":1120,"default_height":760}}`
-	first := performWorkbenchLayoutRequest(t, srv, http.MethodPost, "/_redeven_proxy/api/workbench/actions/open_plugin", body)
+	body := `{"state":{"kind":"app","app_instance_id":"instance-1","app_id":"example.plugin","surface_id":"secondary","display_name":"Example","expected_management_revision":7},"viewport":{"center_x":500,"center_y":400,"default_width":1120,"default_height":760}}`
+	first := performWorkbenchLayoutRequest(t, srv, http.MethodPost, "/_redeven_proxy/api/workbench/actions/open_app", body)
 	if first.Code != http.StatusOK {
 		t.Fatalf("placement: %d %s", first.Code, first.Body.String())
 	}
-	placed := decodeWorkbenchLayoutResponse[workbenchlayout.OpenPluginResponse](t, first)
+	placed := decodeWorkbenchLayoutResponse[workbenchlayout.OpenAppResponse](t, first)
 	if !placed.Created || len(placed.Snapshot.WidgetStates) != 1 {
 		t.Fatalf("incomplete placement: %#v", placed)
 	}
-	again := performWorkbenchLayoutRequest(t, srv, http.MethodPost, "/_redeven_proxy/api/workbench/actions/open_plugin", body)
-	reused := decodeWorkbenchLayoutResponse[workbenchlayout.OpenPluginResponse](t, again)
+	again := performWorkbenchLayoutRequest(t, srv, http.MethodPost, "/_redeven_proxy/api/workbench/actions/open_app", body)
+	reused := decodeWorkbenchLayoutResponse[workbenchlayout.OpenAppResponse](t, again)
 	if reused.Created || reused.WidgetID != placed.WidgetID {
 		t.Fatal("retry duplicated placement")
 	}
-	for _, action := range []string{"open_plugin", "remove_plugin"} {
+	for _, action := range []string{"open_app", "remove_app"} {
 		readonly := newWorkbenchLayoutServerForTest(t, svc, config.PermissionSet{Read: true})
 		response := performWorkbenchLayoutRequest(t, readonly, http.MethodPost, "/_redeven_proxy/api/workbench/actions/"+action, body)
 		if response.Code != http.StatusForbidden {
 			t.Fatalf("%s allowed without write: %d", action, response.Code)
 		}
 	}
-	removed := performWorkbenchLayoutRequest(t, srv, http.MethodPost, "/_redeven_proxy/api/workbench/actions/remove_plugin", `{"plugin_instance_id":"instance-1"}`)
+	for _, action := range []string{"open_plugin", "remove_plugin"} {
+		response := performWorkbenchLayoutRequest(t, srv, http.MethodPost, "/_redeven_proxy/api/workbench/actions/"+action, body)
+		if response.Code != http.StatusNotFound {
+			t.Fatalf("obsolete %s route returned %d", action, response.Code)
+		}
+	}
+	for _, invalid := range []string{strings.Replace(body, `"app_id"`, `"plugin_id"`, 1), strings.Replace(body, `"app_id"`, `"plugin_id":"other","app_id"`, 1)} {
+		response := performWorkbenchLayoutRequest(t, srv, http.MethodPost, "/_redeven_proxy/api/workbench/actions/open_app", invalid)
+		if response.Code != http.StatusBadRequest {
+			t.Fatalf("obsolete or mixed app identity returned %d", response.Code)
+		}
+	}
+	removed := performWorkbenchLayoutRequest(t, srv, http.MethodPost, "/_redeven_proxy/api/workbench/actions/remove_app", `{"app_instance_id":"instance-1"}`)
 	snapshot := decodeWorkbenchLayoutResponse[workbenchlayout.Snapshot](t, removed)
 	if len(snapshot.Widgets) != 0 || len(snapshot.WidgetStates) != 0 || snapshot.Revision <= placed.Snapshot.Revision {
 		t.Fatalf("incomplete removal: %#v", snapshot)

@@ -36,7 +36,7 @@ func (p *controlledPluginProbe) RoundTrip(r *http.Request) (*http.Response, erro
 
 func preparePluginOrigin(a *webAccess, parent *openOperation, child, credential string) *httptest.ResponseRecorder {
 	body, _ := json.Marshal(map[string]string{"origin": child})
-	r := httptest.NewRequest(http.MethodPost, parent.route.Origin+"/__center/plugin-origins", strings.NewReader(string(body)))
+	r := httptest.NewRequest(http.MethodPost, parent.route.Origin+"/__center/app-origins", strings.NewReader(string(body)))
 	r.Header.Set("Origin", parent.route.Origin)
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("X-Redeven-Center", "1")
@@ -171,7 +171,7 @@ func TestPluginOriginDeleteFencesPendingPreparation(t *testing.T) {
 			parent.connection = connection
 			prepare := func(method string) *httptest.ResponseRecorder {
 				body, _ := json.Marshal(map[string]string{"origin": child})
-				r := httptest.NewRequest(method, parent.route.Origin+"/__center/plugin-origins", strings.NewReader(string(body)))
+				r := httptest.NewRequest(method, parent.route.Origin+"/__center/app-origins", strings.NewReader(string(body)))
 				r.Header.Set("Origin", parent.route.Origin)
 				r.Header.Set("Content-Type", "application/json")
 				r.Header.Set("X-Redeven-Center", "1")
@@ -229,10 +229,10 @@ func (p *pluginProbeConnection) RoundTrip(r *http.Request) (*http.Response, erro
 	}
 	if r.URL.Path != "/api/local/runtime" {
 		p.resources++
-		if !strings.HasPrefix(r.URL.Path, "/api/local/web-applications/plugin/") || r.Header.Get("X-Redeven-Web-App-Origin") != p.child {
+		if !strings.HasPrefix(r.URL.Path, "/api/local/web-applications/app/") || r.Header.Get("X-Redeven-Web-App-Origin") != p.child {
 			p.t.Fatalf("wrong child route: %s", r.URL.Path)
 		}
-		if r.Header.Get("Authorization") != "" || r.Header.Get("X-Redeven-Plugin-Session") != "" {
+		if r.Header.Get("Authorization") != "" || r.Header.Get("X-Redeven-App-Session") != "" {
 			p.t.Fatal("browser authority reached child adapter")
 		}
 		if cookie, err := r.Cookie("__Host-rdp-surface"); err != nil || cookie.Value != "resource" {
@@ -256,7 +256,7 @@ func TestPluginOriginPreparationAndParentRevocation(t *testing.T) {
 	parent.connection = connection
 	prepare := func(origin string, method string) *httptest.ResponseRecorder {
 		body, _ := json.Marshal(map[string]string{"origin": child})
-		r := httptest.NewRequest(method, parent.route.Origin+"/__center/plugin-origins", strings.NewReader(string(body)))
+		r := httptest.NewRequest(method, parent.route.Origin+"/__center/app-origins", strings.NewReader(string(body)))
 		r.TLS = &tls.ConnectionState{}
 		r.Header.Set("Origin", origin)
 		r.Header.Set("Content-Type", "application/json")
@@ -280,7 +280,7 @@ func TestPluginOriginPreparationAndParentRevocation(t *testing.T) {
 		r.TLS = &tls.ConnectionState{}
 		r.AddCookie(&http.Cookie{Name: "__Host-rdp-surface", Value: "resource"})
 		r.Header.Set("Authorization", "forged")
-		r.Header.Set("X-Redeven-Plugin-Session", "forged")
+		r.Header.Set("X-Redeven-App-Session", "forged")
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, r)
 		return w
@@ -295,7 +295,7 @@ func TestPluginOriginPreparationAndParentRevocation(t *testing.T) {
 	if len(w.Result().Cookies()) != 1 || !w.Result().Cookies()[0].Partitioned {
 		t.Fatal("platform cookie changed")
 	}
-	for _, path := range []string{"/__center/session", "/__center/plugin-origins", "/__center/activity"} {
+	for _, path := range []string{"/__center/session", "/__center/app-origins", "/__center/activity"} {
 		if w := resource(path); w.Code != 403 {
 			t.Fatalf("child entered center %s: %d", path, w.Code)
 		}

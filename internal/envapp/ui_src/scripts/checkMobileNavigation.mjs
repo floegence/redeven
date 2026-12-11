@@ -270,10 +270,10 @@ if (process.env.REDEVEN_MOBILE_NAVIGATION_SERVE === '1') {
             await drawer.waitFor(); await settle(page);
             await drawer.press('Escape'); await drawer.waitFor({ state: 'detached' });
             await finishDrawerFrames(page, `${prefix}-header`);
-            const plugins = page.locator('[aria-controls="redeven-plugin-switcher"]:visible');
+            const plugins = page.locator('[aria-controls="redeven-app-switcher"]:visible');
             stage = 'plugin navigation';
             await plugins.click();
-            const pluginDrawer = page.locator('.plugin-mobile-launcher-drawer');
+            const pluginDrawer = page.locator('.app-mobile-launcher-drawer');
             await pluginDrawer.waitFor(); await settle(page);
             const plugin = await geometry(pluginDrawer); assertBounds(plugin, viewport);
             const navigation = page.locator('[data-floe-shell-slot="mobile-tab-bar"]');
@@ -290,7 +290,7 @@ if (process.env.REDEVEN_MOBILE_NAVIGATION_SERVE === '1') {
             await page.screenshot({ path: path.join(output, `${prefix}-plugins.png`) });
             assert.equal(await pluginDrawer.getAttribute('aria-modal'), null);
             assert.equal(await page.locator('[data-floe-shell-slot="main-layout"]').evaluate(element => element.inert), true);
-            const search = page.locator('[data-plugin-launcher-search]:visible');
+            const search = page.locator('[data-app-launcher-search]:visible');
             assert.ok((await geometry(search)).height >= 44);
             assert.ok(await search.evaluate(element => parseFloat(getComputedStyle(element).fontSize)) >= 16);
             await search.fill('Retained plugin query');
@@ -397,7 +397,7 @@ if (process.env.REDEVEN_MOBILE_NAVIGATION_SERVE === '1') {
             await plugins.tap(); await pluginDrawer.waitFor();
             assert.ok(Math.abs((await geometry(more)).x - moreBounds.x) < 1, 'More stays fixed while tabs scroll');
             await pluginDrawer.press('Escape'); await pluginDrawer.waitFor({ state: 'detached' });
-            await page.waitForFunction(() => document.activeElement?.getAttribute('aria-controls') === 'redeven-plugin-switcher');
+            await page.waitForFunction(() => document.activeElement?.getAttribute('aria-controls') === 'redeven-app-switcher');
             assert.equal(await page.locator('[data-floe-shell-slot="main-layout"]').evaluate(element => element.inert), false);
             assert.equal(await editor.evaluate(element => element === window.__drawerEditor), true);
             assert.equal(await editor.inputValue(), 'Retained draft 中文');

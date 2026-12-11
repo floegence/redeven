@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Plugin discovery, placement and layout continuity
+title: App discovery, placement and layout continuity
 tags: [ui, plugins, activity, workbench, plugin-center]
 lifecycle: contract
 reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Redeven owns plugin navigation, pins and geometry; published ReDevPlugin owns slots and authority. Retained documents preserve their own drafts while independent placements remain separate. Pinning changes shortcuts, not execution rights. Shared launcher interaction follows Plugin Center; exact owner, current policy and latest navigation determine placement.
+Redeven owns App navigation, pins and geometry; published ReDevPlugin owns slots and authority. Retained documents preserve their own drafts while independent placements remain separate. Pinning changes shortcuts, not execution rights. Shared launcher interaction follows App Center; exact owner, current policy and latest navigation determine placement.
 
 # Contract
 
@@ -37,7 +37,7 @@ Overlays cannot forward input, guess focus or create bridges. One abort-aware FI
 
 ## Layout continuity
 
-Open captures mode/independent slots without creating Center widgets. workbench/actions/open_plugin atomically reuses/creates exact instance/surface. Late requests cannot lower revision/substitute surface. Failed cleanup retries reconciliation, never uninstall. Containers survive lease retirement. Committed/unknown platform effects invalidate registry first; no close after revoke. Shell owns disconnect, authenticated inventory restores layouts. Failed initial load leaves canvas unready/autosave off with Retry; saved cards require explicit reload/current authority.
+`workbench/actions/open_app` creates or reuses the exact instance and surface, without creating Center widgets. `redeven.app` state binds `kind: app`, `app_id`, `app_instance_id` and `surface_id`. Late requests cannot lower revision or substitute a surface. `remove_app` removes only that instance's placement, not its installation. Containers survive lease retirement. Committed/unknown platform effects invalidate registry first; no close after revoke. Shell owns disconnect, authenticated inventory restores layouts. Failed initial load leaves canvas unready/autosave off with Retry; saved cards require explicit reload/current authority.
 
 ## Pointer lock ownership
 
@@ -49,6 +49,6 @@ Manifest kinds remain view|command|background, not placement fields. Host never 
 
 # Evidence
 
-Shell, ActivityPluginSurfaceOpening and PluginPinButton fixtures cover exact placement/queues/pins/retention. Nov 16 `check-plugin-first-presentation.mjs` on ReDevPlugin 3.31.1 passed delayed restoration, stable themed reveal and reopen/cleanup for Weather, Mind Map 1.4.1 and unchanged ops-console 1.2.0. Earlier builds reproduced white/transparent controls. Browser fixtures cover no-frame restored/error presentation and cancellation; counts are in Git (`282f5170020f`).
+Shell, ActivityAppSurfaceOpening and AppPinButton fixtures cover exact placement/queues/pins/retention. Nov 16 `check-plugin-first-presentation.mjs` on ReDevPlugin 3.31.1 passed delayed restoration, stable themed reveal and reopen/cleanup for Weather, Mind Map 1.4.1 and unchanged ops-console 1.2.0. Earlier builds reproduced white/transparent controls. Browser fixtures cover no-frame restored/error presentation and cancellation; counts are in Git (`282f5170020f`).
 
 Nov 13 Go-installed 3D plugin passed Chromium pointer lock, movement, Escape, visibility and disposal in an independent origin. Electron remained blocked by macOS SecurityAgent/WrongDocumentError; HTML-preview evidence does not certify it. No model execution or latency claim. Git retains original runs.

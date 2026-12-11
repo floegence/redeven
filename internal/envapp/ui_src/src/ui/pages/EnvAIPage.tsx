@@ -136,7 +136,7 @@ export function EnvAIPage(props: EnvAIPageProps) {
       enterMessageBeforeSending: i18n.t('flowerChat.router.enterMessageBeforeSending'),
       selectModelBeforeChat: i18n.t('flowerChat.router.selectModelBeforeChat'),
       failedToCreateChat: i18n.t('flowerChat.router.failedToCreateChat'),
-      pluginDeleteTitle: i18n.t('uiCopy.plugin.creation.deleteTitle'), pluginDeleteBody: i18n.t('uiCopy.plugin.creation.deleteBody'), pluginDeleteConfirm: i18n.t('uiCopy.plugin.creation.deleteDraft'),
+      pluginDeleteTitle: i18n.t('uiCopy.app.creation.deleteTitle'), pluginDeleteBody: i18n.t('uiCopy.app.creation.deleteBody'), pluginDeleteConfirm: i18n.t('uiCopy.app.creation.deleteDraft'),
     }; },
     onSettingsChanged: env.bumpSettingsSeq,
     revealHostApplication: env.revealHostApplication,

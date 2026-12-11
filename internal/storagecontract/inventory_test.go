@@ -29,7 +29,7 @@ func TestInventoryCompletesLargeOwnersWithoutStarvingLaterLocations(t *testing.T
 		if !entry.Complete {
 			t.Fatalf("owner was truncated: %+v", entry)
 		}
-		if entry.ID == "plugins" && entry.Bytes != 60030 {
+		if entry.ID == "apps" && entry.Bytes != 60030 {
 			t.Fatalf("plugin size: %+v", entry)
 		}
 		if entry.ID == "audit" && entry.Bytes != 5 {

@@ -7,6 +7,8 @@ reviewed_at: "2026-11-23"
 ---
 # Summary
 
+`app_draft` selects the exact draft in a workspace URL and across desktop restart; `plugin_draft` is not a supported selector. A draft is not an installation. Only a committed install supplies `installed_app_instance_id`.
+
 App creation preserves durable drafts, exact preview identity and explicit installation review. The shell owns workspace and ancestor navigation through the shared departure guard. Authoring owns project state, persistence, preview selection and visual comment entry.
 
 Draft save status is independent of preview readiness. The preview selector identifies the displayed artifact by build and package version, not the latest source edits or a newer unapplied build.
@@ -47,10 +49,10 @@ Empty-state artwork is decorative, stationary, inaccessible to input/assistive t
 
 # Boundaries
 
-Delete awaits preview close/revocation/platform removal; canceled close preserves drafts, rejected delete reopens fresh preview only while active. Retire SDK before routes. Management grants no execution. Global placement covers Settings/confirmations, not ordinary widget menus. Shared navigation and owner windows follow [Plugin Center interaction](plugin-center-interaction.md) and [plugin surfaces](plugin-surfaces.md).
+Delete awaits preview close/revocation/platform removal; canceled close preserves drafts, rejected delete reopens fresh preview only while active. Retire SDK before routes. Management grants no execution. Global placement covers Settings/confirmations, not ordinary widget menus. Shared navigation and owner windows follow [App Center interaction](plugin-center-interaction.md) and [plugin surfaces](plugin-surfaces.md).
 
 # Evidence
 
-`PluginPreviewAccess.browser.test.tsx` verifies direct opening, blocked states and frame retention. `TestAuthorFlowerBrowser` covers real Host/SDK first use without grants, model/native approval, reload, narrow layout and separate exact installation/installed turn with a deterministic provider. No arbitrary-package claim.
+`AppPreviewAccess.browser.test.tsx` verifies direct opening, blocked states and frame retention. `TestAuthorFlowerBrowser` covers real Host/SDK first use without grants, model/native approval, reload, narrow layout and separate exact installation/installed turn with a deterministic provider. No arbitrary-package claim.
 
-`PluginCreationAnimation.browser.test.tsx` covers decorative geometry/motion. Workspace/library tests cover drafts, review and status; `TestPluginDraftHistoryShowsCanonicalWorkWhileKeepingLatestBuildVersion` checks canonical status over HTTP. Shell tests qualify guarded navigation; [creation-model qualification](../ai/flower-plugin-generation.md) separately checks model execution.
+`AppCreationAnimation.browser.test.tsx` covers decorative geometry/motion. Workspace/library tests cover drafts, review and status; `TestPluginDraftHistoryShowsCanonicalWorkWhileKeepingLatestBuildVersion` checks canonical status over HTTP. Shell tests qualify guarded navigation; [creation-model qualification](../ai/flower-plugin-generation.md) separately checks model execution.

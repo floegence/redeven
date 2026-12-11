@@ -59,7 +59,7 @@ await session.run(async () => {
     const context = application.context();
     await context.addInitScript(() => localStorage.setItem('redeven_ui_language_preference', 'en-US'));
     context.on('request', async request => {
-      if (new URL(request.url()).pathname === '/api/local/plugin/session/ready') credential = (await request.allHeaders())['x-redeven-plugin-session'];
+      if (new URL(request.url()).pathname === '/api/local/app/session/ready') credential = (await request.allHeaders())['x-redeven-app-session'];
     });
     const welcome = await waitFor(() => context.pages().find(entry => entry.url().includes('/welcome/')), 60000, 'Desktop welcome');
     const open = async () => {
@@ -72,7 +72,7 @@ await session.run(async () => {
     const request = async (pathname, body = {}) => {
       const result = await page.evaluate(async ({ pathname, body, credential }) => {
         const response = await fetch(pathname, { method: 'POST', credentials: 'include',
-          headers: { 'content-type': 'application/json', 'x-redevplugin-csrf': 'redeven-env-v1', 'x-redeven-plugin-session': credential }, body: JSON.stringify(body) });
+          headers: { 'content-type': 'application/json', 'x-redevplugin-csrf': 'redeven-env-v1', 'x-redeven-app-session': credential }, body: JSON.stringify(body) });
         return { status: response.status, body: await response.json() };
       }, { pathname, body, credential });
       assert.equal(result.status, 200, JSON.stringify(result));
@@ -103,9 +103,9 @@ await session.run(async () => {
     report.assertions.push('Offline relocation preserves the exact installed instance and package');
     const launchWorker = async () => {
       await page.getByRole('tab', { name: 'Activity', exact: true }).filter({ visible: true }).click();
-      await page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first().click();
-      await page.locator('[data-plugin-panel-tile]').filter({ hasText: 'Retained worker' }).first().click();
-      const host = page.locator('[data-plugin-surface-host]').filter({ visible: true }).last();
+      await page.locator('[aria-controls="redeven-app-switcher"]').filter({ visible: true }).first().click();
+      await page.locator('[data-app-panel-tile]').filter({ hasText: 'Retained worker' }).first().click();
+      const host = page.locator('[data-app-surface-host]').filter({ visible: true }).last();
       await waitFor(() => host.getAttribute('data-surface-instance-id').catch(() => null), 40000, 'real plugin surface');
       const frame = host.frameLocator('iframe');
       await frame.getByRole('button', { name: 'Send to worker', exact: true }).waitFor();
@@ -128,7 +128,7 @@ await session.run(async () => {
     installed = await current();
     const inspected = await page.evaluate(async ({ credential, bytes, installed }) => {
       const response = await fetch(`/_redevplugin/api/plugins/${installed.plugin_instance_id}/external-packages/upload/inspect`, { method: 'PUT', credentials: 'include',
-        headers: { 'content-type': 'application/vnd.redevplugin.package+zip', 'x-redevplugin-csrf': 'redeven-env-v1', 'x-redeven-plugin-session': credential, 'x-redevplugin-expected-management-revision': String(installed.management_revision), 'x-redevplugin-allow-source-change': 'true' },
+        headers: { 'content-type': 'application/vnd.redevplugin.package+zip', 'x-redevplugin-csrf': 'redeven-env-v1', 'x-redeven-app-session': credential, 'x-redevplugin-expected-management-revision': String(installed.management_revision), 'x-redevplugin-allow-source-change': 'true' },
         body: Uint8Array.from(atob(bytes), value => value.charCodeAt(0)) });
       return { status: response.status, body: await response.json() };
     }, { credential, bytes, installed });
@@ -155,16 +155,16 @@ await session.run(async () => {
     // mutation and its inventory refresh, just as in an actual retained window.
     await page.getByRole('button', { name: 'Enable plugin', exact: true }).click();
     await waitFor(async () => (await current()).enable_state === 'enabled', 30000, 'explicit re-enable');
-    const restoredHost = page.locator('[data-plugin-surface-host]').filter({ visible: true }).last();
+    const restoredHost = page.locator('[data-app-surface-host]').filter({ visible: true }).last();
     frame = restoredHost.frameLocator('iframe');
     await frame.getByRole('button', { name: 'Send to worker', exact: true }).waitFor();
     await echo(frame, 'Explicitly re-enabled worker executes');
     report.assertions.push('Disable revokes execution and explicit re-enable restores the retained surface');
-    await page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first().click();
-    await page.locator('[data-plugin-center-market-action]').click();
-    await page.locator('[data-plugin-center-drafts]').click();
-    await page.locator(`[data-plugin-history-entry="${fixture.draft_id}"]`).click();
-    await waitFor(() => page.locator('[data-plugin-creation-workspace]').getAttribute('data-project-id').then(value => value === fixture.draft_id), 30000, 'retained author workspace');
+    await page.locator('[aria-controls="redeven-app-switcher"]').filter({ visible: true }).first().click();
+    await page.locator('[data-app-center-market-action]').click();
+    await page.locator('[data-app-center-drafts]').click();
+    await page.locator(`[data-app-history-entry="${fixture.draft_id}"]`).click();
+    await waitFor(() => page.locator('[data-app-creation-workspace]').getAttribute('data-project-id').then(value => value === fixture.draft_id), 30000, 'retained author workspace');
     await page.screenshot({ path: path.join(evidence, 'author-restored.png') });
     report.assertions.push('Restart retains the updated worker, author workspace and creation history');
     phase('Uninstall only the isolated acceptance plugin');

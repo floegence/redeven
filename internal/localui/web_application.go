@@ -31,7 +31,7 @@ func (s *Server) handleWebApplication(w http.ResponseWriter, r *http.Request) {
 	}
 	kind, id := parts[0], parts[1]
 	origin, err := webbinding.ApplicationOrigin(lease.Binding.Origin, kind, id)
-	if kind == "plugin" {
+	if kind == "app" {
 		origin, err = pluginorigin.Child(lease.Binding.Origin, id)
 	}
 	if err != nil {
@@ -81,7 +81,7 @@ func (s *Server) handleWebApplication(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	next = next.WithContext(lifetime)
-	if kind == "plugin" {
+	if kind == "app" {
 		s.servePluginWebSurface(w, next, origin)
 		return
 	}

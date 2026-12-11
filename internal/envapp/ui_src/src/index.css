@@ -4,7 +4,7 @@
 @import '@floegence/floe-webapp-core/window-status.css';
 @import './styles/redeven.css';
 @import './styles/mobile-navigation.css';
-@import './ui/plugins/plugin-motion.css';
+@import './ui/apps/app-motion.css';
 @import './ui/activity-flower-shell.css';
 
 @source './**/*.{ts,tsx,html}';

@@ -18,13 +18,13 @@ export async function prepareCenterPluginOrigin(request: OriginPreparation): Pro
     body: JSON.stringify({ origin: request.origin }),
   };
   const release = async () => {
-    try { await fetch('/__center/plugin-origins', { ...options, method: 'DELETE', keepalive: true, signal: AbortSignal.timeout(15_000) }); }
+    try { await fetch('/__center/app-origins', { ...options, method: 'DELETE', keepalive: true, signal: AbortSignal.timeout(15_000) }); }
     catch { /* Parent expiry removes routing; platform revocation still denies resources. */ }
   };
   // Await preparation even if the surface closes in flight, then remove the
   // exact prepared route. Aborting fetch first could lose a committed response.
   try {
-    const response = await fetch('/__center/plugin-origins', { ...options, method: 'POST', signal: AbortSignal.timeout(15_000) });
+    const response = await fetch('/__center/app-origins', { ...options, method: 'POST', signal: AbortSignal.timeout(15_000) });
     const result = await response.json() as { ok?: boolean; error?: { code?: string } };
     if (!response.ok || !result.ok) throw new Error(result.error?.code ?? 'CENTER_APPLICATION_UNAVAILABLE');
   }

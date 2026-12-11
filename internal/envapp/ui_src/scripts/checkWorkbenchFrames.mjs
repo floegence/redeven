@@ -205,7 +205,7 @@ async function qualify() {
     ports: activityContent('ports', '[data-testid="web-service-address-input"]'), applications: activityContent('applications', '[data-testid="host-applications"] button'),
     automation: activityContent('automation', '[data-automation-workspace] button'), codespaces: activityContent('codespaces', '[data-testid="codespaces-list-region"]'),
     containers: activityContent('containers', '[data-container-page] button'), tessiven: activityContent('tessiven', '.tessiven button'),
-    plugins: '[data-plugin-center-toolbar] input',
+    plugins: '[data-app-center-toolbar] input',
   };
   async function show(control, content) {
     await control.click();
@@ -258,7 +258,7 @@ async function qualify() {
     ['codespaces', activityPage('codespaces', '[data-testid="codespaces-list-region"]')],
     ['containers', activityPage('containers', '[data-container-page] button')],
     ['tessiven', activityPage('tessiven', '.tessiven button')],
-    ['plugins', page.locator('[data-plugin-center-toolbar] input:visible').first()],
+    ['apps', page.locator('[data-app-center-toolbar] input:visible').first()],
   ];
   async function visitActivities(visit) {
     for (const [id, content] of destinations) {
@@ -268,7 +268,7 @@ async function qualify() {
         control = page.locator(`[data-activity-more-open="${id}"]:visible`);
       }
       await measureSwitch(id, control, content, visit);
-      if (id === 'plugins') await show(rail('terminal'), terminal);
+      if (id === 'apps') await show(rail('terminal'), terminal);
     }
   }
   const point = await frame.evaluate(element => {

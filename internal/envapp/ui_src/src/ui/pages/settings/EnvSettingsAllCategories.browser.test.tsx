@@ -19,8 +19,8 @@ import { TerminalSettingsAttachmentsProvider, useTerminalSettingsAttachments, te
 import type { ContainerServiceConfiguration } from '../../services/containerResourcesApi';
 import type { HostApplicationCatalog } from '../../services/hostApplicationsApi';
 import type { RemoteDesktopStatus } from '../../services/remoteDesktopApi';
-import type { PluginInventoryProjection } from '../../plugins/pluginTypes';
-import { pluginInstalledSettingsResource } from '../../plugins/pluginSettingsTarget';
+import type { AppInventoryProjection } from '../../apps/appTypes';
+import { appInstalledSettingsResource } from '../../apps/appSettingsTarget';
 import { agentPluginsFixture } from '../../flower/agentPluginsFixture';
 import type { FlowerSettingsSnapshot } from '../../../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 
@@ -52,9 +52,9 @@ vi.mock('../../services/hostApplicationsApi', async original => ({ ...await orig
   requestHostApplicationPermission: api.mutations, startHostApplicationSetup: api.mutations, launchHostApplication: api.mutations,
 }));
 vi.mock('../../services/remoteDesktopApi', async original => ({ ...await original<object>(), getRemoteDesktopStatus: async () => desktopStatus, setRemoteDesktopUnattended: api.mutations, createRemoteDesktop: api.mutations }));
-vi.mock('../../plugins/appCreationApi', async original => ({ ...await original<object>(), listAppDrafts: async () => [{ id: 'draft-a', workspace_id: 'author-a', title: 'Workspace companion', lifecycle: 'active' }] }));
+vi.mock('../../apps/appCreationApi', async original => ({ ...await original<object>(), listAppDrafts: async () => [{ id: 'draft-a', workspace_id: 'author-a', title: 'Workspace companion', lifecycle: 'active' }] }));
 
-vi.mock('../../plugins/pluginSettingsAvailability', async original => ({ ...await original<object>(), loadAuthorSettingsAvailability: async () => ({ pluginInstanceID: 'preview-a', hasOptions: false }) }));
+vi.mock('../../apps/appSettingsAvailability', async original => ({ ...await original<object>(), loadAuthorSettingsAvailability: async () => ({ appInstanceID: 'preview-a', hasOptions: false }) }));
 
 const retention = { effective: { max_lines: 1000, max_bytes: 1048576 }, defaults: { max_lines: 1000, max_bytes: 1048576 }, overrides: null };
 const terminalLayout = { seq: 1, revision: 1, updated_at_unix_ms: 1, widgets: [{ widget_id: 'widget-a', widget_type: 'redeven.terminal', x: 0, y: 0, width: 600, height: 400, z_index: 1, created_at_unix_ms: 1 }], widget_states: [{ widget_id: 'widget-a', widget_type: 'redeven.terminal', revision: 1, updated_at_unix_ms: 1, state: { kind: 'terminal', session_ids: ['session-a'], font_size: 14, font_family_id: 'jetbrains' } }], sticky_notes: [], annotations: [], background_layers: [] };
@@ -72,7 +72,7 @@ const serviceConfiguration = { service_id: 'design-service', name: 'Development 
 };
 const secondaryService = { ...managedService, service_id: 'design-worker', name: 'Background Worker', forward_id: 'worker-forward' };
 const secondaryConfiguration = { ...serviceConfiguration, service_id: secondaryService.service_id, name: secondaryService.name };
-const pluginProjection: PluginInventoryProjection = { items: [{ inventoryKey: 'installed:metrics', pluginID: 'com.example.metrics', pluginInstanceID: 'metrics-instance', displayName: 'Workspace Metrics', description: 'Inspect the health and activity of the current environment.', iconFallback: 'generic', category: 'infrastructure', searchKeywords: ['metrics'], publisher: 'Workspace Tools', version: '1.2.0', managementRevision: 1, canDisable: true, lifecycleState: 'enabled', sourceKind: 'community', pinned: false, networkConnectors: [{ connectorID: 'workspace-api', transport: 'http', configurable: true, httpMethods: ['GET'] }] }] };
+const pluginProjection: AppInventoryProjection = { items: [{ inventoryKey: 'installed:metrics', appID: 'com.example.metrics', appInstanceID: 'metrics-instance', displayName: 'Workspace Metrics', description: 'Inspect the health and activity of the current environment.', iconFallback: 'generic', category: 'infrastructure', searchKeywords: ['metrics'], publisher: 'Workspace Tools', version: '1.2.0', managementRevision: 1, canDisable: true, lifecycleState: 'enabled', sourceKind: 'community', pinned: false, networkConnectors: [{ connectorID: 'workspace-api', transport: 'http', configurable: true, httpMethods: ['GET'] }] }] };
 const flowerSnapshot: FlowerSettingsSnapshot = { defaults: { permission_type: 'approval_required' }, model_profile: { schema_version: 1, current_model_id: 'openai/gpt-5.4', providers: [{ id: 'openai', name: 'OpenAI', type: 'openai', models: [{ model_name: 'gpt-5.4', context_window: 1047576, input_modalities: ['text', 'image'] }] }] }, provider_secrets: [{ provider_id: 'openai', provider_api_key_configured: true, web_search_api_key_configured: false }] };
 const flowerAdapter = { runtime: { display_name: 'Development Mac' }, canMutate: true, loadSettings: async () => flowerSnapshot, saveDefaultPermission: api.mutations, saveModelProfile: api.mutations,
   computerManagement: { loadEnvironment: async () => ({ hostname: 'Development Mac', platform: 'darwin', managed: { state: 'on_demand' }, desktop: { state: 'ready' }, chrome: { installations: [{ id: 'browser-aaaaaaaaaaaaaaaaaaaaaaaa', kind: 'google_chrome', name: 'Google Chrome', installed: true, prepared: true, connected: false }], profiles: [{ installation_id: 'browser-aaaaaaaaaaaaaaaaaaaaaaaa', library_id: 'chrome-library', id: 'work', name: 'Work profile' }] } }) },
@@ -115,7 +115,7 @@ async function mount(width: number, locale: Locale = 'en-US', dark = false, host
       if (url.includes('history-retention?')) return retention;
       if (url.includes('history-retention')) return { supported: true, can_manage: true, defaults: retention.defaults };
       if (url.endsWith('/host-applications/picture')) return { mode: 'auto', max_dimension: 0, frame_rate: 0 };
-      if (url.endsWith('/storage')) return { entries: [{ id: 'flower', path: '/env/ai', kind: 'persistent', backup: 'partial_flower', bytes: 2_500_000_000, complete: true, present: true }, { id: 'plugins', path: '/env/apps/plugins', kind: 'persistent', backup: 'environment', bytes: 345_678_000, complete: true, present: true }, { id: 'snapshots', path: '/env/flower-maintenance', kind: 'recovery', backup: 'environment', bytes: 150_000_000, complete: true, present: true }, { id: 'skills', path: '/env/apps/skills', kind: 'persistent', backup: 'environment', bytes: 4096, complete: true, present: true }] };
+      if (url.endsWith('/storage')) return { entries: [{ id: 'flower', path: '/env/ai', kind: 'persistent', backup: 'partial_flower', bytes: 2_500_000_000, complete: true, present: true }, { id: 'apps', path: '/env/apps/plugins', kind: 'persistent', backup: 'environment', bytes: 345_678_000, complete: true, present: true }, { id: 'snapshots', path: '/env/flower-maintenance', kind: 'recovery', backup: 'environment', bytes: 150_000_000, complete: true, present: true }, { id: 'skills', path: '/env/apps/skills', kind: 'persistent', backup: 'environment', bytes: 4096, complete: true, present: true }] };
       if (url.endsWith('/forwards')) return { forwards: [] };
       if (url.endsWith('/managed-web-services/catalog')) return { templates: [] };
       if (url.endsWith('/managed-web-services')) return { services: [managedService, secondaryService] };
@@ -148,11 +148,11 @@ afterEach(async () => {
 const selectors: Partial<Record<EnvSettingsSection, string>> = {
   appearance: '.floe-setting-row', terminal: '[data-terminal-history-settings] input', browser: '.flower-computer-capabilities',
   applications: '.host-access-settings .host-access-feature-settings', containers: 'input[aria-label]', services: '[data-testid=managed-service-settings] input',
-  extensions: '[data-testid=flower-extensions] .flower-extension-source', plugins: '[data-plugin-connections] input', ai: '.flower-settings-provider-card',
+  extensions: '[data-testid=flower-extensions] .flower-extension-source', apps: '[data-app-connections] input', ai: '.flower-settings-provider-card',
   flower_recovery: '.ai-readiness-settings .floe-setting-row',
 };
 async function openCategory(section: EnvSettingsSection) {
-  const resource = section === 'containers' ? 'docker-a' : section === 'services' ? 'design-service' : section === 'plugins' ? pluginInstalledSettingsResource('metrics-instance') : section === 'terminal' ? terminalSettingsResource({ kind: 'widget', id: 'widget-a', sessionId: 'session-a' }) : undefined;
+  const resource = section === 'containers' ? 'docker-a' : section === 'services' ? 'design-service' : section === 'apps' ? appInstalledSettingsResource('metrics-instance') : section === 'terminal' ? terminalSettingsResource({ kind: 'widget', id: 'widget-a', sessionId: 'session-a' }) : undefined;
   session.open({ section, ...(resource ? { resource } : {}) });
   await expect.element(page.getByTestId(`settings-section-${section}`)).toBeVisible();
   const live = () => document.querySelector<HTMLElement>(`[data-testid="settings-section-${section}"]`)!;
@@ -187,7 +187,7 @@ function inspectCategory(section: EnvSettingsSection, panel: HTMLElement, locale
   }
   expect(header.querySelectorAll('.redeven-settings-header')).toHaveLength(1);
   const refresh = [...header.querySelectorAll<HTMLButtonElement>('button')].filter(button => button.getAttribute('aria-label') === copy.t('common.actions.refresh'));
-  expect(refresh.length, `${section}: refresh belongs to its API owner`).toBe(genericRefreshOwners.has(section) || ['terminal', 'containers', 'services', 'plugins'].includes(section) ? 1 : 0);
+  expect(refresh.length, `${section}: refresh belongs to its API owner`).toBe(genericRefreshOwners.has(section) || ['terminal', 'containers', 'services', 'apps'].includes(section) ? 1 : 0);
   expect(header.querySelector('[aria-label="Back to Flower"]')).toBeNull();
   expect(dialog.querySelectorAll('.flower-extensions-header')).toHaveLength(0);
   expect([...panel.querySelectorAll<HTMLElement>('h1')].filter(node => node.checkVisibility() && !node.classList.contains('sr-only')), `${section}: no second visible page heading`).toHaveLength(0);
@@ -216,7 +216,7 @@ function inspectCategory(section: EnvSettingsSection, panel: HTMLElement, locale
     expect([...panel.querySelectorAll('h2')].map(node => node.textContent)).toContain(copy.t('shell.themePicker.title'));
     expect([...panel.querySelectorAll('h2')].map(node => node.textContent)).toContain(copy.t('uiCopy.preview.markdownControls'));
   }
-  expect(dialog.querySelector('[data-plugin-center-view]'), 'Plugin Center must remain an independent feature').toBeNull();
+  expect(dialog.querySelector('[data-app-center-view]'), 'Plugin Center must remain an independent feature').toBeNull();
   expect([...panel.querySelectorAll<HTMLElement>('[role=alert]')].filter(node => node.checkVisibility()).map(node => node.textContent?.trim()).filter(Boolean), `${section}: no failed or unavailable owner`).toEqual([]);
   for (const element of [dialog, header, panel]) expect(element.scrollWidth, `${section}: ${element.className} width`).toBeLessThanOrEqual(element.clientWidth + 1);
   const bounds = panel.getBoundingClientRect();
@@ -531,7 +531,7 @@ it.each([
   await mount(width, locale, dark);
   expect(matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(true);
   expect(matchMedia('(pointer: coarse)').matches).toBe(touch);
-  for (const section of ['appearance', 'terminal', 'browser', 'applications', 'containers', 'services', 'extensions', 'plugins', 'runtime', 'connection', 'codespaces', 'storage', 'flower_recovery', 'agent'] as const) {
+  for (const section of ['appearance', 'terminal', 'browser', 'applications', 'containers', 'services', 'extensions', 'apps', 'runtime', 'connection', 'codespaces', 'storage', 'flower_recovery', 'agent'] as const) {
     const panel = await openCategory(section);
     inspectCategory(section, panel, locale);
     await page.screenshot({ path: `../../../../dist/settings-all-categories/${locale}-${width}-${dark ? 'dark' : 'light'}-${section}.png` });
@@ -570,9 +570,9 @@ it('retains exact service drafts through real resource switches, invalid targets
   expect(warnings.mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toEqual([]);
 });
 
-it.each(['appearance','terminal','browser','containers','services','plugins','logging'] as const)('retires %s category selector portal on navigation', async section => {
+it.each(['appearance','terminal','browser','containers','services','apps','logging'] as const)('retires %s category selector portal on navigation', async section => {
  await mount(1440); const panel = await openCategory(section);
- const selector=(['terminal','containers','services','plugins'].includes(section) ? document.querySelector<HTMLElement>('.redeven-settings-header-resource [role=combobox]') : panel.querySelector<HTMLElement>('[role=combobox]'))!; expect(selector).not.toBeNull();
+ const selector=(['terminal','containers','services','apps'].includes(section) ? document.querySelector<HTMLElement>('.redeven-settings-header-resource [role=combobox]') : panel.querySelector<HTMLElement>('[role=combobox]'))!; expect(selector).not.toBeNull();
  selector.click();
  await expect.poll(() => document.querySelectorAll('[role=listbox]').length).toBeGreaterThan(0);
  session.open({section:section==='appearance'?'terminal':'appearance'});
@@ -601,7 +601,7 @@ it('stale selected terminal option cannot navigate from another category', async
 
 it.each([320, 1024])('uses one icon list and header-owned resource navigation at %ipx', async width => {
   await mount(width, 'zh-CN', true);
-  for (const section of ['containers', 'services', 'plugins'] as const) {
+  for (const section of ['containers', 'services', 'apps'] as const) {
     session.open({ section });
     const panel = document.querySelector<HTMLElement>(`[data-testid="settings-section-${section}"]`);
     await expect.element(page.getByTestId(`settings-section-${section}`)).toBeVisible();
@@ -627,7 +627,7 @@ it.each([320, 1024])('uses one icon list and header-owned resource navigation at
 it.each([320, 1440])('keeps the header stable without a back button when entering resources at %ipx', async width => {
   await mount(width, 'zh-CN');
   await expect.poll(() => getComputedStyle(document.querySelector<HTMLElement>('[role=dialog]')!).opacity).toBe('1');
-  for (const section of ['containers', 'services', 'plugins'] as const) {
+  for (const section of ['containers', 'services', 'apps'] as const) {
     session.open({ section });
     const live = () => document.querySelector<HTMLElement>(`[data-testid="settings-section-${section}"]`)!;
     await expect.poll(() => live()?.querySelector('[data-settings-resource-list] button'), { timeout: 5000 }).not.toBeNull();

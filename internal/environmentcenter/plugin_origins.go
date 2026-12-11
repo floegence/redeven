@@ -152,7 +152,7 @@ func (a *webAccess) pluginOrigin(w http.ResponseWriter, r *http.Request, parent 
 	route.Origin = input.Origin
 	u, _ := url.Parse(input.Origin)
 	key, _, _ := strings.Cut(u.Hostname(), ".")
-	op := &openOperation{parent: parent, route: route, session: parent.session, device: parent.device, connection: parent.connection, runtimeCookie: *credentials[0], appKind: "plugin", appID: key, ctx: routeContext, cancel: cancel}
+	op := &openOperation{parent: parent, route: route, session: parent.session, device: parent.device, connection: parent.connection, runtimeCookie: *credentials[0], appKind: "app", appID: key, ctx: routeContext, cancel: cancel}
 	a.pluginRoutes[input.Origin] = &accessSession{operation: op, ctx: routeContext}
 	context.AfterFunc(routeContext, func() {
 		a.mu.Lock()

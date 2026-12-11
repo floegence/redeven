@@ -61,8 +61,8 @@ await session.run(async () => {
     const context = application.context();
     await context.addInitScript(() => localStorage.setItem('redeven_ui_language_preference', 'en-US'));
     context.on('request', async request => {
-      if (new URL(request.url()).pathname === '/api/local/plugin/session/ready') {
-        credential = (await request.allHeaders())['x-redeven-plugin-session'];
+      if (new URL(request.url()).pathname === '/api/local/app/session/ready') {
+        credential = (await request.allHeaders())['x-redeven-app-session'];
       }
     });
     const welcome = await waitFor(() => context.pages().find(entry => entry.url().includes('/welcome/')), 60000, 'Desktop welcome');
@@ -73,7 +73,7 @@ await session.run(async () => {
     const request = async (pathname, body) => {
       const result = await page.evaluate(async ({ pathname, body, credential }) => {
         const response = await fetch(pathname, { method: 'POST', credentials: 'include',
-          headers: { 'content-type': 'application/json', 'x-redevplugin-csrf': 'redeven-env-v1', 'x-redeven-plugin-session': credential },
+          headers: { 'content-type': 'application/json', 'x-redevplugin-csrf': 'redeven-env-v1', 'x-redeven-app-session': credential },
           body: JSON.stringify(body) });
         return { status: response.status, body: await response.json() };
       }, { pathname, body, credential });
@@ -86,7 +86,7 @@ await session.run(async () => {
       const result = await page.evaluate(async ({ bytes, credential }) => {
         const response = await fetch('/_redevplugin/api/plugins/external-packages/upload/inspect', {
           method: 'POST', credentials: 'include',
-          headers: { 'content-type': 'application/vnd.redevplugin.package+zip', 'x-redevplugin-csrf': 'redeven-env-v1', 'x-redeven-plugin-session': credential },
+          headers: { 'content-type': 'application/vnd.redevplugin.package+zip', 'x-redevplugin-csrf': 'redeven-env-v1', 'x-redeven-app-session': credential },
           body: Uint8Array.from(atob(bytes), value => value.charCodeAt(0)),
         });
         return { status: response.status, body: await response.json() };
@@ -95,14 +95,14 @@ await session.run(async () => {
       assert.equal(result.body.ok, true);
       const inspection = result.body.data;
       const receipt = await installInspectedPackage(request, inspection);
-      report.packages.push({ file: path.basename(packagePath), pluginID: inspection.plugin_id, version: inspection.version,
+      report.packages.push({ file: path.basename(packagePath), appID: inspection.plugin_id, version: inspection.version,
         archiveSHA256: createHash('sha256').update(Buffer.from(bytes, 'base64')).digest('hex'),
         sha256: inspection.inspected_hashes.package_sha256,
-        pluginInstanceID: receipt.execution.plugin_instance_id, outcome: receipt.mutation_outcome });
+        appInstanceID: receipt.execution.plugin_instance_id, outcome: receipt.mutation_outcome });
     }
     for (const installed of report.packages) {
       let plugin = (await request('/_redevplugin/api/plugins/catalog/query', {})).plugins
-        .find(value => value.plugin_instance_id === installed.pluginInstanceID);
+        .find(value => value.plugin_instance_id === installed.appInstanceID);
       assert.ok(plugin, 'Installed public package appears in the authoritative catalog');
       for (const permission of plugin.security_summary?.permissions ?? []) {
         const granted = await request('/_redevplugin/api/plugins/permissions/grant', {
@@ -114,7 +114,7 @@ await session.run(async () => {
         plugin = { ...plugin, ...granted.revisions };
       }
       await waitFor(async () => (await request('/_redevplugin/api/plugins/catalog/query', {})).plugins
-        .some(value => value.plugin_instance_id === installed.pluginInstanceID && value.action_state?.can_open),
+        .some(value => value.plugin_instance_id === installed.appInstanceID && value.action_state?.can_open),
       30000, 'Installed plugin can open after declared permission review');
     }
     await page.reload();

@@ -21,7 +21,7 @@ for (const section of ['shell','terminal']) if (sections[section]) {
   if (result.status !== 0 || JSON.parse(result.stdout).status !== 'valid') throw new Error(`Invalid ${section}: ${result.stderr}`);
 }
 const navigation = read('redeven.navigation-placement:env_local:local');
-const pins = read('redeven.plugin-dock-pins:env_local:local');
+const pins = read('redeven.app-dock-pins:env_local:local');
 if ((navigation && navigation.version !== 1) || (pins && pins.schemaVersion !== 2)) throw new Error('Unsupported local placement');
 if (navigation || pins) for (const section of ['activity','workbench']) {
   const bar=navigation?.[section] ?? {order:[],hidden:section === 'activity' ? ['codespaces','tessiven','containers'] : []};

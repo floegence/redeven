@@ -46,7 +46,7 @@ export async function verifyPluginInitialMotion(page, reportRoot, definitions) {
       await page.evaluate(value => window.redevenDesktopTheme.setSource(value), colorScheme);
       await page.reload();
       await page.getByRole('tab', { name: 'Activity', exact: true }).filter({ visible: true }).evaluate(node => node.click());
-      await page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first().press('ArrowDown');
+      await page.locator('[aria-controls="redeven-app-switcher"]').filter({ visible: true }).first().press('ArrowDown');
       let release, intercepted = false, handled;
       const released = new Promise(resolve => { release = resolve; });
       const completed = new Promise(resolve => { handled = resolve; });
@@ -60,21 +60,21 @@ export async function verifyPluginInitialMotion(page, reportRoot, definitions) {
       };
       if (delayed) await page.route(pattern, handler);
       try {
-        await page.locator('[data-plugin-panel-tile]').filter({ hasText: definition.name }).click();
-        const surfaceWindow = page.locator('[data-redeven-plugin-activity-window="true"]').filter({ visible: true });
+        await page.locator('[data-app-panel-tile]').filter({ hasText: definition.name }).click();
+        const surfaceWindow = page.locator('[data-redeven-app-activity-window="true"]').filter({ visible: true });
         await surfaceWindow.waitFor();
         let expectedTheme = colorScheme;
         if (delayed) {
           let timer;
           try { await Promise.race([requested, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Initial module was not intercepted')), 10000); })]); }
           finally { clearTimeout(timer); }
-          assert.equal(await surfaceWindow.locator('[data-plugin-surface-opening]').count(), 1);
+          assert.equal(await surfaceWindow.locator('[data-app-surface-opening]').count(), 1);
           assert.equal(await surfaceWindow.locator('iframe').evaluate(node => getComputedStyle(node).opacity), '0');
           expectedTheme = colorScheme === 'dark' ? 'light' : 'dark';
           await page.evaluate(value => window.redevenDesktopTheme.setSource(value), expectedTheme);
         }
         release();
-        await surfaceWindow.locator('[data-plugin-surface-host][data-surface-instance-id]').waitFor();
+        await surfaceWindow.locator('[data-app-surface-host][data-surface-instance-id]').waitFor();
         const iframe = await surfaceWindow.locator('iframe').elementHandle();
         const frame = await iframe.contentFrame();
         await frame.waitForFunction(() => window.__initialMotion?.some(entry => entry.frames.length === 24));
@@ -88,11 +88,11 @@ export async function verifyPluginInitialMotion(page, reportRoot, definitions) {
         await page.screenshot({ path: path.join(reportRoot, `motion-${cases.length}-${colorScheme}.png`) });
         const input = frame.locator(definition.input);
         await input.fill('retained draft');
-        const identity = await surfaceWindow.locator('[data-plugin-surface-host]').getAttribute('data-surface-instance-id');
+        const identity = await surfaceWindow.locator('[data-app-surface-host]').getAttribute('data-surface-instance-id');
         for (const mode of ['Workbench', 'Activity']) await page.getByRole('tab', { name: mode, exact: true }).filter({ visible: true }).evaluate(node => node.click());
         assert.equal(await input.inputValue(), 'retained draft');
         assert.equal(await iframe.evaluate(node => node.isConnected), true);
-        assert.equal(await surfaceWindow.locator('[data-plugin-surface-host]').getAttribute('data-surface-instance-id'), identity);
+        assert.equal(await surfaceWindow.locator('[data-app-surface-host]').getAttribute('data-surface-instance-id'), identity);
         await surfaceWindow.getByRole('button', { name: 'Close', exact: true }).click();
         await surfaceWindow.waitFor({ state: 'detached' });
         cases.push({ name: definition.name, colorScheme, delayed, expectedTheme, presentation, retainedAcrossModes: true });

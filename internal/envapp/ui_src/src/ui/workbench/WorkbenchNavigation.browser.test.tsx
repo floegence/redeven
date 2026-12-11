@@ -118,7 +118,7 @@ it.each(['light', 'dark'] as const)('customizes Dock placement without closing w
                   dockCustomization={customization}
                   dockActions={[
                     {
-                      id: 'plugins',
+                      id: 'apps',
                       label: 'Plugins',
                       icon: ActivityBarPluginsIcon,
                       dockPlacement: 'after-components',

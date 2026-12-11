@@ -126,7 +126,7 @@ func TestCloudSurfaceIngressInstalledApplication(t *testing.T) {
 		if err := os.Mkdir(filepath.Join(source, "ui"), 0700); err != nil {
 			t.Fatal(err)
 		}
-		manifest := `{"schema_version":"redevplugin.manifest.v9","publisher":{"publisher_id":"dev.redeven.acceptance","display_name":"Acceptance"},"plugin":{"plugin_id":"dev.redeven.acceptance.` + slug + `","display_name":"` + slug + `","version":"1.0.0"},"api":{"major":1,"required_features":[],"optional_features":[]},"permissions":[],"presentation":{"locales":{"default":"en-US"}},"surfaces":[{"surface_id":"panel","kind":"view","label":"Panel","entry":"ui/index.html","web":{"root":"ui","spa":false}}],"workers":[],"methods":[]}`
+		manifest := `{"schema_version":"redevplugin.manifest.v10","publisher":{"publisher_id":"dev.redeven.acceptance","display_name":"Acceptance"},"app":{"app_id":"dev.redeven.acceptance.` + slug + `","display_name":"` + slug + `","version":"1.0.0"},"api":{"major":1,"required_features":[],"optional_features":[]},"permissions":[],"presentation":{"locales":{"default":"en-US"}},"surfaces":[{"surface_id":"panel","kind":"view","label":"Panel","entry":"ui/index.html","web":{"root":"ui","spa":false}}],"workers":[],"methods":[]}`
 		writeSurfaceFile(t, filepath.Join(source, "manifest.json"), []byte(manifest))
 		page := "<!doctype html><button>" + slug + "</button><script src='/app.js'></script>"
 		writeSurfaceFile(t, filepath.Join(source, "ui", "index.html"), []byte(page))

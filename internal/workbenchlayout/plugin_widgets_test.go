@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-func pluginPlacement(instance, surface string) OpenPluginRequest {
-	return OpenPluginRequest{
-		State:    WidgetStateData{Kind: WidgetStateKindPlugin, PluginID: "example.plugin", PluginInstanceID: instance, SurfaceID: surface, DisplayName: "Example", ExpectedManagementRevision: 1},
+func pluginPlacement(instance, surface string) OpenAppRequest {
+	return OpenAppRequest{
+		State:    WidgetStateData{Kind: WidgetStateKindApp, AppID: "example.plugin", AppInstanceID: instance, SurfaceID: surface, DisplayName: "Example", ExpectedManagementRevision: 1},
 		Viewport: OpenPreviewViewportHint{CenterX: float64Ptr(600), CenterY: float64Ptr(400), DefaultWidth: 1120, DefaultHeight: 760},
 	}
 }
@@ -19,7 +19,7 @@ func TestPluginPlacementIsAtomicAndPreservesExistingGeometry(t *testing.T) {
 	svc := openTestService(t)
 	ctx := context.Background()
 	req := pluginPlacement("instance-one", "main")
-	created, err := svc.OpenPlugin(ctx, req)
+	created, err := svc.OpenApp(ctx, req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestPluginPlacementIsAtomicAndPreservesExistingGeometry(t *testing.T) {
 	}
 	req.State.ExpectedManagementRevision = 2
 	req.Viewport.CenterX = float64Ptr(10000)
-	updated, err := svc.OpenPlugin(ctx, req)
+	updated, err := svc.OpenApp(ctx, req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestPluginPlacementIsAtomicAndPreservesExistingGeometry(t *testing.T) {
 	if updated.WidgetState.State.ExpectedManagementRevision != 2 {
 		t.Fatal("revision was not refreshed")
 	}
-	repeated, err := svc.OpenPlugin(ctx, req)
+	repeated, err := svc.OpenApp(ctx, req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestPluginPlacementConcurrentRequestsReuseOneWidget(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {
-			if _, err := svc.OpenPlugin(context.Background(), pluginPlacement("same", "main")); err != nil {
+			if _, err := svc.OpenApp(context.Background(), pluginPlacement("same", "main")); err != nil {
 				t.Error(err)
 			}
 		})
@@ -84,22 +84,22 @@ func TestPluginPlacementConcurrentRequestsReuseOneWidget(t *testing.T) {
 	}
 }
 
-func TestRemovePluginWidgetsRemovesOnlyExactInstanceAndPublishes(t *testing.T) {
+func TestRemoveAppWidgetsRemovesOnlyExactInstanceAndPublishes(t *testing.T) {
 	svc := openTestService(t)
 	ctx := context.Background()
 	for _, target := range [][2]string{{"one", "main"}, {"one", "details"}, {"two", "main"}} {
-		if _, err := svc.OpenPlugin(ctx, pluginPlacement(target[0], target[1])); err != nil {
+		if _, err := svc.OpenApp(ctx, pluginPlacement(target[0], target[1])); err != nil {
 			t.Fatal(err)
 		}
 	}
-	removed, err := svc.RemovePluginWidgets(ctx, "one")
+	removed, err := svc.RemoveAppWidgets(ctx, "one")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(removed.Widgets) != 1 || len(removed.WidgetStates) != 1 || removed.WidgetStates[0].State.PluginInstanceID != "two" {
+	if len(removed.Widgets) != 1 || len(removed.WidgetStates) != 1 || removed.WidgetStates[0].State.AppInstanceID != "two" {
 		t.Fatalf("wrong removal: %#v", removed)
 	}
-	repeated, err := svc.RemovePluginWidgets(ctx, "one")
+	repeated, err := svc.RemoveAppWidgets(ctx, "one")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestPluginPlacementRollsBackOnStateWriteFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.OpenPlugin(context.Background(), pluginPlacement("one", "main")); err == nil {
+	if _, err := svc.OpenApp(context.Background(), pluginPlacement("one", "main")); err == nil {
 		t.Fatal("expected transaction failure")
 	}
 	snapshot, err := svc.Snapshot(context.Background())
@@ -129,14 +129,14 @@ func TestPluginPlacementRollsBackOnStateWriteFailure(t *testing.T) {
 func TestPluginBindingRefreshCannotRetargetOrDowngrade(t *testing.T) {
 	svc := openTestService(t)
 	ctx := context.Background()
-	placed, err := svc.OpenPlugin(ctx, pluginPlacement("instance-one", "secondary"))
+	placed, err := svc.OpenApp(ctx, pluginPlacement("instance-one", "secondary"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	state := placed.WidgetState.State
 	state.ExpectedManagementRevision = 2
 	state.DisplayName = "New name"
-	updated, err := svc.PutWidgetState(ctx, placed.WidgetID, PutWidgetStateRequest{BaseRevision: 1, WidgetType: WidgetTypePlugin, State: state})
+	updated, err := svc.PutWidgetState(ctx, placed.WidgetID, PutWidgetStateRequest{BaseRevision: 1, WidgetType: WidgetTypeApp, State: state})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,12 +144,12 @@ func TestPluginBindingRefreshCannotRetargetOrDowngrade(t *testing.T) {
 		t.Fatalf("refresh lost fields: %#v", updated)
 	}
 	state.ExpectedManagementRevision = 1
-	stale, err := svc.PutWidgetState(ctx, placed.WidgetID, PutWidgetStateRequest{BaseRevision: 2, WidgetType: WidgetTypePlugin, State: state})
+	stale, err := svc.PutWidgetState(ctx, placed.WidgetID, PutWidgetStateRequest{BaseRevision: 2, WidgetType: WidgetTypeApp, State: state})
 	if err != nil || stale.State.ExpectedManagementRevision != 2 {
 		t.Fatalf("stale refresh downgraded binding: %#v %v", stale, err)
 	}
 	state.SurfaceID = "replacement"
-	if _, err := svc.PutWidgetState(ctx, placed.WidgetID, PutWidgetStateRequest{BaseRevision: 2, WidgetType: WidgetTypePlugin, State: state}); err == nil {
+	if _, err := svc.PutWidgetState(ctx, placed.WidgetID, PutWidgetStateRequest{BaseRevision: 2, WidgetType: WidgetTypeApp, State: state}); err == nil {
 		t.Fatal("retargeted a placed widget")
 	}
 }

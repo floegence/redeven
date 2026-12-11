@@ -330,7 +330,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		}
 	}()
 
-	draftStore, err := plugincreation.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "plugin_drafts"), "drafts.sqlite"))
+	draftStore, err := plugincreation.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "app_drafts"), "drafts.sqlite"))
 	if err != nil {
 		_ = reg.Close()
 		_ = pfSvc.Close()
@@ -343,7 +343,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		}
 	}()
 	pluginCreation := plugincreation.New(draftStore)
-	pluginFlower, err := pluginflower.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "plugins"), "flower.sqlite"))
+	pluginFlower, err := pluginflower.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "apps"), "flower.sqlite"))
 	if err != nil {
 		return nil, err
 	}
@@ -467,8 +467,8 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	terminalLayoutCleanup := registerWorkbenchTerminalSessionCleanup(logger, workbenchLayoutSvc, opts.Terminal)
 	pluginIntegration, pluginErr := openPluginIntegration(ctx, func(pluginCtx context.Context) (*redevpluginintegration.Integration, error) {
 		pluginMarket, err := pluginmarket.NewService(pluginmarket.ServiceOptions{
-			Origin:    strings.TrimSpace(os.Getenv("REDEVEN_PLUGIN_MARKET_ORIGIN")),
-			CachePath: filepath.Join(storagecontract.LocationPath(stateAbs, "plugins"), "market-lkg.json"),
+			Origin:    strings.TrimSpace(os.Getenv("REDEVEN_APP_MARKET_ORIGIN")),
+			CachePath: filepath.Join(storagecontract.LocationPath(stateAbs, "apps"), "market-lkg.json"),
 		})
 		if err != nil {
 			return nil, err
@@ -556,11 +556,11 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		SecretsStore:                  secrets,
 		PluginPlatform:                pluginPlatformHandler(pluginIntegration),
 		PluginWebSurface:              pluginWebSurfaceHandler(pluginIntegration),
-		PluginMarketSnapshot:          pluginIntegration.MarketSnapshot,
+		AppMarketSnapshot:          pluginIntegration.MarketSnapshot,
 		PluginMarketRefresh:           pluginIntegration.RefreshMarket,
 		PluginMarketSubscribe:         pluginIntegration.SubscribeMarketRefresh,
-		PluginMarketDetail:            pluginIntegration.MarketDetail,
-		PluginMarketIcon:              pluginIntegration.MarketIcon,
+		AppMarketDetail:            pluginIntegration.MarketDetail,
+		AppMarketIcon:              pluginIntegration.MarketIcon,
 		AgentHomeDir:                  agentHomeDir,
 		FilesystemScope:               scope,
 		FilesystemMutationCoordinator: opts.FilesystemMutationCoordinator,

@@ -10,8 +10,8 @@ export function runtimeRestartDocumentMatches(frameURL: string, entryURL: string
   try {
     const frame = new URL(frameURL), entry = new URL(entryURL);
     if (!['http:', 'https:'].includes(entry.protocol) || frame.username || frame.password) return false;
-    frame.searchParams.delete('plugin_draft');
-    entry.searchParams.delete('plugin_draft');
+    frame.searchParams.delete('app_draft');
+    entry.searchParams.delete('app_draft');
     frame.hash = ''; entry.hash = '';
     return frame.href === entry.href;
   } catch { return false; }

@@ -17,7 +17,11 @@ func (g *Server) handlePluginFlowerSelection(w http.ResponseWriter, r *http.Requ
 	switch r.Method {
 	case http.MethodGet:
 		q := r.URL.Query()
-		result, err = service.PluginSelectionCandidates(r.Context(), meta, ai.PluginFlowerConfigurationScope{Installation: q.Get("installation"), BindingID: q.Get("binding_id")}, q.Get("query"), q.Get("cursor"))
+		if q.Has("installation") || len(q["app_instance_id"]) != 1 {
+			writeJSON(w, http.StatusBadRequest, apiResp{Error: "expected one app_instance_id"})
+			return
+		}
+		result, err = service.PluginSelectionCandidates(r.Context(), meta, ai.PluginFlowerConfigurationScope{Installation: q.Get("app_instance_id"), BindingID: q.Get("binding_id")}, q.Get("query"), q.Get("cursor"))
 	case http.MethodPut, http.MethodDelete:
 		var review ai.PluginSelectionReview
 		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
@@ -125,7 +129,11 @@ func (g *Server) handlePluginFlowerConfiguration(w http.ResponseWriter, r *http.
 		result, err = service.ReadPluginFlowerMCPConfiguration(r.Context(), meta, input)
 	case http.MethodGet:
 		query := r.URL.Query()
-		result, err = service.GetPluginFlowerConfiguration(r.Context(), meta, ai.PluginFlowerConfigurationScope{Installation: query.Get("installation"), BindingID: query.Get("binding_id"), ConversationID: query.Get("conversation_id")})
+		if query.Has("installation") || len(query["app_instance_id"]) != 1 {
+			writeJSON(w, http.StatusBadRequest, apiResp{Error: "expected one app_instance_id"})
+			return
+		}
+		result, err = service.GetPluginFlowerConfiguration(r.Context(), meta, ai.PluginFlowerConfigurationScope{Installation: query.Get("app_instance_id"), BindingID: query.Get("binding_id"), ConversationID: query.Get("conversation_id")})
 	case http.MethodPut:
 		var patch ai.PluginFlowerConfigurationPatch
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))

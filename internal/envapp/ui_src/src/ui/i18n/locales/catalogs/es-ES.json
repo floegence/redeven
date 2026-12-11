@@ -305,7 +305,7 @@
       "codespacesTooling": "Codespaces y herramientas",
       "security": "Seguridad",
       "aiConfiguration": "Configuración de IA",
-      "plugins": "Aplicaciones instaladas",
+      "apps": "Aplicaciones instaladas",
       "diagnostics": "Diagnóstico"
     },
     "autoSave": {
@@ -383,7 +383,7 @@
         "terminal": "Terminal"
       }
     },
-    "plugins": {
+    "apps": {
       "installed": "Aplicaciones instaladas",
       "generation": "Creación de aplicaciones",
       "previewEmpty": "No hay vistas previas de aplicaciones disponibles",
@@ -6918,7 +6918,7 @@
     }
   },
   "uiCopy": {
-    "plugin": {
+    "app": {
       "filterPlugins": "Filtrar aplicaciones",
       "continuity": {
         "ready": "Listo",
@@ -8020,7 +8020,7 @@
       "homeDirectoryDescription": "Directorio personal del entorno de ejecución, usado para el estado local y los valores predeterminados del shell.",
       "shellDescription": "Ejecutable de shell predeterminado para las nuevas sesiones de terminal del entorno de ejecución."
     },
-    "pluginFlower": {
+    "appFlower": {
       "conversationEnded": "Esta conversación ha terminado.",
       "reviewUnavailable": "No se han podido confirmar los ajustes. Vuelve a abrir el panel para comprobar los valores actuales.",
       "title": "Flower para esta aplicación",
@@ -8593,7 +8593,7 @@
       "configuration": "Configuración e identidad",
       "credentials": "Credenciales",
       "flower": "Flower",
-    "plugins": "Aplicaciones",
+    "apps": "Aplicaciones",
       "skills": "Habilidades administradas",
       "computer": "Ordenador y navegador",
       "task_files": "Archivos de trabajo",
@@ -8605,7 +8605,7 @@
       "terminal": "Terminal",
       "favorites": "Directorios favoritos",
       "read_state": "Estado de lectura",
-      "plugin_drafts": "Borradores de aplicaciones",
+      "app_drafts": "Borradores de aplicaciones",
       "snapshots": "Instantáneas de recuperación",
       "cache": "Caché",
       "runtime": "Coordinación del motor",
@@ -8716,7 +8716,7 @@
         "configuration": "Configuración e identidad necesarias para reconocer y configurar este entorno.",
         "credentials": "Credenciales de conexiones y proveedores de modelos. Gestione estos datos desde sus ajustes.",
         "flower": "Datos de conversaciones de Flower, capturas e imágenes conservadas y archivos de trabajo. Los archivos de trabajo se pueden borrar por separado sin eliminar el historial de conversaciones.",
-        "plugins": "Aplicaciones instaladas, sus datos y recursos de creación. Gestione las instalaciones desde el Centro de aplicaciones.",
+        "apps": "Aplicaciones instaladas, sus datos y recursos de creación. Gestione las instalaciones desde el Centro de aplicaciones.",
         "skills": "Paquetes de habilidades administrados y su configuración. Se excluyen las habilidades compartidas externas.",
         "computer": "Software del navegador, perfiles y registros de conexión. Las capturas e imágenes de Flower se contabilizan en Flower. Aquí solo se pueden borrar las cachés indicadas.",
         "task_files": "Archivos temporales y de preparación de Flower. Límpielos por conversación cuando termine el trabajo activo.",
@@ -8729,7 +8729,7 @@
         "terminal": "Ajustes del terminal y datos de sesiones conservados. Gestione la retención desde los ajustes del terminal.",
         "favorites": "Directorios favoritos. No incluye el contenido de los directorios marcados.",
         "read_state": "Posiciones de lectura y estado de no leído de las conversaciones.",
-        "plugin_drafts": "Borradores de aplicaciones y su estado. Gestione los borradores desde el historial de creación.",
+        "app_drafts": "Borradores de aplicaciones y su estado. Gestione los borradores desde el historial de creación.",
         "snapshots": "Material de recuperación gestionado por los diagnósticos de Flower, no caché desechable del navegador.",
         "cache": "Datos regenerables. Solo se eliminan aquí las cachés con una acción explícita de limpieza.",
         "runtime": "Estado de coordinación y procesos. Los servicios activos pueden necesitar estos registros.",

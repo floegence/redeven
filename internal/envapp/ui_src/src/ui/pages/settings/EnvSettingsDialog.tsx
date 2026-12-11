@@ -12,7 +12,7 @@ import { UIFirstKeepAlivePanel } from '../../primitives/UIFirstKeepAlivePanel';
 import { EnvSettingsPage } from '../EnvSettingsPage';
 import { useEnvContext, type EnvSettingsSection } from '../EnvContext';
 import { useEnvSettingsPage } from './EnvSettingsPageContext';
-import { PluginSettingsPanel, type PluginSettingsOwner } from '../../plugins/PluginSettingsPanel';
+import { AppSettingsPanel, type AppSettingsOwner } from '../../apps/AppSettingsPanel';
 import { AppearanceSettings } from './AppearanceSettings';
 import { BrowserDisplaySettings } from './BrowserDisplaySettings';
 import { ConversationDefaultsSettings } from './ConversationDefaultsSettings';
@@ -34,7 +34,7 @@ const Applications = lazy(() => import('../EnvHostApplicationsPage').then(m => (
 export function EnvSettingsDialog(props: {
   session: ReturnType<typeof createSettingsSession>;
   panels: readonly SettingsPanelRegistration[];
-  pluginSettings?: PluginSettingsOwner;
+  pluginSettings?: AppSettingsOwner;
   onOpenPluginCenter: () => void;
   onOpenAutomation: () => void;
   onOpenServiceCanvas: (request?: TessivenOpenRequest) => void;
@@ -60,7 +60,7 @@ export function EnvSettingsDialog(props: {
   // getters can allocate reactive computations when controls read on events.
   const terminalResource = createMemo(() => target()?.section === 'terminal' ? target()?.resource : undefined);
   const containerResource = createMemo(() => target()?.section === 'containers' ? target()?.resource : undefined);
-  const pluginResource = createMemo(() => target()?.section === 'plugins' ? target()?.resource : undefined);
+  const pluginResource = createMemo(() => target()?.section === 'apps' ? target()?.resource : undefined);
   const supported = () => !target() || settingsTargetSupported(target()!) && !(target()?.section === 'connection' && target()?.resource);
   const scope = () => JSON.stringify([env.flowerScopeKey?.() ?? env.env_id()]);
   const copy = createMemo(() => createLocalizedFlowerSurfaceCopy({ locale: i18n.locale(), t: (key, values) => i18n.t(key as EnvAppTranslationKey, values), tn: (key, count, values) => i18n.tn(key as EnvAppTranslationKey, count, values) }));
@@ -100,7 +100,7 @@ export function EnvSettingsDialog(props: {
       return <StorageSettings canClean={ctx.canInteract() && !!env.env()?.permissions?.can_read && !!env.env()?.permissions?.can_write && !!env.env()?.permissions?.can_execute} canAdmin={ctx.canAdmin() && ctx.canInteract()} active={props.session.present() && target()?.section === 'storage'} scope={scope()} onManage={destination => {
         if (!ctx.canAdmin() || !ctx.canInteract() || !props.session.present() || target()?.section !== 'storage') return;
         if (destination.kind === 'settings') { props.session.open({ section: destination.section }); return; }
-        if (destination.kind === 'plugins') { props.onOpenPluginCenter(); return; }
+        if (destination.kind === 'apps') { props.onOpenPluginCenter(); return; }
         props.session.close();
         if (destination.kind === 'thread') {
           if (destination.tessivenCanvasID) props.onOpenServiceCanvas({ canvasID: destination.tessivenCanvasID, threadID: destination.threadID, nonce: Date.now() });
@@ -116,7 +116,7 @@ export function EnvSettingsDialog(props: {
     ai: () => <Show keyed when={env.env()?.permissions?.can_read && (!env.resourceCacheAccess || env.resourceCacheAccess().phase === 'ready') && String(env.resourceCacheAccess?.().generation ?? 0)}
       fallback={<p role="status">{i18n.t('settings.targetUnavailable')}</p>}>{_generation => RuntimeFlower('ai')}</Show>,
     browser: () => RuntimeFlower('browser'), extensions: () => RuntimeFlower('extensions'),
-    plugins: () => <PluginSettingsPanel resource={pluginResource()} installed={props.pluginSettings} />,
+    apps: () => <AppSettingsPanel resource={pluginResource()} installed={props.pluginSettings} />,
     containers: () => <Suspense><ContainerSettingsPanel resource={containerResource()} /></Suspense>,
     services: () => <Suspense><Services settingsOnly /></Suspense>,
     applications: () => <Suspense><Applications settingsOnly /></Suspense>,

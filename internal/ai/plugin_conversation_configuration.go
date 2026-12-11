@@ -16,12 +16,12 @@ import (
 // The installation is only a selector; the authenticated user/environment and
 // durable binding jointly establish ownership.
 type PluginFlowerConfigurationScope struct {
-	Installation   string `json:"installation"`
+	Installation   string `json:"app_instance_id"`
 	BindingID      string `json:"binding_id"`
 	ConversationID string `json:"conversation_id,omitempty"`
 }
 
-type PluginFlowerConfiguration struct {
+type AppFlowerConfiguration struct {
 	SharedThreads        []sharedThreadReview                 `json:"shared_threads,omitempty"`
 	Preferences          pluginflower.ConversationPreferences `json:"conversation_preferences"`
 	CanManageConnections bool                                 `json:"can_manage_connections"`
@@ -107,16 +107,16 @@ func (s *Service) pluginConfigurationContext(ctx context.Context, meta *session.
 	return ctx, binding, err
 }
 
-func (s *Service) GetPluginFlowerConfiguration(ctx context.Context, meta *session.Meta, scope PluginFlowerConfigurationScope) (PluginFlowerConfiguration, error) {
+func (s *Service) GetPluginFlowerConfiguration(ctx context.Context, meta *session.Meta, scope PluginFlowerConfigurationScope) (AppFlowerConfiguration, error) {
 	if s.temporaryParent == nil && strings.HasPrefix(scope.ConversationID, "pft_") {
 		child, release, err := s.temporaryDialog(ctx, meta, scope)
 		if err != nil {
-			return PluginFlowerConfiguration{}, err
+			return AppFlowerConfiguration{}, err
 		}
 		defer release()
 		return child.GetPluginFlowerConfiguration(ctx, meta, scope)
 	}
-	var out PluginFlowerConfiguration
+	var out AppFlowerConfiguration
 	ctx, binding, err := s.pluginConfigurationContext(ctx, meta, scope)
 	if err != nil {
 		return out, err

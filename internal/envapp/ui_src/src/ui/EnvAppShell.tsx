@@ -23,7 +23,7 @@ import { prepareCenterPluginOrigin } from './services/pluginWebOrigin';
 import { flowerPageContextSnapshot } from './flower/flowerPageContext';
 import { createFlowerModelReadResource, readFlowerModelDirectory } from '../../../../flower_ui/src/modelDirectory';
 import { handleTessivenLink, type TessivenOpenRequest } from '../../../../tessiven_ui/src/navigation';
-import { createActivityNavigation, activityTargetID, isBuiltinActivityPage, PENDING_ACTIVITY_PLUGIN_ID, type ActivityNavigation, type ActivityRestoreTarget } from './services/activityNavigation';
+import { createActivityNavigation, activityTargetID, isBuiltinActivityPage, PENDING_ACTIVITY_APP_ID, type ActivityNavigation, type ActivityRestoreTarget } from './services/activityNavigation';
 import { EnvironmentAccessGate, type AccessGatePhase, type AccessGateFeedback } from './EnvironmentAccessGate';
 import { createEnvResourceCacheAccess, isResourceAuthorizationError } from './services/envResourceCache';
 import { envDirectoryFavorites, fetchSessionJSON, isSessionEventAuthorizationError } from './services/sessionHTTP';
@@ -122,57 +122,57 @@ import type { FlowerWorkingDirectoryNavigation } from './flower/workingDirectory
 import { classifyFilePreviewError, getFilePreviewErrorMeta } from './widgets/filePreviewErrorUtils';
 import type { createFlowerLinkedContextNavigation } from './flower/linkedContextNavigation';
 import { createAIReadinessController } from './flower/aiReadiness';
-import { buildPluginPanelModel } from './plugins/pluginInventoryProjection';
-import { presentPlugin } from './plugins/pluginPresentation';
-import { createPluginInventoryRefresh } from './plugins/pluginInventoryRefresh';
-import { pluginInstalledSettingsResource } from './plugins/pluginSettingsTarget';
-import { PluginPanel } from './plugins/PluginPanel';
+import { buildAppPanelModel } from './apps/appInventoryProjection';
+import { presentApp } from './apps/appPresentation';
+import { createAppInventoryRefresh } from './apps/appInventoryRefresh';
+import { appInstalledSettingsResource } from './apps/appSettingsTarget';
+import { AppPanel } from './apps/AppPanel';
 import { NavigationMorePanel, type NavigationMoreEntry } from './NavigationMorePanel';
 import { PinIcon } from './icons/PinIcon';
 import { ACTIVITY_BUILTINS, orderBarItems, setBarOrder, setBarPinned, type NavigationPlacement, type NavigationPlacements, type ActivityBuiltin } from './services/navigationPlacement';
 import { WorkbenchNavigation } from './workbench/WorkbenchNavigation';
 import { FloatingContextMenu } from './widgets/FloatingContextMenu';
-import { createPluginPageNavigation } from './plugins/pluginPageNavigation';
+import { createAppPageNavigation } from './apps/appPageNavigation';
 import {
-  hasPluginPlacementPin,
+  hasAppPlacementPin,
   loadMissingActivityPins,
-  pluginDockPinsStorageKey,
+  appDockPinsStorageKey,
   saveMissingActivityPins,
-  type PluginPinPlacement,
-  type PluginPlacementPins,
-} from './plugins/pluginDockPins';
-import { connectPluginMarketEventStream, createPluginLifecycleAPI, type PluginMarketCatalogResult } from './plugins/pluginApi';
-import { clearPluginIconCache } from './plugins/pluginIconLoader';
+  type AppPinPlacement,
+  type AppPlacementPins,
+} from './apps/appDockPins';
+import { connectAppMarketEventStream, createAppLifecycleAPI, type AppMarketCatalogResult } from './apps/appApi';
+import { clearAppIconCache } from './apps/appIconLoader';
 import {
-  createPluginInstallCoordinator,
-  type PluginInstallCoordinator,
-} from './plugins/pluginInstallCoordinator';
+  createAppInstallCoordinator,
+  type AppInstallCoordinator,
+} from './apps/appInstallCoordinator';
 import {
-  PluginConfirmationDialog,
-  createPluginConfirmationQueue,
-} from './plugins/PluginConfirmationQueue';
+  AppConfirmationDialog,
+  createAppConfirmationQueue,
+} from './apps/AppConfirmationQueue';
 import {
-  createPluginSurfacePlacementCoordinator,
-  createRedevenPluginPlatform,
-} from './plugins/pluginPlatform';
+  createAppSurfacePlacementCoordinator,
+  createRedevenAppPlatform,
+} from './apps/appPlatform';
 import type {
-  ExternalPluginCommitResult,
-  ExternalPluginInspection,
-  PluginInventoryProjection,
-  PluginPanelModel,
-  PluginLifecycleCommand,
-  PluginSurfaceLaunchTarget,
-} from './plugins/pluginTypes';
-import { PluginIcon } from './plugins/PluginPresentationPrimitives';
-import { PluginPinContextMenu } from './plugins/PluginPinContextMenu';
-import { appDraftForThread } from './plugins/appCreationApi';
+  ExternalAppCommitResult,
+  ExternalAppInspection,
+  AppInventoryProjection,
+  AppPanelModel,
+  AppLifecycleCommand,
+  AppSurfaceLaunchTarget,
+} from './apps/appTypes';
+import { AppIcon } from './apps/AppPresentationPrimitives';
+import { AppPinContextMenu } from './apps/AppPinContextMenu';
+import { appDraftForThread } from './apps/appCreationApi';
 import { LocalApiError } from './services/localApi';
-import type { PluginSurfaceResolution } from './plugins/PluginSurfaceContainer';
+import type { AppSurfaceResolution } from './apps/AppSurfaceContainer';
 import type { WorkbenchPluginSurfaceController } from './workbench/WorkbenchPluginSurfaceContext';
 import {
   MAX_ACTIVITY_PLUGIN_WINDOWS,
-  bringActivityPluginWindowToFront,
-} from './plugins/activityPluginWindowStack';
+  bringActivityAppWindowToFront,
+} from './apps/activityAppWindowStack';
 import { hasRWXPermissions } from './pages/aiPermissions';
 import { useRedevenRpc } from './protocol/redeven_v1';
 import { RuntimeUpdateContext } from './maintenance/RuntimeUpdateContext';
@@ -343,7 +343,7 @@ const DESKTOP_VIEW_MODE_STORAGE_KEY = 'redeven_envapp_desktop_view_mode';
 const ACCESS_RESUME_TIMEOUT_MS = 15_000;
 const WORKBENCH_HANDOFF_ANCHOR_MAX_AGE_MS = 1_500;
 
-const PLUGIN_ACTIVITY_COMPONENT_PREFIX = 'redeven.plugin.activity:';
+const PLUGIN_ACTIVITY_COMPONENT_PREFIX = 'redeven.app.activity:';
 
 function pluginActivityComponentID(inventoryKey: string): string {
   return `${PLUGIN_ACTIVITY_COMPONENT_PREFIX}${encodeURIComponent(inventoryKey)}`;
@@ -352,12 +352,12 @@ const MobileShellTools = lazy(() => import('./MobileShellTools').then(module => 
 // IMPORTANT: Plugin management loads only after its independent drawer is first
 // opened. Keep Suspense inside the retained drawer so loading cannot suspend
 // the work surface or replace the modal placement owner.
-const PluginCenterView = lazy(() => import('./plugins/PluginCenterView').then(module => ({ default: module.PluginCenterView })));
-const PluginCreationPage = lazy(() => import('./plugins/PluginCreationPage').then(module => ({ default: module.PluginCreationPage })));
-const ActivityPluginSurfacePage = lazy(() => import('./plugins/ActivityPluginSurfacePage').then(module => ({ default: module.ActivityPluginSurfacePage })));
-const PluginWorkspaceNavigation = lazy(() => import('./plugins/PluginWorkspaceNavigation').then(module => ({ default: module.PluginWorkspaceNavigation })));
-const PluginPageViewport = lazy(() => import('./plugins/PluginPageViewport').then(module => ({ default: module.PluginPageViewport })));
-const PluginDraftLibrary = lazy(() => import('./plugins/PluginDraftLibrary').then(module => ({ default: module.PluginDraftLibrary })));
+const AppCenterView = lazy(() => import('./apps/AppCenterView').then(module => ({ default: module.AppCenterView })));
+const AppCreationPage = lazy(() => import('./apps/AppCreationPage').then(module => ({ default: module.AppCreationPage })));
+const ActivityAppSurfacePage = lazy(() => import('./apps/ActivityAppSurfacePage').then(module => ({ default: module.ActivityAppSurfacePage })));
+const AppWorkspaceNavigation = lazy(() => import('./apps/AppWorkspaceNavigation').then(module => ({ default: module.AppWorkspaceNavigation })));
+const AppPageViewport = lazy(() => import('./apps/AppPageViewport').then(module => ({ default: module.AppPageViewport })));
+const AppDraftLibrary = lazy(() => import('./apps/AppDraftLibrary').then(module => ({ default: module.AppDraftLibrary })));
 const EnvAutomationPage = lazy(() => import('./pages/EnvAutomationPage'));
 const EnvTessivenPage = lazy(() => import('./pages/EnvTessivenPage'));
 const EnvTerminalPage = lazy(() => import('./pages/EnvTerminalPage').then((module) => ({ default: module.EnvTerminalPage })));
@@ -369,7 +369,7 @@ const EnvPortForwardsPage = lazy(() => import('./pages/EnvPortForwardsPage').the
 const EnvContainersPage = lazy(() => import('./pages/EnvContainersPage').then((module) => ({ default: module.EnvContainersPage })));
 const EnvAIPage = lazy(() => import('./pages/EnvAIPage').then((module) => ({ default: module.EnvAIPage })));
 const EnvSettingsDialog = lazy(() => import('./pages/settings/EnvSettingsDialog').then((module) => ({ default: module.EnvSettingsDialog })));
-const ActivityPluginSurfaceWindow = lazy(() => import('./plugins/ActivityPluginSurfaceWindow').then((module) => ({ default: module.ActivityPluginSurfaceWindow })));
+const ActivityAppSurfaceWindow = lazy(() => import('./apps/ActivityAppSurfaceWindow').then((module) => ({ default: module.ActivityAppSurfaceWindow })));
 const DebugConsoleWindow = lazy(() => import('./debugConsole/DebugConsoleWindow').then((module) => ({ default: module.DebugConsoleWindow })));
 
 const AuditLogDialog = lazy(() => import('./widgets/AuditLogDialog').then((module) => ({ default: module.AuditLogDialog })));
@@ -389,8 +389,8 @@ type ActivityPluginWindow = Readonly<{
   returnFocus: HTMLElement | null;
   instanceID: string;
   targetKey: string;
-  target: Accessor<PluginSurfaceLaunchTarget>;
-  setTarget: Setter<PluginSurfaceLaunchTarget>;
+  target: Accessor<AppSurfaceLaunchTarget>;
+  setTarget: Setter<AppSurfaceLaunchTarget>;
 }>;
 
 type PluginPanelState = Readonly<{
@@ -402,8 +402,8 @@ type PluginPanelState = Readonly<{
 
 type ActivityPluginPageRuntime = Readonly<{
   component: FloeComponent['component'];
-  target: Accessor<PluginSurfaceLaunchTarget | null>;
-  setTarget: Setter<PluginSurfaceLaunchTarget | null>;
+  target: Accessor<AppSurfaceLaunchTarget | null>;
+  setTarget: Setter<AppSurfaceLaunchTarget | null>;
   close: Accessor<(() => Promise<boolean>) | null>;
   setClose: Setter<(() => Promise<boolean>) | null>;
 }>;
@@ -571,9 +571,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const standaloneTessiven = props.standaloneTessiven === true;
   const standaloneFilePreview = props.standaloneFilePreview === true;
   const standalone = standaloneTessiven || standaloneFilePreview;
-  const pluginNavigation = createPluginPageNavigation(navigation.key);
+  const pluginNavigation = createAppPageNavigation(navigation.key);
   const pluginStartup = pluginNavigation.read();
-  const explicitPluginDraft = new URL(window.location.href).searchParams.get('plugin_draft');
+  const explicitPluginDraft = new URL(window.location.href).searchParams.get('app_draft');
   const restorePluginPage = !standalone && !initialTessivenSurface && pluginStartup.active && !explicitPluginDraft;
   const initialPluginDraft = explicitPluginDraft || (restorePluginPage && pluginStartup.destination.kind === 'creation' ? pluginStartup.destination.draftID : null);
   const initialSurface = initialTessivenSurface ? ENV_TESSIVEN_ACTIVITY_ID : activityTargetID(navigation.initial);
@@ -628,15 +628,15 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const restartRestore = restartBridge ? restartBridge.read().then(async restored => {
     if (restored) {
       restartWorkspace = await restoreSessionRestartState(flowerDraftCoordinator, restored.state);
-      if (restartWorkspace.pluginDraftID) {
+      if (restartWorkspace.appDraftID) {
         const url = new URL(window.location.href);
-        url.searchParams.set('plugin_draft', restartWorkspace.pluginDraftID);
+        url.searchParams.set('app_draft', restartWorkspace.appDraftID);
         window.history.replaceState(window.history.state, '', url);
         setPluginCreationURL(url.href);
-        setPluginCreationProjectID(restartWorkspace.pluginDraftID);
+        setPluginCreationProjectID(restartWorkspace.appDraftID);
         setPluginCreationOpen(true);
         setPluginCenterOpen(false);
-        pluginNavigation.visit({ kind: 'creation', draftID: restartWorkspace.pluginDraftID });
+        pluginNavigation.visit({ kind: 'creation', draftID: restartWorkspace.appDraftID });
       }
       if (!await restartBridge.restored(restored.ticket)) throw new Error('The restart state belongs to an expired Env App session.');
     }
@@ -650,7 +650,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         const savedPluginDraftID = await pluginCreationSaveForRestart?.();
         return await captureSessionRestartState(flowerDraftCoordinator, {
           viewMode: viewMode(), activityID: workspaceActivityTab(),
-          ...(pluginCreationOpen() ? { pluginDraftID: savedPluginDraftID ?? pluginCreationProjectID() } : {}),
+          ...(pluginCreationOpen() ? { appDraftID: savedPluginDraftID ?? pluginCreationProjectID() } : {}),
         });
       } catch (error) {
         flowerDraftCoordinator.resumeAfterCanceledRestart();
@@ -662,7 +662,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       setRestartPreparing(false);
     }));
   });
-  const pluginConfirmationQueue = createPluginConfirmationQueue();
+  const pluginConfirmationQueue = createAppConfirmationQueue();
   const [pluginSessionRetired, setPluginSessionRetired] = createSignal(false);
   // Direct plugin APIs are usable only after the exact channel handshake
   // activates the credential staged for that channel.
@@ -674,7 +674,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [pluginRuntimeRecoveryComplete, setPluginRuntimeRecoveryComplete] = createSignal(false);
   type PluginRecoveryObservation = Readonly<{
     result: PluginRecoveryResult;
-    presentation: import('./plugins/pluginTypes').PluginRuntimeRecoveryPresentation;
+    presentation: import('./apps/appTypes').AppRuntimeRecoveryPresentation;
   }>;
   const [pluginRuntimeRecoveryObservations, setPluginRuntimeRecoveryObservations] = createSignal<Record<string, PluginRecoveryObservation>>({});
   const [pluginSurfacePhases, setPluginSurfacePhases] = createSignal<Record<string, 'pending' | 'refreshing' | 'unknown'>>({});
@@ -688,18 +688,18 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
   const renewPluginSurfaces = (id: string) => setPluginSurfaceGenerations((previous) => ({ ...previous, [id]: (previous[id] ?? 0) + 1 }));
   const reportPluginSurfaceRetirementError = (error: unknown) => {
-    notify.error(i18n.t('uiCopy.plugin.needsAttention'), getErrorMessage(error));
+    notify.error(i18n.t('uiCopy.app.needsAttention'), getErrorMessage(error));
   };
   let pendingPluginUnknownOutcomeCleanup: Promise<unknown | undefined> | undefined;
-  const pluginPlatform = createRedevenPluginPlatform({
-    onMutationOutcomeUnknown: (pluginInstanceID) => {
+  const pluginPlatform = createRedevenAppPlatform({
+    onMutationOutcomeUnknown: (appInstanceID) => {
       pluginConfirmationQueue.cancelAll();
       pendingPluginUnknownOutcomeCleanup = (async () => {
         try {
-          if (pluginInstanceID) {
-            await pluginSurfaceCoordinator.invalidatePlugin(pluginInstanceID);
-            setPluginSurfacePhase(pluginInstanceID, 'unknown');
-            renewPluginSurfaces(pluginInstanceID);
+          if (appInstanceID) {
+            await pluginSurfaceCoordinator.invalidatePlugin(appInstanceID);
+            setPluginSurfacePhase(appInstanceID, 'unknown');
+            renewPluginSurfaces(appInstanceID);
           } else {
             await pluginSurfaceCoordinator.invalidateAll();
             setPluginSessionRetired(true);
@@ -711,11 +711,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       })();
     },
   });
-  const pluginSurfaceCoordinator = createPluginSurfacePlacementCoordinator(pluginPlatform.client, async (request) => {
+  const pluginSurfaceCoordinator = createAppSurfacePlacementCoordinator(pluginPlatform.client, async (request) => {
     if (localRuntime()?.web_entry === 'center-v1') await prepareCenterPluginOrigin(request);
   });
-  const pluginLifecycle = createPluginLifecycleAPI(pluginPlatform.client);
-  let pluginInstallCoordinator: PluginInstallCoordinator | undefined;
+  const pluginLifecycle = createAppLifecycleAPI(pluginPlatform.client);
+  let pluginInstallCoordinator: AppInstallCoordinator | undefined;
   const performEndPluginSession = async (): Promise<boolean> => {
     pluginConfirmationQueue.cancelAll();
     const localCleanup = await Promise.allSettled([
@@ -738,7 +738,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     setPluginSessionReady(false);
     setPluginRuntimeRecoveryComplete(false);
     clearPluginSessionCredential();
-    clearPluginIconCache();
+    clearAppIconCache();
     setActivityPluginWindows([]);
     return true;
   };
@@ -778,7 +778,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     clearPluginSessionCredential();
     pluginInventoryAbort?.abort('Env App shell disposed');
     pluginInstallCoordinator?.dispose();
-    clearPluginIconCache();
+    clearAppIconCache();
     pluginConfirmationQueue.cancelAll();
     void disposePluginPlatform().catch(reportPluginSurfaceRetirementError);
   });
@@ -1430,7 +1430,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     trigger.addEventListener('keydown', key);
     onCleanup(() => trigger.removeEventListener('keydown', key));
   });
-  const [mobileNavigationPage, setMobileNavigationPage] = createSignal<'closed' | 'plugins' | MobileToolsPage>('closed');
+  const [mobileNavigationPage, setMobileNavigationPage] = createSignal<'closed' | 'apps' | MobileToolsPage>('closed');
   let mobileMoreTrigger: HTMLButtonElement | null = null;
   let afterMobileNavigationClose: (() => void) | undefined;
   const updatePluginPanel = (update: Partial<PluginPanelState>) => {
@@ -1438,9 +1438,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (layout.isMobile() && update.open !== undefined) {
       if (update.open) {
         afterMobileNavigationClose = undefined;
-        setMobileNavigationPage('plugins');
+        setMobileNavigationPage('apps');
       }
-      else if (mobileNavigationPage() === 'plugins') setMobileNavigationPage('closed');
+      else if (mobileNavigationPage() === 'apps') setMobileNavigationPage('closed');
     }
     setPluginPanelState((current) => {
       const next = { ...current, ...update, ...(layout.isMobile() ? { open: false } : {}) };
@@ -1452,7 +1452,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         : next;
     });
   };
-  const pluginsPanelOpen = () => layout.isMobile() ? mobileNavigationPage() === 'plugins' : pluginPanelState().open;
+  const pluginsPanelOpen = () => layout.isMobile() ? mobileNavigationPage() === 'apps' : pluginPanelState().open;
   const pluginsPanelTrigger = () => pluginPanelState().trigger;
   const pluginsPanelPlacement = () => pluginPanelState().placement;
   const pluginEntryBindings = new Map<'activity' | 'workbench', { button: HTMLButtonElement; dispose: () => void }>();
@@ -1481,9 +1481,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [externalDockDragController, setExternalDockDragController] = createSignal<WorkbenchExternalDockDragController | null>(null);
   const pluginDockPinsKey = createMemo(() => {
     const scope = placementEnvironment();
-    return scope === null ? null : pluginDockPinsStorageKey(scope);
+    return scope === null ? null : appDockPinsStorageKey(scope);
   });
-  const pluginPlacementPins = createMemo<PluginPlacementPins>(() => ({
+  const pluginPlacementPins = createMemo<AppPlacementPins>(() => ({
     activityInventoryKeys: personalValue('plugin_pins').activity,
     workbenchInventoryKeys: personalValue('plugin_pins').workbench,
   }), {activityInventoryKeys: [], workbenchInventoryKeys: []}, {
@@ -1494,7 +1494,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
   const [missingActivityPins, setMissingActivityPins] = createSignal(loadMissingActivityPins(pluginDockPinsKey()));
   const [pluginPinMenu, setPluginPinMenu] = createSignal<Readonly<{
-    placement: PluginPinPlacement;
+    placement: AppPinPlacement;
     inventoryKey: string;
     request: BarItemContextMenuRequest;
   }> | null>(null);
@@ -1502,11 +1502,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     setMissingActivityPins(loadMissingActivityPins(key));
   }, { defer: true }));
   const setPluginPin = async (
-    placement: PluginPinPlacement,
+    placement: AppPinPlacement,
     inventoryKey: string,
     pinned: boolean,
   ) => {
-    if (hasPluginPlacementPin(pluginPlacementPins(), placement, inventoryKey) === pinned) return;
+    if (hasAppPlacementPin(pluginPlacementPins(), placement, inventoryKey) === pinned) return;
     const owner = personalWriteOwner();
     if (!owner || !env()?.permissions?.can_write) { notify.error(i18n.t('filePreview.saveFailedTitle')); return; }
     if (placement === 'activity' && !pinned) {
@@ -1541,7 +1541,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const ensureActivityPluginPageRuntime = (inventoryKey: string): ActivityPluginPageRuntime => {
     const existing = activityPluginPageRuntimes.get(inventoryKey);
     if (existing) return existing;
-    const [target, setTarget] = createSignal<PluginSurfaceLaunchTarget | null>(null);
+    const [target, setTarget] = createSignal<AppSurfaceLaunchTarget | null>(null);
     const [close, setClose] = createSignal<(() => Promise<boolean>) | null>(null);
     const runtime: ActivityPluginPageRuntime = {
       target, setTarget, close, setClose,
@@ -1551,7 +1551,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           <ActivityDocument page={pluginActivityComponentID(inventoryKey)}><FlowerContextSource id={`activity:plugin:${inventoryKey}`} pageID={pluginActivityComponentID(inventoryKey)}
             pageName={pluginInventoryProjection()?.items.find(item => item.inventoryKey === inventoryKey)?.displayName ?? ''}
             mode="activity" selected={viewMode() === 'activity' && workspaceActivityTab() === pluginActivityComponentID(inventoryKey)}>
-            <Suspense fallback={<ActivityPageLoading />}><ActivityPluginSurfacePage
+            <Suspense fallback={<ActivityPageLoading />}><ActivityAppSurfacePage
               foreground={activityDocumentVisible(pluginActivityComponentID(inventoryKey)) && !recoveryBlocking() && !settingsSession.present()}
               resolveSurface={resolvePluginSurface}
               refreshInventory={refreshPluginSurfaceInventory}
@@ -1581,15 +1581,15 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (!runtime) return;
     const close = runtime.close();
     if (close && !(await close())) {
-      throw new Error(i18n.t('uiCopy.plugin.surfaceCleanupFailed'));
+      throw new Error(i18n.t('uiCopy.app.surfaceCleanupFailed'));
     }
     runtime.setClose(null);
     runtime.setTarget(null);
   };
-  const retireActivityPluginPages = async (pluginInstanceID?: string): Promise<void> => {
+  const retireActivityPluginPages = async (appInstanceID?: string): Promise<void> => {
     for (const [inventoryKey, runtime] of activityPluginPageRuntimes) {
       const target = runtime.target();
-      if (target && (!pluginInstanceID || target.pluginInstanceID === pluginInstanceID)) await retireActivityPluginPage(inventoryKey);
+      if (target && (!appInstanceID || target.appInstanceID === appInstanceID)) await retireActivityPluginPage(inventoryKey);
     }
   };
   let workbenchPluginSurfaceController: WorkbenchPluginSurfaceController | null = null;
@@ -1671,7 +1671,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [pluginInventoryFailure, setPluginInventoryFailure] = createSignal<Readonly<{ owner: object; error: unknown }> | null>(null);
   type PluginInventorySessionState = Readonly<{
     owner: object;
-    projection?: PluginInventoryProjection;
+    projection?: AppInventoryProjection;
   }>;
   const [pluginInventorySessionState, { refetch: refetchPluginInventorySession }] = createResource<PluginInventorySessionState, object>(
     pluginInventorySource,
@@ -1714,9 +1714,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
   const pluginRuntimeRecoveryByInstanceID = createMemo(() => {
     const observations = pluginRuntimeRecoveryObservations();
-    const current: Record<string, import('./plugins/pluginTypes').PluginRuntimeRecoveryPresentation> = {};
+    const current: Record<string, import('./apps/appTypes').AppRuntimeRecoveryPresentation> = {};
     for (const item of pluginInventoryProjection()?.items ?? []) {
-      const observation = item.pluginInstanceID ? observations[item.pluginInstanceID] : undefined;
+      const observation = item.appInstanceID ? observations[item.appInstanceID] : undefined;
       if (observation && item.recoveryIdentity && isPluginRecoveryCurrent(observation.result, item.recoveryIdentity)) {
         current[observation.result.plugin_instance_id] = observation.presentation;
       }
@@ -1727,7 +1727,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     result,
     presentation: result.status === 'ready' ? { state: 'ready' } : {
       state: 'failed',
-      error: i18n.t(`uiCopy.plugin.runtimeRecoveryReason.${result.reason ?? 'unknown'}`),
+      error: i18n.t(`uiCopy.app.runtimeRecoveryReason.${result.reason ?? 'unknown'}`),
       reason: result.reason,
       action: result.action,
     },
@@ -1742,7 +1742,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     && !pluginInventoryProjection()
     && pluginInventorySessionState.loading
   );
-  const refetchPluginInventory = createPluginInventoryRefresh({
+  const refetchPluginInventory = createAppInventoryRefresh({
     owner: pluginInventorySource,
     refresh: async () => {
       const owner = pluginInventorySource();
@@ -1755,7 +1755,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     },
   });
   const refreshPluginSurfaceInventory = async (): Promise<boolean> => Boolean(await refetchPluginInventory());
-  const synchronizePluginInventoryForMarket = (result: PluginMarketCatalogResult, forceInventory = false): Promise<void> => {
+  const synchronizePluginInventoryForMarket = (result: AppMarketCatalogResult, forceInventory = false): Promise<void> => {
     const requestedOwner = pluginInventorySource();
     const synchronize = async () => {
       if (!requestedOwner || pluginInventorySource() !== requestedOwner) return;
@@ -1791,7 +1791,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const refreshPluginMarket = (): Promise<void> => {
     if (pluginMarketRefreshPromise) return pluginMarketRefreshPromise;
     const refresh = (async () => {
-      let result: PluginMarketCatalogResult;
+      let result: AppMarketCatalogResult;
       try { result = await pluginLifecycle.refreshMarketCatalog(); }
       catch (error) {
         // Installed state is independently readable when the market is offline.
@@ -1821,7 +1821,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     void (async () => {
       while (!controller.signal.aborted) {
         try {
-          await connectPluginMarketEventStream({
+          await connectAppMarketEventStream({
             afterSeq,
             signal: controller.signal,
             onEvent: (event) => {
@@ -1849,11 +1849,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     })();
     onCleanup(() => controller.abort('Plugin market owner changed'));
   });
-  pluginInstallCoordinator = createPluginInstallCoordinator({
+  pluginInstallCoordinator = createAppInstallCoordinator({
     lifecycle: pluginLifecycle,
     refreshInventory: refetchPluginInventory,
-    completeApprovedInstall: async (pluginInstanceID, inventory) => {
-      if (!inventory.items.some((item) => item.pluginInstanceID === pluginInstanceID)) throw new Error('Installed plugin is missing from inventory');
+    completeApprovedInstall: async (appInstanceID, inventory) => {
+      if (!inventory.items.some((item) => item.appInstanceID === appInstanceID)) throw new Error('Installed plugin is missing from inventory');
       // Permissions remain independent user decisions after installation.
     },
   });
@@ -1904,12 +1904,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       setPluginRuntimeRecoveryObservations(recoveryByInstanceID);
       setPluginRuntimeRecoveryComplete(true);
       const failures = (pluginInventoryProjection()?.items ?? []).flatMap((item) => {
-        const entry = item.pluginInstanceID ? recoveryByInstanceID[item.pluginInstanceID] : undefined;
+        const entry = item.appInstanceID ? recoveryByInstanceID[item.appInstanceID] : undefined;
         if (!entry || entry.presentation.state !== 'failed' || !item.recoveryIdentity
           || !isPluginRecoveryCurrent(entry.result, item.recoveryIdentity)) return [];
         return [item.displayName + ': ' + entry.presentation.error];
       });
-      if (failures.length > 0) notify.error(i18n.t('uiCopy.plugin.needsAttention'), failures.join('\n'));
+      if (failures.length > 0) notify.error(i18n.t('uiCopy.app.needsAttention'), failures.join('\n'));
     }).catch((error: unknown) => {
       if (controller.signal.aborted || pluginRuntimeRecoveryClient !== connectedClient) return;
       setPluginRuntimeRecoveryComplete(true);
@@ -1917,13 +1917,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       // The inventory error stays visible in plugin surfaces without interrupting
       // unrelated work during automatic startup recovery.
       if (!(error instanceof PluginPlatformRequestError && error.errorCode === 'PLUGIN_RUNTIME_UNAVAILABLE')) {
-        notify.error(i18n.t('uiCopy.plugin.needsAttention'), getErrorMessage(error));
+        notify.error(i18n.t('uiCopy.app.needsAttention'), getErrorMessage(error));
       }
     });
   });
-  const retryPluginRuntimeRecovery = (pluginInstanceID?: string) => {
+  const retryPluginRuntimeRecovery = (appInstanceID?: string) => {
     if (protocol.status() !== 'connected' || (isLocalMode() && !pluginSessionReady())) return;
-    if (!pluginInstanceID) {
+    if (!appInstanceID) {
       if (!pluginRuntimeRecoveryComplete()) return;
       cancelPluginRuntimeRecoveryRetries('Plugin runtime recovery superseded');
       pluginRuntimeRecoveryClient = null;
@@ -1933,53 +1933,53 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     }
     const connectedClient = protocol.status() === 'connected' ? protocol.session() : null;
     if (!connectedClient || (isLocalMode() && !pluginSessionReady())) return;
-    const observation = pluginRuntimeRecoveryObservations()[pluginInstanceID];
-    const currentIdentity = () => pluginInventoryProjection()?.items.find((item) => item.pluginInstanceID === pluginInstanceID)?.recoveryIdentity;
+    const observation = pluginRuntimeRecoveryObservations()[appInstanceID];
+    const currentIdentity = () => pluginInventoryProjection()?.items.find((item) => item.appInstanceID === appInstanceID)?.recoveryIdentity;
     const identity = currentIdentity();
     if (!observation || !identity || !isPluginRecoveryCurrent(observation.result, identity)) return;
-    const previousRetry = pluginRuntimeRecoveryRetries.get(pluginInstanceID);
+    const previousRetry = pluginRuntimeRecoveryRetries.get(appInstanceID);
     previousRetry?.controller.abort('Plugin runtime recovery retry superseded');
     const controller = new AbortController();
     const requestID = ++pluginRuntimeRecoveryRetryRequestID;
-    pluginRuntimeRecoveryRetries.set(pluginInstanceID, { client: connectedClient, requestID, controller });
+    pluginRuntimeRecoveryRetries.set(appInstanceID, { client: connectedClient, requestID, controller });
     setPluginRuntimeRecoveryObservations((current) => ({
       ...current,
-      [pluginInstanceID]: { result: observation.result, presentation: { state: 'recovering' } },
+      [appInstanceID]: { result: observation.result, presentation: { state: 'recovering' } },
     }));
     const isCurrentRetry = () => (
       !controller.signal.aborted
-      && pluginRuntimeRecoveryRetries.get(pluginInstanceID)?.requestID === requestID
-      && pluginRuntimeRecoveryRetries.get(pluginInstanceID)?.client === connectedClient
+      && pluginRuntimeRecoveryRetries.get(appInstanceID)?.requestID === requestID
+      && pluginRuntimeRecoveryRetries.get(appInstanceID)?.client === connectedClient
       && pluginRuntimeRecoveryClient === connectedClient
       && protocol.status() === 'connected'
       && protocol.session() === connectedClient
       && (!isLocalMode() || pluginSessionReady())
       && Boolean(currentIdentity() && isPluginRecoveryCurrent(observation.result, currentIdentity()!))
     );
-    void pluginLifecycle.retryRecovery(pluginInstanceID, { signal: controller.signal }).then((result) => {
+    void pluginLifecycle.retryRecovery(appInstanceID, { signal: controller.signal }).then((result) => {
       if (!isCurrentRetry()) return;
       const identity = currentIdentity();
       if (!identity || !isPluginRecoveryCurrent(result, identity)) {
         setPluginRuntimeRecoveryObservations((current) => {
           const next = { ...current };
-          delete next[pluginInstanceID];
+          delete next[appInstanceID];
           return next;
         });
         return;
       }
       setPluginRuntimeRecoveryObservations((current) => ({
         ...current,
-        [pluginInstanceID]: presentPluginRecovery(result),
+        [appInstanceID]: presentPluginRecovery(result),
       }));
     }).catch((error: unknown) => {
       if (!isCurrentRetry()) return;
       setPluginRuntimeRecoveryObservations((current) => ({
         ...current,
-        [pluginInstanceID]: { result: observation.result, presentation: { state: 'failed', error: getErrorMessage(error) } },
+        [appInstanceID]: { result: observation.result, presentation: { state: 'failed', error: getErrorMessage(error) } },
       }));
     }).finally(() => {
-      if (pluginRuntimeRecoveryRetries.get(pluginInstanceID)?.requestID === requestID) {
-        pluginRuntimeRecoveryRetries.delete(pluginInstanceID);
+      if (pluginRuntimeRecoveryRetries.get(appInstanceID)?.requestID === requestID) {
+        pluginRuntimeRecoveryRetries.delete(appInstanceID);
       }
     });
   };
@@ -2026,22 +2026,22 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const pluginPanelModel = createMemo(() => {
     const error = pluginInventoryError();
     const message = error instanceof PluginPlatformRequestError && error.errorCode === 'PLUGIN_RUNTIME_UNAVAILABLE'
-      ? i18n.t('uiCopy.plugin.servicesUnavailable')
+      ? i18n.t('uiCopy.app.servicesUnavailable')
       : error ? getErrorMessage(error) : undefined;
-    return buildPluginPanelModel(pluginInventoryProjection() ?? { items: [] }, message, {
+    return buildAppPanelModel(pluginInventoryProjection() ?? { items: [] }, message, {
       canOpenSurfaces: canOpenPluginSurfaces(),
       loading: pluginInventoryInitialPending(),
     });
   });
   const pluginDockItems = createMemo<readonly WorkbenchHostDockItem[]>(() => pluginPlacementPins().workbenchInventoryKeys
-    .map((inventoryKey) => pluginPanelModel().tiles.find((tile) => tile.kind === 'plugin' && tile.item.inventoryKey === inventoryKey))
-    .filter((tile): tile is Extract<PluginPanelModel['tiles'][number], { kind: 'plugin' }> => (
-      tile?.kind === 'plugin' && tile.action === 'open_surface' && Boolean(tile.item.defaultLaunchTarget)
+    .map((inventoryKey) => pluginPanelModel().tiles.find((tile) => tile.kind === 'app' && tile.item.inventoryKey === inventoryKey))
+    .filter((tile): tile is Extract<AppPanelModel['tiles'][number], { kind: 'app' }> => (
+      tile?.kind === 'app' && tile.action === 'open_surface' && Boolean(tile.item.defaultLaunchTarget)
     ))
     .map((tile) => ({
       id: tile.item.inventoryKey,
       label: tile.item.displayName,
-      icon: (iconProps) => <PluginIcon item={tile.item} size="dock" class={iconProps.class} />,
+      icon: (iconProps) => <AppIcon item={tile.item} size="dock" class={iconProps.class} />,
       dockPlacement: 'after-components',
       active: false,
       onContextMenu: (request) => setPluginPinMenu({
@@ -2051,7 +2051,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       }),
       onActivate: () => tile.item.defaultLaunchTarget && void openPluginSurface({ ...tile.item.defaultLaunchTarget }).catch(reportPluginNavigationFailure),
       canvasPlacement: tile.item.defaultLaunchTarget ? {
-        widgetType: 'redeven.plugin',
+        widgetType: 'redeven.app',
         onDrop: (placement: WorkbenchCanvasWidgetPlacement) => void openPluginSurface(
           { ...tile.item.defaultLaunchTarget! },
           { workbenchPlacement: placement },
@@ -2061,7 +2061,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const installedPinDirectory = createMemo(() => {
     if (accessGateVisible() || !canOpenPluginSurfaces() || pluginInventoryError()) return undefined;
     const projection = pluginInventoryProjection();
-    return projection && new Map(projection.items.filter(item => item.pluginInstanceID).map(item => [item.inventoryKey, item]));
+    return projection && new Map(projection.items.filter(item => item.appInstanceID).map(item => [item.inventoryKey, item]));
   });
   createEffect(() => {
     const key = pluginDockPinsKey(), directory = installedPinDirectory();
@@ -2075,10 +2075,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const pluginPinMenuItem = createMemo(() => installedPinDirectory()?.get(pluginPinMenu()?.inventoryKey ?? ''));
   const pinnedActivityPluginTiles = createMemo(() => pluginPlacementPins().activityInventoryKeys
     .map((inventoryKey) => pluginPanelModel().tiles.find((tile) => (
-      tile.kind === 'plugin' && tile.item.inventoryKey === inventoryKey
+      tile.kind === 'app' && tile.item.inventoryKey === inventoryKey
     )))
-    .filter((tile): tile is Extract<PluginPanelModel['tiles'][number], { kind: 'plugin' }> => (
-      tile?.kind === 'plugin' && tile.action === 'open_surface' && Boolean(tile.item.defaultLaunchTarget)
+    .filter((tile): tile is Extract<AppPanelModel['tiles'][number], { kind: 'app' }> => (
+      tile?.kind === 'app' && tile.action === 'open_surface' && Boolean(tile.item.defaultLaunchTarget)
     )));
   const activityPluginContributions = createMemo<readonly FloeComponent[]>(() => (
     pinnedActivityPluginTiles().map((tile, index) => {
@@ -2087,7 +2087,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       return {
         id: pluginActivityComponentID(inventoryKey),
         name: tile.item.displayName,
-        icon: (iconProps) => <PluginIcon item={tile.item} size="dock" class={iconProps.class} />,
+        icon: (iconProps) => <AppIcon item={tile.item} size="dock" class={iconProps.class} />,
         component: runtime.component,
         sidebar: {
           order: 102 + index,
@@ -2102,7 +2102,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
   if (initialPluginDraft && !standalone) {
     const url = new URL(window.location.href);
-    url.searchParams.set('plugin_draft', initialPluginDraft);
+    url.searchParams.set('app_draft', initialPluginDraft);
     window.history.replaceState(window.history.state, '', url);
     pluginNavigation.visit({ kind: 'creation', draftID: initialPluginDraft });
   }
@@ -2110,7 +2110,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const pluginPageOpen = () => pluginCenterOpen() || pluginCreationOpen();
   const pluginActivityForeground = () => viewMode() === 'activity' && pluginPageOpen();
   createRenderEffect(() => {
-    const nextTab = pluginActivityForeground() ? 'plugins' : workspaceActivityTab();
+    const nextTab = pluginActivityForeground() ? 'apps' : workspaceActivityTab();
     if (untrack(layout.sidebarActiveTab) !== nextTab) layout.setSidebarActiveTab(nextTab, { openSidebar: false });
   });
   const [pluginPagesVisited, setPluginPagesVisited] = createSignal(pluginPageOpen());
@@ -2119,7 +2119,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [pluginCreationProjectID, setPluginCreationProjectID] = createSignal(initialPluginDraft || 'new');
   const [pluginCreationReference, setPluginCreationReference] = createSignal<FlowerThreadReference>();
   const [pluginCreationURL, setPluginCreationURL] = createSignal(window.location.href);
-  const pluginCreationOwner = createMemo(() => pluginCreationOpen() ? new URL(pluginCreationURL()).searchParams.get('plugin_draft') : null);
+  const pluginCreationOwner = createMemo(() => pluginCreationOpen() ? new URL(pluginCreationURL()).searchParams.get('app_draft') : null);
   const pluginAsk = createFlowerAskPage(), tessivenAsk = createFlowerAskPage(), automationAsk = createFlowerAskPage();
   const pageAsk = () => {
     if (standalone) return standaloneTessiven ? tessivenAsk : undefined;
@@ -2131,7 +2131,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     : viewMode() === 'activity' && workspaceActivityTab().startsWith(PLUGIN_ACTIVITY_COMPONENT_PREFIX) ? workspaceActivityTab() : undefined;
   const unavailableAsk: FlowerAskOwner = { disabled: true, prepare: () => () => {} };
   const foregroundAskOwner = (target?: Element | null) => {
-    if (settingsSession.present() || target?.closest('[data-redeven-plugin-activity-window], #redeven-activity-flower-product')) return undefined;
+    if (settingsSession.present() || target?.closest('[data-redeven-app-activity-window], #redeven-activity-flower-product')) return undefined;
     if ((!target || target === document.body || target.closest('.flower-island')) && visiblePluginWindows().length) return undefined;
     if (target && flowerContextSources.captureTarget(target)?.value.file) return undefined;
     const page = pageAsk();
@@ -2144,7 +2144,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   let pluginHistoryTarget = { url: pluginCreationURL(), state: window.history.state };
   const navigatePluginCreation = (id: string | undefined, replace = false, reference?: FlowerThreadReference) => {
     const url = new URL(window.location.href);
-    if (id) url.searchParams.set('plugin_draft', id); else url.searchParams.delete('plugin_draft');
+    if (id) url.searchParams.set('app_draft', id); else url.searchParams.delete('app_draft');
     window.history[replace ? 'replaceState' : 'pushState'](window.history.state, '', url);
     batch(() => {
       setPluginCreationURL(url.href);
@@ -2161,7 +2161,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (pluginHistoryPending) return;
     const commit = () => {
       const { url, state } = pluginHistoryTarget;
-      const id = new URL(url).searchParams.get('plugin_draft');
+      const id = new URL(url).searchParams.get('app_draft');
       window.history.replaceState(state, '', url);
       if (id !== pluginCreationOwner()) setPluginCreationReference(undefined);
       setPluginCreationURL(url);
@@ -2173,7 +2173,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       } else if (!pluginCenterOpen()) pluginNavigation.leave();
     };
     if (!pluginCreationOpen() || !pluginCreationNavigate
-      || new URL(pluginHistoryTarget.url).searchParams.get('plugin_draft') === new URL(pluginCreationURL()).searchParams.get('plugin_draft')) {
+      || new URL(pluginHistoryTarget.url).searchParams.get('app_draft') === new URL(pluginCreationURL()).searchParams.get('app_draft')) {
       commit();
       return;
     }
@@ -2194,7 +2194,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (!reference) { openPluginDraft('new'); return; }
     void appDraftForThread(reference.threadID).then(draft => openPluginDraft(draft.id)).catch(error => {
       if (error instanceof LocalApiError && error.status === 404) openPluginDraft('new', reference);
-      else notify.error(i18n.t('uiCopy.plugin.creationTitle'), String(error));
+      else notify.error(i18n.t('uiCopy.app.creationTitle'), String(error));
     });
   };
   const leavePluginCreation = async (commit: () => unknown): Promise<boolean> => {
@@ -2211,9 +2211,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     return source && { source, remove: () => setPluginCreationReference(undefined),
       open: () => void leavePluginCreation(() => openFlowerConversation(source.threadID)) };
   });
-  const pluginSurfaceFailure = () => new Error(i18n.t('uiCopy.plugin.surfaceFailed'));
-  const renderPluginCreation = () => <Show when={pluginCreationProjectID()} keyed>{id => <Show when={id !== 'library'} fallback={<PluginDraftLibrary shellNavigation onBack={backFromPluginHistory} onOpen={openPluginDraft} />}>
-    <PluginCreationPage registerAsk={pluginAsk.register} owner={pluginInventorySource()} project={pluginCreationOpen() ? pluginCreationOwner() : undefined}
+  const pluginSurfaceFailure = () => new Error(i18n.t('uiCopy.app.surfaceFailed'));
+  const renderPluginCreation = () => <Show when={pluginCreationProjectID()} keyed>{id => <Show when={id !== 'library'} fallback={<AppDraftLibrary shellNavigation onBack={backFromPluginHistory} onOpen={openPluginDraft} />}>
+    <AppCreationPage registerAsk={pluginAsk.register} owner={pluginInventorySource()} project={pluginCreationOpen() ? pluginCreationOwner() : undefined}
       refresh={refetchPluginInventory} reconcile={instance => pluginSurfaceReconciliations.get(instance)?.()} command={handlePluginCenterCommand}
       launch={(target, project) => openPluginSurface(target, { windowOwner: { kind: 'creation', id: project } })}
       details={instance => void openPluginCenter(`instance:${instance}`).catch(reportPluginNavigationFailure)}
@@ -2234,7 +2234,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const snapshot = await getWorkbenchLayoutSnapshot();
     const counts: Record<string, number> = {};
     for (const entry of snapshot.widget_states) {
-      if (entry.state.kind === 'plugin') counts[entry.state.plugin_instance_id] = (counts[entry.state.plugin_instance_id] ?? 0) + 1;
+      if (entry.state.kind === 'app') counts[entry.state.app_instance_id] = (counts[entry.state.app_instance_id] ?? 0) + 1;
     }
     setPluginWidgetCounts(counts);
   };
@@ -2281,9 +2281,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       });
     }
     actions.push({
-      id: 'plugins',
+      id: 'apps',
       dockPlacement: 'after-components',
-      label: i18n.t('uiCopy.plugin.panelTitle'),
+      label: i18n.t('uiCopy.app.panelTitle'),
       icon: PluginsWorkbenchIcon,
       active: pluginPageOpen(),
       buttonRef: button => bindPluginEntry('workbench', button),
@@ -2321,19 +2321,19 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     return true;
   };
 
-  const pluginSurfaceTargetKey = (target: PluginSurfaceLaunchTarget) => (
-    `${target.pluginInstanceID}\u0000${target.surfaceID}`
+  const pluginSurfaceTargetKey = (target: AppSurfaceLaunchTarget) => (
+    `${target.appInstanceID}\u0000${target.surfaceID}`
   );
 
   const resolveCurrentPluginSurfaceTarget = (
-    target: PluginSurfaceLaunchTarget,
-  ): PluginSurfaceLaunchTarget | null => {
+    target: AppSurfaceLaunchTarget,
+  ): AppSurfaceLaunchTarget | null => {
     const inventoryItem = pluginInventoryProjection()?.items.find((item) => (
-      item.pluginInstanceID === target.pluginInstanceID
+      item.appInstanceID === target.appInstanceID
     ));
     const currentTarget = inventoryItem?.launchTargets?.find((candidate) => candidate.surfaceID === target.surfaceID)
       ?? (inventoryItem?.defaultLaunchTarget?.surfaceID === target.surfaceID ? inventoryItem.defaultLaunchTarget : undefined);
-    const phase = pluginSurfacePhases()[target.pluginInstanceID];
+    const phase = pluginSurfacePhases()[target.appInstanceID];
     if (
       !canOpenPluginSurfaces()
       || pluginSessionRetired()
@@ -2341,7 +2341,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       || phase === 'refreshing'
       || phase === 'unknown'
       || !currentTarget
-      || inventoryItem?.pluginID !== target.pluginID
+      || inventoryItem?.appID !== target.appID
       || currentTarget.surfaceID !== target.surfaceID
     ) {
       return null;
@@ -2351,19 +2351,19 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     };
   };
 
-  const enableCurrentPluginSurface = async (target: PluginSurfaceLaunchTarget): Promise<void> => {
+  const enableCurrentPluginSurface = async (target: AppSurfaceLaunchTarget): Promise<void> => {
     const owner = pluginInventorySource();
     const projection = await refetchPluginInventory();
     if (!owner || pluginInventorySource() !== owner || !projection || !canAdmin()) return;
-    const item = projection.items.find((entry) => entry.pluginInstanceID === target.pluginInstanceID && entry.pluginID === target.pluginID);
+    const item = projection.items.find((entry) => entry.appInstanceID === target.appInstanceID && entry.appID === target.appID);
     if (item?.lifecycleState !== 'disabled' || item.managementRevision === undefined) return;
-    await handlePluginCenterCommand({ type: 'enable', pluginInstanceID: item.pluginInstanceID!,
+    await handlePluginCenterCommand({ type: 'enable', appInstanceID: item.appInstanceID!,
       expectedManagementRevision: item.managementRevision }, new AbortController().signal);
   };
 
-  const resolvePluginSurface = (target: PluginSurfaceLaunchTarget): PluginSurfaceResolution => {
-    const id = target.pluginInstanceID;
-    const item = pluginInventoryProjection()?.items.find((entry) => entry.pluginInstanceID === id && entry.pluginID === target.pluginID);
+  const resolvePluginSurface = (target: AppSurfaceLaunchTarget): AppSurfaceResolution => {
+    const id = target.appInstanceID;
+    const item = pluginInventoryProjection()?.items.find((entry) => entry.appInstanceID === id && entry.appID === target.appID);
     const phase = pluginSurfacePhases()[id];
     const generation = pluginSurfaceGenerations()[id] ?? 0;
     const currentTarget = resolveCurrentPluginSurfaceTarget(target);
@@ -2388,7 +2388,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
 
   const activatePluginSurfaceWindow = (instanceID: string) => {
-    setActivityPluginWindows((windows) => bringActivityPluginWindowToFront(windows, instanceID));
+    setActivityPluginWindows((windows) => bringActivityAppWindowToFront(windows, instanceID));
   };
 
   const requestPluginWindowFocus = (instanceID: string) => {
@@ -2411,7 +2411,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
 
   const requestWorkbenchPluginFocus = (
-    controller: WorkbenchPluginSurfaceController, target: PluginSurfaceLaunchTarget, owner: object | false,
+    controller: WorkbenchPluginSurfaceController, target: AppSurfaceLaunchTarget, owner: object | false,
   ) => {
     // Focus only while the admitted widget still owns the foreground. Placement
     // completion cannot dismiss or steal focus from a later page or modal.
@@ -2441,7 +2441,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
 
   const performOpenPluginSurface = async (
-    target: PluginSurfaceLaunchTarget,
+    target: AppSurfaceLaunchTarget,
     options: PluginSurfaceOpenOptions,
     mode: EnvViewMode,
     returnFocus: HTMLElement | null,
@@ -2483,7 +2483,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (!existingWindow && activityPluginWindows().length >= MAX_ACTIVITY_PLUGIN_WINDOWS) {
       const leastRecentlyActive = activityPluginWindows()[0];
       await activityPluginCloseRequests.get(leastRecentlyActive.instanceID)?.();
-      if (activityPluginWindows().includes(leastRecentlyActive)) throw new Error(i18n.t('uiCopy.plugin.surfaceCleanupFailed'));
+      if (activityPluginWindows().includes(leastRecentlyActive)) throw new Error(i18n.t('uiCopy.app.surfaceCleanupFailed'));
       if (!creationIsCurrent()) throw pluginSurfaceFailure();
     }
     const instanceID = existingWindow?.instanceID ?? `activity_plugin_surface_${++nextActivityPluginWindowID}`;
@@ -2509,7 +2509,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     return next;
   };
   const openPluginSurface = (
-    target: PluginSurfaceLaunchTarget,
+    target: AppSurfaceLaunchTarget,
     options: PluginSurfaceOpenOptions = {},
   ): Promise<void> => {
     const mode = viewMode();
@@ -2525,16 +2525,16 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     return serializePluginPlacementOperation(() => performOpenPluginSurface(target, placement, mode, returnFocus, stillCurrent));
   };
   const performOpenPinnedActivityPlugin = async (
-    inventoryKey: string, restoredTarget?: PluginSurfaceLaunchTarget, stillCurrent: () => boolean = () => true,
+    inventoryKey: string, restoredTarget?: AppSurfaceLaunchTarget, stillCurrent: () => boolean = () => true,
   ): Promise<void> => {
     if (!stillCurrent()) return;
     const tile = pluginPanelModel().tiles.find((candidate) => (
-      candidate.kind === 'plugin'
+      candidate.kind === 'app'
       && candidate.item.inventoryKey === inventoryKey
       && candidate.action === 'open_surface'
       && candidate.item.defaultLaunchTarget
     ));
-    if (!tile || tile.kind !== 'plugin' || !tile.item.defaultLaunchTarget) {
+    if (!tile || tile.kind !== 'app' || !tile.item.defaultLaunchTarget) {
       throw pluginSurfaceFailure();
     }
     const requestedTarget = { ...(restoredTarget ?? tile.item.defaultLaunchTarget) };
@@ -2567,15 +2567,15 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
 
   const performPluginCenterManagementCommand = async (
-    command: Exclude<PluginLifecycleCommand, { type: 'open_surface' }>,
+    command: Exclude<AppLifecycleCommand, { type: 'open_surface' }>,
     signal: AbortSignal,
   ) => {
     const owner = pluginInventorySource();
-    const id = command.pluginInstanceID;
+    const id = command.appInstanceID;
     setPluginSurfacePhase(id, 'pending');
     let mutationError: unknown;
     try { await pluginLifecycle.execute(command, { signal }); } catch (error) { mutationError = error; }
-    if (pluginInventorySource() !== owner) throw mutationError ?? new Error(i18n.t('uiCopy.plugin.continuity.loading'));
+    if (pluginInventorySource() !== owner) throw mutationError ?? new Error(i18n.t('uiCopy.app.continuity.loading'));
     const outcome = mutationError === undefined ? 'committed' : pluginMutationOutcome(mutationError);
     if (outcome === 'committed' || outcome === 'unknown') {
       // The SDK already revoked/disposed affected leases. Retire the local
@@ -2586,11 +2586,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     }
     await consumePluginUnknownOutcomeCleanup();
     const reconcile = async () => {
-      if (pluginInventorySource() !== owner) throw new Error(i18n.t('uiCopy.plugin.continuity.loading'));
+      if (pluginInventorySource() !== owner) throw new Error(i18n.t('uiCopy.app.continuity.loading'));
       const projection = await refetchPluginInventory();
-      if (pluginInventorySource() !== owner) throw new Error(i18n.t('uiCopy.plugin.continuity.loading'));
-      if (!projection) throw new Error(i18n.t('uiCopy.plugin.continuity.unavailable'));
-      const item = projection.items.find((entry) => entry.pluginInstanceID === id);
+      if (pluginInventorySource() !== owner) throw new Error(i18n.t('uiCopy.app.continuity.loading'));
+      if (!projection) throw new Error(i18n.t('uiCopy.app.continuity.unavailable'));
+      const item = projection.items.find((entry) => entry.appInstanceID === id);
       const confirmed = outcome !== 'unknown'
         || (command.type === 'uninstall' && !item)
         || (item?.managementRevision ?? 0) > command.expectedManagementRevision
@@ -2598,13 +2598,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         || (command.type === 'disable' && item?.lifecycleState === 'disabled')
         || (('expectedRevokeEpoch' in command) && (item?.authorization?.revisions.revokeEpoch ?? 0) > command.expectedRevokeEpoch)
         || (('expectedPolicyRevision' in command) && (item?.authorization?.revisions.policyRevision ?? 0) > command.expectedPolicyRevision);
-      if (command.type === 'uninstall' && outcome === 'committed' && item) throw new Error(i18n.t('uiCopy.plugin.continuity.unknown'));
-      if (!confirmed) throw new Error(i18n.t('uiCopy.plugin.continuity.unknown'));
+      if (command.type === 'uninstall' && outcome === 'committed' && item) throw new Error(i18n.t('uiCopy.app.continuity.unknown'));
+      if (!confirmed) throw new Error(i18n.t('uiCopy.app.continuity.unknown'));
       if (command.type === 'uninstall' && !item && (outcome === 'committed' || outcome === 'unknown')) {
-        const { removeWorkbenchPluginWidgets } = await import('./services/workbenchLayoutApi');
-        await removeWorkbenchPluginWidgets(id);
+        const { removeWorkbenchAppWidgets } = await import('./services/workbenchLayoutApi');
+        await removeWorkbenchAppWidgets(id);
         await retireActivityPluginPages(id);
-        setActivityPluginWindows((windows) => windows.filter((window) => window.target().pluginInstanceID !== id));
+        setActivityPluginWindows((windows) => windows.filter((window) => window.target().appInstanceID !== id));
         await refreshPluginWidgetCounts();
       }
       pluginSurfaceReconciliations.delete(id);
@@ -2619,13 +2619,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
 
   const handlePluginCenterCommand = (
-    command: PluginLifecycleCommand,
+    command: AppLifecycleCommand,
     signal: AbortSignal,
   ): Promise<void> => {
     if (command.type === 'open_surface') {
       return openPluginSurface({
-        pluginID: command.pluginID,
-        pluginInstanceID: command.pluginInstanceID,
+        appID: command.appID,
+        appInstanceID: command.appInstanceID,
         surfaceID: command.surfaceID,
         expectedManagementRevision: command.expectedManagementRevision,
       }, { windowOwner: { kind: 'center' } });
@@ -2633,17 +2633,17 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     return serializePluginPlacementOperation(async () => {
       await performPluginCenterManagementCommand(command, signal);
       if (command.type === 'uninstall') {
-        pluginInstallCoordinator?.forget(command.pluginInstanceID);
+        pluginInstallCoordinator?.forget(command.appInstanceID);
       }
     });
   };
 
   const commitExternalPluginPackage = (
-    inspection: ExternalPluginInspection,
+    inspection: ExternalAppInspection,
     signal: AbortSignal,
     permissions: readonly string[] = [],
     automatic = false,
-  ): Promise<ExternalPluginCommitResult> => {
+  ): Promise<ExternalAppCommitResult> => {
     const requestedOwner = pluginInventorySource();
     return serializePluginPlacementOperation(async () => {
     if (!requestedOwner || pluginInventorySource() !== requestedOwner || signal.aborted) throw new PluginPlatformRequestError('PLUGIN_ACTION_DENIED', 'Plugin installation owner changed', {}, 'not_committed');
@@ -2652,13 +2652,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const id = inspection.intent.plugin_instance_id;
     const expectedRevision = inspection.intent.expected_management_revision;
     setPluginSurfacePhase(id, 'pending');
-    let result: ExternalPluginCommitResult | undefined;
+    let result: ExternalAppCommitResult | undefined;
     let mutationError: unknown;
     try {
       await pluginSurfaceCoordinator.closePlugin(id);
       result = await pluginLifecycle.installExternalPackage(inspection, { signal }, automatic, permissions);
     } catch (error) { mutationError = error; }
-    if (pluginInventorySource() !== owner) throw mutationError ?? new Error(i18n.t('uiCopy.plugin.continuity.loading'));
+    if (pluginInventorySource() !== owner) throw mutationError ?? new Error(i18n.t('uiCopy.app.continuity.loading'));
     const outcome = mutationError === undefined ? 'committed' : pluginMutationOutcome(mutationError);
     if (outcome === 'committed' || outcome === 'unknown') await pluginSurfaceCoordinator.invalidatePlugin(id);
     // Even a failed multi-slot close may have retired one sibling slot.
@@ -2669,12 +2669,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     }
     await consumePluginUnknownOutcomeCleanup();
     const reconcile = async () => {
-      if (pluginInventorySource() !== owner) throw new Error(i18n.t('uiCopy.plugin.continuity.loading'));
+      if (pluginInventorySource() !== owner) throw new Error(i18n.t('uiCopy.app.continuity.loading'));
       const projection = await refetchPluginInventory();
-      if (pluginInventorySource() !== owner) throw new Error(i18n.t('uiCopy.plugin.continuity.loading'));
-      if (!projection) throw new Error(i18n.t('uiCopy.plugin.continuity.unavailable'));
-      const item = projection.items.find((entry) => entry.pluginInstanceID === id);
-      if (outcome === 'unknown' && (item?.managementRevision ?? 0) <= expectedRevision) throw new Error(i18n.t('uiCopy.plugin.continuity.unknown'));
+      if (pluginInventorySource() !== owner) throw new Error(i18n.t('uiCopy.app.continuity.loading'));
+      if (!projection) throw new Error(i18n.t('uiCopy.app.continuity.unavailable'));
+      const item = projection.items.find((entry) => entry.appInstanceID === id);
+      if (outcome === 'unknown' && (item?.managementRevision ?? 0) <= expectedRevision) throw new Error(i18n.t('uiCopy.app.continuity.unknown'));
       pluginSurfaceReconciliations.delete(id);
       setPluginSurfacePhase(id);
     };
@@ -2697,16 +2697,16 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const owner = pluginInventorySource();
     if (!owner || !canAdmin()) return;
     const controller = new AbortController();
-    void import('./plugins/pluginAutomaticUpdates').then(({ startPluginAutomaticUpdates }) => {
+    void import('./apps/appAutomaticUpdates').then(({ startAppAutomaticUpdates }) => {
       if (controller.signal.aborted) return;
-      startPluginAutomaticUpdates({
+      startAppAutomaticUpdates({
       lifecycle: pluginLifecycle,
       signal: controller.signal,
       commit: (inspection, signal) => commitExternalPluginPackage(inspection, signal, [], true),
       onReviewRequired: (id) => {
         if (pluginInventorySource() !== owner) return;
-        const item = pluginInventoryProjection()?.items.find((entry) => entry.pluginInstanceID === id);
-        if (item) notify.info(i18n.t('uiCopy.plugin.updateAvailable'), item.displayName);
+        const item = pluginInventoryProjection()?.items.find((entry) => entry.appInstanceID === id);
+        if (item) notify.info(i18n.t('uiCopy.app.updateAvailable'), item.displayName);
       },
       onSettled: async () => {
         if (pluginInventorySource() !== owner) return;
@@ -2714,12 +2714,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         await pluginInstallCoordinator?.resume();
       },
       });
-    }).catch(error => { if (!controller.signal.aborted) notify.error(i18n.t('uiCopy.plugin.updateReview.failed'), getErrorMessage(error)); });
+    }).catch(error => { if (!controller.signal.aborted) notify.error(i18n.t('uiCopy.app.updateReview.failed'), getErrorMessage(error)); });
     onCleanup(() => controller.abort('Automatic update owner changed'));
   });
 
   const reportPluginNavigationFailure = (error: unknown) => {
-    notify.error(i18n.t('uiCopy.plugin.surfaceFailed'), getErrorMessage(error));
+    notify.error(i18n.t('uiCopy.app.surfaceFailed'), getErrorMessage(error));
   };
 
   const setDebugConsoleEnabled = (enabled: boolean) => {
@@ -4480,7 +4480,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
 
   const renderPluginCenter = () => (
-        <PluginCenterView
+        <AppCenterView
           visible={pluginCenterOpen() && !settingsSession.present() && !recoveryBlocking()}
           pluginWidgetCounts={pluginWidgetCounts()}
           projection={pluginInventoryProjection()}
@@ -4498,13 +4498,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           retainedDataAPI={pluginLifecycle}
           connectionsAPI={pluginLifecycle}
           canManageConnections={Boolean(pluginInventorySource() && canAdmin() && env()?.permissions?.can_read && env()?.permissions?.can_write && env()?.permissions?.can_execute)}
-          onOpenConnections={item => { if (item.pluginInstanceID) openSettings('plugins', { resource: pluginInstalledSettingsResource(item.pluginInstanceID) }); }}
+          onOpenConnections={item => { if (item.appInstanceID) openSettings('apps', { resource: appInstalledSettingsResource(item.appInstanceID) }); }}
           canOpenPluginSurfaces={canOpenPluginSurfaces()}
           runtimeRecovery={undefined}
           runtimeRecoveryByInstanceID={pluginRuntimeRecoveryByInstanceID()}
           onRetryRuntimeRecovery={retryPluginRuntimeRecovery}
           installOperations={pluginInstallCoordinator?.projections() ?? []}
-          onRetryInstall={(pluginInstanceID) => pluginInstallCoordinator?.retry(pluginInstanceID)}
+          onRetryInstall={(appInstanceID) => pluginInstallCoordinator?.retry(appInstanceID)}
           onRefresh={async () => {
             await refreshPluginMarket();
             await pluginInstallCoordinator?.resume();
@@ -4512,10 +4512,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           onCommand={handlePluginCenterCommand}
           onInspectExternal={(request, signal, progress) => pluginLifecycle.inspectExternalPackage(request, { signal }, progress)}
           onPreviewUpdate={(instance, revision, signal) => pluginLifecycle.previewInstalledUpdate(instance, revision, { signal })}
-          onListRepository={(url, signal) => pluginLifecycle.listRepositoryPlugins(url, { signal })}
+          onListRepository={(url, signal) => pluginLifecycle.listRepositoryApps(url, { signal })}
           onSetAutomaticUpdates={async (item, enabled) => {
-            if (!item.pluginInstanceID || item.managementRevision === undefined) return;
-            await pluginLifecycle.setAutomaticUpdates({ plugin_instance_id: item.pluginInstanceID, expected_management_revision: item.managementRevision, enabled });
+            if (!item.appInstanceID || item.managementRevision === undefined) return;
+            await pluginLifecycle.setAutomaticUpdates({ plugin_instance_id: item.appInstanceID, expected_management_revision: item.managementRevision, enabled });
             await refetchPluginInventory();
           }}
           onCommitExternal={commitExternalPluginPackage}
@@ -4578,7 +4578,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       component: () => <EnvTessivenPage registerAsk={tessivenAsk.register} openRequest={tessivenOpenRequest()} visible={tessivenVisible() && !pluginPageOpen()} />,
       sidebar: { order: 97, fullScreen: true },
     });
-    list.push({ id: PENDING_ACTIVITY_PLUGIN_ID, name: i18n.t('uiCopy.plugin.continuity.loading'), icon: ActivityBarPluginsIcon, component: ActivityPageLoading, sidebar: { order: 101, fullScreen: true } });
+    list.push({ id: PENDING_ACTIVITY_APP_ID, name: i18n.t('uiCopy.app.continuity.loading'), icon: ActivityBarPluginsIcon, component: ActivityPageLoading, sidebar: { order: 101, fullScreen: true } });
     return list.map(item => ({ ...item, component: () => <FlowerContextSource
       id={`activity:${item.id}`} pageID={item.id} pageName={item.name} mode="activity"
       selected={viewMode() === 'activity' && workspaceActivityTab() === item.id}>
@@ -4739,7 +4739,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       const saved = pendingPluginRestore() ?? navigation.record().target;
       if (previousMode !== 'activity' && options?.surfaceId === undefined) {
         if (saved.kind === 'builtin') activateActivitySurface(saved.page, { persist: false });
-        else { setPendingPluginRestore(saved); setWorkspaceActivityTab(PENDING_ACTIVITY_PLUGIN_ID); }
+        else { setPendingPluginRestore(saved); setWorkspaceActivityTab(PENDING_ACTIVITY_APP_ID); }
         return;
       }
       activateActivitySurface(targetSurface, { persist: false });
@@ -4811,7 +4811,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   createEffect(() => {
     if (!persistReady() || viewMode() !== 'activity') return;
     const id = workspaceActivityTab();
-    if (id === PENDING_ACTIVITY_PLUGIN_ID || id === transientActivityFallback) return;
+    if (id === PENDING_ACTIVITY_APP_ID || id === transientActivityFallback) return;
     setPendingPluginRestore(undefined);
     if (isBuiltinActivityPage(id)) {
       if (isEnvSurfaceId(id)) { setLastActivitySurface(id); setLastRequestedSurface(id); }
@@ -4819,7 +4819,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     } else if (id.startsWith(PLUGIN_ACTIVITY_COMPONENT_PREFIX)) {
       const item = pinnedActivityPluginTiles().find(tile => pluginActivityComponentID(tile.item.inventoryKey) === id)?.item;
       const target = item && activityPluginPageRuntimes.get(item.inventoryKey)?.target();
-      if (target) navigation.commit({ kind: 'plugin', pluginInstanceID: target.pluginInstanceID, pluginID: target.pluginID, surfaceID: target.surfaceID });
+      if (target) navigation.commit({ kind: 'app', appInstanceID: target.appInstanceID, appID: target.appID, surfaceID: target.surfaceID });
     }
   });
 
@@ -4837,25 +4837,22 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   let restoringPlugin: { target: ActivityRestoreTarget; owner: unknown } | undefined;
   createEffect(() => {
     const pending = pendingPluginRestore();
-    if (!pending || viewMode() !== 'activity' || workspaceActivityTab() !== PENDING_ACTIVITY_PLUGIN_ID) return;
+    if (!pending || viewMode() !== 'activity' || workspaceActivityTab() !== PENDING_ACTIVITY_APP_ID) return;
     if (accessGateVisible() || env.state !== 'ready') return;
     if (layout.isMobile() || !env()?.permissions?.can_read) { restoreFallback(true); return; }
     if (pluginInventoryError()) { restoreFallback(false); return; }
     const projection = pluginInventoryProjection();
     if (!projection || pluginInventoryInitialPending() || !canOpenPluginSurfaces()) return;
-    const item = projection.items.find(item => pending.kind === 'legacy-plugin'
-      ? item.inventoryKey === pending.inventoryKey
-      : item.pluginInstanceID === pending.pluginInstanceID && item.pluginID === pending.pluginID);
+    const item = projection.items.find(item => item.appInstanceID === pending.appInstanceID && item.appID === pending.appID);
     const tile = item && pinnedActivityPluginTiles().find(tile => tile.item.inventoryKey === item.inventoryKey);
-    const target = pending.kind === 'legacy-plugin' ? tile?.item.defaultLaunchTarget
-      : tile && [tile.item.defaultLaunchTarget, ...(tile.item.launchTargets ?? [])].find(target => target?.surfaceID === pending.surfaceID);
+    const target = tile && [tile.item.defaultLaunchTarget, ...(tile.item.launchTargets ?? [])].find(target => target?.surfaceID === pending.surfaceID);
     if (!tile || !target) { restoreFallback(true); return; }
     const owner = pluginInventorySource();
     if (restoringPlugin?.target === pending && restoringPlugin.owner === owner) return;
     const attempt = { target: pending, owner };
     restoringPlugin = attempt;
     const current = () => pendingPluginRestore() === pending && pluginInventorySource() === owner
-      && viewMode() === 'activity' && workspaceActivityTab() === PENDING_ACTIVITY_PLUGIN_ID;
+      && viewMode() === 'activity' && workspaceActivityTab() === PENDING_ACTIVITY_APP_ID;
     void serializePluginPlacementOperation(() => performOpenPinnedActivityPlugin(tile.item.inventoryKey, target, current))
       .catch(error => {
         if (!current()) return;
@@ -4878,7 +4875,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   let mobileTerminalTrigger: HTMLButtonElement | null = null;
   const [mobileTerminalSessionsOpen, setMobileTerminalSessionsOpen] = createSignal(false);
   const closeMobileNavigation = (restoreFocus = false) => {
-    const trigger = mobileNavigationPage() === 'plugins' ? pluginsPanelTrigger() : mobileMoreTrigger;
+    const trigger = mobileNavigationPage() === 'apps' ? pluginsPanelTrigger() : mobileMoreTrigger;
     setMobileNavigationPage('closed');
     if (restoreFocus) trigger?.focus({ preventScroll: true });
   };
@@ -4947,13 +4944,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (!layout.isMobile() && (!personalUIAvailable() || placementEnvironment() === null)) return [];
     const items: ActivityBarItem[] = [];
     const pluginPanelItem: ActivityBarItem = {
-      id: 'plugins',
+      id: 'apps',
       icon: ActivityBarPluginsIcon,
-      label: i18n.t('uiCopy.plugin.panelTitle'),
+      label: i18n.t('uiCopy.app.panelTitle'),
       collapseBehavior: 'preserve',
       buttonRef: trigger => bindPluginEntry('activity', trigger),
       ariaExpanded: pluginsPanelOpen,
-      ariaControls: 'redeven-plugin-switcher',
+      ariaControls: 'redeven-app-switcher',
       ariaHasPopup: 'dialog',
       onClick: () => openPlugins(),
     };
@@ -5043,8 +5040,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         if (!item && (directory || missingActivityPins().includes(inventoryKey))) continue;
         items.push({
           id: pluginActivityComponentID(inventoryKey),
-          icon: item ? (iconProps) => <PluginIcon item={item} size="dock" class={iconProps.class} /> : () => <span aria-hidden="true" class="size-4 rounded bg-current opacity-25" />,
-          label: item?.displayName ?? i18n.t(pluginInventoryError() ? 'uiCopy.plugin.continuity.unavailable' : 'uiCopy.plugin.continuity.loading'),
+          icon: item ? (iconProps) => <AppIcon item={item} size="dock" class={iconProps.class} /> : () => <span aria-hidden="true" class="size-4 rounded bg-current opacity-25" />,
+          label: item?.displayName ?? i18n.t(pluginInventoryError() ? 'uiCopy.app.continuity.unavailable' : 'uiCopy.app.continuity.loading'),
           collapseBehavior: 'preserve',
           buttonRef: button => { if (button) createRenderEffect(() => {
             button.disabled = !installedPinDirectory()?.has(inventoryKey);
@@ -5052,7 +5049,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           onClick: () => {
             const current = installedPinDirectory()?.get(inventoryKey);
             if (!current) return;
-            const open = presentPlugin(current).canOpenSurface ? openPinnedActivityPlugin : openPluginCenter;
+            const open = presentApp(current).canOpenSurface ? openPinnedActivityPlugin : openPluginCenter;
             void open(inventoryKey).catch(reportPluginNavigationFailure);
           },
           onContextMenu: request => {
@@ -5687,8 +5684,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     else return action();
   };
   const renderPluginPanel = () => (
-      <PluginPanel
-        id="redeven-plugin-switcher"
+      <AppPanel
+        id="redeven-app-switcher"
         open={pluginsPanelOpen()}
         hoverOpened={pluginPanelState().hover}
         mobile={layout.isMobile()}
@@ -5717,14 +5714,14 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   );
 
   const [mobileToolsRequested, setMobileToolsRequested] = createSignal(false);
-  const [mobilePanelDisplayPage, setMobilePanelDisplayPage] = createSignal<'plugins' | MobileToolsPage>('more');
+  const [mobilePanelDisplayPage, setMobilePanelDisplayPage] = createSignal<'apps' | MobileToolsPage>('more');
   createEffect(() => {
     const page = mobileNavigationPage();
     if (page !== 'closed') { setMobilePanelDisplayPage(page); setMobileToolsRequested(true); }
   });
   const mobilePanelContents = () => <>
-    <div ref={setMobilePluginContentHost} hidden={mobilePanelDisplayPage() !== 'plugins'} class="mobile-plugin-content-host flex min-h-0 flex-1 flex-col" />
-    <Show when={layout.isMobile() && mobileToolsRequested() && mobilePanelDisplayPage() !== 'plugins'}>
+    <div ref={setMobilePluginContentHost} hidden={mobilePanelDisplayPage() !== 'apps'} class="mobile-plugin-content-host flex min-h-0 flex-1 flex-col" />
+    <Show when={layout.isMobile() && mobileToolsRequested() && mobilePanelDisplayPage() !== 'apps'}>
       <Suspense fallback={<ActivityPageLoading />}><MobileShellTools page={mobilePanelDisplayPage() as MobileToolsPage}
         onPageChange={openMobileTools} onClose={() => closeMobileNavigation(true)}
         onSearch={() => runAfterMobileNavigation(() => cmd.open())}
@@ -5745,23 +5742,23 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       mobileNavigationActions={[{
         id: 'mobile-more', icon: MoreHorizontal, label: i18n.t('shell.mobileTools.more'),
         buttonRef: (trigger) => { mobileMoreTrigger = trigger; },
-        ariaExpanded: () => mobileNavigationPage() !== 'closed' && mobileNavigationPage() !== 'plugins',
+        ariaExpanded: () => mobileNavigationPage() !== 'closed' && mobileNavigationPage() !== 'apps',
         ariaControls: 'redeven-mobile-tools', ariaHasPopup: 'dialog',
         badge: () => downloadManager.activeCount() || (downloadManager.tasks().some(task => task.status === 'failed') ? '!' : undefined),
         onClick: () => {
           mobileMoreTrigger?.focus({ preventScroll: true });
-          if (mobileNavigationPage() !== 'closed' && mobileNavigationPage() !== 'plugins') closeMobileNavigation();
+          if (mobileNavigationPage() !== 'closed' && mobileNavigationPage() !== 'apps') closeMobileNavigation();
           else openMobileTools();
         },
       }]}
       mobileNavigationPanel={{
-        id: mobilePanelDisplayPage() === 'plugins' ? 'redeven-plugin-switcher' : 'redeven-mobile-tools',
+        id: mobilePanelDisplayPage() === 'apps' ? 'redeven-app-switcher' : 'redeven-mobile-tools',
         open: mobileNavigationPage() !== 'closed',
-        title: mobilePanelDisplayPage() === 'plugins' ? i18n.t('uiCopy.plugin.launcherTitle') : i18n.t('shell.mobileTools.more'),
+        title: mobilePanelDisplayPage() === 'apps' ? i18n.t('uiCopy.app.launcherTitle') : i18n.t('shell.mobileTools.more'),
         header: null,
-        class: mobilePanelDisplayPage() === 'plugins' ? 'plugin-mobile-launcher-drawer' : 'mobile-tools-drawer',
+        class: mobilePanelDisplayPage() === 'apps' ? 'app-mobile-launcher-drawer' : 'mobile-tools-drawer',
         contentClass: 'min-h-0 flex-1 overflow-hidden',
-        trigger: mobilePanelDisplayPage() === 'plugins' ? pluginsPanelTrigger() : mobileMoreTrigger,
+        trigger: mobilePanelDisplayPage() === 'apps' ? pluginsPanelTrigger() : mobileMoreTrigger,
         onOpenChange: (open) => { if (!open) closeMobileNavigation(); },
         onKeyDown: (event) => handleMobileToolsEscape(event, mobileNavigationPage(), () => openMobileTools()),
         onPresenceChange: (present) => {
@@ -5789,7 +5786,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         <div
           ref={setActivityContentHost}
           class="flex-1 min-h-0 overflow-hidden relative outline-none"
-          data-plugin-creation-content-host="activity"
+          data-app-creation-content-host="activity"
           tabindex={-1}
         >
           <div
@@ -5843,7 +5840,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
 
   const renderWorkbenchContent = () => (
-    <div ref={setWorkbenchContentHost} class="relative h-full min-h-0 overflow-hidden outline-none" tabindex={-1} data-plugin-creation-content-host="workbench">
+    <div ref={setWorkbenchContentHost} class="relative h-full min-h-0 overflow-hidden outline-none" tabindex={-1} data-app-creation-content-host="workbench">
       <div
         class={`h-full min-h-0 ${recoveryBlocking() ? 'pointer-events-none' : ''}`}
         style={{ visibility: pluginPageOpen() ? 'hidden' : undefined }}
@@ -5954,7 +5951,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
   const renderMainShell = () => (
     <>
-      <div class="h-full min-h-0" data-plugin-creation-retained-shell>
+      <div class="h-full min-h-0" data-app-creation-retained-shell>
       <AppViewport>
         <div
           ref={element => { bindFlowerShell(element); setPluginPageBoundsHost(element); }}
@@ -6000,14 +5997,14 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
             ]}
           />
           <Show when={pluginPagesVisited()}>
-            <Suspense><PluginPageViewport host={pluginPageBoundsHost()} content={activeContentHost()}
+            <Suspense><AppPageViewport host={pluginPageBoundsHost()} content={activeContentHost()}
               visible={pluginPageOpen() && !recoveryBlocking()} blocked={mobilePluginModalOpen() || recoveryBlocking()}>
-              <PluginWorkspaceNavigation mode={viewMode()} page={pluginCreationOpen() ? pluginCreationOwner() === 'library' ? 'history' : 'creation' : 'center'}
+              <AppWorkspaceNavigation mode={viewMode()} page={pluginCreationOpen() ? pluginCreationOwner() === 'library' ? 'history' : 'creation' : 'center'}
                 active={pluginPageOpen() && !mobilePluginModalOpen() && !settingsSession.present() && !recoveryBlocking()}
                 onNavigate={navigatePluginPage} />
               <div class="relative min-h-0 flex-1 overflow-hidden">
                 <Show when={pluginCenterVisited()}>
-                  <div class="absolute inset-0" data-redeven-plugin-center-page data-page-visible={pluginCenterOpen()}
+                  <div class="absolute inset-0" data-redeven-app-center-page data-page-visible={pluginCenterOpen()}
                     style={{ visibility: pluginCenterOpen() ? undefined : 'hidden' }} inert={!pluginCenterOpen()} aria-hidden={!pluginCenterOpen() || undefined}>
                     <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}>
                       <Suspense fallback={<ActivityPageLoading />}>{renderPluginCenter()}</Suspense>
@@ -6015,21 +6012,21 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
                   </div>
                 </Show>
                 <Show when={pluginCreationOpen()}>
-                  <div class="absolute inset-0" data-redeven-plugin-creation-page data-page-visible="true">
+                  <div class="absolute inset-0" data-redeven-app-creation-page data-page-visible="true">
                     <Show when={canOpenPluginSurfaces()} fallback={<ActivityPageLoading />}>
                       <Suspense fallback={<ActivityPageLoading />}>{renderPluginCreation()}</Suspense>
                     </Show>
                   </div>
                 </Show>
               </div>
-            </PluginPageViewport></Suspense>
+            </AppPageViewport></Suspense>
           </Show>
         </div>
       </AppViewport>
       </div>
       <For each={activityPluginWindows()}>
         {(window) => (
-          <ActivityPluginSurfaceWindow
+          <ActivityAppSurfaceWindow
             resolveSurface={resolvePluginSurface}
             refreshInventory={refreshPluginSurfaceInventory}
             instanceID={window.instanceID}
@@ -6052,7 +6049,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           />
         )}
       </For>
-      <PluginConfirmationDialog queue={pluginConfirmationQueue} />
+      <AppConfirmationDialog queue={pluginConfirmationQueue} />
     </>
   );
 
@@ -6158,7 +6155,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           ariaLabel={builtinEntries().find(entry => entry.id === menu().page)?.label ?? i18n.t('shell.mobileTools.more')}
           contextMenuKind="activity-builtin-pin" portalScope="viewport" zIndex={ENV_APP_FLOATING_LAYER.pluginContextMenu}
           restoreFocusOnEscape restoreFocusOnTab onDismiss={() => setBuiltinPinMenu(null)}
-          items={[{ id: 'unpin', kind: 'action', label: i18n.t('uiCopy.plugin.unpinFromActivityBar'), icon: PinIcon,
+          items={[{ id: 'unpin', kind: 'action', label: i18n.t('uiCopy.app.unpinFromActivityBar'), icon: PinIcon,
             onSelect: () => {
               const page = menu().page;
               setBuiltinPinMenu(null);
@@ -6167,15 +6164,15 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
             },
           }]} />}</Show>
       </Show>
-      <PluginPinContextMenu
+      <AppPinContextMenu
         request={pluginPinMenu()?.request ?? null}
-        ariaLabel={i18n.t('uiCopy.plugin.pluginMenuLabel', {
-          plugin: pluginPinMenuItem()?.displayName ?? i18n.t('uiCopy.plugin.panelTitle'),
+        ariaLabel={i18n.t('uiCopy.app.pluginMenuLabel', {
+          plugin: pluginPinMenuItem()?.displayName ?? i18n.t('uiCopy.app.panelTitle'),
         })}
-        informationLabel={i18n.t('uiCopy.plugin.pluginInformation')}
+        informationLabel={i18n.t('uiCopy.app.pluginInformation')}
         pinLabel={pluginPinMenu()?.placement === 'workbench'
-          ? i18n.t('uiCopy.plugin.unpinFromWorkbenchDock')
-          : i18n.t('uiCopy.plugin.unpinFromActivityBar')}
+          ? i18n.t('uiCopy.app.unpinFromWorkbenchDock')
+          : i18n.t('uiCopy.app.unpinFromActivityBar')}
         onClose={() => setPluginPinMenu(null)}
         onSelectInformation={() => {
           const menu = pluginPinMenu();

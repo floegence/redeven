@@ -120,10 +120,10 @@ func routeUsesAIService(r *http.Request) bool {
 	}
 	path := strings.TrimSpace(r.URL.Path)
 	switch path {
-	case "/_redeven_proxy/api/plugins/flower/configuration",
-		"/_redeven_proxy/api/plugins/flower/selection",
-		"/_redeven_proxy/api/plugins/flower/computer",
-		"/_redeven_proxy/api/plugins/flower/approval":
+	case "/_redeven_proxy/api/apps/flower/configuration",
+		"/_redeven_proxy/api/apps/flower/selection",
+		"/_redeven_proxy/api/apps/flower/computer",
+		"/_redeven_proxy/api/apps/flower/approval":
 		return true
 	}
 	if !strings.HasPrefix(path, "/_redeven_proxy/api/ai/") {

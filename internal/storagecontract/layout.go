@@ -13,7 +13,7 @@ const PluginRelative = "apps/plugins/platform"
 const SkillsRelative = "apps/skills"
 
 func PluginRoot(stateDir string) string {
-	return filepath.Join(LocationPath(stateDir, "plugins"), "platform")
+	return filepath.Join(LocationPath(stateDir, "apps"), "platform")
 }
 func SkillsRoot(stateDir string) string {
 	return LocationPath(stateDir, "skills")

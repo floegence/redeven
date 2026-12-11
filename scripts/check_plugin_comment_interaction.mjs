@@ -80,7 +80,7 @@ try {
   assert.notEqual(new URL(await page.locator('iframe').getAttribute('src')).hostname, new URL(origin).hostname);
   const entry = page.getByRole('button', { name: 'Comment', exact: true });
   const editor = page.getByRole('textbox', { name: 'What would you like Flower to change?' });
-  const outline = page.locator('[data-plugin-comment-hover]');
+  const outline = page.locator('[data-app-comment-hover]');
   const canvas = page.locator('.plugin-comment-frozen-canvas svg');
   const initial = await page.locator('iframe').boundingBox();
   await measureTransition('.plugin-comment-toolbar', () => entry.click());
@@ -137,7 +137,7 @@ try {
   await expect(page.locator('.plugin-comment-count')).toHaveText('2');
   await expect(page.getByRole('button', { name: 'Send comments (2)', exact: true })).toBeEnabled();
   report.assertions.push('Exact live-to-frozen geometry; no image shrink; arrow cursor; one description covers two targets; card avoids the selected rectangle; single region removal and undo preserve shared text; explicit New comment creates an independent description');
-  await expect(page.locator('[data-plugin-creation-workspace]')).toHaveAttribute('data-comment-saved', 'true');
+  await expect(page.locator('[data-app-creation-workspace]')).toHaveAttribute('data-comment-saved', 'true');
   await page.reload();
   await page.getByRole('button', { name: 'Resume comments', exact: false }).click();
   await expect(page.locator('.plugin-comment-count')).toHaveText('2');
@@ -166,10 +166,10 @@ try {
   await expect(outline).toHaveCSS('opacity', '1');
   await expect(page.locator('.plugin-comment-drag-image')).toBeAttached();
   await page.evaluate(() => {
-    const hover = document.querySelector('[data-plugin-comment-hover]'), expected = hover.getBoundingClientRect();
+    const hover = document.querySelector('[data-app-comment-hover]'), expected = hover.getBoundingClientRect();
     window.sampleFirstMark = [];
     const sample = () => {
-      const marks = document.querySelectorAll('[data-plugin-comment-hover], [data-annotation-index="0"] rect:not([data-annotation-marker])');
+      const marks = document.querySelectorAll('[data-app-comment-hover], [data-annotation-index="0"] rect:not([data-annotation-marker])');
       window.sampleFirstMark.push([...marks].some(el => {
         const box = el.getBoundingClientRect();
         return el.checkVisibility({ opacityProperty: true }) && ['x','y','width','height'].every(key => Math.abs(box[key] - expected[key]) < 2);
@@ -301,7 +301,7 @@ try {
   await page.setViewportSize({ width: 1360, height: 900 });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.evaluate(() => localStorage.setItem('redeven_ui_language_preference', 'zh-CN'));
-  await expect(page.locator('[data-plugin-creation-workspace]')).toHaveAttribute('data-comment-saved', 'true');
+  await expect(page.locator('[data-app-creation-workspace]')).toHaveAttribute('data-comment-saved', 'true');
   await page.reload();
   await page.getByRole('button', { name: '评论', exact: true }).click();
   await expect(target).toHaveCSS('cursor', 'default');
@@ -355,7 +355,7 @@ try {
   await expect(canvas).toHaveCount(0);
   await expect(page.getByRole('button', { name: '评论', exact: true })).toBeVisible();
   await target.click(); await expect(frame.getByRole('button', { name: 'Count 1', exact: true })).toBeVisible();
-  await expect(page.locator('[data-plugin-creation-workspace]')).toHaveAttribute('data-comment-saved', 'true');
+  await expect(page.locator('[data-app-creation-workspace]')).toHaveAttribute('data-comment-saved', 'true');
   await page.reload();
   await target.waitFor();
   report.assertions.push('Closing the floating window after seven rectangles discards the unsent review, restores iframe clicks and leaves no review to resume after reload');

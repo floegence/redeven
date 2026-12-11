@@ -18,7 +18,7 @@ export type SettingsGroupID =
   | 'runtime_configuration'
   | 'security'
   | 'ai_configuration'
-  | 'plugins'
+  | 'apps'
   | 'diagnostics';
 
 export type SettingsNavItem = Readonly<{
@@ -48,7 +48,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = Object.freeze([
   { id: 'containers', navLabel: 'Containers', icon: Code, group: 'runtime_configuration' },
   { id: 'services', navLabel: 'Services', icon: Code, group: 'runtime_configuration' },
   { id: 'extensions', navLabel: 'Extensions', icon: Zap, group: 'ai_configuration' },
-  { id: 'plugins', navLabel: 'App settings', icon: Code, group: 'plugins' },
+  { id: 'apps', navLabel: 'App settings', icon: Code, group: 'apps' },
   { id: 'flower_recovery', navLabel: 'Flower diagnostics', icon: Database, group: 'diagnostics' },
   { id: 'storage', navLabel: 'Storage', icon: Database, group: 'diagnostics' },
   { id: 'config', navLabel: 'Config File', icon: FileCode, group: 'diagnostics' },
@@ -74,7 +74,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupMeta[] = Object.freeze([
   { id: 'runtime_configuration', title: 'Runtime Environment', sections: ['terminal', 'applications', 'containers', 'services', 'runtime', 'codespaces'] },
   { id: 'security', title: 'Security', sections: ['permission_policy'] },
   { id: 'ai_configuration', title: 'AI configuration', sections: ['ai', 'browser', 'extensions'] },
-  { id: 'plugins', title: 'Installed Apps', sections: ['plugins'] },
+  { id: 'apps', title: 'Installed Apps', sections: ['apps'] },
   { id: 'diagnostics', title: 'Diagnostics', sections: ['storage', 'flower_recovery', 'config', 'logging', 'debug_console'] },
 ]);
 

@@ -19,4 +19,4 @@ Upstream must publish authenticated workspace/attempt snapshots with monotonic r
 
 # Evidence
 
-3.24.1 stored running then settled stages. November 9 on 3.25.1 qualified real-model comment, replacement, history and reload, not interaction before turn completion. `author.go`, PluginCreationWorkspace, embedded skill and upstream pipeline own current behavior. Qualification still needs upstream backpressure/restart, product slow/failure/reconnect and interactive model milestone/comment/Apply/install with cold/warm timing.
+3.24.1 stored running then settled stages. November 9 on 3.25.1 qualified real-model comment, replacement, history and reload, not interaction before turn completion. `author.go`, AppCreationWorkspace, embedded skill and upstream pipeline own current behavior. Qualification still needs upstream backpressure/restart, product slow/failure/reconnect and interactive model milestone/comment/Apply/install with cold/warm timing.

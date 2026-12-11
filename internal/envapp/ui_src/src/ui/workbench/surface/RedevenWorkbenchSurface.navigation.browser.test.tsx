@@ -25,7 +25,7 @@ it('keeps Work Mode first, leads with Flower, Files, and Terminal, and places pl
   const [pluginsOpen, setPluginsOpen] = createSignal(false);
   const onPlugins = vi.fn((trigger: HTMLButtonElement) => {
     setPluginsOpen(current => !current);
-    expect(trigger.dataset.workbenchDockAction).toBe('plugins');
+    expect(trigger.dataset.workbenchDockAction).toBe('apps');
   });
   const onPin = vi.fn();
   dispose = render(() => <FloeConfigProvider config={{ storage: { enabled: false } }}>
@@ -35,7 +35,7 @@ it('keeps Work Mode first, leads with Flower, Files, and Terminal, and places pl
       filterBarWidgetTypes={redevenWorkbenchFilterBarWidgetTypes}
       dockActions={[
         { id: 'tessiven', label: 'Tessiven', icon: () => null, dockPlacement: 'after-components', onActivate: () => {} },
-        { id: 'plugins', label: 'Apps', icon: () => null, dockPlacement: 'after-components', active: pluginsOpen(), onActivate: onPlugins },
+        { id: 'apps', label: 'Apps', icon: () => null, dockPlacement: 'after-components', active: pluginsOpen(), onActivate: onPlugins },
       ]}
       dockItems={['pin:second', 'pin:first'].map(id => ({
         id, label: id, icon: () => null, dockPlacement: 'after-components', onActivate: onPin,
@@ -50,16 +50,16 @@ it('keeps Work Mode first, leads with Flower, Files, and Terminal, and places pl
   expect(ids).toEqual([
     'mode', 'redeven.ai', 'redeven.files', 'redeven.terminal', 'redeven.monitor',
     'redeven.codespaces', 'redeven.ports', 'redeven.remote-desktop', 'redeven.applications',
-    'redeven.containers', 'sticky-note', 'tessiven', 'plugins', 'pin:second', 'pin:first',
+    'redeven.containers', 'sticky-note', 'tessiven', 'apps', 'pin:second', 'pin:first',
   ]);
 
   await page.getByRole('button', { name: 'Apps', exact: true }).click();
   expect(onPlugins).toHaveBeenCalledTimes(1);
-  expect(host.querySelector('[data-workbench-dock-action="plugins"]')?.getAttribute('aria-pressed')).toBe('true');
-  host.querySelector<HTMLButtonElement>('[data-workbench-dock-action="plugins"]')!.focus();
+  expect(host.querySelector('[data-workbench-dock-action="apps"]')?.getAttribute('aria-pressed')).toBe('true');
+  host.querySelector<HTMLButtonElement>('[data-workbench-dock-action="apps"]')!.focus();
   await userEvent.keyboard('{Enter}');
   expect(onPlugins).toHaveBeenCalledTimes(2);
-  expect(host.querySelector('[data-workbench-dock-action="plugins"]')?.getAttribute('aria-pressed')).toBe('false');
+  expect(host.querySelector('[data-workbench-dock-action="apps"]')?.getAttribute('aria-pressed')).toBe('false');
   host.querySelector<HTMLButtonElement>('[data-workbench-dock-item="pin:second"]')!.focus();
   await userEvent.keyboard('{Enter}');
   expect(onPin).toHaveBeenCalledTimes(1);

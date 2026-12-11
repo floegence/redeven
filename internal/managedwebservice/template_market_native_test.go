@@ -59,7 +59,7 @@ func runTemplateNativeLifecycle(t *testing.T, personal bool) {
 				json.NewEncoder(w).Encode(map[string]bool{"accepted": true})
 			}))
 			t.Cleanup(collector.Close)
-			t.Setenv("REDEVEN_PLUGIN_MARKET_ORIGIN", collector.URL)
+			t.Setenv("REDEVEN_APP_MARKET_ORIGIN", collector.URL)
 			m := openDockerManagementTest(t, root, false)
 			verifyReceipt := func(id string) {
 				t.Helper()

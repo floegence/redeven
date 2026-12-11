@@ -8,7 +8,7 @@ import { uploadEnvFlowerAttachment } from '../../src/ui/flower/uploadEnvFlowerAt
 
 export async function openFlowerCatalog() {
   const { current, acquisition } = await openRuntimeSession();
-  const headers = { 'Content-Type': 'application/json', 'X-Redeven-Plugin-Session': acquisition.plugin_session_credential };
+  const headers = { 'Content-Type': 'application/json', 'X-Redeven-App-Session': acquisition.app_session_credential };
   type Thread = { thread_id: string; title: string };
   async function call<Result>(path: string, method = 'GET', body?: unknown): Promise<Result> {
     const response = await fetch('/_redeven_proxy/api/ai/threads' + path, { method, headers, signal: AbortSignal.timeout(10000), body: JSON.stringify(body) });
@@ -141,7 +141,7 @@ export async function inspectFlowerRecoveryProbe(threadID: string, cleanup = fal
 
 export async function verifyModelTurn() {
   const {current,acquisition}=await openRuntimeSession();
-  const headers={'Content-Type':'application/json','X-Redeven-Plugin-Session':acquisition.plugin_session_credential};
+  const headers={'Content-Type':'application/json','X-Redeven-App-Session':acquisition.app_session_credential};
   const call=async(path:string,body?:unknown,method=body===undefined?'GET':'POST')=>{
     const response=await fetch('/_redeven_proxy/api/ai/'+path,{method,headers,signal:AbortSignal.timeout(30_000),...(body===undefined?{}:{body:JSON.stringify(body)})});
     const result=await response.json();
@@ -176,7 +176,7 @@ export async function verifyModelTurn() {
 export async function verifyContainerLifecycle() {
   const {current,acquisition}=await openRuntimeSession();
   const call=async(path:string,body?:unknown)=>{
-    const response=await fetch('/_redeven_proxy/api/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Redeven-Plugin-Session':acquisition.plugin_session_credential},signal:AbortSignal.timeout(20000),...(body===undefined?{}:{body:JSON.stringify(body)})});
+    const response=await fetch('/_redeven_proxy/api/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Redeven-App-Session':acquisition.app_session_credential},signal:AbortSignal.timeout(20000),...(body===undefined?{}:{body:JSON.stringify(body)})});
     const result=await response.json();if(!response.ok || !result.ok)throw new Error('Container '+path+': '+JSON.stringify(result));return result.data;
   };
   try {
@@ -495,7 +495,7 @@ export async function startControlledWorkload() {
     onPresentation:()=>{terminalUpdates++;},signal:abort.signal,
   });
   await live.resizeWithEffectiveGeometry(100,30);
-  const flower=await fetch('/_redeven_proxy/api/ai/flower/stream',{headers:{'X-Redeven-Plugin-Session':acquisition.plugin_session_credential},signal:abort.signal});
+  const flower=await fetch('/_redeven_proxy/api/ai/flower/stream',{headers:{'X-Redeven-App-Session':acquisition.app_session_credential},signal:abort.signal});
   if(!flower.ok || !flower.body)throw new Error('Controlled Flower subscription rejected');
   const reader=flower.body.getReader();
   const pumping=(async()=>{try{while(true){const part=await reader.read();if(part.done)break;flowerBytes+=part.value.byteLength;}}finally{flowerEnded=true;}})().catch(error=>{if(!abort.signal.aborted)throw error;});

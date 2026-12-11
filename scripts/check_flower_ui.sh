@@ -118,14 +118,14 @@ main() {
       src/ui/pages/settings/aiCatalog.test.ts \
       src/ui/flower/linkedContextNavigation.test.ts \
       src/ui/flower/workingDirectoryNavigation.test.ts \
-      src/ui/plugins/ActivityPluginSurfaceWindow.test.tsx \
-      src/ui/plugins/ExternalPluginInstallDialog.test.tsx \
-      src/ui/plugins/PluginCenterView.test.tsx \
-      src/ui/plugins/PluginConfirmationQueue.test.tsx \
-      src/ui/plugins/PluginPanel.test.tsx \
-      src/ui/plugins/PluginSurfaceFrame.test.tsx \
-      src/ui/plugins/pluginPlatform.test.ts \
-      src/ui/plugins/pluginPresentation.test.ts \
+      src/ui/apps/ActivityAppSurfaceWindow.test.tsx \
+      src/ui/apps/ExternalAppInstallDialog.test.tsx \
+      src/ui/apps/AppCenterView.test.tsx \
+      src/ui/apps/AppConfirmationQueue.test.tsx \
+      src/ui/apps/AppPanel.test.tsx \
+      src/ui/apps/AppSurfaceFrame.test.tsx \
+      src/ui/apps/appPlatform.test.ts \
+      src/ui/apps/appPresentation.test.ts \
       src/ui/workbench/redevenWorkbenchWidgets.test.tsx \
       src/ui/widgets/FlowerTurnLauncherWindow.test.tsx \
       src/ui/pages/EnvAIPage.send.e2e.test.tsx \
@@ -311,7 +311,7 @@ main() {
         src/ui/FlowerReadingDisclosure.browser.test.tsx
         src/ui/widgets/FlowerTurnLauncherWindow.browser.test.tsx
         src/ui/widgets/TerminalSessionRuntime.semantic.browser.test.tsx
-        src/ui/plugins/PluginManagement.browser.test.tsx
+        src/ui/apps/AppManagement.browser.test.tsx
         src/ui/flower/AIReadinessBoundary.browser.test.tsx
         src/ui/FlowerSurface.storageRecovery.browser.test.tsx
         src/ui/flower/SubagentDetailWindow.boundary.browser.test.tsx

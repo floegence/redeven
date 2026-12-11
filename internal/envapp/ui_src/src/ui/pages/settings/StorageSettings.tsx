@@ -17,7 +17,7 @@ const ownerIcon = (id: string) => {
   if (id === 'flower') return FlowerIcon;
   if (['credentials', 'audit'].includes(id)) return Shield;
   if (['task_files', 'favorites'].includes(id)) return Folder;
-  if (['plugins', 'plugin_drafts', 'services', 'service_registry', 'code'].includes(id)) return Code;
+  if (['apps', 'app_drafts', 'services', 'service_registry', 'code'].includes(id)) return Code;
   if (id === 'terminal') return Terminal;
   if (id === 'computer') return Globe;
   if (['skills', 'automation'].includes(id)) return Zap;

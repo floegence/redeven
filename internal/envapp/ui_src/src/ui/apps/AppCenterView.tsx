@@ -1,0 +1,2230 @@
+import './app-center.css';
+import { appCategoryLabel } from './appCategory';
+import { appCategories } from '@floegence/redevplugin-contracts';
+import { createMarketOrder, type MarketSort } from '../market/adoption';
+import { MarketSortControl, MarketAdoption } from '../market/MarketAdoption';
+import { createFlowerContextTarget, registerFlowerPageReader } from '../flower/FlowerContextSource';
+import { AppBackgroundStatus } from './AppBackgroundStatus';
+import type { FlowerPageContextRegistrar } from '../flower/flowerPageContext';
+import { PluginPlatformRequestError } from '@floegence/redevplugin-ui';
+import { FeedbackIndicator, type FeedbackIndicatorEntry, StableText, Button, Input, Tabs, Dropdown, type DropdownItem } from '@floegence/floe-webapp-core/ui';
+import './app-center-compact.css';
+import { For, Show, createEffect, createMemo, createRenderEffect, createSignal, createUniqueId, onCleanup, type JSX } from 'solid-js';
+import { createStore, reconcile } from 'solid-js/store';
+import { cn, createUIFirstSelection } from '@floegence/floe-webapp-core';
+import { AlertTriangle, ArrowLeft, Check, Filter, History, CheckCircle, ChevronDown, Download, MoreHorizontal, Play, Refresh, RefreshIcon, Search, Shield, Wand, X } from '@floegence/floe-webapp-core/icons';
+
+import { buildAppCenterModel } from './appInventoryProjection';
+import { useI18n, type I18nHelpers } from '../i18n';
+import { Dialog } from '../primitives/EnvAppModal';
+import type {
+  ExternalAppCommitResult,
+  ExternalAppInspection,
+  ExternalAppInspectionRequest,
+  ExternalAppSourcePreset,
+  AppDownloadProgress,
+  AppCenterTab,
+  AppInstallExecutionProjection,
+  AppInventoryItem,
+  AppInventoryProjection,
+  AppMarketDetail,
+  AppLifecycleCommand,
+  AppLifecycleState,
+  AppPendingCommandType,
+  AppPermissionGroup,
+  PluginPresentationCategory,
+  AppRuntimeRecoveryPresentation,
+} from './appTypes';
+import { createUIPresentationEventRecorder } from '../services/uiPresentationTransactions';
+import { ExternalAppInstallDialog } from './ExternalAppInstallDialog';
+import { PLUGIN_ENTER_MOTION_CLASS, PLUGIN_MOBILE_TOUCH_TARGET_CLASS, PLUGIN_PRESS_MOTION_CLASS, appLifecycleLabel, appPendingActionLabels, appPendingCommandLabel, appSourceLabel, presentApp, type AppPrimaryAction } from './appPresentation';
+import { AppPinButton } from './AppPinButton';
+import { AppCenterItem } from './AppCenterItems';
+import { AppAddCard } from './AppAddCard';
+import { AppIdentityHeader, AppProcessStatusBadge } from './AppPresentationPrimitives';
+import { resolveAuthorPresentation, resolveAppPresentation } from './officialAppCatalog';
+import { AppUpdateReviewDialog } from './AppUpdateReviewDialog';
+import { AppRetainedDataDialog, type AppRetainedDataAPI } from './AppRetainedDataDialog';
+import { AppConnectionsDialog, type AppConnectionsAPI } from './AppConnectionsDialog';
+import { AppInstallStatus } from './AppInstallStatus';
+import { capabilityPermissionCopy, humanizeTechnicalIdentifier } from './appCapabilityPermissionCopy';
+
+export type AppCenterViewProps = {
+  registerPageContext?: FlowerPageContextRegistrar;
+  showTitle?: boolean;
+  visible?: boolean;
+  pluginWidgetCounts?: Readonly<Record<string, number>>;
+  projection?: AppInventoryProjection;
+  activityPinnedInventoryKeys?: readonly string[];
+  onSetActivityPin?: (inventoryKey: string, pinned: boolean) => void | Promise<void>;
+  loading: boolean;
+  preparing?: boolean;
+  error?: unknown;
+  selectedInventoryKey?: string;
+  focusRequest?: number;
+  entryRequest?: Readonly<{ id: number; action: 'market' | 'install' }>;
+  canManagePlugins: boolean;
+  canRecoverPluginData?: boolean;
+  pluginOwnerScope?: object | false;
+  retainedDataAPI?: AppRetainedDataAPI;
+  connectionsAPI?: AppConnectionsAPI;
+  onOpenConnections?: (item: AppInventoryItem) => void;
+  canManageConnections?: boolean;
+  canOpenPluginSurfaces: boolean;
+  runtimeRecovery?: AppRuntimeRecoveryPresentation;
+  runtimeRecoveryByInstanceID?: Readonly<Record<string, AppRuntimeRecoveryPresentation>>;
+  onRetryRuntimeRecovery?: (appInstanceID?: string) => Promise<unknown> | unknown;
+  onClose?: () => void;
+  returnLabel?: string;
+  onRefresh: () => Promise<unknown> | unknown;
+  onRefreshInstalled?: () => Promise<unknown> | unknown;
+  onCommand: (command: AppLifecycleCommand, signal: AbortSignal) => Promise<unknown> | unknown;
+  installOperations?: readonly AppInstallExecutionProjection[];
+  onRetryInstall?: (appInstanceID: string) => Promise<unknown> | unknown;
+  onInspectExternal?: (request: ExternalAppInspectionRequest, signal: AbortSignal, onProgress?: (progress: AppDownloadProgress) => void) => Promise<ExternalAppInspection>;
+  onListRepository?: (url: string, signal: AbortSignal) => Promise<readonly { slug: string; app_id: string }[]>;
+  onPreviewUpdate?: (instance: string, revision: number, signal: AbortSignal) => Promise<{ version?: string; size?: number }>;
+  onSetAutomaticUpdates?: (item: AppInventoryItem, enabled: boolean) => Promise<unknown>;
+  onCommitExternal?: (inspection: ExternalAppInspection, signal: AbortSignal, permissions: readonly string[]) => Promise<ExternalAppCommitResult>;
+  onLoadMarketDetail?: (appID: string, generation: number, signal?: AbortSignal) => Promise<AppMarketDetail>;
+  onCreatePlugin?: () => void;
+  onOpenDrafts?: () => void;
+};
+
+type PluginSourceFilter = 'all' | 'official' | 'community';
+type PluginLifecycleFilter = 'all' | Exclude<AppLifecycleState, 'installed'>;
+export function AppCenterView(props: AppCenterViewProps): JSX.Element {
+  const i18n = useI18n();
+  const idPrefix = `plugin-center-${createUniqueId()}`;
+  const [splitDetails, setSplitDetails] = createSignal(false);
+  let contentRoot: HTMLElement | undefined;
+  let scrollSnapshot: { element: HTMLElement; top: number; left: number }[] = [];
+  let restoreScrollPending = false;
+  let restoreScrollFrame: number | undefined;
+  const scheduleScrollRestore = () => {
+    if (!restoreScrollPending || restoreScrollFrame !== undefined) return;
+    restoreScrollFrame = requestAnimationFrame(() => {
+      restoreScrollFrame = undefined;
+      if (props.visible === false || !contentRoot?.isConnected || !contentRoot.clientWidth) return;
+      for (const { element, top, left } of scrollSnapshot) {
+        if (element.isConnected) element.scrollTo({ top, left, behavior: 'instant' });
+      }
+      restoreScrollPending = false;
+    });
+  };
+  const [activeTab, setActiveTab] = createSignal<AppCenterTab>(initialTabForProjection(props.projection));
+  const [initialTabResolved, setInitialTabResolved] = createSignal(Boolean(props.projection?.items.length));
+  const [query, setQuery] = createSignal('');
+  const [category, setCategory] = createSignal<PluginPresentationCategory | 'all'>('all');
+  const [sourceFilter, setSourceFilter] = createSignal<PluginSourceFilter>('all');
+  const [lifecycleFilter, setLifecycleFilter] = createSignal<PluginLifecycleFilter>('all');
+  const [selectedInventoryKey, setSelectedInventoryKey] = createSignal<string | undefined>();
+  const [protectedSelectionInventoryKey, setProtectedSelectionInventoryKey] = createSignal<string | undefined>();
+  const [commandError, setCommandError] = createSignal<string | null>(null);
+  const [refreshPending, setRefreshPending] = createSignal(false);
+  const [pendingCommand, setPendingCommand] = createSignal<Readonly<{
+    type: AppPendingCommandType;
+    target?: string;
+  }>>();
+  const [uninstallChoiceFor, setUninstallChoiceFor] = createSignal<string | null>(null);
+  const [externalDialogOpen, setExternalDialogOpen] = createSignal(false);
+  const [dataRecoveryTargetID, setDataRecoveryTargetID] = createSignal<string>();
+  const [dataRecoveryOpen, setDataRecoveryOpen] = createSignal(false);
+  const dataRecoveryItem = createMemo(() => props.projection?.items.find((item) => item.appInstanceID === dataRecoveryTargetID()));
+  const requestDataRecovery = (item: AppInventoryItem) => {
+    setDataRecoveryTargetID(item.appInstanceID);
+    setDataRecoveryOpen(true);
+  };
+  const [connectionsKey, setConnectionsKey] = createSignal<string>();
+  const connectionItem = () => props.projection?.items.find((item) => item.inventoryKey === connectionsKey());
+  type DownloadSession = { key: string; item?: AppInventoryItem; preset?: ExternalAppSourcePreset };
+  const [downloadSessions, setDownloadSessions] = createSignal<DownloadSession[]>([]);
+  const [currentDownload, setCurrentDownload] = createSignal<DownloadSession>();
+  const [updateSessions, setUpdateSessions] = createSignal<string[]>([]);
+  const [activeUpdate, setActiveUpdate] = createSignal<string>();
+  const [downloadProgress, setDownloadProgress] = createStore<Record<string, AppDownloadProgress | undefined>>({});
+  createEffect(() => {
+    void props.pluginOwnerScope;
+    void props.canManagePlugins;
+    setDownloadSessions([]);
+    setDownloadProgress(reconcile({}));
+    setExternalDialogOpen(false);
+    setCurrentDownload(undefined);
+    setUpdateSessions([]);
+    setActiveUpdate(undefined);
+  });
+  const [updateSuccess, setUpdateSuccess] = createSignal(false);
+  const [permissionsFocusRequest, setPermissionsFocusRequest] = createSignal<{ id: number; inventoryKey: string }>();
+  const [permissionsFocusTarget, setPermissionsFocusTarget] = createSignal<HTMLElement>();
+  let commandController: AbortController | undefined;
+  let pluginCenterPanelRef: HTMLDivElement | undefined;
+  let pluginCenterSearchRef: HTMLInputElement | undefined;
+  let detailHeadingRef: HTMLHeadingElement | undefined;
+  let detailReturnTarget: HTMLElement | undefined;
+  let handledDetailFocusRequest: number | undefined;
+  let handledSelectionInventoryKey: string | undefined;
+  let handledSelectionFocusRequest: number | undefined;
+  let nextPermissionsFocusRequest = 0;
+  let handledPermissionsFocusRequest = 0;
+  let deferredPermissionsFocusFrame: number | undefined;
+  let deferredPermissionsFocusTimer: number | undefined;
+  const [marketDetailState, setMarketDetailState] = createSignal<{
+    appID: string;
+    detail?: AppMarketDetail;
+    error?: unknown;
+    loading: boolean;
+  }>();
+  let marketDetailController: AbortController | undefined;
+  const marketDetailCache = new Map<string, AppMarketDetail>();
+
+  const cancelDeferredPermissionsFocus = () => {
+    if (deferredPermissionsFocusFrame !== undefined) {
+      window.cancelAnimationFrame(deferredPermissionsFocusFrame);
+      deferredPermissionsFocusFrame = undefined;
+    }
+    if (deferredPermissionsFocusTimer !== undefined) {
+      window.clearTimeout(deferredPermissionsFocusTimer);
+      deferredPermissionsFocusTimer = undefined;
+    }
+  };
+
+  onCleanup(() => {
+    commandController?.abort('Plugin Center disposed');
+    marketDetailController?.abort('Plugin Center disposed');
+    cancelDeferredPermissionsFocus();
+    if (restoreScrollFrame !== undefined) cancelAnimationFrame(restoreScrollFrame);
+  });
+
+  createEffect(() => {
+    if (props.visible !== false) {
+      scheduleScrollRestore();
+      return;
+    }
+    // Retaining DOM ownership preserves controls, but browsers reset scroll
+    // offsets when a Portal detaches. Restore only these product scroll regions.
+    if (contentRoot?.isConnected && contentRoot.clientWidth) {
+      scrollSnapshot = [...contentRoot.querySelectorAll<HTMLElement>(
+        '[data-app-center-list], [data-app-detail-scroll-body], [data-app-center-filter-scroll]',
+      )].map((element) => ({ element, top: element.scrollTop, left: element.scrollLeft }));
+      restoreScrollPending = true;
+    }
+    setDataRecoveryOpen(false);
+    setExternalDialogOpen(false);
+    setActiveUpdate(undefined);
+    setUninstallChoiceFor(null);
+  });
+
+  const observeContentWidth = (element: HTMLElement) => {
+    contentRoot = element;
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry.contentRect.width) return;
+      setSplitDetails(entry.contentRect.width >= 1100);
+      scheduleScrollRestore();
+    });
+    observer.observe(element);
+    onCleanup(() => observer.disconnect());
+  };
+
+  const onCenterKeyDown = (event: KeyboardEvent) => {
+    if (props.visible === false || event.defaultPrevented || event.isComposing || event.key !== 'Escape' || splitDetails() || !selectedInventoryKey()) return;
+    // Portaled menus and confirmations own their keyboard input independently.
+    if (!(event.target instanceof Element) || !event.target.closest('[data-app-center-view]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeDetails();
+  };
+
+  const [marketSort, setMarketSort] = createSignal<MarketSort>('popular');
+  const [sortRevision, setSortRevision] = createSignal(0);
+  const projection = createMemo<AppInventoryProjection>(() => props.projection ?? { items: [] });
+  const model = createMemo(() => buildAppCenterModel(projection(), activeTab()));
+  const allItems = createMemo(() => projection().items);
+  const unlistedInstalls = createMemo(() => (props.installOperations ?? []).filter((operation) =>
+    !allItems().some((item) => item.appInstanceID === operation.appInstanceID || (!item.appInstanceID && item.appID === operation.appID)),
+  ));
+  const installOperationByInstanceID = createMemo(() => new Map(
+    (props.installOperations ?? []).map((operation) => [operation.appInstanceID, operation]),
+  ));
+  const installOperationForItem = (item: AppInventoryItem): AppInstallExecutionProjection | undefined => {
+    const authoritative = item.appInstanceID ? installOperationByInstanceID().get(item.appInstanceID) : props.installOperations?.find((operation) => operation.appID === item.appID);
+    if (item.appInstanceID) return authoritative;
+    if (!authoritative) return undefined;
+    if (installOperationActive(authoritative)) return authoritative;
+    if (authoritative.observation === 'refresh_failed') return authoritative;
+    if (authoritative.execution?.status === 'failed') return authoritative;
+    return undefined;
+  };
+  const installOperationActive = (projection: AppInstallExecutionProjection): boolean => (
+    projection.observation === 'starting'
+    || projection.observation === 'reconnecting'
+    || projection.observation === 'finalizing'
+    || (
+      projection.observation === 'watching'
+      && projection.execution?.status !== 'completed'
+      && projection.execution?.status !== 'canceled'
+      && projection.execution?.status !== 'failed'
+      && projection.execution?.status !== 'orphaned'
+    )
+  );
+  const managementPending = createMemo(() => Boolean(pendingCommand()));
+  const pendingCommandTypeForItem = (item: AppInventoryItem): AppPendingCommandType | undefined => {
+    const command = pendingCommand();
+    const target = command?.target;
+    if (target && (
+      target === item.appInstanceID
+      || target === item.appID
+      || target === item.inventoryKey
+    )) return command?.type;
+    const operation = installOperationForItem(item);
+    return operation && installOperationActive(operation) ? 'install' : undefined;
+  };
+  const itemManagementPending = (item: AppInventoryItem) => {
+    if (pendingCommandTypeForItem(item)) return true;
+    const operation = installOperationForItem(item);
+    return Boolean(operation && installOperationActive(operation));
+  };
+  const tabItems = createMemo(() => {
+    switch (activeTab()) {
+      case 'discover':
+        return model().discover;
+      case 'installed':
+        return model().installed;
+      case 'updates':
+        return model().updates;
+      default:
+        return [];
+    }
+  });
+  const matchingItems = createMemo(() => filterItems(tabItems(), {
+    query: query(),
+    category: category(),
+    source: sourceFilter(),
+    lifecycle: lifecycleFilter(),
+  }, i18n, i18n.locale()));
+  const orderedItems = createMarketOrder(
+    matchingItems,
+    item => ({
+      id: item.inventoryKey,
+      name: (item.officialCatalog && resolveAppPresentation(item.officialCatalog, i18n.locale())?.app_name) || item.displayName,
+      adoption: item.officialCatalog?.adoption, updatedAt: item.officialCatalog?.updatedAt,
+    }),
+    marketSort,
+    () => `${i18n.locale()}:${activeTab()}:${query()}:${category()}:${sourceFilter()}:${lifecycleFilter()}:${sortRevision()}`,
+    () => props.pluginOwnerScope,
+  );
+  const visibleItems = () => activeTab() === 'discover' ? orderedItems() : matchingItems();
+  // Preserve card nodes and keyboard focus while passive evidence replaces DTOs.
+  // This is a keyed rendering projection; inventory remains the sole authority.
+  const [directory, setDirectory] = createStore<{ items: { inventoryKey: string; item: () => AppInventoryItem }[] }>({ items: [] });
+  createRenderEffect(() => setDirectory('items', reconcile(visibleItems().map(item => ({ inventoryKey: item.inventoryKey, item: () => item })), { key: 'inventoryKey' })));
+  const loading = createMemo(() => props.loading || Boolean(props.preparing));
+  const errorMessage = createMemo(() => {
+    const error = props.error ?? commandError();
+    if (error instanceof PluginPlatformRequestError && error.errorCode === 'PLUGIN_RUNTIME_UNAVAILABLE') return i18n.t('uiCopy.app.servicesUnavailable');
+    if (error) return messageFromUnknown(error);
+    return projection().marketUnavailable ? i18n.t('uiCopy.app.marketUnavailable') : undefined;
+  });
+  const canManage = createMemo(() => props.canManagePlugins);
+  const showAddCard = () => Boolean(props.projection) && canManage() && !loading() && !errorMessage() && activeTab() !== 'updates' && !filtersActive();
+  const canOpenSurfaces = createMemo(() => props.canOpenPluginSurfaces);
+  const tabSelection = createUIFirstSelection<AppCenterTab>({
+    committed: activeTab,
+    commit: setActiveTab,
+    onEvent: createUIPresentationEventRecorder({
+      surface: 'plugin-center',
+      source: 'tab',
+    }),
+  });
+
+  createEffect(() => {
+    const focusRequest = props.focusRequest;
+    const requestedKey = props.selectedInventoryKey;
+    if (props.visible === false || !requestedKey) return;
+    if (requestedKey === handledSelectionInventoryKey && focusRequest === handledSelectionFocusRequest) return;
+    const requestedItem = allItems().find((item) => item.inventoryKey === requestedKey);
+    if (requestedItem) {
+      handledSelectionInventoryKey = requestedKey;
+      handledSelectionFocusRequest = focusRequest;
+      setSelectedInventoryKey(requestedItem.inventoryKey);
+      tabSelection.commitNow(tabForItem(requestedItem));
+      if (focusRequest !== undefined && focusRequest !== handledDetailFocusRequest) {
+        handledDetailFocusRequest = focusRequest;
+
+        queueMicrotask(() => {
+          detailReturnTarget = Array.from(
+            pluginCenterPanelRef?.querySelectorAll<HTMLButtonElement>('[data-app-center-item]') ?? [],
+          ).find((button) => button.dataset.appCenterItem === requestedItem.inventoryKey);
+          detailHeadingRef?.focus({ preventScroll: true });
+        });
+      }
+    }
+  });
+
+  createEffect(() => {
+    if (initialTabResolved() || loading() || projection().items.length === 0) return;
+    tabSelection.commitNow(initialTabForProjection(projection()));
+    setInitialTabResolved(true);
+  });
+
+  createEffect(() => {
+    const request = permissionsFocusRequest();
+    const target = permissionsFocusTarget();
+    const selectedKey = selectedInventoryKey();
+    const dialogOpen = externalDialogOpen();
+    cancelDeferredPermissionsFocus();
+    if (!request
+      || request.id <= handledPermissionsFocusRequest
+      || request.inventoryKey !== selectedKey
+      || dialogOpen
+      || !target?.isConnected) return;
+    deferredPermissionsFocusFrame = window.requestAnimationFrame(() => {
+      deferredPermissionsFocusFrame = undefined;
+      deferredPermissionsFocusTimer = window.setTimeout(() => {
+        deferredPermissionsFocusTimer = undefined;
+        if (permissionsFocusRequest() !== request
+          || request.inventoryKey !== selectedInventoryKey()
+          || externalDialogOpen()
+          || permissionsFocusTarget() !== target
+          || !target.isConnected) return;
+        target.focus({ preventScroll: true });
+        handledPermissionsFocusRequest = request.id;
+      }, 0);
+    });
+  });
+
+  createEffect(() => {
+    const currentKey = selectedInventoryKey();
+    if (!currentKey) return;
+    if (!allItems().some((item) => item.inventoryKey === currentKey)) {
+      setProtectedSelectionInventoryKey(undefined);
+      setSelectedInventoryKey(undefined);
+
+      return;
+    }
+    if (props.selectedInventoryKey === currentKey) return;
+    if (protectedSelectionInventoryKey() === currentKey) return;
+    if (!visibleItems().some((item) => item.inventoryKey === currentKey)) {
+      setSelectedInventoryKey(undefined);
+
+    }
+  });
+
+  const selectedItem = createMemo(() => allItems().find((item) => item.inventoryKey === selectedInventoryKey()));
+  registerFlowerPageReader(() => ({ tab: activeTab(), query: query(), category: category(), source: sourceFilter(), lifecycle: lifecycleFilter() }), props.registerPageContext);
+
+  createEffect(() => {
+    const item = selectedItem();
+    if (!item?.officialCatalog || item.appInstanceID || !props.onLoadMarketDetail) {
+      marketDetailController?.abort('Selection changed');
+      marketDetailController = undefined;
+      setMarketDetailState(undefined);
+      return;
+    }
+    const appID = item.appID;
+    const marketGeneration = item.officialCatalog.marketGeneration ?? 0;
+    const cacheKey = `${marketGeneration}:${appID}`;
+    const cached = marketDetailCache.get(cacheKey);
+    const current = marketDetailState();
+    if (current?.appID === appID && (current.loading || current.detail === cached)) return;
+    if (cached) {
+      setMarketDetailState({ appID, detail: cached, loading: false });
+      return;
+    }
+    marketDetailController?.abort('Selection changed');
+    const controller = new AbortController();
+    marketDetailController = controller;
+    setMarketDetailState({ appID, loading: true });
+    void props.onLoadMarketDetail(appID, marketGeneration, controller.signal).then((detail) => {
+      if (marketDetailController !== controller) return;
+      if (detail.generation === undefined || detail.generation !== marketGeneration) {
+        setMarketDetailState({ appID, error: new Error('Plugin market generation changed'), loading: false });
+        return;
+      }
+      marketDetailCache.set(cacheKey, detail);
+      setMarketDetailState({ appID, detail, loading: false });
+    }).catch((error: unknown) => {
+      if (marketDetailController !== controller || controller.signal.aborted) return;
+      setMarketDetailState({ appID, error, loading: false });
+    });
+  });
+
+  const retryMarketDetail = () => {
+    const item = selectedItem();
+    if (!item?.officialCatalog || item.appInstanceID || !props.onLoadMarketDetail) return;
+    const marketGeneration = item.officialCatalog.marketGeneration ?? 0;
+    marketDetailCache.delete(`${marketGeneration}:${item.appID}`);
+    setMarketDetailState(undefined);
+  };
+  const filtersActive = createMemo(() => query() !== ''
+    || category() !== 'all'
+    || sourceFilter() !== 'all'
+    || lifecycleFilter() !== 'all');
+  const clearAllFilters = () => {
+    setQuery('');
+    setCategory('all');
+    setSourceFilter('all');
+    setLifecycleFilter('all');
+    clearDetailSelection();
+  };
+
+  const openExternalDialog = (item?: AppInventoryItem, sourcePreset?: ExternalAppSourcePreset) => {
+    const key = item?.inventoryKey ?? 'external-source';
+    let session = downloadSessions().find((entry) => entry.key === key);
+    if (!session) {
+      session = { key, item, preset: sourcePreset };
+      setDownloadSessions([...downloadSessions(), session]);
+    }
+    setCurrentDownload(session);
+    setExternalDialogOpen(true);
+  };
+  const requestUpdate = (item: AppInventoryItem) => {
+    setUpdateSuccess(false);
+    if (!updateSessions().includes(item.inventoryKey)) setUpdateSessions([...updateSessions(), item.inventoryKey]);
+    setActiveUpdate(item.inventoryKey);
+  };
+  const installItem = (item: AppInventoryItem) => {
+    if (item.appInstanceID) return;
+    openExternalDialog(item, item.officialCatalog?.distribution.installSource);
+  };
+
+  const runCommand = async (command: AppLifecycleCommand) => {
+    if (command.type === 'open_surface' ? pendingCommand() : managementPending()) {
+      return;
+    }
+    const controller = new AbortController();
+    commandController = controller;
+    const pendingTarget = command.appInstanceID;
+    setPendingCommand({ type: command.type, target: pendingTarget });
+    setCommandError(null);
+    try {
+      await props.onCommand(command, controller.signal);
+      setUninstallChoiceFor(null);
+      if (command.type === 'uninstall') {
+        clearDetailSelection();
+        tabSelection.commitNow('discover');
+      }
+    } catch (error) {
+      setCommandError(messageFromUnknown(error));
+    } finally {
+      if (commandController === controller) commandController = undefined;
+      setPendingCommand(undefined);
+    }
+  };
+
+  const openDetails = (inventoryKey: string, returnTarget: HTMLElement) => {
+    setProtectedSelectionInventoryKey(undefined);
+    setSelectedInventoryKey(inventoryKey);
+    detailReturnTarget = returnTarget;
+
+    queueMicrotask(() => {
+      detailHeadingRef?.focus({ preventScroll: true });
+    });
+  };
+
+  const closeDetails = () => {
+    const returnTarget = detailReturnTarget;
+    detailReturnTarget = undefined;
+    setProtectedSelectionInventoryKey(undefined);
+    setSelectedInventoryKey(undefined);
+
+    queueMicrotask(() => {
+      if (returnTarget?.isConnected) returnTarget.focus({ preventScroll: true });
+      else if (pluginCenterSearchRef?.isConnected) pluginCenterSearchRef.focus({ preventScroll: true });
+      else pluginCenterPanelRef?.focus({ preventScroll: true });
+    });
+  };
+
+  const clearDetailSelection = () => {
+    detailReturnTarget = undefined;
+    setProtectedSelectionInventoryKey(undefined);
+    setSelectedInventoryKey(undefined);
+
+  };
+
+  const updateQuery = (nextQuery: string) => {
+    setQuery(nextQuery);
+    clearDetailSelection();
+  };
+
+  const selectTab = (tab: AppCenterTab) => {
+    clearDetailSelection();
+    tabSelection.request(tab);
+  };
+
+  let handledEntryRequest: number | undefined;
+  createEffect(() => {
+    const request = props.entryRequest;
+    if (props.visible === false || !request || handledEntryRequest === request.id) return;
+    handledEntryRequest = request.id;
+    if (request.action === 'market') {
+      clearAllFilters();
+      setInitialTabResolved(true);
+      tabSelection.commitNow('discover');
+    } else if (canManage()) {
+      openExternalDialog();
+    }
+  });
+
+  const refreshInventory = async () => {
+    if (refreshPending()) return;
+    setRefreshPending(true);
+    setCommandError(null);
+    try {
+      await props.onRefresh();
+      marketDetailCache.clear();
+      setMarketDetailState(undefined);
+    } catch {
+      setCommandError(i18n.t('uiCopy.app.marketUnavailable'));
+    } finally {
+      setRefreshPending(false);
+    }
+  };
+
+  const openItemSurface = (item: AppInventoryItem) => {
+    const target = item.defaultLaunchTarget;
+    if (!target || !canOpenSurfaces()) return;
+    void runCommand({
+      type: 'open_surface',
+      appID: target.appID,
+      appInstanceID: target.appInstanceID,
+      surfaceID: target.surfaceID,
+      expectedManagementRevision: target.expectedManagementRevision,
+    });
+  };
+
+  return (
+    <PluginCenterShell
+      showTitle={props.showTitle}
+      idPrefix={idPrefix}
+      visible={props.visible}
+      rootRef={observeContentWidth}
+      onKeyDown={onCenterKeyDown}
+      autofocusSearch={!props.selectedInventoryKey}
+      query={query()}
+      loading={loading()}
+      refreshing={refreshPending()}
+      activeTab={tabSelection.visual()}
+      installedCount={props.projection ? model().installed.length : undefined}
+      discoverCount={props.projection ? model().discover.length : undefined}
+      updatesCount={props.projection ? model().updates.length : undefined}
+      onQueryInput={updateQuery}
+      sorting={<div hidden={activeTab() !== 'discover'} class="plugin-center-sort-control"><MarketSortControl value={marketSort()} onChange={setMarketSort} active={activeTab() === 'discover'} /></div>}
+      searchRef={(element) => { pluginCenterSearchRef = element; }}
+      category={category()}
+      onCategorySelect={(next) => {
+        setCategory(next);
+        clearDetailSelection();
+      }}
+      sourceFilter={sourceFilter()}
+      lifecycleFilter={lifecycleFilter()}
+      onSourceFilter={(next) => { setSourceFilter(next); clearDetailSelection(); }}
+      onLifecycleFilter={(next) => { setLifecycleFilter(next); clearDetailSelection(); }}
+      filtersActive={filtersActive()}
+      onClearFilters={clearAllFilters}
+      onRefresh={() => void refreshInventory().finally(() => setSortRevision(v => v + 1))}
+      onTabSelect={selectTab}
+      canManage={canManage()}
+      focusRequest={props.selectedInventoryKey || externalDialogOpen() ? undefined : props.focusRequest}
+      onInstallExternal={() => openExternalDialog()}
+      onCreatePlugin={props.onCreatePlugin}
+      onOpenDrafts={props.onOpenDrafts}
+      onClose={props.onClose}
+      returnLabel={props.returnLabel}
+      feedback={allItems().length > 0 && errorMessage() ? [{ id: 'inventory', severity: 'error', summary: errorMessage()!, detail: <Show when={!canManage()}><p>{i18n.t('uiCopy.app.permissionsAdminRequired')}</p></Show>, actions: <Button size="sm" variant="outline" disabled={loading() || refreshPending()} onClick={() => void refreshInventory()}>{i18n.t('common.actions.retry')}</Button> }] : []}
+      runtimeRecovery={props.runtimeRecovery}
+      onRetryRuntimeRecovery={props.onRetryRuntimeRecovery}
+    >
+      <Show when={unlistedInstalls().length > 0}>
+        <div data-app-unlisted-installs class="max-h-64 shrink-0 space-y-3 overflow-y-auto border-b p-3 sm:p-4">
+          <For each={unlistedInstalls()}>{(operation) => <div class="space-y-2 rounded-md border p-3">
+            <p class="break-all text-xs font-medium">{operation.appID}</p>
+            <AppInstallStatus projection={operation}
+              onRetry={() => { void props.onRetryInstall?.(operation.appInstanceID); }}
+              onReviewAgain={canManage() ? () => openExternalDialog() : undefined} />
+          </div>}</For>
+        </div>
+      </Show>
+      <Show when={allItems().length === 0 && errorMessage()}>
+        <div role="alert" data-app-center-error class={cn('flex flex-wrap items-center gap-3 border-b border-destructive bg-background px-4 py-3 text-[length:var(--floe-type-body)] text-destructive', PLUGIN_ENTER_MOTION_CLASS)}>
+          <AlertTriangle class="h-4 w-4 shrink-0" />
+          <div class="min-w-0 flex-1">
+            <div>{errorMessage()}</div>
+            <Show when={!canManage()}>
+              <div class="mt-1 text-xs text-muted-foreground">{i18n.t('uiCopy.app.permissionsAdminRequired')}</div>
+            </Show>
+          </div>
+          <button
+            type="button"
+              class={cn('min-h-[44px] cursor-pointer rounded-md border border-destructive px-3 text-xs font-semibold hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9', PLUGIN_PRESS_MOTION_CLASS)}
+            disabled={loading()}
+            onClick={() => void refreshInventory()}
+          >
+            {i18n.t('common.actions.retry')}
+          </button>
+        </div>
+      </Show>
+      <div
+        ref={pluginCenterPanelRef}
+        id={`${idPrefix}-panel`}
+        role="tabpanel"
+        tabIndex={-1}
+        aria-labelledby={`${idPrefix}-tab-${activeTab()}`}
+        data-app-center-shell
+        class="relative flex min-h-0 flex-1 overflow-hidden"
+      >
+        <div
+          data-app-center-master
+          class={cn(
+            'min-h-0 min-w-0 flex-1 flex-col',
+            selectedItem() && !splitDetails() ? 'hidden' : 'flex',
+          )}
+        >
+          <Show when={props.preparing}>
+            <div
+              role="status"
+              data-app-center-preparing
+              class="absolute inset-0 z-10 flex items-center justify-center gap-2 bg-background text-[length:var(--floe-type-body)] text-muted-foreground"
+            >
+              <RefreshIcon class="h-4 w-4 animate-spin" />
+              <span>{i18n.t('uiCopy.app.preparingFeatures')}</span>
+            </div>
+          </Show>
+          <Show when={loading()}>
+            <div role="status" data-app-center-loading class="sr-only">{i18n.t('uiCopy.app.loadingOfficial')}</div>
+          </Show>
+          <div
+            data-app-center-list
+            aria-busy={loading()}
+            class="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(min(248px,100%),1fr))] items-start gap-2.5 overflow-y-auto p-3"
+          >
+            <For each={directory.items}>
+              {(entry) => {
+                const item = () => entry.item();
+                const runtimeRecovery = () => {
+                  const id = item().appInstanceID;
+                  return id ? props.runtimeRecoveryByInstanceID?.[id] : undefined;
+                };
+                return (
+                  <AppCenterItem
+                    item={item()}
+                    activityPinned={(props.activityPinnedInventoryKeys ?? []).includes(item().inventoryKey)}
+                    onSetActivityPin={props.onSetActivityPin ? (pinned) => props.onSetActivityPin?.(item().inventoryKey, pinned) : undefined}
+                    tab={activeTab()}
+                    selected={selectedItem()?.inventoryKey === item().inventoryKey}
+                    canManage={canManage()}
+                    canOpenSurfaces={canOpenSurfaces()}
+                    runtimeRecovery={runtimeRecovery()}
+                    onRetryRuntimeRecovery={item().appInstanceID ? () => props.onRetryRuntimeRecovery?.(item().appInstanceID) : undefined}
+                    managementDisabled={loading() || itemManagementPending(item())}
+                    commandPendingType={pendingCommandTypeForItem(item())}
+                    installOperation={installOperationForItem(item())}
+                    downloadProgress={downloadProgress[item().inventoryKey]}
+                    announceInstallStatus={selectedInventoryKey() !== item().inventoryKey}
+                    onOpenDetails={(target) => openDetails(item().inventoryKey, target)}
+                    onInstall={() => installItem(item())}
+                    onUpdate={() => requestUpdate(item())}
+                    onEnable={() => {
+                      const current = item();
+                      if (!current.appInstanceID || current.managementRevision === undefined) return;
+                      void runCommand({
+                        type: 'enable',
+                        appInstanceID: current.appInstanceID,
+                        expectedManagementRevision: current.managementRevision,
+                      });
+                    }}
+                    onDisable={() => {
+                      const current = item();
+                      if (!current.appInstanceID || current.managementRevision === undefined) return;
+                      void runCommand({
+                        type: 'disable',
+                        appInstanceID: current.appInstanceID,
+                        expectedManagementRevision: current.managementRevision,
+                      });
+                    }}
+                    onUninstall={() => {
+                      const current = item();
+                      if (!current.appInstanceID) return;
+                      setSelectedInventoryKey(current.inventoryKey);
+                      // Narrow layouts replace the card with details. The
+                      // confirmation returns to that visible destination.
+                      detailHeadingRef?.focus({ preventScroll: true });
+                      setUninstallChoiceFor(current.appInstanceID);
+                    }}
+                    onOpenSurface={() => openItemSurface(item())}
+                    onRetryInstall={() => {
+                      const appInstanceID = item().appInstanceID ?? item().officialCatalog?.appInstanceID;
+                      if (appInstanceID) void props.onRetryInstall?.(appInstanceID);
+                    }}
+                    onReviewInstall={() => installItem(item())}
+                  />
+                );
+              }}
+            </For>
+            <Show when={showAddCard()}>
+              <AppAddCard progress={downloadProgress['external-source']} onCreate={props.onCreatePlugin} onMarket={() => { clearAllFilters(); selectTab('discover'); }} onInstall={() => openExternalDialog()} />
+            </Show>
+            <Show when={props.projection && !loading() && !errorMessage() && visibleItems().length === 0 && !showAddCard()}>
+              <div class={cn('col-span-full flex min-h-52 flex-col items-center justify-center px-4 py-10 text-center text-[length:var(--floe-type-body)] text-muted-foreground', PLUGIN_ENTER_MOTION_CLASS)}>
+                <Show when={activeTab() === 'updates' && updateSuccess()} fallback={<Search class="h-6 w-6" />}>
+                  <CheckCircle class="h-6 w-6 text-[var(--redeven-status-success-foreground)]" />
+                </Show>
+                <p class="mt-3">{activeTab() === 'updates' && updateSuccess() ? i18n.t('uiCopy.app.updateReview.allCurrent') : i18n.t('uiCopy.app.emptyView')}</p>
+                <Show when={filtersActive()}>
+                  <button
+                    type="button"
+                    class={cn('mt-3 min-h-[44px] cursor-pointer rounded-md border px-3 text-xs font-semibold text-foreground hover:bg-muted', PLUGIN_PRESS_MOTION_CLASS)}
+                    onClick={clearAllFilters}
+                  >
+                    {i18n.t('uiCopy.app.clearFilters')}
+                  </button>
+                </Show>
+              </div>
+            </Show>
+          </div>
+        </div>
+        <Show keyed when={selectedItem()}>
+          {(item) => (
+            <AppCenterDetails
+              visible={props.visible}
+              item={item}
+              activityPinned={(props.activityPinnedInventoryKeys ?? []).includes(item.inventoryKey)}
+              onSetActivityPin={props.onSetActivityPin ? (pinned) => props.onSetActivityPin?.(item.inventoryKey, pinned) : undefined}
+              split={splitDetails()}
+              headingId={`${idPrefix}-detail-heading`}
+              detailHeadingRef={(element) => { detailHeadingRef = element; }}
+              permissionsRef={setPermissionsFocusTarget}
+              onSetAutomaticUpdates={props.onSetAutomaticUpdates}
+              onBack={closeDetails}
+              canManage={canManage()}
+              canOpenSurfaces={canOpenSurfaces()}
+              runtimeRecovery={item.appInstanceID ? props.runtimeRecoveryByInstanceID?.[item.appInstanceID] : undefined}
+              managementPending={itemManagementPending(item)}
+              commandPendingType={pendingCommandTypeForItem(item)}
+              installOperation={installOperationForItem(item)}
+              pluginWidgetCounts={props.pluginWidgetCounts}
+              uninstallChoiceFor={uninstallChoiceFor()}
+              onCommand={(command) => void runCommand(command)}
+              onAskUninstall={setUninstallChoiceFor}
+              onExternalInstall={installItem}
+              onExternalUpdate={requestUpdate}
+              onRetryInstall={() => {
+                const appInstanceID = item.appInstanceID ?? item.officialCatalog?.appInstanceID;
+                if (appInstanceID) void props.onRetryInstall?.(appInstanceID);
+              }}
+              onReviewInstall={() => installItem(item)}
+              onConnections={props.connectionsAPI && item.networkConnectors?.length ? () => props.onOpenConnections ? props.onOpenConnections(item) : setConnectionsKey(item.inventoryKey) : undefined}
+              onRestoreData={props.canRecoverPluginData && props.retainedDataAPI ? () => requestDataRecovery(item) : undefined}
+              marketDetail={marketDetailState()?.appID === item.appID ? marketDetailState()?.detail : undefined}
+              marketDetailLoading={marketDetailState()?.appID === item.appID && marketDetailState()?.loading === true}
+              marketDetailError={marketDetailState()?.appID === item.appID ? marketDetailState()?.error : undefined}
+              onRetryMarketDetail={retryMarketDetail}
+            />
+          )}
+        </Show>
+      </div>
+      <Show when={props.connectionsAPI}>{(api) => (
+        <AppConnectionsDialog visible={props.visible} open={Boolean(connectionsKey())} item={connectionItem()}
+          ownerScope={props.pluginOwnerScope} canManage={Boolean(props.canManageConnections)} api={api()}
+          onOpenChange={(open) => { if (!open) setConnectionsKey(undefined); }} />
+      )}</Show>
+      <Show when={props.retainedDataAPI}>{(api) => (
+        <AppRetainedDataDialog
+          open={dataRecoveryOpen()}
+          item={dataRecoveryItem()}
+          ownerScope={props.pluginOwnerScope}
+          canRecover={Boolean(props.canRecoverPluginData)}
+          canDisable={props.canManagePlugins}
+          api={api()}
+          onOpenChange={setDataRecoveryOpen}
+          onDismissed={() => detailHeadingRef?.focus({ preventScroll: true })}
+          onRefresh={() => (props.onRefreshInstalled ?? props.onRefresh)()}
+          onDisable={async (item, signal) => {
+            if (!item.appInstanceID || item.managementRevision === undefined) return;
+            await props.onCommand({ type: 'disable', appInstanceID: item.appInstanceID, expectedManagementRevision: item.managementRevision }, signal);
+          }}
+        />
+      )}</Show>
+      <For each={downloadSessions()}>{(session) => <ExternalAppInstallDialog
+        retainDownload
+        open={externalDialogOpen() && currentDownload() === session}
+        updateItem={session.item}
+        sourcePreset={session.preset}
+        onProgress={(value) => setDownloadProgress(session.key, value)}
+        onDismiss={() => setExternalDialogOpen(false)}
+        onOpenChange={(open) => {
+          setExternalDialogOpen(open);
+          if (!open) {
+            setDownloadSessions((all) => all.filter((entry) => entry !== session));
+            setDownloadProgress(session.key, undefined);
+            setCurrentDownload(undefined);
+          }
+        }}
+        onInspect={props.onInspectExternal ?? (async () => {
+          throw new Error(i18n.t('uiCopy.app.external.inspectFailed'));
+        })}
+        onListRepository={props.onListRepository}
+        onCommit={props.onCommitExternal ?? (async () => {
+          throw new Error(i18n.t('uiCopy.app.external.commitFailed'));
+        })}
+        onCommitted={async (result) => {
+          await (props.onRefreshInstalled ?? props.onRefresh)();
+          if (currentDownload() !== session || !externalDialogOpen()) {
+            setDownloadSessions(all => all.filter(entry => entry !== session));
+            if (currentDownload() === session) setCurrentDownload(undefined);
+            return;
+          }
+          const inventoryKey = `instance:${result.operation.execution.plugin_instance_id}`;
+          setProtectedSelectionInventoryKey(inventoryKey);
+          setSelectedInventoryKey(inventoryKey);
+          tabSelection.commitNow('installed');
+        }}
+      />}</For>
+      <For each={updateSessions()}>{(key) => {
+        const currentItem = () => allItems().find(item => item.inventoryKey === key);
+        const remove = () => {
+          setUpdateSessions(all => all.filter(entry => entry !== key));
+          setDownloadProgress(key, undefined);
+          if (activeUpdate() === key) setActiveUpdate(undefined);
+        };
+        return <AppUpdateReviewDialog
+        onPreview={props.onPreviewUpdate}
+        open={activeUpdate() === key}
+        item={currentItem()}
+        onDismiss={() => setActiveUpdate(undefined)}
+        onProgress={value => setDownloadProgress(key, value)}
+        canManage={canManage()}
+        onOpenChange={(open) => {
+          if (!open) {
+            remove();
+            clearDetailSelection();
+          }
+        }}
+        onInspect={props.onInspectExternal ?? (async () => {
+          throw new Error(i18n.t('uiCopy.app.external.inspectFailed'));
+        })}
+        onCommitExternal={props.onCommitExternal ?? (async () => {
+          throw new Error(i18n.t('uiCopy.app.external.commitFailed'));
+        })}
+        onRefresh={async () => {
+          await (props.onRefreshInstalled ?? props.onRefresh)();
+        }}
+        onCommitted={() => setUpdateSuccess(true)}
+        onOpenSurface={() => {
+          const item = currentItem();
+          if (item) openItemSurface(item);
+          remove();
+        }}
+        onViewPermissions={() => {
+          const item = currentItem();
+          if (item) {
+            setSelectedInventoryKey(item.inventoryKey);
+
+            nextPermissionsFocusRequest += 1;
+            setPermissionsFocusRequest({ id: nextPermissionsFocusRequest, inventoryKey: item.inventoryKey });
+          }
+          remove();
+        }}
+      />;
+      }}</For>
+    </PluginCenterShell>
+  );
+}
+
+function PluginCenterShell(props: {
+  sorting?: JSX.Element;
+  showTitle?: boolean;
+  idPrefix?: string;
+  visible?: boolean;
+  autofocusSearch?: boolean;
+  rootRef?: (element: HTMLElement) => void;
+  onKeyDown?: (event: KeyboardEvent) => void;
+  query: string;
+  searchRef?: (element: HTMLInputElement) => void;
+  category: PluginPresentationCategory | 'all';
+  sourceFilter: PluginSourceFilter;
+  lifecycleFilter: PluginLifecycleFilter;
+  loading: boolean;
+  refreshing: boolean;
+  feedback?: readonly FeedbackIndicatorEntry[];
+  activeTab: AppCenterTab;
+  installedCount?: number;
+  discoverCount?: number;
+  updatesCount?: number;
+  onQueryInput: (query: string) => void;
+  onCategorySelect: (category: PluginPresentationCategory | 'all') => void;
+  onSourceFilter: (source: PluginSourceFilter) => void;
+  onLifecycleFilter: (lifecycle: PluginLifecycleFilter) => void;
+  filtersActive: boolean;
+  onClearFilters: () => void;
+  onRefresh: () => void;
+  onTabSelect: (tab: AppCenterTab) => void;
+  canManage: boolean;
+  runtimeRecovery?: AppRuntimeRecoveryPresentation;
+  onRetryRuntimeRecovery?: () => Promise<unknown> | unknown;
+  focusRequest?: number;
+  onInstallExternal: () => void;
+  onCreatePlugin?: () => void;
+  onOpenDrafts?: () => void;
+  onClose?: () => void;
+  returnLabel?: string;
+  children: JSX.Element;
+}): JSX.Element {
+  const i18n = useI18n();
+  const [runtimeRetryPending, setRuntimeRetryPending] = createSignal(false);
+  createEffect(() => {
+    if (props.runtimeRecovery?.state !== 'failed') setRuntimeRetryPending(false);
+  });
+  const retryRuntimeRecovery = () => {
+    if (runtimeRetryPending() || !props.onRetryRuntimeRecovery) return;
+    setRuntimeRetryPending(true);
+    Promise.resolve(props.onRetryRuntimeRecovery())
+      .catch(() => undefined)
+      .finally(() => setRuntimeRetryPending(false));
+  };
+  const runtimeRecoveryTitle = () => {
+    const reason = props.runtimeRecovery?.reason;
+    if (!reason) return i18n.t('shell.status.connectionFailed');
+    return i18n.t(`uiCopy.app.runtimeRecoveryReason.${reason}`);
+  };
+  const runtimeRecoveryGuidance = () => {
+    const action = props.runtimeRecovery?.action;
+    if (!action) return i18n.t('uiCopy.app.runtimeRecoveryFailed');
+    return i18n.t(`uiCopy.app.runtimeRecoveryAction.${action}`);
+  };
+  const localIdPrefix = `plugin-center-${createUniqueId()}`;
+  const idPrefix = () => props.idPrefix ?? localIdPrefix;
+  let searchRef: HTMLInputElement | undefined;
+  let handledFocusRequest = 0;
+  createEffect(() => {
+    const request = props.focusRequest ?? 0;
+    if (props.visible === false || request <= handledFocusRequest) return;
+    handledFocusRequest = request;
+    const origin = document.activeElement;
+    // Focus after the retained page has applied its visible geometry.
+    // A newer user interaction (for example reopening the launcher) owns focus.
+    const frame = requestAnimationFrame(() => {
+      if (props.visible !== false && document.activeElement === origin) searchRef?.focus({ preventScroll: true });
+    });
+    onCleanup(() => cancelAnimationFrame(frame));
+  });
+  const filterGroups = [
+{ id: 'category' as const, get dimension() { return i18n.t('uiCopy.app.categories'); }, get value() { return props.category; }, onSelect: (value: string) => props.onCategorySelect(value as PluginPresentationCategory | 'all'), get items() { return [
+                { id: 'all', label: i18n.t('uiCopy.app.categoryAll') },
+                ...appCategories.map(id => ({ id, label: appCategoryLabel(id, i18n) })),
+              ]; } },
+{ id: 'source' as const, get dimension() { return i18n.t('uiCopy.app.external.source'); }, get value() { return props.sourceFilter; }, onSelect: (value: string) => props.onSourceFilter(value as PluginSourceFilter), get items() { return [
+                { id: 'all', label: i18n.t('uiCopy.app.categoryAll') },
+                { id: 'official', label: i18n.t('uiCopy.app.officialSource') },
+                { id: 'community', label: i18n.t('uiCopy.app.community') },
+              ]; } },
+{ id: 'lifecycle' as const, get dimension() { return i18n.t('uiCopy.app.lifecycle'); }, get value() { return props.lifecycleFilter; }, onSelect: (value: string) => props.onLifecycleFilter(value as PluginLifecycleFilter), get items() { return [
+                { id: 'all', label: i18n.t('uiCopy.app.categoryAll') },
+                { id: 'enabled', label: i18n.t('uiCopy.app.enabled') },
+                { id: 'disabled', label: i18n.t('uiCopy.app.disabled') },
+                { id: 'needs_attention', label: i18n.t('uiCopy.app.needsAttention') },
+                { id: 'update_available', label: i18n.t('uiCopy.app.updateAvailable') },
+                { id: 'not_installed', label: i18n.t('uiCopy.app.notInstalled') },
+              ]; } }
+  ];
+  const activeFilterCount = () => filterGroups.filter(group => group.value !== 'all').length;
+  const administrationItems = (): DropdownItem[] => [{
+    id: 'install-external',
+    label: i18n.t('uiCopy.app.installFromSource'),
+    disabled: !props.canManage || props.loading,
+  }];
+  return (
+    <section ref={(element) => { props.rootRef?.(element); }} data-app-center-view onKeyDown={props.onKeyDown} tabIndex={-1} class="redeven-plugin-motion relative flex h-full min-h-0 min-w-0 flex-col text-foreground">
+      <header class="w-full shrink-0 border-b bg-background" data-app-center-toolbar>
+        <Show when={props.onClose}>
+          <div data-app-center-navigation class="flex min-w-0 items-center px-3 pt-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              data-app-center-close
+              class="h-11 shrink-0 gap-1.5 px-2 sm:h-8"
+              aria-label={props.returnLabel ?? i18n.t('common.actions.back')}
+              title={props.returnLabel ?? i18n.t('common.actions.back')}
+              onClick={() => props.onClose?.()}
+            >
+              <ArrowLeft class="h-3.5 w-3.5" />
+              <span>{props.returnLabel ?? i18n.t('common.actions.back')}</span>
+            </Button>
+          </div>
+        </Show>
+        <div class="flex w-full min-w-0 flex-wrap items-center gap-2 px-3 py-2 sm:flex-nowrap" data-app-center-toolbar-primary>
+          <Show when={props.showTitle !== false}><h1 class="min-w-0 shrink-0 truncate text-[length:var(--floe-type-body)] font-medium">{i18n.t('uiCopy.app.centerTitle')}</h1></Show>
+          <div data-app-center-search-controls class="flex min-w-0 flex-1 items-center gap-2 sm:ml-auto">
+          <label class="relative block min-w-0 flex-1">
+              <span class="sr-only">{i18n.t('uiCopy.app.searchPlaceholder')}</span>
+              <Input
+                leftIcon={<Search class="h-3.5 w-3.5" />}
+                ref={(element) => { searchRef = element; props.searchRef?.(element); }}
+                data-floe-autofocus={props.autofocusSearch !== false ? '' : undefined}
+                data-app-center-search
+                type="search"
+                value={props.query}
+                onInput={(event) => props.onQueryInput(event.currentTarget.value)}
+                placeholder={i18n.t('uiCopy.app.searchPlaceholder')}
+                class="h-11 sm:h-8"
+              />
+          </label>
+          <div class="plugin-center-sorting">{props.sorting}</div>
+          <div class="plugin-center-compact-filter"><Dropdown align="end" triggerAriaLabel={i18n.t('uiCopy.app.filterPlugins')}
+            triggerClass="plugin-center-filter-trigger" trigger={<><Filter class="h-4 w-4" /><Show when={activeFilterCount()}><span>{activeFilterCount()}</span></Show></>}
+            items={[{ id: 'clear', label: i18n.t('uiCopy.app.clearFilters'), disabled: !props.filtersActive }, ...filterGroups.map(group => ({ id: group.id, label: i18n.t('uiCopy.app.filterSelection', { dimension: group.dimension, value: group.items.find(item => item.id === group.value)?.label ?? '' }), children: group.items.map(item => ({ ...item, id: `${group.id}:${item.id}`, icon: () => item.id === group.value ? <Check class="h-4 w-4" /> : <span class="h-4 w-4" /> })) }))]}
+            onSelect={id => { if (id === 'clear') props.onClearFilters(); else { const [groupID, value] = id.split(':'); filterGroups.find(group => group.id === groupID)?.onSelect(value); } }} /></div>
+          </div>
+          <div class="plugin-center-management ml-auto flex shrink-0 items-center gap-1.5">
+            <Show when={props.canManage && props.onCreatePlugin}>
+              <Button variant="default" size="sm" data-app-center-create-app aria-label={i18n.t('uiCopy.app.creationTitle')} title={i18n.t('uiCopy.app.creationTitle')} onClick={() => props.onCreatePlugin?.()}><Wand class="h-3.5 w-3.5" /><span>{i18n.t('uiCopy.app.creationTitle')}</span></Button>
+            </Show>
+            <Show when={props.canManage && props.onOpenDrafts}>
+              <Button variant="ghost" size="sm" data-app-center-drafts aria-label={i18n.t('uiCopy.app.creation.drafts')} title={i18n.t('uiCopy.app.creation.drafts')} onClick={props.onOpenDrafts}><History class="h-3.5 w-3.5" /><span>{i18n.t('uiCopy.app.creation.drafts')}</span></Button>
+            </Show>
+            <FeedbackIndicator label={i18n.t('uiCopy.app.centerTitle')} closeLabel={i18n.t('common.actions.close')} restoreFocus={() => searchRef} entries={props.feedback ?? []} />
+            <Show when={props.filtersActive}>
+              <Button
+                variant="ghost"
+                size="sm"
+                data-app-center-clear-filters
+                class="h-11 shrink-0 sm:h-8"
+                onClick={props.onClearFilters}
+              >
+                {i18n.t('uiCopy.app.clearFilters')}
+              </Button>
+            </Show>
+            <Show when={props.canManage}>
+              <Dropdown
+                align="end"
+                disabled={props.loading}
+                items={administrationItems()}
+                onSelect={(id) => { if (id === 'install-external') props.onInstallExternal(); }}
+                triggerAriaLabel={i18n.t('uiCopy.app.moreActions')}
+                triggerClass="inline-flex h-11 w-11 items-center justify-center rounded-control text-muted-foreground hover:bg-[var(--floe-state-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8"
+                trigger={(
+                  <span
+                    data-app-center-install-external
+                    class="inline-flex items-center justify-center"
+                    title={i18n.t('uiCopy.app.moreActions')}
+                  >
+                    <MoreHorizontal class="h-3.5 w-3.5" />
+                  </span>
+                )}
+              />
+            </Show>
+            <Button
+              variant="ghost"
+              size="icon"
+              data-app-center-refresh
+              class="h-11 w-11 shrink-0 sm:h-8 sm:w-8"
+              aria-label={i18n.t('uiCopy.app.refreshOfficial')}
+              title={i18n.t('uiCopy.app.refreshOfficial')}
+              aria-busy={props.loading || props.refreshing}
+              disabled={props.loading || props.refreshing}
+              onClick={props.onRefresh}
+            >
+              <RefreshIcon class={cn('h-3.5 w-3.5', (props.loading || props.refreshing) && 'animate-spin motion-reduce:animate-none')} />
+            </Button>
+          </div>
+        </div>
+        <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-3 pb-2 sm:px-4" data-app-center-toolbar-secondary>
+          <Tabs
+            ariaLabel={i18n.t('uiCopy.app.centerTitle')}
+            items={[
+              { id: 'discover', label: i18n.t('uiCopy.app.discoverCount', { count: props.discoverCount ?? '—' }) },
+              { id: 'installed', label: i18n.t('uiCopy.app.installedCount', { count: props.installedCount ?? '—' }) },
+              { id: 'updates', label: i18n.t('uiCopy.app.updatesCount', { count: props.updatesCount ?? '—' }) },
+            ].map(tab => ({ ...tab, domId: idPrefix() + '-tab-' + tab.id, panelId: idPrefix() + '-panel' }))}
+            activeId={props.activeTab}
+            onChange={id => props.onTabSelect(id as AppCenterTab)}
+            size="sm"
+            features={{ containerBorder: false, scrollButtons: 'never' }}
+            class="max-w-full shrink-0"
+            slotClassNames={{ tab: 'min-h-11 sm:min-h-8' }}
+          />
+          <div class="flex min-w-0 flex-1 basis-[560px] items-center gap-2 overflow-x-auto" data-app-center-filter-scroll>
+          <div class="flex items-center gap-2" data-app-center-filters>
+            <For each={filterGroups}>{group => <CenterFilterMenu {...group} />}</For>
+          </div>
+          </div>
+        </div>
+      </header>
+      <Show when={props.runtimeRecovery}>
+        {(recovery) => (
+          <Show when={recovery().state !== 'ready'}>
+            <div
+              role={recovery().state === 'recovering' ? 'status' : 'alert'}
+              data-app-runtime-recovery={recovery().state}
+              class={cn(
+                'flex flex-wrap items-center gap-3 border-b px-4 py-3 text-[length:var(--floe-type-body)]',
+                recovery().state === 'recovering'
+                  ? 'absolute inset-x-4 bottom-4 z-10 rounded-md border border-primary/30 bg-background text-foreground shadow-md'
+                  : 'border-destructive bg-background text-destructive',
+                PLUGIN_ENTER_MOTION_CLASS,
+              )}
+            >
+              <Show when={recovery().state === 'recovering'} fallback={<AlertTriangle class="h-4 w-4 shrink-0" />}>
+                <RefreshIcon class="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" />
+              </Show>
+              <div class="min-w-0 flex-1">
+                <div class="font-medium">
+                  {recovery().state === 'recovering'
+                    ? i18n.t('shell.status.preparingSecureSession')
+                    : runtimeRecoveryTitle()}
+                </div>
+                <Show when={recovery().error}>
+                  {(message) => <div class="mt-1 text-xs text-muted-foreground">{message()}</div>}
+                </Show>
+                <div class="mt-1 text-xs text-muted-foreground">
+                  {recovery().state === 'recovering'
+                    ? i18n.t('uiCopy.app.runtimeRecoveryInProgress')
+                    : runtimeRecoveryGuidance()}
+                </div>
+              </div>
+              <Show when={props.onRetryRuntimeRecovery && recovery().state === 'failed'}>
+                <button
+                  type="button"
+                  data-app-runtime-recovery-retry
+                  class={cn('min-h-[44px] cursor-pointer rounded-md border border-destructive px-3 text-xs font-semibold hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9', PLUGIN_PRESS_MOTION_CLASS)}
+                  aria-busy={runtimeRetryPending()}
+                  disabled={runtimeRetryPending()}
+                  onClick={retryRuntimeRecovery}
+                >
+                  {i18n.t('shell.status.retryNow')}
+                </button>
+              </Show>
+            </div>
+          </Show>
+        )}
+      </Show>
+      {props.children}
+    </section>
+  );
+}
+
+export function AppCenterDetails(props: {
+  visible?: boolean;
+  onSetAutomaticUpdates?: (item: AppInventoryItem, enabled: boolean) => Promise<unknown>;
+  activityPinned?: boolean;
+  onSetActivityPin?: (pinned: boolean) => void | Promise<void>;
+  item?: AppInventoryItem;
+  marketDetail?: AppMarketDetail;
+  marketDetailLoading?: boolean;
+  marketDetailError?: unknown;
+  onRetryMarketDetail?: () => void;
+  split?: boolean;
+  headingId?: string;
+  detailHeadingRef?: (element: HTMLHeadingElement) => void;
+  permissionsRef?: (element: HTMLElement) => void;
+  onBack?: () => void;
+  canManage: boolean;
+  canOpenSurfaces: boolean;
+  runtimeRecovery?: AppRuntimeRecoveryPresentation;
+  managementPending: boolean;
+  commandPendingType?: AppPendingCommandType;
+  installOperation?: AppInstallExecutionProjection;
+  pluginWidgetCounts?: Readonly<Record<string, number>>;
+  uninstallChoiceFor: string | null;
+  onCommand: (command: AppLifecycleCommand) => void;
+  onAskUninstall: (appInstanceID: string) => void;
+  onExternalInstall: (item: AppInventoryItem) => void;
+  onExternalUpdate: (item: AppInventoryItem) => void;
+  onRetryInstall?: () => void;
+  onReviewInstall?: () => void;
+  onRestoreData?: () => void;
+  onConnections?: () => void;
+}): JSX.Element {
+  const i18n = useI18n();
+  let detailControls: HTMLDivElement | undefined;
+  let detailHeading: HTMLHeadingElement | undefined;
+  const presentation = () => {
+    if (props.item?.presentation) return resolveAuthorPresentation(props.item?.presentation, i18n.locale());
+    if (!props.item?.appInstanceID && props.marketDetail) return resolveAuthorPresentation(props.marketDetail.presentation, i18n.locale());
+    return undefined;
+  };
+  return (
+    <aside
+      ref={createFlowerContextTarget(() => ({ id: props.item?.inventoryKey ?? 'plugin-details', label: props.item?.displayName ?? i18n.t('uiCopy.app.technicalDetails'),
+        state: { app_id: props.item?.appID, app_instance_id: props.item?.appInstanceID, version: props.item?.version } }))}
+      data-app-center-details={props.item?.inventoryKey ?? ''}
+      data-detail-layout={props.split ? 'split' : 'page'}
+      aria-labelledby={props.item ? props.headingId : undefined}
+      class="redeven-plugin-motion min-h-0 min-w-0 max-w-full overflow-hidden border-l animate-in fade-in duration-200 motion-reduce:animate-none"
+    >
+      <Show
+        when={props.item}
+        fallback={<div class="px-4 py-8 text-xs text-muted-foreground">{i18n.t('uiCopy.app.selectOfficial')}</div>}
+      >
+        {(item) => (
+          <div class="flex h-full min-h-0 flex-col">
+            <div ref={detailControls} tabIndex={-1} class="shrink-0 space-y-3 border-b px-4 py-3" data-app-detail-controls>
+              <div class="flex items-center justify-between gap-3" aria-busy={props.marketDetailLoading}>
+                <FeedbackIndicator label={item().displayName} closeLabel={i18n.t('common.actions.close')} restoreFocus={() => detailControls} entries={presentation() && props.marketDetailError ? [{ id: 'market', severity: 'error', summary: i18n.t('uiCopy.app.marketUnavailable'), detail: messageFromUnknown(props.marketDetailError), actions: <Button size="sm" variant="outline" disabled={props.marketDetailLoading} onClick={props.onRetryMarketDetail}>{i18n.t('common.actions.retry')}</Button> }] : []} />
+                <span class="inline-flex h-3.5 w-3.5 shrink-0" style={{ visibility: props.marketDetailLoading ? 'visible' : 'hidden' }}><RefreshIcon class="h-3.5 w-3.5 animate-spin" aria-label={i18n.t('uiCopy.app.loadingOfficial')} /></span>
+                <Button
+                data-app-center-mobile-back
+                size="sm"
+                variant="ghost"
+                icon={ArrowLeft}
+                class={cn("min-h-[44px] min-w-[44px]", props.split && "hidden")}
+                onClick={props.onBack}
+              >
+                {i18n.t('uiCopy.app.backToList')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  data-app-center-drawer-close
+                  class={cn("ml-auto h-8 w-8 shrink-0", props.split ? "inline-flex" : "hidden")}
+                  aria-label={i18n.t('uiCopy.app.backToList')}
+                  title={i18n.t('uiCopy.app.backToList')}
+                  onClick={props.onBack}
+                >
+                  <X class="h-4 w-4" />
+                </Button>
+              </div>
+              <AppIdentityHeader item={item()} description headingRef={(element) => { detailHeading = element; props.detailHeadingRef?.(element); }} headingId={props.headingId} />
+              <Show when={item().officialCatalog}><MarketAdoption kind="app" value={item().officialCatalog?.adoption} /></Show>
+
+              <Show when={props.runtimeRecovery}>
+                {(recovery) => (
+                  <Show when={recovery().state !== 'ready'}>
+                    <div
+                      role={recovery().state === 'failed' ? 'alert' : 'status'}
+                      data-app-runtime-recovery={recovery().state}
+                      class={cn('text-xs', recovery().state === 'failed' ? 'text-destructive' : 'text-muted-foreground')}
+                    >
+                      {recovery().state === 'recovering'
+                        ? i18n.t('uiCopy.app.runtimeRecoveryPluginInProgress')
+                        : recovery().error ?? i18n.t('uiCopy.app.runtimeRecoveryPluginFailed')}
+                    </div>
+                  </Show>
+                )}
+              </Show>
+
+              <PluginActions
+                item={item()}
+                activityPinned={props.activityPinned}
+                onSetActivityPin={props.onSetActivityPin}
+                canManage={props.canManage}
+                canOpenSurfaces={props.canOpenSurfaces}
+                managementPending={props.managementPending}
+                commandPendingType={props.commandPendingType}
+                installOperation={props.installOperation}
+                onCommand={props.onCommand}
+                onAskUninstall={props.onAskUninstall}
+                onExternalInstall={props.onExternalInstall}
+                onExternalUpdate={props.onExternalUpdate}
+              onRetryInstall={props.onRetryInstall}
+              onReviewInstall={props.onReviewInstall}
+              onRestoreData={props.onRestoreData}
+              onConnections={props.onConnections}
+              />
+            </div>
+
+            <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4" data-app-detail-scroll-body>
+              <div class="space-y-4">
+                <PluginAuthorContent
+                  presentation={presentation()}
+                  loading={props.marketDetailLoading}
+                  error={props.marketDetailError}
+                  onRetry={props.onRetryMarketDetail}
+                />
+
+                <Show when={item().appInstanceID && item().externalPackage?.sourceProvenance.kind !== 'package_upload' && props.onSetAutomaticUpdates}>
+                  <AutomaticUpdatePreference item={item()} disabled={!props.canManage || props.managementPending} onChange={(enabled) => props.onSetAutomaticUpdates!(item(), enabled)} />
+                </Show>
+                <AppPermissionInventory
+                  visible={props.visible}
+                  item={item()}
+                  canManage={props.canManage}
+                  commandPending={props.managementPending}
+                  onCommand={props.onCommand}
+                  focusTargetRef={props.permissionsRef}
+                />
+
+                <PluginIssueDetails item={item()} />
+
+                <AppBackgroundStatus item={item()} />
+                <PluginProcessStatusDetails item={item()} />
+
+                <details class="group rounded-control bg-[var(--floe-well)] px-3 py-2.5" data-app-technical-details>
+                  <summary tabIndex={0} class="min-h-7 cursor-pointer text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{i18n.t('uiCopy.app.technicalDetails')}</summary>
+                  <div class="redeven-plugin-disclosure-content mt-3 grid gap-2.5">
+                    <DetailStat label={i18n.t('uiCopy.app.publisher')} value={item().publisher} />
+                    <DetailStat label={i18n.t('uiCopy.app.installedVersion')} value={item().version ?? i18n.t('uiCopy.app.notInstalled')} />
+                    <DetailStat label={i18n.t('uiCopy.app.stableVersion')} value={item().officialCatalog?.stableVersion ?? '-'} />
+                    <DetailStat label={i18n.t('uiCopy.app.source')} value={appSourceLabel(item(), i18n)} />
+                    <Show when={item().backgroundInterval}>{(status) => <code class="break-all text-[11px] text-muted-foreground">{'interval_ms=' + status().interval_ms + '; max_runtime_ms=' + status().max_runtime_ms + '; last_outcome=' + (status().last_outcome ?? '-')}</code>}</Show>
+                  </div>
+                  <code class="mt-3 block break-all text-[11px] text-muted-foreground">{item().appID}</code>
+                </details>
+                <PluginUninstallDialog
+                  widgetCount={props.pluginWidgetCounts?.[item().appInstanceID!]}
+                  item={item()}
+                  open={props.uninstallChoiceFor === item().appInstanceID}
+                  pending={props.managementPending}
+                  onClose={() => props.onAskUninstall('')}
+                  onDismissed={() => { if (detailHeading?.isConnected) detailHeading.focus({ preventScroll: true }); }}
+                  onCommand={props.onCommand}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </Show>
+    </aside>
+  );
+}
+
+function PluginProcessStatusDetails(props: { item: AppInventoryItem }): JSX.Element {
+  const i18n = useI18n();
+  const status = () => props.item.processStatus;
+  const description = () => {
+    switch (status()?.state) {
+      case 'starting': return i18n.t('uiCopy.app.external.processStatus.startingDescription');
+      case 'running': return i18n.t('uiCopy.app.external.processStatus.runningDescription');
+      case 'exited': return i18n.t('uiCopy.app.external.processStatus.exitedDescription');
+      case 'blocked': return i18n.t('uiCopy.app.external.processStatus.blockedDescription');
+      case 'crashed': return i18n.t('uiCopy.app.external.processStatus.crashedDescription');
+      case 'stream_gap': return i18n.t('uiCopy.app.external.processStatus.streamGapDescription');
+      default: return '';
+    }
+  };
+  const recovery = () => {
+    switch (status()?.state) {
+      case 'starting': return i18n.t('uiCopy.app.external.processStatus.startingRecovery');
+      case 'running': return i18n.t('uiCopy.app.external.processStatus.runningRecovery');
+      case 'exited': return i18n.t('uiCopy.app.external.processStatus.exitedRecovery');
+      case 'blocked': return i18n.t('uiCopy.app.external.processStatus.blockedRecovery');
+      case 'crashed': return i18n.t('uiCopy.app.external.processStatus.crashedRecovery');
+      case 'stream_gap': return i18n.t('uiCopy.app.external.processStatus.streamGapRecovery');
+      default: return '';
+    }
+  };
+  return (
+    <Show when={status()}>
+      {(current) => (
+        <section data-app-process-status-details class="space-y-3 rounded-md border bg-muted/10 px-3 py-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{i18n.t('uiCopy.app.external.processStatus.title')}</h3>
+              <p class="mt-1 text-xs leading-5 text-foreground">{description()}</p>
+            </div>
+            <AppProcessStatusBadge state={current().state} />
+          </div>
+          <p class="text-xs leading-5 text-muted-foreground">{recovery()}</p>
+          <details class="text-xs text-muted-foreground" data-app-process-status-technical-details>
+            <summary class="cursor-pointer font-medium text-foreground">{i18n.t('uiCopy.app.external.processStatus.diagnostics')}</summary>
+            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+              <DetailStat label={i18n.t('uiCopy.app.external.processStatus.operation')} value={current().operation ?? '-'} />
+              <DetailStat label={i18n.t('uiCopy.app.external.processStatus.stream')} value={current().stream ?? '-'} />
+              <DetailStat label={i18n.t('uiCopy.app.external.processStatus.code')} value={current().code ?? '-'} />
+              <DetailStat label={i18n.t('uiCopy.app.external.processStatus.occurredAt')} value={formatProcessStatusTime(current().occurredAt, i18n.locale())} />
+            </div>
+          </details>
+        </section>
+      )}
+    </Show>
+  );
+}
+
+function formatProcessStatusTime(value: string | undefined, locale: string): string {
+  if (!value) return '-';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '-';
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
+}
+
+function PluginAuthorContent(props: {
+  presentation?: ReturnType<typeof resolveAuthorPresentation>;
+  loading?: boolean;
+  error?: unknown;
+  onRetry?: () => void;
+}): JSX.Element {
+  const i18n = useI18n();
+  return (
+    <section class="min-w-0 space-y-4" data-app-author-content>
+      <Show when={!props.presentation && props.loading}>
+        <div class="rounded-md border bg-muted/20 px-3 py-3 text-xs text-muted-foreground" role="status">
+          {i18n.t('uiCopy.app.loadingOfficial')}
+        </div>
+      </Show>
+      <Show when={!props.presentation && props.error}>
+        <div class="flex min-w-0 items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-3 text-xs text-destructive" role="alert">
+          <span class="min-w-0 flex-1">{i18n.t('uiCopy.app.marketUnavailable')}</span>
+          <Button size="sm" variant="outline" icon={RefreshIcon} onClick={props.onRetry}>
+            {i18n.t('common.actions.retry')}
+          </Button>
+        </div>
+      </Show>
+      <Show when={props.presentation}>
+        {(resolved) => (
+          <div class="min-w-0 space-y-4" lang={resolved().resolved_locale} dir="auto">
+            <div class="space-y-2" data-app-author-description>
+              <For each={resolved().description}>
+                {(paragraph) => <p class="text-[length:var(--floe-type-body)] leading-6 text-foreground">{paragraph}</p>}
+              </For>
+            </div>
+            <Show when={resolved().highlights.length > 0}>
+              <ul class="space-y-2 text-[length:var(--floe-type-body)] leading-6 text-foreground" data-app-author-highlights>
+                <For each={resolved().highlights}>
+                  {(highlight) => <li class="flex items-start gap-2"><span aria-hidden="true" class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" /><span>{highlight}</span></li>}
+                </For>
+              </ul>
+            </Show>
+          </div>
+        )}
+      </Show>
+    </section>
+  );
+}
+
+export function AppPermissionInventory(props: {
+  visible?: boolean;
+  item: AppInventoryItem;
+  canManage: boolean;
+  commandPending: boolean;
+  onCommand: (command: Extract<AppLifecycleCommand, { type: 'grant_permission' | 'revoke_permission' }>) => void;
+  focusTargetRef?: (element: HTMLElement) => void;
+}): JSX.Element {
+  const i18n = useI18n();
+  const [confirmation, setConfirmation] = createSignal<{ permissionID: string; grant: boolean } | null>(null);
+  const authorization = () => props.item.authorization;
+
+  const submit = (permissionID: string, grant: boolean) => {
+    const inventory = authorization();
+    const appInstanceID = props.item.appInstanceID;
+    if (!inventory || !appInstanceID) return;
+    const revisions = inventory.revisions;
+    props.onCommand({
+      type: grant ? 'grant_permission' : 'revoke_permission',
+      appInstanceID,
+      permissionID,
+      expectedPolicyRevision: revisions.policyRevision,
+      expectedManagementRevision: revisions.managementRevision,
+      expectedRevokeEpoch: revisions.revokeEpoch,
+    });
+    setConfirmation(null);
+  };
+
+  return (
+    <Show when={authorization()}>
+      {(inventory) => (
+        <section ref={props.focusTargetRef} data-app-permissions tabIndex={-1}>
+          <div class="flex items-start justify-between gap-3 border-b pb-2">
+            <div>
+              <h3 class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <Shield class="h-3.5 w-3.5" />
+                {i18n.t('uiCopy.app.permissionsTitle', { plugin: props.item.displayName })}
+              </h3>
+              <p class="mt-1 text-xs leading-5 text-muted-foreground">
+                {props.canManage
+                  ? i18n.t('uiCopy.app.permissionsDescription', { plugin: props.item.displayName })
+                  : i18n.t('uiCopy.app.permissionsAdminRequired')}
+              </p>
+            </div>
+            <Show when={inventory().policy}>
+              <span class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                {i18n.t('uiCopy.app.policyConfigured')}
+              </span>
+            </Show>
+          </div>
+          <div class="space-y-4 pt-2.5">
+            <For each={[true, false] as const}>
+              {(required) => {
+                const permissions = () => inventory().permissions.filter((permission) => permission.requiredToOpen === required);
+                return (
+                  <Show when={permissions().length > 0}>
+                    <section data-app-permission-group={required ? 'required' : 'optional'}>
+                      <h4 class="text-xs font-semibold text-foreground">
+                        {required ? i18n.t('uiCopy.app.requiredToOpen') : i18n.t('uiCopy.app.optionalPermission')}
+                      </h4>
+                      <div class="mt-1 divide-y">
+                        <For each={permissions()}>
+              {(permission) => {
+                const effective = () => permission.granted && !permission.deniedByGrant && !permission.grantBlockedByPolicy;
+                const granted = () => permission.granted && !permission.deniedByGrant;
+                const disabled = () => props.commandPending || (permission.grantBlockedByPolicy && !permission.granted);
+                const permissionName = () => capabilityPermissionCopy(permission.permissionID, i18n)?.label ?? (permission.group === 'other'
+                  ? humanizeTechnicalIdentifier(permission.permissionID)
+                  : permissionLabel(permission.group, i18n));
+                const disabledReason = () => permission.grantBlockedByPolicy && !permission.granted
+                  ? i18n.t('uiCopy.app.permissionDisabledByPolicy')
+                  : props.commandPending
+                    ? i18n.t('uiCopy.app.permissionChangeInProgress')
+                    : undefined;
+                return (
+                  <div class="py-2.5" data-app-permission={permission.permissionID}>
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span data-app-permission-name class="text-xs font-medium">{permissionName()}</span>
+                          <Show when={permission.requiredToOpen}>
+                            <span class="rounded-full bg-[var(--redeven-status-warning-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--redeven-status-warning-foreground)]">
+                              {i18n.t('uiCopy.app.requiredToOpen')}
+                            </span>
+                          </Show>
+                          <Show when={!permission.requiredToOpen}>
+                            <span class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                              {i18n.t('uiCopy.app.optionalPermission')}
+                            </span>
+                          </Show>
+                          <Show when={permission.blockedByPolicy}>
+                            <span class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                              {i18n.t('uiCopy.app.managedByPolicy')}
+                            </span>
+                          </Show>
+                          <span class="rounded-full border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                            {effective() ? i18n.t('uiCopy.app.permissionGranted') : i18n.t('uiCopy.app.permissionNotGranted')}
+                          </span>
+                        </div>
+                        <p class="mt-1 text-xs leading-5 text-muted-foreground">{capabilityPermissionCopy(permission.permissionID, i18n)?.description ?? permissionDescription(permission.group, i18n)}</p>
+                        <Show when={disabledReason()}>
+                          {(reason) => <p class="mt-1 text-xs font-medium text-[var(--redeven-status-warning-foreground)]">{reason()}</p>}
+                        </Show>
+                        <details class="mt-1 text-xs text-muted-foreground" data-app-permission-technical-details>
+                          <summary class="min-h-8 cursor-pointer py-1 font-medium text-foreground">{i18n.t('uiCopy.app.technicalDetails')}</summary>
+                          <code class="mt-1 block break-all text-[11px]">{permission.permissionID}</code>
+                          <Show when={permission.methods.length > 0}>
+                            <div class="mt-2">
+                              <div class="text-[10px] font-semibold uppercase">{i18n.t('uiCopy.app.external.methods')}</div>
+                              <For each={permission.methods}>
+                                {(method) => <code class="mt-1 block break-all text-[11px]">{method}</code>}
+                              </For>
+                            </div>
+                          </Show>
+                        </details>
+                      </div>
+                      <Show
+                        when={props.canManage}
+                        fallback={<span class="shrink-0 text-xs font-medium text-muted-foreground">{effective() ? i18n.t('uiCopy.app.permissionGranted') : i18n.t('uiCopy.app.permissionNotGranted')}</span>}
+                      >
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={granted()}
+                          data-state={granted() ? 'checked' : 'unchecked'}
+                          disabled={disabled()}
+                          aria-label={i18n.t('uiCopy.app.permissionToggleLabel', { permission: permissionName() })}
+                          class={cn(
+                            'relative mt-0.5 inline-flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-md transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:h-6 sm:w-10 motion-reduce:transition-none',
+                          )}
+                          onClick={() => {
+                            setConfirmation({ permissionID: permission.permissionID, grant: !granted() });
+                          }}
+                        >
+                          <span aria-hidden="true" class={cn('relative inline-flex h-6 w-10 items-center rounded-full border transition-[background-color,border-color] duration-150 motion-reduce:transition-none', granted() ? 'border-primary bg-primary' : 'bg-muted')}>
+                            <span
+                              class={cn(
+                                'absolute left-1 h-4 w-4 rounded-full bg-background shadow transition-transform duration-150 motion-reduce:transition-none',
+                                granted() && 'translate-x-4',
+                              )}
+                            />
+                          </span>
+                        </button>
+                      </Show>
+                    </div>
+                  </div>
+                );
+              }}
+                        </For>
+                      </div>
+                    </section>
+                  </Show>
+                );
+              }}
+            </For>
+          </div>
+          <Show when={confirmation()}>
+            {(pending) => {
+              const permission = () => inventory().permissions.find((item) => item.permissionID === pending().permissionID);
+              const permissionName = () => {
+                const current = permission();
+                return capabilityPermissionCopy(pending().permissionID, i18n)?.label ?? (!current || current.group === 'other'
+                  ? humanizeTechnicalIdentifier(pending().permissionID)
+                  : permissionLabel(current.group, i18n));
+              };
+              return (
+                <Dialog
+                  open={props.visible !== false}
+                  onOpenChange={(open) => { if (!open) setConfirmation(null); }}
+                  title={i18n.t('uiCopy.app.permissionConfirmationTitle')}
+                  bodyDescription={pending().grant
+                    ? i18n.t('uiCopy.app.confirmGrantPermission', { permission: permissionName(), plugin: props.item.displayName })
+                    : i18n.t('uiCopy.app.confirmRevokePermission', { permission: permissionName(), plugin: props.item.displayName })}
+                  footer={(
+                    <div class="flex w-full justify-end gap-2">
+                      <button type="button" class={cn(PLUGIN_MOBILE_TOUCH_TARGET_CLASS, 'cursor-pointer rounded-md border px-3 py-1.5 text-[length:var(--floe-type-control)] leading-[var(--floe-line-control)] hover:bg-muted')} onClick={() => setConfirmation(null)}>
+                        {i18n.t('common.actions.cancel')}
+                      </button>
+                      <button type="button" class={cn(PLUGIN_MOBILE_TOUCH_TARGET_CLASS, 'cursor-pointer rounded-md bg-primary px-3 py-1.5 text-[length:var(--floe-type-control)] leading-[var(--floe-line-control)] font-medium text-primary-foreground hover:bg-primary/90')} onClick={() => submit(pending().permissionID, pending().grant)}>
+                        {pending().grant ? i18n.t('uiCopy.app.grantPermission') : i18n.t('uiCopy.app.revokePermission')}
+                      </button>
+                    </div>
+                  )}
+                >
+                  <div class="space-y-4" data-app-permission-confirmation>
+                    <AppIdentityHeader item={props.item} />
+                    <div class="flex items-start gap-3 rounded-md border bg-muted/20 p-3 text-[length:var(--floe-type-body)] text-muted-foreground">
+                      <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border bg-background text-muted-foreground">
+                        <Shield class="h-4 w-4" />
+                      </span>
+                      <p class="min-w-0 leading-6">
+                        {pending().grant
+                          ? i18n.t('uiCopy.app.permissionGrantImpact')
+                          : i18n.t('uiCopy.app.permissionRevokeImpact')}
+                      </p>
+                    </div>
+                  </div>
+                </Dialog>
+              );
+            }}
+          </Show>
+        </section>
+      )}
+    </Show>
+  );
+}
+
+function PluginIssueDetails(props: { item: AppInventoryItem }): JSX.Element {
+  const i18n = useI18n();
+  const action = () => presentApp(props.item).primaryAction;
+  const visible = () => action() === 'view_runtime' || action() === 'view_attention' || action() === 'view_diagnostics';
+  const external = () => props.item.externalPackage;
+  const rawEvidence = () => {
+    const facts = [
+      props.item.attentionReason ? `attention_reason=${props.item.attentionReason}` : '',
+      `source=${props.item.sourceKind}`,
+      props.item.officialCatalog ? `rollout_state=${props.item.officialCatalog.rolloutState}` : '',
+      external() ? `execution_approval=${external()!.executionApproval.state}` : '',
+      ...(external()?.executionApproval.reason_codes ?? []),
+      ...pluginSourceEvidence(props.item),
+    ];
+    return facts.filter(Boolean);
+  };
+  const title = () => {
+    switch (action()) {
+      case 'view_runtime': return i18n.t('uiCopy.app.viewRuntimeRequirement');
+      case 'view_attention': return i18n.t('uiCopy.app.viewIssue');
+      default: return i18n.t('uiCopy.app.viewIssue');
+    }
+  };
+  const recovery = () => {
+    switch (action()) {
+      case 'view_runtime': return i18n.t('uiCopy.app.runtimeIssueRecovery');
+      case 'view_attention': return i18n.t('uiCopy.app.diagnosticIssueRecovery');
+      default: return i18n.t('uiCopy.app.diagnosticIssueRecovery');
+    }
+  };
+  return (
+    <Show when={visible()}>
+      <section
+        tabIndex={-1}
+        data-app-issue-details
+        class="border-y border-[var(--redeven-status-warning-foreground)] bg-background px-3 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <div class="flex items-start gap-2">
+          <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-[var(--redeven-status-warning-foreground)]" />
+          <div class="min-w-0 flex-1">
+            <h3 class="text-[length:var(--floe-type-body)] font-semibold">{title()}</h3>
+            <p class="mt-1 text-[length:var(--floe-type-body)] leading-5 text-muted-foreground">{recovery()}</p>
+          </div>
+        </div>
+        <div class="mt-3 grid gap-2 sm:grid-cols-2">
+
+        </div>
+        <details class="mt-3 text-xs" data-app-issue-evidence>
+          <summary data-app-issue-evidence-summary class="cursor-pointer font-medium text-foreground">
+            {i18n.t('uiCopy.app.technicalDetails')}
+          </summary>
+          <div class="mt-2 space-y-1">
+            <For each={rawEvidence()}>
+              {(fact) => <code class="block break-all text-[11px] text-muted-foreground">{fact}</code>}
+            </For>
+          </div>
+        </details>
+      </section>
+    </Show>
+  );
+}
+
+function pluginSourceEvidence(item: AppInventoryItem): readonly string[] {
+  const provenance = item.externalPackage?.sourceProvenance;
+  if (!provenance) return [];
+  if (provenance.kind === 'package_url') {
+    return [
+      `${provenance.source_origin}${provenance.source_path}`,
+      ...provenance.redirect_chain.map((hop) => `${hop.origin}${hop.path}`),
+    ];
+  }
+  if (provenance.kind === 'github_repository') {
+    return [
+      provenance.repository_url,
+      provenance.release_tag ?? '',
+      provenance.asset_name ?? '',
+      provenance.resolved_commit_sha,
+    ].filter(Boolean);
+  }
+  return [provenance.upload_id];
+}
+
+function permissionLabel(group: AppPermissionGroup, i18n: I18nHelpers): string {
+  switch (group) {
+    case 'read': return i18n.t('uiCopy.app.permission.read.label');
+    case 'execute': return i18n.t('uiCopy.app.permission.execute.label');
+    case 'delete': return i18n.t('uiCopy.app.permission.delete.label');
+    case 'write': return i18n.t('uiCopy.app.permission.write.label');
+    case 'network': return i18n.t('uiCopy.app.permission.network.label');
+    case 'other': return i18n.t('uiCopy.app.permission.other.label');
+  }
+}
+
+function permissionDescription(group: AppPermissionGroup, i18n: I18nHelpers): string {
+  switch (group) {
+    case 'read': return i18n.t('uiCopy.app.permission.read.description');
+    case 'execute': return i18n.t('uiCopy.app.permission.execute.description');
+    case 'delete': return i18n.t('uiCopy.app.permission.delete.description');
+    case 'write': return i18n.t('uiCopy.app.permission.write.description');
+    case 'network': return i18n.t('uiCopy.app.permission.network.description');
+    case 'other': return i18n.t('uiCopy.app.permission.other.description');
+  }
+}
+
+function CenterFilterMenu(props: {
+  id: 'category' | 'source' | 'lifecycle';
+  dimension: string;
+  value: string;
+  items: DropdownItem[];
+  onSelect: (value: string) => void;
+}): JSX.Element {
+  const i18n = useI18n();
+  const currentLabel = () => props.items.find((item) => item.id === props.value)?.label ?? props.items[0]?.label ?? '';
+  const triggerLabel = () => i18n.t('uiCopy.app.filterSelection', {
+    dimension: props.dimension,
+    value: currentLabel(),
+  });
+  return (
+    <Dropdown
+      align="start"
+      value={props.value}
+      items={props.items}
+      onSelect={props.onSelect}
+      triggerAriaLabel={triggerLabel()}
+      triggerClass={cn('group/filter inline-flex h-11 shrink-0 items-center rounded-control px-2 text-muted-foreground hover:bg-[var(--floe-state-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8', props.value !== 'all' && 'bg-[var(--floe-state-selected)] text-foreground')}
+      trigger={(
+        <div
+          data-app-center-filter={props.id}
+          class="inline-flex items-center gap-2 text-[length:var(--floe-type-control)]"
+        >
+          <span class="whitespace-nowrap">{triggerLabel()}</span>
+          <ChevronDown class="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-aria-expanded/filter:rotate-180 motion-reduce:transition-none" />
+        </div>
+      )}
+    />
+  );
+}
+
+function PluginActions(props: {
+  activityPinned?: boolean;
+  onSetActivityPin?: (pinned: boolean) => void | Promise<void>;
+  item: AppInventoryItem;
+  canManage: boolean;
+  canOpenSurfaces: boolean;
+  managementPending: boolean;
+  commandPendingType?: AppPendingCommandType;
+  installOperation?: AppInstallExecutionProjection;
+  onCommand: (command: AppLifecycleCommand) => void;
+  onAskUninstall: (appInstanceID: string) => void;
+  onExternalInstall: (item: AppInventoryItem) => void;
+  onExternalUpdate: (item: AppInventoryItem) => void;
+  onRetryInstall?: () => void;
+  onReviewInstall?: () => void;
+  onRestoreData?: () => void;
+  onConnections?: () => void;
+}) {
+  const i18n = useI18n();
+  const presentation = () => presentApp(props.item);
+  const commandPending = () => props.commandPendingType !== undefined;
+  const disabledManagement = () => !props.canManage || props.managementPending || commandPending();
+  const disabledOpen = () => commandPending() || !props.canOpenSurfaces;
+  const item = () => props.item;
+  const reveal = (selector: string) => {
+    const element = document.querySelector<HTMLElement>(selector);
+    if (!element) return;
+    if (element instanceof HTMLDetailsElement) element.open = true;
+    element.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const focusTarget = element instanceof HTMLDetailsElement
+      ? element.querySelector<HTMLElement>('summary') ?? element
+      : element;
+    focusTarget.focus({ preventScroll: true });
+  };
+  const openSurface = () => {
+    const target = item().defaultLaunchTarget;
+    if (!target) return;
+    props.onCommand({
+      type: 'open_surface',
+      appID: target.appID,
+      appInstanceID: target.appInstanceID,
+      surfaceID: target.surfaceID,
+      expectedManagementRevision: target.expectedManagementRevision,
+    });
+  };
+  const primaryActionLabel = (action: AppPrimaryAction) => {
+    switch (action) {
+      case 'install': return i18n.t('uiCopy.app.install');
+      case 'enable': return i18n.t('uiCopy.app.enable');
+      case 'open': return i18n.t('common.actions.open');
+      case 'review_update': return i18n.t('uiCopy.app.reviewUpdate');
+      case 'view_permissions': return i18n.t('uiCopy.app.reviewPermissions');
+      case 'view_policy': return i18n.t('uiCopy.app.viewPolicyRestriction');
+      case 'view_runtime': return i18n.t('uiCopy.app.viewRuntimeRequirement');
+      case 'view_attention': return i18n.t('uiCopy.app.viewIssue');
+      case 'view_diagnostics': return i18n.t('uiCopy.app.viewIssue');
+      case 'view_details': return i18n.t('uiCopy.app.technicalDetails');
+    }
+  };
+  const runPrimaryAction = () => {
+    switch (presentation().primaryAction) {
+      case 'install': props.onExternalInstall(item()); break;
+      case 'view_permissions':
+      case 'view_policy': reveal('[data-app-permissions]'); break;
+      case 'enable':
+        props.onCommand({
+          type: 'enable',
+          appInstanceID: item().appInstanceID!,
+          expectedManagementRevision: item().managementRevision!,
+        });
+        break;
+      case 'open': openSurface(); break;
+      case 'review_update': props.onExternalUpdate(item()); break;
+      case 'view_runtime':
+      case 'view_attention':
+      case 'view_diagnostics': reveal('[data-app-issue-evidence-summary]'); break;
+      case 'view_details': reveal('[data-app-technical-details]'); break;
+    }
+  };
+  const primaryDisabled = () => {
+    const action = presentation().primaryAction;
+    if (action === 'open') return disabledOpen();
+    if (action === 'install' || action === 'enable' || action === 'review_update') return disabledManagement();
+    return false;
+  };
+  const overflowItems = (): DropdownItem[] => [
+    ...(props.onConnections ? [{ id: 'connections', label: i18n.t('uiCopy.app.connections.title'), disabled: props.managementPending || commandPending() }] : []),
+    ...(presentation().canOpenSurface ? [{ id: 'open', label: i18n.t('common.actions.open'), disabled: disabledOpen() }] : []),
+    ...(presentation().canDisable ? [{ id: 'disable', label: i18n.t('uiCopy.app.disable'), disabled: disabledManagement() }] : []),
+    ...(presentation().canCheckForUpdate ? [{ id: 'update', label: i18n.t('uiCopy.app.checkForUpdate'), disabled: disabledManagement() }] : []),
+    ...(item().appInstanceID && props.onRestoreData ? [{ id: 'restore-data', label: i18n.t('uiCopy.app.dataRecovery.title'), disabled: props.managementPending || commandPending() }] : []),
+    ...(presentation().canUninstall ? [
+      { id: 'danger-separator', label: '', separator: true },
+      { id: 'uninstall', label: i18n.t('uiCopy.app.uninstall'), disabled: disabledManagement() },
+    ] : []),
+  ];
+  const selectOverflowAction = (action: string) => {
+    if (action === 'open') {
+      openSurface();
+
+    } else if (action === 'disable') {
+      props.onCommand({
+        type: 'disable',
+        appInstanceID: item().appInstanceID!,
+        expectedManagementRevision: item().managementRevision!,
+      });
+    } else if (action === 'update') {
+      props.onExternalUpdate(item());
+    } else if (action === 'connections') {
+      props.onConnections?.();
+    } else if (action === 'restore-data') {
+      props.onRestoreData?.();
+    } else if (action === 'uninstall') {
+      props.onAskUninstall(item().appInstanceID!);
+    }
+  };
+  return (
+    <section data-app-primary-actions>
+      <Show when={props.installOperation}>
+        {(operation) => (
+          <div class="mb-3">
+            <AppInstallStatus
+              projection={operation()}
+              onRetry={props.onRetryInstall}
+              onReviewAgain={props.onReviewInstall}
+            />
+          </div>
+        )}
+      </Show>
+      <div class="flex min-w-0 items-center gap-2" data-app-action-row>
+        <Button
+          data-app-action={primaryActionDataID(presentation().primaryAction)}
+          variant={['install', 'enable', 'review_update'].includes(presentation().primaryAction) ? 'primary' : 'secondary'}
+          size="sm"
+          class="min-h-11 min-w-0 flex-1 sm:min-h-8"
+          loading={commandPending()}
+          title={props.commandPendingType
+            ? appPendingCommandLabel(props.commandPendingType, i18n, props.installOperation?.observation)
+            : primaryActionLabel(presentation().primaryAction)}
+          disabled={primaryDisabled()}
+          icon={primaryActionIcon(presentation().primaryAction)}
+          onClick={runPrimaryAction}
+        >
+          <StableText class="min-w-0 flex-1 [&>span]:truncate" reserve={[...appPendingActionLabels(i18n), primaryActionLabel(presentation().primaryAction)]}>{props.commandPendingType
+              ? appPendingCommandLabel(props.commandPendingType, i18n, props.installOperation?.observation)
+              : primaryActionLabel(presentation().primaryAction)}</StableText>
+        </Button>
+        <Show when={props.onSetActivityPin && (presentation().canOpenSurface || props.activityPinned)}>
+          <AppPinButton appName={(props.item.presentation ? resolveAuthorPresentation(props.item.presentation, i18n.locale()).app_name : undefined) ?? props.item.displayName} pinned={Boolean(props.activityPinned)}
+            onSetPinned={(pinned) => props.onSetActivityPin?.(pinned)} />
+        </Show>
+        <Show when={overflowItems().length > 0}>
+          <Dropdown
+            align="end"
+            items={overflowItems()}
+            onSelect={selectOverflowAction}
+            triggerAriaLabel={i18n.t('uiCopy.app.moreActions')}
+            triggerClass="ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-[var(--floe-state-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8"
+            trigger={(
+              <span
+                data-app-action="more"
+                class="inline-flex items-center justify-center"
+                title={i18n.t('uiCopy.app.moreActions')}
+              >
+                <MoreHorizontal class="h-4 w-4" />
+              </span>
+            )}
+          />
+        </Show>
+      </div>
+    </section>
+  );
+}
+
+function PluginUninstallDialog(props: {
+  widgetCount?: number;
+  item: AppInventoryItem;
+  open: boolean;
+  pending: boolean;
+  onClose: () => void;
+  onDismissed: () => void;
+  onCommand: (command: AppLifecycleCommand) => void;
+}): JSX.Element {
+  const i18n = useI18n();
+  const [retention, setRetention] = createSignal<'keep_data' | 'delete_data'>('keep_data');
+  let wasPresent = false;
+  let wasOpen = false;
+  createEffect(() => {
+    const open = props.open;
+    if (open && !wasOpen) {
+      setRetention('keep_data');
+    }
+    wasOpen = open;
+  });
+  const submit = () => props.onCommand({
+    type: 'uninstall',
+    appInstanceID: props.item.appInstanceID!,
+    expectedManagementRevision: props.item.managementRevision!,
+    dataRetention: retention(),
+  });
+  return (
+    <Dialog
+      open={props.open}
+      onOpenChange={(open) => { if (!open) props.onClose(); }}
+      onPresenceChange={(present) => {
+        const dismissed = wasPresent && !present;
+        wasPresent = present;
+        // The card trigger is hidden when narrow layouts show details. Return
+        // to the surviving product destination after modal isolation ends.
+        if (dismissed && !props.open) queueMicrotask(props.onDismissed);
+      }}
+      title={i18n.t('uiCopy.app.uninstallTitle', { plugin: props.item.displayName })}
+      bodyDescription={i18n.t('uiCopy.app.uninstallDescription')}
+      footer={(
+        <div class="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button class={PLUGIN_MOBILE_TOUCH_TARGET_CLASS} variant="outline" size="sm" disabled={props.pending} onClick={props.onClose}>{i18n.t('common.actions.cancel')}</Button>
+          <Button
+            data-app-uninstall-confirm
+            class={PLUGIN_MOBILE_TOUCH_TARGET_CLASS}
+            variant={retention() === 'delete_data' ? 'destructive' : 'primary'}
+            size="sm"
+            loading={props.pending}
+            disabled={props.pending}
+            onClick={submit}
+          >
+            {i18n.t('uiCopy.app.uninstall')}
+          </Button>
+        </div>
+      )}
+    >
+      <div class="space-y-4">
+        <AppIdentityHeader item={props.item} />
+        <p class="text-[length:var(--floe-type-body)] text-muted-foreground" data-app-uninstall-layout-impact>{i18n.t('uiCopy.app.continuity.uninstallImpact')}</p>
+        <Show when={props.widgetCount !== undefined}><p class="text-[length:var(--floe-type-body)]">{i18n.t('uiCopy.app.continuity.widgetCount', { count: props.widgetCount ?? 0 })}</p></Show>
+        <div class="space-y-2" role="radiogroup" aria-label={i18n.t('uiCopy.app.uninstallDataChoice')}>
+          <DataRetentionChoice
+            checked={retention() === 'keep_data'}
+            label={i18n.t('uiCopy.app.keepData')}
+            description={i18n.t('uiCopy.app.keepDataDescription')}
+            onSelect={() => setRetention('keep_data')}
+          />
+          <DataRetentionChoice
+            checked={retention() === 'delete_data'}
+            label={i18n.t('uiCopy.app.deleteData')}
+            description={i18n.t('uiCopy.app.deleteDataDescription')}
+            destructive
+            onSelect={() => setRetention('delete_data')}
+          />
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function DataRetentionChoice(props: {
+  checked: boolean;
+  label: string;
+  description: string;
+  destructive?: boolean;
+  onSelect: () => void;
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={props.checked}
+      class={cn(
+        'flex min-h-[44px] w-full cursor-pointer items-start gap-3 rounded-md border p-3 text-left transition-[background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
+        props.checked
+          ? props.destructive
+            ? 'border-destructive bg-destructive/10 ring-1 ring-destructive/40'
+            : 'border-primary bg-primary/10 ring-1 ring-primary/35'
+          : 'border-border hover:bg-muted/50',
+      )}
+      data-selected={props.checked ? 'true' : 'false'}
+      onClick={props.onSelect}
+    >
+      <span
+        aria-hidden="true"
+        class={cn(
+          'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2',
+          props.checked
+            ? props.destructive ? 'border-destructive' : 'border-primary'
+            : 'border-muted-foreground/50',
+        )}
+      >
+        <Show when={props.checked}>
+          <span class={cn('h-2.5 w-2.5 rounded-full', props.destructive ? 'bg-destructive' : 'bg-primary')} />
+        </Show>
+      </span>
+      <span class="min-w-0">
+        <span class={cn('block text-[length:var(--floe-type-body)] font-medium', props.destructive && 'text-destructive')}>{props.label}</span>
+        <span class="mt-1 block text-xs leading-5 text-muted-foreground">{props.description}</span>
+      </span>
+    </button>
+  );
+}
+
+function primaryActionDataID(action: AppPrimaryAction): string {
+  if (action === 'open') return 'open';
+  if (action === 'review_update') return 'update-external';
+  return action.replace('review_', '').replace('view_', '');
+}
+
+function primaryActionIcon(action: AppPrimaryAction) {
+  switch (action) {
+    case 'install': return Download;
+    case 'open': return CheckCircle;
+    case 'review_update': return Refresh;
+    case 'enable': return Play;
+    case 'view_permissions':
+    case 'view_policy':
+    case 'view_attention': return Shield;
+    case 'view_runtime':
+    case 'view_diagnostics':
+    case 'view_details': return CheckCircle;
+  }
+}
+
+function DetailStat(props: { label: string; value: string }): JSX.Element {
+  return (
+    <div class="border-t pt-2">
+      <div class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{props.label}</div>
+      <div class="mt-1 truncate text-xs text-foreground">{props.value}</div>
+    </div>
+  );
+}
+
+function filterItems(
+  items: readonly AppInventoryItem[],
+  filters: Readonly<{
+    query: string;
+    category: PluginPresentationCategory | 'all';
+    source: PluginSourceFilter;
+    lifecycle: PluginLifecycleFilter;
+  }>,
+  i18n: I18nHelpers,
+  locale: string,
+): AppInventoryItem[] {
+  const query = filters.query.normalize('NFKC').trim().toLocaleLowerCase(locale);
+  return items.filter((item) => {
+    if (filters.category !== 'all' && item.category !== filters.category) return false;
+    if (filters.source === 'official' && (!item.officialCatalog || item.officialCatalog.sourceKind === 'community')) return false;
+    if (filters.source === 'community' && item.officialCatalog && item.officialCatalog.sourceKind !== 'community') return false;
+    if (filters.lifecycle !== 'all' && item.lifecycleState !== filters.lifecycle) return false;
+    if (!query) return true;
+    const presentation = item.presentation
+      ? resolveAuthorPresentation(item.presentation, locale)
+      : !item.appInstanceID && item.officialCatalog
+        ? resolveAppPresentation(item.officialCatalog, locale)
+        : undefined;
+    const fields = [
+      presentation?.app_name ?? item.displayName,
+      presentation?.summary ?? item.description,
+      presentation?.publisher_name ?? item.publisher,
+      item.appID,
+      appLifecycleLabel(item, i18n),
+      item.officialCatalog?.stableVersion,
+      item.version,
+      appCategoryLabel(item.category, i18n),
+      ...(presentation?.keywords ?? item.searchKeywords),
+    ];
+    return fields.some((field) => String(field ?? '').normalize('NFKC').toLocaleLowerCase(locale).includes(query));
+  });
+}
+
+function initialTabForProjection(projection?: AppInventoryProjection): AppCenterTab {
+  if (projection && projection.items.every((item) => !item.appInstanceID)) {
+    return 'discover';
+  }
+  return 'installed';
+}
+
+function tabForItem(item: AppInventoryItem): AppCenterTab {
+  if (item.lifecycleState === 'update_available') return 'updates';
+  if (item.appInstanceID) return 'installed';
+  return 'discover';
+}
+
+function messageFromUnknown(error: unknown): string | null {
+  if (!error) return null;
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+function AutomaticUpdatePreference(props: { item: AppInventoryItem; disabled: boolean; onChange: (enabled: boolean) => Promise<unknown> }): JSX.Element {
+  const i18n = useI18n();
+  const [pending, setPending] = createSignal(false);
+  const [error, setError] = createSignal<string>();
+  return <section class="space-y-2 rounded-control bg-[var(--floe-well)] p-3">
+    <label class="flex min-h-11 items-center justify-between gap-3 text-sm">
+      <span>{i18n.t('uiCopy.app.distribution.automaticUpdates')}</span>
+      <input type="checkbox" role="switch" checked={props.item.automaticUpdates === true} disabled={pending() || props.disabled} onChange={async (event) => {
+        const enabled = event.currentTarget.checked;
+        setPending(true); setError(undefined);
+        try { await props.onChange(enabled); } catch { setError(i18n.t('uiCopy.app.distribution.preferenceFailed')); } finally { setPending(false); }
+      }} />
+    </label>
+    <p class="text-xs leading-5 text-muted-foreground">{i18n.t('uiCopy.app.distribution.automaticUpdatesHint')}</p>
+    <Show when={error()}>{(message) => <p role="alert" class="text-xs text-destructive">{message()}</p>}</Show>
+  </section>;
+}

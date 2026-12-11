@@ -1060,13 +1060,13 @@ describe('runtimeWorkbenchLayout', () => {
         },
         {
           widget_id: 'widget-plugin-1',
-          widget_type: 'redeven.plugin',
+          widget_type: 'redeven.app',
           revision: 4,
           updated_at_unix_ms: 212,
           state: {
-            kind: 'plugin',
-            plugin_instance_id: ' instance-containers ',
-            plugin_id: ' io.example.metrics ',
+            kind: 'app',
+            app_instance_id: ' instance-containers ',
+            app_id: ' io.example.metrics ',
             surface_id: ' containers ',
             display_name: ' Containers ',
             expected_management_revision: 7,
@@ -1092,9 +1092,9 @@ describe('runtimeWorkbenchLayout', () => {
       },
     });
     expect(states['widget-plugin-1']?.state).toEqual({
-      kind: 'plugin',
-      plugin_instance_id: 'instance-containers',
-      plugin_id: 'io.example.metrics',
+      kind: 'app',
+      app_instance_id: 'instance-containers',
+      app_id: 'io.example.metrics',
       surface_id: 'containers',
       display_name: 'Containers',
       expected_management_revision: 7,
@@ -1106,11 +1106,11 @@ describe('runtimeWorkbenchLayout', () => {
       widget_states: [
         {
           widget_id: 'fractional-revision',
-          widget_type: 'redeven.plugin',
+          widget_type: 'redeven.app',
           state: {
-            kind: 'plugin',
-            plugin_instance_id: 'instance',
-            plugin_id: 'demo',
+            kind: 'app',
+            app_instance_id: 'instance',
+            app_id: 'demo',
             surface_id: 'main',
             display_name: 'Demo',
             expected_management_revision: 1.5,
@@ -1118,21 +1118,21 @@ describe('runtimeWorkbenchLayout', () => {
         },
         {
           widget_id: 'missing-instance',
-          widget_type: 'redeven.plugin',
-          state: { kind: 'plugin', plugin_id: 'demo', surface_id: 'main', expected_management_revision: 1 },
+          widget_type: 'redeven.app',
+          state: { kind: 'app', app_id: 'demo', surface_id: 'main', expected_management_revision: 1 },
         },
         {
           widget_id: 'missing-revision',
-          widget_type: 'redeven.plugin',
-          state: { kind: 'plugin', plugin_instance_id: 'instance', plugin_id: 'demo', surface_id: 'main' },
+          widget_type: 'redeven.app',
+          state: { kind: 'app', app_instance_id: 'instance', app_id: 'demo', surface_id: 'main' },
         },
         {
           widget_id: 'polluted-state',
-          widget_type: 'redeven.plugin',
+          widget_type: 'redeven.app',
           state: {
-            kind: 'plugin',
-            plugin_instance_id: 'instance',
-            plugin_id: 'demo',
+            kind: 'app',
+            app_instance_id: 'instance',
+            app_id: 'demo',
             surface_id: 'main',
             expected_management_revision: 1,
             current_path: '/not-a-plugin-field',

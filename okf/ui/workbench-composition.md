@@ -16,7 +16,7 @@ Published matte palettes own canvas/widget/header/selection colors. Product adap
 
 Existing layouts, including intentionally empty advanced revisions, never reseed. Published controls own placeholders; locale changes update copy.
 
-`workbench_layout_runtime` schema v6 appends sticky-note title via contiguous 5→6 migration. Handlers use current schema and persist material changes.
+`workbench_layout_runtime` v6 added sticky-note titles. Schema v7 atomically updates saved App widget types, identity fields and replay events. Widget IDs, geometry, revisions and event order survive restart. Conflicting identity rolls back; layout grants no execution authority.
 
 ## Input ownership
 Exported local-scroll viewport props declare `data-floe-canvas-wheel-interactive="true"` and a local-scroll role. Text-selection markers are separate and grant no wheel ownership unless combined with those props. Selected-widget boundaries guard canvas zoom. Image fit/actual-size reset deterministically; Ctrl/Cmd-wheel and keyboard `+`, `-`, `0`, `1` stay image-viewport scoped.

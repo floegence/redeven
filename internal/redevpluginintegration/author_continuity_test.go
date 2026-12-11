@@ -227,7 +227,7 @@ func TestPluginConversationContinuesAcrossDisconnectAndRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	options := ai.RunOptions{NoUserInteraction: true, ToolAllowlist: []string{"app_author_get_status"}}
-	receipt, err := svc.SendUserTurn(t.Context(), meta, ai.SendUserTurnRequest{StorageGeneration: svc.StorageGeneration(), PluginDraftID: draft.ID, Create: &ai.CreateThreadRequest{ClientRequestID: "first", PermissionType: config.AIPermissionFullAccess}, Input: ai.RunInput{Text: "Read project status."}, Options: options})
+	receipt, err := svc.SendUserTurn(t.Context(), meta, ai.SendUserTurnRequest{StorageGeneration: svc.StorageGeneration(), AppDraftID: draft.ID, Create: &ai.CreateThreadRequest{ClientRequestID: "first", PermissionType: config.AIPermissionFullAccess}, Input: ai.RunInput{Text: "Read project status."}, Options: options})
 	if err != nil {
 		t.Fatal(err)
 	}

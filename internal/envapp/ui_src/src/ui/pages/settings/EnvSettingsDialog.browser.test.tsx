@@ -80,7 +80,7 @@ vi.mock('./EnvSettingsPageContext', async original => {
 vi.mock('./sections/ConnectionSection', () => ({ ConnectionSection: () => <p>Generic current connection</p> }));
 vi.mock('../../services/localApi', async original => ({ ...await original<object>(), fetchLocalApiJSON: async (url: string) => {
   if (url.endsWith('/storage/tasks')) return { entries: [{ id: 'thread-storage', tessiven_canvas_id: storageTaskOwner.canvasID, title: 'Storage conversation', available: true, can_clean: true, complete: true, bytes: 100, files: 1 }], next_cursor: '' };
-  if (url.endsWith('/storage')) return { scanning: false, completed: 5, sampled_at: 1794801600000, volume: { total: 1000000000000, free: 640000000000, used: 360000000000 }, entries: ['plugins', 'skills', 'flower', 'snapshots', 'task_files', 'automation'].map(id => ({ id, path: `/environment/${id}`, kind: 'persistent', backup: 'environment', bytes: 1000, present: true, complete: true, sampled_at: 1794801600000, files: 12, directories: 2, parts: [{ name: 'data', kind: 'directory', bytes: 1000, files: 12 }], other_bytes: 0, other_count: 0 })) };
+  if (url.endsWith('/storage')) return { scanning: false, completed: 5, sampled_at: 1794801600000, volume: { total: 1000000000000, free: 640000000000, used: 360000000000 }, entries: ['apps', 'skills', 'flower', 'snapshots', 'task_files', 'automation'].map(id => ({ id, path: `/environment/${id}`, kind: 'persistent', backup: 'environment', bytes: 1000, present: true, complete: true, sampled_at: 1794801600000, files: 12, directories: 2, parts: [{ name: 'data', kind: 'directory', bytes: 1000, files: 12 }], other_bytes: 0, other_count: 0 })) };
   if (url.includes('history-retention?')) return retention;
   if (url.includes('history-retention')) return { supported: true, can_manage: true, defaults: { max_lines: 1000, max_bytes: 1048576 } };
   throw new Error(`Unexpected settings request: ${url}`);
@@ -573,7 +573,7 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
   const aiGroup = browserNavigation.closest('.floe-settings-navigation__group')!;
   expect(aiGroup.querySelector('.floe-settings-navigation__label')?.textContent).toBe('AI configuration');
   expect([...aiGroup.querySelectorAll('[data-settings-nav-item]')].map(item => item.getAttribute('data-settings-nav-item'))).toEqual(['ai', 'browser', 'extensions']);
-  expect(document.querySelector('[data-settings-nav-item=plugins]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Installed Apps');
+  expect(document.querySelector('[data-settings-nav-item=apps]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Installed Apps');
   expect(browserNavigation.textContent).toBe('Browser and desktop');
   expect(document.querySelector('[data-floe-dialog-header]')?.textContent).toContain('Browser and desktop');
   expect(document.querySelector('[data-settings-nav-item=applications]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Runtime Environment');

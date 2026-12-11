@@ -250,7 +250,7 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("/api/local/runtime", s.handleRuntime)
 	mux.HandleFunc("/api/local/direct/connect_artifact", s.handleConnectArtifact)
 	mux.HandleFunc("/api/local/direct/artifact/spend", s.handleArtifactSpend)
-	mux.HandleFunc("/api/local/plugin/session/ready", s.handlePluginSessionReady)
+	mux.HandleFunc("/api/local/app/session/ready", s.handlePluginSessionReady)
 	mux.HandleFunc("/api/local/environment", s.handleEnvironment)
 	mux.HandleFunc("/api/local/agent/version/latest", s.handleLatestVersion)
 	mux.HandleFunc("/_redevplugin/api/plugins", s.handlePluginPlatform)
@@ -1363,7 +1363,7 @@ func (s *Server) handlePluginPlatform(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "access password required", http.StatusLocked)
 		return
 	}
-	credential := strings.TrimSpace(r.Header.Get(sessionhop.HeaderPluginSessionCredential))
+	credential := strings.TrimSpace(r.Header.Get(sessionhop.HeaderAppSessionCredential))
 	channelID, ok := s.a.ResolvePluginSessionCredential(credential)
 	if !ok || !s.pluginAccessAllowsRequest(r, channelID) {
 		http.Error(w, "plugin session unavailable", http.StatusForbidden)
@@ -1371,7 +1371,7 @@ func (s *Server) handlePluginPlatform(w http.ResponseWriter, r *http.Request) {
 	}
 	next := r.Clone(r.Context())
 	next.Header = r.Header.Clone()
-	next.Header.Del(sessionhop.HeaderPluginSessionCredential)
+	next.Header.Del(sessionhop.HeaderAppSessionCredential)
 	next.Header.Del(sessionhop.HeaderChannelID)
 	s.appServer.ServeHTTP(w, appserver.WithLocalUIPluginRoute(next, channelID))
 	if _, stillActive := s.a.ResolvePluginSessionCredential(credential); !stillActive {
@@ -1399,17 +1399,17 @@ func (s *Server) handlePluginSessionReady(w http.ResponseWriter, r *http.Request
 	decoder.DisallowUnknownFields()
 	var request pluginSessionReadyRequest
 	if err := decoder.Decode(&request); err != nil {
-		writePluginSessionReadyError(w, http.StatusBadRequest, "INVALID_PLUGIN_SESSION_READY_REQUEST", "Invalid plugin session readiness request.")
+		writePluginSessionReadyError(w, http.StatusBadRequest, "INVALID_APP_SESSION_READY_REQUEST", "Invalid app session readiness request.")
 		return
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		writePluginSessionReadyError(w, http.StatusBadRequest, "INVALID_PLUGIN_SESSION_READY_REQUEST", "Invalid plugin session readiness request.")
+		writePluginSessionReadyError(w, http.StatusBadRequest, "INVALID_APP_SESSION_READY_REQUEST", "Invalid app session readiness request.")
 		return
 	}
-	credential := strings.TrimSpace(r.Header.Get(sessionhop.HeaderPluginSessionCredential))
+	credential := strings.TrimSpace(r.Header.Get(sessionhop.HeaderAppSessionCredential))
 	accessSessionID, _, ok := s.activeLocalAccessSession(r)
 	if !ok {
-		writePluginSessionReadyError(w, http.StatusForbidden, "LOCAL_PLUGIN_SESSION_UNAVAILABLE", "Plugin session is unavailable.")
+		writePluginSessionReadyError(w, http.StatusForbidden, "LOCAL_APP_SESSION_UNAVAILABLE", "App session is unavailable.")
 		return
 	}
 	state, settled := s.pluginSessionReadiness(request.ChannelID, credential, accessSessionID)
@@ -1423,7 +1423,7 @@ func (s *Server) handlePluginSessionReady(w http.ResponseWriter, r *http.Request
 		s.recordPluginSessionDiagnostic("readiness_rejected", request.ChannelID, "plugin session readiness binding unavailable", map[string]any{
 			"state": pluginSessionBindingStateName(state),
 		})
-		writePluginSessionReadyError(w, http.StatusForbidden, "LOCAL_PLUGIN_SESSION_UNAVAILABLE", "Plugin session is unavailable.")
+		writePluginSessionReadyError(w, http.StatusForbidden, "LOCAL_APP_SESSION_UNAVAILABLE", "App session is unavailable.")
 		return
 	}
 
@@ -1437,7 +1437,7 @@ func (s *Server) handlePluginSessionReady(w http.ResponseWriter, r *http.Request
 	case <-r.Context().Done():
 		return
 	case <-timer.C:
-		writePluginSessionReadyError(w, http.StatusServiceUnavailable, "LOCAL_PLUGIN_SESSION_STARTING", "Plugin session is still starting.")
+		writePluginSessionReadyError(w, http.StatusServiceUnavailable, "LOCAL_APP_SESSION_STARTING", "App session is still starting.")
 		return
 	case <-settled:
 	}
@@ -1447,7 +1447,7 @@ func (s *Server) handlePluginSessionReady(w http.ResponseWriter, r *http.Request
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	writePluginSessionReadyError(w, http.StatusGone, "LOCAL_PLUGIN_SESSION_CLOSED", "Plugin session closed before it became ready.")
+	writePluginSessionReadyError(w, http.StatusGone, "LOCAL_APP_SESSION_CLOSED", "App session closed before it became ready.")
 }
 
 func (s *Server) recordPluginSessionDiagnostic(kind, channelID, message string, detail map[string]any) {
@@ -2063,7 +2063,7 @@ type connectArtifactEnvelope struct {
 	CriticalScopeProjectionJSON string          `json:"critical_scope_projection_json"`
 	SpendScope                  localSpendScope `json:"spend_scope"`
 	ChannelID                   string          `json:"channel_id"`
-	PluginSessionCredential     string          `json:"plugin_session_credential"`
+	PluginSessionCredential     string          `json:"app_session_credential"`
 }
 
 type localSpendScope struct {
@@ -2086,7 +2086,7 @@ func (envelope connectArtifactEnvelope) MarshalJSON() ([]byte, error) {
 		CriticalScopeProjectionJSON string          `json:"critical_scope_projection_json"`
 		SpendScope                  localSpendScope `json:"spend_scope"`
 		ChannelID                   string          `json:"channel_id"`
-		PluginSessionCredential     string          `json:"plugin_session_credential"`
+		PluginSessionCredential     string          `json:"app_session_credential"`
 	}
 	return json.Marshal(wire{
 		Version: envelope.Version, ConnectArtifact: string(envelope.ConnectArtifact),
@@ -2106,7 +2106,7 @@ func (envelope *connectArtifactEnvelope) UnmarshalJSON(data []byte) error {
 		CriticalScopeProjectionJSON string          `json:"critical_scope_projection_json"`
 		SpendScope                  localSpendScope `json:"spend_scope"`
 		ChannelID                   string          `json:"channel_id"`
-		PluginSessionCredential     string          `json:"plugin_session_credential"`
+		PluginSessionCredential     string          `json:"app_session_credential"`
 	}
 	var decoded wire
 	if err := json.Unmarshal(data, &decoded); err != nil {

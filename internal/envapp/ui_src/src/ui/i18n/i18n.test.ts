@@ -554,6 +554,10 @@ describe('Env App i18n dictionaries', () => {
   });
 
   it('rejects generic English product concepts and translation-generator markers', () => {
+    const violations: string[] = [];
+    const forbidden = FORBIDDEN_GENERIC_ENGLISH_TERMS.map((term) => ({
+      term, pattern: new RegExp(`\\b${term.replaceAll(' ', '[\\s-]+')}\\b`, 'i'),
+    }));
     for (const locale of SUPPORTED_LOCALES.filter((candidate) => candidate !== 'en-US')) {
       const leaves = collectLeaves(dictionaries[locale]);
       for (const [key, leaf] of Object.entries(leaves)) {
@@ -561,17 +565,18 @@ describe('Env App i18n dictionaries', () => {
           .join('\n')
           .replace(/\{[^}]+\}/g, '')
           .replace(/`[^`]+`/g, '');
-        expect(value, `${locale}:${key}`).not.toMatch(/ZXQ(?:KEEP|SEG|GARDER)|QXZ/);
-        for (const term of FORBIDDEN_GENERIC_ENGLISH_TERMS) {
+        if (/ZXQ(?:KEEP|SEG|GARDER)|QXZ/.test(value)) violations.push(`${locale}:${key}: translation marker`);
+        for (const { term, pattern } of forbidden) {
           // The product requirement fixes this exact localized notice, including Runtime.
           if (locale === 'zh-CN' && key === 'flowerSurface.settings.dialogChatGPTLocalOnly' && term === 'Runtime') {
             expect(value).toBe('ChatGPT 官方登录仅支持本机 Desktop 或本地 Runtime。');
             continue;
           }
-          expect(value, `${locale}:${key}:${term}`).not.toMatch(new RegExp(`\\b${term.replaceAll(' ', '[\\s-]+')}\\b`, 'i'));
+          if (pattern.test(value)) violations.push(`${locale}:${key}:${term}`);
         }
       }
     }
+    expect(violations).toEqual([]);
   });
 
   it('allows identical English copy only for short names, technical terms, or code literals', () => {
@@ -717,10 +722,10 @@ describe('Env App i18n dictionaries', () => {
     expect(en.t('settings.connection.description')).toContain('Redeven');
     expect(en.t('settings.connection.description')).toContain('Desktop');
     expect(en.t('settings.connection.description')).toContain('Runtime');
-    expect(en.tn('uiCopy.plugin.external.reportChanges', 1)).toBe('1 change');
-    expect(en.tn('uiCopy.plugin.external.reportChanges', 2)).toBe('2 changes');
-    expect(en.tn('uiCopy.plugin.external.additionalDeclarations', 1)).toContain('1 additional standard declaration is');
-    expect(en.tn('uiCopy.plugin.external.additionalDeclarations', 2)).toContain('2 additional standard declarations are');
+    expect(en.tn('uiCopy.app.external.reportChanges', 1)).toBe('1 change');
+    expect(en.tn('uiCopy.app.external.reportChanges', 2)).toBe('2 changes');
+    expect(en.tn('uiCopy.app.external.additionalDeclarations', 1)).toContain('1 additional standard declaration is');
+    expect(en.tn('uiCopy.app.external.additionalDeclarations', 2)).toContain('2 additional standard declarations are');
 
     const deDE = createI18nHelpers('de-DE');
     expect(deDE.t('chatActivity.command')).toBe('Befehl');
@@ -739,9 +744,9 @@ describe('Env App i18n dictionaries', () => {
     expect(ruRU.tn('flowerSurface.attachments.lines', 1)).toBe('1 строка');
     expect(ruRU.tn('flowerSurface.attachments.lines', 2)).toBe('2 строки');
     expect(ruRU.tn('flowerSurface.attachments.lines', 5)).toBe('5 строк');
-    expect(ruRU.tn('uiCopy.plugin.external.reportChanges', 1)).toBe('1 изменение');
-    expect(ruRU.tn('uiCopy.plugin.external.reportChanges', 2)).toBe('2 изменения');
-    expect(ruRU.tn('uiCopy.plugin.external.reportChanges', 5)).toBe('5 изменений');
+    expect(ruRU.tn('uiCopy.app.external.reportChanges', 1)).toBe('1 изменение');
+    expect(ruRU.tn('uiCopy.app.external.reportChanges', 2)).toBe('2 изменения');
+    expect(ruRU.tn('uiCopy.app.external.reportChanges', 5)).toBe('5 изменений');
 
     const esES = createI18nHelpers('es-ES');
     expect(esES.tn('shell.flowerCompanion.summary.withoutTitle.needsAttention', 1)).toBe('Una tarea requiere tu atención');
@@ -913,7 +918,7 @@ describe('Env App and Desktop i18n contract', () => {
     const shellSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/EnvAppShell.tsx'), 'utf8');
     expect(appSource).toContain("searchPlaceholder: t('shell.framework.searchCommands')");
     expect(appSource).not.toContain('statusIndicator');
-    expect(shellSource).toContain("label: i18n.t('uiCopy.plugin.panelTitle')");
+    expect(shellSource).toContain("label: i18n.t('uiCopy.app.panelTitle')");
     expect(shellSource).not.toContain("label: 'Plugins'");
     expect(dictionaries['zh-CN'].shell.framework).toMatchObject({
       searchCommands: '搜索命令...',
@@ -921,7 +926,7 @@ describe('Env App and Desktop i18n contract', () => {
     });
     expect(Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [
       locale,
-      dictionaries[locale].uiCopy.plugin.panelTitle,
+      dictionaries[locale].uiCopy.app.panelTitle,
     ]))).toEqual({
       'en-US': 'Apps',
       'zh-CN': '应用',
@@ -936,7 +941,7 @@ describe('Env App and Desktop i18n contract', () => {
     });
     expect(Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [
       locale,
-      dictionaries[locale].uiCopy.plugin.centerTitle,
+      dictionaries[locale].uiCopy.app.centerTitle,
     ]))).toEqual({
       'en-US': 'App Center',
       'zh-CN': '应用中心',
@@ -952,12 +957,12 @@ describe('Env App and Desktop i18n contract', () => {
     expect(Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [
       locale,
       [
-        dictionaries[locale].uiCopy.plugin.creationTitle,
-        dictionaries[locale].uiCopy.plugin.creation.studio,
-        dictionaries[locale].uiCopy.plugin.addPlugin,
-        dictionaries[locale].settings.plugins.installed,
-        dictionaries[locale].settings.plugins.generation,
-        dictionaries[locale].settings.plugins.target,
+        dictionaries[locale].uiCopy.app.creationTitle,
+        dictionaries[locale].uiCopy.app.creation.studio,
+        dictionaries[locale].uiCopy.app.addPlugin,
+        dictionaries[locale].settings.apps.installed,
+        dictionaries[locale].settings.apps.generation,
+        dictionaries[locale].settings.apps.target,
       ],
     ]))).toEqual({
       'en-US': ['Create an app', 'App studio', 'Add app', 'Installed apps', 'App creation', 'App settings'],

@@ -5,15 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFlowerAttachmentController } from '../../../../../flower_ui/src/attachments/createFlowerAttachmentController';
 import { createFlowerComposerDraftCoordinator } from '../../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 import { captureSessionRestartState, restoreSessionRestartState } from './sessionRestart';
-import { capturePluginDraftsForRestart, restorePluginDraftsAfterRestart } from '../plugins/pluginComposerPersistence';
+import { captureAppDraftsForRestart, restoreAppDraftsAfterRestart } from '../apps/appComposerPersistence';
 
-vi.mock('../plugins/pluginComposerPersistence', () => ({
-  capturePluginDraftsForRestart: vi.fn(async () => []),
-  restorePluginDraftsAfterRestart: vi.fn(async () => {}),
+vi.mock('../apps/appComposerPersistence', () => ({
+  captureAppDraftsForRestart: vi.fn(async () => []),
+  restoreAppDraftsAfterRestart: vi.fn(async () => {}),
 }));
 
 describe('Env App restart state', () => {
-  beforeEach(() => { vi.mocked(capturePluginDraftsForRestart).mockReset().mockResolvedValue([]); vi.mocked(restorePluginDraftsAfterRestart).mockReset().mockResolvedValue(); });
+  beforeEach(() => { vi.mocked(captureAppDraftsForRestart).mockReset().mockResolvedValue([]); vi.mocked(restoreAppDraftsAfterRestart).mockReset().mockResolvedValue(); });
   afterEach(() => vi.unstubAllGlobals());
 
   it('restores the frozen page reference and the once-only marker after removal', async () => {
@@ -69,20 +69,20 @@ describe('Env App restart state', () => {
     const file = new File(['plugin file bytes'], 'reference.txt', { type: 'text/plain', lastModified: 123 });
     const snapshot = { scope_id: 'pending-plugin', value: { text: 'Keep this draft', mode: 'ordinary' as const, attachments: [], references: [] }, files: [{ local_id: 'file-1', file }] };
     original.restoreDraft(snapshot);
-    vi.mocked(capturePluginDraftsForRestart).mockResolvedValue([{ id: 'draft-1', composer: snapshot, comment: { schema: 3, comments: [{ id: 'comment-1', text: 'Make the controls compact', regions: [] }] } }]);
-    const workspace = { viewMode: 'activity' as const, activityID: 'files', pluginDraftID: 'draft-1' };
+    vi.mocked(captureAppDraftsForRestart).mockResolvedValue([{ id: 'draft-1', composer: snapshot, comment: { schema: 3, comments: [{ id: 'comment-1', text: 'Make the controls compact', regions: [] }] } }]);
+    const workspace = { viewMode: 'activity' as const, activityID: 'files', appDraftID: 'draft-1' };
     const state = await captureSessionRestartState(original, workspace);
     expect(state.files).toHaveLength(2);
     expect(new Set(state.files.map(entry => entry.id)).size).toBe(2);
     let commit: (() => void) | undefined;
-    vi.mocked(restorePluginDraftsAfterRestart).mockImplementation(() => new Promise(resolve => { commit = resolve; }));
+    vi.mocked(restoreAppDraftsAfterRestart).mockImplementation(() => new Promise(resolve => { commit = resolve; }));
     const restored = createFlowerComposerDraftCoordinator();
     let completed = false;
     const pending = restoreSessionRestartState(restored, state).then(value => { completed = true; return value; });
     await vi.waitFor(() => expect(commit).toBeDefined());
     expect(completed).toBe(false);
     expect(restored.scopes()).toEqual([]);
-    const entries = vi.mocked(restorePluginDraftsAfterRestart).mock.calls[0]![0];
+    const entries = vi.mocked(restoreAppDraftsAfterRestart).mock.calls[0]![0];
     expect(entries[0]).toMatchObject({ id: 'draft-1', comment: { schema: 3, comments: [{ id: 'comment-1', text: 'Make the controls compact', regions: [] }] }, composer: { value: { text: 'Keep this draft' } } });
     expect(await entries[0]!.composer!.files[0]!.file.text()).toBe('plugin file bytes');
     expect(entries[0]!.composer!.files[0]!.file.lastModified).toBe(123);
@@ -95,7 +95,7 @@ describe('Env App restart state', () => {
     const original = createFlowerComposerDraftCoordinator();
     original.open('pending').mutate(value => ({ ...value, text: 'Retain the original' }));
     const state = await captureSessionRestartState(original, { viewMode: 'activity', activityID: 'files' });
-    vi.mocked(restorePluginDraftsAfterRestart).mockRejectedValue(new Error('Storage unavailable'));
+    vi.mocked(restoreAppDraftsAfterRestart).mockRejectedValue(new Error('Storage unavailable'));
     const restored = createFlowerComposerDraftCoordinator();
     await expect(restoreSessionRestartState(restored, state)).rejects.toThrow('Storage unavailable');
     expect(restored.scopes()).toEqual([]);

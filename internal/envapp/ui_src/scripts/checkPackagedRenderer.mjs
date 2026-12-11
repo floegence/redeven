@@ -56,11 +56,11 @@ const builtPluginInstallPreview = {
 const builtPluginInspectRequest = {
   intent: { action: 'install' },
   expected_archive_sha256: builtPluginRelease.asset.sha256,
-  expected_plugin_id: builtPluginRelease.app_id, expected_publisher_id: builtPluginRelease.publisher_id,
+  expected_app_id: builtPluginRelease.app_id, expected_publisher_id: builtPluginRelease.publisher_id,
   expected_version: builtPluginRelease.version, expected_package_sha256: builtPluginPackageHashes.package_sha256,
   expected_security_summary_sha256: builtPluginSummarySHA256, expected_contract_set_sha256: builtPluginContractSetSHA256,
   source: { kind: 'github_repository', url: 'https://github.com/floegence/redeven-official-plugins', host: 'redeven',
-    tag: builtPluginRelease.source.tag, plugin_id: builtPluginRelease.app_id,
+    tag: builtPluginRelease.source.tag, app_id: builtPluginRelease.app_id,
     repository_id: '1289352675', release_id: '21', asset_id: '22' },
 };
 const builtPluginProvenance = {
@@ -73,7 +73,7 @@ const builtPluginProvenance = {
 const builtPluginInspection = {
   inspection_id: 'inspection_built_renderer', expires_at: '2099-01-01T00:00:00Z',
   intent: { action: 'install', plugin_instance_id: builtPluginInstanceID },
-  publisher_id: builtPluginRelease.publisher_id, plugin_id: builtPluginRelease.app_id, version: builtPluginRelease.version,
+  publisher_id: builtPluginRelease.publisher_id, app_id: builtPluginRelease.app_id, version: builtPluginRelease.version,
   inspected_hashes: builtPluginPackageHashes, source_provenance: builtPluginProvenance,
   execution_approval: { state: 'pending', reason_codes: [], assessed_at: '2026-11-06T00:00:00Z' },
   update_eligibility: { state: 'manual_only', reason_codes: [], assessed_at: '2026-11-06T00:00:00Z' },
@@ -341,7 +341,7 @@ function builtPluginPresentationCatalog() {
     default_locale: 'en-US',
     locales: [{
       locale: 'en-US',
-      plugin_name: 'Fixture Plugin',
+      app_name: 'Fixture Plugin',
       publisher_name: 'Fixture Publisher',
       summary: 'A repository-bound plugin fixture for renderer verification.',
       description: ['This fixture exercises the verified plugin presentation path.'],
@@ -360,7 +360,7 @@ function builtPluginMarketDetail() {
     publisher_id: builtPluginRelease.publisher_id,
     presentation: {
       default_locale: presentation.default_locale,
-      locales: presentation.locales.map(({ plugin_name: app_name, ...locale }) => ({ ...locale, app_name })),
+      locales: presentation.locales,
     },
     categories: ['development'],
     channels: ['stable'],
@@ -402,10 +402,10 @@ function builtPluginInstalledPlugin() {
     management_revision: 1,
     revoke_epoch: 0,
     manifest: {
-      schema_version: 'redevplugin.manifest.v9',
+      schema_version: 'redevplugin.manifest.v10',
       publisher: { publisher_id: builtPluginRelease.publisher_id, display_name: 'Fixture Publisher' },
-      plugin: {
-        plugin_id: builtPluginRelease.app_id,
+      app: {
+        app_id: builtPluginRelease.app_id,
         display_name: 'Fixture Plugin',
         version: builtPluginRelease.version,
       },
@@ -517,7 +517,7 @@ async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = 
         lifecycleEvents.push('artifact_issued');
         jsonResponse(response, {
           v: 1,
-          plugin_session_credential: 'built-dist-plugin-session',
+          app_session_credential: 'built-dist-plugin-session',
           channel_id: directArtifact.session.channel_id,
           connect_artifact: directArtifactJSON,
           critical_scope_projection_json: builtDistProxyRuntimeProjection,
@@ -748,7 +748,7 @@ async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = 
             kind: 'operation', status: 'running', cursor: 1, cancelable: true,
             created_at: '2026-11-06T00:00:00Z', updated_at: '2026-11-06T00:00:01Z' },
           request_id: expected.request_id, inspection_id: expected.inspection_id,
-          plugin_id: builtPluginRelease.app_id, version: builtPluginRelease.version,
+          app_id: builtPluginRelease.app_id, version: builtPluginRelease.version,
           package_sha256: expected.expected_package_sha256, mutation_outcome: 'unknown',
         };
         jsonResponse(response, { ok: true, data: installOperation });
@@ -1590,7 +1590,7 @@ async function verifyBuiltPluginInstallRouting(browser, tls) {
     }
 
     await page.getByRole('button', { name: 'Plugins', exact: true }).click();
-    const pluginCenterAction = page.locator('[data-plugin-center-market-action]');
+    const pluginCenterAction = page.locator('[data-app-center-market-action]');
     try {
       await pluginCenterAction.waitFor({ state: 'visible', timeout: 10_000 });
     } catch (error) {
@@ -1602,24 +1602,24 @@ async function verifyBuiltPluginInstallRouting(browser, tls) {
     }
     await pluginCenterAction.click();
 
-    const pluginCenter = page.locator('[data-plugin-center-view]');
+    const pluginCenter = page.locator('[data-app-center-view]');
     await pluginCenter.waitFor({ state: 'visible', timeout: 10_000 });
-    await pluginCenter.locator('[data-plugin-center-list][aria-busy="false"]').waitFor({
+    await pluginCenter.locator('[data-app-center-list][aria-busy="false"]').waitFor({
       state: 'visible',
       timeout: 10_000,
     });
-    const pluginItems = pluginCenter.locator('[data-plugin-center-item]');
+    const pluginItems = pluginCenter.locator('[data-app-center-item]');
     const pluginItemCount = await pluginItems.count();
     if (pluginItemCount !== 1) {
       throw new Error(`built plugin catalog item count = ${pluginItemCount}, expected 1`);
     }
     const pluginItem = pluginItems.first();
     await pluginItem.press('Enter');
-    const pluginDetails = pluginCenter.locator('[data-plugin-center-details]');
+    const pluginDetails = pluginCenter.locator('[data-app-center-details]');
     await pluginDetails.waitFor({ state: 'visible', timeout: 10_000 });
     await pluginDetails.getByText('This fixture exercises the verified plugin presentation path.', { exact: true })
       .waitFor({ state: 'visible', timeout: 10_000 });
-    const pluginInstall = pluginCenter.locator('[data-plugin-action="install"]');
+    const pluginInstall = pluginCenter.locator('[data-app-action="install"]');
     if (await pluginInstall.count() !== 1) {
       throw new Error(`built plugin Install action count = ${await pluginInstall.count()}, expected 1`);
     }
@@ -1643,7 +1643,7 @@ async function verifyBuiltPluginInstallRouting(browser, tls) {
       })}`, { cause: error });
     }
     const installDialog = page.locator('[role="dialog"]').filter({ has: installReview });
-    await installDialog.locator('[data-plugin-download-preview]').waitFor();
+    await installDialog.locator('[data-app-download-preview]').waitFor();
     assert.ok(!pluginRequests.some((request) => request.path.endsWith('/external-packages/inspect')));
     await installDialog.getByRole('button', { name: 'Install plugin', exact: true }).click();
     await installDialog.getByText('Fixture Plugin was installed.', { exact: true }).waitFor({
@@ -1652,16 +1652,16 @@ async function verifyBuiltPluginInstallRouting(browser, tls) {
     });
     await installDialog.getByText('Close', { exact: true }).click();
     await installReview.waitFor({ state: 'detached', timeout: 10_000 });
-    await pluginCenter.locator('[data-plugin-center-list][aria-busy="false"]').waitFor({
+    await pluginCenter.locator('[data-app-center-list][aria-busy="false"]').waitFor({
       state: 'visible',
       timeout: 10_000,
     });
     await pluginCenter.locator('[role="tab"][id$="-tab-installed"]').click();
-    await pluginCenter.locator('[data-plugin-center-list][aria-busy="false"]').waitFor({
+    await pluginCenter.locator('[data-app-center-list][aria-busy="false"]').waitFor({
       state: 'visible',
       timeout: 10_000,
     });
-    const installedPluginItem = pluginCenter.locator('[data-plugin-center-item]').first();
+    const installedPluginItem = pluginCenter.locator('[data-app-center-item]').first();
     try {
       await installedPluginItem.waitFor({ state: 'visible', timeout: 10_000 });
     } catch (error) {
@@ -1673,7 +1673,7 @@ async function verifyBuiltPluginInstallRouting(browser, tls) {
     }
     await installedPluginItem.getByText('Enabled', { exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
     await installedPluginItem.press('Enter');
-    const installedDetails = pluginCenter.locator('[data-plugin-center-details]');
+    const installedDetails = pluginCenter.locator('[data-app-center-details]');
     await installedDetails.getByText('Official', { exact: true }).first().waitFor({ state: 'visible', timeout: 10_000 });
     const normalizedPluginRequests = pluginRequests.map((request) => {
       const payload = request.payload != null
@@ -1861,7 +1861,7 @@ async function main() {
     await accessPassword.fill('built-dist-access-probe');
     assert.equal(await accessPassword.inputValue(), 'built-dist-access-probe');
     assert.equal(await page.getByRole('button', { name: 'Unlock', exact: true }).isEnabled(), true);
-    const pluginPanelTileCount = await page.locator('[data-plugin-panel-tile]').count();
+    const pluginPanelTileCount = await page.locator('[data-app-panel-tile]').count();
     if (pluginPanelTileCount !== 0) {
       throw new Error(`locked built Plugin panel tile count = ${pluginPanelTileCount}, expected 0`);
     }

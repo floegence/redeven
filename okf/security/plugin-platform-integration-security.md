@@ -16,7 +16,7 @@ process.local is an explicit high-risk grant, rechecked by method on every Worke
 
 No guessed owner sweeps or local teardown registries.
 
-Resolve method effects before local policy clamps; shared runtime management stays admin-only. Plugin Center reads grants and explicit policies via released APIs, never registry writes/default catalog grants. Catalog identity is not permission. Official/community classifies repository origin for display only.
+Resolve method effects before local policy clamps; shared runtime management stays admin-only. App Center reads grants and explicit policies via released APIs, never registry writes/default catalog grants. Catalog identity is not permission. Official/community classifies repository origin for display only.
 
 ## Package and network admission
 

@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Plugin Center interaction
+title: App Center interaction
 tags: [ui, plugins, plugin-center, workbench, accessibility]
 lifecycle: contract
 reviewed_at: "2026-11-20"
 ---
 # Summary
 
-Redeven owns retained Plugin Center navigation, search, selection and authoring; Floe owns shared surfaces, presence and input. Discovery/navigation grant no execution. Candidate builds preserve previews/drafts, and application changes use explicit immutable identity and close review. Installation, configuration and recovery retain separate owners.
+Redeven owns retained App Center navigation, search, selection and authoring; Floe owns shared surfaces, presence and input. Discovery/navigation grant no execution. Candidate builds preserve previews/drafts, and application changes use explicit immutable identity and close review. Installation, configuration and recovery retain separate owners.
 
 # Contract
 
@@ -37,6 +37,6 @@ Management grants no execution. Global placement covers Settings/confirmations, 
 
 # Evidence
 
-`pnpm test:activity-plugin-layout` samples the built Activity edge while leaving all three plugin destinations. `EnvAppShell.flowerCompanion.browser.test.tsx`, `PluginWorkspaceNavigation.browser.test.tsx` and `PluginCenterWorkbench.browser.test.tsx` cover guard/history/focus, locale and responsive geometry, and retained canvas windows/content.
+`pnpm test:activity-plugin-layout` samples the built Activity edge while leaving all three plugin destinations. `EnvAppShell.flowerCompanion.browser.test.tsx`, `AppWorkspaceNavigation.browser.test.tsx` and `AppCenterWorkbench.browser.test.tsx` cover guard/history/focus, locale and responsive geometry, and retained canvas windows/content.
 
 November 9–14 published Floe/ReDevPlugin qualification covered browser/native navigation, history and exact preview restoration. `check_plugin_creation_model.mjs` generated, revised with native comments, installed and restarted a timer; deleting its draft kept the installation. Owned processes/credentials were cleaned and source profile unchanged. IndexedDB/recovery fixtures cover lost receipts and exact authority. Navigation fixtures prove neither model execution nor build-phase streaming. Git retains full run records.

@@ -7,7 +7,7 @@ vi.mock('./controlplaneApi', () => ({ getLocalRuntime: async () => ({ mode: 'loc
 import { connectWorkbenchLayoutEventStream } from './workbenchLayoutApi';
 import { connectDiagnosticsStream } from './diagnosticsApi';
 import { subscribeContainerOperation, subscribeContainerOperationEvents } from './containerResourcesApi';
-import { connectPluginMarketEventStream } from '../plugins/pluginApi';
+import { connectAppMarketEventStream } from '../apps/appApi';
 import { createManagedServiceOperationController, type ManagedOperation } from '../pages/managedServiceOperationController';
 import { bindTestSessionHTTP } from '../../test/sessionHTTPFixture';
 
@@ -23,7 +23,7 @@ const adapters = [
   { name: 'diagnostics', path: '/debug/diagnostics/stream?limit=200', event: 'diagnostics_event', payload: { key: 'evt-7', event: { trace_id: 'trace-7' } },
     connect: (signal: AbortSignal, onEvent: Listener) => connectDiagnosticsStream({ signal, onEvent }) },
   { name: 'app market', path: '/app-market/catalog/events?after_seq=6', event: 'message', payload: { seq: 7, state: 'ready', generation: 41, stale: false },
-    connect: (signal: AbortSignal, onEvent: Listener) => connectPluginMarketEventStream({ afterSeq: 6, signal, onEvent }) },
+    connect: (signal: AbortSignal, onEvent: Listener) => connectAppMarketEventStream({ afterSeq: 6, signal, onEvent }) },
   { name: 'container progress', path: '/container-resource-operations/operation-1/events?after_sequence=6', event: 'operation', payload: { sequence: 7, operation_id: 'operation-1', type: 'progress' },
     connect: (signal: AbortSignal, onEvent: Listener) => subscribeContainerOperationEvents('operation-1', onEvent, signal, 6) },
   { name: 'container operation', path: '/container-resource-operations/operation-1/events', event: 'message', payload: { operation_id: 'operation-1' },

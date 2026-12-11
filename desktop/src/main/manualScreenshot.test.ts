@@ -42,7 +42,7 @@ describe('authorized native screenshot', () => {
 describe('session screenshot document ownership', () => {
   const entry = 'http://127.0.0.1:43123/_redeven_proxy/env/';
   it('retains ownership through in-document plugin draft navigation', () => {
-    expect(isSessionRootScreenshotURL(entry + '?plugin_draft=project-1#preview', entry)).toBe(true);
+    expect(isSessionRootScreenshotURL(entry + '?app_draft=project-1#preview', entry)).toBe(true);
   });
   it('rejects other documents, origins, ports and credential-bearing URLs', () => {
     for (const url of ['http://127.0.0.1:43124/_redeven_proxy/env/', 'https://example.com/',

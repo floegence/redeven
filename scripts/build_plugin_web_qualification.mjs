@@ -12,9 +12,9 @@ export async function buildPluginWebQualification(directory) {
   const ui = path.join(source, 'ui');
   await mkdir(ui, { recursive: true });
   await writeFile(path.join(source, 'manifest.json'), JSON.stringify({
-    schema_version: 'redevplugin.manifest.v9',
+    schema_version: 'redevplugin.manifest.v10',
     publisher: { publisher_id: 'dev.redeven.qualification', display_name: 'Redeven qualification' },
-    plugin: { plugin_id: 'dev.redeven.qualification.web', display_name: 'Web qualification', version: '1.0.0' },
+    app: { app_id: 'dev.redeven.qualification.web', display_name: 'Web qualification', version: '1.0.0' },
     api: { major: 1, required_features: ['surface.resources.v1'], optional_features: [] }, permissions: [],
     presentation: { locales: { default: 'en-US' } },
     surfaces: [{ surface_id: 'web.view', kind: 'view', label: 'Web qualification', entry: 'ui/index.html', web: { root: 'ui', spa: false,

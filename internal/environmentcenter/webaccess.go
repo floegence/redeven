@@ -430,11 +430,11 @@ func (a *webAccess) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "CENTER_ACCESS_EXPIRED", http.StatusUnauthorized)
 		return
 	}
-	if op.appKind == "plugin" && strings.HasPrefix(r.URL.Path, "/__center/") {
+	if op.appKind == "app" && strings.HasPrefix(r.URL.Path, "/__center/") {
 		http.Error(w, "CENTER_ORIGIN_DENIED", http.StatusForbidden)
 		return
 	}
-	if r.URL.Path == "/__center/plugin-origins" {
+	if r.URL.Path == "/__center/app-origins" {
 		a.pluginOrigin(w, r, op)
 		return
 	}
@@ -488,7 +488,7 @@ func (a *webAccess) serve(w http.ResponseWriter, r *http.Request) {
 		p.Out.Host = strings.TrimPrefix(upstreamOrigin, "https://")
 		for key := range p.Out.Header {
 			lower := strings.ToLower(key)
-			if strings.HasPrefix(lower, "x-forwarded-") || (strings.HasPrefix(lower, "x-redeven-") && lower != "x-redeven-plugin-session" && lower != "x-redeven-access-resume") || lower == "forwarded" || lower == "authorization" || lower == "proxy-authorization" {
+			if strings.HasPrefix(lower, "x-forwarded-") || (strings.HasPrefix(lower, "x-redeven-") && lower != "x-redeven-app-session" && lower != "x-redeven-access-resume") || lower == "forwarded" || lower == "authorization" || lower == "proxy-authorization" {
 				p.Out.Header.Del(key)
 			}
 		}
@@ -508,7 +508,7 @@ func (a *webAccess) serve(w http.ResponseWriter, r *http.Request) {
 			p.Out.Header.Set("Origin", op.parent.route.Origin)
 			p.Out.Header.Set("X-Redeven-Web-App-Origin", op.route.Origin)
 			p.Out.Header.Set("X-Redeven-Web-App-Instance", op.appInstance)
-			p.Out.Header.Del("X-Redeven-Plugin-Session")
+			p.Out.Header.Del("X-Redeven-App-Session")
 			p.Out.Header.Del("X-Redeven-Access-Resume")
 			p.Out.AddCookie(&op.runtimeCookie)
 		}

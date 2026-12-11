@@ -94,16 +94,16 @@ func (g *Server) handleWorkbenchLayoutAPI(w http.ResponseWriter, r *http.Request
 		}
 		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: result})
 		return true
-	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/workbench/actions/open_plugin":
+	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/workbench/actions/open_app":
 		if _, ok := g.requirePermission(w, r, requiredPermissionWrite); !ok {
 			return true
 		}
-		var body workbenchlayout.OpenPluginRequest
+		var body workbenchlayout.OpenAppRequest
 		if err := decodeStrictJSON(r.Body, &body); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 			return true
 		}
-		result, err := g.layouts.OpenPlugin(r.Context(), body)
+		result, err := g.layouts.OpenApp(r.Context(), body)
 		if err != nil {
 			writeWorkbenchLayoutError(w, err)
 			return true
@@ -111,18 +111,18 @@ func (g *Server) handleWorkbenchLayoutAPI(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: result})
 		return true
 
-	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/workbench/actions/remove_plugin":
+	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/workbench/actions/remove_app":
 		if _, ok := g.requirePermission(w, r, requiredPermissionWrite); !ok {
 			return true
 		}
 		var body struct {
-			PluginInstanceID string `json:"plugin_instance_id"`
+			AppInstanceID string `json:"app_instance_id"`
 		}
 		if err := decodeStrictJSON(r.Body, &body); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 			return true
 		}
-		result, err := g.layouts.RemovePluginWidgets(r.Context(), body.PluginInstanceID)
+		result, err := g.layouts.RemoveAppWidgets(r.Context(), body.AppInstanceID)
 		if err != nil {
 			writeWorkbenchLayoutError(w, err)
 			return true

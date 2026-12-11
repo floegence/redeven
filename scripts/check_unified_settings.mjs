@@ -31,13 +31,13 @@ assert.match(read('desktop/src/main/runtimeSettingsTarget.ts'), /running\(reques
 assert.match(read('desktop/src/welcome/App.tsx'), /browserTransferAvailable: \(\) => settingsTransferAvailable\(owner\)/);
 assert.match(read('internal/envapp/ui_src/src/ui/widgets/TerminalHistorySettings.tsx'), /props.canManage !== false/);
 assert.match(read('internal/envapp/ui_src/src/ui/pages/settings/sections/RuntimeConfigSection.tsx'), /presented\(\) && Boolean\(rootEditor\(\)\)/);
-assert.match(read('internal/envapp/ui_src/src/ui/plugins/PluginCenterView.tsx'), /visible=\{props.visible\}/);
+assert.match(read('internal/envapp/ui_src/src/ui/apps/AppCenterView.tsx'), /visible=\{props.visible\}/);
 // IMPORTANT: This inventory enumerates product-owned durable configuration.
 // Session actions and direct view shortcuts keep their established owner.
 const settings = read('internal/envapp/ui_src/src/ui/pages/settings/EnvSettingsDialog.tsx');
 assert.match(settings, /<SettingsDialog closeOnBackdropClick /);
 assert.match(host, /closeOnBackdropClick=\{props.closeOnBackdropClick \?\? false\}/);
-for (const panel of ['TerminalSettingsPanel', 'ContainerSettingsPanel', 'ConversationDefaultsSettings', 'BrowserDisplaySettings', 'AppearanceSettings', 'PluginSettingsPanel']) assert.match(settings, new RegExp('<' + panel + '[ >]'));
+for (const panel of ['TerminalSettingsPanel', 'ContainerSettingsPanel', 'ConversationDefaultsSettings', 'BrowserDisplaySettings', 'AppearanceSettings', 'AppSettingsPanel']) assert.match(settings, new RegExp('<' + panel + '[ >]'));
 assert.match(read('internal/envapp/ui_src/src/ui/pages/settings/AppearanceSettings.tsx'), /<WorkbenchAppearanceSettings/);
 const hostAccess = read('internal/envapp/ui_src/src/ui/pages/HostAccessControls.tsx');
 assert.match(hostAccess, /<HostAccessManagement \{\.\.\.props\} compact/);
@@ -57,14 +57,14 @@ assert.match(settings, /<FlowerExtensionsSurface presentation="embedded"/);
 assert.doesNotMatch(settings, /onBack=\{\(\) => props\.session\.close/);
 // IMPORTANT: Plugin management is an independent feature, not configuration.
 // Only exact installed/author connection editors belong in Settings.
-const pluginViewport = shell.match(/<PluginPageViewport\b[\s\S]*?<\/PluginPageViewport>/)?.[0] ?? '';
-assert.match(pluginViewport, /data-redeven-plugin-center-page\b[^>]*data-page-visible=\{pluginCenterOpen\(\)\}/);
+const pluginViewport = shell.match(/<AppPageViewport\b[\s\S]*?<\/AppPageViewport>/)?.[0] ?? '';
+assert.match(pluginViewport, /data-redeven-app-center-page\b[^>]*data-page-visible=\{pluginCenterOpen\(\)\}/);
 assert.match(pluginViewport, /\{renderPluginCenter\(\)\}/);
 assert.doesNotMatch(shell, /PluginCenterDrawer/);
 const pluginCenterOpen = shell.slice(shell.indexOf('const openPluginCenter ='), shell.indexOf('const openPluginCenter =') + 1000);
 assert.doesNotMatch(pluginCenterOpen, /openSettings\(['"]plugins/);
-assert.doesNotMatch(settings, /PluginCenterView|renderPlugins|renderInstalled/);
-assert.doesNotMatch(read('internal/envapp/ui_src/src/ui/plugins/PluginSettingsPanel.tsx'), /PluginCenterView|renderInstalled/);
+assert.doesNotMatch(settings, /AppCenterView|renderPlugins|renderInstalled/);
+assert.doesNotMatch(read('internal/envapp/ui_src/src/ui/apps/AppSettingsPanel.tsx'), /AppCenterView|renderInstalled/);
 const page = read('internal/envapp/ui_src/src/ui/pages/EnvSettingsPage.tsx');
 assert.match(page, /role="alert" class="redeven-settings-read-error"/);
 assert.match(page, /variant="outline" disabled=\{ctx.settings.loading\} onClick=\{\(\) => void ctx.refreshSettingsPage\(\)\}/);
@@ -77,7 +77,7 @@ for (const [file, fragment] of [
  ['internal/envapp/ui_src/src/ui/pages/EnvContainersPage.tsx', "openSettings('containers'"],
  ['internal/envapp/ui_src/src/ui/pages/RemoteDesktopPanel.tsx', "openSettings('applications'"],
  ['internal/envapp/ui_src/src/ui/pages/EnvHostApplicationsPage.tsx', '<ApplicationPictureSettings'],
- ['internal/envapp/ui_src/src/ui/plugins/PluginSettingsPanel.tsx', 'choose(pluginAuthorSettingsResource({ draftID: row.draft.id, workspaceID: row.draft.workspace_id!, pluginInstanceID: data()!.pluginInstanceID }))'],
+ ['internal/envapp/ui_src/src/ui/apps/AppSettingsPanel.tsx', 'choose(appAuthorSettingsResource({ draftID: row.draft.id, workspaceID: row.draft.workspace_id!, appInstanceID: data()!.appInstanceID }))'],
 ]) assert.ok(read(file).includes(fragment), file + ': canonical settings route missing');
 assert.doesNotMatch(read('internal/envapp/ui_src/src/ui/widgets/TerminalPanel.tsx'), /<TerminalSettingsDialog/);
 assert.doesNotMatch(read('internal/envapp/ui_src/src/ui/pages/EnvContainersPage.tsx'), /setServiceConfigurationDrafts/);
@@ -97,7 +97,7 @@ for (const file of ['AppearanceSettings', 'WorkbenchAppearanceSettings', 'Browse
 const selector = read('internal/settings_ui/src/SettingsSelect.tsx');
 assert.match(selector, /open=\{presentedOpen\(\)\}/);
 assert.match(selector, /onChange=\{value => \{ if \(admitted\(\)\)/);
-for (const file of ['internal/envapp/ui_src/src/ui/pages/EnvPortForwardsPage.tsx', 'internal/envapp/ui_src/src/ui/plugins/PluginSettingsPanel.tsx', 'internal/envapp/ui_src/src/ui/pages/settings/sections/LoggingSection.tsx']) assert.match(read(file), /SettingsSelect as Select/);
+for (const file of ['internal/envapp/ui_src/src/ui/pages/EnvPortForwardsPage.tsx', 'internal/envapp/ui_src/src/ui/apps/AppSettingsPanel.tsx', 'internal/envapp/ui_src/src/ui/pages/settings/sections/LoggingSection.tsx']) assert.match(read(file), /SettingsSelect as Select/);
 
 // IMPORTANT: Both hosts use the published compact appearance view. Do not
 // restore a page-local theme implementation or duplicate top-bar control.
@@ -136,7 +136,7 @@ assert.match(read('internal/envapp/ui_src/src/ui/pages/settings/SettingsPrimitiv
 assert.match(read('internal/envapp/ui_src/src/ui/pages/EnvAIPage.tsx'), /onReviewIssues=\{\(\) => env.openSettings\('flower_recovery'/);
 
 // IMPORTANT: Resource indexes never repeat a picker above their grouped list.
-for (const file of ['internal/envapp/ui_src/src/ui/pages/settings/ContainerSettingsPanel.tsx', 'internal/envapp/ui_src/src/ui/pages/EnvPortForwardsPage.tsx', 'internal/envapp/ui_src/src/ui/plugins/PluginSettingsPanel.tsx']) {
+for (const file of ['internal/envapp/ui_src/src/ui/pages/settings/ContainerSettingsPanel.tsx', 'internal/envapp/ui_src/src/ui/pages/EnvPortForwardsPage.tsx', 'internal/envapp/ui_src/src/ui/apps/AppSettingsPanel.tsx']) {
   const source = read(file);
   assert.match(source, /<SettingsResourceHeader/);
   assert.match(source, /<SettingsResourceList/);
@@ -145,7 +145,7 @@ for (const file of ['internal/envapp/ui_src/src/ui/pages/settings/ContainerSetti
 const managedSettings = read('internal/envapp/ui_src/src/ui/pages/ManagedServiceSettingsDrawer.tsx');
 assert.doesNotMatch(managedSettings, /<select[ >]/);
 assert.match(managedSettings, /const value = clone\(draft\(\)\)/);
-assert.match(read('internal/envapp/ui_src/src/ui/plugins/PluginConnectionsDialog.tsx'), /<SettingsList>/);
+assert.match(read('internal/envapp/ui_src/src/ui/apps/AppConnectionsDialog.tsx'), /<SettingsList>/);
 
 // IMPORTANT: Env header navigation never inserts a leading Back control or slot.
 assert.doesNotMatch(settings, /data-settings-parent|parentNavigation|ChevronLeft/);
@@ -157,8 +157,8 @@ assert.match(settings, /resourcePath=\{resourceHeader\(\)\?\.path\}/);
 assert.match(read('internal/settings_ui/src/SettingsResourceHeader.tsx'), /if \(publish && props.active\) onCleanup/);
 assert.match(shell, /supportsResourceHeader: true/);
 assert.match(read('internal/flower_ui/src/FlowerComputerConnections.tsx'), /settingsHost\?\.supportsResourceHeader === true/);
-assert.match(read('internal/envapp/ui_src/src/ui/plugins/PluginSettingsPanel.tsx'), /settings\.plugins\.generation/);
-assert.doesNotMatch(read('internal/envapp/ui_src/src/ui/plugins/PluginSettingsPanel.tsx'), /'settings\.plugins\.preview'/);
+assert.match(read('internal/envapp/ui_src/src/ui/apps/AppSettingsPanel.tsx'), /settings\.plugins\.generation/);
+assert.doesNotMatch(read('internal/envapp/ui_src/src/ui/apps/AppSettingsPanel.tsx'), /'settings\.plugins\.preview'/);
 
 assert.match(read('desktop/src/welcome/DesktopSettingsDialog.tsx'), /data-settings-parent/);
 assert.match(read('internal/envapp/ui_src/src/ui/pages/settings/settings-resources.css'), /settings-resource-row \{[^}]*min-width: 0/s);
@@ -173,12 +173,12 @@ const storageOverview = read('internal/envapp/ui_src/src/ui/pages/settings/Stora
 assert.doesNotMatch(storageOverview, /storage\.partial|≥/);
 assert.match(storageOverview, /!entry\.complete \? i18n\.t\('storage.unavailable'\)/);
 assert.match(read('internal/envapp/ui_src/src/ui/pages/managed-service-settings.css'), /\.managed-settings-script-editor\s*\{[^}]*height:\s*clamp\(/);
-const pluginSettings = read('internal/envapp/ui_src/src/ui/plugins/PluginSettingsPanel.tsx');
+const pluginSettings = read('internal/envapp/ui_src/src/ui/apps/AppSettingsPanel.tsx');
 assert.match(pluginSettings, /iconURL: row\.draft\.icon_url/);
 assert.doesNotMatch(pluginSettings, /item=\{\{\}\}/);
 assert.match(pluginSettings, /loadAuthorSettingsAvailability/);
 assert.match(pluginSettings, /settings\.plugins\.noOptions/);
-const availability = read('internal/envapp/ui_src/src/ui/plugins/pluginSettingsAvailability.ts');
+const availability = read('internal/envapp/ui_src/src/ui/apps/appSettingsAvailability.ts');
 assert.doesNotMatch(availability, /resumeWorkspace|applyPreview|installPlugin/);
 assert.match(read('internal/envapp/ui_src/src/ui/pages/settings/SettingsResources.tsx'), /data-settings-resource-static/);
 

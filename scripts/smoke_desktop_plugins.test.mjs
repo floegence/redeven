@@ -26,8 +26,8 @@ const completeIOEvidence = {
     local_ui_pid: 17,
     state_root: '/smoke/state',
   },
-  v9: {
-    manifest_schema: 'redevplugin.manifest.v9',
+  v10: {
+    manifest_schema: 'redevplugin.manifest.v10',
     enabled_after_install: true,
     fs: {
       bytes: 64 * 1024 * 1024,
@@ -54,12 +54,12 @@ const completeIOEvidence = {
   },
 };
 
-test('Desktop smoke accepts complete Linux v9 I/O and revoke evidence', () => {
+test('Desktop smoke accepts complete Linux v10 I/O and revoke evidence', () => {
   assert.doesNotThrow(() => assertExtensionIOEvidence(completeIOEvidence));
 });
 
 test('Desktop smoke reads worker evidence from the canonical RPC result envelope', () => {
-  const workerResult = { manifest: 'redevplugin.manifest.v9', fs: { bytes: 64 * 1024 * 1024 } };
+  const workerResult = { manifest: 'redevplugin.manifest.v10', fs: { bytes: 64 * 1024 * 1024 } };
 
   assert.equal(workerResultFromRPCResponse({ ok: true, data: { data: workerResult } }), workerResult);
   assert.throws(
@@ -71,7 +71,7 @@ test('Desktop smoke reads worker evidence from the canonical RPC result envelope
 test('Desktop smoke rejects partial protocol or revoke coverage', () => {
   assert.throws(() => assertExtensionIOEvidence({
     ...completeIOEvidence,
-    v9: { ...completeIOEvidence.v9, udp: { datagrams: 99 } },
+    v10: { ...completeIOEvidence.v10, udp: { datagrams: 99 } },
   }), /UDP/u);
   assert.throws(() => assertExtensionIOEvidence({
     ...completeIOEvidence,
@@ -79,9 +79,9 @@ test('Desktop smoke rejects partial protocol or revoke coverage', () => {
   }), /revoke/u);
   assert.throws(() => assertExtensionIOEvidence({
     ...completeIOEvidence,
-    v9: {
-      ...completeIOEvidence.v9,
-      fs: { ...completeIOEvidence.v9.fs, expected_sha256: 'f'.repeat(64) },
+    v10: {
+      ...completeIOEvidence.v10,
+      fs: { ...completeIOEvidence.v10.fs, expected_sha256: 'f'.repeat(64) },
     },
   }), /FS/u);
 });
@@ -187,11 +187,11 @@ test('Desktop smoke does not expose bridge credentials in observations', async (
   ));
   assert.doesNotMatch(source, /plugin_gateway_token.*observation/u);
   assert.doesNotMatch(source, /revoked_resources:[^\n]*\?\? 1/u);
-  assert.match(source, /'x-redeven-plugin-session': payload\.pluginSession/u);
-  assert.doesNotMatch(source, /plugin_session_credential.*observation/u);
+  assert.match(source, /'x-redeven-app-session': payload\.pluginSession/u);
+  assert.doesNotMatch(source, /app_session_credential.*observation/u);
 });
 
-test('v9 I/O Web Surface drives Worker calls through the bridge and hold button', async () => {
+test('v10 I/O Web Surface drives Worker calls through the bridge and hold button', async () => {
   const fs = await import('node:fs/promises');
   const [workerSource, browserSource] = await Promise.all([
     fs.readFile(new URL('./fixtures/redevplugin_io_smoke/ui/app.js', import.meta.url), 'utf8'),
@@ -221,7 +221,7 @@ test('Desktop smoke retains the active I/O frame through revoke verification', a
   assert.equal(source.indexOf('let frame;', inventoryAssessment), -1);
 });
 
-test('v9 I/O smoke worker preserves stable SDK errors instead of collapsing them into HOSTCALL_FAILED', async () => {
+test('v10 I/O smoke worker preserves stable SDK errors instead of collapsing them into HOSTCALL_FAILED', async () => {
   const source = await import('node:fs/promises').then((fs) => fs.readFile(
     new URL('./fixtures/redevplugin_io_smoke/worker/src/lib.rs', import.meta.url),
     'utf8',
@@ -233,7 +233,7 @@ test('v9 I/O smoke worker preserves stable SDK errors instead of collapsing them
   assert.doesNotMatch(source, /WorkerError::hostcall\(error\.to_string\(\)\)/u);
 });
 
-test('v9 I/O smoke keeps 64 MiB transfer verification bounded to streaming chunks', async () => {
+test('v10 I/O smoke keeps 64 MiB transfer verification bounded to streaming chunks', async () => {
   const source = await import('node:fs/promises').then((fs) => fs.readFile(
     new URL('./fixtures/redevplugin_io_smoke/worker/src/lib.rs', import.meta.url),
     'utf8',
@@ -381,13 +381,13 @@ test('the Activity Plugin Panel is an eagerly mounted core control', async () =>
   const fs = await import('node:fs/promises');
   const [shellSource, panelSource] = await Promise.all([
     fs.readFile(new URL('../internal/envapp/ui_src/src/ui/EnvAppShell.tsx', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../internal/envapp/ui_src/src/ui/plugins/PluginPanel.tsx', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../internal/envapp/ui_src/src/ui/apps/AppPanel.tsx', import.meta.url), 'utf8'),
   ]);
-  assert.match(shellSource, /import \{ PluginPanel \} from '\.\/plugins\/PluginPanel'/u);
-  assert.doesNotMatch(shellSource, /const PluginPanel = lazy/u);
+  assert.match(shellSource, /import \{ AppPanel \} from '\.\/plugins\/AppPanel'/u);
+  assert.doesNotMatch(shellSource, /const AppPanel = lazy/u);
   assert.match(shellSource, /type PluginPanelState = Readonly<\{[\s\S]*?open: boolean;[\s\S]*?placement: 'activity' \| 'workbench';[\s\S]*?trigger: HTMLButtonElement \| null;/u);
   assert.match(shellSource, /createSignal<PluginPanelState>/u);
-  assert.match(shellSource, /const renderPluginPanel = \(\) => \(\s*<PluginPanel[\s\S]*?open=\{pluginsPanelOpen\(\)\}/u);
+  assert.match(shellSource, /const renderPluginPanel = \(\) => \(\s*<AppPanel[\s\S]*?open=\{pluginsPanelOpen\(\)\}/u);
   assert.match(shellSource, /<EnvContext\.Provider[\s\S]*?<Show when=\{!standalone\}>\s*\{renderPluginPanel\(\)\}\s*<NavigationMorePanel[\s\S]*?<\/Show>[\s\S]*?<TerminalSessionCatalogProvider/u);
   assert.doesNotMatch(shellSource, /requestPluginPanelState|activePluginPanelManager|activePluginsActivityBinding/u);
   assert.doesNotMatch(shellSource, /data-plugin-inventory-debug/u);
@@ -495,10 +495,10 @@ test('Desktop smoke installs through Plugin Center only for the initial isolated
     'utf8',
   ));
   assert.match(source, /config\.phase !== 'initial'/u);
-  assert.match(source, /\[data-plugin-center-install\]/u);
+  assert.match(source, /\[data-app-center-install\]/u);
   assert.match(source, /\[data-plugin-install-review-confirm\]/u);
   assert.match(source, /installedPlugins\(catalog\)\.length > 0/u);
-  assert.doesNotMatch(source, /\[data-plugin-center-card-primary\]/u);
+  assert.doesNotMatch(source, /\[data-app-center-card-primary\]/u);
   assert.doesNotMatch(source, /official plugin enable action/u);
   assert.match(source, /official plugin activation/u);
   assert.match(source, /cold restart started without an enabled plugin/u);
@@ -510,7 +510,7 @@ test('Desktop smoke waits for the current plugin surface before fixing Panel exp
     'utf8',
   ));
   assert.match(source, /active\.some\(\(plugin\) => plugin\.plugin_instance_id === installed\.plugin_instance_id/u);
-  assert.match(source, /v9 plugin activation/u);
+  assert.match(source, /v10 plugin activation/u);
   assert.match(source, /panel-reopen-\$\{index \+ 1\}-diagnostics\.json/u);
 });
 
@@ -519,7 +519,7 @@ test('Desktop smoke refreshes the UI projection once after direct fixture instal
     new URL('./smoke_desktop_plugins.mjs', import.meta.url),
     'utf8',
   ));
-  assert.match(source, /if \(config\.ioPackagePath\) \{[\s\S]*?data-plugin-center-market-action[\s\S]*?data-plugin-center-refresh/u);
+  assert.match(source, /if \(config\.ioPackagePath\) \{[\s\S]*?data-app-center-market-action[\s\S]*?data-app-center-refresh/u);
   assert.match(source, /centerItems\.count\(\) === bootstrap\.enabledCount/u);
   assert.match(source, /pluginCenterRefresh\.isDisabled\(\)/u);
   assert.match(source, /Plugin Center projection after direct smoke install/u);
@@ -620,7 +620,7 @@ test('Desktop smoke re-resolves the visible Plugin Panel trigger after installat
     new URL('./smoke_desktop_plugins.mjs', import.meta.url),
     'utf8',
   ));
-  assert.match(source, /const visiblePluginTrigger = \(\) => page\.locator\('\[aria-controls="redeven-plugin-switcher"\]'\)\.filter\(\{ visible: true \}\)\.first\(\)/u);
+  assert.match(source, /const visiblePluginTrigger = \(\) => page\.locator\('\[aria-controls="redeven-app-switcher"\]'\)\.filter\(\{ visible: true \}\)\.first\(\)/u);
   assert.match(source, /if \(bootstrap\.performed\) \{[\s\S]*?await visiblePluginTrigger\(\)\.click\(\);/u);
   assert.doesNotMatch(source, /const pluginTrigger = page\.locator\(PLUGIN_TRIGGER_SELECTOR\)\.first\(\)/u);
 });
@@ -630,12 +630,12 @@ test('Desktop smoke leaves Plugin Center before reopening the Activity Plugin Pa
     new URL('./smoke_desktop_plugins.mjs', import.meta.url),
     'utf8',
   ));
-  assert.match(source, /const pluginCenter = page\.locator\('\[data-plugin-center-view\]'\)/u);
-  assert.match(source, /if \(await pluginCenter\.isVisible\(\)\.catch\(\(\) => false\)\) \{[\s\S]*?page\.locator\('\[data-plugin-workspace-return\]'\)\.click\(\)[\s\S]*?pluginCenter\.waitFor\(\{ state: 'hidden'/u);
+  assert.match(source, /const pluginCenter = page\.locator\('\[data-app-center-view\]'\)/u);
+  assert.match(source, /if \(await pluginCenter\.isVisible\(\)\.catch\(\(\) => false\)\) \{[\s\S]*?page\.locator\('\[data-app-workspace-return\]'\)\.click\(\)[\s\S]*?pluginCenter\.waitFor\(\{ state: 'hidden'/u);
   assert.match(source, /plugin-center-close-diagnostics\.json/u);
   assert.doesNotMatch(source, /data-activity-id="monitor"/u);
-  assert.match(source, /const activityPluginTrigger = page\.locator\('\[aria-controls="redeven-plugin-switcher"\]'\)\.filter\(\{ visible: true \}\)\.first\(\)/u);
-  assert.match(source, /const pluginPanel = page\.locator\('#redeven-plugin-switcher'\)\.first\(\)/u);
+  assert.match(source, /const activityPluginTrigger = page\.locator\('\[aria-controls="redeven-app-switcher"\]'\)\.filter\(\{ visible: true \}\)\.first\(\)/u);
+  assert.match(source, /const pluginPanel = page\.locator\('#redeven-app-switcher'\)\.first\(\)/u);
   assert.match(source, /if \(!await pluginPanel\.isVisible\(\)\.catch\(\(\) => false\)\) \{[\s\S]*?await activityPluginTrigger\.click\(\);[\s\S]*?pluginPanel\.waitFor\(\{ state: 'visible'/u);
   assert.doesNotMatch(source, /stale Activity Plugin Panel trigger reset|panelTriggerOpenDelayMS|pluginPanelActivityEvents|__redevenPluginPanelClickTrace/u);
 });
@@ -672,8 +672,8 @@ test('Desktop smoke waits for the closed Panel trigger instead of the unmounted 
     new URL('./smoke_desktop_plugins.mjs', import.meta.url),
     'utf8',
   ));
-  assert.match(source, /\[aria-controls="redeven-plugin-switcher"\]/u);
-  assert.match(source, /\[data-workbench-dock-action="plugins"\]/u);
+  assert.match(source, /\[aria-controls="redeven-app-switcher"\]/u);
+  assert.match(source, /\[data-workbench-dock-action="apps"\]/u);
   assert.match(source, /waitFor\(\(\) => page\.locator\(PLUGIN_TRIGGER_SELECTOR\)\.count\(\)/u);
 });
 
@@ -683,8 +683,8 @@ test('Desktop smoke normalizes every phase to the Activity Plugin Panel', async 
     'utf8',
   ));
   assert.match(source, /getByRole\('tab', \{ name: 'Activity', exact: true \}\)/u);
-  assert.match(source, /page\.locator\('\[aria-controls="redeven-plugin-switcher"\]'\)\.filter\(\{ visible: true \}\)/u);
-  assert.doesNotMatch(source, /locator\('#redeven-plugin-switcher'\)\.count\(\) === 1/u);
+  assert.match(source, /page\.locator\('\[aria-controls="redeven-app-switcher"\]'\)\.filter\(\{ visible: true \}\)/u);
+  assert.doesNotMatch(source, /locator\('#redeven-app-switcher'\)\.count\(\) === 1/u);
   const initialPanelIndex = source.indexOf('initialPanel');
   assert.ok(
     initialPanelIndex >= 0 && initialPanelIndex < source.indexOf('const activityMode'),
@@ -701,7 +701,7 @@ test('Desktop smoke preserves surface-open diagnostics when the real iframe does
   assert.match(source, /tileBeforeOpen/u);
   assert.match(source, /surfaceErrors/u);
   assert.match(source, /pluginResponses/u);
-  assert.match(source, /page\.locator\('\[data-plugin-surface-iframe\]'\)/u);
+  assert.match(source, /page\.locator\('\[data-app-surface-iframe\]'\)/u);
   assert.doesNotMatch(source, /candidate\.url\(\) === 'about:blank'/u);
   assert.match(source, /request observation failed/u);
   assert.match(source, /response observation failed/u);
@@ -713,7 +713,7 @@ test('Desktop smoke resets an existing surface and requires a predecoded install
     'utf8',
   ));
   assert.match(source, /while \(await existingSurfaceHosts\.count\(\) > 0\)/u);
-  assert.match(source, /data-redeven-plugin-activity-window/u);
+  assert.match(source, /data-redeven-app-activity-window/u);
   assert.match(source, /icon\\\/\[0-9a-f\]\{64\}/u);
   assert.match(source, /startsWith\('blob:'\)/u);
   assert.match(source, /naturalWidth <= 0/u);

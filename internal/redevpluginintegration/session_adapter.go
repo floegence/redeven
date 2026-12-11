@@ -488,7 +488,7 @@ func permissionsAllowAction(perms sessionPermissions, action host.ManagementActi
 		return perms.admin && perms.read && perms.write && perms.execute
 	case host.ManagementActionImportLocalPackage,
 		host.ManagementActionInspectExternalPackage,
-		host.ManagementActionListRepositoryPlugins,
+		host.ManagementActionListRepositoryApps,
 		host.ManagementActionSetAutomaticUpdates,
 		host.ManagementActionInstallInspectedPackage,
 		host.ManagementActionUpdateLocalPackage,

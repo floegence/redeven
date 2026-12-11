@@ -67,7 +67,7 @@ try {
   await select('Follow latest', true);
   await frame.getByRole('heading', { name: 'Third revision', exact: true }).waitFor();
   await page.screenshot({ path: evidence.replace('.json', '-mobile.png') });
-  assert.equal(await page.locator('[data-plugin-creation-workspace]').evaluate(element => element.scrollWidth > innerWidth), false);
+  assert.equal(await page.locator('[data-app-creation-workspace]').evaluate(element => element.scrollWidth > innerWidth), false);
   report.assertions.push('Same-SemVer builds remain distinct and mobile history selection restores exact bytes');
   assert.deepEqual(report.errors, []);
   report.passed = true;

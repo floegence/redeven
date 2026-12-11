@@ -54,7 +54,7 @@ describe('plugin session credential binding', () => {
 
     expect(oldBinding && applyPendingPluginSessionCredential(oldHeaders, oldBinding)).toBe(false);
     expect(newBinding && applyPendingPluginSessionCredential(newHeaders, newBinding)).toBe(true);
-    expect(oldHeaders.has('X-Redeven-Plugin-Session')).toBe(false);
-    expect(newHeaders.get('X-Redeven-Plugin-Session')).toBe('credential-new');
+    expect(oldHeaders.has('X-Redeven-App-Session')).toBe(false);
+    expect(newHeaders.get('X-Redeven-App-Session')).toBe('credential-new');
   });
 });

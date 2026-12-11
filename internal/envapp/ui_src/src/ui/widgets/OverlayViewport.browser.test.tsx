@@ -91,7 +91,7 @@ async function assertBounds(viewport: { height: number; offsetTop: number }) {
 
 describe('Overlay visible viewport boundaries', () => {
   for (const mode of ['light', 'dark'] as const) {
-    it.each(['markdown', 'preview', 'drawer', 'plugin'] as const)(
+    it.each(['markdown', 'preview', 'drawer', 'app'] as const)(
       'keeps the %s surface reachable in ' + mode,
       async (kind) => {
         await page.viewport(390, 844);
@@ -132,14 +132,14 @@ describe('Overlay visible viewport boundaries', () => {
               >
                 {body()}
               </EnvAppDrawer>
-            ) : kind === 'plugin' ? (
+            ) : kind === 'app' ? (
               <PersistentFloatingWindow
                 open={open()}
                 onOpenChange={setOpen}
                 title="Plugin surface"
                 compactBelow={768}
                 viewportInsets={{ top: 4, right: 4, bottom: 4, left: 4 }}
-                surfaceRef={(el) => el?.setAttribute('data-redeven-plugin-activity-window', 'true')}
+                surfaceRef={(el) => el?.setAttribute('data-redeven-app-activity-window', 'true')}
               >
                 {body()}
               </PersistentFloatingWindow>

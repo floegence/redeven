@@ -30,7 +30,7 @@ func ValidID(kind, id string) bool {
 	}
 	parts := strings.Split(id, ".")
 	return kind == "app" && len(parts) == 4 && pluginidentity.Validate(pluginidentity.Identity{
-		PublisherID: strings.Join(parts[:3], "."), PluginID: id,
+		PublisherID: strings.Join(parts[:3], "."), AppID: id,
 	}) == nil
 }
 

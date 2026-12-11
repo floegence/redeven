@@ -1,5 +1,5 @@
 import { uploadEnvFlowerAttachment } from './uploadEnvFlowerAttachment';
-import { appDraftForThread, deleteAppDraft } from '../plugins/appCreationApi';
+import { appDraftForThread, deleteAppDraft } from '../apps/appCreationApi';
 import { createWorkspaceEffectRpc } from '../services/workspaceEffects';
 import { createFlowerDownloads } from '../downloads/flowerDownloads';
 import type { DownloadManager } from '../downloads/types';
@@ -566,8 +566,8 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     prepareThreadDeletion: async threadID => {
       try {
         const draft = await appDraftForThread(threadID);
-        const { removePluginComposer } = await import('../plugins/pluginComposerPersistence');
-        return { title: options.copy?.pluginDeleteTitle ?? 'Delete this app draft?', description: options.copy?.pluginDeleteBody ?? 'This deletes the dedicated conversation, source and preview. Installed apps are kept.', confirmLabel: options.copy?.pluginDeleteConfirm ?? 'Delete draft', commit: async () => {await deleteAppDraft(draft); await removePluginComposer(draft.id).catch(() => {});} };
+        const { removeAppComposer } = await import('../apps/appComposerPersistence');
+        return { title: options.copy?.pluginDeleteTitle ?? 'Delete this app draft?', description: options.copy?.pluginDeleteBody ?? 'This deletes the dedicated conversation, source and preview. Installed apps are kept.', confirmLabel: options.copy?.pluginDeleteConfirm ?? 'Delete draft', commit: async () => {await deleteAppDraft(draft); await removeAppComposer(draft.id).catch(() => {});} };
       } catch(error) { if(error instanceof LocalApiError && error.status===404)return undefined;throw error; }
     },
     transport: {

@@ -4,8 +4,8 @@ import { createBuiltDistServer, createBuiltDistTLS, trustBuiltDistWebTransport }
 
 const environment = 'env_built_dist_shell';
 const pin = 'instance:plugini_built_renderer';
-const pinID = `redeven.plugin.activity:${encodeURIComponent(pin)}`;
-const order = ['files', pinID, 'ai', 'terminal', 'automation', 'monitor', 'ports', 'applications', 'plugins'];
+const pinID = `redeven.app.activity:${encodeURIComponent(pin)}`;
+const order = ['files', pinID, 'ai', 'terminal', 'automation', 'monitor', 'ports', 'applications', 'apps'];
 const preferences = mixed => ({
   activity: {revision: 1, value: {order, hidden: ['codespaces', 'containers', 'tessiven']}},
   workbench: {revision: 1, value: {order: [], hidden: []}},
@@ -39,7 +39,7 @@ try {
       await page.addInitScript(({ environment, pin, order, benchmark, scenario }) => {
         if (scenario === 'unknown') {
           sessionStorage.setItem('redeven_env_public_id', 'previous');
-          localStorage.setItem('redeven.plugin-dock-pins:previous', JSON.stringify({ schemaVersion: 2, activityInventoryKeys: ['instance:previous-target'], workbenchInventoryKeys: [] }));
+          localStorage.setItem('redeven.app-dock-pins:previous', JSON.stringify({ schemaVersion: 2, activityInventoryKeys: ['instance:previous-target'], workbenchInventoryKeys: [] }));
           const read = Storage.prototype.getItem;
           globalThis.previousPlacementReads = [];
           Storage.prototype.getItem = function (key) {
@@ -135,7 +135,7 @@ try {
           if (scenario === 'mixed') {
             const missing = page.locator('nav [data-floe-bar-key*="missing-"]');
             assert.equal(await missing.count(), 0, 'missing exact pins must not leave an actionable slot');
-            assert.equal(await item('plugins').count(), 1);
+            assert.equal(await item('apps').count(), 1);
           }
           const correcting = scenario === 'mixed' && cycle === 'cold';
           if (!correcting) assert.deepEqual(trace.orders, [[...order, 'activity-more'].join(',')]);

@@ -26,7 +26,7 @@ func BenchmarkInventoryTree(b *testing.B) {
 	for b.Loop() {
 		entries := Inventory(context.Background(), root)
 		for _, entry := range entries {
-			if entry.ID == "plugins" && (!entry.Complete || entry.Bytes != 220000) {
+			if entry.ID == "apps" && (!entry.Complete || entry.Bytes != 220000) {
 				b.Fatalf("incomplete benchmark: %+v", entry)
 			}
 		}

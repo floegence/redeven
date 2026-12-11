@@ -305,7 +305,7 @@
       "codespacesTooling": "Codespaces 与工具",
       "security": "安全",
       "aiConfiguration": "AI配置",
-      "plugins": "已安装应用",
+      "apps": "已安装应用",
       "diagnostics": "诊断"
     },
     "autoSave": {
@@ -383,7 +383,7 @@
         "terminal": "终端"
       }
     },
-    "plugins": {
+    "apps": {
       "installed": "已安装应用",
       "generation": "应用创作",
       "previewEmpty": "暂无应用预览",
@@ -6918,7 +6918,7 @@
     }
   },
   "uiCopy": {
-    "plugin": {
+    "app": {
       "filterPlugins": "筛选应用",
       "continuity": {
         "ready": "已就绪",
@@ -8016,7 +8016,7 @@
       "homeDirectoryDescription": "运行时主目录，用于保存本地状态和设置默认 Shell。",
       "shellDescription": "新建运行时终端会话时使用的默认 Shell 可执行文件。"
     },
-    "pluginFlower": {
+    "appFlower": {
       "conversationEnded": "此对话已结束。",
       "reviewUnavailable": "未能确认设置，请重新打开面板查看当前设置。",
       "title": "此应用的 Flower",
@@ -8589,7 +8589,7 @@
       "configuration": "配置与身份",
       "credentials": "凭据",
       "flower": "Flower",
-      "plugins": "应用",
+      "apps": "应用",
       "skills": "托管技能",
       "computer": "电脑与浏览器",
       "task_files": "任务工作文件",
@@ -8601,7 +8601,7 @@
       "terminal": "终端",
       "favorites": "目录收藏",
       "read_state": "会话已读状态",
-      "plugin_drafts": "应用草稿",
+      "app_drafts": "应用草稿",
       "snapshots": "恢复快照",
       "cache": "缓存",
       "runtime": "运行时协调状态",
@@ -8712,7 +8712,7 @@
         "configuration": "环境设置和身份信息，是识别与配置此环境所必需的数据。",
         "credentials": "已配置连接和模型提供商的凭据。请通过对应设置管理，不要直接删除文件。",
         "flower": "Flower 会话数据、保留的截图与图片，以及任务工作文件。工作文件可单独清理，不会删除会话历史。",
-        "plugins": "已安装的应用及其数据和创作资源。请在应用中心管理安装。",
+        "apps": "已安装的应用及其数据和创作资源。请在应用中心管理安装。",
         "skills": "托管技能包及其配置，不包含此环境之外的共享技能。",
         "computer": "浏览器程序、配置和连接记录。Flower 的截图与图片计入 Flower，此处仅允许清理明确列出的缓存。",
         "task_files": "Flower 会话的临时文件和暂存文件。请等待运行中的任务结束，再按会话清理。",
@@ -8725,7 +8725,7 @@
         "terminal": "终端设置及保留的会话数据。请在终端设置中管理保留策略。",
         "favorites": "已保存的目录收藏，不包含所收藏目录中的内容。",
         "read_state": "界面使用的会话阅读位置和未读状态。",
-        "plugin_drafts": "应用创作草稿及其产品状态。请通过创作历史管理草稿。",
+        "app_drafts": "应用创作草稿及其产品状态。请通过创作历史管理草稿。",
         "snapshots": "Flower 诊断管理的恢复资料，不属于可随意丢弃的浏览器缓存。",
         "cache": "可重新生成的数据。此处仅允许移除有明确清理操作的缓存。",
         "runtime": "运行协调与进程状态，运行中的服务可能仍需要这些记录。",

@@ -29,8 +29,8 @@ export async function openRuntimeAttachmentSession() {
 export async function openRuntimeSession() {
   const { lease, acquisition, stage } = await acquireRuntimeLease();
   const current = await connect(lease, { connectTimeoutMs: 10_000 }).catch(error => { throw new Error(`${String(error)} (${stage()})`); });
-  const ready = await fetch('/api/local/plugin/session/ready', { method:'POST',
-    headers:{'Content-Type':'application/json','X-Redeven-Plugin-Session':acquisition.plugin_session_credential},
+  const ready = await fetch('/api/local/app/session/ready', { method:'POST',
+    headers:{'Content-Type':'application/json','X-Redeven-App-Session':acquisition.app_session_credential},
     body:JSON.stringify({channel_id:acquisition.channel_id}) });
   if (ready.status !== 204) { await current.close(); throw new Error('Runtime plugin readiness rejected: ' + ready.status); }
   return { current, acquisition };
@@ -53,7 +53,7 @@ export async function verifyRuntimeServices(): Promise<string[]> {
     if (!terminalID) throw new Error('Runtime terminal creation failed');
     const sessions = await rpc(2002, {});
     if (!Array.isArray(sessions.sessions)) throw new Error('Runtime terminal listing missing');
-    const headers = { 'X-Redeven-Plugin-Session': acquisition.plugin_session_credential };
+    const headers = { 'X-Redeven-App-Session': acquisition.app_session_credential };
     const threads = await fetch('/_redeven_proxy/api/ai/threads', { headers });
     if (!threads.ok) {
       const failure = await threads.json().catch(() => ({}));

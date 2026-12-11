@@ -7,6 +7,8 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
+Local UI exchanges `app_session_credential` for readiness at `POST /api/local/app/session/ready` using `X-Redeven-App-Session`. The credential stays in the trusted parent. Center prepares each dedicated child at `/__center/app-origins`; neither routing nor a restored layout authorizes execution.
+
 Redeven mounts one published ReDevPlugin Host, HTTP namespace, client and scope at an explicit root. Unproven identity fails closed. Session close uses the released durable four-hash drain; Redeven removes authentication only after exact acknowledgement for that session.
 
 # Contract
@@ -19,7 +21,7 @@ Pure Web storage/settings use released APIs. Product forwards binary requests wi
 
 # Boundaries
 
-The Env App requests inventory after the current channel completes access authorization. Local entries also await plugin session registration. Counts belong to a returned session snapshot. Plugin Center displays a dash while it has no snapshot, including after a failed initial read.
+The Env App requests inventory after the current channel completes access authorization. Local entries also await plugin session registration. Counts belong to a returned session snapshot. App Center displays a dash while it has no snapshot, including after a failed initial read.
 
 The [host boundary](redevplugin-boundary.md) owns platform separation. Activity, Workbench, windows/widgets, inventory keys and product layout/settings are not manifest fields.
 

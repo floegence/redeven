@@ -1,0 +1,44 @@
+[data-app-center-view] {
+  container-type: inline-size;
+  background: var(--redeven-surface-main);
+}
+
+[data-app-center-toolbar],
+[data-app-center-details] {
+  background: var(--redeven-surface-panel-elevated);
+}
+
+[data-app-center-list] {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+[data-app-center-details] {
+  width: 344px;
+  flex: 0 0 344px;
+}
+
+[data-app-center-details][data-detail-layout='page'] {
+  width: 100%;
+  flex: 1 1 0%;
+  border-left: 0;
+}
+
+/* Match the workspace's 12–13px control scale; coarse pointers keep 44px targets. */
+[data-app-center-view] {
+  --floe-type-body: 0.8125rem;
+  --floe-type-control: 0.75rem;
+  --floe-line-control: 1rem;
+  font-size: 0.8125rem;
+}
+[data-app-directory-card] { box-shadow: none; }
+[data-app-card-name], [data-app-card-description] { white-space: normal; overflow-wrap: anywhere; }
+[data-app-card-description] { min-height: 36px; }
+[data-app-card-metadata] > [data-market-adoption] { min-width: 0; }
+@media (pointer: coarse) {
+  [data-app-center-card-actions] button,
+  [data-app-center-card-actions] [role='button'] { min-width: 44px; min-height: 44px; }
+}
+
+/* Reserve the same action lane for idle, progress, and recovery controls. */
+.redeven-plugin-directory-card [data-app-center-card-actions] { min-height: 36px; }

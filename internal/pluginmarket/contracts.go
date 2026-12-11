@@ -117,7 +117,7 @@ func ResolvePresentation(presentation PresentationCatalog, requestedLocale strin
 	catalog := pluginmanifest.PresentationCatalog{DefaultLocale: presentation.DefaultLocale}
 	for _, locale := range presentation.Locales {
 		resolved := pluginmanifest.PresentationLocale{
-			Locale: locale.Locale, PluginName: locale.AppName, PublisherName: locale.PublisherName,
+			Locale: locale.Locale, AppName: locale.AppName, PublisherName: locale.PublisherName,
 			Summary: locale.Summary, Description: slices.Clone(locale.Description),
 			Highlights: slices.Clone(locale.Highlights), Keywords: slices.Clone(locale.Keywords),
 			Surfaces: make([]pluginmanifest.ResolvedSurfacePresentation, len(locale.Surfaces)),
@@ -309,7 +309,7 @@ func validateSnapshot(snapshot Snapshot) error {
 }
 
 func validCategories(categories []string) bool {
-	return len(categories) == 1 && pluginmanifest.PluginCategory(categories[0]).Valid()
+	return len(categories) == 1 && pluginmanifest.AppCategory(categories[0]).Valid()
 }
 
 func validateAppSummary(app AppSummary) error {

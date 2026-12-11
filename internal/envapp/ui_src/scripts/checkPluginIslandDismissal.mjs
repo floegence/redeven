@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 import { expect } from 'playwright/test';
 
 const [entry] = process.argv.slice(2);
-assert.ok(entry && new URL(entry).searchParams.has('plugin_draft'), 'Supply the isolated visual-comment fixture Env App draft URL');
+assert.ok(entry && new URL(entry).searchParams.has('app_draft'), 'Supply the isolated visual-comment fixture Env App draft URL');
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'en-US' });

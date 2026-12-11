@@ -58,7 +58,7 @@ const layoutApiMocks = vi.hoisted(() => ({
     updated_at_unix_ms: 300,
     state: input?.state,
   })),
-  openWorkbenchPlugin: vi.fn(),
+  openWorkbenchApp: vi.fn(),
   openWorkbenchGitDiff: vi.fn(),
   openWorkbenchPreview: vi.fn(async (input: any): Promise<any> => {
     const widgetId = 'widget-preview-command';
@@ -556,7 +556,7 @@ vi.mock('../services/workbenchLayoutApi', () => ({
   getWorkbenchLayoutSnapshot: layoutApiMocks.getWorkbenchLayoutSnapshot,
   putWorkbenchLayout: layoutApiMocks.putWorkbenchLayout,
   putWorkbenchWidgetState: layoutApiMocks.putWorkbenchWidgetState,
-  openWorkbenchPlugin: layoutApiMocks.openWorkbenchPlugin,
+  openWorkbenchApp: layoutApiMocks.openWorkbenchApp,
   openWorkbenchGitDiff: layoutApiMocks.openWorkbenchGitDiff,
   openWorkbenchPreview: layoutApiMocks.openWorkbenchPreview,
   createWorkbenchTerminalSession: layoutApiMocks.createWorkbenchTerminalSession,
@@ -607,7 +607,7 @@ vi.mock('./redevenWorkbenchWidgets', () => ({
     },
     { type: 'redeven.git-diff', label: 'Diff', defaultTitle: 'Diff', icon: () => null, body: () => null, defaultSize: { width: 1080, height: 700 }, singleton: false },
     {
-      type: 'redeven.plugin',
+      type: 'redeven.app',
       label: 'Plugin',
       icon: () => null,
       body: (props: any) => widgetBodyMocks.renderPluginBody?.(props) ?? null,
@@ -655,7 +655,7 @@ vi.mock('./redevenWorkbenchWidgets', () => ({
     },
     { type: 'redeven.git-diff', label: 'Diff', defaultTitle: 'Diff', icon: () => null, body: () => null, defaultSize: { width: 1080, height: 700 }, singleton: false },
     {
-      type: 'redeven.plugin',
+      type: 'redeven.app',
       label: 'Plugin',
       icon: () => null,
       body: (props: any) => widgetBodyMocks.renderPluginBody?.(props) ?? null,
@@ -835,7 +835,7 @@ describe('EnvWorkbenchPage', () => {
       updated_at_unix_ms: 300,
       state: input?.state,
     }));
-    layoutApiMocks.openWorkbenchPlugin.mockReset();
+    layoutApiMocks.openWorkbenchApp.mockReset();
     layoutApiMocks.openWorkbenchPreview.mockReset();
     layoutApiMocks.openWorkbenchPreview.mockImplementation(async (input: any) => {
       const widgetId = 'widget-preview-command';
@@ -3986,8 +3986,8 @@ describe('EnvWorkbenchPage', () => {
 
   function mockPluginPlacement() {
     let seq = 1;
-    const widget = runtimeWidget('widget-plugin-1', 'redeven.plugin', 1, 500);
-    layoutApiMocks.openWorkbenchPlugin.mockImplementation(async (input) => {
+    const widget = runtimeWidget('widget-plugin-1', 'redeven.app', 1, 500);
+    layoutApiMocks.openWorkbenchApp.mockImplementation(async (input) => {
       const widgetState = { widget_id: widget.widget_id, widget_type: widget.widget_type,
         revision: ++seq, updated_at_unix_ms: 500, state: input.state };
       return { widget_id: widget.widget_id, created: seq === 2, widget_state: widgetState,
@@ -3997,7 +3997,7 @@ describe('EnvWorkbenchPage', () => {
     surfaceApiMocks.findWidgetById.mockImplementation((id) => surfaceApiMocks.lastStateAccessor?.().widgets.find((widget: any) => widget.id === id));
   }
 
-  const pluginTarget = { pluginID: 'io.example.metrics', pluginInstanceID: 'instance-containers',
+  const pluginTarget = { appID: 'io.example.metrics', appInstanceID: 'instance-containers',
     surfaceID: 'containers', displayName: 'Containers', expectedManagementRevision: 7 };
 
   it('atomically places a dragged plugin at the resolved world point without recentering', async () => {
@@ -4007,11 +4007,11 @@ describe('EnvWorkbenchPage', () => {
     let controller: any;
     mount(() => <EnvWorkbenchPage pluginSurfaceHost={{} as any} registerPluginSurfaceController={(value) => { controller = value; }} />, host);
     await flushMicrotasks();
-    const placement = { widgetType: 'redeven.plugin' as const, centerWorld: { worldX: 820, worldY: 440 },
+    const placement = { widgetType: 'redeven.app' as const, centerWorld: { worldX: 820, worldY: 440 },
       frame: { x: 260, y: 60, width: 1120, height: 760 } };
     await controller.open(pluginTarget, placement);
-    expect(layoutApiMocks.openWorkbenchPlugin).toHaveBeenCalledWith({
-      state: expect.objectContaining({ kind: 'plugin', surface_id: 'containers', expected_management_revision: 7 }),
+    expect(layoutApiMocks.openWorkbenchApp).toHaveBeenCalledWith({
+      state: expect.objectContaining({ kind: 'app', surface_id: 'containers', expected_management_revision: 7 }),
       viewport: { center_x: 820, center_y: 440, default_width: 1120, default_height: 760 },
     });
     expect(surfaceApiMocks.createWidget).not.toHaveBeenCalled();
@@ -4032,15 +4032,15 @@ describe('EnvWorkbenchPage', () => {
     expect(surfaceApiMocks.lastStateAccessor().widgets).toEqual([first]);
     await controller.open({ ...pluginTarget, expectedManagementRevision: 8 });
     expect(surfaceApiMocks.lastStateAccessor().widgets).toEqual([first]);
-    expect(layoutApiMocks.openWorkbenchPlugin).toHaveBeenCalledTimes(3);
+    expect(layoutApiMocks.openWorkbenchApp).toHaveBeenCalledTimes(3);
     expect(surfaceApiMocks.createWidget).not.toHaveBeenCalled();
     expect(surfaceApiMocks.focusWidget).toHaveBeenLastCalledWith(expect.objectContaining({ id: first.id }), { centerViewport: true });
   });
 
   it('recovers a committed plugin placement after response loss without rollback or duplicate creation', async () => {
     mockPluginPlacement();
-    const commit = layoutApiMocks.openWorkbenchPlugin.getMockImplementation()!;
-    layoutApiMocks.openWorkbenchPlugin.mockImplementationOnce(async (request) => {
+    const commit = layoutApiMocks.openWorkbenchApp.getMockImplementation()!;
+    layoutApiMocks.openWorkbenchApp.mockImplementationOnce(async (request) => {
       const result = await commit(request);
       layoutApiMocks.getWorkbenchLayoutSnapshot.mockResolvedValue(result.snapshot);
       throw new Error('response lost');
@@ -4051,25 +4051,25 @@ describe('EnvWorkbenchPage', () => {
     await flushMicrotasks();
     await expect(controller.open(pluginTarget)).resolves.toBeUndefined();
     expect(surfaceApiMocks.lastStateAccessor().widgets.map((widget: any) => widget.id)).toEqual(['widget-plugin-1']);
-    expect(host.querySelector('[data-workbench-plugin-placement]')).toBeNull();
-    expect(layoutApiMocks.openWorkbenchPlugin).toHaveBeenCalledOnce();
+    expect(host.querySelector('[data-workbench-app-placement]')).toBeNull();
+    expect(layoutApiMocks.openWorkbenchApp).toHaveBeenCalledOnce();
     expect(surfaceApiMocks.createWidget).not.toHaveBeenCalled();
   });
 
   it('keeps a failed plugin placement retryable until the atomic operation succeeds', async () => {
     mockPluginPlacement();
-    layoutApiMocks.openWorkbenchPlugin.mockRejectedValueOnce(new Error('save unavailable'));
+    layoutApiMocks.openWorkbenchApp.mockRejectedValueOnce(new Error('save unavailable'));
     const host = document.createElement('div'); document.body.append(host);
     let controller: any;
     mount(() => <EnvWorkbenchPage pluginSurfaceHost={{ onRetirementError: vi.fn() } as any} registerPluginSurfaceController={(value) => { controller = value; }} />, host);
     await flushMicrotasks();
     await expect(controller.open(pluginTarget)).rejects.toThrow('save unavailable');
-    const retry = host.querySelector<HTMLButtonElement>('[data-workbench-plugin-placement] button')!;
+    const retry = host.querySelector<HTMLButtonElement>('[data-workbench-app-placement] button')!;
     expect(retry).not.toBeNull(); retry.click();
     await flushMicrotasks();
-    expect(layoutApiMocks.openWorkbenchPlugin).toHaveBeenCalledTimes(2);
+    expect(layoutApiMocks.openWorkbenchApp).toHaveBeenCalledTimes(2);
     expect(surfaceApiMocks.lastStateAccessor().widgets.map((widget: any) => widget.id)).toEqual(['widget-plugin-1']);
-    expect(host.querySelector('[data-workbench-plugin-placement]')).toBeNull();
+    expect(host.querySelector('[data-workbench-app-placement]')).toBeNull();
   });
 
   it('retries an initial layout read without saving an empty layout', async () => {
@@ -4110,16 +4110,16 @@ describe('EnvWorkbenchPage', () => {
   it('keeps a plugin widget when its standard close cannot retire the slot', async () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const pluginWidget = persistedWidget('widget-plugin-1', 'redeven.plugin', 'Containers', 1, 500);
+    const pluginWidget = persistedWidget('widget-plugin-1', 'redeven.app', 'Containers', 1, 500);
     const pluginState = {
       widget_id: 'widget-plugin-1',
-      widget_type: 'redeven.plugin',
+      widget_type: 'redeven.app',
       revision: 1,
       updated_at_unix_ms: 500,
       state: {
-        kind: 'plugin',
-        plugin_instance_id: 'instance-containers',
-        plugin_id: 'io.example.metrics',
+        kind: 'app',
+        app_instance_id: 'instance-containers',
+        app_id: 'io.example.metrics',
         surface_id: 'containers',
         display_name: 'Containers',
         expected_management_revision: 7,
@@ -4129,7 +4129,7 @@ describe('EnvWorkbenchPage', () => {
       seq: 1,
       revision: 1,
       updated_at_unix_ms: 500,
-      widgets: [runtimeWidget('widget-plugin-1', 'redeven.plugin', 1, 500)],
+      widgets: [runtimeWidget('widget-plugin-1', 'redeven.app', 1, 500)],
       widget_states: [pluginState],
       sticky_notes: [],
       annotations: [],
@@ -4166,21 +4166,21 @@ describe('EnvWorkbenchPage', () => {
   it('reconciles a restored plugin widget to the current inventory revision before mounting', async () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const pluginWidget = persistedWidget('widget-plugin-1', 'redeven.plugin', 'Containers', 1, 500);
+    const pluginWidget = persistedWidget('widget-plugin-1', 'redeven.app', 'Containers', 1, 500);
     layoutApiMocks.getWorkbenchLayoutSnapshot.mockResolvedValue({
       seq: 1,
       revision: 1,
       updated_at_unix_ms: 500,
-      widgets: [runtimeWidget('widget-plugin-1', 'redeven.plugin', 1, 500)],
+      widgets: [runtimeWidget('widget-plugin-1', 'redeven.app', 1, 500)],
       widget_states: [{
         widget_id: 'widget-plugin-1',
-        widget_type: 'redeven.plugin',
+        widget_type: 'redeven.app',
         revision: 1,
         updated_at_unix_ms: 500,
         state: {
-          kind: 'plugin',
-          plugin_instance_id: 'instance-containers',
-          plugin_id: 'io.example.metrics',
+          kind: 'app',
+          app_instance_id: 'instance-containers',
+          app_id: 'io.example.metrics',
           surface_id: 'containers',
           display_name: 'Containers old',
           expected_management_revision: 7,
@@ -4218,11 +4218,11 @@ describe('EnvWorkbenchPage', () => {
     expect(surfaceApiMocks.createWidget).not.toHaveBeenCalled();
     expect(layoutApiMocks.putWorkbenchWidgetState).toHaveBeenCalledWith('widget-plugin-1', {
       base_revision: 1,
-      widget_type: 'redeven.plugin',
+      widget_type: 'redeven.app',
       state: {
-        kind: 'plugin',
-        plugin_instance_id: 'instance-containers',
-        plugin_id: 'io.example.metrics',
+        kind: 'app',
+        app_instance_id: 'instance-containers',
+        app_id: 'io.example.metrics',
         surface_id: 'containers',
         display_name: 'Containers current',
         expected_management_revision: 8,
@@ -4238,16 +4238,16 @@ describe('EnvWorkbenchPage', () => {
     mockPluginPlacement();
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const pluginWidget = persistedWidget('widget-plugin-1', 'redeven.plugin', 'Containers', 1, 500);
+    const pluginWidget = persistedWidget('widget-plugin-1', 'redeven.app', 'Containers', 1, 500);
     const pluginState = {
       widget_id: 'widget-plugin-1',
-      widget_type: 'redeven.plugin',
+      widget_type: 'redeven.app',
       revision: 1,
       updated_at_unix_ms: 500,
       state: {
-        kind: 'plugin',
-        plugin_instance_id: 'instance-containers',
-        plugin_id: 'io.example.metrics',
+        kind: 'app',
+        app_instance_id: 'instance-containers',
+        app_id: 'io.example.metrics',
         surface_id: 'containers',
         display_name: 'Containers',
         expected_management_revision: 7,
@@ -4257,7 +4257,7 @@ describe('EnvWorkbenchPage', () => {
       seq: 1,
       revision: 1,
       updated_at_unix_ms: 500,
-      widgets: [runtimeWidget('widget-plugin-1', 'redeven.plugin', 1, 500)],
+      widgets: [runtimeWidget('widget-plugin-1', 'redeven.app', 1, 500)],
       widget_states: [pluginState],
       sticky_notes: [],
       annotations: [],
@@ -4293,8 +4293,8 @@ describe('EnvWorkbenchPage', () => {
     await flushMicrotasks();
 
     const target = {
-      pluginID: 'io.example.metrics',
-      pluginInstanceID: 'instance-containers',
+      appID: 'io.example.metrics',
+      appInstanceID: 'instance-containers',
       surfaceID: 'containers',
       displayName: 'Containers',
       expectedManagementRevision: 7,
@@ -4314,7 +4314,7 @@ describe('EnvWorkbenchPage', () => {
     await flushMicrotasks();
     await reopened;
 
-    expect(layoutApiMocks.openWorkbenchPlugin).toHaveBeenCalledOnce();
+    expect(layoutApiMocks.openWorkbenchApp).toHaveBeenCalledOnce();
     expect(surfaceApiMocks.createWidget).not.toHaveBeenCalled();
     expect(host.querySelector('[data-testid="env-workbench-surface"]')?.getAttribute('data-widget-ids'))
       .toBe('widget-plugin-1');

@@ -188,7 +188,7 @@ func (g *Server) handleAppCreationAPI(w http.ResponseWriter, r *http.Request) bo
 						writeAppDraftResult(w, nil, plugincreation.ErrConflict)
 						return true
 					}
-					body.PluginDraftID = id
+					body.AppDraftID = id
 				} else {
 					if d.ThreadID == "" || body.ThreadID != "" && body.ThreadID != d.ThreadID {
 						writeAppDraftResult(w, nil, plugincreation.ErrConflict)

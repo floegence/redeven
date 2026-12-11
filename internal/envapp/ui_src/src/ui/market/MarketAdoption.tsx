@@ -26,7 +26,7 @@ export function MarketSortControl(props: { value: MarketSort; onChange: (value: 
   />;
 }
 
-export function MarketAdoption(props: { value?: AdoptionCount; kind: 'plugin' | 'template' }) {
+export function MarketAdoption(props: { value?: AdoptionCount; kind: 'app' | 'template' }) {
   const i18n = useI18n();
   const count = () => props.value
     ? new Intl.NumberFormat(i18n.locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(props.value.total)
@@ -40,7 +40,7 @@ export function MarketAdoption(props: { value?: AdoptionCount; kind: 'plugin' | 
   return <span data-market-adoption class="inline-flex h-5 max-w-full items-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] tabular-nums text-muted-foreground" title={title()} aria-label={title()}>
     <Download class="size-3 shrink-0" aria-hidden="true" />
     <span class="truncate">{count()
-      ? i18n.t(props.kind === 'plugin' ? 'marketStatistics.installs' : 'marketStatistics.deployments', { count: count()! })
+      ? i18n.t(props.kind === 'app' ? 'marketStatistics.installs' : 'marketStatistics.deployments', { count: count()! })
       : i18n.t('marketStatistics.unknown')}</span>
   </span>;
 }

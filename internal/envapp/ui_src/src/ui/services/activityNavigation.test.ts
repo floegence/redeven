@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createActivityNavigation, decodeActivityNavigation, PENDING_ACTIVITY_PLUGIN_ID, activityTargetID } from './activityNavigation';
+import { createActivityNavigation, decodeActivityNavigation, PENDING_ACTIVITY_APP_ID, activityTargetID } from './activityNavigation';
 import { resolveEnvAppStorageBinding } from './uiPersistence';
 
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); });
@@ -46,26 +46,24 @@ describe('Activity navigation record', () => {
   it('keeps recent builtins unique and selects the latest available fallback', () => {
     const nav = createActivityNavigation();
     for (const page of ['ports', 'terminal', 'files', 'ports'] as const) nav.commit({ kind: 'builtin', page });
-    nav.commit({ kind: 'plugin', pluginInstanceID: 'instance', pluginID: 'plugin', surfaceID: 'main' });
+    nav.commit({ kind: 'app', appInstanceID: 'instance', appID: 'plugin', surfaceID: 'main' });
     expect(nav.record().recentBuiltins).toEqual(['ports', 'files', 'terminal']);
     expect(nav.fallback(page => page !== 'ports')).toBe('files');
     expect(nav.fallback(() => false)).toBe('terminal');
   });
   it('persists stable plugin identity only and preserves it while validating', () => {
     const nav = createActivityNavigation();
-    nav.commit({ kind: 'plugin', pluginInstanceID: 'instance', pluginID: 'plugin', surfaceID: 'main', token: 'secret', managementRevision: 7 } as never);
+    nav.commit({ kind: 'app', appInstanceID: 'instance', appID: 'plugin', surfaceID: 'main', token: 'secret', managementRevision: 7 } as never);
     const restored = createActivityNavigation();
-    expect(activityTargetID(restored.initial)).toBe(PENDING_ACTIVITY_PLUGIN_ID);
-    expect(JSON.parse(localStorage.getItem(nav.key)!).target).toEqual({ kind: 'plugin', pluginInstanceID: 'instance', pluginID: 'plugin', surfaceID: 'main' });
+    expect(activityTargetID(restored.initial)).toBe(PENDING_ACTIVITY_APP_ID);
+    expect(JSON.parse(localStorage.getItem(nav.key)!).target).toEqual({ kind: 'app', appInstanceID: 'instance', appID: 'plugin', surfaceID: 'main' });
     expect(restored.record().target).toEqual(nav.record().target);
   });
-  it('does not publish an unvalidated legacy plugin as a new record', () => {
+  it('does not restore an obsolete plugin activity identifier', () => {
     localStorage.setItem('redeven_envapp_active_tab', 'redeven.plugin.activity:instance%3Asample');
     const nav = createActivityNavigation();
-    expect(nav.initial).toEqual({ kind: 'legacy-plugin', inventoryKey: 'instance:sample' });
-    expect(localStorage.getItem(nav.key)).toBeNull();
-    nav.commit({ kind: 'builtin', page: 'terminal' });
-    expect(localStorage.getItem(nav.key)).not.toBeNull();
+    expect(nav.initial).toEqual({ kind: 'builtin', page: 'terminal' });
+    expect(JSON.parse(localStorage.getItem(nav.key)!).target).toEqual(nav.initial);
   });
   it('isolates environments and handles corrupted or incompatible records', () => {
     const nav = createActivityNavigation({ envID: 'a' });
@@ -74,7 +72,11 @@ describe('Activity navigation record', () => {
     localStorage.setItem(nav.key, '{');
     expect(createActivityNavigation({ envID: 'a' }).initial).toEqual({ kind: 'builtin', page: 'terminal' });
     expect(decodeActivityNavigation({ version: 2, target: { kind: 'builtin', page: 'files' }, recentBuiltins: [] })).toBeNull();
-    expect(decodeActivityNavigation({ version: 1, target: { kind: 'plugin', pluginInstanceID: '', pluginID: 'p', surfaceID: 's' }, recentBuiltins: [] })).toBeNull();
+    expect(decodeActivityNavigation({ version: 1, target: { kind: 'app', appInstanceID: '', appID: 'p', surfaceID: 's' }, recentBuiltins: [] })).toBeNull();
+    for (const target of [
+      { kind: 'plugin', pluginInstanceID: 'one', pluginID: 'p', surfaceID: 's' },
+      { kind: 'app', appInstanceID: 'one', appID: 'p', surfaceID: 's', pluginID: 'other' },
+    ]) expect(decodeActivityNavigation({ version: 1, target, recentBuiltins: [] })).toBeNull();
   });
   it('uses the native environment/source scope rather than a renderer port or window identity', () => {
     const values = new Map<string, string>();

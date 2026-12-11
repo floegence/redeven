@@ -1,0 +1,26 @@
+import { authorPreviewIdentity, createAuthorPlatformClient } from './appAuthorApi';
+import { projectAppInventory } from './appInventoryProjection';
+import type { AppInventoryItem } from './appTypes';
+
+export type AuthorSettingsAvailability = Readonly<{ appInstanceID: string; hasOptions: boolean }>;
+
+export function hasAuthorSettingsOptions(item: AppInventoryItem): boolean {
+  return Boolean(item.networkConnectors?.length);
+}
+
+// IMPORTANT: Discovery is read-only and exact-instance-bound. An unavailable
+// catalog/permission read is not an empty configuration. Never resume/apply a
+// workspace or borrow an installed plugin's settings to populate this list.
+export async function loadAuthorSettingsAvailability(workspaceID: string, signal: AbortSignal): Promise<AuthorSettingsAvailability | null> {
+  const identity = await authorPreviewIdentity(workspaceID, signal);
+  signal.throwIfAborted();
+  const instance = identity.preview.plugin_instance_id;
+  if (!instance) return null;
+  const client = createAuthorPlatformClient(workspaceID);
+  const catalog = await client.catalog({ signal });
+  signal.throwIfAborted();
+  const record = catalog.plugins.find(plugin => plugin.plugin_instance_id === instance);
+  if (!record) throw new Error('Preview settings identity changed');
+  const item = projectAppInventory({ officialCatalog: [], installedPlugins: [record] }).items[0];
+  return { appInstanceID: instance, hasOptions: hasAuthorSettingsOptions(item) };
+}

@@ -305,7 +305,7 @@
       "codespacesTooling": "Codespaces 및 도구",
       "security": "보안",
       "aiConfiguration": "AI 설정",
-      "plugins": "설치된 앱",
+      "apps": "설치된 앱",
       "diagnostics": "진단"
     },
     "autoSave": {
@@ -383,7 +383,7 @@
         "terminal": "터미널"
       }
     },
-    "plugins": {
+    "apps": {
       "installed": "설치된 앱",
       "generation": "앱 만들기",
       "previewEmpty": "사용 가능한 앱 미리보기가 없습니다",
@@ -6918,7 +6918,7 @@
     }
   },
   "uiCopy": {
-    "plugin": {
+    "app": {
       "filterPlugins": "앱 필터링",
       "continuity": {
         "ready": "준비됨",
@@ -8016,7 +8016,7 @@
       "homeDirectoryDescription": "로컬 상태와 기본 셸 설정에 사용하는 런타임 홈 디렉터리입니다.",
       "shellDescription": "새 런타임 터미널 세션에 사용하는 기본 셸 실행 파일입니다."
     },
-    "pluginFlower": {
+    "appFlower": {
       "conversationEnded": "이 대화는 종료되었습니다.",
       "reviewUnavailable": "설정을 확인하지 못했습니다. 패널을 다시 열어 현재 설정을 확인하세요.",
       "title": "이 앱의 Flower",
@@ -8589,7 +8589,7 @@
       "configuration": "설정 및 ID",
       "credentials": "자격 증명",
       "flower": "Flower",
-    "plugins": "앱",
+    "apps": "앱",
       "skills": "관리형 스킬",
       "computer": "컴퓨터 및 브라우저",
       "task_files": "작업 파일",
@@ -8601,7 +8601,7 @@
       "terminal": "터미널",
       "favorites": "디렉터리 즐겨찾기",
       "read_state": "대화 읽음 상태",
-      "plugin_drafts": "앱 초안",
+      "app_drafts": "앱 초안",
       "snapshots": "복구 스냅샷",
       "cache": "캐시",
       "runtime": "런타임 조정 상태",
@@ -8712,7 +8712,7 @@
         "configuration": "환경을 식별하고 구성하는 데 필요한 설정 및 식별 정보입니다.",
         "credentials": "연결 및 모델 제공업체의 저장된 자격 증명입니다. 해당 설정에서 관리하세요.",
         "flower": "Flower 대화 데이터, 보관된 스크린샷과 이미지, 작업 파일입니다. 작업 파일은 대화 기록을 삭제하지 않고 별도로 정리할 수 있습니다.",
-        "plugins": "설치된 앱과 데이터 및 제작 리소스입니다. 앱 센터에서 설치를 관리하세요.",
+        "apps": "설치된 앱과 데이터 및 제작 리소스입니다. 앱 센터에서 설치를 관리하세요.",
         "skills": "관리형 스킬 패키지와 설정입니다. 환경 외부의 공유 스킬은 제외됩니다.",
         "computer": "브라우저 프로그램, 프로필 및 연결 기록입니다. Flower 스크린샷과 이미지는 Flower 사용량에 포함됩니다. 여기서는 명시된 캐시만 삭제할 수 있습니다.",
         "task_files": "Flower의 임시 및 준비 파일입니다. 실행 중인 작업이 끝난 후 대화별로 정리하세요.",
@@ -8725,7 +8725,7 @@
         "terminal": "터미널 설정과 보관된 세션 데이터입니다. 보관 정책은 터미널 설정에서 관리하세요.",
         "favorites": "저장된 디렉터리 즐겨찾기입니다. 해당 디렉터리의 내용은 포함하지 않습니다.",
         "read_state": "화면에서 사용하는 대화 읽기 위치 및 읽지 않음 상태입니다.",
-        "plugin_drafts": "앱 제작 초안과 상태입니다. 제작 기록에서 관리하세요.",
+        "app_drafts": "앱 제작 초안과 상태입니다. 제작 기록에서 관리하세요.",
         "snapshots": "Flower 진단이 관리하는 복구 자료이며, 삭제 가능한 브라우저 캐시가 아닙니다.",
         "cache": "재생성 가능한 데이터입니다. 명시적인 정리 작업이 있는 캐시만 제거할 수 있습니다.",
         "runtime": "런타임 조정 및 프로세스 상태입니다. 실행 중인 서비스가 필요로 할 수 있습니다.",

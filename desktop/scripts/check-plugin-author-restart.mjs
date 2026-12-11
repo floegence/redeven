@@ -57,7 +57,7 @@ await session.run(async () => {
       await welcome.getByRole('button', { name: /^((Open|Show) window|(打开|显示)窗口)$/ }).first().click({ timeout: 60000 });
       const target = await waitFor(() => context.pages().find((entry) => entry.url().includes('/_redeven_proxy/env/')), 30000, 'Desktop environment window');
       target.setDefaultTimeout(30000);
-      if (activeDraft) await target.locator('[data-plugin-creation-workspace]').waitFor();
+      if (activeDraft) await target.locator('[data-app-creation-workspace]').waitFor();
       else await target.getByRole('tab', { name: 'Activity', exact: true }).waitFor();
       return target;
     };
@@ -65,25 +65,25 @@ await session.run(async () => {
     const assertInventory = async () => {
       let credential;
       const observe = async (request) => {
-        if (new URL(request.url()).pathname === '/api/local/plugin/session/ready') credential = (await request.allHeaders())['x-redeven-plugin-session'];
+        if (new URL(request.url()).pathname === '/api/local/app/session/ready') credential = (await request.allHeaders())['x-redeven-app-session'];
       };
       page.on('request', observe);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await waitFor(() => credential, 30000, 'fresh product plugin session');
       const result = await page.evaluate(async (credential) => {
         const response = await fetch('/_redevplugin/api/plugins/catalog/query', { method: 'POST', credentials: 'include',
-          headers: { 'content-type': 'application/json', 'x-redevplugin-csrf': 'redeven-env-v1', 'x-redeven-plugin-session': credential }, body: '{}' });
+          headers: { 'content-type': 'application/json', 'x-redevplugin-csrf': 'redeven-env-v1', 'x-redeven-app-session': credential }, body: '{}' });
         return { status: response.status, body: await response.json() };
       }, credential);
       page.off('request', observe);
       assert.equal(result.status, 200, JSON.stringify(result));
       await page.getByRole('tab', { name: 'Activity', exact: true }).click();
-      await page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first().click();
-      const panel = page.locator('#redeven-plugin-switcher');
+      await page.locator('[aria-controls="redeven-app-switcher"]').filter({ visible: true }).first().click();
+      const panel = page.locator('#redeven-app-switcher');
       await panel.waitFor();
       assert.doesNotMatch(await panel.innerText(), /Plugins are unavailable|插件暂不可用/);
-      await page.locator('[data-plugin-center-market-action]').click();
-      await page.locator('[data-plugin-center-view]').waitFor();
+      await page.locator('[data-app-center-market-action]').click();
+      await page.locator('[data-app-center-view]').waitFor();
     };
     const readComposerStorage = async () => page.evaluate(async () => {
       const databases = await indexedDB.databases();
@@ -99,8 +99,8 @@ await session.run(async () => {
       } finally { db.close(); }
     });
     await assertInventory();
-    await page.locator('[data-plugin-center-create-plugin]').click();
-    const workspace = page.locator('[data-plugin-creation-workspace]');
+    await page.locator('[data-app-center-create-app]').click();
+    const workspace = page.locator('[data-app-creation-workspace]');
     await workspace.locator('textarea').first().fill('Keep this author draft across the Runtime restart.');
     await waitFor(() => workspace.getAttribute('data-project-id').then((id) => /^draft_/.test(id ?? '') && id), 30000, 'persisted author draft');
     const draft = await workspace.getAttribute('data-project-id');
@@ -130,24 +130,24 @@ await session.run(async () => {
     report.afterReloadStorage = await readComposerStorage();
     assert.ok(sameProcess(identity, processIdentity(pid)), 'Inventory recovery must not depend on the child exiting');
     report.assertions.push('Plugin inventory and launcher remain available after Runtime restart with a surviving terminal child');
-    await page.locator('[data-plugin-center-drafts]').click();
-    await page.locator('[data-plugin-history-entry="' + draft + '"]').click();
-    await waitFor(() => page.locator('[data-plugin-creation-workspace]').getAttribute('data-project-id').then((id) => id === draft), 30000, 'same retained author draft');
-    await waitFor(() => page.locator('[data-plugin-creation-workspace] textarea').first().inputValue().then((value) => value === 'Keep this author draft across the Runtime restart.'), 30000, 'asynchronously restored composer draft');
-    assert.equal(await page.locator('[data-plugin-creation-workspace] textarea').first().inputValue(), 'Keep this author draft across the Runtime restart.');
+    await page.locator('[data-app-center-drafts]').click();
+    await page.locator('[data-app-history-entry="' + draft + '"]').click();
+    await waitFor(() => page.locator('[data-app-creation-workspace]').getAttribute('data-project-id').then((id) => id === draft), 30000, 'same retained author draft');
+    await waitFor(() => page.locator('[data-app-creation-workspace] textarea').first().inputValue().then((value) => value === 'Keep this author draft across the Runtime restart.'), 30000, 'asynchronously restored composer draft');
+    assert.equal(await page.locator('[data-app-creation-workspace] textarea').first().inputValue(), 'Keep this author draft across the Runtime restart.');
     report.assertions.push('The same managed author workspace reopens after restart without deleting state');
     const edited = 'Keep the latest edit while this canvas is still open.';
-    await page.locator('[data-plugin-creation-workspace] textarea').first().fill(edited);
+    await page.locator('[data-app-creation-workspace] textarea').first().fill(edited);
     const activeRestart = await welcome.evaluate(() => window.redevenDesktopLauncher.performAction({ kind: 'restart_environment_runtime', environment_id: 'local' }));
     assert.equal(activeRestart.ok, true, JSON.stringify(activeRestart));
     assert.equal(activeRestart.outcome, 'restarted_environment_runtime');
     page = await open(true);
-    await waitFor(() => page.locator('[data-plugin-creation-workspace] textarea').first().inputValue().then(value => value === edited), 30000, 'active draft restored without navigating away');
-    assert.equal(await page.locator('[data-plugin-creation-workspace]').getAttribute('data-project-id'), draft);
-    await page.locator('[data-plugin-creation-workspace] [role="status"]').filter({ hasText: /^Saved$/ }).waitFor();
+    await waitFor(() => page.locator('[data-app-creation-workspace] textarea').first().inputValue().then(value => value === edited), 30000, 'active draft restored without navigating away');
+    assert.equal(await page.locator('[data-app-creation-workspace]').getAttribute('data-project-id'), draft);
+    await page.locator('[data-app-creation-workspace] [role="status"]').filter({ hasText: /^Saved$/ }).waitFor();
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await waitFor(() => page.locator('[data-plugin-creation-workspace] textarea').first().inputValue().then(value => value === edited), 30000, 'restored draft retained after document reload');
-    await page.locator('[data-plugin-creation-workspace] [role="status"]').filter({ hasText: /^Saved$/ }).waitFor();
+    await waitFor(() => page.locator('[data-app-creation-workspace] textarea').first().inputValue().then(value => value === edited), 30000, 'restored draft retained after document reload');
+    await page.locator('[data-app-creation-workspace] [role="status"]').filter({ hasText: /^Saved$/ }).waitFor();
     assert.ok(sameProcess(identity, processIdentity(pid)), 'The same terminal child survives both restarts');
     report.assertions.push('An active canvas saves its latest edit before restart, returns to the same draft and survives a subsequent reload');
     await page.screenshot({ path: path.join(evidence, 'desktop-author-restarted.png') });

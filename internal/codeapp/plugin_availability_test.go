@@ -63,7 +63,7 @@ func TestPluginInitializationFailureKeepsProductAvailable(t *testing.T) {
 			case "runtime-missing":
 				runtimePath = filepath.Join(root, "missing-plugin-runtime")
 			case "market-origin":
-				t.Setenv("REDEVEN_PLUGIN_MARKET_ORIGIN", "not a valid URL")
+				t.Setenv("REDEVEN_APP_MARKET_ORIGIN", "not a valid URL")
 			case "legacy-placement":
 				damagedPath = filepath.Join(root, "control.sqlite")
 			default:

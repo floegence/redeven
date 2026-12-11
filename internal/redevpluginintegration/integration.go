@@ -263,7 +263,7 @@ func openIntegration(ctx context.Context, opts Options) (opened *Integration, er
 	reporter := &marketstats.Reporter{
 		Path:    filepath.Join(stateAbs, "apps", "plugins", "market-adoptions", "adoptions.sqlite"),
 		Client:  &http.Client{Transport: transport},
-		Origin:  strings.TrimSpace(os.Getenv("REDEVEN_PLUGIN_MARKET_ORIGIN")),
+		Origin:  strings.TrimSpace(os.Getenv("REDEVEN_APP_MARKET_ORIGIN")),
 		Collect: newPluginAdoptionCollector(audit.primary),
 	}
 	integration.adoptionReporter = reporter

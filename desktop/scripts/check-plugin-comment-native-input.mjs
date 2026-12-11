@@ -29,7 +29,7 @@ await session.run(async () => {
   await expect.poll(async () => readFile(startup, 'utf8').then(JSON.parse).then(r => r.status).catch(() => undefined), { timeout: 30000 }).toBe('ready');
   const entry = new URL('_redeven_proxy/env/', JSON.parse(await readFile(startup, 'utf8')).local_ui_url);
   await session.port(Number(entry.port));
-  entry.searchParams.set('plugin_draft', await readFile(path.join(fixture, 'draft-id'), 'utf8'));
+  entry.searchParams.set('app_draft', await readFile(path.join(fixture, 'draft-id'), 'utf8'));
   const native = path.join(work, 'mouse'), preload = path.join(work, 'preload.cjs'), main = path.join(work, 'main.cjs');
   execFileSync('swiftc', [path.join(import.meta.dirname, 'fixtures/comment-native-drag.swift'), '-o', native]);
   const compile = (contents, outfile) => build({ stdin: { contents, resolveDir: root }, outfile, bundle: true, format: 'cjs', platform: 'node', external: ['electron'] });
@@ -43,7 +43,7 @@ await session.run(async () => {
   page.on('dialog', dialog => void dialog.accept().catch(() => {})); // Electron may already have dismissed beforeunload.
   await page.context().addInitScript(() => { if (self === top && location.protocol === 'http:') localStorage.setItem('redeven_ui_language_preference', 'en-US'); });
   await page.goto(entry.href); await page.frameLocator('.plugin-creation-preview-content iframe').locator('main').waitFor();
-  const splitter = page.locator('[data-plugin-conversation-resizer]');
+  const splitter = page.locator('[data-app-conversation-resizer]');
   const splitterBox = await splitter.boundingBox(); await page.mouse.move(splitterBox.x + 2, splitterBox.y + 45); await page.mouse.down(); await page.mouse.move(570, splitterBox.y + 45); await page.mouse.up();
   await page.getByRole('button', { name: 'Comment', exact: true }).click();
   const content = await app.evaluate(({BrowserWindow}) => { const w = BrowserWindow.getAllWindows()[0]; w.focus(); return w.getContentBounds(); });
@@ -68,7 +68,7 @@ await session.run(async () => {
   rectangles.forEach(([x,y,ex,ey],i) => [x,y,ex-x,ey-y].forEach((n,axis) => assert.ok(Math.abs(saved[i][axis]-n) * (axis % 2 ? box.height : box.width) < 2)));
   await page.keyboard.press('Meta+z'); await expect(markers).toHaveCount(5);
   await page.keyboard.press('Meta+Shift+z'); await expect(markers).toHaveCount(6);
-  await expect(page.locator('[data-plugin-creation-workspace]')).toHaveAttribute('data-comment-saved','true');
+  await expect(page.locator('[data-app-creation-workspace]')).toHaveAttribute('data-comment-saved','true');
   await page.screenshot({ path: path.join(evidence, 'six-regions.png') }); await page.reload();
   await page.getByRole('button', { name: /Resume comments/ }).click(); await expect(markers).toHaveCount(6); assert.deepEqual(await geometry(), saved);
   await writeFile(path.join(evidence,'report.json'), JSON.stringify({ passed:true, input:'macOS CoreGraphics mouse, Electron native capture, full Env App, synthetic board', preview:box, normalizedRectangles:saved, undoRedo:true, retainedAfterReload:true },null,2));

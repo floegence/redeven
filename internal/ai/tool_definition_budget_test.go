@@ -61,7 +61,7 @@ func TestFlowerToolDefinitionBudget(t *testing.T) {
 						if hasAuthorSkill != fixture.authoring {
 							t.Errorf("provider authoring guidance=%v want=%v", hasAuthorSkill, fixture.authoring)
 						}
-						guidance := []byte("This is a dedicated plugin creation conversation.")
+						guidance := []byte("This is a dedicated app creation conversation.")
 						guidanceCount := bytes.Count(body["input"], guidance) + bytes.Count(body["messages"], guidance)
 						wantGuidance := 0
 						if fixture.authoring {
@@ -212,7 +212,7 @@ func TestFlowerToolDefinitionBudget(t *testing.T) {
 					request.Create = &CreateThreadRequest{ClientRequestID: "tool-budget", Title: "Tool budget", ModelID: "openai/" + model, PermissionType: fixture.permission, TessivenCanvasID: canvas.Canvas.ID}
 				} else if fixture.authoring {
 					request.ClientRequestID = ""
-					request.PluginDraftID = projectID
+					request.AppDraftID = projectID
 					request.Create = &CreateThreadRequest{ClientRequestID: "tool-budget", Title: "Tool budget", ModelID: "openai/" + model, PermissionType: fixture.permission}
 				} else {
 					thread, err := svc.CreateThread(t.Context(), meta, "Tool budget", "openai/"+model, fixture.permission, opts.AgentHomeDir)

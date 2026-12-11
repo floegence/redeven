@@ -154,7 +154,7 @@ func TestPluginDraftCannotAdoptAnExistingOrdinaryRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := CreateThreadRequest{ClientRequestID: "first-launch", WorkingDir: new(source.Directory), managedSource: &source, pluginDraftID: draft.ID}
+	req := CreateThreadRequest{ClientRequestID: "first-launch", WorkingDir: new(source.Directory), managedSource: &source, appDraftID: draft.ID}
 	raw, _ := json.Marshal(req)
 	if _, err := store.FreezeLaunch(t.Context(), owner, draft.ID, req.ClientRequestID, string(raw)); err != nil {
 		t.Fatal(err)
@@ -213,7 +213,7 @@ func TestPluginDraftCreateIdentityCannotBecomeAnOrdinaryRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := CreateThreadRequest{ClientRequestID: "owned-launch", WorkingDir: new(source.Directory), managedSource: &source, pluginDraftID: draft.ID}
+	req := CreateThreadRequest{ClientRequestID: "owned-launch", WorkingDir: new(source.Directory), managedSource: &source, appDraftID: draft.ID}
 	raw, _ := json.Marshal(req)
 	if _, err := store.FreezeLaunch(t.Context(), owner, draft.ID, req.ClientRequestID, string(raw)); err != nil {
 		t.Fatal(err)
@@ -233,7 +233,7 @@ func TestPluginDraftCreateIdentityCannotBecomeAnOrdinaryRoot(t *testing.T) {
 	if err != nil || len(roots) != 1 || roots[0].ID.String() != first.ThreadID {
 		t.Fatalf("draft fork changed canonical inventory: %v %v", roots, err)
 	}
-	req.pluginDraftID = ""
+	req.appDraftID = ""
 	if _, err := svc.CreateThreadWithOptions(t.Context(), meta, req); err != threadstore.ErrCanonicalThreadSettingsConflict {
 		t.Fatalf("ordinary create reused project identity: %v", err)
 	}

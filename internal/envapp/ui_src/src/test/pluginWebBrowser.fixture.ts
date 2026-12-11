@@ -1,5 +1,5 @@
 import { PluginPlatformClient, PluginSurfaceSlot, createPluginSurfaceScope, createReDevPluginSurfaceTransport, type FetchLike, type PluginSurfaceHost } from '@floegence/redevplugin-ui';
-import { createPluginLifecycleAPI } from '../ui/plugins/pluginApi';
+import { createAppLifecycleAPI } from '../ui/apps/appApi';
 import { prepareCenterPluginOrigin } from '../ui/services/pluginWebOrigin';
 import { openRuntimeSession } from '../../../../../desktop/scripts/fixtures/gateway-runtime-browser';
 
@@ -12,7 +12,7 @@ export async function verifyPluginWebApplication(packageBase64: string, center: 
     if (new URL(input, location.origin).pathname.endsWith("/surfaces/methods")) methodRequests++;
     const headers = new Headers(init.headers);
     headers.set('X-ReDevPlugin-CSRF', 'redeven-env-v1');
-    headers.set('X-Redeven-Plugin-Session', acquisition.plugin_session_credential);
+    headers.set('X-Redeven-App-Session', acquisition.app_session_credential);
     return fetch(input, { ...init, headers });
   };
   const scope = createPluginSurfaceScope();
@@ -26,7 +26,7 @@ export async function verifyPluginWebApplication(packageBase64: string, center: 
   };
   window.addEventListener('message', observe);
   const slots: PluginSurfaceSlot[] = [];
-  let pluginID: string | undefined;
+  let appID: string | undefined;
   let consent = false;
   let confirmations = 0;
   const require = (condition: unknown, message: string) => { if (!condition) throw new Error(message); };
@@ -52,9 +52,9 @@ export async function verifyPluginWebApplication(packageBase64: string, center: 
   try {
     const bytes = Uint8Array.from(atob(packageBase64), value => value.charCodeAt(0));
     const inspection = await client.inspectUploadedExternalPackage({ action: 'install' }, new Blob([bytes]));
-    const installed = await createPluginLifecycleAPI(client, []).installExternalPackage(inspection);
+    const installed = await createAppLifecycleAPI(client, []).installExternalPackage(inspection);
     if (!installed.plugin) throw new Error('Committed plugin is absent from inventory');
-    pluginID = installed.plugin.plugin_instance_id;
+    appID = installed.plugin.plugin_instance_id;
     require(installed.plugin.enable_state === 'enabled', 'Explicit install was not enabled');
     const managementRevision = installed.plugin.management_revision;
     const open = async (expectedRevision: number) => {
@@ -63,7 +63,7 @@ export async function verifyPluginWebApplication(packageBase64: string, center: 
       stage.append(container);
       const slot = PluginSurfaceSlot.create({ stage: container });
       slots.push(slot);
-      const host = await client.openSurfaceInSlot(slot, { plugin_instance_id: pluginID!, surface_id: 'web.view', expected_management_revision: managementRevision }, {
+      const host = await client.openSurfaceInSlot(slot, { plugin_instance_id: appID!, surface_id: 'web.view', expected_management_revision: managementRevision }, {
         prepareWebOrigin: center ? prepareCenterPluginOrigin : undefined,
         confirmClose: () => { confirmations++; return consent; },
       });
@@ -80,8 +80,8 @@ export async function verifyPluginWebApplication(packageBase64: string, center: 
     await new Promise(resolve => setTimeout(resolve, 1500));
     require(methodRequests === 0, 'A resource-only Web application started a method receiver');
     const confirmationCount = confirmations;
-    const record = (await client.catalog()).plugins.find(item => item.plugin_instance_id === pluginID)!;
-    await client.disablePlugin({ plugin_instance_id: pluginID, expected_management_revision: record.management_revision, reason: 'qualification' });
+    const record = (await client.catalog()).plugins.find(item => item.plugin_instance_id === appID)!;
+    await client.disablePlugin({ plugin_instance_id: appID, expected_management_revision: record.management_revision, reason: 'qualification' });
     // The host may retain its layout container; the SDK clears the document
     // and removes same-origin authority without asking the application.
     for (const surface of [second, reopened]) {
@@ -92,9 +92,9 @@ export async function verifyPluginWebApplication(packageBase64: string, center: 
   } finally {
     try {
       await Promise.all(slots.map(slot => slot.dispose()));
-      if (pluginID) {
-        const record = (await client.catalog()).plugins.find(item => item.plugin_instance_id === pluginID);
-        if (record) await client.uninstallPlugin({ plugin_instance_id: pluginID, expected_management_revision: record.management_revision, delete_data: true });
+      if (appID) {
+        const record = (await client.catalog()).plugins.find(item => item.plugin_instance_id === appID);
+        if (record) await client.uninstallPlugin({ plugin_instance_id: appID, expected_management_revision: record.management_revision, delete_data: true });
       }
     } finally {
       window.removeEventListener('message', observe);

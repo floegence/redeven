@@ -305,7 +305,7 @@
       "codespacesTooling": "Codespaces et outils",
       "security": "Sécurité",
       "aiConfiguration": "Configuration de l’IA",
-      "plugins": "Applications installées",
+      "apps": "Applications installées",
       "diagnostics": "Diagnostics"
     },
     "autoSave": {
@@ -383,7 +383,7 @@
         "terminal": "Terminal"
       }
     },
-    "plugins": {
+    "apps": {
       "installed": "Applications installées",
       "generation": "Création d’applications",
       "previewEmpty": "Aucun aperçu d’application disponible",
@@ -6918,7 +6918,7 @@
     }
   },
   "uiCopy": {
-    "plugin": {
+    "app": {
       "filterPlugins": "Filtrer les applications",
       "continuity": {
         "ready": "Prêt",
@@ -8020,7 +8020,7 @@
       "homeDirectoryDescription": "Répertoire personnel de l’environnement d’exécution, utilisé pour l’état local et les valeurs par défaut du shell.",
       "shellDescription": "Exécutable shell par défaut utilisé pour les nouvelles sessions de terminal de l’environnement d’exécution."
     },
-    "pluginFlower": {
+    "appFlower": {
       "conversationEnded": "Cette conversation est terminée.",
       "reviewUnavailable": "Impossible de confirmer les réglages. Rouvrez le panneau pour vérifier les valeurs actuelles.",
       "title": "Flower pour ce plug-in",
@@ -8593,7 +8593,7 @@
       "configuration": "Configuration et identité",
       "credentials": "Identifiants",
       "flower": "Flower",
-    "plugins": "Applications",
+    "apps": "Applications",
       "skills": "Compétences gérées",
       "computer": "Ordinateur et navigateur",
       "task_files": "Fichiers de travail",
@@ -8605,7 +8605,7 @@
       "terminal": "Terminal",
       "favorites": "Dossiers favoris",
       "read_state": "État de lecture",
-      "plugin_drafts": "Brouillons d’applications",
+      "app_drafts": "Brouillons d’applications",
       "snapshots": "Instantanés de restauration",
       "cache": "Cache",
       "runtime": "Coordination du moteur",
@@ -8716,7 +8716,7 @@
         "configuration": "Paramètres et identité nécessaires à la reconnaissance et à la configuration de cet environnement.",
         "credentials": "Identifiants des connexions et fournisseurs de modèles. À gérer depuis leurs paramètres.",
         "flower": "Données des conversations Flower, captures et images conservées, et fichiers de travail. Les fichiers de travail peuvent être effacés séparément sans supprimer l’historique des conversations.",
-        "plugins": "Applications installées, données et ressources de création. Gérez les installations dans le Centre des applications.",
+        "apps": "Applications installées, données et ressources de création. Gérez les installations dans le Centre des applications.",
         "skills": "Paquets de compétences gérés et paramètres. Les compétences partagées externes sont exclues.",
         "computer": "Logiciel du navigateur, profils et données de connexion. Les captures et images de Flower sont comptabilisées dans Flower. Seuls les caches explicitement répertoriés peuvent être vidés ici.",
         "task_files": "Fichiers temporaires et de préparation de Flower. À nettoyer par conversation après la fin du travail actif.",
@@ -8729,7 +8729,7 @@
         "terminal": "Paramètres du terminal et sessions conservées. Gérez la conservation depuis les paramètres du terminal.",
         "favorites": "Dossiers favoris, sans le contenu des dossiers référencés.",
         "read_state": "Positions de lecture et état non lu des conversations.",
-        "plugin_drafts": "Brouillons d’applications et leur état. À gérer dans l’historique de création.",
+        "app_drafts": "Brouillons d’applications et leur état. À gérer dans l’historique de création.",
         "snapshots": "Données de récupération gérées par les diagnostics Flower, pas un cache de navigateur jetable.",
         "cache": "Données régénérables. Seuls les caches dotés d’une action explicite de nettoyage sont supprimables ici.",
         "runtime": "Coordination de l’exécution et état des processus. Les services actifs peuvent encore en avoir besoin.",

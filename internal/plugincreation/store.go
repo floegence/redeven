@@ -18,11 +18,11 @@ import (
 )
 
 var (
-	ErrNotFound         = errors.New("plugin draft not found")
-	ErrInvalid          = errors.New("invalid plugin draft request")
-	ErrConflict         = errors.New("plugin draft changed; read its current state")
-	ErrDeleting         = errors.New("plugin draft is being deleted")
-	ErrThreadReferenced = errors.New("delete the plugin draft to remove its dedicated conversation")
+	ErrNotFound         = errors.New("app draft not found")
+	ErrInvalid          = errors.New("invalid app draft request")
+	ErrConflict         = errors.New("app draft changed; read its current state")
+	ErrDeleting         = errors.New("app draft is being deleted")
+	ErrThreadReferenced = errors.New("delete the app draft to remove its dedicated conversation")
 )
 
 type Owner struct{ User, Environment string }
@@ -105,7 +105,7 @@ func verifySchema(tx *sql.Tx) error {
 			return err
 		}
 		if !expected[s] {
-			return fmt.Errorf("unsupported plugin draft schema")
+			return fmt.Errorf("unsupported app draft schema")
 		}
 		delete(expected, s)
 	}
@@ -113,7 +113,7 @@ func verifySchema(tx *sql.Tx) error {
 		return err
 	}
 	if len(expected) != 0 {
-		return errors.New("incomplete plugin draft schema")
+		return errors.New("incomplete app draft schema")
 	}
 	return nil
 }

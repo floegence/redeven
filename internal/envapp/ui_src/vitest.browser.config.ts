@@ -819,8 +819,8 @@ export default mergeConfig(viteConfig, defineConfig({
           await frame.locator(selector).first().click({ position });
         },
         resizePluginConversation: async ({ page }, delta: number) => {
-          const frame = await frameForSelector(page, '[data-plugin-conversation-resizer]');
-          const handle = frame.locator('[data-plugin-conversation-resizer]');
+          const frame = await frameForSelector(page, '[data-app-conversation-resizer]');
+          const handle = frame.locator('[data-app-conversation-resizer]');
           const rect = await handle.boundingBox();
           if (!rect) throw new Error('Conversation resize handle is unavailable');
           const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
@@ -876,7 +876,7 @@ export default mergeConfig(viteConfig, defineConfig({
           await page.mouse.up();
         },
         dragWorkbenchPlugin: async ({ page }, delta: Readonly<{ x: number; y: number }>) => {
-          const frame = await frameForSelector(page, '[data-plugin-continuity-canvas]');
+          const frame = await frameForSelector(page, '[data-app-continuity-canvas]');
           const handle = frame.locator('[data-floe-workbench-widget-id="plugin-continuity"] .workbench-widget__drag');
           const rect = await handle.boundingBox();
           if (!rect) throw new Error('Plugin drag handle is unavailable');

@@ -9,9 +9,9 @@ try {
   server = await createContinuityServer(tls);
   browser = await chromium.launch({ args: [`--ignore-certificate-errors-spki-list=${tls.certificateSPKIHash}`] });
   for (const [source, selector, target] of [
-    ['new', '[data-plugin-creation-workspace]', 'monitor'],
-    ['library', '[data-plugin-draft-library]', 'files'],
-    ['', '[data-plugin-center-view]', 'terminal'],
+    ['new', '[data-app-creation-workspace]', 'monitor'],
+    ['library', '[data-app-draft-library]', 'files'],
+    ['', '[data-app-center-view]', 'terminal'],
   ]) {
     const context = await browser.newContext({ viewport: { width: 1543, height: 976 } });
     try {
@@ -23,24 +23,24 @@ try {
         localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
       }, { key: navigationKey, record: navigationRecord('applications') });
       const url = new URL('_redeven_proxy/env/', server.baseURL);
-      if (source) url.searchParams.set('plugin_draft', source);
+      if (source) url.searchParams.set('app_draft', source);
       await page.goto(url.href);
       const rail = page.locator('nav[data-floe-shell-slot="activity-bar"]');
       const item = id => rail.locator(`[data-floe-bar-key="${id}"]`);
       if (source) await page.locator(selector).waitFor();
       await item('ai').click();
       await page.locator('[data-activity-flower-full-page-host]:visible').waitFor();
-      await item('plugins').click();
+      await item('apps').click();
       await page.locator(selector).waitFor();
       const trigger = page.locator('.flower-island-trigger');
       await trigger.focus();
       await page.keyboard.press('ArrowDown');
       await page.locator('[data-island-ask]').click();
-      const editor = source === 'new' ? '[data-plugin-creation-flower] textarea' : '[data-floe-prompt-card] textarea';
+      const editor = source === 'new' ? '[data-app-creation-flower] textarea' : '[data-floe-prompt-card] textarea';
       await page.waitForFunction(selector => globalThis.document.activeElement?.matches(selector), editor);
       if (source === 'new') assert.equal(await page.locator('[data-floe-prompt-card]:visible').count(), 0);
       else await page.keyboard.press('Escape');
-      const workspace = page.locator('[data-plugin-creation-content-host="activity"]');
+      const workspace = page.locator('[data-app-creation-content-host="activity"]');
       const sampled = await workspace.evaluateHandle(element => {
         const leftEdges = new Set();
         let frame;
@@ -52,7 +52,7 @@ try {
         return () => { globalThis.cancelAnimationFrame(frame); return [...leftEdges]; };
       });
       await item(target).click();
-      await page.locator('[data-plugin-page-viewport]').waitFor({ state: 'hidden' });
+      await page.locator('[data-app-page-viewport]').waitFor({ state: 'hidden' });
       await workspace.locator(`[data-floe-keep-alive-view="${target}"]`).waitFor();
       await workspace.evaluate(async element => {
         const nextFrame = () => new Promise(resolve => globalThis.requestAnimationFrame(resolve));

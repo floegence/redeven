@@ -11,9 +11,9 @@ it('prepares the exact origin and removes it when the surface closes', async () 
   const controller = new AbortController();
   const origin = `https://${'a'.repeat(48)}.example.test`;
   await prepareCenterPluginOrigin({ origin, parentOrigin, signal: controller.signal });
-  expect(fetcher.mock.calls[0]).toEqual(['/__center/plugin-origins', expect.objectContaining({ method: 'POST', body: JSON.stringify({ origin }) })]);
+  expect(fetcher.mock.calls[0]).toEqual(['/__center/app-origins', expect.objectContaining({ method: 'POST', body: JSON.stringify({ origin }) })]);
   controller.abort();
-  expect(fetcher.mock.calls[1]).toEqual(['/__center/plugin-origins', expect.objectContaining({ method: 'DELETE', body: JSON.stringify({ origin }), keepalive: true })]);
+  expect(fetcher.mock.calls[1]).toEqual(['/__center/app-origins', expect.objectContaining({ method: 'DELETE', body: JSON.stringify({ origin }), keepalive: true })]);
 });
 
 it('cleans up a route prepared after its surface has already closed', async () => {
