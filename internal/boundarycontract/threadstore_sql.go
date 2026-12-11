@@ -80,7 +80,7 @@ type ThreadstoreQueryContract struct {
 
 var (
 	threadstoreLookupPattern        = regexp.MustCompile(`(?is)\bwhere\s+(.+?)(?:\border\s+by\b|\bgroup\s+by\b|\blimit\b|\breturning\b|\bon\s+conflict\b|$)`)
-	threadstoreColumnPattern        = regexp.MustCompile(`(?i)([a-z_][a-z0-9_]*)\s*(?:=|<>|!=|<|>|<=|>=|\bin\b|\bis\b)`)
+	threadstoreColumnPattern        = regexp.MustCompile(`(?i)([a-z_][a-z0-9_]*)\s*(?:=|<>|!=|<|>|<=|>=|\bin\b|\bis\b|\b(?:not\s+)?like\b)`)
 	threadstoreInsertColumnsPattern = regexp.MustCompile(`(?is)\binsert(?:\s+or\s+(?:rollback|abort|replace|fail|ignore))?\s+into\s+[\x60"\[]?[a-z_][a-z0-9_]*[\x60"\]]?\s*\(([^)]*)\)`)
 	threadstoreUpdateSetPattern     = regexp.MustCompile(`(?is)\bupdate\s+[\x60"\[]?[a-z_][a-z0-9_]*[\x60"\]]?\s+set\s+(.+?)(?:\bwhere\b|$)`)
 	threadstoreAssignmentPattern    = regexp.MustCompile(`(?i)([a-z_][a-z0-9_]*)\s*=`)
@@ -112,7 +112,7 @@ func ScanThreadstoreSQL(root string) ([]ThreadstoreQueryContract, error) {
 			knownColumns[column] = struct{}{}
 		}
 	}
-	for _, column := range []string{"name", "type", "sql", "tbl_name"} {
+	for _, column := range []string{"name", "type", "sql", "tbl_name", "application_id"} {
 		knownColumns[column] = struct{}{}
 	}
 	// Retired columns remain visible only to the closed migration query set
@@ -541,7 +541,7 @@ func compareThreadstoreQueries(reviewed, scanned []ThreadstoreQueryContract, tab
 		}
 		for _, table := range query.Tables {
 			_, _, scopedTable := reviewedScopedTable(query, table)
-			if _, ok := tables[table]; !ok && table != "sqlite_master" && !strings.HasPrefix(table, "pragma_") && !scopedTable {
+			if _, ok := tables[table]; !ok && table != "sqlite_master" && !scopedTable {
 				issues = append(issues, fmt.Sprintf("threadstore query %s references unowned table %s", query.ID, table))
 			}
 		}
@@ -610,6 +610,14 @@ func compareThreadstoreQueries(reviewed, scanned []ThreadstoreQueryContract, tab
 }
 
 func reviewedScopedTable(query ThreadstoreQueryContract, table string) (columns, lookupKeys []string, ok bool) {
+	if query.ID == "threadstore.294ed2ffebd70d5c" {
+		switch table {
+		case "sqlite_schema":
+			return []string{"name"}, []string{"name"}, true
+		case "pragma_application_id":
+			return []string{"application_id"}, nil, true
+		}
+	}
 	if query.Path == "internal/ai/threadstore/root_window.go" {
 		switch table {
 		case "sqlite_temp_schema":

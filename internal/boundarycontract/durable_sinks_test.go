@@ -378,6 +378,37 @@ func TestThreadstoreBoundaryManifestRejectsSchemaAndQueryDrift(t *testing.T) {
 	}
 }
 
+func TestThreadstorePredecessorMetadataReviewIsCallScoped(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/ai/threadstore/reviewed_schema_manifest.json", `{"versions":[{"version":1}]}`)
+	writeFixture(t, root, "internal/persistence/sqliteutil/engine.go", `package sqliteutil
+const probe = "SELECT application_id != 0 OR EXISTS (SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%') FROM pragma_application_id"
+func hasPredecessor() { tx.QueryRow(probe) }
+func otherReader() { tx.QueryRow(probe) }
+`)
+	queries, err := ScanThreadstoreSQL(root)
+	if err != nil || len(queries) != 2 {
+		t.Fatalf("scan = %v, %v", queries, err)
+	}
+	for _, query := range queries {
+		calls := []ThreadstoreQueryContract{query}
+		issues := compareThreadstoreQueries(calls, calls, nil)
+		if query.Function == "hasPredecessor" {
+			if len(issues) != 0 || query.Action != "read" || query.ConsumerKind != "schema_maintenance" ||
+				!reflect.DeepEqual(query.Tables, []string{"pragma_application_id", "sqlite_schema"}) ||
+				!reflect.DeepEqual(query.ReadColumns, []string{"application_id", "name"}) || !reflect.DeepEqual(query.LookupKeys, []string{"name"}) {
+				t.Errorf("unexpected predecessor review: %+v; issues: %v", query, issues)
+			}
+		} else {
+			for _, table := range []string{"sqlite_schema", "pragma_application_id"} {
+				if !issuesContain(issues, "unowned table "+table) {
+					t.Errorf("another reader inherited access to %s: %v", table, issues)
+				}
+			}
+		}
+	}
+}
+
 func TestThreadstoreBoundaryManifestRejectsUnreviewedDynamicSQL(t *testing.T) {
 	table := ThreadstoreTableContract{
 		Table: "product_rows", Columns: []string{"row_id"}, Owner: "redeven", Authority: "product_settings", DataClass: "product setting",
