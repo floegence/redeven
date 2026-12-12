@@ -58,6 +58,14 @@ type webSearchSecrets struct {
 }
 
 func (s *SecretsStore) getAIProviderKey(providerID string) (string, bool, error) {
+	return s.providerKey(providerID, s.loadLocked)
+}
+
+func (s *SecretsStore) SnapshotAIProviderKey(providerID string) (string, bool, error) {
+	return s.providerKey(providerID, func() (*secretsFile, error) { return s.readSnapshot(false) })
+}
+
+func (s *SecretsStore) providerKey(providerID string, read func() (*secretsFile, error)) (string, bool, error) {
 	if s == nil {
 		return "", false, errors.New("nil secrets store")
 	}
@@ -66,7 +74,7 @@ func (s *SecretsStore) getAIProviderKey(providerID string) (string, bool, error)
 		return "", false, errors.New("missing provider id")
 	}
 
-	sf, err := s.loadLocked()
+	sf, err := read()
 	if err != nil {
 		return "", false, err
 	}
@@ -414,6 +422,10 @@ func (s *SecretsStore) GetWebSearchProviderAPIKeySet(providerIDs []string) (map[
 }
 
 func (s *SecretsStore) loadLocked() (*secretsFile, error) {
+	return s.readSnapshot(true)
+}
+
+func (s *SecretsStore) readSnapshot(publishMigration bool) (*secretsFile, error) {
 	path := strings.TrimSpace(s.path)
 	if path == "" {
 		return nil, errors.New("missing secrets path")
@@ -468,7 +480,7 @@ func (s *SecretsStore) loadLocked() (*secretsFile, error) {
 	if sf.SchemaVersion == 4 {
 		sf.SchemaVersion = 5
 	}
-	if migrated {
+	if migrated && publishMigration {
 		if err := s.saveLocked(&sf); err != nil {
 			return nil, err
 		}

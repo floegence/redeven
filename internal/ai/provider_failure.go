@@ -72,6 +72,13 @@ func (e *providerFailure) ProviderRetryAdvice() flprovider.RetryAdvice {
 
 func (e *providerFailure) Unwrap() error { return e.cause }
 
+func (e *providerFailure) Is(target error) bool {
+	if e == nil || target != flprovider.ErrContextOverflow || e.diagnostic.Provider != "openai" || e.diagnostic.Code != "context_length_exceeded" {
+		return false
+	}
+	return e.diagnostic.Status == http.StatusBadRequest || e.diagnostic.Status == http.StatusOK && e.diagnostic.Shape == "stream_error"
+}
+
 var diagnosticCodePattern = regexp.MustCompile(`^([a-z][a-z0-9_]{0,79}|[45][0-9]{2})$`)
 var diagnosticParamPattern = regexp.MustCompile(`^(tools|input|messages|model|instructions|reasoning|text|temperature|top_p|max_output_tokens|stream|store|include)(\.[a-z_]+|\[[0-9]{1,4}\])*$`)
 var diagnosticRequestIDPattern = regexp.MustCompile(`^req[_-][A-Za-z0-9_-]{1,120}$`)

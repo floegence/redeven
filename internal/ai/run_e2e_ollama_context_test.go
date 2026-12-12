@@ -271,7 +271,7 @@ func assertOllamaContextRecall(t *testing.T, detail *FlowerThreadDetail, marker 
 		}
 	}
 	if !strings.Contains(text.String(), marker) || !strings.Contains(text.String(), "7319") {
-		t.Fatalf("compacted facts were not recalled: %q", text.String())
+		t.Fatalf("compacted facts were not recalled: marker=%t port=%t", strings.Contains(text.String(), marker), strings.Contains(text.String(), "7319"))
 	}
 }
 

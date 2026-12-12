@@ -26,6 +26,13 @@ import (
 )
 
 type deepSeekContextObservation struct {
+	TailReceiptRoles        []string `json:"tail_receipt_roles,omitempty"`
+	AssistantTextHashes     []string `json:"assistant_text_hashes,omitempty"`
+	OverlayPresent          bool     `json:"synthetic_overlay,omitempty"`
+	PairedResults           bool     `json:"paired_results,omitempty"`
+	Injected                string   `json:"injected,omitempty"`
+	NativeCacheRead         *int64   `json:"native_cache_read"`
+	ReportedModel           string   `json:"reported_model,omitempty"`
 	ReasoningTokens         int64
 	ElapsedMS               int64
 	TransportError          string
@@ -60,11 +67,14 @@ type deepSeekContextObservation struct {
 }
 
 type deepSeekContextRecorder struct {
-	traceDir     string
-	mu           sync.Mutex
-	markers      []string
-	observations []deepSeekContextObservation
-	err          error
+	fault                       string
+	faultStarted                chan struct{}
+	switchEndpoint, switchModel string
+	traceDir                    string
+	mu                          sync.Mutex
+	markers                     []string
+	observations                []deepSeekContextObservation
+	err                         error
 }
 
 func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservation {
@@ -73,6 +83,10 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 		Reasoning          json.RawMessage   `json:"reasoning"`
 		Model              string            `json:"model"`
 		Messages           []json.RawMessage `json:"input"`
+		Chat               []json.RawMessage `json:"messages"`
+		Instructions       json.RawMessage   `json:"instructions"`
+		ChatCap            int               `json:"max_completion_tokens"`
+		LegacyCap          int               `json:"max_tokens"`
 		Tools              []json.RawMessage `json:"tools"`
 		PreviousResponseID json.RawMessage   `json:"previous_response_id"`
 		ResponseID         json.RawMessage   `json:"response_id"`
@@ -87,6 +101,10 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 		return nil
 	}
 	kind := "main"
+	if envelope.Messages == nil {
+		envelope.Messages = envelope.Chat
+		envelope.MaxOutputTokens = max(envelope.ChatCap, envelope.LegacyCap)
+	}
 	if bytes.Contains(body, []byte("You generate concise thread titles for an interactive AI agent.")) {
 		kind = "title"
 	}
@@ -94,6 +112,7 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 		kind = "summary"
 	}
 	observation := deepSeekContextObservation{
+		OverlayPresent:  bytes.Contains(body, []byte(prefixSecret)),
 		MaxOutputTokens: envelope.MaxOutputTokens, Reasoning: envelope.Reasoning,
 		Kind: kind, RequestBytes: len(body), ResponseMarkerPresence: make([]bool, len(r.markers)),
 		Index:                   -1,
@@ -116,17 +135,40 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 	for i := range observation.MarkerMessageIndexes {
 		observation.MarkerMessageIndexes[i] = -1
 	}
+	if len(envelope.Instructions) > 0 {
+		observation.SystemHash = sha256Hex(envelope.Instructions)
+	}
 	toolNamesByCallID := make(map[string]string)
 	toolResultCallIDs := make([]string, 0, 2)
 	for messageIndex, message := range envelope.Messages {
 		observation.MessageHashes = append(observation.MessageHashes, sha256Hex(message))
 		var header struct {
-			Type   string `json:"type"`
-			Role   string `json:"role"`
-			CallID string `json:"call_id"`
-			Name   string `json:"name"`
+			Type    string          `json:"type"`
+			Role    string          `json:"role"`
+			CallID  string          `json:"call_id"`
+			Name    string          `json:"name"`
+			Content json.RawMessage `json:"content"`
 		}
 		_ = json.Unmarshal(message, &header)
+		if header.Role == "assistant" {
+			var text string
+			if json.Unmarshal(header.Content, &text) != nil {
+				var parts []struct {
+					Text string `json:"text"`
+				}
+				if json.Unmarshal(header.Content, &parts) == nil {
+					for _, part := range parts {
+						text += part.Text
+					}
+				}
+			}
+			if text != "" {
+				observation.AssistantTextHashes = append(observation.AssistantTextHashes, sha256Hex([]byte(text)))
+			}
+		}
+		if bytes.Contains(message, []byte("TAIL_RECEIPT_91")) {
+			observation.TailReceiptRoles = append(observation.TailReceiptRoles, header.Role)
+		}
 		if observation.SystemHash == "" && header.Role == "system" {
 			observation.SystemHash = sha256Hex(message)
 		}
@@ -150,6 +192,7 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 			observation.MessageToolResultNames = append(observation.MessageToolResultNames, name)
 		}
 	}
+	observation.PairedResults = len(toolNamesByCallID) == 2 && len(toolResultCallIDs) == 2 && toolResultCallIDs[0] != toolResultCallIDs[1] && toolNamesByCallID[toolResultCallIDs[0]] == "file_read" && toolNamesByCallID[toolResultCallIDs[1]] == "file_read" && bytes.Contains(body, []byte("PAIR_RECEIPT_left")) && bytes.Contains(body, []byte("PAIR_RECEIPT_right"))
 	for _, rawTool := range envelope.Tools {
 		var kind struct {
 			Type string `json:"type"`
@@ -190,8 +233,15 @@ func (r *deepSeekContextRecorder) recordResponse(index int, toolNames []string, 
 func (r *deepSeekContextRecorder) recordUsage(index int, line []byte) {
 	payload := bytes.TrimSpace(bytes.TrimPrefix(bytes.TrimSpace(line), []byte("data:")))
 	var event struct {
-		Type     string `json:"type"`
+		Type  string `json:"type"`
+		Model string `json:"model"`
+		Chat  struct {
+			Input  int64  `json:"prompt_tokens"`
+			Output int64  `json:"completion_tokens"`
+			Cached *int64 `json:"prompt_cache_hit_tokens"`
+		} `json:"usage"`
 		Response struct {
+			Model string `json:"model"`
 			Usage struct {
 				Input         int64 `json:"input_tokens"`
 				Output        int64 `json:"output_tokens"`
@@ -199,7 +249,7 @@ func (r *deepSeekContextRecorder) recordUsage(index int, line []byte) {
 					Reasoning int64 `json:"reasoning_tokens"`
 				} `json:"output_tokens_details"`
 				Details struct {
-					Cached int64 `json:"cached_tokens"`
+					Cached *int64 `json:"cached_tokens"`
 				} `json:"input_tokens_details"`
 			} `json:"usage"`
 		} `json:"response"`
@@ -213,9 +263,20 @@ func (r *deepSeekContextRecorder) recordUsage(index int, line []byte) {
 		return
 	}
 	observation := &r.observations[index]
+	if event.Response.Model != "" {
+		observation.ReportedModel = event.Response.Model
+	} else if event.Model != "" {
+		observation.ReportedModel = event.Model
+	}
+	if event.Chat.Input > 0 {
+		observation.InputTokens, observation.OutputTokens, observation.NativeCacheRead = event.Chat.Input, event.Chat.Output, event.Chat.Cached
+	}
 	if event.Response.Usage.Input > 0 {
-		observation.InputTokens, observation.OutputTokens, observation.CacheReadTokens = event.Response.Usage.Input, event.Response.Usage.Output, event.Response.Usage.Details.Cached
+		observation.InputTokens, observation.OutputTokens, observation.NativeCacheRead = event.Response.Usage.Input, event.Response.Usage.Output, event.Response.Usage.Details.Cached
 		observation.ReasoningTokens = event.Response.Usage.OutputDetails.Reasoning
+	}
+	if observation.NativeCacheRead != nil {
+		observation.CacheReadTokens = *observation.NativeCacheRead
 	}
 	for i, marker := range r.markers {
 		if bytes.Contains(payload, []byte(marker)) {

@@ -41,8 +41,25 @@ const api = async (op, id) => {
   return response.json();
 };
 const setup = await api('setup');
-const { chromium } = require('playwright');
-const browser = await chromium.launch({ headless: true });
+const { chromium, webkit } = require('playwright');
+const browser = process.platform === 'darwin' ? await webkit.launch() : await chromium.launch({ chromiumSandbox: true });
+async function inspectRoute() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.name));
+  const detail = await api('detail', setup.source);
+  assert.equal(detail.thread.context_compactions.filter(item => item.status === 'compacted').length, 2);
+  await page.goto(`${url}/?history=1&window=1&thread=${encodeURIComponent(setup.source)}`);
+  for (let pass = 0; pass < 2; pass++) {
+    if (pass) await page.reload();
+    await page.getByText('Repeat the exact durable marker and rollout port for the ongoing project.', {exact:false}).last().waitFor();
+    await page.locator('[data-flower-message-id]').filter({ hasText: setup.marker }).last().waitFor();
+    assert.deepEqual(errors, []);
+  }
+}
+if (process.argv.includes('--inspect-route')) {
+  try { await inspectRoute(); } finally { await browser.close(); }
+} else {
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
@@ -78,6 +95,8 @@ try {
   const stable = await api('detail', setup.source);
   assert.equal(stable.thread.context_compactions.at(-1).operation_id, active.thread.context_compactions.at(-1).operation_id);
   assert.equal(stable.thread.context_compactions.at(-1).canonical_ordinal, active.thread.context_compactions.at(-1).canonical_ordinal);
+  await page.evaluate(() => window.flowerQualification.dispose());
+  await page.waitForLoadState('networkidle');
   await page.reload(); await summary.waitFor();
   if (await summary.getAttribute('aria-expanded') === 'false') await summary.click();
   await done.waitFor({ state: 'visible' });
@@ -131,3 +150,4 @@ try {
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ liveStart: true, liveCompleteWhileActive: true, automatic: true, stableIdentityAndPosition: true, fold: true, reload: true }));
 } finally { await browser.close(); }
+}

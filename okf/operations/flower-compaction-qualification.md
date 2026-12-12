@@ -3,7 +3,7 @@ type: Runtime Qualification
 title: Flower context qualification methods and historical attribution limits
 tags: [ai, flower, context, compaction, qualification]
 lifecycle: active_evidence
-reviewed_at: "2026-11-24"
+reviewed_at: "2026-12-11"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ Qualify published Floret context through production Runtime/surfaces with isolat
 `scripts/check_flower_context_ollama.sh` is explicit, outside CI/push gates. Small history requires one noop/context_too_small, no summary request, retained facts; manual crosses target independently of automatic pressure, growth separately exercises engine/pre_request/threshold. Browser checks own keyboard/tooltips/localization/errors. Close owned services/proxy/stores; only successful process exit certifies all scenarios.
 
 # Evidence
+
+For candidate prefix compression, export the standalone `floret-candidate` artifact from Floret's `scripts/check_candidate_release_adoption.sh --working-tree`. Set `FLORET_CANDIDATE_ARTIFACT` to its directory and run `floegence-test bash scripts/check_flower_prefix_compaction.sh` from this repository. The local-only gate snapshots the source tree and verifies the module checksum and binary identity. Both routes use the connection-bound catalog, read-only credential selection and synthetic stores. It never changes the installed model or project manifests. Require a complete matrix and separate resource-release evidence, not a probe or a provider cache hit. The paired samples report each route against its own published baseline, splitting real usage from injected faults and unavailable billing data. A hosted search configuration is not a safe shared prefix; the paired fixture explicitly tests the local-tools-only surface on both constructions.
 
 For official Kimi Code, explicitly supply `REDEVEN_KIMI_CONTEXT_TEST_ENDPOINT` and `REDEVEN_KIMI_CONTEXT_TEST_KEY` from the selected local profile without logging credentials. Run `GOWORK=off go test ./internal/ai -run '^TestKimiCodeLive(ContextCalibration|FullWindowToolReplay)$' -count=1 -v` through the local test entry. Both lanes use synthetic data only. The six-image thread compares pressure against native usage, crosses a reduced threshold, installs one summary and continues. The full-window lane uses two synthetic tool exchanges and six desktop/mobile previews to check that an unchanged prefix still fits when the uncalibrated estimate crosses 224,132 tokens. Neither lane sends an existing conversation or executes the synthetic tool calls. `TestFlowerNativeInputAcrossHTTPProviders` checks final pressure and dispatch with local HTTP fixtures; it does not certify vendor endpoints or Desktop RPC.
 

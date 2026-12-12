@@ -1,11 +1,36 @@
 package settings
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestSnapshotAIProviderKeyDoesNotModifyLegacySource(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "secrets.json")
+	source := []byte(`{"schema_version":1,"ai":{"provider_api_keys":{"selected":"fixture"}}}`)
+	if err := os.WriteFile(path, source, 0600); err != nil {
+		t.Fatal(err)
+	}
+	store := NewSecretsStore(path)
+	for _, id := range []string{"selected", "other"} {
+		value, found, err := store.SnapshotAIProviderKey(id)
+		if err != nil || found != (id == "selected") || (value == "fixture") != found {
+			t.Fatal("unexpected credential selection")
+		}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 {
+		t.Fatal("snapshot created ancillary state")
+	}
+	after, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(source, after) {
+		t.Fatal("snapshot mutated the source")
+	}
+}
 
 func TestSecretsStoreDropsRetiredRuntimeDirectPSKsOnWrite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "secrets.json")

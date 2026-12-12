@@ -31,6 +31,23 @@ type failedProviderBody struct {
 	data string
 }
 
+func TestResponsesStructuredCapacityRejection(t *testing.T) {
+	for _, tc := range []struct {
+		status   int
+		code     string
+		overflow bool
+	}{
+		{400, "context_length_exceeded", true}, {400, "invalid_request_error", false}, {401, "context_length_exceeded", false},
+	} {
+		response := &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(fmt.Sprintf(`{"error":{"code":%q,"message":"maximum context length exceeded"}}`, tc.code)))}
+		cause := errors.New("request failed")
+		err := providerRequestFailure(cause, response, "openai")
+		if errors.Is(err, flprovider.ErrContextOverflow) != tc.overflow || !errors.Is(err, cause) {
+			t.Errorf("status=%d code=%s incorrect error chain", tc.status, tc.code)
+		}
+	}
+}
+
 func (b *failedProviderBody) Read(p []byte) (int, error) {
 	n := copy(p, b.data)
 	b.data = b.data[n:]

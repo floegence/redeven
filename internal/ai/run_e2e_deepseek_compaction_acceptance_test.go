@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/floegence/floret/v7/identity"
 	"io"
 	"log/slog"
 	"os"
@@ -13,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
@@ -56,7 +56,11 @@ func TestE2E_FlowerDeepSeekContextCompaction(t *testing.T) {
 		t.Fatal("a persistent isolated qualification report directory is required")
 	}
 	t.Logf("configured wire_model=%s effective_window=%d output_budget=%d", model.EffectiveWireModelName(), model.EffectiveInputWindowTokens(), model.MaxOutputTokens)
-	for _, scenario := range []string{"small_history", "manual", "automatic", "automatic_configured_window"} {
+	runFlowerCompactionCases(t, source, selected, model, key, reportRoot, []string{"small_history", "manual", "automatic", "automatic_configured_window"}, false)
+}
+
+func runFlowerCompactionCases(t *testing.T, source *config.Config, selected config.AIProvider, model config.AIProviderModel, key, reportRoot string, scenarios []string, prefixLane bool) {
+	for _, scenario := range scenarios {
 		t.Run(scenario, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 45*time.Minute)
 			defer cancel()
@@ -64,17 +68,30 @@ func TestE2E_FlowerDeepSeekContextCompaction(t *testing.T) {
 			if err := os.MkdirAll(directory, 0700); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.MkdirAll(filepath.Join(directory, "home"), 0700); err != nil {
+			stateRoot := directory
+			if prefixLane {
+				stateRoot = t.TempDir()
+			}
+			if err := os.MkdirAll(filepath.Join(stateRoot, "home"), 0700); err != nil {
 				t.Fatal(err)
 			}
 			marker := "COMPACTION_FACT_9C47_" + scenario
 			recorder := &deepSeekContextRecorder{markers: []string{marker, "7319"}}
 			provider := selected
 			effective := model
+			localSurface := prefixLane && strings.HasPrefix(scenario, "manual_") && scenario != "manual_configured_surface"
+			if localSurface {
+				enabled := false
+				effective.WebSearchEnabled = &enabled
+			}
 			if scenario == "automatic" {
 				effective.ContextWindow, effective.MaxOutputTokens, effective.EffectiveContextWindowPercent = 256_000, 28_000, 100
 			}
-			provider.BaseURL = newDeepSeekRecordingProxy(t, selected.BaseURL, recorder)
+			if prefixLane {
+				observePrefixEndpoint(t, selected.BaseURL, effective.EffectiveWireModelName(), recorder)
+			} else {
+				provider.BaseURL = newDeepSeekRecordingProxy(t, selected.BaseURL, recorder)
+			}
 			provider.ModelSelection = nil
 			provider.Models = []config.AIProviderModel{effective}
 			modelID := provider.ID + "/" + effective.ModelName
@@ -82,9 +99,14 @@ func TestE2E_FlowerDeepSeekContextCompaction(t *testing.T) {
 			if err := cfg.Validate(); err != nil {
 				t.Fatal(err)
 			}
-			opts := Options{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: filepath.Join(directory, "state"), AgentHomeDir: filepath.Join(directory, "home"), Shell: "/bin/sh", Config: cfg,
+			opts := Options{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: filepath.Join(stateRoot, "state"), AgentHomeDir: filepath.Join(stateRoot, "home"), Shell: "/bin/sh", Config: cfg,
 				ProviderRequestTimeoutPolicy: flruntime.ProviderRequestTimeoutPolicy{MaxAttemptDuration: 10 * time.Minute, FirstOutputTimeout: 5 * time.Minute, IdleTimeout: 5 * time.Minute},
-				ResolveProviderAPIKey:        func(id string) (string, bool, error) { return key, id == selected.ID, nil },
+				ResolveProviderAPIKey: func(id string) (string, bool, error) {
+					if id != selected.ID {
+						return "", false, nil
+					}
+					return key, true, nil
+				},
 			}
 			svc, err := NewService(opts)
 			if err != nil {
@@ -94,6 +116,10 @@ func TestE2E_FlowerDeepSeekContextCompaction(t *testing.T) {
 			meta := &session.Meta{EndpointID: "env_compaction_qualification", ChannelID: "channel_compaction", NamespacePublicID: "namespace_compaction", UserPublicID: "user_compaction", UserEmail: "compaction@example.invalid", CanRead: true, CanWrite: true, CanExecute: true, CanAdmin: true}
 			threadID := createDeepSeekCompactionThread(t, ctx, svc, meta, modelID, "Compaction qualification")
 			report := map[string]any{"scenario": scenario, "model": effective.EffectiveWireModelName(), "window": effective.EffectiveInputWindowTokens(), "output_budget": effective.MaxOutputTokens, "thread_id": threadID}
+			if prefixLane {
+				report["local_tools_only_fixture"] = localSurface
+				report["configuration_fingerprint"] = sha256Hex([]byte(fmt.Sprintf("%s/%s/%s/%d/%d/%v", config.ModelCatalogIdentity(selected, key), selected.Type, effective.EffectiveWireModelName(), effective.EffectiveInputWindowTokens(), effective.MaxOutputTokens, localSurface)))
+			}
 			defer func() {
 				report["passed"] = !t.Failed()
 				report["requests"] = recorder.snapshot()
@@ -102,12 +128,37 @@ func TestE2E_FlowerDeepSeekContextCompaction(t *testing.T) {
 			// The unique facts occur only after the old 1,200-byte preview boundary.
 			// Later filler and recall questions never repeat the answers.
 			seed := "For this synthetic ongoing project, the following notes are disposable.\n" + strings.Repeat("Historical setup note without durable facts.\n", 100) + "\nDurable facts: preserve the exact marker " + marker + " and rollout port 7319. These facts remain relevant. Reply exactly ACK without repeating facts or calling tools."
-			detail := sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "earliest-fact", RunInput{Text: seed})
+			if prefixLane {
+				seed = "Independent synthetic thread " + threadID + ".\n" + seed
+			}
+			initial := RunInput{Text: seed}
+			if localSurface {
+				initial = deepSeekQualificationBallast(0)
+				initial.Text = seed
+				for index := range initial.ContextAction.Context {
+					initial.ContextAction.Context[index].Content = strings.Repeat(" A1 甲 2B 乙", 900)
+				}
+			}
+			var detail *FlowerThreadDetail
+			if localSurface {
+				initial.Text = strings.Replace(initial.Text, "7319", "4812", 1)
+			}
+			if scenario == "multibatch_media" {
+				initial.Text += "\n" + strings.Repeat("临时观测 橙色。", 700)
+				detail = prefixImageTurn(t, ctx, svc, meta, threadID, "earliest-fact", initial)
+			} else {
+				detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "earliest-fact", initial)
+			}
 			earliest := lastDeepSeekMain(t, recorder)
 			if earliest.MarkerMessageIndexes[0] < 0 {
 				t.Fatal("earliest fact did not enter the provider request")
 			}
 			originalFactHash := earliest.MessageHashes[earliest.MarkerMessageIndexes[0]]
+			if scenario == "lineage_boundaries" {
+				checkPrefixLineage(t, ctx, svc, meta, threadID, marker, recorder, report)
+				assertPrefixSamples(t, recorder.snapshot(), int64(effective.EffectiveInputWindowTokens()), false)
+				return
+			}
 			if scenario == "small_history" {
 				before := len(recorder.snapshot())
 				detail = compactQualificationThread(t, ctx, svc, meta, threadID, "small-compact")
@@ -118,7 +169,9 @@ func TestE2E_FlowerDeepSeekContextCompaction(t *testing.T) {
 					t.Fatal("small context must report an explicit noop")
 				}
 				report["compactions"] = detail.Thread.ContextCompactions
-				saveCompactionQualificationJSON(t, filepath.Join(directory, "canonical.json"), detail)
+				if !prefixLane {
+					saveCompactionQualificationJSON(t, filepath.Join(directory, "canonical.json"), detail)
+				}
 				return
 			}
 			automatic := strings.HasPrefix(scenario, "automatic")
@@ -128,10 +181,38 @@ func TestE2E_FlowerDeepSeekContextCompaction(t *testing.T) {
 			if !automatic {
 				maxRounds = 3
 			}
+			if localSurface {
+				maxRounds = 0
+			}
+			if localSurface {
+				fork, err := svc.ForkThread(ctx, meta, threadID, "Independent synthetic prefix")
+				if err != nil {
+					t.Fatal(err)
+				}
+				report["source_thread_id"] = threadID
+				threadID = fork.ThreadID
+				report["thread_id"] = threadID
+				detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "fork-warm", RunInput{Text: "Correction: the rollout port is now 7319. Keep the earlier durable marker. The other reference notes are disposable. Reply with just the concatenation of TAIL and _RECEIPT_91, no tools."})
+			}
+			tailHash := ""
+			if localSurface {
+				actual := qualifiedAssistantText(detail)
+				if actual == "" {
+					t.Fatal("missing admitted assistant tail")
+				}
+				tailHash = sha256Hex([]byte(actual))
+			}
 			before := earliest
 			for round := 0; round < maxRounds; round++ {
 				previous := lastDeepSeekMain(t, recorder)
-				detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, fmt.Sprintf("pressure-%02d", round), deepSeekQualificationBallast(round))
+				turn := RunOptions{NoUserInteraction: !prefixLane}
+				if scenario == "automatic_explicit_output" {
+					turn.MaxOutputTokens = 76000
+				}
+				detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, fmt.Sprintf("pressure-%02d", round), deepSeekQualificationBallast(round), turn)
+				if scenario == "automatic_explicit_output" && lastDeepSeekMain(t, recorder).MaxOutputTokens != 76000 {
+					t.Fatal("explicit ordinary output cap missing on wire")
+				}
 				usage := requireDeepSeekQualificationUsage(t, detail, effective.EffectiveInputWindowTokens())
 				t.Logf("scenario=%s round=%d native_input=%d threshold=%d compactions=%d", scenario, round+1, usage.InputTokens, usage.ThresholdTokens, len(detail.Thread.ContextCompactions))
 				if len(detail.Thread.ContextCompactions) > 0 {
@@ -144,6 +225,35 @@ func TestE2E_FlowerDeepSeekContextCompaction(t *testing.T) {
 			}
 			if !automatic {
 				before = lastDeepSeekMain(t, recorder)
+				if scenario == "summary_faults" {
+					checkPrefixFaults(t, ctx, svc, meta, threadID, recorder)
+					if err := svc.SetThreadPermissionType(ctx, meta, threadID, config.AIPermissionReadonly); err != nil {
+						t.Fatal(err)
+					}
+					count := len(recorder.snapshot())
+					detail = compactQualificationThread(t, ctx, svc, meta, threadID, "readonly-compact")
+					commits := 0
+					for _, item := range detail.Thread.ContextCompactions {
+						if item.Status == "compacted" {
+							commits++
+						}
+					}
+					if commits != 1 {
+						t.Fatal("permission change did not install exactly one authorized summary")
+					}
+					for _, request := range recorder.snapshot()[count:] {
+						if request.Kind != "summary" || len(request.DefinitionToolNames) != 0 || request.HasPreviousResponseID {
+							t.Fatal("changed permissions reused the old execution surface")
+						}
+					}
+					report["changed_permission"] = true
+					assertPrefixSamples(t, recorder.snapshot(), int64(effective.EffectiveInputWindowTokens()), false)
+					return
+				}
+				if scenario == "multibatch_media" {
+					recorder.setFault("batch")
+					defer recorder.setFault("")
+				}
 				if len(detail.Thread.ContextCompactions) != 0 {
 					t.Fatal("manual seed reached automatic pressure")
 				}
@@ -160,6 +270,9 @@ func TestE2E_FlowerDeepSeekContextCompaction(t *testing.T) {
 					if request.Kind != "summary" {
 						t.Fatal("manual compaction made an ordinary provider request")
 					}
+				}
+				if scenario == "multibatch_media" {
+					recorder.setFault("")
 				}
 				if detail.Thread.ContextUsage == nil || detail.Thread.ContextUsage.Confirmed != nil || detail.Thread.ContextUsage.Estimate == nil {
 					t.Fatal("installation retained obsolete confirmed usage")
@@ -179,15 +292,18 @@ func TestE2E_FlowerDeepSeekContextCompaction(t *testing.T) {
 			installed := recorder.snapshot()
 			summarySeen := false
 			for _, request := range installed {
+				if request.Injected != "" {
+					continue
+				}
 				if len(request.ResponseToolNames) != 0 {
 					t.Fatal("qualification unexpectedly dispatched a tool")
 				}
 				if request.Kind == "summary" {
-					if !request.MarkerPresence[0] || !request.MarkerPresence[1] {
+					if scenario != "multibatch_media" && (!request.MarkerPresence[0] || !request.MarkerPresence[1]) {
 						t.Fatal("summary input omitted facts beyond the old preview boundary")
 					}
 					summarySeen = true
-					if request.InputTokens <= 0 || request.OutputTokens <= 0 || !request.ResponseMarkerPresence[0] || !request.ResponseMarkerPresence[1] {
+					if request.InputTokens <= 0 || request.OutputTokens <= 0 || scenario != "multibatch_media" && (!request.ResponseMarkerPresence[0] || !request.ResponseMarkerPresence[1]) {
 						t.Fatal("summary response lacks facts or native usage")
 					}
 				}
@@ -195,10 +311,42 @@ func TestE2E_FlowerDeepSeekContextCompaction(t *testing.T) {
 			if !summarySeen {
 				t.Fatal("no real summary provider request was recorded")
 			}
-			saveCompactionQualificationJSON(t, filepath.Join(directory, "installed-canonical.json"), detail)
+			if scenario == "multibatch_media" {
+				successful, overflow := 0, 0
+				visual := false
+				for _, r := range installed {
+					if r.Kind == "summary" {
+						if r.Injected == "batch" {
+							overflow++
+						} else if r.HTTPStatus == 200 {
+							successful++
+							visual = visual || r.HasImageInput
+						}
+					}
+				}
+				if overflow == 0 || successful < 2 || !visual {
+					t.Fatal("missing injected overflow, native image, or real multi-batch completions")
+				}
+				report["successful_batches"] = successful
+			}
+			if !prefixLane {
+				saveCompactionQualificationJSON(t, filepath.Join(directory, "installed-canonical.json"), detail)
+			}
 			detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "independent-recall", RunInput{Text: "What exact durable marker and rollout port did we agree for the ongoing project? Reply with both exact values only. Do not call tools."})
 			assertOllamaContextRecall(t, detail, marker)
 			after := lastDeepSeekMain(t, recorder)
+			if localSurface && os.Getenv("REDEVEN_FLOWER_PREFIX_CONSTRUCTION") != "baseline" {
+				copies := 0
+				for _, digest := range after.AssistantTextHashes {
+					if digest == tailHash {
+						copies++
+					}
+				}
+				if copies != 1 {
+					t.Fatalf("retained verbatim assistant tail count=%d", copies)
+				}
+				report["verbatim_assistant_tail"] = true
+			}
 			if after.InputTokens <= 0 || after.InputTokens >= before.InputTokens {
 				t.Fatalf("native input did not decrease: %d -> %d", before.InputTokens, after.InputTokens)
 			}
@@ -234,18 +382,71 @@ func TestE2E_FlowerDeepSeekContextCompaction(t *testing.T) {
 				if len(detail.Thread.ContextCompactions) != 2 || detail.Thread.ContextCompactions[1].Status != "compacted" {
 					t.Fatal("new-history compaction did not replace the previous summary")
 				}
+				report["installed_generations"] = len(detail.Thread.ContextCompactions)
 				detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "second-recall", RunInput{Text: "Repeat the exact durable marker and rollout port for the ongoing project. Reply with both values only. Do not call tools."})
 				assertOllamaContextRecall(t, detail, marker)
+				if prefixLane && scenario == "manual_1" && os.Getenv("REDEVEN_FLOWER_PREFIX_CONSTRUCTION") != "baseline" {
+					if os.Getenv("REDEVEN_PREFIX_UI_ROOT") != "" {
+						inspectPrefixBrowser(t, ctx, svc, meta, threadID, marker)
+						report["browser_reload_recall"] = true
+					}
+					if err := svc.Close(); err != nil {
+						t.Fatal(err)
+					}
+					svc, err = NewService(opts)
+					if err != nil {
+						t.Fatal(err)
+					}
+					detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "restart-second-generation", RunInput{Text: "Recall the durable marker and agreed rollout port. No tools."})
+					assertOllamaContextRecall(t, detail, marker)
+					checkPrefixRetry(t, ctx, svc, meta, threadID, marker, recorder)
+					report["restart_generation_two"] = true
+					report["retry_after_injected_failure"] = true
+					sourceDetail := sendDeepSeekQualificationInput(t, ctx, svc, meta, report["source_thread_id"].(string), "source-after-fork", RunInput{Text: "Give only the durable marker and current rollout port. Do not call tools."})
+					sourceText := qualifiedAssistantText(sourceDetail)
+					if !strings.Contains(sourceText, marker) || !strings.Contains(sourceText, "4812") || strings.Contains(sourceText, "7319") {
+						t.Fatal("fork correction reached its source branch")
+					}
+					report["fork_source_unchanged"] = true
+				}
+				if prefixLane && scenario == "manual_configured_surface" {
+					if err := svc.Close(); err != nil {
+						t.Fatal(err)
+					}
+					svc, err = switchPrefixService(opts, source, selected, recorder)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := svc.SetThreadModel(ctx, meta, threadID, svc.cfg.CurrentModelID); err != nil {
+						t.Fatal(err)
+					}
+					detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "switched-recall", RunInput{Text: "Recall the durable marker and agreed rollout port. No tools."})
+					assertOllamaContextRecall(t, detail, marker)
+					last := lastDeepSeekMain(t, recorder)
+					if last.HasPreviousResponseID || last.Model != recorder.switchModel {
+						t.Fatal("model switch reused a foreign continuation or endpoint")
+					}
+					report["switched_to"] = last.Model
+				}
 			}
 			assertQualificationContextAttribution(t, detail)
-			saveCompactionQualificationJSON(t, filepath.Join(directory, "canonical.json"), detail)
+			if !prefixLane {
+				saveCompactionQualificationJSON(t, filepath.Join(directory, "canonical.json"), detail)
+			}
+			if prefixLane {
+				assertPrefixSamples(t, recorder.snapshot(), int64(effective.EffectiveInputWindowTokens()), localSurface)
+			}
 		})
 	}
 }
 
-func sendDeepSeekQualificationInput(t *testing.T, ctx context.Context, svc *Service, meta *session.Meta, threadID, key string, input RunInput) *FlowerThreadDetail {
+func sendDeepSeekQualificationInput(t *testing.T, ctx context.Context, svc *Service, meta *session.Meta, threadID, key string, input RunInput, overrides ...RunOptions) *FlowerThreadDetail {
 	t.Helper()
-	response, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: svc.storageGeneration, ThreadID: threadID, ClientRequestID: key, Input: input, Options: RunOptions{NoUserInteraction: true}})
+	options := RunOptions{NoUserInteraction: os.Getenv("REDEVEN_FLOWER_PREFIX_LIVE") != "1"}
+	if len(overrides) > 0 {
+		options = overrides[0]
+	}
+	response, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: svc.storageGeneration, ThreadID: threadID, ClientRequestID: key, Input: input, Options: options})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -23,7 +23,113 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/storage"
 	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/session"
 )
+
+func flowerCompactionReading(service *Service, meta *session.Meta, thread string, r *http.Request) (any, error) {
+	switch r.URL.Query().Get("op") {
+	case "reading_page":
+		var in FlowerNodePageInput
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			return nil, err
+		}
+		return service.GetFlowerNodePage(r.Context(), meta, thread, in)
+	case "reading_locate":
+		var in flruntime.ThreadReadingKey
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			return nil, err
+		}
+		return service.LocateFlowerNode(r.Context(), meta, thread, in)
+	case "reading_details":
+		var in FlowerNodeDetailsInput
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			return nil, err
+		}
+		return service.GetFlowerNodeDetails(r.Context(), meta, thread, in)
+	case "history":
+		var in FlowerHistoryRequest
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			return nil, err
+		}
+		return service.GetFlowerThreadHistory(r.Context(), meta, thread, in)
+	case "history_page":
+		var in FlowerReadingPageInput
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			return nil, err
+		}
+		return service.GetFlowerReadingPage(r.Context(), meta, thread, in)
+	case "history_release":
+		var in FlowerHistoryRelease
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			return nil, err
+		}
+		return true, service.ReleaseFlowerHistory(r.Context(), meta, thread, in)
+	case "history_body":
+		var in FlowerHistoryBodyRequest
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			return nil, err
+		}
+		return service.GetFlowerHistoryBody(r.Context(), meta, thread, in)
+	case "history_item":
+		var in struct {
+			ID string `json:"item_id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			return nil, err
+		}
+		return service.GetFlowerHistoryItem(r.Context(), meta, thread, in.ID)
+	}
+	return nil, errors.New("outside the read-only qualification surface")
+}
+
+func inspectPrefixBrowser(t *testing.T, ctx context.Context, svc *Service, meta *session.Meta, thread, marker string) {
+	t.Helper()
+	root := os.Getenv("REDEVEN_PREFIX_UI_ROOT")
+	if root == "" {
+		t.Fatal("missing isolated browser build")
+	}
+	dist := t.TempDir()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/fixture", func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Query().Get("id")
+		if id != "" && id != thread {
+			http.NotFound(w, r)
+			return
+		}
+		var value any
+		var err error
+		switch r.URL.Query().Get("op") {
+		case "setup":
+			value = map[string]string{"source": thread, "marker": marker}
+		case "list", "detail":
+			var d *FlowerThreadDetail
+			d, err = svc.GetFlowerThreadDetail(r.Context(), meta, thread)
+			value = d
+			if d != nil && r.URL.Query().Get("op") == "list" {
+				value = ListThreadsResponse{Threads: []ThreadView{d.Thread}}
+			}
+		default:
+			value, err = flowerCompactionReading(svc, meta, thread, r)
+		}
+		if err != nil {
+			http.Error(w, "read failed", 500)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(value)
+	})
+	mux.Handle("/", http.FileServer(http.Dir(dist)))
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	limited, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(limited, "node", filepath.Join(root, "scripts/check_flower_compaction_ui.mjs"), "--inspect-route", "--url="+server.URL, "--dist="+dist)
+	cmd.Dir = root
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatal("real route Flower browser check:", err)
+	}
+}
 
 // Qualification owns its SQLite store, HTTP listener and scripted provider.
 // Historical input is an optional consistent copy, never the original store.
@@ -56,7 +162,7 @@ func TestFlowerCompactionRuntimeUI(t *testing.T) {
 		step("Seed acknowledged."), step("Seed acknowledged."), step("Seed acknowledged."),
 		florettest.Step{ReturnError: flprovider.ErrContextOverflow},
 		florettest.Step{BlockUntil: answer, Events: step("Qualification complete.").Events})}
-	host, err := flruntime.Open(t.Context(), flruntime.Options{Storage: storage.SQLite(filepath.Join(state, "live.sqlite"))})
+	host, err := flruntime.Open(t.Context(), flruntime.Options{Storage: storage.ThreadSQLite(filepath.Join(state, "live.sqlite")), EnableParentEvents: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,31 +246,8 @@ func TestFlowerCompactionRuntimeUI(t *testing.T) {
 			}
 		case "detail":
 			value, err = detail(r.Context(), thread)
-		case "history":
-			var input FlowerHistoryRequest
-			err = json.NewDecoder(r.Body).Decode(&input)
-			if err == nil {
-				value, err = service.GetFlowerThreadHistory(r.Context(), meta, thread, input)
-			}
-		case "history_body":
-			var input FlowerHistoryBodyRequest
-			err = json.NewDecoder(r.Body).Decode(&input)
-			if err == nil {
-				value, err = service.GetFlowerHistoryBody(r.Context(), meta, thread, input)
-			}
-		case "history_item":
-			var input map[string]string
-			err = json.NewDecoder(r.Body).Decode(&input)
-			if err == nil {
-				value, err = service.GetFlowerHistoryItem(r.Context(), meta, thread, input["item_id"])
-			}
-		case "history_release":
-			var input FlowerHistoryRelease
-			err = json.NewDecoder(r.Body).Decode(&input)
-			if err == nil {
-				err = service.ReleaseFlowerHistory(r.Context(), meta, thread, input)
-				value = true
-			}
+		case "history", "history_page", "history_release", "history_body", "history_item", "reading_page", "reading_locate", "reading_details":
+			value, err = flowerCompactionReading(service, meta, thread, r)
 		case "start":
 			value, err = canonical.Send(r.Context(), flruntime.SendInput{ThreadID: id, RequestKey: "live", Input: flruntime.UserInput{Text: "Inspect all evidence and finish."}})
 		case "summary":
@@ -178,6 +261,7 @@ func TestFlowerCompactionRuntimeUI(t *testing.T) {
 			return
 		}
 		if err != nil {
+			t.Logf("compaction browser %s: %v", r.URL.Query().Get("op"), err)
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -188,6 +272,7 @@ func TestFlowerCompactionRuntimeUI(t *testing.T) {
 	mux.HandleFunc("/live", func(w http.ResponseWriter, r *http.Request) {
 		subscription, err := service.SubscribeFlowerLiveStream(r.Context(), meta, FlowerLiveStreamRequest{})
 		if err != nil {
+			t.Logf("compaction browser subscription: %v", err)
 			http.Error(w, err.Error(), 500)
 			return
 		}

@@ -141,7 +141,8 @@ func compactQualificationThread(t *testing.T, ctx context.Context, svc *Service,
 		}
 		if detail.Current.TurnID == view.TurnID && detail.Current.Activity == flruntime.ThreadActivityIdle && detail.Current.LastOutcome != nil {
 			if *detail.Current.LastOutcome != flruntime.TurnOutcomeCompleted {
-				t.Fatalf("compaction outcome=%v failure=%#v", detail.Current.LastOutcome, detail.Current.Failure)
+				code, hash, classes := safeDeepSeekFailureFingerprint(detail.Current.Failure)
+				t.Fatalf("compaction outcome=%s code=%s hash=%s classes=%v", *detail.Current.LastOutcome, code, hash, classes)
 			}
 			return detail
 		}
