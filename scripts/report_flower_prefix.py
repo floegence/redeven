@@ -21,7 +21,7 @@ def summarize(root):
     result = {}
     for route in ("DeepSeek", "magpie"):
         result[route] = {}
-        for build in ("baseline", "candidate"):
+        for build in ("baseline", "release"):
             samples = []
             for number in range(1, 4):
                 report = json.loads((root / build / route / f"manual_{number}" / "report.json").read_text())
@@ -50,8 +50,8 @@ def report_matrix(root, paired):
     lines = ["# Flower prefix compaction: live results", "", "[Build and module identity](build.txt) · [Exit status](result.txt) · [Resource release](cleanup.txt)", "",
              "Requests marked injected are not upstream completions. Unknown billing and cache-write data are not zero. Cold/warm describe thread order, not a remote cache reset."]
     for route, builds in paired["routes"].items():
-        lines.extend(["", f"## {route}", "", "| Candidate case | Result | Upstream summaries | Injected requests | Window | Minimum spare tokens¹ |", "|---|---|---:|---:|---:|---:|"])
-        for case in sorted((root / "candidate" / route).glob("*/report.json")):
+        lines.extend(["", f"## {route}", "", "| Release case | Result | Upstream summaries | Injected requests | Window | Minimum spare tokens¹ |", "|---|---|---:|---:|---:|---:|"])
+        for case in sorted((root / "release" / route).glob("*/report.json")):
             data = json.loads(case.read_text())
             requests = data["requests"]
             summaries = [r for r in requests if r["Kind"] == "summary" and r["HTTPStatus"] == 200 and not r.get("injected")]

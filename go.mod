@@ -1,6 +1,6 @@
 module github.com/floegence/redeven
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/acobaugh/osrelease v0.1.0
@@ -10,7 +10,7 @@ require (
 	github.com/creack/pty v1.1.24
 	github.com/floegence/floe-native-apps v0.27.1
 	github.com/floegence/floeterm/terminal-go v0.28.2
-	github.com/floegence/floret/v7 v7.159.2-0.20261211075438-3319a81f3358
+	github.com/floegence/floret/v7 v7.160.0
 	github.com/floegence/flowersec/flowersec-go/v8 v8.3.2
 	github.com/floegence/redeven-service-templates v0.8.2
 	github.com/floegence/redevplugin/v3 v3.46.0
@@ -37,15 +37,15 @@ require (
 	github.com/tidwall/pretty v1.2.1
 	github.com/yeka/zip v0.0.0-20231116150916-03d6312748a9
 	github.com/yosida95/uritemplate/v3 v3.0.2
-	golang.org/x/crypto v0.58.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.47.0
 	golang.org/x/mod v0.42.0
-	golang.org/x/net v0.62.0
+	golang.org/x/net v0.64.0
 	golang.org/x/oauth2 v0.37.0
-	golang.org/x/sync v0.24.0
-	golang.org/x/sys v0.49.0
-	golang.org/x/term v0.47.0
-	golang.org/x/text v0.43.0
+	golang.org/x/sync v0.25.0
+	golang.org/x/sys v0.50.0
+	golang.org/x/term v0.48.0
+	golang.org/x/text v0.44.0
 	gopkg.in/yaml.v3 v3.0.1
 	modernc.org/sqlite v1.61.0
 )

@@ -15,28 +15,22 @@ cleanup() {
 }
 trap cleanup EXIT
 export GOWORK=off REDEVEN_FLOWER_PREFIX_LIVE=1
-export REDEVEN_FLOWER_CONTEXT_SOURCE_STATE_ROOT=${REDEVEN_FLOWER_CONTEXT_SOURCE_STATE_ROOT:-$HOME/.redeven-dev/redeven-1854757905/local-environment}
+: "${REDEVEN_FLOWER_CONTEXT_SOURCE_STATE_ROOT:?set the read-only local Environment source directory}"
 GIT_INDEX_FILE="$scratch/index" git read-tree HEAD
 GIT_INDEX_FILE="$scratch/index" git add -A -- .
 tree=$(GIT_INDEX_FILE="$scratch/index" git write-tree)
 printf 'redeven=%s\nredeven_tree=%s\n' "$(git rev-parse HEAD)" "$tree" > "$reports/build.txt"
 go version >> "$reports/build.txt"
-modfile="$scratch/candidate.mod"
+modfile="$scratch/baseline.mod"
 source_root="$scratch/source"; mkdir "$source_root"
 git archive "$tree" | tar -x -C "$source_root"
 cd "$source_root"
-cp go.mod "$modfile"; cp go.sum "$scratch/candidate.sum"
-: "${FLORET_CANDIDATE_ARTIFACT:?supply the standalone floret-candidate artifact from the local adoption gate}"
-  version=$(cat "$FLORET_CANDIDATE_ARTIFACT/list")
-  [[ $version =~ ^v7\.[0-9]+\.[0-9]+-candidate\.[0-9a-f]+$ ]] || exit 2
-  dest="$scratch/proxy/$module/@v"; mkdir -p "$dest"
-  cp "$FLORET_CANDIDATE_ARTIFACT/$version".{mod,info,zip} "$FLORET_CANDIDATE_ARTIFACT/"{list,source.txt,SHA256SUMS} "$dest/"
-  (cd "$dest" && shasum -a 256 -c SHA256SUMS) >> "$reports/build.txt"
-  cat "$dest/source.txt" >> "$reports/build.txt"
-  export GOPROXY="file://$scratch/proxy,$(go env GOPROXY)" GONOSUMDB="$module"
-  go mod edit -modfile="$modfile" -require="$module@$version"
-  go mod download -modfile="$modfile" -json "$module@$version" | jq '{Path,Version,Sum,GoModSum}' >> "$reports/build.txt"
-  [[ $(go list -modfile="$modfile" -m -f '{{if not .Replace}}{{.Version}}{{end}}' "$module") == "$version" ]]
+release=$(go list -mod=readonly -m -f '{{if not .Replace}}{{.Version}}{{end}}' "$module")
+[[ $release =~ ^v7\.[0-9]+\.[0-9]+$ ]] || { echo 'production must pin a formal Floret release' >&2; exit 2; }
+baseline=v7.159.2-0.20261211075438-3319a81f3358
+cp go.mod "$modfile"; cp go.sum "$scratch/baseline.sum"
+go mod edit -modfile="$modfile" -require="$module@$baseline"
+go mod download -modfile="$modfile" "$module@$baseline"
 status=0
 [[ $# == 0 || ( $# == 1 && ( $1 == --probe || $1 == --boundaries ) ) ]] || exit 2
 if [[ ${1:-} != --boundaries ]]; then
@@ -50,24 +44,31 @@ if [[ ${1:-} != --boundaries ]]; then
     printf 'browser=%s\n' "$browser" >> "$reports/build.txt"
   ) > "$reports/browser-dependencies.log" 2>&1
 fi
-for construction in candidate baseline; do
+for construction in release baseline; do
   if [[ $# != 0 && $construction == baseline ]]; then break; fi
-  args=(-mod=readonly); [[ $construction != candidate ]] || args+=(-modfile="$modfile")
+  args=(-mod=readonly); version=$release
+  sum=$(awk -v mod="$module" -v ver="$release" '$1 == mod && $2 == ver {print $3}' go.sum)
+  if [[ $construction == baseline ]]; then
+    args+=(-modfile="$modfile"); version=$baseline; sum='h1:KQM1mrHJHxmkjAZXBy7XHRg0+HsW8fzKyzEisvr8Bx4='
+  fi
+  [[ $sum == h1:* && $(go list "${args[@]}" -m -f '{{if not .Replace}}{{.Version}} {{.Sum}}{{end}}' "$module") == "$version $sum" ]]
   go test "${args[@]}" -c -o "$scratch/$construction.test" ./internal/ai
-  go version -m "$scratch/$construction.test" | awk '/github.com\/floegence\/floret\/v7/{print}' >> "$reports/build.txt"
+  go version -m "$scratch/$construction.test" | awk -v mod="$module" -v ver="$version" -v sum="$sum" -v build="$construction" '
+    $1 == "dep" && $2 == mod && $3 == ver && $4 == sum { print build, $0; found++ }
+    $1 == "=>" { replaced=1 } END { exit (found != 1 || replaced) }' >> "$reports/build.txt"
   pids=()
   for route in DeepSeek magpie; do
     mkdir -p "$reports/$construction/$route"
     (
       export REDEVEN_FLOWER_PREFIX_CONSTRUCTION=$construction REDEVEN_FLOWER_COMPACTION_REPORT_DIR="$reports/$construction"
-      scenarios=(manual_1 manual_2 manual_3); [[ $construction != candidate ]] || scenarios+=(small_history manual_configured_surface automatic_configured_window automatic_explicit_output summary_faults multibatch_media lineage_boundaries)
+      scenarios=(manual_1 manual_2 manual_3); [[ $construction != release ]] || scenarios+=(small_history manual_configured_surface automatic_configured_window automatic_explicit_output summary_faults multibatch_media lineage_boundaries)
       if [[ ${1:-} == --probe ]]; then scenarios=(manual_1); fi
       if [[ ${1:-} == --boundaries ]]; then scenarios=(lineage_boundaries); fi
       tests=$(IFS='|'; echo "${scenarios[*]}")
       cd internal/ai
       "$scratch/$construction.test" -test.v -test.run "^TestFlowerPrefixLive$/^$route$/^($tests)\$" -test.timeout 150m > "$reports/$construction/$route/test.log" 2>&1
       for scenario in "${scenarios[@]}"; do jq -e '.passed == true and (.requests|length)>0' "$reports/$construction/$route/$scenario/report.json" >/dev/null; done
-      if [[ $construction == candidate && ${1:-} != --boundaries ]]; then jq -e '.browser_reload_recall and .restart_generation_two and .retry_after_injected_failure' "$reports/$construction/$route/manual_1/report.json" >/dev/null; fi
+      if [[ $construction == release && ${1:-} != --boundaries ]]; then jq -e '.browser_reload_recall and .restart_generation_two and .retry_after_injected_failure' "$reports/$construction/$route/manual_1/report.json" >/dev/null; fi
     ) & pids+=("$!")
   done
   for pid in "${pids[@]}"; do wait "$pid" || status=1; done

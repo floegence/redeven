@@ -109,8 +109,8 @@
       "english_name": "Simplified Chinese",
       "file": "README.zh-CN.md",
       "synchronization": {
-        "source_sha256": "f53d5dfe30e5263445fd6feb40e0f813c09bd701b6bc1ed700f1578e5a7829af",
-        "content_sha256": "44e9632f55ac5747c408d0e98e89e931c87d4479b69dddeff6736f12ae29bbe0"
+        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
+        "content_sha256": "90f53db1bec99deb3490b1165091ec73f46104261a94b23f921cbde1db8ac787"
       }
     },
     {
@@ -119,8 +119,8 @@
       "english_name": "Traditional Chinese",
       "file": "README.zh-TW.md",
       "synchronization": {
-        "source_sha256": "f53d5dfe30e5263445fd6feb40e0f813c09bd701b6bc1ed700f1578e5a7829af",
-        "content_sha256": "7c7458c5cc0da87c78cb0e89d6d99ffa2b34cf59dfb0e86e36c4f8162f75c76e"
+        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
+        "content_sha256": "e6f93be12c138ab8198d468f95cd0b17944ebd84868122728215b6459ec7bfb1"
       }
     },
     {
@@ -129,8 +129,8 @@
       "english_name": "Japanese",
       "file": "README.ja-JP.md",
       "synchronization": {
-        "source_sha256": "f53d5dfe30e5263445fd6feb40e0f813c09bd701b6bc1ed700f1578e5a7829af",
-        "content_sha256": "ef075e55b379dc5df4473ef8f19789ca8f93eca27165ef6362a1020696026213"
+        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
+        "content_sha256": "aeb42210f4f1c3d27be6e2a3a7d1c93d9d9755a77a895543d3076d0a870d51c7"
       }
     },
     {
@@ -139,8 +139,8 @@
       "english_name": "Korean",
       "file": "README.ko-KR.md",
       "synchronization": {
-        "source_sha256": "f53d5dfe30e5263445fd6feb40e0f813c09bd701b6bc1ed700f1578e5a7829af",
-        "content_sha256": "ca9001b298e8e6888814fa1b4d141824c99732f4c101b1fa3298fb34ade8783b"
+        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
+        "content_sha256": "e9a9b55c3271fdbf1bfe4f0bcf665949f95e4b3facb5997ac829b141a23a4929"
       }
     },
     {
@@ -149,8 +149,8 @@
       "english_name": "German",
       "file": "README.de-DE.md",
       "synchronization": {
-        "source_sha256": "f53d5dfe30e5263445fd6feb40e0f813c09bd701b6bc1ed700f1578e5a7829af",
-        "content_sha256": "6956dbe602e409ef58a1ca84cecc118408341e2a71910f848d474e83953e567e"
+        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
+        "content_sha256": "5d64d9dcc6b4d2c098aeea534cc7bb11e0a6d93bba57a6ef245be0c905c68ead"
       }
     },
     {
@@ -159,8 +159,8 @@
       "english_name": "French",
       "file": "README.fr-FR.md",
       "synchronization": {
-        "source_sha256": "f53d5dfe30e5263445fd6feb40e0f813c09bd701b6bc1ed700f1578e5a7829af",
-        "content_sha256": "87d0b086563c6fedabd2531e872fa3a2bbca5dc0bbd7e03614db869a3e13db15"
+        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
+        "content_sha256": "7e2194042b9cbdea0cf21fbbe6e48afc591ce5be6049b613a6ea861391c4725b"
       }
     },
     {
@@ -169,8 +169,8 @@
       "english_name": "Spanish",
       "file": "README.es-ES.md",
       "synchronization": {
-        "source_sha256": "f53d5dfe30e5263445fd6feb40e0f813c09bd701b6bc1ed700f1578e5a7829af",
-        "content_sha256": "999a4b8461fe50f98fe9c8d04fb7c01c4ae18d0b2ee39272b8e2f2af6ba43554"
+        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
+        "content_sha256": "f3afc59b99c6a94b086c125f76fb438197372dfea581837cd3e8bff6d3d067a2"
       }
     },
     {
@@ -179,8 +179,8 @@
       "english_name": "Brazilian Portuguese",
       "file": "README.pt-BR.md",
       "synchronization": {
-        "source_sha256": "f53d5dfe30e5263445fd6feb40e0f813c09bd701b6bc1ed700f1578e5a7829af",
-        "content_sha256": "8054f45521cec40de522ac38b448d83531499fe149949032eb905eba0ef9737a"
+        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
+        "content_sha256": "bb7cce4f0cd407beaacbbf6decbee2ca6d3372d9421b9702ce71590a4c709b64"
       }
     },
     {
@@ -189,8 +189,8 @@
       "english_name": "Russian",
       "file": "README.ru-RU.md",
       "synchronization": {
-        "source_sha256": "f53d5dfe30e5263445fd6feb40e0f813c09bd701b6bc1ed700f1578e5a7829af",
-        "content_sha256": "515d557e8f061483aad3160600c160154b7d5ac2aff282d9f038ceec9aaf856f"
+        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
+        "content_sha256": "6dfa3ab14fc894244963f102d6fd37a5ed29c1b0d8131c256732ce120fd6520c"
       }
     }
   ]

@@ -2957,7 +2957,7 @@ SOFTWARE.
 | github.com/ebitengine/purego | v0.9.1 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/ebitengine/purego@v0.9.1 | Detected from LICENSE. |
 | github.com/floegence/floe-native-apps | v0.27.1 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floe-native-apps@v0.27.1 | Detected from LICENSE. |
 | github.com/floegence/floeterm/terminal-go | v0.28.2 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floeterm/terminal-go@v0.28.2 | Floegence first-party dependency. |
-| github.com/floegence/floret/v7 | v7.159.2-0.20261211075438-3319a81f3358 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floret/v7@v7.159.2-0.20261211075438-3319a81f3358 | Detected from LICENSE. |
+| github.com/floegence/floret/v7 | v7.160.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floret/v7@v7.160.0 | Detected from LICENSE. |
 | github.com/floegence/flowersec/flowersec-go/v8 | v8.3.2 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/flowersec/flowersec-go/v8@v8.3.2 | Floegence first-party dependency. |
 | github.com/floegence/redeven-service-templates | v0.8.2 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redeven-service-templates@v0.8.2 | Floegence first-party versioned Managed Service template catalog. |
 | github.com/floegence/redevplugin/v3 | v3.46.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redevplugin/v3@v3.46.0 | Floegence first-party dependency. |
@@ -3079,15 +3079,15 @@ SOFTWARE.
 | go.uber.org/zap | v1.28.0 | MIT | Runtime | https://pkg.go.dev/go.uber.org/zap@v1.28.0 | Detected from LICENSE. |
 | go.yaml.in/yaml/v3 | v3.0.5 | Apache-2.0 | Runtime | https://pkg.go.dev/go.yaml.in/yaml/v3@v3.0.5 | Detected from LICENSE. |
 | go4.org | v0.0.0-20230225012048-214862532bf5 | Apache-2.0 | Runtime | https://pkg.go.dev/go4.org@v0.0.0-20230225012048-214862532bf5 | Detected from LICENSE. |
-| golang.org/x/crypto | v0.58.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/crypto@v0.58.0 | Detected from LICENSE. |
+| golang.org/x/crypto | v0.60.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/crypto@v0.60.0 | Detected from LICENSE. |
 | golang.org/x/image | v0.47.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/image@v0.47.0 | Detected from LICENSE. |
 | golang.org/x/mod | v0.42.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/mod@v0.42.0 | Detected from LICENSE. |
-| golang.org/x/net | v0.62.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/net@v0.62.0 | Detected from LICENSE. |
+| golang.org/x/net | v0.64.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/net@v0.64.0 | Detected from LICENSE. |
 | golang.org/x/oauth2 | v0.37.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/oauth2@v0.37.0 | Detected from LICENSE. |
-| golang.org/x/sync | v0.24.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/sync@v0.24.0 | Detected from LICENSE. |
-| golang.org/x/sys | v0.49.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/sys@v0.49.0 | Detected from LICENSE. |
-| golang.org/x/term | v0.47.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/term@v0.47.0 | Detected from LICENSE. |
-| golang.org/x/text | v0.43.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/text@v0.43.0 | Detected from LICENSE. |
+| golang.org/x/sync | v0.25.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/sync@v0.25.0 | Detected from LICENSE. |
+| golang.org/x/sys | v0.50.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/sys@v0.50.0 | Detected from LICENSE. |
+| golang.org/x/term | v0.48.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/term@v0.48.0 | Detected from LICENSE. |
+| golang.org/x/text | v0.44.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/text@v0.44.0 | Detected from LICENSE. |
 | golang.org/x/time | v0.16.0 | BSD-style | Runtime | https://pkg.go.dev/golang.org/x/time@v0.16.0 | Detected from LICENSE. |
 | google.golang.org/genproto/googleapis/api | v0.0.0-20260819154853-08b0e4226688 | Apache-2.0 | Runtime | https://pkg.go.dev/google.golang.org/genproto/googleapis/api@v0.0.0-20260819154853-08b0e4226688 | Detected from LICENSE. |
 | google.golang.org/genproto/googleapis/rpc | v0.0.0-20260928230214-8a89bd6388cc | Apache-2.0 | Runtime | https://pkg.go.dev/google.golang.org/genproto/googleapis/rpc@v0.0.0-20260928230214-8a89bd6388cc | Detected from LICENSE. |
