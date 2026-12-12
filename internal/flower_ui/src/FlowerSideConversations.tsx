@@ -779,7 +779,7 @@ export function createFlowerSideConversations(options: {
       <div class="flower-side-transcript" data-flower-transcript-menu="" ref={el => { scroll.bind(el); scroll.startFollowing(); onCleanup(() => scroll.bind(undefined)); }} tabIndex={composingFirst() ? -1 : 0} aria-busy={loading()} onScroll={scroll.onScroll} onWheel={scroll.onWheel} onPointerDown={scroll.onPointerDown} onTouchMove={scroll.onTouchMove} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e); else scroll.onKeyDown(e);}}>
         <div>
           <div class="flower-side-context"><Workflow aria-hidden="true" class="h-4 w-4"/><Show when={composingFirst()}><h3>{copy().threadList.newSideChat}</h3></Show><span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span></div>
-          <Show when={detail()}>{view => <FlowerSideReading editScope={options.editScope?.()} onError={fail} child={view().thread.thread_id} view={view()} receipt={timeline.receipt()} scroll={scroll} copy={copy()} api={readingAPI()!} session={reading} execution={execution} tail={setReadMarker}
+          <Show when={detail()}>{view => <FlowerSideReading exportFile={options.adapter().exportFile} editScope={options.editScope?.()} onError={fail} child={view().thread.thread_id} view={view()} receipt={timeline.receipt()} scroll={scroll} copy={copy()} api={readingAPI()!} session={reading} execution={execution} tail={setReadMarker}
             renderTool={options.renderTool} renderImage={(src, name, messageID) => {
               const parent = place()!.parent, child = view().thread.thread_id, host = options.adapter();
               const request = messageID.replace(/^(?:user|steer):/u, ''), upload = previewUploadID(src);

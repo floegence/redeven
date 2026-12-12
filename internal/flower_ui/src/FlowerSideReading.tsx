@@ -2,7 +2,9 @@ import { flowerLatestUserMessageID } from './composer/flowerInputHistory';
 import { createFlowerToolHeadings } from './flowerToolHeadings';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type Accessor } from 'solid-js';
 import { FileText } from '@floegence/floe-webapp-core/icons';
-import { FlowerReadingMessage, FlowerReadingRangeBody } from './FlowerReadingMessage';
+import { FlowerReadingMessage, FlowerReadingRangeBody, useReadingMessageOwner } from './FlowerReadingMessage';
+import { FlowerFinalAnswerFooter, resolveFinalAnswer } from './FlowerFinalAnswerFooter';
+import { createFlowerFinalAnswerActionSubscriptions, createFlowerTurnEndSubscriptions } from './flowerPresentationSubscriptions';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { FlowerKeyedList } from './FlowerKeyedList';
 import { belongsInReadingTail } from './flowerReadingTail';
@@ -23,7 +25,7 @@ import type { PrivateActivityRow } from './privateActivityScope';
 import { readingToolBlock } from './flowerReadingTool';
 import { presentFlowerActivityItem } from './flowerActivityPresentation';
 import type { FlowerScrollTailController } from './flowerScrollTail';
-import type { FlowerActivityItem } from './contracts/flowerSurfaceContracts';
+import type { FlowerActivityItem, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
 import { FlowerMessageBubble } from './chat/FlowerConversationPresentation';
@@ -61,6 +63,7 @@ export function FlowerSideReading(props: {
   renderImage: (src: string, name: string, messageID: string) => import('solid-js').JSX.Element;
   child: string; api: ReturnType<SideConversationAdapter['reading']>; session: ReturnType<typeof createFlowerReadingSession>; execution: Accessor<ReadingExecution | undefined>; view: SideDetail; copy: FlowerSurfaceCopy;
   editScope?: UserMessageEditScope;
+  exportFile?: FlowerSurfaceAdapter['exportFile'];
   onError: (error: unknown) => void;
   runtimeID: string; clock: Accessor<number>;
   receipt: FlowerTimelineReceipt;
@@ -103,10 +106,24 @@ export function FlowerSideReading(props: {
     const last = o.document.rows(readingRoot).at(-1);
     return last?.item && !last.item.deferred && (last.item.kind === 'user' || last.item.kind === 'assistant') ? last : undefined;
   });
+  const liveFinalItems = createFlowerFinalAnswerActionSubscriptions(() => props.view.thread);
+  const liveTurnEnds = createFlowerTurnEndSubscriptions(() => props.view.thread);
   const tailRef = (marker:HTMLElement) => { props.tail(marker); onCleanup(() => props.tail(undefined)); };
   const renderMessage = (entry:Accessor<MessageEntry>, parent?:ReadingKey, node?:Accessor<ReadingNode>) => {
     const message = () => entry().message;
     const [formatted, setFormatted] = createSignal(false);
+    const reading = useReadingMessageOwner();
+    const finalItem = createMemo(() => {
+      const m = message();
+      if (m.role !== 'assistant') return () => false;
+      if (reading) return () => reading.node.item?.final === true && reading.document.isLastFinalResponseItem(reading.parent, reading.node);
+      return liveFinalItems(props.child, m.turn_id, m.run_id, m.id);
+    });
+    const Footer = () => <Show when={finalItem()()}>
+      <FlowerFinalAnswerFooter answer={resolveFinalAnswer(message(), reading ? undefined : props.view.thread, reading, api().loadHistoryBody)} message={message()}
+      title={props.view.thread.title} copy={props.copy} exportFile={props.exportFile} loadBody={api().loadHistoryBody} onError={props.onError}
+      endedAt={reading ? reading.document.turn(reading.parent, reading.node.turn_id ?? '')?.ended_at
+        : liveTurnEnds(props.child, message().turn_id)()} /></Show>;
     const range = () => node?.().textRange;
     const presented = () => node && process.presentedText(node());
     const complete = () => !node?.().item?.body || range()?.start === 0 && range()?.end === range()?.extent;
@@ -125,9 +142,9 @@ export function FlowerSideReading(props: {
         <ul class="flower-side-files" aria-label={props.copy.attachments.listLabel}><For each={message().blocks}>{block => block.type === 'file' && <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/>{block.name}</li>}</For></ul>
       </Show>
       <Show when={range() || presented() !== undefined} fallback={<Show when={message().role === 'user' && !formatted()} fallback={<FlowerMarkdownBlock userLineBreaks={message().role === 'user'} content={message().content} streaming={message().live}
-        codePreviews mediaLabels={props.copy.chat.media} mediaEnabled={false} diagramLabels={props.copy.chat.diagram}
+        footer={<Footer/>} codePreviews mediaLabels={props.copy.chat.media} mediaEnabled={false} diagramLabels={props.copy.chat.diagram}
         copyCodeLabel={props.copy.chat.copyCode} codeCopiedLabel={props.copy.chat.codeCopied}/>}><span class="flower-message-plain-text">{message().content}</span></Show>}>
-        <FlowerReadingRangeBody markdown={message().role !== 'user'} formatLabel={props.copy.chat.history.expand} boundary={edge} />
+        <FlowerReadingRangeBody markdown={message().role !== 'user'} formatLabel={props.copy.chat.history.expand} boundary={edge} footer={<Footer/>} />
       </Show>
       <For each={message().references}>{ref => ref.kind === 'text' && ref.text && <blockquote>{ref.text}</blockquote>}</For>
       </FlowerMessageBubble>

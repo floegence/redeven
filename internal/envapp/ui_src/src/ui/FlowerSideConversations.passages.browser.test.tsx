@@ -512,6 +512,67 @@ it('remembers the side pane independently when switching to a conversation with 
   expect(pane()).toBeNull();
 });
 
+it.each([false, true])('places the private answer toolbar only at a confirmed final boundary (completed: %s)', async completed => {
+  await page.viewport(1400, 850);
+  const parent = thread({thread_id:'parent', persistent_side_threads:'create'});
+  const child = thread({thread_id:'private', title:'Private reply'});
+  const end = '2026-12-09T02:11:00.000Z';
+  const first = messageNode('answer-a', '');
+  const full = '## Private first segment';
+  const last = messageNode('answer-b', 'Private second segment');
+  const earlier = messageNode('progress','Not part of the final answer');
+  const childHistory = publishedTranscript(child,[{...earlier,item:{...earlier.item!,final:false}},
+    {...first,item:{...first.item!,text:undefined,body:{field:'content',source_id:first.key.id,bytes:full.length,preview_bytes:0}}},last],0,
+    {turns:{'turn-a':{run_id:'run-a', started_at:first.created_at, ended_at:end, elapsed_ms:1000, work_duration_ms:1000, waiting_ms:0, outcome:'completed', final_boundary_complete:completed}}});
+  const scoped = reader(); scoped.loadHistoryBody.mockImplementation(async (id,request) => fixtureChunk(id,request,full));
+  const side: SideConversationAdapter = {reading:() => scoped, list:async () => ({threads:[child]}),
+    open:(_parent,id,input,signal) => childHistory.loadHistory(id,input,signal),
+    async *connect(_parent, _child, signal) {
+      yield {schema_version:3,kind:'ready',observer_id:'private-final',baseline_complete:true};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort',() => resolve(),{once:true}));
+    },
+    start:vi.fn(), send:vi.fn(), stop:vi.fn(), remove:vi.fn(), reviewDeletion:vi.fn(), deleteFamily:vi.fn()};
+  let html = '';
+  const exportFile = vi.fn(async (blob:Blob) => { html = await blob.text(); });
+  const rootBody = vi.fn(), forkThread = vi.fn();
+  const host = {...adapter(), ...publishedTranscript(parent,[],0), listThreads:async () => [parent],
+    loadHistoryBody:rootBody, forkThread, sideConversations:side, exportFile};
+  const clipboard = vi.spyOn(navigator.clipboard,'writeText').mockResolvedValue();
+  const root = document.createElement('div'); root.style.height = '100vh'; document.body.append(root);
+  const dispose = render(() => <TestFlowerSurface adapter={host} copy={labels} notify={vi.fn()}
+    focusThreadRequest={{request_id:'private-answer',thread_id:parent.thread_id}}/>,root);
+  onTestFinished(() => {dispose(); root.remove(); clipboard.mockRestore();});
+  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  await userEvent.click(root.querySelector('.flower-side-trigger')!);
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  await waitFor(() => !!root.querySelector('[data-flower-message-id="answer-b"]'));
+  const footer = root.querySelector('[data-flower-message-id="answer-b"] .flower-answer-actions');
+  if (!completed) {
+    expect(footer).toBeNull();
+    expect(root.querySelector('.flower-side-transcript .flower-answer-actions')).toBeNull();
+    return;
+  }
+  expect(footer).not.toBeNull();
+  const controls = [...footer!.querySelectorAll('button, time')].map(el => el.getBoundingClientRect());
+  expect(controls).toHaveLength(3);
+  expect(Math.max(...controls.map(r => r.top))).toBeLessThan(Math.min(...controls.map(r => r.bottom)));
+  expect(controls[1]!.right).toBeLessThan(controls[2]!.left);
+  expect(root.querySelectorAll('.flower-side-transcript .flower-answer-actions')).toHaveLength(1);
+  expect(footer!.querySelector('time')?.dateTime).toBe(end);
+  await userEvent.click(footer!.querySelector('.flower-message-copy-button')!);
+  await vi.waitFor(() => expect(clipboard).toHaveBeenCalledExactlyOnceWith(full+'\n\nPrivate second segment'));
+  await userEvent.click(footer!.querySelector(`[aria-label="${labels.chat.exportAnswerHTML}"]`)!);
+  await waitFor(() => html.includes('Private second segment'));
+  expect(new DOMParser().parseFromString(html,'text/html').querySelector('h2')?.textContent).toBe('Private first segment');
+  expect(html).not.toContain('Not part of the final answer');
+  expect(scoped.loadHistoryBody).toHaveBeenCalled();
+  expect(scoped.loadHistoryBody.mock.calls.every(([id]) => id === child.thread_id)).toBe(true);
+  expect(rootBody).not.toHaveBeenCalled();
+  expect(footer!.querySelector(`[aria-label="${labels.chat.forkFromAnswer}"]`)).toBeNull();
+  expect(forkThread).not.toHaveBeenCalled();
+});
+
 it('shows the private user message time and actions together and previews its own original', async () => {
   await page.viewport(1400, 850);
   const parent = thread({thread_id: 'parent', persistent_side_threads: 'create'});

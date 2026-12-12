@@ -7,7 +7,6 @@ import { applyFlowerChildChange, type FlowerChildChange } from './flowerChildDir
 import { createMessageEditAvailability } from './composer/createMessageEditAvailability';
 import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
 import { FlowerReadingMessage, FlowerReadingRangeBody, useReadingMessageOwner, type ReadingMessageOwner } from './FlowerReadingMessage';
-import { readingMessage } from './flowerReadingMessageProjection';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
@@ -45,14 +44,12 @@ import type { FlowerConversationPreferencePatch, FlowerConversationPreferences }
 import { ParentEventRow, createParentEventReading } from './parentEvents';
 import { parentReadingInterval } from './parentEventPage';
 import { createStore } from 'solid-js/store';
-import { FlowerAnswerActions } from './FlowerAnswerActions';
+import { FlowerFinalAnswerFooter, flowerMessageCopyText, readActionMessage, resolveFinalAnswer, type FinalAnswerAction } from './FlowerFinalAnswerFooter';
 import { FlowerStopNotice, FlowerSyncNotice } from './FlowerSyncNotice';
 import { FlowerCompanionReadiness } from './FlowerCompanionReadiness';
 import { FlowerGoalIcon } from './FlowerGoalIcon';
-import { flowerAnswerHTML, downloadFlowerAnswer } from './chat/markdown/flowerAnswerExport';
 import { flowerToolCallPreviewIdentity } from './toolCallPreview';
 import { flowerQueuedDraftReferences } from './composer/flowerQueuedDraft';
-import { flowerMessageTextForCopy } from './chat/markdown/flowerCitations';
 import { flowerDraftContextAction, flowerDraftPrompt, flowerDraftReferenceIdentity, flowerDraftReferenceContextItem, flowerDraftReferenceDescription } from './composer/flowerDraftReferenceModel';
 import { parseThreadReferenceSnapshot, type ThreadReferenceSnapshot } from './contextActionWire';
 import { withFlowerModelDirectory } from './modelDirectory';
@@ -208,7 +205,6 @@ import type {
   FlowerThreadStatus,
   FlowerThreadSnapshot,
   FlowerChatMessage,
-  FlowerChatMessageBlock,
   FlowerQueuedTurn,
   FlowerQueuedTurnAttachment,
   FlowerContextUsage,
@@ -1253,7 +1249,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const decisionSubmissionIDs = new Set<string>();
   const [acceptedInputPrompts, setAcceptedInputPrompts] = createSignal<ReadonlyMap<string, string>>(new Map());
   const [decisionSubmissionRevision, setDecisionSubmissionRevision] = createSignal(0);
-  const [copiedMessageAction, setCopiedMessageAction] = createSignal('');
   const [copiedApprovalAction, setCopiedApprovalAction] = createSignal('');
   const [transcriptLayoutRevision, setTranscriptLayoutRevision] = createSignal(0);
   const [subagentDropdownOpen, setSubagentDropdownOpen] = createSignal(false);
@@ -1465,7 +1460,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   let threadsRefreshRequest: Promise<boolean> | null = null;
   const retiredThreadIDs = new Set<string>();
-  let copiedMessageResetTimer: number | undefined;
   let copiedApprovalResetTimer: number | undefined;
   let activityClockTimer: number | undefined;
   let composerReferenceMenuPositionFrame = 0;
@@ -8392,10 +8386,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     subagentDetailScroll.dispose();
     setThreadCache(cache => cache.retainDetails([]));
     readSync.dispose();
-    if (copiedMessageResetTimer !== undefined) {
-      window.clearTimeout(copiedMessageResetTimer);
-      copiedMessageResetTimer = undefined;
-    }
     if (copiedApprovalResetTimer !== undefined) {
       window.clearTimeout(copiedApprovalResetTimer);
       copiedApprovalResetTimer = undefined;
@@ -10079,117 +10069,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   function liveProgressLabel(kind: FlowerLiveProgressKind, retry?: FlowerLiveProgress['retry']): string {
     return flowerLiveProgressLabel(copy(), retry ? retryNow() : 0, kind, retry);
   }
-  const messageCopyText = (message: FlowerChatMessage, blocks: readonly FlowerRenderableMessageBlock[]): string => {
-    if (message.role === 'user' && message.content && !blocks.some(block => block.type === 'input_response')) return message.content;
-    const blockText = blocks
-      .flatMap((block) => (
-        block.type === 'content' && block.block_type !== 'thinking'
-          ? [message.role === 'user' ? block.content : trimString(block.content)]
-          : block.type === 'input_response'
-            ? [inputResponseVisibleText(block.block, chatCopyValue('inputRequestAnswerHidden', 'Answer hidden'))]
-          : []
-      ))
-      .filter(Boolean)
-      .join('\n\n');
-    const text = blockText || message.content;
-    return message.role === 'assistant' ? trimString(flowerMessageTextForCopy(text)) : text;
-  };
-
-  const messageCopyActionKey = (message: FlowerChatMessage): string => `message:${message.id}:copy`;
-
-  const readActionMessage = async (owner: ReadingMessageOwner, signal: AbortSignal, includeSources: boolean) => {
-    const { parent, node, threadID, document, transport } = owner;
-    const item = node.item;
-    const loadBody = props.adapter.loadHistoryBody;
-    if (!item || item.body && !loadBody) throw new Error('Reading source is unavailable.');
-    const generation = document.generation();
-    const text = item.body && loadBody
-      ? await document.textForAction(parent, node, loadBody, signal)
-      : node.textRange && node.textRange.start === 0 && node.textRange.end === node.textRange.extent
-        ? node.textRange.parts.map(part => part.text).join('')
-        : item.text ?? '';
-    const details = includeSources && item.deferred?.sources ? await transport.details(threadID, {
-      parent, item_id: node.key.id, revision: node.revision, generation, sha256: item.deferred.sha256,
-    }, signal) : undefined;
-    signal.throwIfAborted();
-    if (owner.node.revision !== node.revision || owner.document !== document || document.generation() !== generation) throw new Error('Reading source changed.');
-    const result = readingMessage(threadID, { ...node, item: { ...item, ...details, text, body: undefined } });
-    if (!result) throw new Error('Reading message is unavailable.');
-    return result;
-  };
-
-
-  const copyMessageText = async (message: FlowerChatMessage, text: string) => {
-    const value = text;
-    if (!value) return;
-    const key = messageCopyActionKey(message);
-    try {
-      await writeTextToClipboard(value);
-      if (copiedMessageResetTimer !== undefined) {
-        window.clearTimeout(copiedMessageResetTimer);
-      }
-      setCopiedMessageAction(key);
-      copiedMessageResetTimer = window.setTimeout(() => {
-        if (copiedMessageAction() === key) {
-          setCopiedMessageAction('');
-        }
-        copiedMessageResetTimer = undefined;
-      }, MESSAGE_COPY_RESET_MS);
-    } catch (error) {
-      notifyThreadActionError(getErrorMessage(error));
-    }
-  };
-
-  const MessageCopyButton: Component<{
-    message: FlowerChatMessage;
-    text: string;
-    pending?: boolean;
-    disableWhilePending?: boolean;
-    readText?: (signal: AbortSignal) => Promise<string>;
-    placement: 'assistant' | 'user';
-  }> = (buttonProps) => {
-    const value = () => buttonProps.text;
-    const owner = useReadingMessageOwner();
-    const [loading, setLoading] = createSignal(false);
-    const lifetime = new AbortController();
-    onCleanup(() => lifetime.abort());
-    const copied = () => copiedMessageAction() === messageCopyActionKey(buttonProps.message);
-    const label = () => copied() ? copy().chat.messageCopied : buttonProps.placement === 'user' ? copy().chat.copyOriginal : copy().chat.copyMessage;
-    const pending = () => Boolean(buttonProps.pending && (buttonProps.disableWhilePending || !owner?.node.item?.body));
-    return (
-      <Show when={buttonProps.pending || Boolean(value())}>
-        <button
-          type="button"
-          class={cn('flower-message-action', 'flower-message-copy-button', `flower-message-copy-button-${buttonProps.placement}`)}
-          data-copied={copied() ? 'true' : 'false'}
-          disabled={loading() || pending() && !buttonProps.readText}
-          aria-disabled={pending() || undefined}
-          aria-busy={loading()}
-          aria-label={label()}
-          title={label()}
-          onClick={async (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            if (loading() || pending()) return;
-            setLoading(true);
-            try {
-              if (buttonProps.readText) {
-                await copyMessageText(buttonProps.message, await buttonProps.readText(lifetime.signal));
-              } else {
-                const full = owner?.node.item?.body ? await readActionMessage(owner, lifetime.signal, false) : undefined;
-                lifetime.signal.throwIfAborted();
-                await copyMessageText(buttonProps.message, full ? messageCopyText(full.message, full.blocks) : value());
-              }
-            } catch (error) { if (!lifetime.signal.aborted) notifyThreadActionError(getErrorMessage(error)); }
-            finally { if (!lifetime.signal.aborted) setLoading(false); }
-          }}
-        >
-          <Copy class="flower-message-copy-icon flower-message-copy-icon-idle h-3.5 w-3.5" />
-          <Check class="flower-message-copy-icon flower-message-copy-icon-copied h-3.5 w-3.5" />
-        </button>
-      </Show>
-    );
-  };
+  const messageCopyText = (message: FlowerChatMessage, blocks: readonly FlowerRenderableMessageBlock[]) =>
+    flowerMessageCopyText(message, blocks, chatCopyValue('inputRequestAnswerHidden', 'Answer hidden'));
 
   const questionMode = (question: FlowerInputRequestQuestion): NonNullable<FlowerInputRequestQuestion['response_mode']> => {
     return question.response_mode;
@@ -13685,22 +13566,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const selectedTurnEnds = createFlowerTurnEndSubscriptions(selectedThread);
   const childTurnEnds = createFlowerTurnEndSubscriptions(subagentDetailThread);
-  type FinalAnswerActionPart = Readonly<{
-    message: FlowerChatMessage;
-    blocks: readonly FlowerRenderableMessageBlock[];
-    reading?: ReadingMessageOwner;
-  }>;
-  type FinalAnswerAction = Readonly<{
-    parts: readonly FinalAnswerActionPart[];
-    complete: boolean;
-    bodyPending: boolean;
-  }>;
   const messageContentBubble = (
     message: Accessor<FlowerChatMessage>,
     block: Accessor<Extract<FlowerRenderableMessageBlock, { type: 'content' }>>,
     streaming: Accessor<boolean>,
     showAnswerFooter: Accessor<boolean>,
-    copyText: Accessor<string>,
     thread: Accessor<FlowerThreadSnapshot | null | undefined>,
     media: ReturnType<typeof createThreadMedia>,
     viewportScope: FlowerScrollTailController,
@@ -13721,59 +13591,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
     const reading = useReadingMessageOwner();
     const turnEnd = createMemo(() => reading ? () => reading.document.turn(reading.parent, reading.node.turn_id ?? '')?.ended_at : (viewportScope === transcriptScroll ? selectedTurnEnds : childTurnEnds)(thread()?.thread_id, message().turn_id));
-    const lifetime = new AbortController();
-    onCleanup(() => lifetime.abort());
-    const answerTime = createMemo(() => {
-      const timestamp = turnEnd()();
-      const ended = timestamp ? Date.parse(timestamp) : NaN;
-      return Number.isFinite(ended) ? ended : message().created_at_ms;
-    });
-    const finalAnswerCopyText = () => finalAnswer?.()?.parts.map(part => messageCopyText(part.message, part.blocks)).filter(Boolean).join('\n\n') ?? '';
-    const readFinalAnswer = async (signal: AbortSignal, includeSources: boolean) => {
-      const answer = finalAnswer?.();
-      if (!answer?.complete || answer.bodyPending) throw new Error('The complete answer is not available.');
-      const parts: FinalAnswerActionPart[] = [];
-      for (const part of answer.parts) {
-        const item = part.reading?.node.item;
-        const full = part.reading && (item?.body || includeSources && item?.deferred?.sources)
-          ? await readActionMessage(part.reading, signal, includeSources) : undefined;
-        parts.push(full ? { ...part, message: full.message, blocks: full.blocks } : part);
-      }
-      signal.throwIfAborted();
-      const content = parts.map(part => messageCopyText(part.message, part.blocks)).filter(Boolean).join('\n\n');
-      const blocks: FlowerChatMessageBlock[] = parts.flatMap(part => {
-        const current = (part.message.blocks ?? []).filter(value => value.type === 'markdown' || value.type === 'text');
-        if (current.length) return current;
-        return part.message.content ? [{ type: 'markdown', content: part.message.content, sources: part.message.sources }] : [];
-      });
-      const sources = parts.flatMap(part => part.message.sources ?? []);
-      return { content, blocks, sources };
-    };
     const AnswerFooter: Component = () => <Show when={showAnswerFooter()}>
-      <FlowerAnswerActions
-        copyButton={<MessageCopyButton message={message()} text={finalAnswer?.() ? finalAnswerCopyText() : copyText()}
-          pending={Boolean(message().body_pending) || Boolean(finalAnswer?.()?.bodyPending)} disableWhilePending={finalAnswer?.()?.bodyPending}
-          readText={finalAnswer?.() ? signal => readFinalAnswer(signal, false).then(answer => answer.content) : undefined} placement="assistant" />}
-        timestamp={answerTime()}
-        exportLabel={copy().chat.exportAnswerHTML} exportedLabel={copy().chat.answerExported}
-        forkLabel={copy().chat.forkFromAnswer} forkBusyLabel={copy().threadList.forkCreating}
-        settled={message().status === 'complete' && message().live !== true}
-        bodyPending={finalAnswer?.()?.bodyPending ?? (Boolean(message().body_pending) && !reading?.node.item?.body)}
+      <FlowerFinalAnswerFooter answer={finalAnswer?.()} message={message()} title={thread()?.title ?? ''} endedAt={turnEnd()()} copy={copy()}
+        loadBody={props.adapter.loadHistoryBody} exportFile={props.adapter.exportFile} onError={error => notifyThreadActionError(getErrorMessage(error))}
         forkBusy={threadActionBusy() !== null}
-        onExport={async () => {
-          try {
-            const answer = finalAnswer?.()
-              ? await readFinalAnswer(lifetime.signal, true)
-              : await (async () => {
-                const full = reading && (reading.node.item?.body || reading.node.item?.deferred?.sources) ? await readActionMessage(reading, lifetime.signal, true) : undefined;
-                return { content: (full?.message ?? message()).content, blocks: (full?.message ?? message()).blocks,
-                  sources: (full?.message ?? message()).sources ?? block().sources ?? [] };
-              })();
-            lifetime.signal.throwIfAborted();
-            await downloadFlowerAnswer(flowerAnswerHTML({ content: answer.content, blocks: answer.blocks, sources: answer.sources, title: thread()?.title || 'Flower', timestamp: answerTime(), sourcesLabel: copy().chat.citationSources, unavailableLabel: copy().chat.citationUnavailable }), answerTime(), props.adapter.exportFile);
-            return true;
-          } catch (error) { if (!lifetime.signal.aborted) notifyThreadActionError(getErrorMessage(error)); return false; }
-        }}
         onFork={forkAction() && thread() && thread()?.status !== 'read_only' ? () => {
           const current = thread();
           const item = current ? projectFlowerThreadListItem(current, copy().threadList.untitled) : undefined;
@@ -14075,7 +13896,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     message: Accessor<FlowerChatMessage>,
     block: Accessor<FlowerRenderableMessageBlock>,
     streamingBlockKey: Accessor<string>,
-    copyText: Accessor<string>,
     footerBlockKey: Accessor<string>,
     viewportScope: FlowerScrollTailController,
     thread: Accessor<FlowerThreadSnapshot | null | undefined>,
@@ -14174,7 +13994,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   });
                 });
                 return <div ref={shell} class="flower-history-message" data-flower-history-body-pending={!reading?.node.textRange && contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live ? '' : undefined}><div class="flower-history-message-content">
-                  {messageContentBubble(message, contentBlock, streaming, showAnswerFooter, copyText, thread, media, viewportScope, setThinkingElement, formattedUser, finalAnswer)}
+                  {messageContentBubble(message, contentBlock, streaming, showAnswerFooter, thread, media, viewportScope, setThinkingElement, formattedUser, finalAnswer)}
                   <Show when={!reading?.node.textRange && contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live}>
                     {historyBodyControl(() => thread()?.thread_id ?? '', () => message().id)}
                   </Show>
@@ -14233,36 +14053,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const current = message();
       return (viewportScope === transcriptScroll ? selectedFinalItems : childFinalItems)(thread()?.thread_id, current.turn_id, current.run_id, current.id);
     });
-    const finalAnswer = createMemo<FinalAnswerAction | undefined>(() => {
-      const current = message();
-      if (current.role !== 'assistant' || !finalItem()()) return;
-      if (reading) {
-        const response = reading.document.finalResponseItems(reading.parent, current.turn_id ?? '', current.run_id ?? '');
-        if (!response) return { parts: [], complete: false, bodyPending: true };
-        const parts = response.items.flatMap(node => {
-          const entry = readingMessage(reading.threadID, node);
-          return entry ? [{ message: entry.message, blocks: entry.blocks, reading: { ...reading, node } }] : [];
-        });
-        const complete = response.complete && parts.length === response.items.length;
-        const bodyPending = !complete || parts.some(part => part.message.body_pending?.kind === 'text'
-          && (!part.reading.node.item?.body || !props.adapter.loadHistoryBody));
-        return { parts, complete, bodyPending };
-      }
-      const currentThread = thread();
-      const turn = currentThread?.turns?.find(value => value.turn_id === current.turn_id && value.run_id === current.run_id);
-      const itemIDs = turn?.final_item_ids ?? [];
-      const parts = itemIDs.flatMap(id => {
-        const item = currentThread?.messages.find(value => value.id === id);
-        return item ? [{ message: item, blocks: contentBlocksFromMessage(currentThread?.thread_id ?? '', item) }] : [];
-      });
-      const complete = Boolean(turn?.final_boundary_complete && itemIDs.length && parts.length === itemIDs.length);
-      const bodyPending = !complete || parts.some(part => part.message.body_pending?.kind === 'text');
-      return { parts, complete, bodyPending };
-    });
-    // Copy normalization belongs to the visible action boundary, not each delta.
-    const copyText = () => finalItem()()
-      ? finalAnswer()?.complete && !finalAnswer()?.bodyPending ? finalAnswer()!.parts.map(part => messageCopyText(part.message, part.blocks)).filter(Boolean).join('\n\n') : ''
-      : messageCopyText(message(), blocks());
+    // Another segment can hydrate without updating this row. Resolve the complete
+    // answer at the action boundary instead of retaining sibling node snapshots.
+    const finalAnswer = () => finalItem()() && message().role === 'assistant'
+      ? resolveFinalAnswer(message(), reading ? undefined : thread(), reading, props.adapter.loadHistoryBody) : undefined;
+    const copyText = () => {
+      const answer = finalAnswer();
+      if (!answer) return messageCopyText(message(), blocks());
+      return answer.complete && !answer.bodyPending ? answer.parts.map(part => messageCopyText(part.message, part.blocks)).filter(Boolean).join('\n\n') : '';
+    };
     const footerBlockKey = createMemo(() => {
       if (message().role !== 'assistant' || !finalItem()()) return '';
       const current = message();
@@ -14395,7 +14194,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                           message,
                           value,
                           streamingBlockKey,
-                          copyText,
                           footerBlockKey,
                           viewportScope,
                           thread,
@@ -14418,7 +14216,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 pendingText={message().body_pending?.kind === 'text'}
                 originalImageName={visualCommentOriginalName(message().references)}
                 originalImageLabel={copy().chat.originalImage}
-                renderBlock={(block) => messageBlockView(message, block, streamingBlockKey, copyText, footerBlockKey, viewportScope, thread, media, formattedUser)}
+                renderBlock={(block) => messageBlockView(message, block, streamingBlockKey, footerBlockKey, viewportScope, thread, media, formattedUser)}
                 references={(
                   <Show when={contextDisplay()}>
                     {(display) => <FlowerChatContextChips
@@ -14437,7 +14235,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 </details></Show>
                 <FlowerUserMessageActions id={message().id} createdAt={message().created_at_ms} labels={copy().chat}
                   original={reading?.node.item?.body ? async signal => {
-                    const full = await readActionMessage(reading, signal, false); return messageCopyText(full.message, full.blocks);
+                    const full = await readActionMessage(reading, signal, false, props.adapter.loadHistoryBody); return messageCopyText(full.message, full.blocks);
                   } : !message().body_pending && copyText() ? copyText : undefined} copyPending={Boolean(message().body_pending)}
                   formatted={formattedUser()} toggle={blocks().some(block => block.type === 'content' && block.block_type === 'markdown') || reading?.node.item?.body ? () => {
                     if (reading?.node.textRange) reading.document.formatText(reading.parent, reading.node);

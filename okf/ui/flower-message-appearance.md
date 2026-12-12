@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower message appearance
 tags: [flower, themes, accessibility, selection]
 lifecycle: contract
-reviewed_at: "2026-12-08"
+reviewed_at: "2026-12-11"
 ---
 # Summary
 
@@ -24,6 +24,10 @@ User text and assistant replies share weight 500 for plain text, Markdown paragr
 Sent text and answered receipts use `floe-well-on-plane` with 4% foreground mix, group corners and 16px horizontal padding. Body ink ≥7:1 and at least as strong as assistant ink on the same surface. Only status/redaction is secondary. Separate responses with quiet dividers. Align text/placeholders/actions at right. Fit short text intrinsically; cap at 78% of full transcript on desktop, full column on narrow. Code/error insets and queued input retain independent readable selection roles.
 
 Root and side conversations place the user message time, Copy original, Markdown preview/original toggle and available edit/version actions in a single right-aligned row, without a More menu. Copy always reads authored text, including the complete scoped body for paged history. Format only complete text. Pending sends cannot authorize history edits.
+
+## Completed assistant answers
+
+Root and private transcripts show one action row under the last text segment of a confirmed final answer, not on intermediate prose. Copy and HTML export use all final segments in order. Deferred bodies and export citations are read through the displayed conversation. The time on the right is the turn end, falling back to the message time if unavailable. Show Fork only when authorized: a private side conversation is not a source for an ordinary fork.
 
 ## Queued input beside the composer
 
