@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation selection and detail reads
 tags: [flower, navigation, cancellation, recovery, detail]
 lifecycle: contract
-reviewed_at: "2026-12-08"
+reviewed_at: "2026-12-11"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ Acknowledge navigation before transcript work. One loader owns select/reselect/r
 On first entry, paint rail feedback across two animation callbacks and a task before committing. Replacing a visible transcript allows two additional compositor frames. Hidden documents skip frames. Only the latest explicit selection can commit. If already connected, start the authorized tail read during feedback and reuse it only for the same thread, selection, observer epoch and reading revision. Warm hits reauthorize. Cancel superseded work. Hover and summary arrivals do not select.
 
 Open Latest. Reveal the verified, positioned complete latest reply without waiting for earlier bodies. If no readable tail exists, prepare visible bodies first. Cached destinations flush effects, check `content-visibility:auto` and renew bounded interest as needed. One cancellable 200 ms deadline spans read/layout feedback without delaying ready/error. Retain frame and composer, retry body failures locally. Use immediate initial positioning, ResizeObserver before paint and rAF/visibility on reveal. Explicit wheel, touch, scrollbar or keyboard input pauses follow. Scrolling events alone do not. Sort by descending creation then ascending ID. [Body queue and retry](flower-live-timeline.md#bodies-and-transport)
+
+For adapters without published reading pages, scroll intent pages the receipt interval. Root and child destinations stay hidden and inert until initial receipts align. At the positioned tail, request missing visible bodies newest first through the shared read queue. Closing or reselecting a destination cancels its requests; late replies cannot reopen it. Published-page adapters keep their own reading session and must not issue a parallel receipt page request on scroll.
 
 ## Continuous history and concurrent activity
 

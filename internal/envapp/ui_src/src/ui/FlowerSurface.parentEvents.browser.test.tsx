@@ -975,11 +975,12 @@ it('preserves the visible receipt anchor while prepending by ordinary upward scr
   const bounds = viewport.getBoundingClientRect();
   const anchor = [...viewport.querySelectorAll<HTMLElement>('[data-parent-event]')].find(row => row.getBoundingClientRect().top >= bounds.top)!;
   const top = anchor.getBoundingClientRect().top;
-  await new Promise(resolve => setTimeout(resolve, 180));
   await waitFor(() => Boolean(surface.querySelector('[data-parent-event="anchor-80"]')));
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(anchor.isConnected).toBe(true);
   expect(Math.abs(anchor.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
   expect(read).toHaveBeenCalledTimes(1);
+  expect(read.mock.calls[0]).toMatchObject(['parent', {before_event_id: 'anchor-130'}, expect.any(AbortSignal)]);
 });
 
 it('keeps the child destination hidden until receipt alignment finishes', async () => {
@@ -1010,8 +1011,10 @@ it('keeps the child destination hidden until receipt alignment finishes', async 
   await waitFor(() => read.mock.calls.length === 1 && Boolean(document.querySelector('[data-flower-message-id="child-text"]')));
   const message = document.querySelector<HTMLElement>('[data-flower-message-id="child-text"]')!;
   const viewport = document.querySelector<HTMLElement>('.flower-subagent-detail-transcript')!;
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   expect(message.checkVisibility({ visibilityProperty: true })).toBe(false);
   expect(message.closest('[inert]')).not.toBeNull();
+  expect(viewport.getAttribute('aria-busy')).toBe('true');
   finish({ ...childEvents, events: [last], next_after_event_id: undefined, previous_before_event_id: last.id });
   await waitFor(() => message.checkVisibility({ visibilityProperty: true }) && !message.closest('[inert]'));
   expect(message.isConnected).toBe(true);
@@ -1046,6 +1049,7 @@ it.each(['complete', 'close'] as const)('owns child destination body reads throu
   surface.querySelector<HTMLButtonElement>('[data-parent-event="open-child"] button.flower-parent-event-source')!.click();
   await waitFor(() => read.mock.calls.length === 1);
   expect(read.mock.calls[0].slice(0, 2)).toEqual(['child', item.id]);
+  expect(bodySignal?.aborted).toBe(false);
   const panel = document.querySelector<HTMLElement>('[data-flower-subagent-detail="open"]')!;
   const message = panel.querySelector<HTMLElement>('[data-flower-message-id="child-body"]')!;
   expect(message.checkVisibility({ visibilityProperty: true })).toBe(false);

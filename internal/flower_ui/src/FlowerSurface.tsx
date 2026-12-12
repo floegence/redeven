@@ -34,7 +34,7 @@ import { readingToolBlock, readToolFields, readingToolTargetSelection, readToolT
 import type { ReadingNode, ReadingKey } from './flowerReadingDocument';
 import { createHistoryHandoffQueue } from './historyHandoffQueue';
 import { clampThreadRailWidth, createThreadRailResize, loadThreadRailWidth, saveThreadRailWidth, THREAD_RAIL_WIDTH_MIN, THREAD_RAIL_WIDTH_MAX, THREAD_CONTENT_MIN } from './threadRailResize';
-import { createHistoryBodyLoader, createHistoryBodyVisibility, HISTORY_BODY_VIEWPORT_MARGIN_PX } from './historyBodyLoader';
+import { createHistoryBodyLoader, createHistoryBodyVisibility, HISTORY_BODY_CONCURRENCY, HISTORY_BODY_VIEWPORT_MARGIN_PX } from './historyBodyLoader';
 import { createFlowerThreadBaseline } from './threadBaseline';
 import { loadFlowerThreadList } from './threadListLoad';
 import { createThreadReadSync } from './threadReadSync';
@@ -1321,8 +1321,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     selectionWindowRead = undefined;
     interruptLatestReading = undefined;
     navigationReadController.abort();
-    for (const controller of preparingBodyReads.values()) controller.abort();
-    preparingBodyReads.clear();
+    releaseDestinationReads(preparingBodyReads);
+    releaseDestinationReads(subagentPreparingBodyReads);
     navigationReadController = new AbortController();
   };
   let startedFocusThreadRequestID = '';
@@ -1382,6 +1382,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const threadSwitcherPresence = createFloatingPresence({ open: threadSwitcherOpen, element: () => threadSwitcherPanelRef });
   const preparingBodyReads = new Map<string, AbortController>();
   const subagentPreparingBodyReads = new Map<string, AbortController>();
+  const releaseDestinationReads = (reads: Map<string, AbortController>, threadID?: string) => {
+    for (const [id, controller] of reads) {
+      if (threadID && historyBodies.state(historyBodyKey(threadID, id)) === 'failed') continue;
+      controller.abort(); reads.delete(id);
+    }
+  };
   let cancelSelectionCommit: (() => void) | undefined;
   const composerReferenceIndex = props.adapter.listWorkingDirectoryEntries
     ? createFlowerComposerReferenceIndex({
@@ -1600,6 +1606,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       interruptLatestReading?.();
       if (selectedThreadTailPreparing()) cancelSelectedThreadTailReveal();
     },
+    onScrollIntent: direction => { if (!props.adapter.reading) parentEventReading.schedule(direction); },
     canReadBefore: () => mainReading.current()?.document.hasMore(readingRoot, 'before') === true,
     onViewportResize: viewport => {
       // Reuse the viewport's resize delivery; streamed rows never measure or
@@ -1631,6 +1638,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     preparing: () => subagentTailPreparing(),
     canFollowLatest: () => !childReading.current()?.document.hasMore(readingRoot, 'after'),
     onUserInteraction: () => cancelSubagentTailReveal(),
+    onScrollIntent: direction => { if (!props.adapter.reading) subagentParentEventReading.schedule(direction); },
     canReadBefore: () => childReading.current()?.document.hasMore(readingRoot, 'before') === true,
     onLayout: () => settleSubagentTailReveal(),
     reducedMotionPreferred,
@@ -1706,76 +1714,89 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       && selectedThreadID() === threadID,
     );
   };
-  const releasePreparingBodyReads = () => {
-    for (const [itemID, controller] of preparingBodyReads) {
-      // A failed read keeps its local Retry state until navigation cancels it.
-      const pending = selectedThreadTailReveal();
-      if (!pending || historyBodies.state(historyBodyKey(pending.threadID, itemID)) !== 'failed') controller.abort();
-    }
-    preparingBodyReads.clear();
-  };
   const settleSelectedThreadTailReveal = (threadID: string, sequence: number) => {
     if (!selectedThreadTailRevealIsCurrent(threadID, sequence)) return;
     if (threadLoadError()) { cancelSelectedThreadTailReveal(); return; }
     if (!selectedThread() || !selectedThreadTailReveal()?.baselineReady) return;
     if (mainReading.failure()) { cancelSelectedThreadTailReveal(); return; }
-    if (props.adapter.reading && !mainReading.current()?.prepared) return;
+    if (props.adapter.reading ? !mainReading.current()?.prepared : !parentEventReading.initialReady()) return;
     const edit = messageEdits().get(threadID);
     if (edit) {
       const viewport = transcriptScroll.viewport();
       const editor = viewport?.querySelector<HTMLElement>(`[data-flower-message-editing="${CSS.escape(edit.target.item_id)}"]`);
       if (!editor || !viewport?.clientHeight || !transcriptScroll.prepareDestination()) return;
       // The complete draft is already loaded. Reveal its source instead of the latest reply.
-      releasePreparingBodyReads();
       setSelectedThreadTailReveal(null);
       transcriptScroll.stopFollowing();
       transcriptScroll.restoreReadingAnchor(editor, viewport.getBoundingClientRect().top + 16);
       scheduleThreadSelectionContentPresented(threadID);
       return;
     }
-    if (!mainReading.restorePosition() && !prepareTranscriptDestination(threadID, transcriptScroll)) return;
-    releasePreparingBodyReads();
+    if (!mainReading.restorePosition() && !prepareTranscriptDestination(threadID, transcriptScroll, preparingBodyReads)) return;
     setSelectedThreadTailReveal(null);
     scheduleThreadSelectionContentPresented(threadID);
   };
   // Root and child first reveal use the same destination/body checks. The
   // existing scroll owner positions hidden content before it becomes interactive.
-  const prepareTranscriptDestination = (threadID: string, scroll: FlowerScrollTailController): boolean => {
+  const prepareTranscriptDestination = (threadID: string, scroll: FlowerScrollTailController, reads: Map<string, AbortController>): boolean => {
     const viewport = scroll.viewport();
     if (!viewport?.isConnected || viewport.clientHeight <= 0) return false;
     if (!scroll.prepareDestination()) return false;
     scroll.scrollToBottom({ smooth: false });
     const bounds = viewport.getBoundingClientRect();
-    for (const element of viewport.querySelectorAll<HTMLElement>('[data-flower-history-body-pending]')) {
+    const pending = viewport.querySelectorAll<HTMLElement>('[data-flower-history-body-pending]');
+    if (!pending.length) return true;
+    const cache = threadCache();
+    const lastID = cache.views.get(threadID)?.thread.history_window?.last_item_id;
+    const last = !props.adapter.reading && lastID && cache.runtimeItem(threadID, lastID);
+    if (last && !last.body && (last.kind === 'assistant' || last.kind === 'user') && last.text?.trim()) {
+      const row = viewport.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(last.id)}"]`);
+      const rect = row?.getBoundingClientRect();
+      if (rect && rect.height > 0 && rect.bottom > bounds.top && rect.top < bounds.bottom && row?.checkVisibility({ contentVisibilityAuto: true })) return true;
+    }
+    const wanted = new Set<string>();
+    for (let index = pending.length - 1; index >= 0 && wanted.size < HISTORY_BODY_CONCURRENCY; index--) {
+      const element = pending[index];
       const rect = element.getBoundingClientRect();
       if (rect.height <= 0 || rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue;
       const id = element.closest<HTMLElement>('[data-flower-message-id]')?.dataset.flowerMessageId;
-      if (id && historyBodies.state(historyBodyKey(threadID, id)) !== 'failed') return false;
+      if (!id || historyBodies.state(historyBodyKey(threadID, id)) === 'failed') continue;
+      if (element.closest('[data-flower-reading-item]')) return false;
+      if (props.adapter.loadHistoryItem) wanted.add(id);
     }
-    return true;
-  };
-  const cancelSubagentTailReveal = () => {
-    for (const [id, controller] of subagentPreparingBodyReads) {
-      if (historyBodies.state(historyBodyKey(subagentTailReveal(), id)) !== 'failed') controller.abort();
+    for (const [id, controller] of reads) {
+      if (wanted.has(id) || historyBodies.state(historyBodyKey(threadID, id)) === 'failed') continue;
+      controller.abort(); reads.delete(id);
     }
-    subagentPreparingBodyReads.clear();
-    setSubagentTailReveal('');
+    for (const id of wanted) {
+      if (reads.has(id)) continue;
+      const controller = new AbortController();
+      reads.set(id, controller);
+      loadHistoryItem(threadID, id, controller.signal, scroll);
+    }
+    return !wanted.size;
   };
+  const ownDestinationReads = (thread: Accessor<string>, preparing: Accessor<boolean>, reads: Map<string, AbortController>) => {
+    createEffect(on(thread, () => onCleanup(() => releaseDestinationReads(reads))));
+    createEffect(() => { if (!preparing()) releaseDestinationReads(reads, thread()); });
+  };
+  ownDestinationReads(selectedThreadID, selectedThreadTailPreparing, preparingBodyReads);
+  ownDestinationReads(activeSubagentID, subagentTailPreparing, subagentPreparingBodyReads);
+  const cancelSubagentTailReveal = () => setSubagentTailReveal('');
   const settleSubagentTailReveal = () => {
     if (!subagentTailPreparing()) return;
     if (subagentDetailError()) { cancelSubagentTailReveal(); return; }
     if (childReading.failure()) { cancelSubagentTailReveal(); return; }
-    if (!subagentDetailThread() || subagentDetailLoading() || (props.adapter.reading && !childReading.current()?.prepared)) return;
-    if (childReading.restorePosition() || prepareTranscriptDestination(activeSubagentID(), subagentDetailScroll)) {
+    if (!subagentDetailThread() || subagentDetailLoading()) return;
+    if (props.adapter.reading ? !childReading.current()?.prepared : !subagentParentEventReading.initialReady()) return;
+    if (childReading.restorePosition() || prepareTranscriptDestination(activeSubagentID(), subagentDetailScroll, subagentPreparingBodyReads)) {
       cancelSubagentTailReveal();
     }
   };
-  onCleanup(() => { for (const controller of subagentPreparingBodyReads.values()) controller.abort(); });
   const scheduleSelectedThreadTailReveal = (threadID: string, sequence: number) => {
     if (selectedThreadTailRevealIsCurrent(threadID, sequence)) transcriptScroll.measureAfterLayout();
   };
   const beginSelectedThreadTailReveal = (threadID: string, sequence: number, baselineReady = true) => {
-    releasePreparingBodyReads();
     setSelectedThreadTailReveal({ threadID, sequence, baselineReady });
   };
   const acceptSelectedThreadBaseline = (threadID: string) => {
@@ -1785,7 +1806,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     transcriptScroll.measureAfterLayout();
   };
   const cancelSelectedThreadTailReveal = () => {
-    releasePreparingBodyReads();
     const pending = selectedThreadTailReveal();
     setSelectedThreadTailReveal(null);
     if (pending && selectedThreadID() === pending.threadID) scheduleThreadSelectionContentPresented(pending.threadID);
@@ -5813,7 +5833,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!started) resetHistoryReading(tid, edit ? { anchor_id: edit.target.item_id, direction: 'around', limit: 50 } : {});
       setThreadLoadError('');
       transcriptScroll.startFollowing();
-      if (warm) { releasePreparingBodyReads(); setSelectedThreadTailReveal(null); }
+      if (warm) setSelectedThreadTailReveal(null);
       else beginSelectedThreadTailReveal(tid, sequence, !refreshNeeded);
       // ThreadCache remains the single owner of the committed conversation identity.
       setSelectedThreadID(tid);
@@ -8381,7 +8401,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     cancelDeferredThreadSelection();
     cancelThreadSelectionTransaction();
     cancelPresentedSelectionSchedule();
-    releasePreparingBodyReads();
     transcriptScroll.dispose();
     subagentDetailScroll.dispose();
     setThreadCache(cache => cache.retainDetails([]));
@@ -13971,9 +13990,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   // retained message stays mounted. Failed reads wait for Retry.
                   void liveSyncState().connectionEpoch;
                   const node = reading?.node;
-                  if (!visible() || !needsBody() || pending?.kind !== 'text' || node?.textRange
-                    || !reading && (viewportScope === transcriptScroll && selectedThreadTailPreparing()
-                    || viewportScope === subagentDetailScroll && subagentTailPreparing())) return;
+                  if (!visible() || !needsBody() || pending?.kind !== 'text' || node?.textRange || !reading && viewportScope.isPreparing()) return;
                   // Hydration can move a previously intersecting placeholder
                   // offscreen before the observer delivers its next notification.
                   const controller = readController();
