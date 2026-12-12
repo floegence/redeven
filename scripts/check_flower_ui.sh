@@ -52,7 +52,7 @@ main() {
       internal/flower_ui/src/flowerToolSequences.test.ts
     if [ "$skip_browser" = false ]; then
       ui_pkg_run_pnpm run test:browser -- src/ui/FlowerSurface.readingSequence.browser.test.tsx \
-        -t "groups cold opening calls|does not turn a direct member read|keeps a confirmed no-op goal review inside adjacent published tool groups"
+        -t "groups cold opening calls|does not turn a direct member read|keeps a confirmed no-op goal review inside adjacent published tool groups|keeps each live tool sequence after intermediate prose|settles an observed leaf"
     fi
 
     ui_pkg_log ""

@@ -130,6 +130,12 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     for (const [id, value] of retained.disclosures) disclosures.set(id, value);
   }
   function interruptNavigation() { navigation?.abort(); navigation = undefined; refreshing?.abort(); refreshing = undefined; }
+  function releaseNavigation(control: AbortController) {
+    if (navigation !== control) return;
+    navigation = undefined;
+    if (!disposed) changed();
+  }
+  const canRefresh = () => !disposed && Boolean(generation) && !navigation && ![...opened.values()].some(list => list.pending);
 
   function forgetDisclosure(id: string) {
     disclosures.delete(id);
@@ -309,8 +315,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         disclosures.set(id, { parent, source: prior.get(id)?.source === 'manual' ? 'manual' : 'navigation' });
       }
       opened = replacement;
-      changed();
-    } finally { if (navigation === control) navigation = undefined; }
+    } finally { releaseNavigation(control); }
   }
 
   async function openInterrupted(page: ReadingPage, execution: ReadingExecution, assistantID?: string) {
@@ -343,12 +348,11 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       disclosures.set(readingIdentity(process), { parent: readingIdentity(readingRoot), source: 'automatic' });
       generation = page.generation;
       leaf = page.leaf_id;
-      changed();
-    } finally { if (navigation === control) navigation = undefined; }
+    } finally { releaseNavigation(control); }
   }
 
   async function refresh(followLatest = false, active?: ReadingExecution, tailPage?: ReadingPage, live = false) {
-    if (disposed || !generation || navigation || [...opened.values()].some(list => list.pending)) return false;
+    if (!canRefresh()) return false;
     refreshing?.abort();
     const controller = new AbortController(); refreshing = controller;
     const prepared = new Map<Siblings, Siblings>();
@@ -476,8 +480,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       for (const list of opened.values()) { list.lifetime.abort(); list.pending?.controller.abort(); list.pending = undefined; }
       disclosures.clear();
       opened = new Map([[rootID, next]]); generation = page.generation; leaf = page.leaf_id;
-      changed();
-    } finally { if (navigation === control) navigation = undefined; }
+    } finally { releaseNavigation(control); }
   }
 
   const finalResponseItems = (parent: ReadingKey, turnID: string, runID: string) => {
@@ -530,7 +533,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     },
     initial: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.initial,
     read,
-    refresh,
+    canRefresh, refresh,
     awaitingText(execution: ReadingExecution, itemID: string) {
       for (const parent of [readingRoot, { kind: 'process' as const, id: execution.turn_id }]) {
         const row = opened.get(readingIdentity(parent))?.rows.find(row => row.key.kind === 'item' && row.key.id === itemID);

@@ -343,6 +343,7 @@ type flowerLiveRoute struct {
 }
 
 type flowerLiveAppend struct {
+	readingLeaf    string
 	turnID         identity.TurnID
 	runID          identity.RunID
 	itemID         string
@@ -364,7 +365,7 @@ func (batch *flowerLiveEncodedBatch) bytes() int {
 		size += 256
 	}
 	if a := batch.append; a != nil {
-		size += 256 + len(a.text) + len(a.facts) + len(a.itemID) + len(a.turnID) + len(a.runID)
+		size += 256 + len(a.text) + len(a.facts) + len(a.itemID) + len(a.turnID) + len(a.runID) + len(a.readingLeaf)
 	}
 	return size
 }
@@ -879,7 +880,7 @@ func newFlowerLiveEncodedBatch(envelope FlowerLiveStreamEnvelope) *flowerLiveEnc
 			if flowerLiveGrowthOnlyUpdate(update) {
 				change := update.Items[0]
 				facts, _ := json.Marshal(projectFlowerFacts(update.Facts, update.ThreadID.String(), update.TurnID.String(), update.RunID.String(), sampledAt))
-				append := &flowerLiveAppend{turnID: update.TurnID, runID: update.RunID, itemID: change.ItemID, body: change.Body, facts: facts}
+				append := &flowerLiveAppend{readingLeaf: update.ReadingLeaf, turnID: update.TurnID, runID: update.RunID, itemID: change.ItemID, body: change.Body, facts: facts}
 				if change.Append != nil {
 					append.offset, append.text = change.Append.OffsetBytes, change.Append.Text
 				}
@@ -1144,7 +1145,7 @@ func mergeFlowerLiveGrowthBatches(before, after *flowerLiveEncodedBatch) *flower
 		return nil
 	}
 	a, b := before.append, after.append
-	if a == nil || b == nil || before.route != after.route || a.turnID != b.turnID || a.runID != b.runID || a.itemID != b.itemID ||
+	if a == nil || b == nil || before.route != after.route || a.readingLeaf != b.readingLeaf || a.turnID != b.turnID || a.runID != b.runID || a.itemID != b.itemID ||
 		before.version != after.baseVersion || a.factsKey != b.factsKey ||
 		b.outputTokens < a.outputTokens || b.lastProgressAt.Before(a.lastProgressAt) ||
 		len(before.data)+len(after.data) > flowerLiveFragmentByteLimit {
@@ -1165,6 +1166,7 @@ func mergeFlowerLiveGrowthBatches(before, after *flowerLiveEncodedBatch) *flower
 		change = flruntime.ThreadItemChange{Kind: flruntime.ThreadItemAppended, ItemID: b.itemID, Append: &flruntime.ThreadTextAppend{OffsetBytes: merged.offset, Text: merged.text}}
 	}
 	update := struct {
+		ReadingLeaf string                       `json:"reading_leaf,omitempty"`
 		ThreadID    string                       `json:"thread_id"`
 		TurnID      identity.TurnID              `json:"turn_id,omitempty"`
 		RunID       identity.RunID               `json:"run_id,omitempty"`
@@ -1172,7 +1174,7 @@ func mergeFlowerLiveGrowthBatches(before, after *flowerLiveEncodedBatch) *flower
 		ViewVersion uint64                       `json:"view_version"`
 		Facts       json.RawMessage              `json:"facts"`
 		Items       []flruntime.ThreadItemChange `json:"items"`
-	}{after.route.threadID, b.turnID, b.runID, before.baseVersion, after.version, b.facts,
+	}{b.readingLeaf, after.route.threadID, b.turnID, b.runID, before.baseVersion, after.version, b.facts,
 		[]flruntime.ThreadItemChange{change}}
 	raw, err := json.Marshal(update)
 	envelope := struct {
@@ -1194,7 +1196,7 @@ func mergeFlowerLiveGrowthBatches(before, after *flowerLiveEncodedBatch) *flower
 }
 
 func flowerLiveGrowthOnlyUpdate(update *flruntime.ThreadUpdate) bool {
-	return update != nil && len(update.Items) == 1 && update.Items[0].Item == nil &&
+	return update != nil && !update.ReadingChanged && len(update.Items) == 1 && update.Items[0].Item == nil &&
 		(update.Items[0].Kind == flruntime.ThreadItemAppended && update.Items[0].Append != nil && update.Items[0].Body == nil ||
 			update.Items[0].Kind == flruntime.ThreadItemBodyUpdated && update.Items[0].Body != nil && update.Items[0].Append == nil) &&
 		update.Facts.Activity == flruntime.ThreadActivityActive && update.Facts.Failure == nil && update.Facts.Cancellation == nil && update.Facts.LastOutcome == nil &&

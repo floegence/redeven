@@ -164,13 +164,14 @@ export function createFlowerLiveFrameQueue(options: Readonly<{
       && !update.items[0].item && !update.items[0].append && !update.tool_call_previews;
   };
   const factsKey = (value: FlowerLiveStreamEnvelope) => {
-    const { sampled_at_ms: _sample, ...facts } = (value.update ?? value.subagent_update)!.facts;
+    const update = (value.update ?? value.subagent_update)!;
+    const { sampled_at_ms: _sample, ...facts } = update.facts;
     const progress = facts.run_progress;
     if (progress?.request) {
       const { estimated_output_tokens: _tokens, last_progress_at: _at, ...request } = progress.request;
-      return JSON.stringify({ ...facts, run_progress: { ...progress, request } });
+      return JSON.stringify([update.reading_leaf, { ...facts, run_progress: { ...progress, request } }]);
     }
-    return JSON.stringify(facts);
+    return JSON.stringify([update.reading_leaf, facts]);
   };
   const progressAdvances = (before: FlowerLiveStreamEnvelope, after: FlowerLiveStreamEnvelope) => {
     const left = (before.update ?? before.subagent_update)!.facts.run_progress?.request;
@@ -247,7 +248,7 @@ export function createFlowerLiveFrameQueue(options: Readonly<{
       try {
         const update = envelope.update ?? envelope.subagent_update;
         const previewGrowth = update?.tool_call_previews && samePreviewAttempt(previewIdentities.get(update.thread_id), update.tool_call_previews.value);
-        const growth = update && update.facts.activity === 'active' && update.facts.run_progress?.phase === 'streaming'
+        const growth = update && !update.reading_changed && update.facts.activity === 'active' && update.facts.run_progress?.phase === 'streaming'
           && !update.facts.error && !update.facts.cancellation && !update.facts.last_outcome
           && !update.facts.attention?.approval_count && !update.facts.attention?.input_count && (update.items?.length || previewGrowth) && (update.items ?? []).every(change => change.kind === 'append' || change.kind === 'body')
           && !update.item_order && !update.turns && !update.goal && !update.parent_events && !update.context

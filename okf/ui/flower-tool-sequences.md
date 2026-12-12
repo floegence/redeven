@@ -19,7 +19,7 @@ Show counts, failures and unconfirmed outcomes only with exact boundary/item/eve
 
 ## Disclosure and bodies
 
-First paint uses the same sequence membership as publication. Consecutive draft tools may start a group after prose or in an empty process. Publishing their members preserves the disclosure identity. Reading a sole sequence displays its members directly. If later prose makes the sequence independently foldable, only an explicit choice keeps it open. Public rows and previews follow the [transcript visibility contract](flower-live-timeline.md).
+First paint uses the same sequence membership as publication. A single ordered projection within the turn starts or closes a group at each proven boundary, including intermediate draft prose. Each group owns its draft members, heading and counts. Publishing their members preserves the disclosure identity. Reading a sole sequence displays its members directly. If later prose makes the sequence independently foldable, only an explicit choice keeps it open. Public rows and previews follow the [transcript visibility contract](flower-live-timeline.md).
 
 Private conversations place live tools and thinking in their owning turn using the same timeline as the parent. Once that turn appears in the child's history, its disclosure reconciles current activity, counts and published members by thread, turn, run and item. Reads and actions use the child's parent-scoped adapter. Child message wrappers add no outer vertical margin; the shared timeline alone owns spacing between adjacent visible blocks.
 
@@ -33,7 +33,7 @@ Mere visibility during paging does not expand a formerly standalone member. Reta
 
 ## Progressive completion
 
-Main, SubAgent and private transcripts use the same reading session and process projection. Apply the accepted runtime frame and its journal leaf in one presentation update. A streamed reply stays visible once, in its published position, until its committed body is readable. Separate private authorization and read receipts do not imply a separate display lifecycle.
+Main, SubAgent and private transcripts use the same reading session and process projection. Apply the accepted runtime frame and its journal leaf in one presentation update. Server and client text coalescers only merge within one leaf and cannot consume a reading-change boundary. Releasing a page or navigation operation wakes the reader of a pending leaf, even on failure, without needing another stream event. A streamed reply stays visible once, in its published position, until its committed body is readable. Separate private authorization and read receipts do not imply a separate display lifecycle.
 
 The published turn owns its calls through settlement, including while its final reply is visible. Join live and published rows by Floret's outer occurrence ID, not the provider call ID or the activity label. Group and turn headings read the same ordered occurrences: a confirmed outcome cannot revert to a ticking timer. A final reply does not settle a tool; background processes have their own lifetime. If sibling page reads cross a journal append, discard the mixed pages and read the newly witnessed leaf together, without waiting for navigation or polling on text updates.
 

@@ -1,7 +1,7 @@
 import { For, Show, batch, children, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
 import { ChevronRight, Layers } from '@floegence/floe-webapp-core/icons';
 import { readingIdentity, readingRoot, type createFlowerReadingDocument, type ReadingKey, type ReadingNode } from './flowerReadingDocument';
-import { headingActive, publishedHeading, readingHeadings, type ReadingHeading } from './flowerReadingHeadings';
+import { headingActive, publishedHeading, readingDraftHeadings, readingHeadings, type ReadingHeading } from './flowerReadingHeadings';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerSurfaceCopy } from './copy';
 import { historyProseWindow, type HistoryProseWindow } from './historyProseWindow';
@@ -24,15 +24,13 @@ type Props = Readonly<{
   renderHeading?: (heading: Accessor<ReadingHeading>) => JSX.Element;
   observedHeadings?: ReadonlyMap<string, ReadingHeading>;
   processOwner?: ReadingNode;
-  processDraftIDs?: readonly string[];
-  renderProcessTail?: () => JSX.Element;
+  renderDraft?: (entry: Accessor<NonNullable<ReadingDisplayNode['drafts']>[number]>) => JSX.Element;
   activeRows?: readonly ReadingDisplayNode[];
   mixedDraft?: boolean;
   hasDraftWork?: boolean;
   draftApprovalIDs?: readonly string[];
   preserveLiveText?: (node: ReadingNode) => boolean;
   activeCounts?: (row: ReadingDisplayNode) => Pick<ReadingDisplayNode, 'tool_count' | 'failure_count' | 'canceled_count'>;
-  draftTail?: Readonly<{ parent: ReadingKey; headings: readonly ReadingHeading[]; body: () => JSX.Element }>;
   renderFailure?: (turnID: string, runID: string, label: string) => JSX.Element;
   renderBodyBoundary?: (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => JSX.Element;
 }>;
@@ -103,12 +101,11 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
     }
     return historyProseWindow(scope, entries, previous, pending, seed);
   });
-  const list = createMemo((previous: { keys: string[]; atTail: boolean; draftIDs?: readonly string[] } | undefined) => {
+  const list = createMemo((previous: { keys: string[]; atTail: boolean } | undefined) => {
     const keys = prose().entries.map(row => row.key), prior = previous?.keys ?? [], tail = prior.at(-1);
     const boundary = tail ? keys.indexOf(tail) : -1;
     const atTail = props.document.initialized(props.parent) && !props.document.hasMore(props.parent, 'after');
-    const draftIDs = atTail && !prose().after && props.parent.kind === 'process' && props.processOwner?.key.id === props.parent.id ? props.processDraftIDs : undefined;
-    return { keys, prior, atTail, draftIDs, priorDraftIDs: previous?.draftIDs, appendFrom: previous?.atTail && atTail && (!tail || boundary >= 0) ? boundary + 1 : keys.length };
+    return { keys, prior, atTail, appendFrom: previous?.atTail && atTail && (!tail || boundary >= 0) ? boundary + 1 : keys.length };
   });
   const edge = (direction: 'before' | 'after') => {
     const id = prose()[direction];
@@ -149,21 +146,22 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         return <Show when={visible()} fallback={<div ref={element => { slot = element; props.trackRow(element); }} data-flower-reading-node={id} aria-hidden="true" style={{ height: `${height}px` }} />}>{renderRow(id, row)}</Show>;
       }
       const placement = list(), position = index();
-      const promoted = row().key.kind === 'sequence' && (placement.prior[position] === readingIdentity({ kind: 'item', id: row().key.id }) || placement.priorDraftIDs?.includes(row().key.id));
+      const promoted = row().key.kind === 'sequence' && placement.prior[position] === readingIdentity({ kind: 'item', id: row().key.id });
       return renderRow(id, row, promoted ? 'replace' : position >= placement.appendFrom ? 'insert' : undefined);
     }}</For>
     <Show when={edge('after')} keyed fallback={<Show when={more('after')}><PageBoundary {...props} direction="after" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'after')}</Show>
-    <Show when={props.parent.kind === 'process' && !edge('after') && !more('after') && props.draftTail?.parent.kind === 'process' && props.draftTail.parent.id === props.parent.id && props.draftTail}>{draft => draft().body()}</Show>
-    <Show when={props.parent.kind === 'process' && !edge('after') && !more('after') && props.processOwner?.key.id === props.parent.id}>{props.renderProcessTail?.()}</Show>
   </>;
 
   function renderRow(id: string, row: Accessor<ReadingDisplayNode>, arrival?: 'insert' | 'replace') {
       const key = row().key;
       if (key.kind === 'item' && row().item?.kind === 'thinking') return null;
       if (key.kind !== 'sequence' && key.kind !== 'process') {
-        const rendered = untrack(() => props.renderNode(props.parent, row));
-        const content = children(() => rendered);
-        return <Show when={content()}>{visible => <div ref={props.trackRow} data-flower-reading-node={id}>{visible()}</div>}</Show>;
+        const published = () => {
+          const rendered = untrack(() => props.renderNode(props.parent, row));
+          const content = children(() => rendered);
+          return <Show when={content()}>{visible => <div ref={props.trackRow} data-flower-reading-node={id}>{visible()}</div>}</Show>;
+        };
+        return <Show when={row().drafts?.[0]} fallback={published()}>{entry => <div ref={props.trackRow} data-flower-reading-node={id} data-flower-reading-draft={entry().message.id}>{props.renderDraft?.(entry)}</div>}</Show>;
       }
       const controls = createUniqueId();
       const sequence = key.kind === 'sequence';
@@ -294,22 +292,17 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         const source = row(), active = props.activeExecution;
         if (!expanded() && sequence && props.renderHeading && active && source.turn_id === active.turn_id && source.run_id === active.run_id) return source.sequence_previews;
       });
-      const drafts = () => {
-        const draft = props.draftTail;
-        if (sequence && draft?.parent.kind === 'sequence' && key.id === draft.parent.id) return draft;
-      };
-      const headings = createMemo(() => expanded() || !props.activeExecution ? [] : readingHeadings(preview(), drafts()?.headings, props.observedHeadings));
+      const headings = createMemo(() => expanded() || !props.activeExecution ? [] : readingHeadings(preview(), readingDraftHeadings(row().drafts ?? []), props.observedHeadings));
       const hasSequencePreview = () => headings().length > 0;
-      const turnDraft = () => activeTurn() && !expanded() ? props.draftTail : undefined;
       const lastActivity = () => activeTurn() && !expanded() ? members()?.at(-1) : undefined;
-      const turnPreview = createMemo(() => { const last = lastActivity(); return readingHeadings(last?.tool ? [{ ...last.tool, item_id: last.key.id }] : last?.sequence_previews, turnDraft()?.headings, props.observedHeadings)[0]; });
+      const turnPreview = createMemo(() => { const last = lastActivity(); return readingHeadings(last?.tool ? [{ ...last.tool, item_id: last.key.id }] : last?.sequence_previews, readingDraftHeadings(last?.drafts ?? []), props.observedHeadings)[0]; });
       const emptyProcess = createMemo(() => {
         if (sequence) return false;
         props.revision();
         if (!props.document.automatic(key) || props.document.manuallyClosed(key)) return false;
         if (failed() || currentFailure() || turn()?.outcome || turn()?.has_failure || counts().tool_count || counts().failure_count) return false;
         const active = activeTurn();
-        if (active && (props.hasDraftWork || props.draftTail || active.status === 'waiting_approval' || active.status === 'waiting_user')) return false;
+        if (active && (props.hasDraftWork || active.status === 'waiting_approval' || active.status === 'waiting_user')) return false;
         return members()?.length === 0 || props.document.loading(key) && !props.document.initialized(key);
       });
       const enabled = () => Boolean(props.liveReceipt && !props.scroll.isPreparing() && !props.scroll.reducedMotionPreferred());
@@ -359,7 +352,8 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
               if (part().key.kind !== 'sequence') return renderRow(partID, part);
               return childRows(part);
             }}</For>}</Show>
-            <Show when={drafts() && (props.revision(), !props.document.hasMore(row().parts?.at(-1)?.key ?? key, 'after')) && drafts()}>{draft => draft().body()}</Show>
+            <Show when={sequence && (props.revision(), !props.document.hasMore(row().parts?.at(-1)?.key ?? key, 'after'))}><FlowerKeyedList each={row().drafts ?? []} identity={entry => entry.key}>{entry =>
+              <div data-flower-reading-draft={entry().message.id}>{props.renderDraft?.(entry)}</div>}</FlowerKeyedList></Show>
           </div></Show>
         </div>
         <Show when={currentFailure()} fallback={

@@ -56,6 +56,26 @@ describe('ordered native live frame queue', () => {
     } finally { h.queue.dispose(); }
   });
 
+  it.each([false, true])('does not coalesce a journal publication or reading change into text growth (child=%s)', child => {
+    const { queue, apply, flush } = harness();
+    const frame = (version: number, reading_leaf: string, reading_changed?: boolean) => {
+      const { update, ...envelope } = append(version);
+      const delta = { ...update!, reading_leaf, reading_changed };
+      return child ? { ...envelope, thread_id: 'parent', subagent_update: delta } : { ...envelope, update: delta };
+    };
+    try {
+      const settled = frame(2, 'settled'), settledAgain = frame(3, 'settled');
+      const change = frame(4, 'settled', true), later = frame(5, 'settled');
+      const first = frame(1, 'executing');
+      for (const value of [first, settled, settledAgain, change, later]) queue.push(value);
+      flush();
+      const deltas = apply.mock.calls.map(([envelope]: FlowerLiveStreamEnvelope[]) => envelope.update ?? envelope.subagent_update);
+      expect(deltas.map(delta => [delta?.base_version, delta?.view_version, delta?.reading_leaf, Boolean(delta?.reading_changed)])).toEqual([
+        [0, 1, 'executing', false], [1, 3, 'settled', false], [3, 4, 'settled', true], [4, 5, 'settled', false],
+      ]);
+    } finally { queue.dispose(); }
+  });
+
   it('keeps corroborating sidebar facts with pending text but immediately delivers changed attention', () => {
     const h = harness();
     try {

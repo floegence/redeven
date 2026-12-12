@@ -3,7 +3,7 @@ import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import { flowerSequenceMembers, formsToolSequence, isSequenceCancellation, sequenceGoalOperation } from './flowerToolSequences';
 import { historicalToolName } from './historicalToolName';
 
-export type ReadingDisplayNode = ReadingNode & { parts?: readonly ReadingNode[]; canceled_count?: number; incomplete?: boolean };
+export type ReadingDisplayNode = ReadingNode & { parts?: readonly ReadingNode[]; drafts?: readonly DraftMessage[]; canceled_count?: number; incomplete?: boolean };
 
 export const readingApprovalFact = 64;
 const errorPayloadFact = 2;
@@ -20,7 +20,8 @@ function settledCancellation(node: ReadingNode) {
 const isGoalTool = (node: ReadingNode) => historicalToolName(node.tool?.name ?? '') === 'goal_manage';
 const goalOperation = (node: ReadingNode) => isGoalTool(node) && ((node.tool?.facts ?? 0) & ~goalFactMask) === 0 && sequenceGoalOperation(node.tool?.status, node.tool?.goal);
 
-export function foldableTurnActivity(node: ReadingNode) {
+export function foldableTurnActivity(node: ReadingDisplayNode) {
+  if (node.drafts && node.key.kind === 'item') return node.drafts.every(entry => entry.blocks.every(block => block.type === 'activity' || block.type === 'tool_preview' || block.type === 'content' && block.block_type === 'thinking'));
   if (node.key.kind === 'sequence' || node.item?.kind === 'thinking' || settledCancellation(node)) return true;
   if (isGoalTool(node)) return goalOperation(node) === 'review';
   const tool = node.tool;
@@ -40,25 +41,25 @@ export function blankAssistant(node: ReadingNode) {
 }
 
 type DraftMessage = Extract<FlowerTimelineEntry, { type: 'message' }>;
-type ProcessTail = { process: ReadingNode; threadID: string; entries: readonly FlowerTimelineEntry[] };
+type ProcessTail = { process: ReadingNode; threadID: string; entries: readonly DraftMessage[] };
 
 function projectReadingActivities(rows: readonly ReadingNode[], tail?: ProcessTail) {
   const result: ReadingDisplayNode[] = [];
-  const entries: DraftMessage[] = [];
-  let parent = tail?.process.key;
+  let drafts: DraftMessage[] = [], draftMembers = 0, draftTools = 0, priorFailure: string | undefined;
   let parts: ReadingNode[] = [], turn: string | undefined, run: string | undefined, bridge = false;
-  function flush(draftMembers = 0, draftTools = 0) {
+  const draftRow = (entry: DraftMessage): ReadingDisplayNode => ({ key: { kind: 'item', id: entry.message.id }, revision: 0, created_at: tail!.process.created_at, turn_id: entry.message.turn_id, run_id: entry.message.run_id, drafts: [entry] });
+  function flush() {
     if (formsToolSequence(parts.length + draftMembers, draftTools > 0 || parts.some(part => part.tool || part.key.kind === 'sequence'))) {
       const first = parts[0] ?? tail!.process;
-      const key = { kind: 'sequence' as const, id: parts[0]?.key.id ?? entries[0].message.id };
-      if (draftMembers) parent = key;
+      const key = { kind: 'sequence' as const, id: parts[0]?.key.id ?? drafts[0].message.id };
       const running = parts.flatMap(part => part.tool?.status === 'running' ? [{ ...part.tool, item_id: part.key.id }] : part.sequence_previews?.filter(tool => tool.status === 'running') ?? []);
-      result.push(parts.length === 1 && first.key.kind === 'sequence' ? first : { ...first, item: undefined, tool: undefined, parts, key,
+      const group = parts.length === 1 && first.key.kind === 'sequence' ? first : { ...first, item: undefined, tool: undefined, parts, key,
         tool_count: parts.reduce((sum, part) => sum + (part.tool_count ?? Number(Boolean(part.tool))), 0),
         canceled_count: parts.filter(part => part.tool?.status === 'canceled').length,
-        failure_count: parts.reduce((sum, part) => sum + (part.failure_count ?? Number(part.tool?.status === 'error')), 0), sequence_previews: running.length ? running : parts.at(-1)?.sequence_previews });
-    } else result.push(...parts);
-    parts = []; bridge = false;
+        failure_count: parts.reduce((sum, part) => sum + (part.failure_count ?? Number(part.tool?.status === 'error')), 0), sequence_previews: running.length ? running : parts.at(-1)?.sequence_previews };
+      result.push(drafts.length ? { ...group, drafts } : group);
+    } else result.push(...parts, ...drafts.map(draftRow));
+    parts = []; drafts = []; draftMembers = 0; draftTools = 0; priorFailure = undefined; bridge = false;
   }
   for (const row of rows) {
     if (row.turn_id !== turn || row.run_id !== run) flush();
@@ -70,38 +71,37 @@ function projectReadingActivities(rows: readonly ReadingNode[], tail?: ProcessTa
     parts.push(row);
     bridge = connects;
   }
-  let draftMembers = 0, draftTools = 0;
   if (tail) {
-    const { process, threadID } = tail;
+    const { process } = tail;
     if (turn !== process.turn_id || run !== process.run_id) flush();
-    let priorFailure: string | undefined, hasTool = parts.some(part => part.tool || part.key.kind === 'sequence');
+    const published = new Set(rows.filter(row => row.turn_id === process.turn_id && row.run_id === process.run_id && row.key.kind === 'item').map(row => row.key.id));
     for (const entry of tail.entries) {
-      if (entry.type !== 'message' || entry.message.thread_id !== threadID || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id) break;
+      if (entry.message.thread_id !== tail.threadID || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id) { flush(); break; }
+      if (published.has(entry.message.id)) continue;
       const members = flowerSequenceMembers(entry);
-      if (!members) break;
+      if (!members) { flush(); result.push(draftRow(entry)); continue; }
       const tools = members.filter(member => member.kind === 'tool');
-      if (tools.length && (hasTool && tools[0].readFailure !== priorFailure || tools.some(tool => tool.readFailure !== tools[0].readFailure))) break;
-      if (tools.length) { hasTool = true; priorFailure = tools[0].readFailure; }
-      entries.push(entry);
-      if (parts.some(part => part.key.kind === 'item' && part.key.id === entry.message.id)) continue;
+      if (tools.some(tool => tool.readFailure !== tools[0].readFailure)) { flush(); result.push(draftRow(entry)); continue; }
+      if (tools.length && (draftTools || parts.some(part => part.tool || part.key.kind === 'sequence')) && tools[0].readFailure !== priorFailure) flush();
+      if (tools.length) priorFailure = tools[0].readFailure;
+      drafts.push(entry);
       draftMembers += members.length;
       draftTools += tools.length;
     }
   }
-  flush(draftMembers, draftTools);
-  return { rows: result, parent, entries };
+  flush();
+  return result;
 }
 
 export function readingActivityGroups(rows: readonly ReadingNode[]) {
-  return projectReadingActivities(rows).rows;
+  return projectReadingActivities(rows);
 }
 
 export function projectReadingProcess(document: Pick<ReturnType<typeof createFlowerReadingDocument>, 'rows' | 'hasMore' | 'initialized'>, parent: ReadingKey, tail?: ProcessTail) {
   const before = !document.initialized(parent) || document.hasMore(parent, 'before'), after = document.hasMore(parent, 'after');
-  const projection = projectReadingActivities(document.rows(parent), after ? undefined : tail);
-  if (before || after) projection.rows = projection.rows.map((row, index) => row.key.kind === 'sequence' && (index === 0 && before || index === projection.rows.length - 1 && after)
-    ? { ...row, incomplete: true } : row);
-  return projection;
+  const rows = projectReadingActivities(document.rows(parent), after ? undefined : tail);
+  return { rows: before || after ? rows.map((row, index) => row.key.kind === 'sequence' && (index === 0 && before || index === rows.length - 1 && after)
+    ? { ...row, incomplete: true } : row) : rows };
 }
 
 export function readingPublishedCalls(rows: readonly ReadingDisplayNode[], process: ReadingNode, members: (parent: ReadingKey) => readonly ReadingNode[]) {
@@ -120,12 +120,11 @@ export function readingPublishedCalls(rows: readonly ReadingDisplayNode[], proce
   return { owners, sizes };
 }
 
-export function readingDraftCalls(tail: readonly FlowerTimelineEntry[], attached: number, threadID: string, process: ReadingNode) {
-  const calls = new Map<string, { attached: boolean; failed: boolean; canceled: boolean; approval: boolean }>();
-  for (const [index, entry] of tail.entries()) {
-    if (entry.type !== 'message' || entry.message.thread_id !== threadID || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id) continue;
+export function readingDraftCalls(rows: readonly ReadingDisplayNode[]) {
+  const calls = new Map<string, { owner: string; failed: boolean; canceled: boolean; approval: boolean }>();
+  for (const row of rows) for (const entry of row.drafts ?? []) {
     for (const block of entry.blocks) if (block.type === 'activity') for (const item of block.block.items) {
-      if (item.kind === 'tool' || item.kind === 'hosted_tool') calls.set(item.item_id, { attached: index < attached, failed: item.status === 'error', canceled: item.status === 'canceled', approval: Boolean(item.requires_approval || item.approval_state) });
+      if (item.kind === 'tool' || item.kind === 'hosted_tool') calls.set(item.item_id, { owner: row.key.id, failed: item.status === 'error', canceled: item.status === 'canceled', approval: Boolean(item.requires_approval || item.approval_state) });
     }
   }
   return calls;
@@ -136,7 +135,7 @@ export function readingCallTotals(node: ReadingDisplayNode, publishedCalls: Retu
   const process = node.key.kind === 'process';
   let added = 0, failed = node.failure_count ?? 0, canceled = node.canceled_count ?? 0;
   for (const [id, call] of drafts) {
-    if ((!process && !call.attached) || owners.has(id)) continue;
+    if ((!process && call.owner !== node.key.id) || owners.has(id)) continue;
     added++;
     if (call.failed) failed++;
     if (call.canceled) canceled++;

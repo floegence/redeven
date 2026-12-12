@@ -123,7 +123,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     owner.refreshing = true;
     try {
       let superseded: string | undefined;
-      while (current() === owner && owner.pending) {
+      while (current() === owner && owner.pending && owner.document.canRefresh()) {
         const expected = owner.pending;
         const opening = owner.opening?.leaf_id === expected ? owner.opening : undefined;
         if (opening) owner.opening = undefined;
@@ -133,7 +133,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
           if (owner.pending === owner.document.leaf()) owner.pending = '';
           continue;
         }
-        if (result === false) return;
+        if (result === false) continue;
         if (result === true) { owner.pending = ''; return; }
         if (result.from === superseded) throw new Error('Reading pages returned a superseded journal leaf.');
         superseded = result.from;

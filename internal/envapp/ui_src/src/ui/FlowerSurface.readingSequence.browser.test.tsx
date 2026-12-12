@@ -1,11 +1,14 @@
 import '../index.css';
 import './flower-feature.css';
 import { expect, it, vi } from 'vitest';
+import { createRoot } from 'solid-js';
+import { createFlowerReadingSession } from '../../../../flower_ui/src/flowerReadingSession';
+import { createFlowerScrollTailController } from '../../../../flower_ui/src/flowerScrollTail';
 import { cdp, commands, page, userEvent } from 'vitest/browser';
 import { createFlowerReadingDocument, readingRoot, type FlowerReadingTransport, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
 import { projectReadingProcess, readingActivityGroups } from '../../../../flower_ui/src/flowerReadingActivityGroups';
 import type { FlowerRuntimeCurrentItem, FlowerRuntimeUpdate, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { adapter, deferred, renderSurfaceWithAdapterProps, renderSurfaceWithFocusController, thread } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, renderSurfaceWithAdapterProps, renderSurfaceWithFocusController, subagentDetail, subagentSummary, thread } from './FlowerSurface.navigation.testHarness';
 import { fixtureChunk, liveStream, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 
 const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-12-06T09:00:00Z' };
@@ -28,43 +31,110 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
   let items = initialItems;
   let hold: ReturnType<typeof deferred<void>> | undefined;
   let heldParent = 'process';
+  const parentID = 'parent';
+  const summary = subagentSummary({ thread_id: seed.thread_id, parent_thread_id: parentID });
+  const parent = thread({ thread_id: parentID, persistent_side_threads: 'create', messages: [], ...(pane === 'subagent' && { subagents: [summary] }) });
+  const emptyParent = publishedTranscript(parent, [], 0);
   const history = () => publishedTranscript(seed, [turn()], 0, { leaf, children, current: { activity: 'active', run_progress: { phase: 'streaming' }, turn_id: 'turn', run_id: 'run', view_version: version, items },
     turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } } });
   const snapshot = async () => (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
   const stream = liveStream(await snapshot());
-  stream.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: [seed] });
+  stream.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: [pane === 'subagent' ? parent : seed] });
   const read = vi.fn<FlowerReadingTransport['page']>(async (...args) => {
     if (args[1].parent.kind === 'process') await firstPage;
     if (hold && args[1].parent.kind === heldParent) await hold.promise;
-    return history().reading.page(...args);
+    return (args[0] === seed.thread_id ? history() : emptyParent).reading.page(...args);
   });
   const loadHistory: NonNullable<FlowerSurfaceAdapter['loadHistory']> = (id, request, signal) => {
     if (request.observer_id) revision = request.reading_revision;
     return history().loadHistory(id, request, signal);
   };
   const reading = { ...history().reading, page: read };
-  const parent = thread({ thread_id: 'parent', persistent_side_threads: 'create', messages: [] });
-  const root = renderSurfaceWithAdapterProps(pane === 'main' ? { ...adapter(true), listThreads: async () => [seed], connectLiveStream: stream.connect, loadHistory, reading }
-    : { ...adapter(), ...publishedTranscript(parent, [], 0), listThreads: async () => [parent], sideConversations: {
+  const mount = renderSurfaceWithAdapterProps(pane === 'main' ? { ...adapter(true), listThreads: async () => [seed], connectLiveStream: stream.connect, loadHistory, reading }
+    : pane === 'subagent' ? { ...adapter(true), listThreads: async () => [parent], connectLiveStream: stream.connect, loadHistory: emptyParent.loadHistory, reading,
+      async loadSubagentDetail(_parent, id, request, signal) { return subagentDetail({ summary, current: (await loadHistory(id, request!, signal!)).current }); } }
+    : { ...adapter(), ...emptyParent, listThreads: async () => [parent], sideConversations: {
       list: async () => ({ threads: [seed] }), open: (_parent, id, req, signal) => loadHistory(id, req, signal), connect: (_parent, _id, signal) => stream.connect({ signal }),
       reading: () => ({ ...reading, loadHistoryBody: async () => { throw new Error('All fixture bodies are inline'); } }),
       start: vi.fn(), stop: vi.fn(), send: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn(),
     } }, { focusThreadRequest: { request_id: 'select', thread_id: pane === 'main' ? seed.thread_id : parent.thread_id } });
-  root.style.height = '720px';
-  if (pane === 'private') for (const selector of ['.flower-side-trigger', '.flower-side-row']) {
-    await expect.poll(() => root.querySelector(selector)).toBeTruthy();
-    await userEvent.click(root.querySelector(selector)!);
+  mount.style.height = '720px';
+  const click = async (selector: string) => {
+    await expect.poll(() => mount.querySelector(selector)).toBeTruthy();
+    await userEvent.click(mount.querySelector(selector)!);
+  };
+  if (pane === 'private') {
+    await click('.flower-side-trigger');
+    await click('.flower-side-row');
+  } else if (pane === 'subagent') {
+    stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: parentID, child_change: { thread_id: seed.thread_id, summary, count: 1 } });
+    await click('[data-flower-subagent-row="0"]');
+    await expect.poll(() => mount.ownerDocument.querySelector('[data-flower-subagent-detail="open"]')).toBeTruthy();
   }
+  const root = pane === 'subagent' ? mount.ownerDocument.querySelector<HTMLElement>('[data-flower-subagent-detail="open"]')! : mount;
   const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle')];
   await expect.poll(() => Boolean(revision && (waitForSequence ? buttons().length : read.mock.calls.some(([, request]) => request.parent.kind === 'process')))).toBe(true);
   const turnButton = () => root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
-  return { root, buttons, turnButton, read, hold: (parent = 'process') => { heldParent = parent; return (hold = deferred<void>()); }, async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf) {
+  return { root, buttons, turnButton, read, hold: (parent = 'process') => { heldParent = parent; return (hold = deferred<void>()); }, async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf, asDelta = false) {
+    const previous = items;
     version++; leaf = nextLeaf; items = next;
     const current = await snapshot();
-    stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: revision });
+    const change: FlowerRuntimeUpdate = { thread_id: seed.thread_id, turn_id: 'turn', run_id: 'run', base_version: version - 1, view_version: version,
+      reading_leaf: leaf, facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } },
+      items: [...previous.filter(item => !next.some(candidate => candidate.id === item.id)).map(item => ({ kind: 'remove' as const, item_id: item.id })),
+        ...next.map(item => ({ kind: previous.some(prior => prior.id === item.id) ? 'replace' as const : 'add' as const, item_id: item.id, item }))] };
+    const observed = asDelta ? pane === 'subagent' ? { subagent_update: change } : { update: change }
+      : { window: current.window, ...(pane === 'subagent' ? { subagent_current: current } : { current }) };
+    stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: pane === 'subagent' ? parentID : seed.thread_id, reading_revision: revision, ...observed });
     await paint();
   } };
 }
+
+it.each(['main', 'private', 'subagent'])('keeps each live tool sequence after intermediate prose through settlement in %s', async pane => {
+  const children = new Map<string, ReadingNode[]>([['turn', []]]);
+  const { root, buttons, publish } = await openTurn(children, () => process, false, [], undefined, pane);
+  const note = (id: string, ordinal: number) => ({ ...thought, kind: 'assistant' as const, id, ordinal, text: `Checkpoint ${id}` });
+  const first = note('one', 1), second = note('two', 4);
+  const calls = [occurrence('a', 2, 'success'), occurrence('b', 3, 'success'), occurrence('c', 5, 'success'), occurrence('d', 6)];
+  await publish([first, ...calls.slice(0, 2), second, ...calls.slice(2)]);
+  await expect.poll(() => buttons().length).toBe(2);
+  const [before, after] = buttons();
+  expect(before.textContent).toContain('Inspect b');
+  expect(after.textContent).toContain('Inspect d');
+  const preview = { ...tool(calls[3].id).tool!, description: 'Inspect d', item_id: calls[3].id, started_at_unix_ms: 1000, ended_at_unix_ms: 1128 };
+  children.set('turn', [text('one', first.text, 1), sequence(calls[0].id, 2), text('two', second.text, 4), { ...sequence(calls[2].id, 2), sequence_previews: [preview] }]);
+  children.set(calls[2].id, calls.slice(2).map(call => tool(call.id)));
+  await publish([], 'result', true);
+  await expect.poll(() => after.querySelector('.flower-activity-inline-duration')?.textContent).toBe('128ms');
+  expect(buttons()).toEqual([before, after]);
+  await userEvent.click(after);
+  const body = root.ownerDocument.getElementById(after.getAttribute('aria-controls')!)!;
+  await expect.poll(() => [...body.querySelectorAll('[data-flower-activity-status="success"]')].map(node => node.closest('[data-flower-reading-node]')?.getAttribute('data-flower-reading-node')))
+    .toEqual(calls.slice(2).map(call => JSON.stringify(['item', call.id])));
+});
+
+it('settles an observed leaf when navigation releases the reading document without another update', async () => {
+  const target = thread({ thread_id: 'navigation', messages: [] });
+  const before = publishedTranscript(target, [tool('cmd', 'running')], 0, { leaf: 'started' });
+  const after = publishedTranscript(target, [{ ...tool('cmd'), revision: 2 }], 0, { leaf: 'finished' });
+  const locating = deferred<never>();
+  const api = { ...after.reading, locate: () => locating.promise };
+  const { session, dispose } = createRoot(dispose => {
+    const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => true, requestAnimationFrame, cancelAnimationFrame });
+    return { session: createFlowerReadingSession(() => target.thread_id, () => api, scroll, () => target, () => undefined), dispose: () => { scroll.dispose(); dispose(); } };
+  });
+  try {
+    const { current } = await before.loadHistory(target.thread_id, { reading_tail: true }, AbortSignal.timeout(5000));
+    session.acceptOpening(current.window!.reading_page!, current);
+    const navigation = session.reveal({ kind: 'item', id: 'missing' });
+    session.observe(target.thread_id, 'finished', true);
+    await paint();
+    locating.reject(new Error('Target not found'));
+    await expect(navigation).rejects.toThrow('Target not found');
+    await expect.poll(() => session.current()?.document.leaf()).toBe('finished');
+    expect(session.current()?.document.rows(readingRoot)[0].tool?.status).toBe('success');
+  } finally { dispose(); }
+});
 
 it('replaces the folded heading in place when the next occurrence starts', async () => {
   const { root, publish } = await openTurn(new Map([['turn', [sequence('earlier', 2)]]]), () => process, false);

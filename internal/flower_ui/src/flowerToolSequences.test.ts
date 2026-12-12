@@ -81,11 +81,13 @@ describe('consecutive tool presentation', () => {
       }
     }
     expect(project([first], live.slice(0, 1)).rows).toEqual([first]);
-    expect(project([intro], [tool('a'), text('boundary'), tool('b')]).rows).toEqual([intro]);
-    expect(project([first], live, true).entries).toEqual([]);
-    expect(project([first], [scopedTool('other', 'other-run')]).entries).toEqual([]);
+    expect(project([intro], [tool('a'), text('boundary'), tool('b'), tool('c')]).rows.map(row => row.key)).toEqual([
+      intro.key, { kind: 'item', id: 'a' }, { kind: 'item', id: 'boundary' }, { kind: 'sequence', id: 'b' },
+    ]);
+    expect(project([first], live, true).rows).toEqual([first]);
+    expect(project([first], [scopedTool('other', 'other-run')]).rows).toEqual([first]);
     const unapplied = tool('goal', { tool_name: 'goal_manage', payload: { goal: { operation: 'set', applied: false } } });
-    expect(project([first], [unapplied, ...live]).entries).toEqual([]);
+    expect(project([first], [unapplied, ...live]).rows.map(row => row.key)).toEqual([first.key, { kind: 'item', id: 'goal' }, { kind: 'item', id: 'second' }]);
     expect(projectFlowerToolSequences([live[0], unapplied, live[1]]).groups.size).toBe(0);
   });
   it('never records a member page read as a disclosure choice', async () => {

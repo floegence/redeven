@@ -269,6 +269,38 @@ func TestFlowerLiveBackpressureSlowConsumerSoakPreservesCanonicalState(t *testin
 	}
 }
 
+func TestFlowerLiveBackpressurePreservesReadingPublication(t *testing.T) {
+	for _, child := range []bool{false, true} {
+		svc, sub := subscribeFlowerFragmentTest(t)
+		for index, leaf := range []string{"executing", "settled", "settled", "settled", "settled"} {
+			update := &flruntime.ThreadUpdate{ThreadID: "thread", TurnID: "turn", RunID: "run", ReadingLeaf: leaf, ReadingChanged: index == 3,
+				BaseVersion: uint64(index), ViewVersion: uint64(index + 1), Facts: flruntime.ThreadRuntimeFacts{Activity: flruntime.ThreadActivityActive},
+				Items: []flruntime.ThreadItemChange{{Kind: flruntime.ThreadItemAppended, ItemID: "answer", Append: &flruntime.ThreadTextAppend{OffsetBytes: index, Text: "x"}}}}
+			envelope := FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamThreadBatch, ThreadID: "thread", Update: update, ReadingRevision: 1}
+			if child {
+				envelope.ThreadID, envelope.Update, envelope.SubagentUpdate = "parent", nil, update
+			}
+			enqueueFlowerFragmentTest(t, svc, sub, newFlowerLiveEncodedBatch(envelope))
+		}
+		for _, want := range []struct {
+			base, version uint64
+			leaf          string
+			changed       bool
+		}{{0, 1, "executing", false}, {1, 3, "settled", false}, {3, 4, "settled", true}, {4, 5, "settled", false}} {
+			frame := flowerBackpressureEnvelope(t, sub)
+			update := frame.Update
+			if child {
+				update = frame.SubagentUpdate
+			}
+			if update == nil || update.BaseVersion != want.base || update.ViewVersion != want.version || frame.ReadingRevision != 1 ||
+				update.ReadingLeaf != want.leaf || update.ReadingChanged != want.changed || update.Items[0].Append.Text != strings.Repeat("x", int(want.version-want.base)) {
+				t.Fatalf("child=%t: reading boundary lost: got %+v, expected %+v", child, update, want)
+			}
+		}
+		sub.Close()
+	}
+}
+
 func TestFlowerLiveBackpressureMergesRequestGrowthButNotAttemptBoundaries(t *testing.T) {
 	started := time.Date(2026, 10, 22, 0, 0, 0, 0, time.UTC)
 	makeBatch := func(version uint64, attempt string, tokens int64) *flowerLiveEncodedBatch {
