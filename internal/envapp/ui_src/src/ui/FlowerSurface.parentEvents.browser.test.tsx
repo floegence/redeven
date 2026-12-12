@@ -513,6 +513,10 @@ it.each(['mouse', 'keyboard'] as const)('keeps the report start visible on %s ex
   await waitFor(() => viewport.getAttribute('data-flower-tail-preparing') !== 'true');
   const settle = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   await settle();
+  row.scrollIntoView({ block: 'nearest' });
+  await settle();
+  expect(content.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top);
+  expect(content.getBoundingClientRect().top).toBeLessThan(viewport.getBoundingClientRect().bottom);
   let contentTop = 0, actionTop = 0;
   const capturePosition = () => { contentTop = content.getBoundingClientRect().top; actionTop = disclosure.getBoundingClientRect().top; };
   disclosure.addEventListener(input === 'mouse' ? 'pointerdown' : 'keydown', capturePosition);
