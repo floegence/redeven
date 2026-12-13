@@ -22,12 +22,18 @@ def summarize(root):
     result = {}
     for route in ("DeepSeek", "magpie"):
         result[route] = {}
+        configuration = None
         for build in ("baseline", "release"):
             samples = []
             for number in range(1, 4):
-                report = json.loads((root / build / route / f"manual_{number}" / "report.json").read_text())
-                if not report["passed"]:
-                    raise ValueError(f"{build}/{route}/manual_{number} failed")
+                case = f"manual_{number}"
+                report = json.loads((root / build / route / case / "report.json").read_text())
+                if not report["passed"] or report["scenario"] != case or not report["local_tools_only_fixture"]:
+                    raise ValueError(f"Invalid paired sample: {build}/{route}/{case}")
+                fingerprint = report["configuration_fingerprint"]
+                if not fingerprint or (configuration is not None and fingerprint != configuration):
+                    raise ValueError(f"Inconsistent paired configuration: {build}/{route}/{case}")
+                configuration = fingerprint
                 requests = [r for r in report["requests"] if not r.get("injected") and r["HTTPStatus"] == 200]
                 first = next(idx for idx, req in enumerate(requests) if req["Kind"] == "summary")
                 before = [r for r in requests[:first] if r["Kind"] == "main"]
@@ -48,12 +54,12 @@ def summarize(root):
                     medians[step][key] = None if None in values else statistics.median(values)
             result[route][build] = {"samples": samples, "medians": medians}
     return {"routes": result, "cache_write": None, "billed_cost": None,
-            "scope": "Independent threads; cold/warm indicate request order, not a provider cache flush."}
+            "scope": "Independent threads on historical and current host/module pairs with the same test driver. Cold/warm indicate request order, not a provider cache flush."}
 
 
 def report_matrix(root, paired):
     lines = ["# Flower prefix compaction: live results", "", "[Build and module identity](build.txt) · [Exit status](result.txt) · [Resource release](cleanup.txt)", "",
-             "Injected requests are not upstream completions. Unknown billing and cache writes are not zero. Cold/warm describe thread order, not a remote cache reset. Wire differences are observed, not inferred engine decisions. Reasoning settings can differ; latency, output and cost differences cannot be attributed solely to caching."]
+             paired["scope"], "", "Injected requests are not upstream completions. Unknown billing and cache writes are not zero. Wire differences are observed, not inferred engine decisions. Host code and reasoning settings can differ; latency, output and cost differences cannot be attributed solely to caching."]
     for route, builds in paired["routes"].items():
         lines.extend(["", f"## {route} · release", "", "| Case | Result | Shared / upstream | Wire evidence in order | Peak summary input | Injected | Window | Minimum spare¹ |", "|---|---|---:|---|---:|---:|---:|---:|"])
         for case in sorted((root / "release" / route).glob("*/report.json")):
