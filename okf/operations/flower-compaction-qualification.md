@@ -3,7 +3,7 @@ type: Runtime Qualification
 title: Flower context qualification methods and historical attribution limits
 tags: [ai, flower, context, compaction, qualification]
 lifecycle: active_evidence
-reviewed_at: "2026-12-11"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ Qualify published Floret context through production Runtime/surfaces with isolat
 `scripts/check_flower_context_ollama.sh` is explicit, outside CI/push gates. Small history requires one noop/context_too_small, no summary request, retained facts; manual crosses target independently of automatic pressure, growth separately exercises engine/pre_request/threshold. Browser checks own keyboard/tooltips/localization/errors. Close owned services/proxy/stores; only successful process exit certifies all scenarios.
 
 # Evidence
+
+The full prefix matrix includes configured-surface single-summary >200k and a local-tools-only fork with two consecutive automatic installations. Require both predecessors to match on the complete wire surface and ordered head, >200k native input on the first shared summary, exactly one prior checkpoint on the second, verbatim tails, and recall of both original and newly added facts. `--shared` and `--over-200k` are probes only. Report observed wire differences separately from internal reasons and cache reads. Differing reasoning settings prevent cache-only latency or cost attribution.
 
 For prefix compression, set `REDEVEN_FLOWER_CONTEXT_SOURCE_STATE_ROOT` to the local Environment configuration directory and run `floegence-test bash scripts/check_flower_prefix_compaction.sh` from this repository. The local-only gate snapshots the source tree, builds the formal release directly from the read-only production lock and checks both the module checksum and linked binary. A separate temporary manifest pins the pre-feature version for three paired controls per route. Both routes use the connection-bound catalog, read-only credential selection and synthetic stores. The gate never changes the installed model or project manifests. Require a complete matrix and separate resource-release evidence, not a probe or a provider cache hit. Report real usage separately from injected faults and unavailable billing data. A hosted search configuration is not a safe shared prefix; the paired fixture explicitly tests the local-tools-only surface on both constructions.
 

@@ -4,11 +4,12 @@ import sys
 from pathlib import Path
 
 
-def shared(previous, summary):
-    head = summary["MessageHashes"][:-1]
-    return bool(head and summary["ToolsHash"] == previous["ToolsHash"]
-                and summary["SystemHash"] == previous["SystemHash"]
-                and head == previous["MessageHashes"][:len(head)])
+def prefix_samples(report):
+    samples = report["prefix_samples"]
+    summaries = [r["Index"] for r in report["requests"] if r["Kind"] == "summary" and not r.get("injected")]
+    if [sample["summary"] for sample in samples] != summaries:
+        raise ValueError("Missing per-request prefix evidence")
+    return samples
 
 
 def metrics(request):
@@ -31,7 +32,11 @@ def summarize(root):
                 first = next(idx for idx, req in enumerate(requests) if req["Kind"] == "summary")
                 before = [r for r in requests[:first] if r["Kind"] == "main"]
                 after = [r for r in requests[first + 1:] if r["Kind"] == "main"]
-                samples.append({"sample": number, "shared": shared(before[-1], requests[first]),
+                evidence = prefix_samples(report)[0]
+                if evidence["business"] != before[-1]["Index"] or evidence["summary"] != requests[first]["Index"]:
+                    raise ValueError("Paired requests do not match wire evidence")
+                samples.append({"sample": number, "shared": evidence["shared"],
+                                "business_reasoning": before[-1]["Reasoning"], "summary_reasoning": requests[first]["Reasoning"],
                                 "cold": metrics(before[0]), "warm": metrics(before[-1]),
                                 "summary": metrics(requests[first]), "next_1": metrics(after[0]),
                                 "next_2": metrics(after[1])})
@@ -48,9 +53,9 @@ def summarize(root):
 
 def report_matrix(root, paired):
     lines = ["# Flower prefix compaction: live results", "", "[Build and module identity](build.txt) · [Exit status](result.txt) · [Resource release](cleanup.txt)", "",
-             "Requests marked injected are not upstream completions. Unknown billing and cache-write data are not zero. Cold/warm describe thread order, not a remote cache reset."]
+             "Injected requests are not upstream completions. Unknown billing and cache writes are not zero. Cold/warm describe thread order, not a remote cache reset. Wire differences are observed, not inferred engine decisions. Reasoning settings can differ; latency, output and cost differences cannot be attributed solely to caching."]
     for route, builds in paired["routes"].items():
-        lines.extend(["", f"## {route}", "", "| Release case | Result | Upstream summaries | Injected requests | Window | Minimum spare tokens¹ |", "|---|---|---:|---:|---:|---:|"])
+        lines.extend(["", f"## {route} · release", "", "| Case | Result | Shared / upstream | Wire evidence in order | Peak summary input | Injected | Window | Minimum spare¹ |", "|---|---|---:|---|---:|---:|---:|---:|"])
         for case in sorted((root / "release" / route).glob("*/report.json")):
             data = json.loads(case.read_text())
             requests = data["requests"]
@@ -58,7 +63,11 @@ def report_matrix(root, paired):
             window = data["window"]
             spare = min((window - min(window // 100, 4096) - r["InputTokens"] - r["MaxOutputTokens"] for r in summaries), default=None)
             status = "PASS" if data["passed"] else "FAIL"
-            lines.append(f"| [{data['scenario']}]({case.relative_to(root)}) | {status} | {len(summaries)} | {sum(bool(r.get('injected')) for r in requests)} | {window} | {spare if spare is not None else '—'} |")
+            evidence = prefix_samples(data)
+            shared = sum(sample["shared"] for sample in evidence)
+            wire = ", ".join(sample.get("first_wire_difference", "shared") for sample in evidence) or "—"
+            peak = max((r["InputTokens"] for r in summaries), default="—")
+            lines.append(f"| [{data['scenario']}]({case.relative_to(root)}) | {status} | {shared}/{len(summaries)} | {wire} | {peak} | {sum(bool(r.get('injected')) for r in requests)} | {window} | {spare if spare is not None else '—'} |")
         lines.extend(["", "| Construction | Sample | Shared prefix | Summary input | Cache read | Total output | Summary ms | Next 1 ms | Next 2 ms |", "|---|---|---|---:|---:|---:|---:|---:|---:|"])
         for build, result in builds.items():
             for sample in result["samples"] + [dict(result["medians"], sample="median", shared="—")]:

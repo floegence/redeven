@@ -78,7 +78,7 @@ func TestFlowerPrefixLive(t *testing.T) {
 				t.Logf("catalog drift: plan window=%d output=%d; current catalog=%d local percent=%d window=%d output=%d", route.window, route.output, model.ContextWindow, model.EffectiveContextWindowPercent, model.EffectiveInputWindowTokens(), model.MaxOutputTokens)
 			}
 			dir := filepath.Join(os.Getenv("REDEVEN_FLOWER_COMPACTION_REPORT_DIR"), route.name)
-			scenarios := []string{"small_history", "manual_configured_surface", "manual_1", "manual_2", "manual_3", "automatic_configured_window", "automatic_explicit_output", "summary_faults", "multibatch_media", "lineage_boundaries"}
+			scenarios := []string{"automatic_shared_generations", "long_native_summary", "small_history", "manual_configured_surface", "manual_1", "manual_2", "manual_3", "automatic_configured_window", "automatic_explicit_output", "summary_faults", "multibatch_media", "lineage_boundaries"}
 			if os.Getenv("REDEVEN_FLOWER_PREFIX_CONSTRUCTION") == "baseline" {
 				scenarios = []string{"manual_1", "manual_2", "manual_3"}
 			}
@@ -447,10 +447,61 @@ func prefixImageTurn(t *testing.T, ctx context.Context, svc *Service, meta *sess
 	})
 }
 
+type prefixSample struct {
+	Business   int    `json:"business"`
+	Summary    int    `json:"summary"`
+	Difference string `json:"first_wire_difference,omitempty"`
+	Shared     bool   `json:"shared"`
+}
+
+func prefixDifference(previous, summary deepSeekContextObservation) string {
+	switch {
+	case previous.Kind != "main" || previous.Injected != "" || previous.HTTPStatus != 200 || previous.InputTokens <= 0 || previous.OutputTokens <= 0 || !slices.Equal(previous.ResponseFinishReasons, []string{"stop"}) && !slices.Equal(previous.ResponseFinishReasons, []string{"tool_calls"}):
+		return "unconfirmed_business"
+	case summary.Injected != "" || summary.HTTPStatus != 200 || summary.InputTokens <= 0 || summary.OutputTokens <= 0 || !slices.Equal(summary.ResponseFinishReasons, []string{"stop"}):
+		return "unconfirmed_summary"
+	case previous.HasPreviousResponseID || summary.HasPreviousResponseID || summary.ProviderMetadataFields != 0 || previous.ProviderMetadataFields != 0:
+		return "provider_state"
+	case previous.Model != summary.Model:
+		return "model"
+	case previous.NativeSearchTools != 0 || summary.NativeSearchTools != 0:
+		return "hosted_search"
+	case previous.ToolsHash != summary.ToolsHash:
+		return "tools"
+	case previous.SystemHash != summary.SystemHash:
+		return "system"
+	case !bytes.Equal(previous.Reasoning, summary.Reasoning):
+		return "reasoning"
+	case previous.SurfaceHash == "" || previous.SurfaceHash != summary.SurfaceHash:
+		return "request_surface"
+	case !summary.PrefixInstructionLast || len(summary.MessageHashes) <= 1:
+		return "writer_instruction"
+	case !stringPrefix(summary.MessageHashes[:len(summary.MessageHashes)-1], previous.MessageHashes):
+		return "ordered_input"
+	}
+	return ""
+}
+
+func prefixSamples(records []deepSeekContextObservation) []prefixSample {
+	last := deepSeekContextObservation{Index: -1}
+	samples := make([]prefixSample, 0)
+	for _, record := range records {
+		switch record.Kind {
+		case "main":
+			last = record
+		case "summary":
+			if record.Injected == "" {
+				difference := prefixDifference(last, record)
+				samples = append(samples, prefixSample{last.Index, record.Index, difference, difference == ""})
+			}
+		}
+	}
+	return samples
+}
+
 func assertPrefixSamples(t *testing.T, records []deepSeekContextObservation, window int64, requireShared bool) {
 	t.Helper()
-	var last deepSeekContextObservation
-	shared := 0
+	samples := prefixSamples(records)
 	installed := false
 	for _, rec := range records {
 		if rec.Injected != "" {
@@ -464,27 +515,28 @@ func assertPrefixSamples(t *testing.T, records []deepSeekContextObservation, win
 				t.Fatal("first request after summary exceeds the route window")
 			}
 			installed = false
-			last = rec
 			continue
 		}
 		if rec.Kind != "summary" {
 			continue
 		}
 		installed = true
-		if rec.InputTokens <= 0 || rec.MaxOutputTokens <= 0 || rec.InputTokens+int64(rec.MaxOutputTokens)+min(window/100, 4096) > window || rec.HasPreviousResponseID || len(rec.ResponseToolNames) != 0 {
+		if rec.HTTPStatus != 200 || !slices.Equal(rec.ResponseFinishReasons, []string{"stop"}) || rec.InputTokens <= 0 || rec.OutputTokens <= 0 || rec.OutputTokens > int64(rec.MaxOutputTokens) || rec.InputTokens+int64(rec.MaxOutputTokens)+min(window/100, 4096) > window || rec.HasPreviousResponseID || rec.ProviderMetadataFields != 0 || len(rec.ResponseToolNames) != 0 || rec.OverlayPresent {
 			t.Fatal("invalid summary capacity, state or tool effect")
 		}
-		if len(rec.MessageHashes) > 1 && len(last.MessageHashes) >= len(rec.MessageHashes)-1 && rec.ToolsHash == last.ToolsHash && rec.SystemHash == last.SystemHash && slices.Equal(last.MessageHashes[:len(rec.MessageHashes)-1], rec.MessageHashes[:len(rec.MessageHashes)-1]) {
-			if shared == 0 && requireShared && len(rec.TailReceiptRoles) > 0 {
-				t.Fatal("first shared prefix included the uncompressed assistant tail")
-			}
-			shared++
+	}
+	if requireShared && os.Getenv("REDEVEN_FLOWER_PREFIX_CONSTRUCTION") != "baseline" {
+		if len(samples) != 2 || !samples[0].Shared || len(records[samples[0].Summary].TailReceiptRoles) > 0 {
+			t.Fatalf("first summary did not share exactly the covered head: %+v", samples)
 		}
 	}
-	if requireShared && os.Getenv("REDEVEN_FLOWER_PREFIX_CONSTRUCTION") != "baseline" && shared == 0 {
-		t.Fatal("no summary reused the preceding business wire prefix")
+	for _, sample := range samples {
+		request := records[sample.Summary]
+		if !sample.Shared && (request.PrefixInstructionLast || len(request.DefinitionToolNames) > 0 || request.NativeSearchTools > 0) {
+			t.Fatalf("unverified request was not isolated: %+v", sample)
+		}
 	}
-	t.Logf("shared summary samples=%d", shared)
+	t.Logf("summary wire comparisons=%+v", samples)
 }
 
 func injectedPrefixResponse(req *http.Request, mode string) (*http.Response, error) {

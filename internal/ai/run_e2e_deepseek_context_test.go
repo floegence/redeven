@@ -26,6 +26,9 @@ import (
 )
 
 type deepSeekContextObservation struct {
+	SurfaceHash             string
+	PrefixInstructionLast   bool
+	CheckpointCount         int
 	TailReceiptRoles        []string `json:"tail_receipt_roles,omitempty"`
 	AssistantTextHashes     []string `json:"assistant_text_hashes,omitempty"`
 	OverlayPresent          bool     `json:"synthetic_overlay,omitempty"`
@@ -138,6 +141,17 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 	if len(envelope.Instructions) > 0 {
 		observation.SystemHash = sha256Hex(envelope.Instructions)
 	}
+	var surface map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	if decoder.Decode(&surface) != nil {
+		return nil
+	}
+	for _, key := range []string{"input", "messages", "max_output_tokens", "max_tokens", "max_completion_tokens", "stream"} {
+		delete(surface, key)
+	}
+	normalized, _ := json.Marshal(surface)
+	observation.SurfaceHash = sha256Hex(normalized)
 	toolNamesByCallID := make(map[string]string)
 	toolResultCallIDs := make([]string, 0, 2)
 	for messageIndex, message := range envelope.Messages {
@@ -150,7 +164,7 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 			Content json.RawMessage `json:"content"`
 		}
 		_ = json.Unmarshal(message, &header)
-		if header.Role == "assistant" {
+		if header.Role == "assistant" || header.Role == "user" {
 			var text string
 			if json.Unmarshal(header.Content, &text) != nil {
 				var parts []struct {
@@ -162,7 +176,12 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 					}
 				}
 			}
-			if text != "" {
+			if header.Role == "user" {
+				observation.CheckpointCount += strings.Count(text, `<compaction_summary schema="`)
+				if messageIndex == len(envelope.Messages)-1 {
+					observation.PrefixInstructionLast = strings.HasPrefix(text, "You are a context compaction writer.") && strings.Contains(text, "Summarize only the preceding conversation")
+				}
+			} else if text != "" {
 				observation.AssistantTextHashes = append(observation.AssistantTextHashes, sha256Hex([]byte(text)))
 			}
 		}

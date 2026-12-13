@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-13: Require per-generation wire proof and native >200k inputs for Flower prefix qualification.
+
 - 2026-12-13: Document advertised `persistent` reasoning and handling of unfamiliar OpenAI inventory efforts.
 
 - 2026-12-11: Specify the shared tool and reply handoff for private and main Flower transcripts.

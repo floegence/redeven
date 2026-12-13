@@ -32,8 +32,8 @@ cp go.mod "$modfile"; cp go.sum "$scratch/baseline.sum"
 go mod edit -modfile="$modfile" -require="$module@$baseline"
 go mod download -modfile="$modfile" "$module@$baseline"
 status=0
-[[ $# == 0 || ( $# == 1 && ( $1 == --probe || $1 == --boundaries ) ) ]] || exit 2
-if [[ ${1:-} != --boundaries ]]; then
+[[ $# == 0 || ( $# == 1 && ( $1 == --probe || $1 == --boundaries || $1 == --shared || $1 == --over-200k ) ) ]] || exit 2
+if [[ $mode == matrix || $mode == --probe ]]; then
   export REDEVEN_PREFIX_UI_ROOT="$source_root"
   (
     cd "$REDEVEN_PREFIX_UI_ROOT/internal/envapp/ui_src"
@@ -61,14 +61,16 @@ for construction in release baseline; do
     mkdir -p "$reports/$construction/$route"
     (
       export REDEVEN_FLOWER_PREFIX_CONSTRUCTION=$construction REDEVEN_FLOWER_COMPACTION_REPORT_DIR="$reports/$construction"
-      scenarios=(manual_1 manual_2 manual_3); [[ $construction != release ]] || scenarios+=(small_history manual_configured_surface automatic_configured_window automatic_explicit_output summary_faults multibatch_media lineage_boundaries)
+      scenarios=(manual_1 manual_2 manual_3); [[ $construction != release ]] || scenarios+=(small_history manual_configured_surface automatic_configured_window automatic_explicit_output summary_faults multibatch_media lineage_boundaries long_native_summary automatic_shared_generations)
       if [[ ${1:-} == --probe ]]; then scenarios=(manual_1); fi
       if [[ ${1:-} == --boundaries ]]; then scenarios=(lineage_boundaries); fi
+      if [[ $mode == --shared ]]; then scenarios=(automatic_shared_generations); fi
+      if [[ $mode == --over-200k ]]; then scenarios=(long_native_summary automatic_shared_generations); fi
       tests=$(IFS='|'; echo "${scenarios[*]}")
       cd internal/ai
       "$scratch/$construction.test" -test.v -test.run "^TestFlowerPrefixLive$/^$route$/^($tests)\$" -test.timeout 150m > "$reports/$construction/$route/test.log" 2>&1
       for scenario in "${scenarios[@]}"; do jq -e '.passed == true and (.requests|length)>0' "$reports/$construction/$route/$scenario/report.json" >/dev/null; done
-      if [[ $construction == release && ${1:-} != --boundaries ]]; then jq -e '.browser_reload_recall and .restart_generation_two and .retry_after_injected_failure' "$reports/$construction/$route/manual_1/report.json" >/dev/null; fi
+      if [[ $construction == release && ( $mode == matrix || $mode == --probe ) ]]; then jq -e '.browser_reload_recall and .restart_generation_two and .retry_after_injected_failure' "$reports/$construction/$route/manual_1/report.json" >/dev/null; fi
     ) & pids+=("$!")
   done
   for pid in "${pids[@]}"; do wait "$pid" || status=1; done

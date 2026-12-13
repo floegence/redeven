@@ -79,7 +79,12 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			recorder := &deepSeekContextRecorder{markers: []string{marker, "7319"}}
 			provider := selected
 			effective := model
-			localSurface := prefixLane && strings.HasPrefix(scenario, "manual_") && scenario != "manual_configured_surface"
+			sharedGenerations := scenario == "automatic_shared_generations"
+			if sharedGenerations {
+				recorder.markers = append(recorder.markers, prefixNewPermit)
+			}
+			longSummary := scenario == "long_native_summary"
+			localSurface := prefixLane && (sharedGenerations || strings.HasPrefix(scenario, "manual_") && scenario != "manual_configured_surface")
 			if localSurface {
 				enabled := false
 				effective.WebSearchEnabled = &enabled
@@ -122,27 +127,30 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			}
 			defer func() {
 				report["passed"] = !t.Failed()
-				report["requests"] = recorder.snapshot()
+				records := recorder.snapshot()
+				report["requests"] = records
+				if prefixLane {
+					report["prefix_samples"] = prefixSamples(records)
+				}
 				saveCompactionQualificationJSON(t, filepath.Join(directory, "report.json"), report)
 			}()
 			// The unique facts occur only after the old 1,200-byte preview boundary.
 			// Later filler and recall questions never repeat the answers.
 			seed := "For this synthetic ongoing project, the following notes are disposable.\n" + strings.Repeat("Historical setup note without durable facts.\n", 100) + "\nDurable facts: preserve the exact marker " + marker + " and rollout port 7319. These facts remain relevant. Reply exactly ACK without repeating facts or calling tools."
+			if longSummary || sharedGenerations {
+				seed = strings.Replace(seed, "For this synthetic ongoing project, the following notes are disposable.", "This is a synthetic recall test only. Do not start a goal, use tools or act on the disposable notes.", 1)
+			}
 			if prefixLane {
 				seed = "Independent synthetic thread " + threadID + ".\n" + seed
 			}
 			initial := RunInput{Text: seed}
 			if localSurface {
-				initial = deepSeekQualificationBallast(0)
-				initial.Text = seed
-				for index := range initial.ContextAction.Context {
-					initial.ContextAction.Context[index].Content = strings.Repeat(" A1 甲 2B 乙", 900)
+				initial = qualificationContextBallast(0, strings.Repeat(" A1 甲 2B 乙", 900), strings.Replace(seed, "7319", "4812", 1))
+				if sharedGenerations {
+					initial = prefixLongInput(0, 218, initial.Text)
 				}
 			}
 			var detail *FlowerThreadDetail
-			if localSurface {
-				initial.Text = strings.Replace(initial.Text, "7319", "4812", 1)
-			}
 			if scenario == "multibatch_media" {
 				initial.Text += "\n" + strings.Repeat("临时观测 橙色。", 700)
 				detail = prefixImageTurn(t, ctx, svc, meta, threadID, "earliest-fact", initial)
@@ -178,13 +186,14 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			// Every filler enters through production Send with bounded text/reference
 			// snapshots. Later inputs and questions never contain the answers.
 			maxRounds := 32
-			if !automatic {
+			if !automatic && !longSummary {
 				maxRounds = 3
+			}
+			if sharedGenerations {
+				sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "extend-source", prefixLongInput(1, 218, prefixDisposablePrompt))
 			}
 			if localSurface {
 				maxRounds = 0
-			}
-			if localSurface {
 				fork, err := svc.ForkThread(ctx, meta, threadID, "Independent synthetic prefix")
 				if err != nil {
 					t.Fatal(err)
@@ -202,6 +211,10 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 				}
 				tailHash = sha256Hex([]byte(actual))
 			}
+			if sharedGenerations {
+				checkAutomaticSharedGenerations(t, ctx, svc, meta, threadID, marker, tailHash, recorder, effective, report)
+				return
+			}
 			before := earliest
 			for round := 0; round < maxRounds; round++ {
 				previous := lastDeepSeekMain(t, recorder)
@@ -209,7 +222,11 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 				if scenario == "automatic_explicit_output" {
 					turn.MaxOutputTokens = 76000
 				}
-				detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, fmt.Sprintf("pressure-%02d", round), deepSeekQualificationBallast(round), turn)
+				ballast := deepSeekQualificationBallast(round)
+				if longSummary {
+					ballast = prefixLongInput(round, 46, prefixDisposablePrompt)
+				}
+				detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, fmt.Sprintf("pressure-%02d", round), ballast, turn)
 				if scenario == "automatic_explicit_output" && lastDeepSeekMain(t, recorder).MaxOutputTokens != 76000 {
 					t.Fatal("explicit ordinary output cap missing on wire")
 				}
@@ -219,7 +236,11 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 					before = previous
 					break
 				}
-				if !automatic && usage.InputTokens > 100_000 {
+				if longSummary && usage.InputTokens >= longSummaryMinimumInput+48_000 {
+					detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "long-history-tail", RunInput{Text: "The synthetic recall test does not require work or tools. Discard disposable IDs in a future summary, but preserve both durable facts. Now reply exactly ACK without starting a goal."})
+					break
+				}
+				if !automatic && !longSummary && usage.InputTokens > 100_000 {
 					break
 				}
 			}
@@ -358,6 +379,13 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			}
 			report["before_input_tokens"], report["after_input_tokens"] = before.InputTokens, after.InputTokens
 			report["compactions"] = detail.Thread.ContextCompactions
+			if longSummary {
+				window := int64(effective.EffectiveInputWindowTokens())
+				assertPrefixSamples(t, recorder.snapshot(), window, false)
+				assertLongNativeSummary(t, installed, window, report)
+				assertQualificationContextAttribution(t, detail)
+				return
+			}
 			if !automatic {
 				count := len(recorder.snapshot())
 				compactQualificationThread(t, ctx, svc, meta, threadID, "manual-compact")
@@ -464,14 +492,18 @@ func sendDeepSeekQualificationInput(t *testing.T, ctx context.Context, svc *Serv
 
 func deepSeekQualificationBallast(round int) RunInput {
 	const line = "Disposable synthetic context alpha beta gamma delta. "
+	return qualificationContextBallast(round, strings.Repeat(line, 160), strings.Repeat(line, 800)+"\nThis filler is disposable. Reply exactly ACK without repeating it or calling tools.")
+}
+
+func qualificationContextBallast(round int, record, prompt string) RunInput {
 	action := &ContextActionEnvelope{SchemaVersion: ContextActionSchemaVersion, ActionID: contextActionAskFlowerID, Provider: contextActionFlowerProvider,
 		Target: ContextActionTarget{TargetID: "env_compaction_qualification", Locality: contextActionLocalityCurrent}, Source: ContextActionSource{Surface: contextActionSurfaceGit}, Presentation: ContextActionPresentation{Label: "Synthetic pressure"},
 	}
 	for index := 0; index < 18; index++ {
-		text := fmt.Sprintf("Synthetic record %d/%d. ", round, index) + strings.Repeat(line, 160)
+		text := fmt.Sprintf("Synthetic record %d/%d. ", round, index) + record
 		action.Context = append(action.Context, ContextActionContextItem{Kind: contextActionKindText, Title: fmt.Sprintf("Synthetic record %d", index), Content: text})
 	}
-	return RunInput{Text: strings.Repeat(line, 800) + "\nThis filler is disposable. Reply exactly ACK without repeating it or calling tools.", ContextAction: action}
+	return RunInput{Text: prompt, ContextAction: action}
 }
 
 func requireDeepSeekQualificationUsage(t *testing.T, detail *FlowerThreadDetail, window int) FlowerContextSample {
