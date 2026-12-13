@@ -82,18 +82,18 @@ describe('Flower inline media', () => {
     onTestFinished(() => { dispose(); root.remove(); });
     const heights = () => [...root.querySelectorAll('.chat-media-viewport')].map(node => node.clientHeight);
     await waitFor(() => Boolean(root.querySelector('img[data-flower-media-loaded]')));
-    expect(heights()).toEqual([504, 504]);
+    expect(heights()).toEqual([504, 320]);
     dispose(); dispose = mount('draft', false, pair);
-    expect(heights()).toEqual([504, 504]);
+    expect(heights()).toEqual([504, 320]);
     dispose(); dispose = mount('next', false, `![First](${ref})\n\nSeparate.\n\n![Second](/local.png)`);
-    expect(heights()).toEqual([320, 504]);
+    expect(heights()).toEqual([320, 320]);
   });
 
-  it.each(['\n\n', '\n', '  \n'])('pairs only adjacent standalone pictures at reading width with separator %j', async separator => {
+  it.each(['\n\n', '\n', '  \n', ' · ', ' | ', '｜', '\n·\n', '\n\n·\n\n', ' • '])('pairs only adjacent standalone pictures at reading width with separator %j', async separator => {
     await page.viewport(1280, 900);
     const root = document.createElement('div');
     root.style.width = '896px'; document.body.append(root);
-    const content = `![Light](/light.png)${separator}[Dark](/dark.png)\n\nReading position.\n\n![Single](/single.png)\n\nText ![Mixed](/mixed.png)`;
+    const content = `[查看浅色截图](/light.png)${separator}[查看深色截图](/dark.png)\n\nReading position.\n\n![Single](/single.png)\n\nText ![Mixed](/mixed.png)`;
     const src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="320"/>');
     const resolve = vi.fn(async () => ({ src, preview: { label: 'Preview', onSelect: vi.fn() }, reveal: { label: 'Folder', onSelect: vi.fn() } }));
     const dispose = render(() => <FlowerMarkdownBlock content={content} mediaEnabled resolveMedia={resolve} copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
@@ -105,6 +105,7 @@ describe('Flower inline media', () => {
     expect(before[0].slice(2)).toEqual([440, 320]);
     expect(before[1]).toEqual([before[0][0] + 456, before[0][1], 440, 320]);
     expect(before.slice(2).map(rect => rect[2])).toEqual([896, 896]);
+    expect(before[2][3]).toBe(320);
     await waitFor(() => root.querySelectorAll('img[data-flower-media-loaded]').length >= 2);
     expect(geometry()).toEqual(before);
     const picture = root.querySelector('img')!;
@@ -113,11 +114,26 @@ describe('Flower inline media', () => {
     expect(document.elementFromPoint(before[0][0] + 400, before[0][1] + 80)?.closest('button')).toBeNull();
     expect(document.elementFromPoint(before[0][0] + 150, before[0][1] + 80)?.closest('button')).not.toBeNull();
     root.style.width = '390px';
+    expect(root.innerText).not.toMatch(/[·|｜•]/u);
     expect(geometry().map(rect => rect[2])).toEqual([390, 390, 390, 390]);
     expect(geometry()[1][1]).toBeGreaterThan(geometry()[0][1] + 219);
     root.style.width = '896px';
     expect(geometry()).toEqual(before);
     expect(root.querySelector('img')).toBe(picture);
+  });
+
+  it('keeps prose, code, captions and unpaired punctuation visible', async () => {
+    await page.viewport(1280, 900);
+    const root = document.createElement('div'); root.style.width = '896px'; document.body.append(root);
+    const content = ['[Light](/a.png) · comparison [Dark](/b.png)', '[First](/a.png) `|` [Second](/b.png)',
+      '· [Third](/a.png) · [Fourth](/b.png)', '[Last](/a.png) |', '·', '![Remote](https://example.com/image.png)'].join('\n\n');
+    const dispose = render(() => <FlowerMarkdownBlock content={content} mediaEnabled resolveMedia={() => new Promise(() => {})}
+      copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
+    onTestFinished(() => { dispose(); root.remove(); });
+    expect(root.querySelector('[data-picture-column]')).toBeNull();
+    expect(root.innerText).toContain('· comparison');
+    expect(root.innerText.match(/[·|]/gu)).toHaveLength(6);
+    expect([...root.querySelectorAll('.chat-media-viewport')].at(-1)?.clientHeight).toBe(504);
   });
 
   it('does not reflow an admitted image when its neighbour streams in or the answer seals', async () => {
@@ -148,7 +164,7 @@ describe('Flower inline media', () => {
     const root = document.createElement('div'); root.style.width = '656px'; document.body.append(root);
     const first = '![Light](/light.png)';
     const second = '![Dark](/dark.png)';
-    const [content, setContent] = createSignal(`${first}\n\n${second}\n${first}\n\nText.\n\n${second}`);
+    const [content, setContent] = createSignal(`${first}\n\n·\n\n${second} | ${first}\n\nText.\n\n${second}`);
     const dispose = render(() => <FlowerMarkdownBlock content={content()} mediaEnabled resolveMedia={() => new Promise(() => {})}
       copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
     onTestFinished(() => { dispose(); root.remove(); });

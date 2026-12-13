@@ -16,6 +16,7 @@ import { FlowerSVGCodePreview } from './FlowerSVGCodePreview';
 import { createMarkdownRenderModel } from './streamingMarkdownModel';
 import { createIncrementalMarkdownDOM } from './incrementalMarkdownDOM';
 import { groupPictureParagraphs, type PictureLayout } from './inlinePictures';
+import { flowerMarkdownFilePath } from './flowerMarkdownMedia';
 import { createIncrementalCitations } from './incrementalCitations';
 import { enhanceFlowerSourceIcons, flowerLinkIconAttributes, type FlowerSourceIconResolver } from './flowerSourceIcons';
 import { createFlowerFileLinkIcons } from './flowerFileLinkIcons';
@@ -248,7 +249,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
           firstPictureLive = live || pictures?.live === true;
         }
         const size = pictures?.size(source.src);
-        node.dataset.flowerPicture = size ? 'sized' : '';
+        node.dataset.flowerPicture = size ? 'sized' : flowerMarkdownFilePath(source.src, '/') ? 'local' : '';
         if (size) {
           node.style.setProperty('--flower-picture-width', `${size.width}px`);
           node.style.setProperty('--flower-picture-height', `${size.height}px`);

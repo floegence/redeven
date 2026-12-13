@@ -71,19 +71,35 @@ export function groupPictureParagraphs(root: HTMLElement) {
     }
     inline.setAttribute('data-picture-column', side);
   }
+  const delimiter = /^[·•|｜]$/u;
   let pending: Element | undefined;
+  let bridge: Element | undefined;
   for (const segment of root.children) {
     if (!segment.hasChildNodes()) continue;
     const paragraph = segment.firstElementChild;
-    if (paragraph?.tagName !== 'P' || segment.childElementCount !== 1 || !paragraph.querySelector('[data-flower-picture]')) { pending = undefined; continue; }
+    if (paragraph?.tagName !== 'P' || segment.childElementCount !== 1) { pending = bridge = undefined; continue; }
+    if (pending && !bridge && paragraph.childElementCount === 1 && !paragraph.firstElementChild!.childElementCount
+      && delimiter.test(paragraph.textContent.trim())) {
+      bridge = segment;
+      continue;
+    }
     const pictures: Element[] = [];
+    let separated = false;
     for (const inline of paragraph.children) {
-      if (inline.childNodes.length === 1 && inline.firstElementChild?.hasAttribute('data-flower-picture')) pictures.push(inline);
-      else if (inline.firstElementChild?.tagName !== 'BR' && (inline.childElementCount || inline.textContent?.trim())) {
-        pictures.length = 0; break;
+      if (inline.childNodes.length === 1 && inline.firstElementChild?.hasAttribute('data-flower-picture')) {
+        pictures.push(inline);
+        separated = false;
+      } else if (inline.firstElementChild?.tagName !== 'BR') {
+        const text = inline.textContent.trim();
+        if (inline.childElementCount || (text && (!pictures.length || separated || !delimiter.test(text)))) {
+          pictures.length = 0; break;
+        }
+        if (text) separated = true;
       }
     }
-    if (!pictures.length) { pending = undefined; continue; }
+    if (!pictures.length || separated) { pending = bridge = undefined; continue; }
+    bridge?.setAttribute('data-picture-column', 'separator');
+    bridge = undefined;
     for (const picture of pictures) {
       if (pending) {
         root.classList.add('flower-picture-columns');
