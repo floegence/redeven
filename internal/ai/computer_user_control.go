@@ -149,7 +149,7 @@ func (r *ComputerUseRuntime) executeComputerUserInputLocked(ctx context.Context,
 		return nil, err
 	}
 	if call.ToolName == "computer_capture_screenshot" {
-		if err := validateComputerPixels(body); err != nil {
+		if _, err := checkedComputerPixels(body); err != nil {
 			return nil, computerTargetFailure(call, "FRAME_UNAVAILABLE")
 		}
 	} else if len(body) != 0 {

@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"errors"
+	"image"
 	"log/slog"
 	"strconv"
 	"time"
@@ -133,6 +134,7 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 				return true
 			}
 			var result TargetToolResult
+			var dimensions image.Config
 			var body []byte
 			if err == nil {
 				// A closed viewer drains its already dispatched screenshot without killing
@@ -175,7 +177,7 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 						}
 						if err == nil {
 							body = result.frameBytes
-							err = validateComputerFrame(result.Attachments[0], body)
+							dimensions, err = checkedComputerFrame(result.Attachments[0], body)
 						}
 					}
 					done()
@@ -202,6 +204,7 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 				frame.FrameID = strconv.FormatUint(sequence, 10)
 			} else {
 				frame.ResourceRef, frame.SHA256 = result.Attachments[0].ResourceRef, result.Attachments[0].SHA256
+				frame.Width, frame.Height = dimensions.Width, dimensions.Height
 			}
 			r.mu.Lock()
 			sampler.frames = append(sampler.frames, computerLiveImage{frame: frame, body: body})

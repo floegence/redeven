@@ -22803,7 +22803,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-08",
+        "reviewed_at": "2026-12-13",
         "tags": [
           "flower",
           "media",
@@ -22813,15 +22813,15 @@
         "title": "Flower inline media",
         "type": "UI Contract"
       },
-      "body_length": 3633,
+      "body_length": 4271,
       "summary": "Shared Flower renders canonical images/video/audio/screenshots/self-contained HTML through released Floe media/isolation. Ready HTML exposes direct authorized file/floating expansion plus source/more in a compact top row. Until ready, expansion is disabled; controls/insets cannot cover content.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Authoring and interaction\n\n`![Title](source)` embeds images/video/audio; preview refs are inert. Remote prose links stay links; a completed link-only paragraph also previews. Preserve embed/local/table placement. Ready media survives health, labels and ordinary updates; context changes cancel stale loads. Decode failure offers Retry and authorized source, not a bypass. `html preview` accepts fragments; plain `html` previews only a complete doctype/html document.\n\nAssistant HTML/images/video use reading-column width, including tables. Markdown image references carry no dimensions. Reserve the released 16:9 canvas, capped to the available reading height, and its caption/action row before loading. Contain the intrinsic image without upscaling. Dots mark pending visual previews. Loading, decoding, failure and retry preserve the next paragraph's position. Keep folder and preview below the image. Audio, tool/user/queue thumbnails and task icons stay compact.\n\n## Request lifecycle and thread ownership\n\nLocal message links bind to the originating thread or document directory. Cite source with `#L42`, `#L42C3` or `#L42-L48`. Only a typed missing-file result permits interpreting a legacy `:line[:column]` suffix after checking the exact filename. Encode literal `#`, `%` and `:` as path data. Filesystem reads take the path and viewers take the location. A later citation reuses the file and moves the viewport. Desktop can display bounded UTF-8 source through its authorized file reader. Task and attachment reads retain their own authority.\n\nPublished headings carry display facts. Hover/focus/disclosure can fetch revision-bound target refs, not contents/listings. Image tool expansion loads admitted snapshot; thumbnail opens floating preview. File button opens current filesystem version. Show actions per confirmed file; folder requires independently confirmed target. Desktop uses shared preview/read-only folder picker, allowing navigation and preview. Authorize exact published tool item in one bounded lookup.\n\nOne entry per rendered thread serves Markdown/Activity media. No child fallback to parent's cwd. Close/Escape restores only that window's connected trigger, not at expense of composer/navigation focus.\n\n## Resource and document boundaries\n\n`/api/fs/file?preview=1`: read SVG ≤512 KiB once. Serve only validated self-contained bytes with nosniff, no-store and sandbox CSP. Reject scripts/handlers/external refs/XML base/CSS escapes/foreign content; no ordinary SVG navigation. Released Floe renders authorized image blob. Local HTML uses viewer's 2 MiB limit, served as inert text; fences have a separate limit. Terminal error replaces Retry with localized reason. Folder only for authorized oversized file; denied/missing/mismatch grants nothing. Retry transient errors.",
-          "char_count": 2803
+          "body": "## Authoring and interaction\n\n`![Title](source)` embeds images/video/audio; preview refs are inert. Remote prose links stay links; a completed link-only paragraph also previews. Preserve embed/local/table placement. Ready media survives health, labels and ordinary updates; context changes cancel stale loads. Decode failure offers Retry and authorized source, not a bypass. `html preview` accepts fragments; plain `html` previews only a complete doctype/html document.\n\nAssistant HTML, video, tables and single images use reading-column width. At 41rem of reading space, pair consecutive image-only paragraphs or lines on initial completed presentation. Keep odd remainders full width. Never regroup a live picture on append or publication. Preserve placement in prose, lists and tables. Keep caption, folder and preview together below each image; only the pixels trigger pointer preview. Audio, tool/user/queue thumbnails and task icons stay compact.\n\nReserve the canvas and action row before resolution. Unknown dimensions use 16:9, or 4:3 capped at 20rem in a pair. Only validated public computer frames or decoded snapshots with the same thread, target and digest can supply intrinsic dimensions for a new message. Pin the first choice, including unknown, in bounded surface memory. Never infer dimensions from paths, fetch metadata on mount or resize on decode. Contain without upscaling, cap height at 72vh/48rem and allow 6rem for errors on small known images. Loading, failure and retry preserve the next paragraph. The [reading layout](flower-streaming-stability.md) remains the sole scroll owner.\n\n## Request lifecycle and thread ownership\n\nLocal message links bind to the originating thread or document directory. Cite source with `#L42`, `#L42C3` or `#L42-L48`. Only a typed missing-file result permits interpreting a legacy `:line[:column]` suffix after checking the exact filename. Encode literal `#`, `%` and `:` as path data. Filesystem reads take the path and viewers take the location. A later citation reuses the file and moves the viewport. Desktop can display bounded UTF-8 source through its authorized file reader. Task and attachment reads retain their own authority.\n\nPublished headings carry display facts. Hover/focus/disclosure can fetch revision-bound target refs, not contents/listings. Image tool expansion loads admitted snapshot; thumbnail opens floating preview. File button opens current filesystem version. Show actions per confirmed file; folder requires independently confirmed target. Desktop uses shared preview/read-only folder picker, allowing navigation and preview. Authorize exact published tool item in one bounded lookup.\n\nOne entry per rendered thread serves Markdown/Activity media. No child fallback to parent's cwd. Close/Escape restores only that window's connected trigger, not at expense of composer/navigation focus.\n\n## Resource and document boundaries\n\n`/api/fs/file?preview=1`: read SVG ≤512 KiB once. Serve only validated self-contained bytes with nosniff, no-store and sandbox CSP. Reject scripts/handlers/external refs/XML base/CSS escapes/foreign content; no ordinary SVG navigation. Released Floe renders authorized image blob. Local HTML uses viewer's 2 MiB limit, served as inert text; fences have a separate limit. Terminal error replaces Retry with localized reason. Folder only for authorized oversized file; denied/missing/mismatch grants nothing. Retry transient errors.",
+          "char_count": 3441
         },
         {
           "id": "boundaries",
@@ -22839,6 +22839,14 @@
         }
       ],
       "snippet": "Shared Flower renders canonical images/video/audio/screenshots/self-contained HTML through released Floe media/isolation. Ready HTML exposes direct authorized file/floating expansion plus source/more in a compact top row. Until ready, expan",
+      "links": [
+        {
+          "label": "reading layout",
+          "path": "ui/flower-streaming-stability.md",
+          "concept_id": "ui.flower-streaming-stability",
+          "title": "Flower streaming stability"
+        }
+      ],
       "backlinks": [
         {
           "label": "Flower prompt and rule sources",
@@ -23885,6 +23893,12 @@
           "path": "operations/flower-long-thread-gate.md",
           "concept_id": "operations.flower-long-thread-gate",
           "title": "Flower explicit long-thread qualification"
+        },
+        {
+          "label": "Flower inline media",
+          "path": "ui/flower-inline-media.md",
+          "concept_id": "ui.flower-inline-media",
+          "title": "Flower inline media"
         },
         {
           "label": "Flower incremental live state",
@@ -26572,5 +26586,5 @@
       ]
     }
   ],
-  "source_sha256": "f24eb0b36130cc771b714a9a38ee9ba8af025506c6ba73277c551b2d03e6c269"
+  "source_sha256": "2c9e103ebba567cfde797922ce90e7043fd8a542b85c7d7006b6a6c5dae96c6f"
 }

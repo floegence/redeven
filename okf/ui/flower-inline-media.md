@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower inline media
 tags: [flower, media, preview, security]
 lifecycle: contract
-reviewed_at: "2026-12-08"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -15,7 +15,9 @@ Shared Flower renders canonical images/video/audio/screenshots/self-contained HT
 
 `![Title](source)` embeds images/video/audio; preview refs are inert. Remote prose links stay links; a completed link-only paragraph also previews. Preserve embed/local/table placement. Ready media survives health, labels and ordinary updates; context changes cancel stale loads. Decode failure offers Retry and authorized source, not a bypass. `html preview` accepts fragments; plain `html` previews only a complete doctype/html document.
 
-Assistant HTML/images/video use reading-column width, including tables. Markdown image references carry no dimensions. Reserve the released 16:9 canvas, capped to the available reading height, and its caption/action row before loading. Contain the intrinsic image without upscaling. Dots mark pending visual previews. Loading, decoding, failure and retry preserve the next paragraph's position. Keep folder and preview below the image. Audio, tool/user/queue thumbnails and task icons stay compact.
+Assistant HTML, video, tables and single images use reading-column width. At 41rem of reading space, pair consecutive image-only paragraphs or lines on initial completed presentation. Keep odd remainders full width. Never regroup a live picture on append or publication. Preserve placement in prose, lists and tables. Keep caption, folder and preview together below each image; only the pixels trigger pointer preview. Audio, tool/user/queue thumbnails and task icons stay compact.
+
+Reserve the canvas and action row before resolution. Unknown dimensions use 16:9, or 4:3 capped at 20rem in a pair. Only validated public computer frames or decoded snapshots with the same thread, target and digest can supply intrinsic dimensions for a new message. Pin the first choice, including unknown, in bounded surface memory. Never infer dimensions from paths, fetch metadata on mount or resize on decode. Contain without upscaling, cap height at 72vh/48rem and allow 6rem for errors on small known images. Loading, failure and retry preserve the next paragraph. The [reading layout](flower-streaming-stability.md) remains the sole scroll owner.
 
 ## Request lifecycle and thread ownership
 

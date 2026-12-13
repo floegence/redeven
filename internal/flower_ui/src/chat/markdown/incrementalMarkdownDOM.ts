@@ -127,6 +127,11 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
     return span;
   });
   const releaseInline = (node: HTMLElement) => { inlineCleanups.get(node)?.dispose(); inlineCleanups.delete(node); };
+  const samePicture = (current: HTMLElement, incoming: HTMLElement) => {
+    const picture = current.firstElementChild;
+    return current.childNodes.length === 1 && incoming.childNodes.length === 1 && picture?.hasAttribute('data-flower-picture')
+      && picture.getAttribute('data-floe-markdown-media') === incoming.firstElementChild?.getAttribute('data-floe-markdown-media');
+  };
   const release = (id: number) => {
     const region = regions.get(id);
     region?.table?.dispose();
@@ -136,6 +141,11 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
   const replace = (change: Extract<MarkdownBlockChange, { kind: 'replace' }>, live: boolean, redecorate = false) => {
     const { id, start, token } = change.block;
     const prior = regions.get(id);
+    if (prior?.live && !redecorate && prior.start === start && prior.inline?.length === 1 && prior.inline[0].firstElementChild?.hasAttribute('data-flower-picture')
+      && token.type === 'paragraph' && token.tokens?.length === 1 && samePicture(prior.inline[0], inline(token.tokens)[0])) {
+      Object.assign(prior, { token, length: token.raw.length, incremental: false, lengths: [token.tokens[0].raw.length] });
+      return;
+    }
     const previousText = animate && !redecorate ? prior ? reveal.read([prior.element]) : '' : undefined;
     if (prior) forget(prior.start, prior.length);
     if (prior?.table && token.type === 'table') {
@@ -280,7 +290,7 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
             let keep = 0;
             while (keep < added.length && keep < change.deleteCount) {
               const current = nodes[change.from + keep];
-              if (!current.isEqualNode(added[keep]) && !retainPendingLink(current, added[keep])) break;
+              if (!current.isEqualNode(added[keep]) && !samePicture(current, added[keep]) && !retainPendingLink(current, added[keep])) break;
               keep++;
             }
             if (keep === added.length && keep === change.deleteCount) continue;

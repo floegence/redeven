@@ -7,6 +7,8 @@ import type { FlowerSurfaceAdapter } from '../../contracts/flowerSurfaceContract
 import { resolveFileLinkTarget } from '../../preview/fileLinkTarget';
 export { flowerMarkdownFilePath } from '../../preview/fileLinkTarget';
 
+export const computerPicture = /^computer:\/\/([a-zA-Z0-9_-]+)\/([a-f0-9]{64})$/u;
+
 export function htmlPreviewSourceDirectory(source: MarkdownMediaSource, workingDirectory: string): string {
   if (source.html !== undefined) return workingDirectory;
   const path = resolveFileLinkTarget(source.src ?? '', workingDirectory)?.path;
@@ -53,7 +55,7 @@ export async function resolveFlowerMarkdownMedia(
     if (source.kind === 'html') throw new Error('Remote HTML must be saved locally before previewing');
     return { src: remote, openURL: remote };
   }
-  const frame = /^computer:\/\/([a-zA-Z0-9_-]+)\/([a-f0-9]{64})$/.exec(source.src ?? '');
+  const frame = computerPicture.exec(source.src ?? '');
   let blob: Blob;
   let filePath: string | undefined;
   if (frame && source.kind === 'image' && context.adapter.loadComputerFrame) {

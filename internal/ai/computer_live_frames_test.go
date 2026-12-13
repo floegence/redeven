@@ -155,6 +155,9 @@ func TestComputerRunCompletionRetiresSamplerWithoutFailure(t *testing.T) {
 			if frame.ErrorCode != "" {
 				t.Fatalf("unexpected viewer failure: %s", frame.ErrorCode)
 			}
+			if frame.Width != 8 || frame.Height != 8 || frame.ResourceRef != "computer://target/"+frame.SHA256 {
+				t.Fatalf("missing validated screenshot dimensions: %+v", frame)
+			}
 			if _, err := runtime.ResolveComputerLiveFrame(t.Context(), "thread", "target", frame.ResourceRef); err != nil {
 				t.Fatal(err)
 			}

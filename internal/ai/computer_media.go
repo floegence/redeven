@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"image"
 	"image/png"
 	"io"
 	"os"
@@ -44,30 +45,35 @@ func (s toolMediaStore) path(ref string) (string, error) {
 }
 
 func validateComputerFrame(attachment TargetToolAttachment, body []byte) error {
+	_, err := checkedComputerFrame(attachment, body)
+	return err
+}
+
+func checkedComputerFrame(attachment TargetToolAttachment, body []byte) (image.Config, error) {
 	if !computerFrameResourcePattern.MatchString(attachment.ResourceRef) || attachment.MIMEType != "image/png" || len(body) == 0 || len(body) > maxComputerFrameBytes || attachment.SizeBytes != int64(len(body)) {
-		return errors.New("invalid computer frame descriptor")
+		return image.Config{}, errors.New("invalid computer frame descriptor")
 	}
 	sum := sha256.Sum256(body)
 	hash := hex.EncodeToString(sum[:])
 	if hash != attachment.SHA256 || !strings.HasSuffix(attachment.ResourceRef, "/"+hash) {
-		return errors.New("computer frame content changed")
+		return image.Config{}, errors.New("computer frame content changed")
 	}
-	return validateComputerPixels(body)
+	return checkedComputerPixels(body)
 }
 
-func validateComputerPixels(body []byte) error {
+func checkedComputerPixels(body []byte) (image.Config, error) {
 	if len(body) == 0 || len(body) > maxComputerFrameBytes {
-		return errors.New("invalid computer frame size")
+		return image.Config{}, errors.New("invalid computer frame size")
 	}
 	config, err := png.DecodeConfig(bytes.NewReader(body))
 	if err != nil || config.Width < 1 || config.Height < 1 || config.Width > 16384 || config.Height > 16384 || int64(config.Width)*int64(config.Height) > 32<<20 {
-		return errors.New("invalid computer frame dimensions")
+		return image.Config{}, errors.New("invalid computer frame dimensions")
 	}
 	// Decode the complete bounded image, not just its signature or header.
 	if _, err := png.Decode(bytes.NewReader(body)); err != nil {
-		return errors.New("invalid computer frame image")
+		return image.Config{}, errors.New("invalid computer frame image")
 	}
-	return nil
+	return config, nil
 }
 
 func (s toolMediaStore) put(ctx context.Context, attachment TargetToolAttachment, body []byte) error {

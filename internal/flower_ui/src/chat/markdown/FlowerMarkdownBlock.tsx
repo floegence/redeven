@@ -15,6 +15,7 @@ import { createFlowerMarkdownRenderer, isFlowerHTMLPreviewFence, readFlowerSVGCo
 import { FlowerSVGCodePreview } from './FlowerSVGCodePreview';
 import { createMarkdownRenderModel } from './streamingMarkdownModel';
 import { createIncrementalMarkdownDOM } from './incrementalMarkdownDOM';
+import { groupPictureParagraphs, type PictureLayout } from './inlinePictures';
 import { createIncrementalCitations } from './incrementalCitations';
 import { enhanceFlowerSourceIcons, flowerLinkIconAttributes, type FlowerSourceIconResolver } from './flowerSourceIcons';
 import { createFlowerFileLinkIcons } from './flowerFileLinkIcons';
@@ -47,6 +48,7 @@ export interface FlowerMarkdownBlockProps {
   mediaLabels?: MarkdownMediaLabels;
   resolveSourceIcon?: FlowerSourceIconResolver;
   resolveMedia?: MarkdownMediaProps['resolve'];
+  admitPictures?: (live: boolean) => PictureLayout;
   onOpenMediaLink?: MarkdownMediaProps['onOpenLink'];
   messageLink?: FlowerSurfaceAdapter['messageLink'];
   onOpenMediaLinkError?: (error: unknown) => void;
@@ -213,6 +215,8 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
       });
   };
 
+  let pictures: PictureLayout | undefined;
+  let firstPictureLive: boolean | undefined;
   const decorateRegion = (element: HTMLElement, token: import('marked').Token, live: boolean) => createRoot(dispose => {
     const cleanups: (() => void)[] = [];
     const finishers: (() => void)[] = [];
@@ -238,6 +242,19 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
     for (const node of element.querySelectorAll<HTMLElement>('[data-floe-markdown-media]')) {
       const source = readMarkdownMediaPlaceholder(node);
       if (!source) continue;
+      if (source.kind === 'image' && source.src) {
+        if (firstPictureLive === undefined) {
+          pictures = props.admitPictures?.(live);
+          firstPictureLive = live || pictures?.live === true;
+        }
+        const size = pictures?.size(source.src);
+        node.dataset.flowerPicture = size ? 'sized' : '';
+        if (size) {
+          node.style.setProperty('--flower-picture-width', `${size.width}px`);
+          node.style.setProperty('--flower-picture-height', `${size.height}px`);
+          node.style.setProperty('--flower-picture-ratio', String(size.width / size.height));
+        }
+      }
       const htmlPreviewToken = isFlowerHTMLPreviewFence(token) ? token : undefined;
       const state = htmlPreviewToken && !isClosedFence(htmlPreviewToken.raw)
         ? live ? 'generating' as const : 'incomplete' as const : undefined;
@@ -313,7 +330,11 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
     const fallback = textSource ? undefined : props.content;
     untrack(() => {
       dom ??= createIncrementalMarkdownDOM(marked, contentRef, decorateRegion, citations.locate, token => token.type === 'code' && 'text' in token && props.citationLabels && parseFlowerSourceFence(token as { text: string; lang?: string; raw?: string }) ? sourcesRef : contentRef, citations.forget);
-      model ??= createMarkdownRenderModel(marked, (update, live, reset) => dom!.apply(update, live, reset), {
+      model ??= createMarkdownRenderModel(marked, (update, live, reset) => {
+        const first = firstPictureLive === undefined;
+        dom!.apply(update, live, reset);
+        if (!live && firstPictureLive === false && (first || reset)) groupPictureParagraphs(contentRef);
+      }, {
         reset: citations.reset, append: citations.index.append,
       });
       model.update(() => fallback ?? props.content, streaming, textSource, key);
@@ -355,6 +376,11 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
     const markLoaded = (event: Event) => {
       const media = event.target;
       if (media instanceof HTMLElement && media.matches('img.chat-media-image, video.chat-media-video')) media.dataset.flowerMediaLoaded = '';
+      if (pictures && media instanceof HTMLImageElement && media.matches('img.chat-media-image')) {
+        const node = media.closest('[data-flower-picture]');
+        const source = node && readMarkdownMediaPlaceholder(node)?.src;
+        if (source) pictures.decoded(source, media);
+      }
     };
     node.addEventListener('load', markLoaded, true);
     node.addEventListener('loadeddata', markLoaded, true);

@@ -13,6 +13,7 @@ import { FilePreviewSurface } from './widgets/FilePreviewSurface';
 import { floatingWindowStorageKey } from './widgets/PersistentFloatingWindow';
 import { removeUIStorageItem } from './services/uiStorage';
 import { FlowerMarkdownBlock } from '../../../../flower_ui/src/chat/markdown/FlowerMarkdownBlock';
+import { createFlowerPictureLayouts } from '../../../../flower_ui/src/chat/markdown/inlinePictures';
 import { markdownMediaEnUS } from '../../../../flower_ui/src/chat/markdown/mediaCopy';
 import { adapter, liveBootstrap, renderSurfaceWithAdapter, thread, waitFor } from './FlowerSurface.media.test-support';
 import { FlowerSurface, createFlowerComposerDraftCoordinator, type FlowerSurfaceAdapter } from '../../../../flower_ui/src';
@@ -35,6 +36,134 @@ async function imageBlob(): Promise<Blob> {
 }
 
 describe('Flower inline media', () => {
+  it.each([[300, 320, 300, 320], [1920, 1080, 896, 504], [320, 1200, 153.6, 576], [48, 12, 48, 96]])(
+    'reserves a validated %i×%i screenshot before resolution, including error and retry', async (width, height, renderedWidth, reservedHeight) => {
+      await page.viewport(1280, 800);
+      const root = document.createElement('div'); root.style.width = '896px'; document.body.append(root);
+      const layouts = createFlowerPictureLayouts();
+      const ref = `computer://target/${'a'.repeat(64)}`;
+      layouts.observeFrame('thread', { target_id: 'target', session_id: 'viewer', sequence: 1, viewer_revision: 1,
+        mime_type: 'image/png', resource_ref: ref, sha256: 'a'.repeat(64), width, height });
+      const src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"/>`);
+      const resolve = vi.fn(async () => ({ src })).mockRejectedValueOnce(new Error('Unavailable'));
+      const dispose = render(() => <FlowerMarkdownBlock content={`![Capture](${ref})\n\nReading position.`} mediaEnabled
+        admitPictures={live => layouts.admit('thread', 'message', live)} resolveMedia={resolve} copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
+      onTestFinished(() => { dispose(); root.remove(); });
+      const geometry = () => ['.chat-media-viewport', '.chat-media-header', '.flower-chat-md-committed-segment:last-child p'].map(selector => {
+        const rect = root.querySelector(selector)!.getBoundingClientRect(); return [rect.y, rect.width, rect.height];
+      });
+      const initial = geometry();
+      expect(initial[0][2]).toBeCloseTo(reservedHeight, 0);
+      expect(initial[1][1]).toBeCloseTo(Math.max(240, renderedWidth), 0);
+      await waitFor(() => Boolean(root.querySelector('.chat-media-retry')));
+      expect(geometry()).toEqual(initial);
+      root.querySelector<HTMLButtonElement>('.chat-media-retry')!.click();
+      await waitFor(() => Boolean(root.querySelector('img[data-flower-media-loaded]')));
+      expect(geometry()).toEqual(initial);
+      const image = root.querySelector('img')!.getBoundingClientRect();
+      expect(image.width).toBeCloseTo(renderedWidth, 0);
+      expect(image.height).toBeCloseTo(Math.min(height, reservedHeight), 0);
+      root.style.width = '280px';
+      expect(root.scrollWidth).toBe(280);
+      expect(geometry()[0][2]).toBeCloseTo(Math.min(576, Math.max(96, height * Math.min(1, 280 / width))), 0);
+    });
+
+  it('pins the first picture layout through draft publication and reuses decoded dimensions only for a new message', async () => {
+    await page.viewport(1280, 900);
+    const root = document.createElement('div'); root.style.width = '896px'; document.body.append(root);
+    const layouts = createFlowerPictureLayouts();
+    const ref = `computer://target/${'a'.repeat(64)}`;
+    const src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="320"/>');
+    const mount = (message: string, live: boolean, content: string) => render(() => <FlowerMarkdownBlock content={content} mediaEnabled
+      streaming={live} admitPictures={streaming => layouts.admit('thread', message, streaming)} resolveMedia={async () => ({ src })}
+      copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
+    const pair = `![First](${ref})\n\n![Second](/local.png)`;
+    let dispose = mount('draft', true, pair);
+    onTestFinished(() => { dispose(); root.remove(); });
+    const heights = () => [...root.querySelectorAll('.chat-media-viewport')].map(node => node.clientHeight);
+    await waitFor(() => Boolean(root.querySelector('img[data-flower-media-loaded]')));
+    expect(heights()).toEqual([504, 504]);
+    dispose(); dispose = mount('draft', false, pair);
+    expect(heights()).toEqual([504, 504]);
+    dispose(); dispose = mount('next', false, `![First](${ref})\n\nSeparate.\n\n![Second](/local.png)`);
+    expect(heights()).toEqual([320, 504]);
+  });
+
+  it.each(['\n\n', '\n', '  \n'])('pairs only adjacent standalone pictures at reading width with separator %j', async separator => {
+    await page.viewport(1280, 900);
+    const root = document.createElement('div');
+    root.style.width = '896px'; document.body.append(root);
+    const content = `![Light](/light.png)${separator}[Dark](/dark.png)\n\nReading position.\n\n![Single](/single.png)\n\nText ![Mixed](/mixed.png)`;
+    const src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="320"/>');
+    const resolve = vi.fn(async () => ({ src, preview: { label: 'Preview', onSelect: vi.fn() }, reveal: { label: 'Folder', onSelect: vi.fn() } }));
+    const dispose = render(() => <FlowerMarkdownBlock content={content} mediaEnabled resolveMedia={resolve} copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
+    onTestFinished(() => { dispose(); root.remove(); });
+    const canvases = [...root.querySelectorAll<HTMLElement>('.chat-media-viewport')];
+    expect(canvases).toHaveLength(4);
+    const geometry = () => canvases.map(node => { const rect = node.getBoundingClientRect(); return [rect.left, rect.top, rect.width, rect.height]; });
+    const before = geometry();
+    expect(before[0].slice(2)).toEqual([440, 320]);
+    expect(before[1]).toEqual([before[0][0] + 456, before[0][1], 440, 320]);
+    expect(before.slice(2).map(rect => rect[2])).toEqual([896, 896]);
+    await waitFor(() => root.querySelectorAll('img[data-flower-media-loaded]').length >= 2);
+    expect(geometry()).toEqual(before);
+    const picture = root.querySelector('img')!;
+    expect([picture.width, picture.height]).toEqual([300, 320]);
+    expect(root.querySelector('.chat-media-header')!.querySelectorAll('button')).toHaveLength(2);
+    expect(document.elementFromPoint(before[0][0] + 400, before[0][1] + 80)?.closest('button')).toBeNull();
+    expect(document.elementFromPoint(before[0][0] + 150, before[0][1] + 80)?.closest('button')).not.toBeNull();
+    root.style.width = '390px';
+    expect(geometry().map(rect => rect[2])).toEqual([390, 390, 390, 390]);
+    expect(geometry()[1][1]).toBeGreaterThan(geometry()[0][1] + 219);
+    root.style.width = '896px';
+    expect(geometry()).toEqual(before);
+    expect(root.querySelector('img')).toBe(picture);
+  });
+
+  it('does not reflow an admitted image when its neighbour streams in or the answer seals', async () => {
+    await page.viewport(1280, 900);
+    const root = document.createElement('div'); root.style.width = '896px'; document.body.append(root);
+    const [content, setContent] = createSignal('![First](/first.png)\n\n');
+    const [live, setLive] = createSignal(true);
+    const resolve = vi.fn(async () => ({ src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="320"/>') }));
+    const dispose = render(() => <FlowerMarkdownBlock content={content()} mediaEnabled streaming={live()} resolveMedia={resolve} copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
+    onTestFinished(() => { dispose(); root.remove(); });
+    await waitFor(() => Boolean(root.querySelector('img[data-flower-media-loaded]')));
+    const first = root.querySelector('.chat-media-viewport')!;
+    const before = first.getBoundingClientRect().toJSON();
+    for (const delta of ['![Second]', '(/second.png)', '\n\n', 'Reading position.']) {
+      setContent(previous => previous + delta);
+      expect(root.querySelector('.chat-media-viewport')!.getBoundingClientRect().toJSON()).toEqual(before);
+    }
+    setLive(false);
+    expect(root.querySelector('.chat-media-viewport')).toBe(first);
+    expect(first.getBoundingClientRect().toJSON()).toEqual(before);
+    expect(root.querySelectorAll('.chat-media-viewport')[1].getBoundingClientRect().top).toBeGreaterThan(before.bottom);
+    await waitFor(() => root.querySelectorAll('img[data-flower-media-loaded]').length === 2);
+    expect(resolve).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps odd pictures full width and drops obsolete pairs on a corrected snapshot', async () => {
+    await page.viewport(1280, 900);
+    const root = document.createElement('div'); root.style.width = '656px'; document.body.append(root);
+    const first = '![Light](/light.png)';
+    const second = '![Dark](/dark.png)';
+    const [content, setContent] = createSignal(`${first}\n\n${second}\n${first}\n\nText.\n\n${second}`);
+    const dispose = render(() => <FlowerMarkdownBlock content={content()} mediaEnabled resolveMedia={() => new Promise(() => {})}
+      copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
+    onTestFinished(() => { dispose(); root.remove(); });
+    const widths = () => [...root.querySelectorAll('.chat-media-viewport')].map(node => node.clientWidth);
+    expect(widths()).toEqual([320, 320, 656, 656]);
+    const retained = root.querySelector('.chat-media-viewport');
+    setContent(`${first}\n\nCorrected.\n\n${second}\n\n- ${first}\n\n${second}\n\n\`\`\`text\n${first}\n\n\`\`\`\n\n${second}`);
+    expect(root.querySelector('.chat-media-viewport')).toBe(retained);
+    expect(widths()).toEqual([656, 656, expect.any(Number), 656, 656]);
+    expect(widths()[2]).toBeGreaterThan(600);
+    expect(root.querySelector('li .chat-media-viewport')).toBeTruthy();
+    expect(root.querySelector('pre .chat-media-viewport')).toBeNull();
+    expect(root.querySelector('[data-picture-column]')).toBeNull();
+  });
+
   it.each([1280, 390])('keeps the paragraph after a delayed Markdown image steady through failure and retry at %ipx', async width => {
     await page.viewport(width, 800);
     const root = document.createElement('div');

@@ -173,6 +173,7 @@ import { FlowerSetupWelcome } from './chat/FlowerSetupWelcome';
 import type { FlowerChatContextChip, FlowerChatContextSnapshotPreview } from './contracts/flowerChatContextTypes';
 import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
 import { htmlPreviewSourceDirectory, openHtmlPreviewLink, resolveFlowerMarkdownMedia } from './chat/markdown/flowerMarkdownMedia';
+import { createFlowerPictureLayouts } from './chat/markdown/inlinePictures';
 import { selectFileLinkTarget } from './preview/fileLinkTarget';
 import type { FlowerSubagentsCopy, FlowerSurfaceCopy } from './copy';
 import { DEFAULT_FLOWER_SURFACE_COPY } from './copy';
@@ -2909,6 +2910,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return String(++filesystemRevision);
   });
   const selectedThreadWorkingDirectory = createMemo(() => normalizeAbsolutePath(selectedThread()?.working_dir ?? ''));
+  const pictureLayouts = createMemo(() => { filesystemScopeKey(); return createFlowerPictureLayouts(); });
   const createThreadMedia = (thread: Accessor<FlowerThreadSnapshot | null | undefined>) => {
     const threadID = createMemo(() => thread()?.thread_id ?? '');
     const workingDirectory = createMemo(() => normalizeAbsolutePath(thread()?.working_dir ?? ''));
@@ -2963,7 +2965,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           get copy() { return copy().chat.media; },
         }).catch(error => { if (!signal.aborted) throw error; });
       };
-      return { resolve, openLink };
+      const layouts = pictureLayouts();
+      return { resolve, openLink, admitPictures: (id: string, live: boolean) => layouts.admit(owner, id, live) };
     });
   };
   const draftWorkingDirectory = createMemo(() => normalizeAbsolutePath(currentComposerSessionDraft().workingDirDraft ?? ''));
@@ -6636,6 +6639,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (frame.error_code) { batch(() => { setComputerViewerAssistance(frame.error_code === 'computer_control_required' ? frame.assistance_kind || 'inspection' : undefined); setComputerLiveFrame(undefined); setComputerViewFailed(true); }); return; }
       const previous = computerLiveFrame()?.computer_frame;
       if (previous?.session_id === frame.session_id && previous.sequence >= frame.sequence) return;
+      pictureLayouts().observeFrame(envelope.thread_id, frame);
       setComputerLiveFrame(envelope);
       computerLastFrameAt = Date.now();
       computerRateFrames++;
@@ -13658,6 +13662,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           htmlPreviews={props.embeddedConversation?.htmlPreviews}
           resolveSourceIcon={props.adapter.resolveSourceIcon}
           resolveMedia={media().resolve}
+          admitPictures={live => media().admitPictures(message().id, live)}
           onOpenMediaLink={media().openLink}
           onOpenMediaLinkError={error => notifyThreadActionError(getErrorMessage(error))}
           copyCodeLabel={copy().chat.copyCode}

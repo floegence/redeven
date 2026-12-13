@@ -1,9 +1,34 @@
 import { describe, expect, it, vi } from 'vitest';
 import { flowerMarkdownFilePath, htmlPreviewSourceDirectory, openHtmlPreviewLink, resolveFlowerMarkdownMedia } from './flowerMarkdownMedia';
 import { markdownMediaEnUS } from './mediaCopy';
+import { createFlowerPictureLayouts } from './inlinePictures';
 import type { FlowerSurfaceAdapter } from '../../contracts/flowerSurfaceContracts';
 
 describe('Flower Markdown resource resolution', () => {
+  it('only carries validated screenshot geometry across messages of the same thread, target and revision', () => {
+    const pictures = createFlowerPictureLayouts();
+    const sha256 = 'a'.repeat(64);
+    const ref = `computer://target/${sha256}`;
+    const frame = { session_id: 'viewer', target_id: 'target', mime_type: 'image/png', viewer_revision: 4, sequence: 3,
+      sha256, resource_ref: ref, width: 300, height: 320 };
+    const draft = pictures.admit('one', 'draft', true);
+    expect(draft.size(ref)).toBeUndefined();
+    for (const changes of [{ frame_id: 'private' }, { target_id: 'other' }, { sha256: 'b'.repeat(64) }, { width: 0 },
+      { height: -1 }, { width: 1.5 }, { width: Infinity }, { width: 16384, height: 16384 }]) pictures.observeFrame('one', { ...frame, ...changes });
+    expect(pictures.admit('one', 'unverified', false).size(ref)).toBeUndefined();
+    pictures.observeFrame('one', frame);
+    expect(pictures.admit('one', 'draft', false)).toBe(draft);
+    expect(draft.size(ref)).toBeUndefined();
+    const next = pictures.admit('one', 'next', false);
+    expect(next.size(ref)).toEqual({ width: 300, height: 320 });
+    expect(next.size(`computer://other/${sha256}`)).toBeUndefined();
+    expect(next.size(`computer://target/${'b'.repeat(64)}`)).toBeUndefined();
+    expect(pictures.admit('two', 'next', false).size(ref)).toBeUndefined();
+    for (const path of ['/capture.png', 'https://example.com/image.png']) {
+      next.decoded(path, { naturalWidth: 300, naturalHeight: 320 } as HTMLImageElement);
+      expect(pictures.admit('one', 'later', false).size(path)).toBeUndefined();
+    }
+  });
   it('opens a source citation with a filesystem path and a separate line destination', async () => {
     const openMessageFile = vi.fn(async () => undefined);
     const signal = new AbortController().signal;
