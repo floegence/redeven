@@ -12,7 +12,7 @@ import { resolveFlowerProviderModels, serializeFlowerProvider } from '../../../.
 import type { FlowerProviderDraft, FlowerProviderModel } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 
 const copy = DEFAULT_FLOWER_SURFACE_COPY.settings.dialog;
-const catalog: FlowerProviderModel[] = [{ capability_source: 'openai_models', model_name: 'auto%2Fagent', wire_model_name: 'auto/agent', display_name: 'Gateway Agent', context_window: 922000, max_output_tokens: 128000, input_modalities: ['text', 'image'], supports_tools: true, reasoning_capability: { kind: 'effort', wire_shape: 'openai_responses_reasoning_effort', supported_levels: ['low', 'xhigh', 'max', 'ultra'] } }, { model_name: 'unknown', status: 'needs_configuration' }];
+const catalog: FlowerProviderModel[] = [{ capability_source: 'openai_models', model_name: 'auto%2Fagent', wire_model_name: 'auto/agent', display_name: 'Gateway Agent', context_window: 922000, max_output_tokens: 128000, input_modalities: ['text', 'image'], supports_tools: true, reasoning_capability: { kind: 'effort', wire_shape: 'openai_responses_reasoning_effort', supported_levels: ['low', 'xhigh', 'max', 'ultra', 'persistent'] } }, { model_name: 'unknown', status: 'needs_configuration' }];
 let dispose: (() => void) | undefined;
 let host: HTMLElement;
 let style: HTMLStyleElement;
@@ -110,7 +110,7 @@ for (const surface of ['desktop', 'env'] as const) for (const width of [1280, 39
     const save = () => page.getByRole('button', { name: copy.saveProvider, exact: true });
     await userEvent.click(save());
     expect(confirm).toHaveBeenCalledTimes(1);
-    expect(confirm.mock.calls[0][0].models[0]).toMatchObject({ context_window: 922000, max_output_tokens: 128000, input_modalities: ['text', 'image'], reasoning_capability: { supported_levels: ['low', 'xhigh', 'max', 'ultra'] } });
+    expect(confirm.mock.calls[0][0].models[0]).toMatchObject({ context_window: 922000, max_output_tokens: 128000, input_modalities: ['text', 'image'], reasoning_capability: { supported_levels: ['low', 'xhigh', 'max', 'ultra', 'persistent'] } });
     expect(provider().model_selection?.model_overrides).toEqual([]);
     setOpen(true);
     await expect.element(selected).toBeChecked();
@@ -150,6 +150,6 @@ for (const surface of ['desktop', 'env'] as const) for (const width of [1280, 39
     await userEvent.click(save());
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(provider().model_selection?.model_overrides).toEqual([]);
-    expect(provider().models[0].reasoning_capability?.supported_levels).toContain('ultra');
+    expect(provider().models[0].reasoning_capability?.supported_levels).toEqual(['low', 'xhigh', 'max', 'ultra', 'persistent']);
   });
 }

@@ -19,7 +19,8 @@ export type FlowerProviderType =
 export type FlowerWebSearchSource = 'native' | 'brave';
 export type FlowerWebSearchPolicy = Readonly<{ editable: boolean; default_enabled: boolean; default_model_enabled: boolean; default_fetch_source: 'direct' | 'deepseek'; enabled: boolean; source: FlowerWebSearchSource; supported_sources: readonly FlowerWebSearchSource[] }>;
 
-export type FlowerReasoningLevel = 'default' | 'off' | 'on' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra';
+export const FLOWER_REASONING_LEVELS = ['default', 'off', 'on', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent'] as const;
+export type FlowerReasoningLevel = typeof FLOWER_REASONING_LEVELS[number];
 
 export type FlowerReasoningSelection = Readonly<{
   level?: FlowerReasoningLevel;

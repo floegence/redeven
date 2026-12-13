@@ -256,6 +256,10 @@ export const redevenWireSchemas = {
                   {
                     "kind": "literal",
                     "value": "ultra"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "persistent"
                   }
                 ]
               },

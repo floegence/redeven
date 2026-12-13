@@ -15,16 +15,17 @@ type AIReasoningSelection = flconfig.ReasoningSelection
 type AIReasoningLevel = flconfig.ReasoningLevel
 
 const (
-	AIReasoningLevelDefault = flconfig.ReasoningLevelDefault
-	AIReasoningLevelOff     = flconfig.ReasoningLevelOff
-	AIReasoningLevelOn      = flconfig.ReasoningLevelOn
-	AIReasoningLevelMinimal = flconfig.ReasoningLevelMinimal
-	AIReasoningLevelLow     = flconfig.ReasoningLevelLow
-	AIReasoningLevelMedium  = flconfig.ReasoningLevelMedium
-	AIReasoningLevelHigh    = flconfig.ReasoningLevelHigh
-	AIReasoningLevelXHigh   = flconfig.ReasoningLevelXHigh
-	AIReasoningLevelMax     = flconfig.ReasoningLevelMax
-	AIReasoningLevelUltra   = flconfig.ReasoningLevelUltra
+	AIReasoningLevelDefault    = flconfig.ReasoningLevelDefault
+	AIReasoningLevelOff        = flconfig.ReasoningLevelOff
+	AIReasoningLevelOn         = flconfig.ReasoningLevelOn
+	AIReasoningLevelMinimal    = flconfig.ReasoningLevelMinimal
+	AIReasoningLevelLow        = flconfig.ReasoningLevelLow
+	AIReasoningLevelMedium     = flconfig.ReasoningLevelMedium
+	AIReasoningLevelHigh       = flconfig.ReasoningLevelHigh
+	AIReasoningLevelXHigh      = flconfig.ReasoningLevelXHigh
+	AIReasoningLevelMax        = flconfig.ReasoningLevelMax
+	AIReasoningLevelUltra      = flconfig.ReasoningLevelUltra
+	AIReasoningLevelPersistent = flconfig.ReasoningLevelPersistent
 )
 
 type AIReasoningCapability struct {

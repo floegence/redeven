@@ -5175,6 +5175,7 @@
       "xhigh": "Muy alto",
       "max": "Máximo",
       "ultra": "Ultra",
+      "persistent": "Persistente",
       "label": "Razonamiento",
       "defaultLabel": "Razonamiento predeterminado",
       "reset": "Restablecer razonamiento",

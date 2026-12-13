@@ -1664,6 +1664,7 @@
       "xhigh": "非常に高い",
       "max": "最大",
       "ultra": "ウルトラ",
+      "persistent": "持続",
       "label": "推論",
       "defaultLabel": "デフォルトの推論設定",
       "reset": "推論設定をリセット",

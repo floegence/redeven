@@ -1,13 +1,12 @@
 import { reasoningControlEnUS, type ReasoningControlCopy } from './i18n/reasoningControlMessages';
-import type {
-  FlowerReasoningCapability,
-  FlowerReasoningLevel,
-  FlowerReasoningSelection,
+import {
+  FLOWER_REASONING_LEVELS,
+  type FlowerReasoningCapability,
+  type FlowerReasoningLevel,
+  type FlowerReasoningSelection,
 } from './contracts/flowerSurfaceContracts';
 
 type JsonRecord = Record<string, unknown>;
-
-const REASONING_LEVELS = new Set<FlowerReasoningLevel>(['default', 'off', 'on', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
 
 function recordValue(value: unknown): JsonRecord | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as JsonRecord : null;
@@ -29,7 +28,7 @@ function stringList(raw: unknown): readonly string[] | undefined {
 
 export function normalizeFlowerReasoningLevel(raw: unknown): FlowerReasoningLevel | undefined {
   const value = trim(raw).toLowerCase();
-  return REASONING_LEVELS.has(value as FlowerReasoningLevel) ? value as FlowerReasoningLevel : undefined;
+  return FLOWER_REASONING_LEVELS.find((level) => level === value);
 }
 
 export function parseFlowerReasoningLevel(raw: unknown): FlowerReasoningLevel | undefined {
@@ -146,7 +145,7 @@ export function flowerReasoningCapabilityLevels(capability: FlowerReasoningCapab
   const levels = new Set(capability.supported_levels ?? []);
   levels.add('default');
   if (capability.disable_supported) levels.add('off');
-  return [...REASONING_LEVELS].filter((level) => levels.has(level));
+  return FLOWER_REASONING_LEVELS.filter((level) => levels.has(level));
 }
 
 export function effectiveFlowerReasoningSelection(

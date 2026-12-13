@@ -5175,6 +5175,7 @@
       "xhigh": "Sehr hoch",
       "max": "Maximal",
       "ultra": "Ultra",
+      "persistent": "Ausdauernd",
       "label": "Denken",
       "defaultLabel": "Standard-Denkeinstellung",
       "reset": "Denkeinstellung zurücksetzen",

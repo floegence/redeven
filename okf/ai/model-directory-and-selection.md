@@ -3,7 +3,7 @@ type: AI Configuration Contract
 title: Model directory and selection
 tags: [ai, models, providers, settings]
 lifecycle: contract
-reviewed_at: "2026-11-23"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Runtime owns atomic metadata. Background refresh is disclosed, opt-in and exclud
 # Contract
 
 Keep selection, sparse overrides, custom models and default identity separate from metadata and visibility. Refresh atomically or reject conflicting metadata unchanged. Retain full wire IDs, provenance and explicit limits/modalities/tools/efforts across restart; only reported fields override current reviewed defaults. A reasoning boolean does not imply effort controls. Unknown models need explicit serving facts and selection. Cloud uses its catalog protocol without dispatch discovery; special inventories retain their own contracts.
+
+Floret filters unfamiliar effort names during OpenAI inventory parsing, not when validating user selections. Keep the model and its recognized levels, including `persistent` when advertised. An all-unknown list overrides shipped effort controls without exposing a choice. Never downgrade or forward an unsupported selection.
 
 Settings show unknown capabilities, usable input budget and warnings above endpoint limits. Reset restores endpoint facts. Provider editor and personal defaults share one read per revision, not edit permissions. Switch using acknowledged configuration; disabling a provider retains saved model ID. Same-owner failure keeps confirmed settings, Retry only reads; changed authority retires form/results.
 

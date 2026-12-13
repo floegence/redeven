@@ -172,6 +172,7 @@ describe('Flower reasoning settings authority', () => {
   });
   it.each([
     { name: 'declared effort', cap: { kind: 'effort', supported_levels: ['low', 'medium', 'xhigh'], disable_supported: true, default_level: 'default' }, labels: ['Default', 'Off', 'Low', 'Med', 'XHigh'], choice: 'XHigh', level: 'xhigh', width: 1280 },
+    { name: 'persistent gateway effort on a narrow screen', cap: { kind: 'effort', supported_levels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent'] }, labels: ['Default', 'Low', 'Med', 'High', 'XHigh', 'Max', 'Ultra', 'Persistent'], choice: 'Persistent', level: 'persistent', width: 390 },
     { name: 'boolean toggle on a narrow screen', cap: { kind: 'toggle', supported_levels: ['on'], disable_supported: true, default_level: 'default' }, labels: ['Default', 'Off', 'On'], choice: 'On', level: 'on', width: 390 },
   ] as const)('preserves $name through remount and launch', async ({ cap, labels, choice, level, width }) => {
     await page.viewport(width, 900);

@@ -32,12 +32,15 @@ describe('Reasoning control semantics', () => {
       const name = key.split('.').at(-1)! as keyof typeof zhCN.flowerSurface.reasoningControl;
       return zhCN.flowerSurface.reasoningControl[name];
     } });
-    mount(effort, 'segment', undefined, copy);
+    const change = mount({ ...effort, supported_levels: ['low', 'high', 'max', 'persistent'] }, 'segment', undefined, copy);
     const trigger = root.querySelector<HTMLButtonElement>('button')!;
     expect(trigger.textContent).toBe('默认');
     expect(trigger.title).toBe('使用模型默认推理配置');
     trigger.click();
-    expect(Array.from(document.querySelectorAll('[role="menuitemradio"]')).map((item) => item.textContent)).toEqual(['默认', '关闭', '低', '高', '最高']);
+    expect(Array.from(document.querySelectorAll('[role="menuitemradio"]')).map((item) => item.textContent)).toEqual(['默认', '关闭', '低', '高', '最高', '持久']);
+    await userEvent.click(page.getByRole('menuitemradio', { name: '持久', exact: true }));
+    expect(change).toHaveBeenLastCalledWith({ level: 'persistent' });
+    expect(trigger.textContent).toBe('持久');
     expect(root.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
   });
 
@@ -165,6 +168,7 @@ it('offers advertised Ultra without adding it to ordinary model capabilities', a
   const change = mount({ kind: 'effort', supported_levels: ['low', 'ultra'] });
   const trigger = root.querySelector<HTMLButtonElement>('button')!;
   trigger.click();
+  expect(page.getByRole('menuitemradio', { name: 'Persistent', exact: true }).query()).toBeNull();
   await userEvent.click(page.getByRole('menuitemradio', { name: 'Ultra', exact: true }));
   expect(change).toHaveBeenLastCalledWith({ level: 'ultra' });
   expect(trigger.textContent).toBe('Ultra');

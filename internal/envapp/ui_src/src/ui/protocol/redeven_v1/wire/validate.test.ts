@@ -3,6 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { validateRedevenWireValue } from './validate';
 
 describe('validateRedevenWireValue', () => {
+  it('accepts persistent in Flower events but rejects unrecognized selections', () => {
+    const event = (level: string) => ({
+      event_type: 'thread_state', at_unix_ms: 1, endpoint_id: 'local', thread_id: 'thread', run_id: 'run',
+      waiting_prompt: { message_id: 'message', prompt_id: 'prompt', tool_id: 'tool', tool_name: 'ask', reasoning_selection: { level } },
+    });
+    expect(validateRedevenWireValue('wire_ai_event_notify', event('persistent'))).toEqual(event('persistent'));
+    expect(() => validateRedevenWireValue('wire_ai_event_notify', event('future'))).toThrow();
+  });
+
   it('accepts an exact response shape', () => {
     expect(validateRedevenWireValue('wire_fs_list_resp', { entries: [] })).toEqual({ entries: [] });
   });

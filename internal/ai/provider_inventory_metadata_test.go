@@ -79,6 +79,44 @@ func TestProviderInventoryMetadataPartialKnownAndExplicitRejection(t *testing.T)
 	}
 }
 
+func TestProviderInventoryKeepsModelsWithNewEfforts(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"data":[
+			{"id":"gateway/agent","context_window":64000,"max_output_tokens":4096,"tool_call":true,
+			 "reasoning_levels":["low","ultra","persistent","future"],
+			 "supported_reasoning_levels":[{"effort":"low"},{"effort":"ultra"},{"effort":"persistent"},{"effort":"future"}]},
+			{"id":"gpt-6.1-sol","reasoning_levels":["future"]},
+			{"id":"other","reasoning_levels":["high"]}
+		],"has_more":false}`))
+	}))
+	defer server.Close()
+	for _, kind := range []string{"openai", "openai_compatible"} {
+		t.Run(kind, func(t *testing.T) {
+			root := t.TempDir()
+			provider := config.AIProvider{ID: "gateway", Type: kind, BaseURL: server.URL, ModelSelection: &config.AIModelSelection{SelectedModels: []string{"gateway%2Fagent"}}}
+			cfg := &config.AIConfig{Providers: []config.AIProvider{provider}}
+			manager := newModelCatalogManager(root, nil, (&Service{}).discoverProviderCatalog, nil)
+			manager.configure(cfg)
+			result, err := manager.sync(t.Context(), providerCatalogRequest(provider, ""))
+			if err != nil || len(result.Models) != 3 {
+				t.Fatalf("incomplete inventory: %+v, %v", result, err)
+			}
+			for _, resolved := range []*config.AIConfig{manager.resolve(cfg), config.WithLocalModelCatalogs(cfg, root, nil)} {
+				models := resolved.Providers[0].CatalogModels()
+				if len(models) != 3 || models[0].EffectiveWireModelName() != "gateway/agent" || models[0].ContextWindow != 64000 || !slices.Equal(models[0].ReasoningCapability.SupportedLevels, []string{"low", "ultra", "persistent"}) {
+					t.Fatalf("lost gateway facts: %+v", models)
+				}
+				if models[1].ReasoningCapability.Kind != "effort" || len(models[1].ReasoningCapability.SupportedLevels) != 0 || !slices.Equal(models[2].ReasoningCapability.SupportedLevels, []string{"high"}) {
+					t.Fatalf("invented controls or dropped sibling: %+v", models)
+				}
+				if err := config.ValidateAIReasoningSelection(models[0].ReasoningCapability, config.AIReasoningSelection{Level: "future"}); err == nil {
+					t.Fatal("unknown selection accepted")
+				}
+			}
+		})
+	}
+}
+
 func TestProviderInventoryRejectsConflictsWithoutPublishingPartialSnapshot(t *testing.T) {
 	body := `{"data":[{"id":"auto/agent","context_window":64000,"max_output_tokens":4096,"tool_call":true}]}`
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(body)) }))
@@ -91,7 +129,7 @@ func TestProviderInventoryRejectsConflictsWithoutPublishingPartialSnapshot(t *te
 	if _, err := m.sync(t.Context(), providerCatalogRequest(p, "")); err != nil {
 		t.Fatal(err)
 	}
-	for _, invalid := range []string{`{"id":"a","context_window":100,"context_length":200}`, `{"id":"a","tool_call":false,"supported_parameters":["tools"]}`, `{"id":"a","reasoning_levels":["invented"]}`} {
+	for _, invalid := range []string{`{"id":"a","context_window":100,"context_length":200}`, `{"id":"a","tool_call":false,"supported_parameters":["tools"]}`, `{"id":"a","reasoning_levels":["high","high"]}`, `{"id":"a","reasoning_levels":["high"],"supported_reasoning_levels":[{"effort":"low"}]}`} {
 		body = `{"data":[{"id":"first"},` + invalid + `]}`
 		if _, err := m.sync(t.Context(), providerCatalogRequest(p, "")); err == nil {
 			t.Fatal("invalid metadata accepted")

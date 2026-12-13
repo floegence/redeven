@@ -1438,6 +1438,7 @@
     "xhigh": "XHigh",
     "max": "Max",
     "ultra": "Ultra",
+    "persistent": "Persistent",
     "label": "Reasoning",
     "defaultLabel": "Default reasoning",
     "reset": "Reset reasoning",

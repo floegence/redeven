@@ -5175,6 +5175,7 @@
       "xhigh": "極高",
       "max": "最高",
       "ultra": "超強",
+      "persistent": "持久",
       "label": "推理",
       "defaultLabel": "預設推理設定",
       "reset": "重設推理設定",
