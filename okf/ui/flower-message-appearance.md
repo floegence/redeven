@@ -3,11 +3,11 @@ type: UI Contract
 title: Flower message appearance
 tags: [flower, themes, accessibility, selection]
 lifecycle: contract
-reviewed_at: "2026-12-11"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
-Shared Flower uses Floe colors for compact reading and contrasting sent-message selection. Answered receipts retain every complete question followed by its answer in canonical order, without disclosure or choices. Questions use regular weight, answers medium weight, and a quiet check accompanies the localized status.
+Shared Flower uses Floe colors for compact reading and continuous native selection across messages. Answered receipts retain every complete question followed by its answer in canonical order, without disclosure or choices. Questions use regular weight, answers medium weight, and a quiet check accompanies the localized status.
 
 # Contract
 
@@ -21,7 +21,7 @@ User text and assistant replies share weight 500 for plain text, Markdown paragr
 
 ## Filled messages and content
 
-Sent text and answered receipts use `floe-well-on-plane` with 4% foreground mix, group corners and 16px horizontal padding. Body ink ≥7:1 and at least as strong as assistant ink on the same surface. Only status/redaction is secondary. Separate responses with quiet dividers. Align text/placeholders/actions at right. Fit short text intrinsically; cap at 78% of full transcript on desktop, full column on narrow. Code/error insets and queued input retain independent readable selection roles.
+Sent text and answered receipts use `floe-well-on-plane` with 4% foreground mix, group corners and 16px horizontal padding. Body ink ≥7:1 and at least as strong as assistant ink on the same surface. Only status/redaction is secondary. Separate responses with quiet dividers. Align text/placeholders/actions at right. Fit short text intrinsically; cap at 78% of full transcript on desktop, full column on narrow.
 
 Root and side conversations place the user message time, Copy original, Markdown preview/original toggle and available edit/version actions in a single right-aligned row, without a More menu. Copy always reads authored text, including the complete scoped body for paged history. Format only complete text. Pending sends cannot authorize history edits.
 
@@ -37,7 +37,9 @@ Shared Flower renders a neutral borderless list: 32px rows, 2px gaps, 4px compos
 Order is image thumbnails, wrapping resource cards, text bubble, then timestamp/copy. Resource/image-only messages omit empty bubbles. Canonical previews use exact thread/turn/reference identity; queued actions retain their separate authority/click guard.
 
 ## Native text selection
-Filled text, including transparent table headers, reverses capsule ink and fill for visible native selection; code and queued insets retain their own selection roles. Selection never changes parsing, copying or transport. Browser checks require 4.5:1 supporting/selected text and a visible selection surface across all presets/materials. Copying answered receipts retains complete ordered questions/answers and the localized hidden-answer placeholder. [Highlighting](flower-code-highlighting.md) retains its own stable-content contract.
+Within each conversation surface, assistant and user text, code, tables, receipts and queued bubbles share one theme-derived selection pair. The island uses its own dark palette. Inline code has no horizontal padding that could interrupt a native range. Across presets and materials require at least 4.5:1 for selected text against its highlight and 1.5:1 for the highlight against the reading surface.
+
+Native ranges skip action rows, timestamps and turn summaries, not time-like text in the message. Keyboard and context-menu copy respect partial selections in either direction. Copying answered receipts retains complete ordered questions/answers and the localized hidden-answer placeholder. [Highlighting](flower-code-highlighting.md) retains its own stable-content contract.
 
 # Boundaries
 
@@ -48,3 +50,4 @@ Forced colors map sent bubbles to `Highlight` / `HighlightText`, pending input a
 - [Compact queue geometry, themes, keyboard access and short-window scrolling](../../internal/envapp/ui_src/src/ui/FlowerSurface.queueLayout.browser.test.tsx)
 
 - [Theme/material contrast, native selection and forced colors](../../internal/envapp/ui_src/src/styles/flowerMessageContrast.browser.test.tsx)
+- [Cross-message selection geometry, keyboard and context-menu copy](../../internal/envapp/ui_src/src/ui/FlowerSurface.messageCopy.browser.test.tsx)

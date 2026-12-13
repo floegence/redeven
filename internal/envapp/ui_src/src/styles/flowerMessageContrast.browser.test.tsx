@@ -142,6 +142,21 @@ function mount(parent = document.body) {
   return host;
 }
 
+function checkMessageSelection(host: HTMLElement, label: string) {
+  const { rgb, mix, background, contrast } = colors();
+  const prose = getComputedStyle(host.querySelector('.flower-message-bubble-assistant [data-copy]')!, '::selection');
+  const expected = [rgb(prose.backgroundColor), rgb(prose.color)];
+  for (const node of host.querySelectorAll<HTMLElement>('.flower-message-bubble :is([data-copy], p, strong, a, code, th, td)')) {
+    const selected = getComputedStyle(node, '::selection');
+    const face = background(node);
+    const highlight = mix(rgb(selected.backgroundColor), face);
+    const description = `${label}: ${node.textContent}`;
+    expect.soft([rgb(selected.backgroundColor), rgb(selected.color)], description).toEqual(expected);
+    expect.soft(contrast(mix(rgb(selected.color), highlight), highlight), `${description}: selected text`).toBeGreaterThanOrEqual(4.5);
+    expect.soft(contrast(highlight, face), `${description}: visible selection`).toBeGreaterThanOrEqual(1.5);
+  }
+}
+
 it('keeps island conversation ink and both progress shimmer stops readable in every workspace theme', () => {
   const surface = document.createElement('div');
   surface.className = 'flower-header-surface floe-bottom-bar-companion';
@@ -161,6 +176,7 @@ it('keeps island conversation ink and both progress shimmer stops readable in ev
       applyTheme(preset, 'standard');
       document.documentElement.removeAttribute('style');
       document.documentElement.dataset.floeThemeFeatures = (preset.features ?? []).join(' ');
+      checkMessageSelection(shell, `${preset.name}/island`);
       for (const node of shell.querySelectorAll<HTMLElement>('[data-copy], .flower-chat-md-link, .flower-chat-md-inline-code, .flower-chat-md-blockquote p, th, td, pre code')) {
         const face = background(node);
         const paint = rgb(getComputedStyle(node).color);
@@ -225,6 +241,7 @@ it.each(['standard', 'soft-neumorphic'])('keeps sent messages and selected text 
     expect.soft(getComputedStyle(host.querySelector('.flower-input-response-question')!).fontWeight, `${label}: regular question`).toBe('400');
     expect.soft(getComputedStyle(host.querySelector('.flower-input-response-answer')!).fontWeight, `${label}: medium answer`).toBe('500');
     expect.soft(getComputedStyle(host.querySelector('.flower-input-response-status')!).fontWeight, `${label}: quiet status`).toBe('400');
+    checkMessageSelection(host, label);
     for (const node of host.querySelectorAll<HTMLElement>('[data-copy], .flower-chat-md-link, .flower-chat-md-inline-code, .flower-chat-md-blockquote p, th, td, pre code')) {
       const style = getComputedStyle(node);
       const nodeFace = background(node);
@@ -235,11 +252,6 @@ it.each(['standard', 'soft-neumorphic'])('keeps sent messages and selected text 
       paint[3] *= Number(style.opacity);
       const text = mix(paint, nodeFace);
       expect.soft(contrast(text, nodeFace), `${label}: ${node.textContent}`).toBeGreaterThanOrEqual(4.5);
-      if (!node.closest('.flower-message-bubble-user')) continue;
-      const selected = getComputedStyle(node, '::selection');
-      const selectionFace = mix(rgb(selected.backgroundColor), nodeFace);
-      expect.soft(contrast(mix(rgb(selected.color), selectionFace), selectionFace), `${label}: selected ${node.textContent}`).toBeGreaterThanOrEqual(4.5);
-      expect.soft(contrast(selectionFace, nodeFace), `${label}: visible selection ${node.textContent}`).toBeGreaterThanOrEqual(1.5);
     }
     const link = bubble.querySelector<HTMLAnchorElement>('.flower-chat-md-link')!;
     await userEvent.hover(link);

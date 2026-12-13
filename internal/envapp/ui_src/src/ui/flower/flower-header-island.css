@@ -166,6 +166,10 @@
   --theme-part-flower-inline-code-ink: var(--inline-code-foreground);
   --theme-part-flower-inline-code-fill: var(--inline-code-background);
 }
+.flower-island-chat .flower-message-bubble {
+  --selection-bg: color-mix(in srgb, var(--island-blue) 45%, var(--island-paper));
+  --selection-fg: var(--foreground);
+}
 .flower-island-chat .flower-message-action-row,
 .flower-island-chat .flower-composer textarea::placeholder { color: var(--muted-foreground); }
 .flower-island[data-island-page='chat'] .flower-island-spine { height: 36px; padding: 0 8px; gap: 9px; }

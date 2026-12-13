@@ -2273,7 +2273,7 @@
               "selection",
               "themes"
             ],
-            "summary": "Shared Flower uses Floe colors for compact reading and contrasting sent-message selection. Answered receipts retain every complete question followed by its answer in canonical order, without disclosure or choices. Questions use regular weight, answers medium weight, and a quiet check accompanies the localized status.",
+            "summary": "Shared Flower uses Floe colors for compact reading and continuous native selection across messages. Answered receipts retain every complete question followed by its answer in canonical order, without disclosure or choices. Questions use regular weight, answers medium weight, and a quiet check accompanies the localized status.",
             "section_count": 3
           },
           {
@@ -23063,7 +23063,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-11",
+        "reviewed_at": "2026-12-13",
         "tags": [
           "accessibility",
           "flower",
@@ -23073,15 +23073,15 @@
         "title": "Flower message appearance",
         "type": "UI Contract"
       },
-      "body_length": 4580,
-      "summary": "Shared Flower uses Floe colors for compact reading and contrasting sent-message selection. Answered receipts retain every complete question followed by its answer in canonical order, without disclosure or choices. Questions use regular weight, answers medium weight, and a quiet check accompanies the localized status.",
+      "body_length": 4901,
+      "summary": "Shared Flower uses Floe colors for compact reading and continuous native selection across messages. Answered receipts retain every complete question followed by its answer in canonical order, without disclosure or choices. Questions use regular weight, answers medium weight, and a quiet check accompanies the localized status.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Transcript reading scale\nUser bubbles display admitted text literally, including numbering, indentation, tabs and blank lines. More offers a Markdown preview. Whole-message copy reads the complete authored text. Queued and ranged history use the same literal reading style. Formatted lists use native markers. Existing records retain the text their writer admitted.\n\nAssistant/user text uses `0.875rem` and unitless `1.75` line height. Composer controls retain published control scale.\n\n## Message reading roles\nUser text and assistant replies share weight 500 for plain text, Markdown paragraphs and lists, including user Markdown previews and streaming replies. Headings and strong emphasis use 600. Quotes, tables, code and tool activity keep their own reading roles. Assistant body and headings use the chat foreground. Presentation does not rewrite Markdown or infer metadata from authored bold text, dates, identifiers or citations. [Citations](flower-citations.md) own destinations/copy.\n\n## Filled messages and content\n\nSent text and answered receipts use `floe-well-on-plane` with 4% foreground mix, group corners and 16px horizontal padding. Body ink ≥7:1 and at least as strong as assistant ink on the same surface. Only status/redaction is secondary. Separate responses with quiet dividers. Align text/placeholders/actions at right. Fit short text intrinsically; cap at 78% of full transcript on desktop, full column on narrow. Code/error insets and queued input retain independent readable selection roles.\n\nRoot and side conversations place the user message time, Copy original, Markdown preview/original toggle and available edit/version actions in a single right-aligned row, without a More menu. Copy always reads authored text, including the complete scoped body for paged history. Format only complete text. Pending sends cannot authorize history edits.\n\n## Completed assistant answers\n\nRoot and private transcripts show one action row under the last text segment of a confirmed final answer, not on intermediate prose. Copy and HTML export use all final segments in order. Deferred bodies and export citations are read through the displayed conversation. The time on the right is the turn end, falling back to the message time if unavailable. Show Fork only when authorized: a private side conversation is not a source for an ordinary fork.\n\n## Queued input beside the composer\n\nShared Flower renders a neutral borderless list: 32px rows, 2px gaps, 4px composer inset, scroll at min(10rem, 30vh). Truncate visually with full tooltip. Drag/edit/send-now/delete and previews retain existing authority. Reserve ≥24px actions, reveal on hover/focus, visible on touch; pending/stream updates never shift neighbors.\n\n## User media and resources\nOrder is image thumbnails, wrapping resource cards, text bubble, then timestamp/copy. Resource/image-only messages omit empty bubbles. Canonical previews use exact thread/turn/reference identity; queued actions retain their separate authority/click guard.\n\n## Native text selection\nFilled text, including transparent table headers, reverses capsule ink and fill for visible native selection; code and queued insets retain their own selection roles. Selection never changes parsing, copying or transport. Browser checks require 4.5:1 supporting/selected text and a visible selection surface across all presets/materials. Copying answered receipts retains complete ordered questions/answers and the localized hidden-answer placeholder. [Highlighting](flower-code-highlighting.md) retains its own stable-content contract.",
-          "char_count": 3580
+          "body": "## Transcript reading scale\nUser bubbles display admitted text literally, including numbering, indentation, tabs and blank lines. More offers a Markdown preview. Whole-message copy reads the complete authored text. Queued and ranged history use the same literal reading style. Formatted lists use native markers. Existing records retain the text their writer admitted.\n\nAssistant/user text uses `0.875rem` and unitless `1.75` line height. Composer controls retain published control scale.\n\n## Message reading roles\nUser text and assistant replies share weight 500 for plain text, Markdown paragraphs and lists, including user Markdown previews and streaming replies. Headings and strong emphasis use 600. Quotes, tables, code and tool activity keep their own reading roles. Assistant body and headings use the chat foreground. Presentation does not rewrite Markdown or infer metadata from authored bold text, dates, identifiers or citations. [Citations](flower-citations.md) own destinations/copy.\n\n## Filled messages and content\n\nSent text and answered receipts use `floe-well-on-plane` with 4% foreground mix, group corners and 16px horizontal padding. Body ink ≥7:1 and at least as strong as assistant ink on the same surface. Only status/redaction is secondary. Separate responses with quiet dividers. Align text/placeholders/actions at right. Fit short text intrinsically; cap at 78% of full transcript on desktop, full column on narrow.\n\nRoot and side conversations place the user message time, Copy original, Markdown preview/original toggle and available edit/version actions in a single right-aligned row, without a More menu. Copy always reads authored text, including the complete scoped body for paged history. Format only complete text. Pending sends cannot authorize history edits.\n\n## Completed assistant answers\n\nRoot and private transcripts show one action row under the last text segment of a confirmed final answer, not on intermediate prose. Copy and HTML export use all final segments in order. Deferred bodies and export citations are read through the displayed conversation. The time on the right is the turn end, falling back to the message time if unavailable. Show Fork only when authorized: a private side conversation is not a source for an ordinary fork.\n\n## Queued input beside the composer\n\nShared Flower renders a neutral borderless list: 32px rows, 2px gaps, 4px composer inset, scroll at min(10rem, 30vh). Truncate visually with full tooltip. Drag/edit/send-now/delete and previews retain existing authority. Reserve ≥24px actions, reveal on hover/focus, visible on touch; pending/stream updates never shift neighbors.\n\n## User media and resources\nOrder is image thumbnails, wrapping resource cards, text bubble, then timestamp/copy. Resource/image-only messages omit empty bubbles. Canonical previews use exact thread/turn/reference identity; queued actions retain their separate authority/click guard.\n\n## Native text selection\nWithin each conversation surface, assistant and user text, code, tables, receipts and queued bubbles share one theme-derived selection pair. The island uses its own dark palette. Inline code has no horizontal padding that could interrupt a native range. Across presets and materials require at least 4.5:1 for selected text against its highlight and 1.5:1 for the highlight against the reading surface.\n\nNative ranges skip action rows, timestamps and turn summaries, not time-like text in the message. Keyboard and context-menu copy respect partial selections in either direction. Copying answered receipts retains complete ordered questions/answers and the localized hidden-answer placeholder. [Highlighting](flower-code-highlighting.md) retains its own stable-content contract.",
+          "char_count": 3743
         },
         {
           "id": "boundaries",
@@ -23094,11 +23094,11 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- [Compact queue geometry, themes, keyboard access and short-window scrolling](../../internal/envapp/ui_src/src/ui/FlowerSurface.queueLayout.browser.test.tsx)\n\n- [Theme/material contrast, native selection and forced colors](../../internal/envapp/ui_src/src/styles/flowerMessageContrast.browser.test.tsx)",
-          "char_count": 303
+          "body": "- [Compact queue geometry, themes, keyboard access and short-window scrolling](../../internal/envapp/ui_src/src/ui/FlowerSurface.queueLayout.browser.test.tsx)\n\n- [Theme/material contrast, native selection and forced colors](../../internal/envapp/ui_src/src/styles/flowerMessageContrast.browser.test.tsx)\n- [Cross-message selection geometry, keyboard and context-menu copy](../../internal/envapp/ui_src/src/ui/FlowerSurface.messageCopy.browser.test.tsx)",
+          "char_count": 452
         }
       ],
-      "snippet": "Shared Flower uses Floe colors for compact reading and contrasting sent-message selection. Answered receipts retain every complete question followed by its answer in canonical order, without disclosure or choices. Questions use regular weig",
+      "snippet": "Shared Flower uses Floe colors for compact reading and continuous native selection across messages. Answered receipts retain every complete question followed by its answer in canonical order, without disclosure or choices. Questions use reg",
       "links": [
         {
           "label": "Desktop shell theme state",
@@ -26572,5 +26572,5 @@
       ]
     }
   ],
-  "source_sha256": "ea1e867a56f8525abd6f1206e909f1e58f551c31bf621bd7bb34a907a77acfae"
+  "source_sha256": "f24eb0b36130cc771b714a9a38ee9ba8af025506c6ba73277c551b2d03e6c269"
 }

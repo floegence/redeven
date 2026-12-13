@@ -3944,10 +3944,20 @@
   --flower-user-inset-foreground: oklch(from var(--foreground) max(l, 0.8) c h);
 }
 
-.flower-message-bubble-user::selection,
-.flower-message-bubble-user ::selection {
-  background: var(--flower-user-bubble-foreground);
-  color: var(--flower-user-bubble-background);
+@media (forced-colors: none) {
+  .flower-message-bubble {
+    --flower-selection-bg: oklch(from var(--selection-bg) min(l, 0.72) c h);
+  }
+
+  :where(:root.dark, [data-floe-theme='dark']) .flower-message-bubble {
+    --flower-selection-bg: oklch(from var(--selection-bg) clamp(l, 0.52, calc(l + 0.08)) c h);
+  }
+
+  .flower-message-bubble::selection,
+  .flower-message-bubble ::selection {
+    background-color: var(--flower-selection-bg);
+    color: var(--selection-fg);
+  }
 }
 
 .flower-message-bubble-user :is(.flower-chat-md-link, .flower-chat-md-blockquote) {
@@ -4195,6 +4205,13 @@
   width: 0.25rem;
 }
 
+.flower-message-action-row,
+.flower-answer-actions,
+.flower-turn-summary {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .flower-message-action-row {
   display: inline-flex;
   min-width: 0;
@@ -4420,7 +4437,6 @@
   font-size: 0.6875rem;
   font-weight: 450;
   line-height: 1;
-  user-select: text;
 }
 
 .flower-message-action {
@@ -5766,9 +5782,9 @@ button.flower-chat-md-link {
 
 .flower-chat-md-inline-code {
   border: 0;
-  border-radius: 0.25rem;
+  border-radius: 0.125em;
   background: var(--theme-part-flower-inline-code-fill, var(--inline-code-background));
-  padding: 0.12em 0.36em;
+  padding: 0.12em 0;
   color: var(--theme-part-flower-inline-code-ink, var(--inline-code-foreground));
   font-family: var(--flower-chat-md-code-font);
   font-size: 0.96em;
@@ -5788,12 +5804,6 @@ button.flower-chat-md-link {
 /* A code link has its own reading surface inside the colored user bubble. */
 .flower-message-bubble-user .flower-chat-md-link .flower-chat-md-inline-code {
   color: var(--inline-code-foreground);
-}
-
-.flower-chat-md-inline-code::selection,
-.flower-message-bubble-user .flower-chat-md-inline-code::selection {
-  background: var(--inline-code-foreground);
-  color: var(--inline-code-background);
 }
 
 .flower-chat-md-blockquote {
@@ -6050,15 +6060,6 @@ button.flower-chat-md-link {
   border-color: color-mix(in srgb, var(--primary) 24%, var(--flower-chat-surface-border));
   background: color-mix(in srgb, var(--flower-chat-surface-elevated) 78%, var(--primary) 9%);
   color: var(--flower-user-inset-foreground);
-}
-
-/* Theme-colored insets need a selection distinct from their own surface. */
-.flower-message-bubble-user .flower-chat-md-code-block::selection,
-.flower-message-bubble-user .flower-chat-md-code-block ::selection,
-.flower-queued-turn-bubble::selection,
-.flower-queued-turn-bubble ::selection {
-  background: var(--flower-user-inset-foreground);
-  color: var(--background);
 }
 
 @media (forced-colors: active) {
@@ -13323,7 +13324,7 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-answer-action:focus-visible, .flower-answer-actions .flower-message-copy-button:focus-visible { color: var(--foreground); outline: 2px solid var(--primary); outline-offset: 2px; }
 .flower-answer-action[data-exported='true'], .flower-answer-actions .flower-message-copy-button[data-copied='true'] { color: color-mix(in srgb, var(--primary) 72%, var(--foreground) 18%); }
 .flower-answer-action:disabled, .flower-answer-actions .flower-message-copy-button:disabled { opacity: 0.35; cursor: default; background: transparent; }
-.flower-answer-time { flex: 0 0 auto; color: var(--muted-foreground); font-size: 0.6875rem; font-variant-numeric: tabular-nums; white-space: nowrap; user-select: text; }
+.flower-answer-time { flex: 0 0 auto; color: var(--muted-foreground); font-size: 0.6875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .flower-message-bubble-assistant .flower-answer-time { color: var(--flower-reader-meta); font-size: 0.75rem; }
 .flower-chat-md-block:has(.flower-answer-actions) .flower-chat-source-list { margin-top: 0.5rem; }
 @media (pointer: coarse) { .flower-answer-action, .flower-answer-actions .flower-message-copy-button { width: 2.75rem; height: 2.75rem; } }

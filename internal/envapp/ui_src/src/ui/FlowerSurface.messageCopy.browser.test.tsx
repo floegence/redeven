@@ -2,7 +2,8 @@ import '../index.css';
 import './flower-feature.css';
 
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
+import { DEFAULT_FLOWER_SURFACE_COPY as labels } from '../../../../flower_ui/src/copy';
 import { streamingFixture } from '../../../../flower_ui/testing/streamingFixture';
 import {
   adapter,
@@ -22,6 +23,63 @@ function complete(fixture: ReturnType<typeof streamingFixture>) {
     items: current.items?.map(item => ({ ...item, live: false })),
   });
 }
+
+it('copies a continuous native selection across inline code and both message action rows', async () => {
+  await page.viewport(1050, 800);
+  const first = '使用 `computer_observe`，再查看**结果**。';
+  const request = '保留正文里的 02:13 AM。';
+  const last = '请查看 `computer_exec`。';
+  const snapshot = thread({ turns: ['first', 'last'].map(id => ({
+    turn_id: id, run_id: id, started_at: '2026-09-09T00:00:00Z', ended_at: '2026-09-09T00:00:01Z',
+    outcome: 'completed', elapsed_ms: 1000, waiting_ms: 0, work_duration_ms: 1000, final_item_ids: [id], final_boundary_complete: true,
+  })), messages: [
+    { id: 'first', turn_id: 'first', run_id: 'first', role: 'assistant', content: first, status: 'complete', created_at_ms: 1 },
+    { id: 'request', turn_id: 'last', run_id: 'last', role: 'user', content: request, status: 'complete', created_at_ms: 2 },
+    { id: 'last', turn_id: 'last', run_id: 'last', role: 'assistant', content: last, status: 'complete', created_at_ms: 3 },
+  ] });
+  const view = liveBootstrap(snapshot);
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [snapshot],
+    loadThread: async () => ({ ...view, current: { ...view.current, items: view.current.items?.map(item => ({ ...item, created_at: '2026-09-09T00:00:00Z' })) } }),
+  }, { focusThreadRequest: { request_id: 'selection', thread_id: snapshot.thread_id } });
+  await waitFor(() => Boolean(runtime.querySelector('.flower-message-time') && runtime.querySelector('.flower-answer-time')));
+  await document.fonts.ready;
+  const start = runtime.querySelector('[data-flower-message-id="first"] p')!;
+  const end = document.createTreeWalker(runtime.querySelector('[data-flower-message-id="last"] code')!, NodeFilter.SHOW_TEXT).nextNode()!;
+  const code = start.querySelector('code')!;
+  const text = document.createTreeWalker(start, NodeFilter.SHOW_TEXT);
+  const bounds = (node: Node) => {
+    const range = new Range();
+    range.selectNodeContents(node);
+    return range.getBoundingClientRect();
+  };
+  const previous = bounds(text.nextNode()!);
+  const identifier = text.nextNode()!;
+  expect(identifier.textContent).toBe('computer_observe');
+  const before = bounds(identifier);
+  expect.soft(before.left).toBeCloseTo(previous.right, 1);
+  expect.soft(before.right).toBeCloseTo(bounds(text.nextNode()!).left, 1);
+  const selection = document.getSelection()!;
+  const target = document.body.appendChild(document.createElement('textarea'));
+  onTestFinished(() => { target.remove(); selection.removeAllRanges(); });
+  const lines = ['使用 computer_observe，再查看结果。', request, '请查看 computer'];
+  selection.setBaseAndExtent(start, 0, end, 8);
+  expect.soft(selection.toString().split(/\n+/)).toEqual(lines);
+  expect(bounds(identifier).toJSON()).toEqual(before.toJSON());
+  await page.screenshot({ element: runtime, path: '__screenshots__/flower-transcript-selection.png' });
+  const modifier = navigator.platform.includes('Mac') ? 'Meta' : 'Control';
+  await userEvent.keyboard(`{${modifier}>}c{/${modifier}}`);
+  target.focus();
+  await userEvent.keyboard(`{${modifier}>}v{/${modifier}}`);
+  expect.soft(target.value.split(/\n+/)).toEqual(lines);
+  target.blur();
+  selection.setBaseAndExtent(end, 8, start, 0);
+  expect.soft(selection.toString().split(/\n+/)).toEqual(lines);
+  const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  onTestFinished(() => write.mockRestore());
+  code.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 140, clientY: 210 }));
+  await userEvent.click(page.getByRole('menuitem', { name: labels.threadList.copySelectedText, exact: true }));
+  expect(write.mock.calls[0]?.[0].split(/\n+/)).toEqual(lines);
+});
 
 it('copies assistant output and shows a temporary checkmark', async () => {
   const text = 'Inspect the workspace before changing the configuration.';
@@ -114,7 +172,7 @@ it('preserves user message copying and keeps feedback scoped to the copied messa
   await waitFor(() => Boolean(runtime.querySelector('.flower-message-copy-button-user')));
   const userButton = runtime.querySelector<HTMLButtonElement>('.flower-message-copy-button-user')!;
   await userEvent.click(userButton);
-  expect(write).toHaveBeenLastCalledWith(fixture.current().items![0].text!.trim());
+  expect(write).toHaveBeenLastCalledWith(fixture.current().items![0].text);
   await waitFor(() => userButton.dataset.copied === 'true');
   fixture.append('Unrelated assistant update.');
   await waitFor(() => Boolean(runtime.textContent?.includes('Unrelated assistant update.')));
@@ -125,6 +183,6 @@ it('preserves user message copying and keeps feedback scoped to the copied messa
   const assistantButton = runtime.querySelector<HTMLButtonElement>('.flower-message-copy-button-assistant')!;
   await userEvent.click(assistantButton);
   await waitFor(() => assistantButton.dataset.copied === 'true');
-  expect(userButton.dataset.copied).toBe('false');
-  expect(userButton.getAttribute('aria-label')).toBe('Copy message');
+  await waitFor(() => userButton.dataset.copied === 'false', 2500);
+  expect(userButton.getAttribute('aria-label')).toBe(labels.chat.copyOriginal);
 });
