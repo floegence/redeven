@@ -37,14 +37,14 @@ func TestResolver_Resolve_UsesCuratedNativeModelMetadata(t *testing.T) {
 			name:       "deepseek_v4_pro",
 			provider:   config.AIProvider{ID: "deepseek", Type: "deepseek"},
 			modelID:    "deepseek/deepseek-v4-pro",
-			wantCtx:    1000000,
+			wantCtx:    1048576,
 			wantOutput: 393216,
 		},
 		{
 			name:       "deepseek_v4_flash",
 			provider:   config.AIProvider{ID: "deepseek", Type: "deepseek"},
 			modelID:    "deepseek/deepseek-v4-flash",
-			wantCtx:    1000000,
+			wantCtx:    1048576,
 			wantOutput: 393216,
 		},
 		{
