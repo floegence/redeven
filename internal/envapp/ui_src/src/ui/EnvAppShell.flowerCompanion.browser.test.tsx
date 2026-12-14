@@ -2002,10 +2002,10 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       await userEvent.click(tab);
       await vi.waitFor(() => expect(tab.getAttribute('aria-selected')).toBe('true'));
       expect(glyph(identity).getAttribute('data-floe-rail-active')).toBe('true');
+      expect(glyph(identity).getBoundingClientRect().width, identity).toBe(20);
       if (identity === 'flower') {
         expect(glyph(identity).querySelectorAll('path')).toHaveLength(5);
         expect(glyph(identity).getAttribute('data-flower-active')).toBe('true');
-        expect(glyph(identity).getBoundingClientRect().width).toBe(24);
       }
       expect(document.querySelector('[data-testid="activity-flower-composer"]')).toBe(editor);
     }
