@@ -19,6 +19,20 @@ test('held input includes leading and trailing stalls without counting either bo
   assert.equal(frameBudget(motion, 1000, 2100).minimumFps, 57);
 });
 
+test('a standard pan requires trusted held input and retains its motion evidence', () => {
+  const times = Array.from({length: 151}, (_, index) => index * 20);
+  const trace = { times, pointerDown: 10, pointerUp: 2450, moves: times.slice(1, 122), motion: times.slice(2, 123), interruptions: [] };
+  const report = { samples: [] };
+  const sample = { name: 'pan', actionMs: 2440, pressure: false };
+  const result = recordWorkbenchSample(report, sample, trace);
+  assert.equal(result.passed, true);
+  assert.equal(result.trustedMoves, trace.moves.length);
+  assert.deepEqual(result.heldTrace.motion, trace.motion);
+  assert.throws(() => recordWorkbenchSample(report, sample, {...trace, moves: []}), /missing trusted held pointer input/);
+  assert.equal(report.samples.length, 1);
+  assert.deepEqual(report.incompleteSample.trace.moves, []);
+});
+
 test('short camera coverage preserves the original failure and its input trace', () => {
   const times = Array.from({length: 630}, (_, index) => index * 20);
   const trace = {times, pointerDown: 10, pointerUp: 12010, traveled: true, moves: [20, 100, 700, 12000], motion: [40, 720], interruptions: []};

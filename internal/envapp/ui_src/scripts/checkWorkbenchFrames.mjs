@@ -23,19 +23,34 @@ let runtime;
 let browser;
 let stateAlias;
 
-async function panUnderPressure(point, move) {
+async function streamPointer(duration, moveAtTime) {
   const start = performance.now();
   const pending = [];
-  while (performance.now() - start < 12_000) {
-    const phase = ((performance.now() - start) % 2000) / 1000;
-    const fraction = Math.min(phase, 2 - phase);
-    pending.push(move(point.x + 24 + Math.round(516 * fraction), point.y + Math.round(100 * fraction)));
-    if (pending.length >= (pressureEngine === 'chromium' ? 4 : 1)) await pending.shift();
+  while (performance.now() - start < duration) {
+    pending.push(moveAtTime(performance.now() - start));
+    if (pending.length >= (pressureEngine === 'webkit' ? 1 : 4)) await pending.shift();
     const elapsed = performance.now() - start;
     await delay(10 - elapsed % 10);
   }
   await Promise.all(pending);
+}
+
+async function panUnderPressure(point, move) {
+  await streamPointer(12_000, elapsed => {
+    const phase = (elapsed % 2000) / 1000;
+    const fraction = Math.min(phase, 2 - phase);
+    return move(point.x + 24 + Math.round(516 * fraction), point.y + Math.round(100 * fraction));
+  });
   await move(point.x, point.y);
+}
+
+async function panBetween(from, to, move) {
+  const duration = 1200;
+  await streamPointer(duration, elapsed => {
+    const fraction = Math.min(1, elapsed / duration);
+    return move(from.x + (to.x - from.x) * fraction, from.y + (to.y - from.y) * fraction);
+  });
+  await move(to.x, to.y);
 }
 
 async function sample(page, name, action, landmark, visit) {
@@ -130,7 +145,7 @@ async function qualify() {
   const context = await browser.newContext({ viewport: report.viewport, deviceScaleFactor: report.dpr, locale: 'en-US', colorScheme: 'dark' });
   await context.addInitScript(() => localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity'));
   const { page, problems } = await openEnvPage(context, new URL('_redeven_proxy/env/', origin).href);
-  const input = pressureEngine === 'chromium' ? await context.newCDPSession(page) : null;
+  const input = pressureEngine === 'webkit' ? null : await context.newCDPSession(page);
   const moveHeldPointer = input
     ? (x, y) => input.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1, force: 0.5 })
     : (x, y) => page.mouse.move(x, y);
@@ -291,9 +306,10 @@ async function qualify() {
         if (pressure) {
           await pan(point);
         } else {
-          await page.mouse.move(point.x + 540, point.y + 100, {steps: 65});
+          const destination = { x: point.x + 540, y: point.y + 100 };
+          await panBetween(point, destination, moveHeldPointer);
           assert((await widget.first().boundingBox()).x > box.x + 500, 'camera did not pan');
-          await page.mouse.move(point.x, point.y, {steps: 65});
+          await panBetween(destination, point, moveHeldPointer);
         }
       } finally { await page.mouse.up(); }
     });

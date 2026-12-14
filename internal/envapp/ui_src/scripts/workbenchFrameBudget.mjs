@@ -27,18 +27,19 @@ export function recordWorkbenchSample(report, {name, visit, actionMs, pressure},
   try {
     const result = { name, visit, actionMs, ...frameBudget(times), times };
     if (name === 'pan') {
+      assert(moves.length && pointerDown <= moves[0] && moves.at(-1) <= pointerUp, 'missing trusted held pointer input');
+      const moving = pressure ? motion.filter(stamp => stamp > pointerDown && stamp < pointerUp) : motion;
+      result.trustedMoves = moves.length;
+      result.heldTrace = { pointerDown, pointerUp, motion: moving, moves, interruptions };
       result.camera = frameBudget(motion);
       result.passed &&= result.camera.minimumFps >= 50;
       if (pressure) {
         assert(traveled, 'camera did not follow the held drag');
         result.heldMs = pointerUp - pointerDown;
-        const moving = motion.filter(stamp => stamp > pointerDown && stamp < pointerUp);
         result.firstMoveMs = moves[0] - pointerDown;
         result.firstMotionMs = moving[0] - pointerDown;
         result.finalMotionToReleaseMs = pointerUp - moving.at(-1);
-        result.trustedMoves = moves.length;
         result.heldCamera = frameBudget(moving, pointerDown, pointerUp);
-        result.heldTrace = { pointerDown, pointerUp, motion: moving, moves, interruptions };
         result.passed &&= result.heldMs >= 12_000 && result.heldCamera.passed;
       }
     } else if (name === 'Activity' || name === 'Workbench') {
