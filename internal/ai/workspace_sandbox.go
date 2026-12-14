@@ -335,7 +335,7 @@ func terminalAccess(args map[string]any) (grants []WorkspaceGrant, host bool) {
 	}
 	return grants, host
 }
-func (r *run) workspaceTerminalResources(inv fltools.Invocation[map[string]any]) ([]fltools.ResourceRef, error) {
+func (r *run) workspaceTerminalResources(inv fltools.Invocation[map[string]any], review workspaceReviewFunc) ([]fltools.ResourceRef, error) {
 	refs, err := floretToolResources(inv)
 	if err != nil {
 		return nil, err
@@ -363,6 +363,11 @@ func (r *run) workspaceTerminalResources(inv fltools.Invocation[map[string]any])
 	if !host {
 		if err = scope.Sandbox.Probe(context.Background(), cwd); err != nil {
 			return nil, &fltools.PreparationError{Code: "sandbox_unavailable", Message: err.Error()}
+		}
+		if review != nil && len(grants) != 0 {
+			if err := review(inv, scope, cwd); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return refs, nil

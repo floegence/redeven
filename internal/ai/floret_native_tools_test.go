@@ -88,7 +88,7 @@ func TestFloretNativeWebFetchEffectRejectsToolsOutsideAdmittedSurface(t *testing
 		ToolName:   webfetch.ToolName,
 		Permission: fltools.PermissionSpec{Mode: fltools.PermissionAllow, ResourceKinds: []string{"web_url"}},
 	}
-	if err := validateFloretEffectRequestAgainstSnapshot(req, admitted); err != nil {
+	if err := validateFloretEffectRequestAgainstSnapshot(req, admitted, nil); err != nil {
 		t.Fatalf("validate admitted web_fetch effect: %v", err)
 	}
 
@@ -96,7 +96,7 @@ func TestFloretNativeWebFetchEffectRejectsToolsOutsideAdmittedSurface(t *testing
 		buildPermissionSnapshot(FlowerPermissionFullAccess, nil, nil),
 		"endpoint", "thread", "run",
 	)
-	if err := validateFloretEffectRequestAgainstSnapshot(req, tightened); err == nil {
+	if err := validateFloretEffectRequestAgainstSnapshot(req, tightened, nil); err == nil {
 		t.Fatal("effect outside the admitted surface was accepted")
 	}
 }

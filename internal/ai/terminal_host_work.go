@@ -92,6 +92,7 @@ func (r *run) bindTerminalWork(ctx context.Context, req *terminalProcessStartReq
 		last := fltools.BuildOutputProjection(fltools.Result{Text: suffix.String()}, fltools.OutputPolicy{VisibleMaxBytes: budget, Strategy: fltools.OutputTail, PreserveFullSet: true}).VisibleText
 		return head + marker + last, &threadquery.ContentRange{Source: req.OutputRef, StartByte: int64(len(head)), EndByte: first.RetainedBytes - int64(len(last))}, nil
 	}
+	reviewed := ctx.Value(workspaceReviewKey{}) != nil
 	req.Complete = func(p *terminalProcess) error {
 		// Initial PTY input can still report failure after the process exits.
 		<-p.initialResultReady
@@ -136,7 +137,11 @@ func (r *run) bindTerminalWork(ctx context.Context, req *terminalProcessStartReq
 		}
 		facts, _ := json.Marshal(factsSnapshot)
 		// Settlement updates the original tool; it does not authorize a new turn.
-		err := work.CompleteHostWork(persist, flruntime.CompleteHostWorkInput{Activity: terminalProcessActivity(preview), Result: facts, ThreadID: identity.ThreadID(req.ThreadID), WorkID: req.ProcessID, Notice: notice, Notify: false, OutputReason: reason})
+		activity := terminalProcessActivity(preview)
+		if reviewed {
+			markWorkspaceReview(activity)
+		}
+		err := work.CompleteHostWork(persist, flruntime.CompleteHostWorkInput{Activity: activity, Result: facts, ThreadID: identity.ThreadID(req.ThreadID), WorkID: req.ProcessID, Notice: notice, Notify: false, OutputReason: reason})
 		if err != nil && r.log != nil {
 			r.log.Error("ai: terminal completion persistence failed", "thread_id", logsafe.Text(req.ThreadID, 256), "run_id", logsafe.Text(req.RunID, 256), "process_id", logsafe.Text(req.ProcessID, 256), "error", logsafe.Error(err))
 		}

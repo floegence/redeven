@@ -3674,7 +3674,8 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 	oneShot := auth.PermissionType == FlowerPermissionWorkspace && (host || len(extra) > 0)
 	if auth.PermissionType == FlowerPermissionWorkspace {
 		authorized, ok := ctx.Value(workspaceCommandKey{}).(string)
-		if !ok || authorized != cwdAbs || !host && scope.Sandbox == nil {
+		review, _ := ctx.Value(workspaceReviewKey{}).(*workspaceReviewPermit)
+		if !ok || authorized != cwdAbs || !host && scope.Sandbox == nil || review != nil && !review.valid(ctx, r, identity.TurnID(r.turnID), scope, cwdAbs) {
 			return outcome, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "Workspace authorization changed. No command was started."}
 		}
 	}

@@ -81,6 +81,7 @@ func (s *Service) publishWorkspaceInvalidation(kind FlowerLiveStreamKind) {
 type FlowerLiveStreamRequest struct{}
 
 type FlowerLiveStreamEnvelope struct {
+	WorkspaceReview        *workspaceReviewStatus     `json:"workspace_review,omitempty"`
 	HistoryInvalidated     *FlowerHistoryInvalidation `json:"history_invalidated,omitempty"`
 	BaselineComplete       *bool                      `json:"baseline_complete,omitempty"`
 	ViewerBaselineComplete bool                       `json:"viewer_baseline_complete,omitempty"`
@@ -863,6 +864,9 @@ func newFlowerLiveEncodedBatch(envelope FlowerLiveStreamEnvelope) *flowerLiveEnc
 			batch.mailbox = "computer:" + status.ThreadID + ":" + status.InteractionID + ":" + status.TargetID
 		}
 	case FlowerLiveStreamThreadBatch:
+		if envelope.WorkspaceReview != nil {
+			batch.mailbox = "workspace_review:" + envelope.ThreadID
+		}
 		if envelope.StopScope != nil {
 			batch.mailbox = "stop_scope:" + envelope.ThreadID
 		}

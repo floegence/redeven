@@ -17,6 +17,7 @@ import (
 // bootstrap, lifecycle coordinator, or capability binder.
 type runHostCapabilities struct {
 	workspaceGrants          *workspaceGrants
+	workspaceReviewStatus    func(workspaceOwner, workspaceReviewStatus)
 	extensionCall            func(context.Context, *session.Meta, string, map[string]any) (map[string]any, error)
 	resolveExtensionSession  func(string) (*session.Meta, bool)
 	computerUseEnabled       func() bool
@@ -125,6 +126,7 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 	}
 	return runHostCapabilities{
 		workspaceGrants:        &s.workspaceGrants,
+		workspaceReviewStatus:  s.publishWorkspaceReviewStatus,
 		computerStore:          computerStore,
 		computerUseEnabled:     s.computerUseEnabled,
 		beginComputerOperation: s.beginComputerOperation,

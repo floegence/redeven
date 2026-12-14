@@ -240,6 +240,7 @@ func buildFloretThreadAgent(
 	if r == nil || provider == nil {
 		return nil, errors.New("floret effect adapter requires a run and provider")
 	}
+	surfaceConfig.provider = provider
 	agentOptions := []flruntime.AgentOption{
 		flruntime.WithAgentUserInput(!r.noUserInteraction && r.allowsBuiltinCapability("user_ask")),
 		flruntime.WithAgentBuiltinToolNames(flruntime.BuiltinToolNames{AskUser: "user_ask", Goal: "goal_manage"}),

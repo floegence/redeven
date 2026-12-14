@@ -472,6 +472,10 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
       ...(Number.isFinite(Number(rawFrame.captured_at_ms)) ? { captured_at_ms: Number(rawFrame.captured_at_ms) } : {}),
     }
     : undefined;
+  const review = value.workspace_review as Record<string, unknown> | undefined;
+  const workspaceReview = kind === 'thread.batch' && review && trim(value.thread_id)
+    && trim(review.run_id) && trim(review.tool_id) && typeof review.active === 'boolean'
+    ? { run_id: trim(review.run_id), tool_id: trim(review.tool_id), active: review.active } : undefined;
   const rawStatus = value.computer_status && typeof value.computer_status === 'object' ? value.computer_status as Record<string, unknown> : undefined;
   const statusReason = typeof rawStatus?.reason_code === 'string' && ['connection_required', 'target_closed', 'source_fault', 'target_unavailable'].includes(rawStatus.reason_code)
     ? rawStatus.reason_code
@@ -530,6 +534,7 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
     ...(timelineDecorations ? { timeline_decorations: timelineDecorations } : {}),
     ...(computerFrame ? { computer_frame: computerFrame } : {}),
     ...(computerStatus ? { computer_status: computerStatus } : {}),
+    ...(workspaceReview ? { workspace_review: workspaceReview } : {}),
     ...(kind === 'viewer.read_state' ? { read_status: mapFlowerReadStatus(value.read_status) } : {}),
   } as FlowerLiveStreamEnvelope;
 }

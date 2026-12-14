@@ -80,6 +80,9 @@ async function mount(initial = [tool('history', 'success')], child = false, body
     let release!: () => void;
     delayedChildRead = new Promise<void>(resolve => { release = resolve; });
     return release;
+  }, review(toolID: string, active: boolean) {
+    values.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'typing', workspace_review: { tool_id: toolID, run_id: 'run', active } });
+    wake?.();
   }, connections: () => connections, reconnect(items: FlowerRuntimeCurrentItem[]) {
     latest = current(items, latest.view_version + 1);
     values.push(new Error('Synthetic reconnect')); wake?.();
@@ -750,4 +753,28 @@ it('prepares a reopened child against its new baseline without exposing the cach
     expect(child.querySelector('.flower-tool-sequence-node[data-state="closing"]')).toBeNull();
   }
   expect(loadChild).toHaveBeenCalledTimes(2);
+});
+
+
+it('keeps workspace review in its command row and reveals the result only on expansion', async () => {
+  const command = (done: boolean): FlowerRuntimeCurrentItem => {
+    const source = tool('reviewed', done ? 'success' : 'running');
+    return { ...source, activity: { ...source.activity!, tool_name: 'terminal_exec', presentation: {
+      renderer: 'terminal', label: 'Check report', payload: { operation: 'exec', command: 'cat report.txt', output: done ? 'ready' : '' },
+      chips: done ? [{ kind: 'workspace_review', label: 'Workspace review', value: 'allow' }] : [],
+    } } };
+  };
+  const fixture = await mount([command(false)]);
+  const item = row(fixture.root, 'reviewed');
+  fixture.review('reviewed', true);
+  await waitFor(() => Boolean(item.querySelector('.flower-workspace-reviewing')));
+  expect(fixture.root.querySelector('[data-flower-composer-approval]')).toBeNull();
+  fixture.review('reviewed', false);
+  fixture.push([command(true)]);
+  await waitFor(() => !item.querySelector('.flower-workspace-reviewing'));
+  expect(row(fixture.root, 'reviewed')).toBe(item);
+  expect(item.querySelector('.flower-workspace-approved')).toBeNull();
+  item.querySelector<HTMLButtonElement>('.flower-activity-inline-button')!.click();
+  await waitFor(() => Boolean(item.querySelector('.flower-workspace-approved')));
+  expect(item.textContent).toContain('cat report.txt');
 });

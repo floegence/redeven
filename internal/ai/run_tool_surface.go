@@ -25,6 +25,8 @@ type runToolSurface struct {
 }
 
 type runToolSurfaceConfig struct {
+	provider                       *floretProviderAdapter
+	review                         workspaceReviewFunc
 	HostLabels                     map[string]string
 	SupportsAskUserQuestionBatches bool
 	InitialProviderSurface         *flruntime.ProviderToolSurface
@@ -126,7 +128,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		hosted = nil
 	}
 	capabilityContract := resolveRunCapabilityContract(r, activeTools, activeSignals, cfg.SupportsAskUserQuestionBatches, hosted...)
-	floretToolItems, err := buildFloretTools(r, activeTools, bindings)
+	floretToolItems, err := buildFloretTools(r, activeTools, bindings, cfg.review)
 	if err != nil {
 		return runToolSurface{}, err
 	}
@@ -193,6 +195,14 @@ func (r *run) liveFloretToolSurface(cfg runToolSurfaceConfig) flruntime.ToolSurf
 			return flruntime.ToolSurface{}, err
 		}
 		current := cfg
+		if request.Phase == "tool_dispatch" && permission == FlowerPermissionWorkspace && cfg.provider != nil &&
+			r.subagentDepth == 0 && !r.noUserInteraction && r.pluginFlower == nil && !r.isolatedAutomation {
+			// Floret binds this registry to one dispatch batch and its cancellation context.
+			r.effectAuthorizations.mu.Lock()
+			r.effectAuthorizations.reviewed = make(map[floretEffectAuthorizationKey]*workspaceReviewPermit)
+			r.effectAuthorizations.mu.Unlock()
+			current.review = r.workspaceReviewer(ctx, cfg.provider)
+		}
 		current.InitialProviderSurface = request.InitialProviderSurface
 		surface, err := r.buildRunToolSurface(current, permission)
 		if err != nil {

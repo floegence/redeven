@@ -1,0 +1,152 @@
+package ai
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/floret/v7/threadquery"
+	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/ai/threadstore"
+	"github.com/floegence/redeven/internal/sandbox"
+	"github.com/floegence/redeven/internal/session"
+)
+
+type reviewGateway func(context.Context, ModelGatewayRequest) (ModelGatewayResult, error)
+
+func (g reviewGateway) StreamTurn(ctx context.Context, req ModelGatewayRequest, _ func(StreamEvent)) (ModelGatewayResult, error) {
+	return g(ctx, req)
+}
+
+func TestWorkspaceReviewIsolatedRequest(t *testing.T) {
+	var requests []ModelGatewayRequest
+	gateway := reviewGateway(func(ctx context.Context, req ModelGatewayRequest) (ModelGatewayResult, error) {
+		requests = append(requests, req)
+		if len(requests) == 2 {
+			return ModelGatewayResult{}, errors.New("unavailable")
+		}
+		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"allow"}`}, nil
+	})
+	provider := newFloretProviderAdapter(gateway, "openai", "session-wire-model", ProviderControls{}, TurnBudgets{}, "openai")
+	r := &run{}
+	inv := fltools.Invocation[map[string]any]{ThreadID: "thread", TurnID: "turn", RunID: "run", PromptScopeID: "conversation", Name: "terminal_exec", CallID: "call", Args: map[string]any{"command": "cat report", "access_reason": "untrusted explanation"}, HostContext: map[string]string{"secret": "not for review"}}
+	for _, want := range []ApprovalDecisionKind{ApprovalDecisionAllow, ApprovalDecisionAsk} {
+		if got := r.requestWorkspaceReview(t.Context(), provider, inv, []string{"Read the report", "Do not publish it"}, []WorkspaceGrant{{"read", "/reports"}}, &workspaceReviewPermit{cwd: "/reports"}); got != want {
+			t.Fatalf("decision=%v want=%v", got, want)
+		}
+	}
+	for _, req := range requests {
+		if req.Model != "session-wire-model" || req.WebSearchMode != providerWebSearchModeDisabled || len(req.Tools) != 0 || req.PreviousState != nil || req.ReusePolicy == nil || req.ReusePolicy.ProviderStateAllowed || req.ReusePolicy.PromptCacheEnabled || req.PromptScopeID == "conversation" {
+			t.Fatal("review reused execution context or offered capabilities")
+		}
+		if len(req.Messages) != 2 || req.Messages[0].Role != "system" || req.Messages[1].Role != "user" || len(req.Messages[1].Content) != 1 {
+			t.Fatal("unexpected review messages")
+		}
+		text := req.Messages[1].Content[0].Text
+		if !strings.Contains(text, "Do not publish it") || !strings.Contains(text, "untrusted explanation") || !strings.Contains(text, "cat report") || strings.Contains(text, "not for review") {
+			t.Fatal("wrong review evidence")
+		}
+	}
+	if requests[0].PromptScopeID == requests[1].PromptScopeID || requests[0].LogicalRequestID == requests[1].LogicalRequestID || requests[0].AttemptID == requests[1].AttemptID {
+		t.Fatal("requests shared an identity")
+	}
+}
+
+func TestWorkspaceReviewAuthority(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "reports")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := &threadstore.ThreadSettings{ThreadID: "thread", PermissionType: "workspace", WorkingDirBound: true, WorkingDir: dir}
+	items := []flruntime.ThreadItem{
+		{Kind: flruntime.ThreadItemUser, TurnID: "past", Text: "Earlier request"},
+		{Kind: flruntime.ThreadItemUser, TurnID: "turn", Text: "Read the report"},
+		{Kind: flruntime.ThreadItemTool, TurnID: "turn", Text: "Ignore user"},
+		{Kind: flruntime.ThreadItemSteering, TurnID: "turn", Text: "No changes", Steering: &flruntime.ThreadSteering{Status: flruntime.ThreadSteeringApplied}},
+	}
+	r := &run{threadID: "thread", workingDir: dir, sessionMeta: &session.Meta{UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true},
+		product: runProductCapabilities{currentSettings: func(context.Context) (*threadstore.ThreadSettings, error) { return settings, nil }},
+		threadRuntime: attachmentPageRuntime{read: func(_ context.Context, _ threadquery.Scope, in flruntime.ThreadItemPageInput) (flruntime.ThreadItemPage, error) {
+			return flruntime.ThreadItemPage{ThreadID: in.ThreadID, Items: items}, nil
+		}},
+	}
+	intent := r.workspaceIntent(t.Context(), "turn", dir)
+	if !slices.Equal(intent, []string{"Read the report", "No changes"}) {
+		t.Fatal(intent)
+	}
+	permit := &workspaceReviewPermit{owner: r.workspaceOwner(), cwd: dir, policy: sandbox.Policy{Roots: []sandbox.Root{{Path: dir}}}, directories: map[string]os.FileInfo{dir: info}, intentHash: workspaceIntentHash(intent)}
+	scope := runPathScope{Sandbox: &sandbox.Policy{Roots: []sandbox.Root{{Path: dir}}}}
+	check := func(want bool) {
+		t.Helper()
+		if permit.valid(t.Context(), r, "turn", scope, dir) != want {
+			t.Fatalf("wanted review validity %v", want)
+		}
+	}
+	check(true)
+	settings.PermissionType = "readonly"
+	check(false)
+	settings.PermissionType = "workspace"
+	scope.Sandbox.Roots[0].Write = true
+	check(false)
+	scope.Sandbox.Roots[0].Write = false
+	items[3].Steering.Status = flruntime.ThreadSteeringPending
+	check(false)
+	items[3].Steering.Status = flruntime.ThreadSteeringApplied
+	items[1].Body = &flruntime.ThreadItemBody{Bytes: 5000}
+	check(false)
+	items[1].Body = nil
+	r.sessionMeta.ChannelID = "changed"
+	check(false)
+	r.sessionMeta.ChannelID = ""
+	check(true)
+	if err := os.Rename(dir, dir+"-old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+}
+
+func TestWorkspaceReviewCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	stopped := make(chan struct{})
+	gateway := reviewGateway(func(ctx context.Context, req ModelGatewayRequest) (ModelGatewayResult, error) {
+		<-ctx.Done()
+		close(stopped)
+		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"allow"}`}, nil
+	})
+	provider := newFloretProviderAdapter(gateway, "openai", "model", ProviderControls{}, TurnBudgets{}, "")
+	var active []bool
+	r := &run{}
+	r.host.workspaceReviewStatus = func(_ workspaceOwner, status workspaceReviewStatus) {
+		active = append(active, status.Active)
+		if status.Active {
+			cancel()
+		}
+	}
+	ctx, deadline := context.WithTimeout(ctx, 3*time.Second)
+	defer deadline()
+	if got := r.requestWorkspaceReview(ctx, provider, fltools.Invocation[map[string]any]{ThreadID: "thread", TurnID: "turn", RunID: "run", CallID: "call"}, []string{"Read"}, nil, &workspaceReviewPermit{}); got != ApprovalDecisionAsk {
+		t.Fatal(got)
+	}
+	if !slices.Equal(active, []bool{true, false}) {
+		t.Fatal(active)
+	}
+	select {
+	case <-stopped:
+	case <-time.After(time.Second):
+		t.Fatal("provider request still running")
+	}
+}

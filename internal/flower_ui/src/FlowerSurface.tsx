@@ -1262,6 +1262,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [settledSubagentsExpanded, setSettledSubagentsExpanded] = createSignal(false);
   let workspaceSettingsButton: HTMLButtonElement | undefined;
   const [workspaceAccessThread, setWorkspaceAccessThread] = createSignal<string>();
+  const [workspaceReview, setWorkspaceReview] = createSignal<{ threadID: string; runID: string; toolID: string }>();
   const [permissionMenuOpen, setPermissionMenuOpen] = createSignal(false);
   const [permissionMenuActiveIndex, setPermissionMenuActiveIndex] = createSignal(0);
   const [pendingPermissionPatch, setPendingPermissionPatch] = createSignal<PendingPermissionPatch | null>(null);
@@ -6830,6 +6831,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (elapsed >= 1000) { setReceivedComputerFPS(Math.round(computerRateFrames * 10000 / elapsed) / 10); computerRateWindow = Date.now(); computerRateFrames = 0; }
       return;
     }
+    if (envelope.workspace_review && envelope.thread_id === selectedThreadID()) {
+      const { active, run_id, tool_id } = envelope.workspace_review;
+      if (active) setWorkspaceReview({ threadID: envelope.thread_id, runID: run_id, toolID: tool_id });
+      else setWorkspaceReview(current => current?.runID === run_id && current.toolID === tool_id ? undefined : current);
+    }
     if (envelope.kind === 'computer.status') {
       const status = envelope.computer_status;
       if (!status || envelope.thread_id !== status.thread_id || status.thread_id !== selectedThreadID() || status.interaction_id !== selectedInputRequest()?.prompt_id
@@ -6855,6 +6861,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         detailLoader.reset();
         setThreadCache(cache => cache.invalidateRuntimeVersions());
       }
+      setWorkspaceReview(undefined);
       if (flowerLiveReadyCount > 0) void refreshSettingsForRevision(true).catch(() => undefined);
       historyBodies.resume();
       setComputerObserverID(envelope.observer_id ?? ''); setComputerLiveFrame(undefined);
@@ -13152,8 +13159,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const errorDiagnosticBlock = (block: Accessor<Extract<FlowerActivityDetailBlock, { kind: 'error' }>>) => (
     <section class="flower-activity-error-panel" aria-label={copy().chat.toolStatuses.error}>
-      <div class="flower-activity-error-message">{block().error.message}</div>
-      <Show when={block().error.code || block().error.target_state || block().error.repair_action}>
+      <div class="flower-activity-error-message">{block().error.code === 'workspace_review_denied' ? copy().settings.workspaceDenied : block().error.message}</div>
+      <Show when={block().error.code !== 'workspace_review_denied' && (block().error.code || block().error.target_state || block().error.repair_action)}>
         <div class="flower-activity-error-recovery" role="status">
           <Show when={block().error.code}>
             <span class="flower-activity-error-chip">{block().error.code}</span>
@@ -13551,6 +13558,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return title.kind === 'web_search' ? title.operation : undefined;
     });
     const displayStatus = createMemo(() => item().status);
+    const reviewing = createMemo(() => {
+      const value = item();
+      if (value.tool_name !== 'terminal_exec' || !['pending', 'running'].includes(value.status)) return false;
+      const review = workspaceReview();
+      return review && review.threadID === timeline().thread_id && review.runID === timeline().run_id && review.toolID === value.tool_id;
+    });
     const progressShimmer = createMemo(() => {
       const value = item();
       const subagentWait = subagentOperation() && value.payload?.action === 'wait'
@@ -13577,12 +13590,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const reveal = useFlowerActivityTitleReveal(disclosureKey, () => !['pending', 'running', 'success'].includes(item().status) || Boolean(item().requires_approval || item().approval_state));
       return <span ref={element => { reveal.bind(element); committed?.bindTitle?.(element); }} class="flower-activity-inline-title" data-floe-progress-shimmer={progressShimmer() && !reveal.revealing() ? 'text' : undefined}>{activityTitle(displayTitle(), presentation().fileVerbLabel)}</span>;
     };
-    const Duration = () => <Show when={duration()}>{value => <span class="flower-activity-inline-duration">{value()}</span>}</Show>;
+    const Duration = () => <Show when={!reviewing() && duration()}>{value => <span class="flower-activity-inline-duration">{value()}</span>}</Show>;
     const activityRowContent = (
       <>
         <FlowerSequenceHeadingPart><Icon /></FlowerSequenceHeadingPart>
         <div class="flower-activity-inline-copy">
           <FlowerSequenceHeadingPart><Title /></FlowerSequenceHeadingPart>
+          <Show when={reviewing()}>
+            <span role="status" class="flower-activity-inline-detail flower-workspace-reviewing">{copy().settings.workspaceReviewing}</span>
+          </Show>
           <Show when={item().requires_approval || item().approval_state}>
             <span class="flower-activity-inline-detail">{copy().chat.toolApprovalState(item().approval_state ? copy().chat.toolApprovalStates[item().approval_state!] : copy().chat.approvalUnknown)}</span>
           </Show>
@@ -13681,6 +13697,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   terminalDisclosure() && 'flower-activity-inline-details-content-terminal',
                 )}
               >
+                <Show when={item().tool_name === 'terminal_exec' && item().chips?.some(chip => chip.kind === 'workspace_review' && chip.value === 'allow')}>
+                  <div class="flower-workspace-approved"><ShieldCheck aria-hidden="true" />{copy().settings.workspaceApproved}</div>
+                </Show>
                 <Show when={activityFields()} keyed>{reader => <>
                 <Show when={awaitingStructure()}><Show when={toolReadError()} fallback={<HistoryReadPending />}><Button size="sm" variant="ghost" onClick={() => setToolRetry(value => value + 1)}>{copy().chat.handlerRetry}</Button></Show></Show>
                 <Show when={item().body_pending}>{historyBodyControl(() => timeline().thread_id ?? '', messageID)}</Show>

@@ -1289,6 +1289,7 @@ export type FlowerLiveStreamEnvelope = Readonly<{
     sequence: number;
     captured_at_ms?: number;
   }>;
+  workspace_review?: Readonly<{ run_id: string; tool_id: string; active: boolean }>;
   computer_status?: Readonly<{
     thread_id: string;
     interaction_id?: string;

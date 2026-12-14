@@ -24,8 +24,9 @@ type floretEffectAuthorizationKey struct {
 }
 
 type floretEffectAuthorizationRegistry struct {
-	mu     sync.Mutex
-	active map[floretEffectAuthorizationKey]*floretEffectAuthorizationEntry
+	mu       sync.Mutex
+	active   map[floretEffectAuthorizationKey]*floretEffectAuthorizationEntry
+	reviewed map[floretEffectAuthorizationKey]*workspaceReviewPermit
 }
 
 type floretEffectAuthorizationEntry struct {
@@ -130,7 +131,19 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 	if err != nil {
 		return err
 	}
-	if err := validateFloretEffectRequestAgainstSnapshot(req, currentSnapshot); err != nil {
+	var review *workspaceReviewPermit
+	if currentSnapshot.PermissionType == FlowerPermissionWorkspace && req.ToolName == "terminal_exec" && req.Permission.Mode == fltools.PermissionAllow {
+		key := floretEffectAuthorizationKey{req.ThreadID.String(), req.TurnID.String(), req.RunID.String(), req.ToolCallID, req.ArgumentHash}
+		auth := r.effectAuthorizations
+		auth.mu.Lock()
+		review = auth.reviewed[key]
+		delete(auth.reviewed, key)
+		auth.mu.Unlock()
+		if review != nil {
+			ctx = context.WithValue(ctx, workspaceReviewKey{}, review)
+		}
+	}
+	if err := validateFloretEffectRequestAgainstSnapshot(req, currentSnapshot, review); err != nil {
 		return err
 	}
 	authorityThreadID := strings.TrimSpace(req.HostContext[floretToolHostContextAuthorityThreadIDKey])
@@ -273,7 +286,7 @@ func floretEffectAuthorizationContext(ctx context.Context, base *run, req flrunt
 	return snapshot, nil
 }
 
-func validateFloretEffectRequestAgainstSnapshot(req flruntime.EffectAuthorizationRequest, snapshot PermissionSnapshot) error {
+func validateFloretEffectRequestAgainstSnapshot(req flruntime.EffectAuthorizationRequest, snapshot PermissionSnapshot, review *workspaceReviewPermit) error {
 	policy, ok := snapshot.ToolPolicies[strings.TrimSpace(req.ToolName)]
 	if !ok || !stringSliceContains(snapshot.FloretToolNames, req.ToolName) {
 		return errors.New("floret effect tool is absent from its invocation permission snapshot")
@@ -284,7 +297,12 @@ func validateFloretEffectRequestAgainstSnapshot(req flruntime.EffectAuthorizatio
 		if err := json.Unmarshal([]byte(req.Arguments), &args); err != nil {
 			return err
 		}
-		if grants, host := terminalAccess(args); host || len(grants) > 0 {
+		grants, host := terminalAccess(args)
+		if review != nil {
+			if decision != ApprovalDecisionAllow || host || len(grants) == 0 || req.ArgumentHash != floretEffectArgumentHash(req.Arguments) {
+				return errors.New("workspace review does not match the requested effect")
+			}
+		} else if decision == ApprovalDecisionAllow && (host || len(grants) > 0) {
 			decision = ApprovalDecisionAsk
 		}
 	}

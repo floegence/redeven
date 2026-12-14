@@ -500,7 +500,7 @@ func (p *floretProviderAdapter) streamPreparedTurn(ctx context.Context, provider
 				sendFloretProviderEvent(ctx, out, flprovider.Event{Type: flprovider.EventError, Err: err, Reason: err.Error()})
 				return
 			}
-			if p.onToolDecision != nil && requestContext.Err() == nil {
+			if p.onToolDecision != nil && len(providerReq.Tools) > 0 && requestContext.Err() == nil {
 				p.onToolDecision(providerReq.Messages)
 			}
 			sendFloretProviderEvent(ctx, out, flprovider.Event{Type: flprovider.EventToolCalls, ToolCalls: toolCalls})

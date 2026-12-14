@@ -250,6 +250,9 @@ export type FlowerSettingsCopy = Readonly<{
   workspacePath: string;
   workspaceNetworkTarget: string;
   workspaceHostAction: string;
+  workspaceReviewing: string;
+  workspaceApproved: string;
+  workspaceDenied: string;
   workspaceRefreshError: string;
   workspaceRefresh: string;
   workspaceChangeError: string;
@@ -1960,13 +1963,16 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     workspacePath: 'Absolute directory path',
     workspaceNetworkTarget: 'Host and port',
     workspaceHostAction: 'Run once on host',
+    workspaceReviewing: 'Reviewing access',
+    workspaceApproved: 'Auto-approved for this command',
+    workspaceDenied: 'Flower denied the request. The command did not run.',
     workspaceRefreshError: 'Unable to refresh access. Try again.',
     workspaceRefresh: 'Refresh access',
     workspaceChangeError: 'Could not confirm the change. Refresh to check current access.',
     permissionTypes: {
       workspace: {
         label: 'Workspace',
-        description: 'Edit project files and run isolated commands. Offline by default.',
+        description: 'Run isolated commands offline by default. Flower reviews one-time access requests. Host commands always need your approval.',
       },
       readonly: {
         label: 'Read only',
