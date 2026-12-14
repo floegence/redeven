@@ -86,21 +86,24 @@ export async function verifyWebServiceBrowserRuntime(preload: string, screenshot
     const results = [];
     for (const [name, preset] of Object.entries(desktopShellThemeCatalog)) {
       await themes.setShellTheme(preset.mode, name); await themes.setSource(preset.mode);
-      for (const [i, win] of windows.entries()) {
+      for (const win of windows) {
         win.webContents.send(DESKTOP_WEB_SERVICE_BROWSER_STATE_UPDATED_CHANNEL, { ...state, devtools_open: true });
-        const result = await win.webContents.executeJavaScript(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
+      }
+      await windows[0].webContents.executeJavaScript(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
+      for (const [i, win] of windows.entries()) {
+        const result = await win.webContents.executeJavaScript(`(() => {
           const root = document.documentElement, input = document.getElementById('browser-address');
           const title = document.querySelector('.browser-titlebar'), bar = document.querySelector('.browser-bar'), wrap = document.querySelector('.address-wrap');
           const rgb = (color) => { const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1; const ctx = canvas.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0,0,1,1); return Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3); };
-          resolve({ theme: root.dataset.floeShellTheme, titleBackground: getComputedStyle(title).backgroundColor,
+          return { theme: root.dataset.floeShellTheme, titleBackground: getComputedStyle(title).backgroundColor,
             barBackground: getComputedStyle(bar).backgroundColor, chrome: rgb(getComputedStyle(bar).backgroundColor),
             address: rgb(getComputedStyle(wrap).backgroundColor), foreground: rgb(getComputedStyle(input).color),
             focus: rgb(getComputedStyle(wrap).borderColor), outlineWidth: getComputedStyle(wrap).outlineWidth, outlineStyle: getComputedStyle(wrap).outlineStyle, borderWidth: getComputedStyle(wrap).borderWidth,
             activeIcon: rgb(getComputedStyle(document.getElementById('browser-devtools')).color), activeBackground: rgb(getComputedStyle(document.getElementById('browser-devtools')).backgroundColor),
             barBottom: bar.getBoundingClientRect().bottom, titleHeight: title.getBoundingClientRect().height,
             value: input.value, start: input.selectionStart, end: input.selectionEnd, focused: document.activeElement === input,
-            title: document.getElementById('browser-title').textContent, bridge: Object.keys(window).filter(k => k.startsWith('redevenDesktop')) });
-        })))`);
+            title: document.getElementById('browser-title').textContent, bridge: Object.keys(window).filter(k => k.startsWith('redevenDesktop')) };
+        })()`);
         assert.equal(result.theme, name);
         assert.equal(result.titleBackground, result.barBackground);
         assert.equal(result.titleHeight, DESKTOP_TITLE_BAR_HEIGHT);
