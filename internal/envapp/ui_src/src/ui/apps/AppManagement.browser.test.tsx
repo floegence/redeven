@@ -2066,7 +2066,14 @@ describe('plugin management browser geometry and interaction', () => {
       const initialFill = getComputedStyle(card).backgroundColor;
       expect(card.getAttribute('data-floe-card-variant')).toBe('default');
       expect(getComputedStyle(card).boxShadow).toBe('none');
-      expect(getComputedStyle(card).borderTopColor).toBe('rgba(0, 0, 0, 0)');
+      const line = document.createElement('span');
+      line.hidden = true;
+      line.style.color = 'var(--floe-line)';
+      card.append(line);
+      const lineColor = getComputedStyle(line).color;
+      line.remove();
+      expect(getComputedStyle(card).borderTopWidth).toBe('1px');
+      expect(getComputedStyle(card).borderTopColor).toBe(lineColor);
       expect(getComputedStyle(card).paddingTop).toBe('12px');
       const identity = card.querySelector('[data-app-center-item]')!.firstElementChild!;
       const iconBounds = identity.firstElementChild!.getBoundingClientRect();
