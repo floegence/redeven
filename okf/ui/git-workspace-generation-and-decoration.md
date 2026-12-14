@@ -3,7 +3,7 @@ type: UI Contract
 title: Git workspace generations, diffs and visual state
 tags: [ui, git, files, state, interaction]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -23,15 +23,19 @@ One diff owner across inline/Activity/Workbench/dialog. Snapshot previews cannot
 
 ## Tree workspace
 
-Move the existing Files/Git buttons between matching top-row slots via one Portal to retain focus. Four Floe Tabs own keyboard/indicator; host activates immediately. Pending destination hides stale content even on same-view stash return. Preserve separate unified/side-by-side and patch/full-context choices.
+Move the Files/Git buttons between matching top-row slots via one Portal to retain focus. Four Floe Tabs own keyboard navigation and a sliding underline. Activate immediately and hide stale content while switching, including a return from Stashes. The current branch opens its inspection. Keep one contextual sync action visible and put alternatives and row density in the repository menu.
 
-All combines bounded Changes/Staged/Conflicted with exact paths. Serialize initial reads; refresh nonempty/invalidated sections, cancel remainder on owner change. Failure preserves rail/search/scope/commit draft. Commit confirms entire index, not displayed subtree. Stash normally opens in workspace; contextual inspect may float.
+Unified or side-by-side layout is independent of patch or full context. Use the published Floe highlighter for visible code. Bound word comparisons to paired replacements and preserve original patch text for copying. Hunk navigation expands a local preview when necessary. Keep expansion and scroll for the same target, including its section. A workspace path reveals the corresponding file. On narrow screens retain both panes and return focus to the selected file.
 
-Tree starts collapsed; Collapse all clears forced expansion. Bind row/menu by exact path, rename, section and stash. Load expanded pages locally; fence by client/repo/worktree/generation/section/path/revision. Refresh retains keyed paint and rereads expanded pages from offset zero, not unrelated sections. New client/repo clears. Stale revision refreshes without effects; Retry exact page. Search loaded paths only; unread folders remain navigable. Native two-axis scroller excludes toolbar/draft/diff and retains geometry through narrow/mode switches.
+All shows conflicts first, followed by workspace and staged groups. Serialize bounded initial reads, refresh nonempty or invalidated groups and cancel remaining reads on owner change. Preserve the rail, scope, filter and draft on failure. Escape clears a loaded-path filter. Hide group mutations while filtering. Keep discard behind the context menu and confirmation.
+
+On a confirmed file move in All, reveal the observed destination by exact path and section. Within one group, prefer an adjacent file. A newer selection or scope change cancels pending navigation. Other rows retain their identity and scroll position. Cmd/Ctrl+Enter opens whole-index review with branch context. Only an explicit confirmation can commit. Inspect stash files inline in the workspace and allow floating contextual inspection.
+
+Start collapsed and combine only inferred single-child folder chains. Keep actionable directory summaries independent. Collapse all clears forced expansion. Arrow keys move through the tree and commit graph. Wide trees preview focused files and double-click opens an available current file. Bind row/menu by exact path, rename, section and stash. Load expanded pages locally; fence by client/repo/worktree/generation/section/path/revision. Refresh retains keyed paint and rereads expanded pages from offset zero, not unrelated sections. New client/repo clears. Stale revision refreshes without effects; Retry exact page. Search loaded paths only; unread folders remain navigable. Native two-axis scroller excludes toolbar/draft/diff and retains geometry through narrow/mode switches.
 
 ## Presentation
 
-Keep semantic status, row selection and text selection distinct in every theme. One measured graph aligns connectors; retire targets when filtered/replaced. Branch refresh replaces, not appends. Show disabled reasons at first paint. Give warning/danger text ≥4.5:1 contrast and coarse targets ≥44px. Delete names exact consequences and takes one confirmation name, exposes diagnostics on demand and blocks dismissal/edit while pending. Reduced motion removes row travel.
+Distinguish semantic status, keyboard focus and text selection. Mark selected files with a full-row tint and weight. Never add a leading bar, inset stroke or pseudo-element marker. Keep file operations reachable on long paths. One measured graph aligns connectors; retire targets when filtered/replaced. Branch refresh replaces, not appends. Show disabled reasons at first paint. Give warning/danger text ≥4.5:1 contrast and coarse targets ≥44px. Delete names exact consequences and takes one confirmation name, exposes diagnostics on demand and blocks dismissal/edit while pending. Reduced motion removes tab, tree, hunk and narrow-pane travel.
 
 # Boundaries
 
@@ -39,4 +43,4 @@ Revision is read consistency,not mutation authority. Cancel cannot prove no effe
 
 # Evidence
 
-Widget GitWorkspaceTree/model,Redesign,FileBrowserWorkspace.navigation,Diff/Changes/Delete/Visual/HistoryModeSwitch and RemoteFileBrowser.paths browser tests cover bounded reads,31RPC encoding,fences,native control identity,drafts/scroll,28theme contrast,geometry/focus/locales. Built checkGitInteractionElectron.mjs covers actual stage paint/totals/collapse/branch diff/navigation/stash spacing and owned cleanup.
+Widget GitWorkspaceTree/model,Redesign,FileBrowserWorkspace.navigation,Diff/Changes/Delete/Visual/HistoryModeSwitch and RemoteFileBrowser.paths browser tests cover bounded reads,31RPC encoding,fences,native control identity,drafts/scroll,29-theme contrast across two surface styles,geometry/focus/locales. Built checkGitInteractionElectron.mjs covers built-renderer stage and unstage continuity, totals, collapse, branch diffs, navigation, stash spacing and owned cleanup.
