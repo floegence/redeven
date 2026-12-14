@@ -3161,7 +3161,7 @@ SOFTWARE.
 | @electron/notarize | 2.5.0 | MIT | Desktop shell | https://www.npmjs.com/package/%40electron%2Fnotarize/v/2.5.0 |  |
 | @electron/osx-sign | 1.3.3 | BSD-2-Clause | Desktop shell | https://www.npmjs.com/package/%40electron%2Fosx-sign/v/1.3.3 |  |
 | @electron/rebuild | 4.0.4 | MIT | Desktop shell | https://www.npmjs.com/package/%40electron%2Frebuild/v/4.0.4 | License verified from the exact registry package manifest. |
-| @electron/rebuild | 4.2.0 | MIT | Desktop shell | https://www.npmjs.com/package/%40electron%2Frebuild/v/4.2.0 |  |
+| @electron/rebuild | 4.2.1 | MIT | Desktop shell | https://www.npmjs.com/package/%40electron%2Frebuild/v/4.2.1 |  |
 | @electron/universal | 3.0.6 | MIT | Desktop shell | https://www.npmjs.com/package/%40electron%2Funiversal/v/3.0.6 |  |
 | @electron/windows-sign | 1.2.2 | BSD-2-Clause | Desktop shell | https://www.npmjs.com/package/%40electron%2Fwindows-sign/v/1.2.2 |  |
 | @emnapi/core | 1.11.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40emnapi%2Fcore/v/1.11.1 |  |
@@ -3445,7 +3445,6 @@ SOFTWARE.
 | @xmldom/xmldom | 0.8.15 | MIT | Desktop shell | https://www.npmjs.com/package/%40xmldom%2Fxmldom/v/0.8.15 |  |
 | @xmldom/xmldom | 0.9.12 | MIT | Desktop shell | https://www.npmjs.com/package/%40xmldom%2Fxmldom/v/0.9.12 | License verified from the exact registry package manifest. |
 | @xstate/fsm | 1.6.5 | MIT | Env App UI | https://www.npmjs.com/package/%40xstate%2Ffsm/v/1.6.5 |  |
-| abbrev | 4.0.0 | ISC | Desktop shell | https://www.npmjs.com/package/abbrev/v/4.0.0 |  |
 | abbrev | 5.0.0 | ISC | Desktop shell | https://www.npmjs.com/package/abbrev/v/5.0.0 |  |
 | acorn-jsx | 5.3.2 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/acorn-jsx/v/5.3.2 |  |
 | acorn | 8.16.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/acorn/v/8.16.0 | License verified from the exact registry package manifest. |
@@ -3739,13 +3738,10 @@ SOFTWARE.
 | node-abi | 4.31.0 | MIT | Desktop shell | https://www.npmjs.com/package/node-abi/v/4.31.0 | License verified from the exact registry package manifest. |
 | node-abi | 4.33.0 | MIT | Desktop shell | https://www.npmjs.com/package/node-abi/v/4.33.0 |  |
 | node-api-version | 0.2.1 | MIT | Desktop shell | https://www.npmjs.com/package/node-api-version/v/0.2.1 |  |
-| node-gyp | 12.3.0 | MIT | Desktop shell | https://www.npmjs.com/package/node-gyp/v/12.3.0 | License verified from the exact registry package manifest. |
-| node-gyp | 12.4.0 | MIT | Desktop shell | https://www.npmjs.com/package/node-gyp/v/12.4.0 |  |
-| node-gyp | 13.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/node-gyp/v/13.0.1 |  |
+| node-gyp | 13.2.0 | MIT | Desktop shell | https://www.npmjs.com/package/node-gyp/v/13.2.0 |  |
 | node-int64 | 0.4.0 | MIT | Desktop shell | https://www.npmjs.com/package/node-int64/v/0.4.0 |  |
 | node-releases | 2.0.57 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/node-releases/v/2.0.57 |  |
 | nopt | 10.0.1 | ISC | Desktop shell | https://www.npmjs.com/package/nopt/v/10.0.1 |  |
-| nopt | 9.0.0 | ISC | Desktop shell | https://www.npmjs.com/package/nopt/v/9.0.0 |  |
 | normalize-url | 6.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/normalize-url/v/6.1.0 |  |
 | object-keys | 1.1.1 | MIT | Desktop shell | https://www.npmjs.com/package/object-keys/v/1.1.1 |  |
 | obug | 2.1.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/obug/v/2.1.1 |  |
@@ -3786,7 +3782,6 @@ SOFTWARE.
 | postcss | 8.5.31 | MIT | Code App UI | https://www.npmjs.com/package/postcss/v/8.5.31 |  |
 | postject | 1.0.0-alpha.6 | MIT | Desktop shell | https://www.npmjs.com/package/postject/v/1.0.0-alpha.6 |  |
 | prelude-ls | 1.2.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/prelude-ls/v/1.2.1 |  |
-| proc-log | 6.1.0 | ISC | Desktop shell | https://www.npmjs.com/package/proc-log/v/6.1.0 |  |
 | proc-log | 7.0.0 | ISC | Desktop shell | https://www.npmjs.com/package/proc-log/v/7.0.0 |  |
 | process-nextick-args | 2.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/process-nextick-args/v/2.0.1 |  |
 | progress | 2.0.3 | MIT | Desktop shell | https://www.npmjs.com/package/progress/v/2.0.3 |  |
@@ -3907,6 +3902,7 @@ SOFTWARE.
 | undici-types | 7.16.0 | MIT | Desktop shell | https://www.npmjs.com/package/undici-types/v/7.16.0 |  |
 | undici-types | 8.3.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/undici-types/v/8.3.0 |  |
 | undici | 7.30.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/undici/v/7.30.1 |  |
+| undici | 8.14.1 | MIT | Desktop shell | https://www.npmjs.com/package/undici/v/8.14.1 |  |
 | unist-util-is | 6.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/unist-util-is/v/6.0.1 |  |
 | unist-util-position | 5.0.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/unist-util-position/v/5.0.0 |  |
 | unist-util-stringify-position | 4.0.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/unist-util-stringify-position/v/4.0.0 |  |
@@ -3933,7 +3929,6 @@ SOFTWARE.
 | whatwg-url | 16.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/whatwg-url/v/16.0.1 |  |
 | which | 2.0.2 | ISC | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/which/v/2.0.2 |  |
 | which | 5.0.0 | ISC | Desktop shell | https://www.npmjs.com/package/which/v/5.0.0 |  |
-| which | 6.0.1 | ISC | Desktop shell | https://www.npmjs.com/package/which/v/6.0.1 |  |
 | which | 7.0.0 | ISC | Desktop shell | https://www.npmjs.com/package/which/v/7.0.0 |  |
 | why-is-node-running | 2.3.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/why-is-node-running/v/2.3.0 |  |
 | word-wrap | 1.2.5 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/word-wrap/v/1.2.5 |  |

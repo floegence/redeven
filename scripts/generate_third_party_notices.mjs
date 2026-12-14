@@ -150,7 +150,6 @@ const npmCoordinateLicenseOverrides = new Map([
   ['entities@8.0.0', { license: 'BSD-2-Clause', note: 'License verified from the exact registry package manifest.' }],
   ['jsdom@29.1.1', { license: 'MIT', note: 'License verified from the exact registry package manifest.' }],
   ['node-abi@4.31.0', { license: 'MIT', note: 'License verified from the exact registry package manifest.' }],
-  ['node-gyp@12.3.0', { license: 'MIT', note: 'License verified from the exact registry package manifest.' }],
   ['parse5@8.0.1', { license: 'MIT', note: 'License verified from the exact registry package manifest.' }],
   ['plist@3.1.1', { license: 'MIT', note: 'License verified from the exact registry package manifest.' }],
   ['sax@1.6.0', { license: 'BlueOak-1.0.0', note: 'License verified from the exact registry package manifest.' }],

@@ -20,6 +20,15 @@ for (const folder of ['desktop', 'internal/envapp/ui_src']) test(folder + ': bot
   for (const version of [...versions, ...pnpm]) assert.ok(patched(version), 'vulnerable Seroval ' + version);
 });
 
+test('Desktop rebuild and updater resolve the same tar 8-compatible node-gyp in both locks', () => {
+  const { packages } = JSON.parse(read('desktop/package-lock.json'));
+  const direct = packages['node_modules/node-gyp'];
+  assert.match(direct.dependencies.tar, /^\^8\./u);
+  const npm = Object.entries(packages).filter(([key]) => key.endsWith('node_modules/node-gyp')).map(([, value]) => value.version);
+  const pnpm = [...read('desktop/pnpm-lock.yaml').matchAll(/^  node-gyp@(\d+\.\d+\.\d+):/gmu)].map(match => match[1]);
+  for (const versions of [npm, pnpm]) assert.deepEqual([...new Set(versions)], [direct.version]);
+});
+
 test('Go JOSE dependency retains the RSA JWK and panic fixes', () => {
   const match = read('go.mod').match(/^\s*github\.com\/go-jose\/go-jose\/v4 v4\.(\d+)\.(\d+)/mu);
   assert.ok(match && (Number(match[1]) > 1 || (Number(match[1]) === 1 && Number(match[2]) >= 6)));
