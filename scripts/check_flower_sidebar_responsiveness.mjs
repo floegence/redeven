@@ -66,8 +66,10 @@ await session.run(async () => {
   await session.defer('sidebar fixture server', () => new Promise(resolve => server.close(resolve)));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   await session.port(server.address().port);
+  const args = [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs')];
+  if (!process.argv.includes('--motion-only') && !process.argv.includes('--resize-only')) args.push('--redeven-smoke-run=sidebar-gate');
   const app = await session.launchElectron(_electron, { chromiumSandbox: true, executablePath: requireDesktop('electron'),
-    args: [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs')],
+    args,
     env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: path.join(temporary, 'profile'),
       FLOWER_PERF_URL: 'http://127.0.0.1:' + server.address().port },
   });
@@ -89,10 +91,6 @@ await session.run(async () => {
     await session.closeElectron(app);
     return;
   }
-  // Keep physical pointer motion on a shared desktop from displacing Playwright's
-  // hover between selection and paint. Chromium still handles every test input.
-  const nativeWindow = await app.browserWindow(page);
-  await nativeWindow.evaluate(window => window.setIgnoreMouseEvents(true));
   const selections = [];
   const rapidOnly = process.argv.includes('--pin-rapid-only');
   const pinsOnly = rapidOnly || process.argv.includes('--pins-only');

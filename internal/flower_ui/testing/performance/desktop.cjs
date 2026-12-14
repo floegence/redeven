@@ -5,7 +5,8 @@ app.commandLine.appendSwitch('use-mock-keychain');
 app.commandLine.appendSwitch('password-store', 'basic');
 app.commandLine.appendSwitch('force-gpu-mem-available-mb', '2048');
 app.whenReady().then(async () => {
-  const isolatedInput = process.argv.includes('--redeven-smoke-run=long-thread-gate');
+  const isolatedInput = process.argv.includes('--redeven-smoke-run=long-thread-gate')
+    || process.argv.includes('--redeven-smoke-run=sidebar-gate');
   const origin = isolatedInput ? screen.getPrimaryDisplay().workArea : undefined;
   const window = new BrowserWindow({ width: 1280, height: 900, show: !isolatedInput,
     ...(isolatedInput ? { focusable: false, x: origin.x, y: origin.y } : {}),

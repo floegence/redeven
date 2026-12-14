@@ -96,7 +96,7 @@ import { consumeFlowerComposerInput } from './composer/consumeFlowerComposerInpu
 import { WebSearchActivity } from './WebSearchActivity';
 import type { Accessor, Component, JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { For, Match, Show, Suspense, Switch, useContext, batch, createComputed, createEffect, createMemo, createResource, createSignal, createUniqueId, lazy, on, onCleanup, onMount, untrack } from 'solid-js';
+import { For, Match, Show, Suspense, Switch, useContext, batch, createComputed, createEffect, createMemo, createResource, createSelector, createSignal, createUniqueId, lazy, on, onCleanup, onMount, untrack } from 'solid-js';
 import { cn, useMobileLayout, useResizeObserver, createRetainedContent } from '@floegence/floe-webapp-core';
 import type { UIFirstSelectionEvent } from '@floegence/floe-webapp-core';
 import { AlertCircle, AlertTriangle, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, FileText, Folder, Globe, GripVertical, Link, Menu, MoreHorizontal, MonitorPointer, Pencil, Plus, Refresh, Search, Send, Settings, Shield, ShieldCheck, Terminal, Trash, Unlock, Workflow, X, XCircle, Zap } from '@floegence/floe-webapp-core/icons';
@@ -2160,6 +2160,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const availability = createMessageEditAvailability(() => { scope.api(); return eligibility(); }, signal =>
       withFlowerReadDeadline(request => scope.api()!.prepareMessageEdit!(scope.id(), request), copy().chat.syncTimeout, signal));
     const editableMessage = availability.draft;
+    const isPreparedTarget = createSelector(() => editableMessage()?.item_id);
     const putMessageEdit = (edit: MessageEditSession) => setMessageEdits(previous => new Map(previous).set(edit.threadID, edit));
     const closeMessageEdit = (accepted = false, target = currentMessageEdit()) => {
       if (!target || !accepted && target.state !== 'editing') return;
@@ -2269,8 +2270,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       }
     };
     const actions = (entry: MessageEntry, latest: boolean) => {
-      if (scope.selection() !== scope.id() || (entry.message.thread_id && entry.message.thread_id !== scope.id())) return;
-      if (scope.readOnly() || entry.message.status === 'sending' || !scope.api()?.prepareMessageEdit || !scope.api()?.editLastMessage) return;
+      if (entry.message.status === 'sending' || !scope.api()?.prepareMessageEdit || !scope.api()?.editLastMessage) return;
+      const active = () => scope.selection() === scope.id() && (!entry.message.thread_id || entry.message.thread_id === scope.id()) && !scope.readOnly();
+      const request = () => {
+        if (active() && !editableMessage() && !scope.waiting()) void availability.request().catch(() => {});
+      };
+      // Only the displayed candidate and the canonical target need reactive edit state.
+      // Other rows can still request the shared draft on focus or pointer entry.
+      if (!latest && !isPreparedTarget(entry.message.id)) return { request };
+      if (!active()) return;
       const draft = editableMessage();
       const eligible = draft?.item_id === entry.message.id;
       const useConfirmed = (run: (target: FlowerMessageEditDraft) => void) => {
@@ -2288,7 +2296,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       // history key (like its editable source) always comes from Floret.
       const hasVersion = draft ? Boolean(draft.revision_request_key) : entry.message.id.startsWith('user:edit-message:');
       return {
-        request: () => { if (!draft && !scope.waiting()) void availability.request().catch(() => {}); },
+        request,
         edit: candidate ? () => useConfirmed(() => openMessageEdit(entry)) : undefined,
         version: candidate && hasVersion && scope.api()?.loadMessageEditHistory ? () => useConfirmed(target => {
           if (target.revision_request_key) void openMessageVersion(entry, target.revision_request_key);

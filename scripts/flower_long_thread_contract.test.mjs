@@ -39,8 +39,9 @@ test('offers native input on monotonic slots without timer drift or replaying mi
     assert.equal(sent.length, 719 - stall * 60 / 1000);
   }
 });
-test('only the long-thread host isolates native input before showing its visible window', async () => {
-  for (const isolated of [false, true]) {
+test('long-thread and sidebar gates isolate native input before showing their visible windows', async () => {
+  for (const mode of ['flower-cpu', 'long-thread-gate', 'sidebar-gate']) {
+    const isolated = mode !== 'flower-cpu';
     const calls = [], listeners = new Map(), startup = [];
     let options, ready;
     const app = { commandLine: { appendSwitch: (...args) => startup.push(args) }, setPath: (...args) => startup.push(args), on() {}, quit() {}, whenReady: () => { startup.push(['ready']); return { then: callback => { ready = callback; } }; } };
@@ -52,7 +53,7 @@ test('only the long-thread host isolates native input before showing its visible
     }
     vm.runInNewContext(read('internal/flower_ui/testing/performance/desktop.cjs'), {
       require: name => { assert.equal(name, 'electron'); return { app, BrowserWindow, screen: { getPrimaryDisplay: () => ({ workArea: { x: 10, y: 24 } }) } }; },
-      process: { argv: isolated ? ['--redeven-smoke-run=long-thread-gate'] : ['--redeven-smoke-run=flower-cpu'],
+      process: { argv: ['--redeven-smoke-run=' + mode],
         env: { FLOWER_PERF_PROFILE: '/test-profile', FLOWER_PERF_URL: 'http://127.0.0.1:12345' } },
     });
     await ready();
