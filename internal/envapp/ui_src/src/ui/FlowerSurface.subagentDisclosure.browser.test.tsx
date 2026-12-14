@@ -751,8 +751,11 @@ describe('Subagent inline capsules', () => {
     await waitFor(() => detailRequestsFor(firstSummary.thread_id) > 1 && detailWindow() !== null);
     await selectParent(secondParentID);
     await waitFor(() => detailRequestsFor(secondSummary.thread_id) > 1 && detailWindow() !== null);
-    await userEvent.click(page.elementLocator(detailWindow()!.closest('.flower-subagent-detail-window')!)
-      .getByRole('button', { name: 'Close', exact: true }));
+    const surface = detailWindow()!.closest<HTMLElement>('.flower-subagent-detail-window')!;
+    await settleDetailWindow(surface);
+    const close = page.getByRole('button', { name: 'Close', exact: true });
+    expect(surface.contains(close.element())).toBe(true);
+    await userEvent.click(close);
     await waitFor(() => detailWindow() === null);
     await selectParent(firstParentID);
     await waitFor(() => detailRequestsFor(firstSummary.thread_id) > 2 && detailWindow() !== null);
