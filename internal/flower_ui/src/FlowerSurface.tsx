@@ -2126,7 +2126,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   type EditAPI = Pick<FlowerSurfaceAdapter, 'prepareMessageEdit' | 'loadMessageEditHistory' | 'editLastMessage'>;
   type MessageEntry = Extract<FlowerTimelineEntry, {type: 'message'}>;
   function createMessageEditScope(scope: {
-    id: Accessor<string>; selection: Accessor<unknown>; api: Accessor<EditAPI | undefined>; thread: Accessor<FlowerThreadSnapshot | undefined | null>;
+    id: Accessor<string>; selection: Accessor<string>; api: Accessor<EditAPI | undefined>; thread: Accessor<FlowerThreadSnapshot | undefined | null>;
     scroll: FlowerScrollTailController; readOnly: Accessor<boolean>; waiting: Accessor<boolean>; revision: Accessor<unknown>;
     entries: () => readonly FlowerTimelineEntry[]; canStop: Accessor<boolean>; opened: () => void; focusComposer: () => void;
     follow: () => void; refresh: (id: string) => unknown; directory: Accessor<string>; private?: boolean;
@@ -2260,6 +2260,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       }
     };
     const actions = (entry: MessageEntry, latest: boolean) => {
+      if (scope.selection() !== scope.id() || (entry.message.thread_id && entry.message.thread_id !== scope.id())) return;
       if (scope.readOnly() || entry.message.status === 'sending' || !scope.api()?.prepareMessageEdit || !scope.api()?.editLastMessage) return;
       const draft = editableMessage();
       const eligible = draft?.item_id === entry.message.id;
