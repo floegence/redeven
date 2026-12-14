@@ -7,11 +7,12 @@ import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 import type { EnvAppTranslationKey } from './i18n';
 import { adapter, deferred, liveBootstrap, readStatus, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { publishedItem, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 
 const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 afterEach(() => document.documentElement.classList.remove('dark'));
 
-it.each([320, 390, 1280, 1920])('keeps status clear of short conversations without reserving room at %i px', async width => {
+it.each([320, 390, 1280, 1920])('keeps status clear of short conversations without vertical movement at %i px', async width => {
   await page.viewport(width, 860);
   const touch = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
   if (width <= 390) {
@@ -81,6 +82,9 @@ it.each([320, 390, 1280, 1920])('keeps status clear of short conversations witho
   const bounds = panel()!.getBoundingClientRect();
   const lane = stack.getBoundingClientRect();
   expect(bounds.left >= lane.right + 7 || bounds.top >= lane.bottom + 7, 'status clear of transcript').toBe(true);
+  if (width === 1920) {
+    expect(Math.abs(lane.left - transcript.getBoundingClientRect().left - (bounds.left - lane.right))).toBeLessThanOrEqual(1);
+  }
   expect(bounds.right).toBeLessThanOrEqual(transcript.getBoundingClientRect().right);
   expect(bounds.bottom).toBeLessThanOrEqual(transcript.getBoundingClientRect().bottom);
   check();
@@ -122,6 +126,155 @@ it.each([320, 390, 1280, 1920])('keeps status clear of short conversations witho
     root.style.width = ''; await frames();
     expect(expanded()).toBe(false);
   }
+});
+
+it('moves the reading column and composer together without moving the history anchor or drifting on thread switches', async () => {
+  await page.viewport(1920, 900);
+  const threads = ['first', 'second'].map(id => thread({ thread_id: id, title: id, messages: [] }));
+  const histories = new Map(threads.map(seed => {
+    const rows = Array.from({ length: 36 }, (_, index) => publishedItem({
+      id: `${seed.thread_id}-${index}`, turn_id: `turn-${index}`, run_id: `run-${index}`, kind: 'assistant',
+      ordinal: index + 1, canonical_ordinal: index + 1,
+      text: `### Section ${index}\n\n${'An example paragraph with enough text to wrap. '.repeat(5)}`,
+    }, true));
+    return [seed.thread_id, publishedTranscript(seed, rows, 16)];
+  }));
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => threads, loadTaskFiles: vi.fn(),
+    loadHistory: (id, request, signal) => histories.get(id)!.loadHistory(id, request, signal),
+    reading: { ...histories.get('first')!.reading, page: (id, request, signal) => histories.get(id)!.reading.page(id, request, signal) },
+    async *connectLiveStream({ signal }) {
+      yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'status-layout', summaries: threads };
+      await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+    },
+  }, { focusThreadRequest: { request_id: 'open', thread_id: 'first' } });
+  root.style.height = '820px';
+  const node = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+  const visible = (message: string) => !!node(`[data-flower-message-id="${message}"]`) && !node('[data-flower-tail-preparing="true"]');
+  await waitFor(() => visible('first-35') && !!node('.flower-status-panel'));
+  await document.fonts.ready;
+  await frames();
+  const viewport = node('.flower-chat-transcript');
+  const stack = node('.flower-transcript-stack');
+  const composer = node('.flower-composer');
+  const toggle = () => node('.flower-thread-status-toggle');
+  const setWidth = (width: number) => { root.style.width = `${root.offsetWidth - viewport.offsetWidth + width}px`; };
+  setWidth(1240);
+  await frames();
+  expect(toggle().getAttribute('aria-expanded')).toBe('true');
+  const lane = stack.getBoundingClientRect();
+  const gap = lane.left - viewport.getBoundingClientRect().left;
+  expect(lane.width).toBe(896);
+  expect(gap).toBeGreaterThanOrEqual(32);
+  expect(Math.abs(node('.flower-status-panel').getBoundingClientRect().left - lane.right - gap)).toBeLessThanOrEqual(1);
+  viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -400, bubbles: true }));
+  viewport.scrollTop = 0;
+  viewport.dispatchEvent(new Event('scroll'));
+  await waitFor(() => !!node('[data-flower-message-id="first-15"]') && !!node('[data-flower-scroll-to-latest]'));
+  expect(histories.get('first')!.reading.page).toHaveBeenCalled();
+  await frames();
+  const anchor = node('[data-flower-message-id="first-17"]');
+  expect(anchor.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top);
+  expect(anchor.getBoundingClientRect().top).toBeLessThan(viewport.getBoundingClientRect().bottom);
+  const anchorTop = anchor.getBoundingClientRect().top;
+  const scrollTop = viewport.scrollTop;
+  let maxDrift = 0;
+  let maxSwitchShift = 0;
+  const sample = () => {
+    const rect = stack.getBoundingClientRect();
+    expect(rect.width).toBeCloseTo(lane.width, 2);
+    expect(Math.abs(composer.getBoundingClientRect().left - rect.left)).toBeLessThanOrEqual(1);
+    expect(viewport.scrollWidth).toBe(viewport.clientWidth);
+    return rect.left;
+  };
+  for (const opening of [false, true]) {
+    const positions = [sample()];
+    toggle().click();
+    const start = performance.now();
+    do {
+      await new Promise(requestAnimationFrame);
+      positions.push(sample());
+      maxDrift = Math.max(maxDrift, Math.abs(anchor.getBoundingClientRect().top - anchorTop), Math.abs(viewport.scrollTop - scrollTop));
+      const panel = node('.flower-status-panel');
+      if (panel) expect(panel.getBoundingClientRect().left - stack.getBoundingClientRect().right).toBeGreaterThanOrEqual(31);
+      const latest = node('[data-flower-scroll-to-latest]').getBoundingClientRect();
+      expect(Math.abs(latest.left + latest.width / 2 - positions.at(-1)! - lane.width / 2)).toBeLessThanOrEqual(1);
+    } while (performance.now() - start < 300);
+    const target = opening ? lane.left : viewport.getBoundingClientRect().left + (viewport.clientWidth - lane.width) / 2;
+    expect(Math.abs(positions.at(-1)! - target)).toBeLessThanOrEqual(1);
+    expect(positions.some(x => Math.abs(x - target) > 1 && Math.abs(x - positions[0]!) > 1)).toBe(true);
+    expect(positions.slice(1).every((x, i) => (x - positions[i]!) * (opening ? -1 : 1) >= -1)).toBe(true);
+    expect(maxDrift).toBeLessThanOrEqual(1);
+    if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: root, path: `__screenshots__/flower-reading-${opening ? 'open' : 'closed'}.png` });
+  }
+  for (const id of ['second', 'first', 'second', 'first']) {
+    node(`[data-thread-id="${id}"] .flower-thread-card-select-button`).click();
+    let exposed = 0;
+    const deadline = performance.now() + 2000;
+    while (exposed < 5 && performance.now() < deadline) {
+      await new Promise(requestAnimationFrame);
+      maxSwitchShift = Math.max(maxSwitchShift, Math.abs(sample() - lane.left));
+      if (!visible(id === 'first' ? 'first-17' : 'second-35')) continue;
+      exposed++;
+      const drift = id === 'first'
+        ? node('[data-flower-message-id="first-17"]').getBoundingClientRect().top - anchorTop
+        : viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+      maxDrift = Math.max(maxDrift, Math.abs(drift));
+    }
+    expect(exposed).toBe(5);
+  }
+  console.info('Status motion and navigation', { gap, maxDrift, maxSwitchShift });
+  expect(maxSwitchShift).toBeLessThanOrEqual(1);
+  expect(maxDrift).toBeLessThanOrEqual(1);
+});
+
+it('reverses a wide status transition, preserves editing and respects the resize buffer and reduced motion', async () => {
+  await page.viewport(1820, 860);
+  const seeds = [thread(), thread({ thread_id: 'thread-2', title: 'Review branch' })];
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), loadTaskFiles: vi.fn(), listThreads: async () => seeds,
+    loadThread: async id => liveBootstrap(seeds.find(item => item.thread_id === id)!) },
+    { focusThreadRequest: { request_id: 'open', thread_id: 'thread-1' } });
+  root.style.height = '800px';
+  const node = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+  await waitFor(() => !!node('.flower-status-panel') && !!node('.flower-composer [data-flower-shortcut-hint]'));
+  await frames();
+  const viewport = node('.flower-chat-transcript');
+  const stack = node('.flower-transcript-stack');
+  const editor = node('.flower-composer [data-flower-shortcut-hint]');
+  const toggle = node('.flower-thread-status-toggle');
+  const start = stack.getBoundingClientRect().left;
+  editor.focus({ preventScroll: true });
+  await userEvent.click(toggle);
+  expect(document.activeElement).toBe(editor);
+  const slide = stack.getAnimations().find(animation => (animation as CSSTransition).transitionProperty === 'translate')!;
+  slide.pause();
+  slide.currentTime = 60;
+  const midway = stack.getBoundingClientRect().left;
+  expect(midway).toBeGreaterThan(start + 1);
+  toggle.click();
+  expect(Math.abs(stack.getBoundingClientRect().left - midway)).toBeLessThanOrEqual(1);
+  await waitFor(() => Math.abs(stack.getBoundingClientRect().left - start) <= 1);
+  const resize = async (width: number, open: boolean) => {
+    root.style.width = `${root.offsetWidth - viewport.offsetWidth + width}px`;
+    await frames();
+    expect(viewport.offsetWidth).toBe(width);
+    expect(toggle.getAttribute('aria-expanded')).toBe(String(open));
+  };
+  await resize(1180, true);
+  node('.flower-status-shortcut').focus();
+  await resize(1160, false);
+  expect(document.activeElement).toBe(toggle);
+  await resize(1180, false);
+  await resize(1186, true);
+  const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion: 'no-preference' | 'reduce' }) => Promise<void> };
+  await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  onTestFinished(() => media.emulateMediaPreferences({ reducedMotion: 'no-preference' }));
+  toggle.click();
+  const centered = stack.getBoundingClientRect().left;
+  expect(stack.getAnimations()).toHaveLength(0);
+  node('[data-thread-id="thread-2"] .flower-thread-card-select-button').click();
+  await waitFor(() => !!node('[data-flower-selected-thread-id="thread-2"]') && !!node('.flower-thread-status-toggle'));
+  expect(node('.flower-thread-status-toggle').getAttribute('aria-expanded')).toBe('false');
+  expect(stack.getBoundingClientRect().left).toBe(centered);
 });
 
 it.each([{ width: 1280, slow: true }, { width: 390, slow: true }, { width: 1280, slow: false }])('keeps a short reply stationary during catch-up: $width pixels, slow=$slow', async ({ width, slow }) => {

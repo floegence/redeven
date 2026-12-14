@@ -1,12 +1,31 @@
+/* Shift the columns as one, leaving the scrollport, line wrapping and header
+   fixed. The transcript already centers inside the stable scrollbar gutter. */
+.flower-chat-main {
+  --flower-status-shift: calc((var(--flower-transcript-gutter, 0px) - var(--flower-status-space)) / 2);
+}
+.flower-chat-main:dir(rtl) {
+  --flower-status-shift: calc((var(--flower-status-space) - var(--flower-transcript-gutter, 0px)) / 2);
+}
+.flower-chat-main[data-status-layout='docked'] :is(.flower-transcript-stack, .flower-chat-bottom-dock-track, .flower-scroll-to-latest-float, .flower-chat-notices) {
+  translate: var(--flower-status-shift) 0;
+}
+.flower-chat-main[data-status-layout='closed'] .flower-status-float[data-placement='gutter'] {
+  translate: calc(-1 * var(--flower-status-shift)) 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flower-chat-main[data-status-motion] :is(.flower-transcript-stack, .flower-chat-bottom-dock-track, .flower-scroll-to-latest-float, .flower-chat-notices, .flower-status-float[data-placement='gutter']) {
+    transition: translate 200ms cubic-bezier(.22, .8, .24, 1);
+  }
+}
 .flower-status-float {
   --status-line: color-mix(in srgb, var(--foreground) 11%, transparent);
   position: absolute;
   inset-block-start: .5rem;
-  inset-inline-end: .625rem;
+  inset-inline-end: var(--flower-status-inset);
   z-index: 2;
   display: flex;
   flex-direction: column;
-  width: min(13.5rem, calc(100% - 1.25rem));
+  width: min(var(--flower-status-width), calc(100% - 2 * var(--flower-status-inset)));
   max-height: min(60%, 24rem);
   pointer-events: none;
   color: var(--foreground);

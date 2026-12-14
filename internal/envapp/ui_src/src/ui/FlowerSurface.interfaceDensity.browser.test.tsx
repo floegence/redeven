@@ -35,7 +35,7 @@ it.each([434, 758])('keeps the mixed-script reading sample compact at %ipx', asy
   await page.screenshot({ element: host, path: `__screenshots__/density-reading-${width}.png` });
   expect.soft(geometry.size).toBe('14px');
   expect.soft(geometry.line).toBe('24.5px');
-  expect.soft(geometry.weight).toBe('400');
+  expect.soft(geometry.weight).toBe('500');
   expect.soft(getComputedStyle(content.querySelector('strong')!).fontWeight).toBe('600');
   expect.soft(geometry.root).toBe('16px');
   expect.soft(geometry.font).toContain('Inter Variable');
@@ -53,7 +53,7 @@ it.each([1600, 390])('aligns the conversation and composer within the available 
   const selected = thread({ messages: [{ id: 'answer', turn_id: 'turn', role: 'assistant',
     content: `${INTERFACE_DENSITY_MARKDOWN}\n\n| Operation | Impact |\n|---|---|\n| Reconnect | Refresh the conversation list before loading history. |`,
     status: 'complete', created_at_ms: 1 }] });
-  const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [selected], loadThread: async () => liveBootstrap(selected) },
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [selected], loadThread: async () => liveBootstrap(selected), loadTaskFiles: vi.fn() },
     { focusThreadRequest: { request_id: 'column-width', thread_id: selected.thread_id } });
   runtime.style.cssText = 'width:100%;height:800px';
   await waitFor(() => Boolean(runtime.querySelector('.flower-message-bubble-assistant .flower-chat-md-block p')));
@@ -63,6 +63,10 @@ it.each([1600, 390])('aligns the conversation and composer within the available 
   const available = viewport.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   const stack = runtime.querySelector('.flower-transcript-stack')!.getBoundingClientRect();
   expect(stack.width).toBeCloseTo(Math.min(available, 896), 0);
+  if (viewport.offsetWidth >= 1186) {
+    const card = runtime.querySelector('.flower-status-float')!.getBoundingClientRect();
+    expect(stack.left - viewport.getBoundingClientRect().left).toBeCloseTo(card.left - stack.right, 0);
+  }
   for (const selector of ['.flower-message-bubble-assistant .flower-chat-md-block', '.flower-chat-md-block table', '.flower-composer']) {
     const bounds = runtime.querySelector(selector)!.getBoundingClientRect();
     expect(bounds.left).toBeCloseTo(stack.left, 0);

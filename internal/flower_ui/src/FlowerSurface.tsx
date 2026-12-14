@@ -153,7 +153,7 @@ import { SubagentAvatar } from './SubagentAvatar';
 import { FlowerSequenceHeadingPart, FlowerToolSequenceNode, useStaticFlowerToolRow } from './FlowerToolSequenceNode';
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
 import { FlowerReplyOutcome, FlowerTerminalExit, FlowerTurnError } from './FlowerTurnError';
-import { FlowerThreadStatusCard, StatusDisclosure } from './FlowerThreadStatus';
+import { createFlowerStatusLayout, FlowerThreadStatusCard, StatusDisclosure } from './FlowerThreadStatus';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
 import { observeHistoryBodyLayout } from './historyBodyLayout';
 import { createHistoryLoadingScope, FlowerHistoryLoading, HistoryLoadingContext, HistoryReadPending } from './FlowerHistoryLoading';
@@ -862,7 +862,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const companionCollapsed = () => presentation() === 'companion' && !(props.companionOpen ?? true);
   const headerIsland = () => presentation() === 'companion' && Boolean(props.registerIslandActions);
   const [islandChatBody, setIslandChatBody] = createSignal<HTMLElement>();
-  const [statusToggle, setStatusToggle] = createSignal<HTMLButtonElement>();
   const surfaceEngaged = () => props.engaged ?? true;
   const requestCompanionForEditing = () => {
     // Closing retains expanded content, but explicit editing restores engagement.
@@ -1030,6 +1029,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 	const threads = createMemo<readonly FlowerThreadSnapshot[]>((previous) => retainEqualValue(previous, [...threadSummaries().values()].filter(thread => !thread.tessiven_canvas_id)));
   // The rail may acknowledge navigation before committing the expensive conversation projection.
   const [pendingThreadSelection, setPendingThreadSelection] = createSignal('');
+  const statusLayout = createFlowerStatusLayout(pendingThreadSelection);
+  const statusToggle = statusLayout.toggle;
   const activeThreadID = () => pendingThreadSelection() || selectedThreadID();
 	const setSelectedThreadID = (threadID: string) => {
 		setThreadCache((cache) => cache.select(trimString(threadID) || null));
@@ -1617,6 +1618,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       // Cached Activity pages have no box while hidden. That is not a change
       // to scrollbar allocation; retain the last visible measurement.
       if (viewport.getClientRects().length === 0) return;
+      if (!props.embeddedConversation) statusLayout.resize(viewport);
       const gutter = viewport.offsetWidth - viewport.clientWidth;
       if (gutter === transcriptGutter) return;
       transcriptGutter = gutter;
@@ -16510,7 +16512,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const threadStatusCard = () => (
     <Show when={!props.embeddedConversation && surfaceEngaged() && transcriptVisible() && !companionCollapsed() && sidePanel() === 'chat' && !pendingThreadSelection() && selectedThreadID()} keyed>{thread =>
       <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()}
-        registerToggle={setStatusToggle} shortcuts={Boolean(sideParent() || props.adapter.loadTaskFiles)}
+        layout={statusLayout} shortcuts={Boolean(sideParent() || props.adapter.loadTaskFiles)}
         childLabel={selectedChildCount() ? subagentsCopy().activity.agentsCount(String(selectedChildCount())) : undefined}>
         <Show when={sideParent()}>
           <div class="flower-status-side-actions">
@@ -16735,7 +16737,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         onOpenChange={open => { if (!open) setActivityFolder(undefined); }}
         onSelect={paths => { if (paths[0] && activityFolderCurrent(folder)) previewActivityPath(paths[0]); }}
       />}</Show>
-      <div ref={setIslandChatBody} class="flower-chat-main" data-flower-action-layout={bottomActionMode()} data-setup-welcome={showSetupWelcome() && !companionCollapsed() ? 'true' : undefined}>
+      <div ref={setIslandChatBody} class="flower-chat-main" data-flower-action-layout={bottomActionMode()} data-setup-welcome={showSetupWelcome() && !companionCollapsed() ? 'true' : undefined}
+        style={{ '--flower-status-space': statusLayout.space }} data-status-layout={statusLayout.placement()}
+        data-status-motion={statusLayout.animate() && statusLayout.placement() ? '' : undefined}>
         <div class="flower-chat-notices">
           <Show when={!selectedThreadLoadFailed() || unconfirmedStops().size > 0}>{workspaceSyncNotice()}</Show>
           <Show when={!companionCollapsed()}>{settingsReadNotice(true)}</Show>

@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-13: Center Flower messages and composer beside docked status and preserve their alignment during conversation switches.
+
 - 2026-12-13: Exclude reasoning-only folds, distinguish repeated tool occurrences and bound Flower scroll catch-up after a burst.
 
 - 2026-12-13: Keep Flower status outside the reading column, with one header entry and an on-demand sheet when the gutter is too narrow.

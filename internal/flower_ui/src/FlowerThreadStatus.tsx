@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack, type JSX } from 'solid-js';
 import { Check, Copy, Terminal } from '@floegence/floe-webapp-core/icons';
 import { Button, FloatingWindow, createFloatingPresence } from '@floegence/floe-webapp-core/ui';
 import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
@@ -190,21 +190,70 @@ function CommandWindow(props: StatusProps & { command: FlowerRunningCommand; liv
   </FloatingWindow>;
 }
 
+const statusWidthRem = 13.5;
+const statusInsetRem = 0.625;
+
+// The viewport outlives keyed thread cards. Measure only on inline resize, against
+// the unshifted column width so opening a card cannot change its own eligibility.
+export function createFlowerStatusLayout(pending: () => string) {
+  const [toggle, registerToggle] = createSignal<HTMLButtonElement>();
+  const [fits, setFits] = createSignal(false);
+  const [dockOpen, setDockOpen] = createSignal(true);
+  const [animate, setAnimate] = createSignal(false);
+  // Selection feedback removes the outgoing controls before the new card mounts.
+  // Retain only the space, never the old thread's actions.
+  const available = createMemo<boolean>(previous => pending() ? previous : !!toggle(), false);
+  const placement = createMemo(() => {
+    if (!fits() || !available()) return undefined;
+    return dockOpen() ? 'docked' : 'closed';
+  });
+  const resize = (viewport: HTMLElement) => {
+    const column = viewport.firstElementChild;
+    if (!(column instanceof HTMLElement)) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const space = (statusWidthRem + statusInsetRem) * rem;
+    // Enter at 2rem on either side. Keep a 0.5rem buffer while dragging a pane.
+    const margin = (fits() ? 1.5 : 2) * rem;
+    const next = viewport.offsetWidth - column.offsetWidth >= space + 2 * margin;
+    if (next === fits()) return;
+    // A placement change can unmount the focused control synchronously.
+    if ((!next || !dockOpen()) && viewport.parentElement?.querySelector(':scope > .flower-status-float:focus-within')) {
+      toggle()?.focus({ preventScroll: true });
+    }
+    setAnimate(false);
+    setFits(next);
+  };
+  const setOpen = (open: boolean) => {
+    setAnimate(true);
+    setDockOpen(open);
+  };
+  return {
+    toggle, registerToggle, fits, placement, dockOpen, setOpen, resize, animate,
+    space: `${statusWidthRem + statusInsetRem}rem`,
+  };
+}
+
 export function FlowerThreadStatusCard(props: StatusProps & {
   children?: JSX.Element;
   registerToggle?: (button: HTMLButtonElement | undefined) => void;
+  layout?: ReturnType<typeof createFlowerStatusLayout>;
   shortcuts?: boolean;
   childLabel?: string;
 }) {
-  const [inGutter, setInGutter] = createSignal(!props.registerToggle);
-  const [choice, setChoice] = createSignal<boolean>();
+  const register = props.layout?.registerToggle ?? props.registerToggle;
+  const inGutter = () => props.layout?.fits() ?? !register;
+  const [localOpen, setLocalOpen] = createSignal(!register);
   const panelID = createUniqueId();
   let floating!: HTMLElement;
   let panel: HTMLDivElement | undefined;
   const [commands, setCommands] = createSignal<readonly FlowerRunningCommand[]>([]);
   const [failed, setFailed] = createSignal(false);
-  const available = createMemo(() => !props.registerToggle || !!(props.shortcuts || props.childLabel || commands().length || failed()));
-  const open = createMemo(() => available() && (choice() ?? inGutter()));
+  const available = createMemo(() => !register || !!(props.shortcuts || props.childLabel || commands().length || failed()));
+  const open = createMemo(() => available() && (props.layout && inGutter() ? props.layout.dockOpen() : localOpen()));
+  const setOpen = (value: boolean) => {
+    if (props.layout && inGutter()) props.layout.setOpen(value);
+    else setLocalOpen(value);
+  };
   const panelInGutter = createMemo<boolean>(previous => open() ? inGutter() : previous, false);
   const presence = createFloatingPresence({ open, element: () => panel });
   const displayedCount = createMemo<number>(previous => commands().length || previous, 0);
@@ -246,25 +295,29 @@ export function FlowerThreadStatusCard(props: StatusProps & {
     if (event.key !== 'Escape' || !open() || event.defaultPrevented) return;
     event.preventDefault();
     event.stopPropagation();
-    setChoice(false);
+    setOpen(false);
     trigger.focus({ preventScroll: true });
   };
   const label = () => [props.copy.threadStatus.title, commands().length && `${props.copy.threadStatus.commands} ${commands().length}`,
     props.childLabel].filter(Boolean).join(' · ');
   const trigger = <button type="button" class="flower-thread-status-toggle flower-header-icon-button" aria-expanded={open()}
     aria-controls={open() ? panelID : undefined} title={label()} aria-label={label()}
+    onMouseDown={event => {
+      if (event.button !== 0 || !props.layout || !inGutter()) return;
+      if (document.activeElement?.closest('.flower-composer') || document.getSelection()?.isCollapsed === false) event.preventDefault();
+    }}
     onKeyDown={event => {
       escape(event);
       if (event.key === 'ArrowDown') {
         event.preventDefault();
-        setChoice(true);
+        setOpen(true);
       } else if (event.key !== 'Tab' || event.shiftKey || !open() || inGutter()) return;
       const action = panel?.querySelector<HTMLButtonElement>('button:enabled:not([inert] *)');
       action?.focus({ preventScroll: true });
       if (action && document.activeElement === action) event.preventDefault();
     }} onClick={() => {
-      setChoice(!open());
-      trigger.focus({ preventScroll: true });
+      setOpen(!open());
+      if (!props.layout || !inGutter()) trigger.focus({ preventScroll: true });
     }}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
       <circle cx="5.5" cy="6.5" r="3"/><circle cx="5.5" cy="17.5" r="3"/><path d="M13 6.5h8.5M13 17.5h8.5"/>
@@ -274,32 +327,12 @@ export function FlowerThreadStatusCard(props: StatusProps & {
     </Show>
   </button> as HTMLButtonElement;
   createEffect(() => {
-    const register = props.registerToggle;
     if (!register) return;
-    if (!available()) { setChoice(undefined); return; }
+    if (!available()) { setLocalOpen(false); return; }
     register(trigger);
     onCleanup(() => register(undefined));
   });
-  onMount(() => {
-    const region = floating.parentElement;
-    const column = region?.querySelector<HTMLElement>('.flower-transcript-stack');
-    if (!region || !column) return;
-    const widths = new Map<Element, number>();
-    const observer = new ResizeObserver(entries => {
-      if (entries.every(entry => widths.get(entry.target) === entry.contentRect.width)) return;
-      for (const entry of entries) widths.set(entry.target, entry.contentRect.width);
-      const bounds = floating.getBoundingClientRect();
-      const lane = column.getBoundingClientRect();
-      const fits = bounds.width > 0 && (bounds.left >= lane.right + 8 || bounds.right <= lane.left - 8);
-      if (fits === inGutter()) return;
-      if (!fits && floating.contains(document.activeElement)) trigger.focus({ preventScroll: true });
-      if (!fits && choice()) setChoice(undefined);
-      setInGutter(fits);
-    });
-    observer.observe(region);
-    observer.observe(floating);
-    onCleanup(() => observer.disconnect());
-  });
+  createEffect(() => { if (inGutter() && register) setLocalOpen(false); });
   createEffect(() => {
     if (inGutter() || !open()) return;
     const shell = floating.closest('.flower-chat-shell');
@@ -308,7 +341,7 @@ export function FlowerThreadStatusCard(props: StatusProps & {
       const path = event.composedPath();
       if (path.includes(floating) || path.includes(trigger)) return;
       if (event.type === 'wheel' && floating.contains(document.activeElement)) trigger.focus({ preventScroll: true });
-      setChoice(undefined);
+      setLocalOpen(false);
     };
     shell.addEventListener('pointerdown', dismiss, true);
     shell.addEventListener('focusin', dismiss, true);
@@ -319,7 +352,8 @@ export function FlowerThreadStatusCard(props: StatusProps & {
       shell.removeEventListener('wheel', dismiss, true);
     });
   });
-  return <>{!props.registerToggle && trigger}<aside ref={floating} class="flower-status-float" data-placement={inGutter() ? 'gutter' : 'sheet'} data-expanded={open()} aria-hidden={!open()} aria-label={props.copy.threadStatus.title}
+  return <>{!register && trigger}<aside ref={floating} class="flower-status-float" data-placement={inGutter() ? 'gutter' : 'sheet'} data-expanded={open()} aria-hidden={!open()} aria-label={props.copy.threadStatus.title}
+    style={{ '--flower-status-width': `${statusWidthRem}rem`, '--flower-status-inset': `${statusInsetRem}rem` }}
     onKeyDown={escape}>
     <Show when={presence.mounted() && panelInGutter() === inGutter()}><div ref={panel} id={panelID} class="flower-status-panel" data-presence={presence.state()} inert={!open()}>
       <h2 class="flower-status-heading">{props.copy.threadStatus.title}</h2>

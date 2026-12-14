@@ -4807,7 +4807,7 @@
 .flower-scroll-to-latest-float {
   position: absolute;
   top: -3.05rem;
-  left: 50%;
+  left: calc((100% - var(--flower-transcript-gutter, 0px)) / 2);
   display: flex;
   width: 2.1rem;
   height: 2.1rem;
@@ -13486,6 +13486,12 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-surface-companion .flower-chat-transcript,
 .flower-surface-companion:not(.flower-surface-companion-collapsed) .flower-chat-bottom-dock,
 .flower-subagent-detail-timeline { padding-inline-start: max(2rem, calc(var(--flower-sequence-rail-width) + 0.5rem)); }
+/* Once the full measure and both tool rails fit, balance the tracks even
+   while the status card is unmounted during conversation selection. */
+@container flower-chat (min-width: 62rem) {
+  .flower-surface:not(.flower-surface-embedded) .flower-chat-transcript { padding-inline-end: 2rem; }
+  .flower-surface:not(.flower-surface-embedded) .flower-chat-bottom-dock { padding-inline-end: calc(2rem + var(--flower-transcript-gutter, 0px)); }
+}
 :is(.flower-tool-sequence-header, .flower-reading-fold:has(> .flower-tool-sequence-header)) + .flower-tool-sequence-body { margin-inline-start: var(--flower-sequence-indent); }
 .flower-tool-sequence-toggle {
   box-sizing: border-box; display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; background: transparent;
@@ -13579,6 +13585,7 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
   position: absolute;
   inset-block-start: 0.5rem;
   inset-inline: 0.75rem;
+  inset-inline-end: calc(0.75rem + var(--flower-transcript-gutter, 0px));
   z-index: 3;
   display: flex;
   flex-direction: column;
