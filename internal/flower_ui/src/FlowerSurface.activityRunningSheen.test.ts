@@ -35,14 +35,16 @@ describe('Flower activity status presentation', () => {
     expect(headerRule).toContain('background: var(--flower-activity-terminal-command-surface)');
     expect(headerRule).toContain('border: 0');
     expect(commandRule).toContain('font-family: var(--flower-activity-terminal-font)');
-    expect(commandRule).toContain('-webkit-line-clamp: 2');
+    expect(commandRule).toContain('overflow: hidden');
+    expect(commandRule).toContain('padding-top: 0.1875rem');
+    expect(commandRule).toContain('max-height: calc(2lh + 0.1875rem)');
     expect(commandRule).toContain('white-space: pre-wrap');
     expect(commandRule).toContain('overflow-wrap: anywhere');
     expect(actionRule).toContain('width: 1.75rem');
     expect(actionRule).toContain('height: 1.75rem');
     expect(actionRule).toContain('cursor: pointer');
     expect(actionRule).toContain('opacity: 1');
-    expect(expandedCommandRule).toContain('-webkit-line-clamp: unset');
+    expect(expandedCommandRule).toContain('max-height: none');
     expect(css).not.toContain('.flower-activity-terminal-command-panel');
     expect(outputRule).toContain('font-family: var(--flower-activity-terminal-font)');
     expect(outputRule).toContain('font-size: 0.71875rem');
@@ -83,7 +85,6 @@ describe('Flower activity status presentation', () => {
     const titleVerbRule = cssRule(css, '.flower-activity-inline-title-verb');
     const detailRule = cssRule(css, '.flower-activity-inline-detail');
     const durationRule = cssRule(css, '.flower-activity-inline-duration');
-    const runningTitleRule = cssRule(css, ".flower-activity-inline-row[data-flower-activity-active='true'] .flower-activity-inline-title");
     const runningButtonRule = cssRule(css, ".flower-activity-inline-row[data-flower-activity-active='true'] .flower-activity-inline-button");
 
     expect(activityColors).toContain('--flower-activity-tool-row-foreground: var(--flower-reading-title)');
@@ -117,8 +118,8 @@ describe('Flower activity status presentation', () => {
     expect(durationRule).toContain('color: var(--flower-activity-tool-row-quiet)');
     expect(durationRule).toContain('font-size: 0.8125rem');
     expect(durationRule).toContain('font-weight: 400');
-    expect(runningTitleRule).toContain('font-weight: 500');
-    expect(runningTitleRule).not.toContain('text-shadow');
+    expect(titleRule).not.toContain('text-shadow');
+    expect(css).not.toMatch(/\[data-flower-activity-active='true'\] \.flower-activity-inline-title\s*\{[^}]*(?:font-weight|text-shadow):/);
     expect(css).not.toContain('flower-activity-title-sweep');
     expect(css).not.toContain('.flower-activity-inline-title::after');
     expect(css).not.toContain('.flower-activity-inline-row-success .flower-activity-inline-title::after');
