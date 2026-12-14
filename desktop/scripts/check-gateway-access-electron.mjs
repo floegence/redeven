@@ -18,7 +18,7 @@ await session.run(async () => {
   execFileSync(path.join(root, '../scripts/check_desktop_electron_test_runtime.sh'), [], { stdio: 'inherit' });
   const configPath = process.argv[2];
   const fixture = JSON.parse(await readFile(configPath, 'utf8'));
-  const output = path.join(root, 'dist/gateway-access-acceptance');
+  const output = path.join(process.env.FLOEGENCE_TEST_REPORTS || path.join(root, 'dist'), 'gateway-access-acceptance');
   await mkdir(output, { recursive: true });
   await rm(path.join(output, 'report.json'), { force: true });
   const runner = path.join(output, 'runner.cjs');
@@ -47,6 +47,7 @@ await session.run(async () => {
       env: {
         ...process.env,
         ELECTRON_RUN_AS_NODE: undefined,
+        NODE_PATH: path.join(root, 'node_modules'),
         REDEVEN_GATEWAY_FIXTURE: configPath,
         REDEVEN_GATEWAY_OUTPUT: output,
       },

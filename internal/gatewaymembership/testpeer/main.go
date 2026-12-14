@@ -109,6 +109,8 @@ func run() error {
 		return errors.New("application session denied")
 	}, AllowedOrigins: []string{current().Service.Origin}, Authorize: func(context.Context, controlplane.RuntimeAuthorizationRequest) (controlplane.AuthorizationResponse, error) {
 		return controlplane.RejectRuntime("permission_denied", false)
+	}, Release: func(context.Context, string) {
+		// This fixture rejects every application session and owns no leases.
 	}})
 	if err != nil {
 		return err

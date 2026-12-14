@@ -265,7 +265,7 @@ await session.run(async () => {
     await page
       .getByText('Gateway setup could not finish. Review the details, correct the connection, and retry.', { exact: true })
       .waitFor();
-    await page.locator('details summary').click();
+    await page.getByRole('dialog').getByRole('button', { name: /Technical error details/ }).click();
     await page.getByText('Gateway URL must use HTTP or HTTPS.', { exact: true }).waitFor();
     assert.equal((await snapshot()).gateway_sources.length, 0);
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
