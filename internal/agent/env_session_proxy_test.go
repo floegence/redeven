@@ -21,6 +21,7 @@ import (
 	"github.com/floegence/redeven/internal/gitruntime"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/sessionhop"
+	"github.com/floegence/redeven/internal/testutil/cloudfixture"
 	"github.com/floegence/redeven/internal/testutil/redevpluginruntime"
 )
 
@@ -124,21 +125,30 @@ func TestRemoteEnvSessionProxyUsesBrowserOriginAndTrustedChannel(t *testing.T) {
 			t.Error(err)
 		}
 	})
+	association := cloudfixture.Association("runtime_origin", "env_origin")
 	meta := &session.Meta{
-		ChannelID: "ch_origin_binding", EndpointID: "env_origin", FloeApp: FloeAppRedevenAgent,
+		ChannelID: "ch_origin_binding", EndpointID: association.Binding.EnvPublicID, FloeApp: FloeAppRedevenAgent,
 		CodeSpaceID: "env-ui", SessionKind: "envapp_rpc", UserPublicID: "user_origin",
-		CanRead: true, CanWrite: true, CanExecute: true, CanAdmin: true,
+		NamespacePublicID: association.NamespacePublicID, CloudBinding: association.Binding.BindingFence,
+		CloudSession: &session.CloudSessionLease{Lifetime: t.Context(), Issuer: association.CloudOrigin, BindingPublicKey: association.PublicKeyB64u},
+		CanRead:      true, CanWrite: true, CanExecute: true, CanAdmin: true,
 	}
 	resolve := func(id string) (*session.Meta, bool) { return meta, id == meta.ChannelID }
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	if err := config.Save(filepath.Join(root, "config.json"), &config.Config{AgentHomeDir: root, Shell: "/bin/sh", PermissionPolicy: defaultPermissionPolicyForAgentTest(t)}); err != nil {
+	cfg := &config.Config{
+		AgentHomeDir: root, Shell: "/bin/sh", PermissionPolicy: defaultPermissionPolicyForAgentTest(t),
+		LocalEnvironmentPublicID: association.RuntimePublicID, EnvironmentID: meta.EndpointID,
+		CloudAssociation: association, CloudID: association.CloudID, CloudOrigin: association.CloudOrigin,
+		AccessPointOrigin: association.RegionOrigin, BindingGeneration: association.Binding.Generation,
+	}
+	if err := config.Save(filepath.Join(root, "config.json"), cfg); err != nil {
 		t.Fatal(err)
 	}
 	svc, err := codeapp.New(t.Context(), codeapp.Options{
 		Logger: logger, StateDir: filepath.Join(root, "state"), StateRoot: root, AgentHomeDir: root,
 		ConfigPath: filepath.Join(root, "config.json"), Shell: "/bin/sh",
-		AccessPointOrigin:      "https://dev.redeven.test:45443",
-		PermissionPolicy:       defaultPermissionPolicyForAgentTest(t),
+		AccessPointOrigin:      cfg.AccessPointOrigin,
+		PermissionPolicy:       cfg.PermissionPolicy,
 		ReDevPluginRuntimePath: filepath.Join(root, "redevplugin-runtime"),
 		ResolveSessionMeta:     resolve, ResolvePluginSessionMeta: resolve,
 		AcquirePluginSession: func(id string) (*session.Meta, func(), bool) { return meta, func() {}, id == meta.ChannelID },
@@ -151,7 +161,7 @@ func TestRemoteEnvSessionProxyUsesBrowserOriginAndTrustedChannel(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	a := &Agent{cfg: &config.Config{EnvironmentID: meta.EndpointID}, code: svc, log: logger}
+	a := &Agent{cfg: cfg, code: svc, log: logger}
 	origin, err := svc.ExternalOriginForEnvApp(meta.EndpointID)
 	if err != nil {
 		t.Fatal(err)

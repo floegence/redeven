@@ -23,11 +23,10 @@ import (
 
 const (
 	flowersecGoModule    = "github.com/floegence/flowersec/flowersec-go/v8"
-	flowersecGoVersion   = "v8.3.2"
+	flowersecGoVersion   = "v" + flowersecCoreVersion
 	flowersecCorePackage = "@floegence/flowersec-core"
-	flowersecCoreVersion = "8.3.1"
-	floeWebappVersion    = "0.108.0"
-	floeEnvCoreVersion   = floeWebappVersion
+	flowersecCoreVersion = "8.3.6"
+	floeWebappVersion    = "0.108.1"
 	floretVersion        = "v7.161.2"
 )
 
@@ -420,34 +419,34 @@ func TestFloeWebappDependenciesUsePublishedSecurityRelease(t *testing.T) {
 	expectedPackages := map[string][]string{
 		"desktop/package.json": {
 			"\"@floegence/floe-webapp-boot\": \"" + floeWebappVersion + "\"",
-			"\"@floegence/floe-webapp-core\": \"" + floeEnvCoreVersion + "\"",
+			"\"@floegence/floe-webapp-core\": \"" + floeWebappVersion + "\"",
 		},
 		"desktop/package-lock.json": {
 			"floe-webapp-boot-" + floeWebappVersion + ".tgz",
-			"floe-webapp-core-" + floeEnvCoreVersion + ".tgz",
+			"floe-webapp-core-" + floeWebappVersion + ".tgz",
 		},
 		"desktop/pnpm-lock.yaml": {
 			"@floegence/floe-webapp-boot@" + floeWebappVersion,
-			"@floegence/floe-webapp-core@" + floeEnvCoreVersion,
+			"@floegence/floe-webapp-core@" + floeWebappVersion,
 		},
 		"internal/envapp/ui_src/package.json": {
-			"\"@floegence/floe-webapp-boot\": \"" + floeEnvCoreVersion + "\"",
-			"\"@floegence/floe-webapp-core\": \"" + floeEnvCoreVersion + "\"",
-			"\"@floegence/floe-webapp-protocol\": \"" + floeEnvCoreVersion + "\"",
+			"\"@floegence/floe-webapp-boot\": \"" + floeWebappVersion + "\"",
+			"\"@floegence/floe-webapp-core\": \"" + floeWebappVersion + "\"",
+			"\"@floegence/floe-webapp-protocol\": \"" + floeWebappVersion + "\"",
 			"\"@floegence/floeterm-terminal-web\": \"0.28.2\"",
 			"\"@floegence/flowersec-core\": \"" + flowersecCoreVersion + "\"",
 		},
 		"internal/envapp/ui_src/package-lock.json": {
-			"floe-webapp-boot-" + floeEnvCoreVersion + ".tgz",
-			"floe-webapp-core-" + floeEnvCoreVersion + ".tgz",
-			"floe-webapp-protocol-" + floeEnvCoreVersion + ".tgz",
+			"floe-webapp-boot-" + floeWebappVersion + ".tgz",
+			"floe-webapp-core-" + floeWebappVersion + ".tgz",
+			"floe-webapp-protocol-" + floeWebappVersion + ".tgz",
 			"floeterm-terminal-web-0.28.2.tgz",
 			"flowersec-core-" + flowersecCoreVersion + ".tgz",
 		},
 		"internal/envapp/ui_src/pnpm-lock.yaml": {
-			"@floegence/floe-webapp-boot@" + floeEnvCoreVersion,
-			"@floegence/floe-webapp-core@" + floeEnvCoreVersion,
-			"@floegence/floe-webapp-protocol@" + floeEnvCoreVersion,
+			"@floegence/floe-webapp-boot@" + floeWebappVersion,
+			"@floegence/floe-webapp-core@" + floeWebappVersion,
+			"@floegence/floe-webapp-protocol@" + floeWebappVersion,
 			"@floegence/floeterm-terminal-web@0.28.2",
 			"@floegence/flowersec-core@" + flowersecCoreVersion,
 		},
@@ -464,20 +463,20 @@ func TestFloeWebappDependenciesUsePublishedSecurityRelease(t *testing.T) {
 		},
 		"THIRD_PARTY_NOTICES.md": {
 			"@floegence/floe-webapp-boot | " + floeWebappVersion,
-			"@floegence/floe-webapp-core | " + floeEnvCoreVersion,
-			"@floegence/floe-webapp-protocol | " + floeEnvCoreVersion,
+			"@floegence/floe-webapp-core | " + floeWebappVersion,
+			"@floegence/floe-webapp-protocol | " + floeWebappVersion,
 			"@floegence/floeterm-terminal-web | 0.28.2",
 			"@floegence/flowersec-core | " + flowersecCoreVersion,
 		},
 		"okf/architecture/runtime-transport-dependencies.md": {
 			"terminal-go v0.28.2",
 			"Flowersec Go " + flowersecGoVersion,
-			"Env App and Desktop use Flowersec TypeScript v" + flowersecCoreVersion,
+			"Env App, Code App and Desktop use Flowersec TypeScript v" + flowersecCoreVersion,
 		},
 		"okf/architecture/env-app-upstream-web-dependencies.md": {
 			"terminal-web v0.28.2",
 			"Floeterm supplies Presentation/session exports.",
-			"Floe Boot/Core/Protocol v" + floeEnvCoreVersion,
+			"Floe Boot/Core/Protocol v" + floeWebappVersion,
 			"Flowersec Core v" + flowersecCoreVersion,
 		},
 	}
@@ -504,19 +503,18 @@ func TestFloeWebappDependenciesUsePublishedSecurityRelease(t *testing.T) {
 		assertOnlyCurrentFlowersecNPMDependency(t, root, file)
 	}
 	for file, packages := range map[string][]string{
-		"desktop/package.json":                     {"@floegence/floe-webapp-boot", "@floegence/floe-webapp-core"},
-		"desktop/package-lock.json":                {"@floegence/floe-webapp-boot", "@floegence/floe-webapp-core"},
-		"desktop/pnpm-lock.yaml":                   {"@floegence/floe-webapp-boot", "@floegence/floe-webapp-core"},
-		"internal/envapp/ui_src/package.json":      {"@floegence/floe-webapp-boot", "@floegence/floe-webapp-core", "@floegence/floe-webapp-protocol"},
-		"internal/envapp/ui_src/package-lock.json": {"@floegence/floe-webapp-boot", "@floegence/floe-webapp-core", "@floegence/floe-webapp-protocol"},
-		"internal/envapp/ui_src/pnpm-lock.yaml":    {"@floegence/floe-webapp-boot", "@floegence/floe-webapp-core", "@floegence/floe-webapp-protocol"},
+		"desktop/package.json":                      {"@floegence/floe-webapp-boot", "@floegence/floe-webapp-core"},
+		"desktop/package-lock.json":                 {"@floegence/floe-webapp-boot", "@floegence/floe-webapp-core"},
+		"desktop/pnpm-lock.yaml":                    {"@floegence/floe-webapp-boot", "@floegence/floe-webapp-core"},
+		"internal/codeapp/ui_src/package.json":      {"@floegence/floe-webapp-boot"},
+		"internal/codeapp/ui_src/package-lock.json": {"@floegence/floe-webapp-boot"},
+		"internal/codeapp/ui_src/pnpm-lock.yaml":    {"@floegence/floe-webapp-boot"},
+		"internal/envapp/ui_src/package.json":       {"@floegence/floe-webapp-boot", "@floegence/floe-webapp-core", "@floegence/floe-webapp-protocol"},
+		"internal/envapp/ui_src/package-lock.json":  {"@floegence/floe-webapp-boot", "@floegence/floe-webapp-core", "@floegence/floe-webapp-protocol"},
+		"internal/envapp/ui_src/pnpm-lock.yaml":     {"@floegence/floe-webapp-boot", "@floegence/floe-webapp-core", "@floegence/floe-webapp-protocol"},
 	} {
 		for _, packageName := range packages {
-			version := floeWebappVersion
-			if strings.HasPrefix(file, "internal/envapp/") || packageName == "@floegence/floe-webapp-core" {
-				version = floeEnvCoreVersion
-			}
-			assertOnlyCurrentNPMDependency(t, root, file, packageName, version)
+			assertOnlyCurrentNPMDependency(t, root, file, packageName, floeWebappVersion)
 		}
 	}
 

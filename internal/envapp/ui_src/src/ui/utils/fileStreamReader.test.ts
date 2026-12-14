@@ -1,28 +1,53 @@
 import { describe, expect, it, vi } from 'vitest';
-import { openFileByteStream, streamFileBytes } from './fileStreamReader';
+import { openFileByteStream, readFileBytesOnce, streamFileBytes } from './fileStreamReader';
 
 function createSession(meta: Record<string, unknown>, bytes: Uint8Array) {
   const body = new TextEncoder().encode(`${JSON.stringify(meta)}\n`);
   const firstRead = new Uint8Array(body.byteLength + bytes.byteLength);
   firstRead.set(body);
   firstRead.set(bytes, body.byteLength);
-  let read = false;
   const stream = {
-	read: vi.fn(async () => {
-	  if (read) return null;
-	  read = true;
-	  return firstRead;
-	}),
-	write: vi.fn(async (data: Uint8Array) => data.byteLength),
-	closeWrite: vi.fn(async () => undefined),
-	reset: vi.fn(async () => undefined),
-	close: vi.fn(async () => undefined),
+    read: vi.fn<() => Promise<Uint8Array | null>>().mockResolvedValueOnce(firstRead).mockResolvedValue(null),
+    write: vi.fn(async (data: Uint8Array) => data.byteLength),
+    closeWrite: vi.fn(async () => undefined),
+    reset: vi.fn(async () => undefined),
+    close: vi.fn(async () => undefined),
   };
   const session = { openStream: vi.fn(async () => stream) };
   return { session, stream };
 }
 
 describe('fileStreamReader', () => {
+  it.each([0, 3])('finishes both directions before closing a completed %i-byte read', async (size) => {
+    const bytes = new Uint8Array(size);
+    const { session, stream } = createSession({ ok: true, content_len: size }, bytes);
+    const result = await readFileBytesOnce({ client: session as any, path: '/preview' });
+    expect(result.bytes).toEqual(bytes);
+    expect(stream.write).toHaveBeenCalledBefore(stream.closeWrite);
+    expect(stream.closeWrite).toHaveBeenCalledBefore(stream.read);
+    expect(stream.read).toHaveBeenCalledTimes(2);
+    expect(stream.read.mock.invocationCallOrder[1]).toBeLessThan(stream.close.mock.invocationCallOrder[0]);
+    expect(stream.reset).not.toHaveBeenCalled();
+  });
+
+  it('closes a partially consumed download without waiting for more bytes', async () => {
+    const { session, stream } = createSession({ ok: true, content_len: 4 }, new Uint8Array(4));
+    const file = await openFileByteStream({ client: session as any, path: '/preview', chunkSize: 2 });
+    await file.chunks.next();
+    await file.chunks.return(file.meta);
+    expect(stream.read).toHaveBeenCalledOnce();
+    expect(stream.close).toHaveBeenCalledOnce();
+  });
+
+  it('releases the stream when the final read fails after the full body', async () => {
+    const { session, stream } = createSession({ ok: true, content_len: 1 }, new Uint8Array([42]));
+    stream.read.mockRejectedValueOnce(new Error('closed'));
+    const { bytes } = await readFileBytesOnce({ client: session as any, path: '/preview' });
+    expect([...bytes]).toEqual([42]);
+    expect(stream.read).toHaveBeenLastCalledWith({ signal: expect.any(AbortSignal) });
+    expect(stream.close).toHaveBeenCalledOnce();
+  });
+
   it('sends one complete request across short SDK writes', async () => {
     const { session, stream } = createSession({ ok: true, content_len: 0 }, new Uint8Array());
     const accepted: number[] = [];
@@ -41,6 +66,7 @@ describe('fileStreamReader', () => {
     stream.write.mockResolvedValueOnce(3).mockRejectedValueOnce(new Error('write failed'));
     await expect(openFileByteStream({ client: session as any, path: '/preview' })).rejects.toThrow('write failed');
     expect(stream.write).toHaveBeenCalledTimes(2);
+    expect(stream.closeWrite).not.toHaveBeenCalled();
     expect(stream.close).toHaveBeenCalledOnce();
   });
 
@@ -62,7 +88,9 @@ describe('fileStreamReader', () => {
       { length: 2, bytesRead: 4 },
       { length: 1, bytesRead: 5 },
     ]);
-	expect(stream.close).toHaveBeenCalledTimes(1);
+    expect(stream.closeWrite).toHaveBeenCalledOnce();
+    expect(stream.read).toHaveBeenCalledTimes(2);
+    expect(stream.close).toHaveBeenCalledTimes(1);
   });
 
   it('absorbs a rejected reset when an abort signal interrupts consumption', async () => {

@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Runtime transport composition and Env App recovery
 tags: [architecture, dependencies, terminal]
 lifecycle: contract
-reviewed_at: "2026-12-07"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -11,7 +11,7 @@ Flowersec owns acquisition, framing, retries, connection replacement, RPC and st
 
 # Contract
 
-Runtime uses terminal-go v0.28.2 and Flowersec Go v8.3.2. Env App and Desktop use Flowersec TypeScript v8.3.1. Public sessions retain Transport v5 with issuer-managed grants; there is no wire negotiation. Desktop Gateway and Center authenticate the Runtime service separately. Each Env App shares one current session across views. Register product RPCs as requests before session freeze; notifications cannot invoke them. The control grant notification has its own handler. Stop is one RPC command, without fallback.
+Runtime uses terminal-go v0.28.2 and Flowersec Go v8.3.6. Env App, Code App and Desktop use Flowersec TypeScript v8.3.6. Public sessions retain Transport v5 with issuer-managed grants; there is no wire negotiation. Desktop Gateway and Center authenticate the Runtime service separately. Each Env App shares one current session across views. Register product RPCs as requests before session freeze; notifications cannot invoke them. The control grant notification has its own handler. Stop is one RPC command, without fallback.
 
 Desktop and Runtime require compatibility epoch 76. For placement WebSockets, Desktop attests the browser-facing loopback authority from its own session. Runtime verifies the bridge token and binds that authority to its private listener with Flowersec. Direct local sessions retain exact socket matching. A terminal initial session failure ends the matching Desktop Open after the Env App paints its status. Password challenges remain interactive.
 
@@ -21,7 +21,7 @@ Published WebSocketHTTPServerOptions.ApplicationHandler composes Gateway HTTP/Ru
 
 Env App adapts published artifact sources to exact origin/environment across HTTPS,explicit HTTP,Cloud/private loopback,requiring matching Service Worker control. Reconnect uses discriminated source contract. Map Portal uppercase codes to Floe HTTP classifier; emit canonical Flowersec codes retaining terminal/retryable/Retry-After authority. Desktop generation/revision fences stale updates. One immutable diagnostic view,no business-request replay.
 
-Redeven waits for Desktop SSH bridge readiness before requesting local credentials and bounds the product fetch/body to 15 seconds. Flowersec owns protocol retries. Failed session HTTP rejects mutations immediately; a retained view never queues them for reconnect. Terminal and file adapters consume the byte count returned by each stream write before advancing; a failed write never triggers replay of an uncertain prefix.
+Redeven waits for Desktop SSH bridge readiness before requesting local credentials and bounds the product fetch/body to 15 seconds. Flowersec owns protocol retries. Failed session HTTP rejects mutations immediately. A retained view never queues them for reconnect. Terminal and file adapters advance by the byte count written and never replay an uncertain prefix. File readers close the write side after sending the request and wait for EOF after the declared response body. Cancellation closes the stream immediately.
 
 Flower HTTP uses bound session fetch, including custom turns and uploads with stable idempotency, limits/cancellation and indeterminate progress until completion. Published `ProxyRequestInit.sessionBound` and host-only `ProxyServerOptions.SessionBoundRequests` remove Env elapsed/header/SSE-idle deadlines, not limits, cancellation or session termination. Generic proxies retain finite defaults; request metadata cannot grant server policy. Desktop request ownership interrupts blocked writes. Floe SSE preserves the flag. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. No wire extension; [Floret](../ai/floret-thread-runtime.md) owns historical repair.
 

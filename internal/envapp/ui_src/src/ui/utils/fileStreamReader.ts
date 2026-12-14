@@ -24,13 +24,12 @@ export type FsReadFileStreamRespMeta = {
 export type ReadFileStreamChannel = Readonly<{
   stream: ByteStream;
   reader: Readonly<{ readExactly(length: number): Promise<Uint8Array> }>;
-  writeFrame(value: unknown): Promise<void>;
-  readFrame<T>(options: Readonly<{ assert(value: unknown): T }>): Promise<T>;
   close(): Promise<void>;
 }>;
 
 class BufferedByteStreamReader {
   private buffered = new Uint8Array(0);
+  private remaining?: number;
 
   constructor(private readonly stream: ByteStream) {}
 
@@ -50,16 +49,19 @@ class BufferedByteStreamReader {
     }
     const result = this.buffered.slice(0, wanted);
     this.buffered = this.buffered.slice(wanted);
+    if (this.remaining !== undefined) this.remaining -= result.byteLength;
     return result;
   }
 
-  async readJSONLine(maxBytes = 1 << 20): Promise<unknown> {
+  async readMetadata(maxBytes = 1 << 20): Promise<FsReadFileStreamRespMeta> {
     for (;;) {
       const newline = this.buffered.indexOf(0x0a);
       if (newline >= 0) {
         const encoded = this.buffered.slice(0, newline);
         this.buffered = this.buffered.slice(newline + 1);
-        return JSON.parse(new TextDecoder().decode(encoded));
+        const meta = normalizeRespMeta(JSON.parse(new TextDecoder().decode(encoded)));
+        this.remaining = meta.content_len ?? 0;
+        return meta;
       }
       if (this.buffered.byteLength >= maxBytes) throw new Error('File stream metadata is too large');
       const chunk = await this.stream.read();
@@ -67,18 +69,23 @@ class BufferedByteStreamReader {
       this.append(chunk);
     }
   }
+
+  async close(): Promise<void> {
+    try {
+      // Flowersec close() resets a stream unless both FINs have arrived.
+      if (this.remaining === 0 && this.buffered.length === 0) {
+        await this.stream.read({ signal: AbortSignal.timeout(5000) });
+      }
+    } finally {
+      await this.stream.close();
+    }
+  }
 }
 
-async function openReadFileChannel(session: Session): Promise<ReadFileStreamChannel> {
+async function openReadFileChannel(session: Session) {
   const stream = await session.openStream(redevenV1StreamKinds.fs.readFile);
   const reader = new BufferedByteStreamReader(stream);
-  return {
-    stream,
-    reader,
-    writeFrame: (value) => writeStreamBytes(stream, new TextEncoder().encode(`${JSON.stringify(value)}\n`)),
-    readFrame: async <T>(options: Readonly<{ assert(value: unknown): T }>) => options.assert(await reader.readJSONLine()),
-    close: () => stream.close(),
-  };
+  return { stream, reader, close: () => reader.close() };
 }
 
 export function normalizeRespMeta(v: unknown): FsReadFileStreamRespMeta {
@@ -125,9 +132,10 @@ export async function openReadFileStreamChannel(params: {
       offset: params.offset ?? 0,
       max_bytes: params.maxBytes ?? 0,
     };
-    await channel.writeFrame(req);
+    await writeStreamBytes(channel.stream, new TextEncoder().encode(`${JSON.stringify(req)}\n`));
+    await channel.stream.closeWrite();
 
-    const meta = await channel.readFrame<FsReadFileStreamRespMeta>({ assert: normalizeRespMeta });
+    const meta = await channel.reader.readMetadata();
     if (!meta.ok) {
       const code = meta.error?.code ?? 0;
       const msg = meta.error?.message ?? 'Failed to read file';
