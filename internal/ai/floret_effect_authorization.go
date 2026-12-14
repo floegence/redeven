@@ -24,9 +24,9 @@ type floretEffectAuthorizationKey struct {
 }
 
 type floretEffectAuthorizationRegistry struct {
-	mu       sync.Mutex
-	active   map[floretEffectAuthorizationKey]*floretEffectAuthorizationEntry
-	reviewed map[floretEffectAuthorizationKey]*workspaceReviewPermit
+	mu               sync.Mutex
+	active           map[floretEffectAuthorizationKey]*floretEffectAuthorizationEntry
+	workspacePermits map[floretEffectAuthorizationKey]*workspaceReviewPermit
 }
 
 type floretEffectAuthorizationEntry struct {
@@ -132,12 +132,12 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 		return err
 	}
 	var review *workspaceReviewPermit
-	if currentSnapshot.PermissionType == FlowerPermissionWorkspace && req.ToolName == "terminal_exec" && req.Permission.Mode == fltools.PermissionAllow {
+	if currentSnapshot.PermissionType == FlowerPermissionWorkspace && req.ToolName == "terminal_exec" {
 		key := floretEffectAuthorizationKey{req.ThreadID.String(), req.TurnID.String(), req.RunID.String(), req.ToolCallID, req.ArgumentHash}
 		auth := r.effectAuthorizations
 		auth.mu.Lock()
-		review = auth.reviewed[key]
-		delete(auth.reviewed, key)
+		review = auth.workspacePermits[key]
+		delete(auth.workspacePermits, key)
 		auth.mu.Unlock()
 		if review != nil {
 			ctx = context.WithValue(ctx, workspaceReviewKey{}, review)
@@ -298,11 +298,14 @@ func validateFloretEffectRequestAgainstSnapshot(req flruntime.EffectAuthorizatio
 			return err
 		}
 		grants, host := terminalAccess(args)
-		if review != nil {
-			if decision != ApprovalDecisionAllow || host || len(grants) == 0 || req.ArgumentHash != floretEffectArgumentHash(req.Arguments) {
-				return errors.New("workspace review does not match the requested effect")
+		if len(grants) > 0 {
+			if host || review == nil || req.ArgumentHash != floretEffectArgumentHash(req.Arguments) {
+				return errors.New("workspace permit does not match the requested effect")
 			}
-		} else if decision == ApprovalDecisionAllow && (host || len(grants) > 0) {
+		} else if review != nil {
+			return errors.New("unexpected workspace permit")
+		}
+		if decision == ApprovalDecisionAllow && (host || len(grants) > 0 && !review.automatic()) {
 			decision = ApprovalDecisionAsk
 		}
 	}

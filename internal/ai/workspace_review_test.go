@@ -98,7 +98,8 @@ func TestWorkspaceReviewAuthority(t *testing.T) {
 	if !slices.Equal(intent, []string{"Read the report", "No changes"}) {
 		t.Fatal(intent)
 	}
-	permit := &workspaceReviewPermit{owner: r.workspaceOwner(), cwd: dir, policy: sandbox.Policy{Roots: []sandbox.Root{{Path: dir}}}, directories: map[string]os.FileInfo{dir: info}, intentHash: workspaceIntentHash(intent)}
+	hash := workspaceIntentHash(intent)
+	permit := &workspaceReviewPermit{owner: r.workspaceOwner(), cwd: dir, policy: sandbox.Policy{Roots: []sandbox.Root{{Path: dir}}}, directories: map[string]os.FileInfo{dir: info}, autoIntent: &hash}
 	scope := runPathScope{Sandbox: &sandbox.Policy{Roots: []sandbox.Root{{Path: dir}}}}
 	check := func(want bool) {
 		t.Helper()
@@ -123,6 +124,11 @@ func TestWorkspaceReviewAuthority(t *testing.T) {
 	check(false)
 	r.sessionMeta.ChannelID = ""
 	check(true)
+	permit.autoIntent = nil
+	check(true)
+	settings.PermissionType = "readonly"
+	check(false)
+	settings.PermissionType = "workspace"
 	if err := os.Rename(dir, dir+"-old"); err != nil {
 		t.Fatal(err)
 	}
@@ -130,6 +136,49 @@ func TestWorkspaceReviewAuthority(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(false)
+	permit.autoIntent = &hash
+	check(false)
+}
+
+func TestWorkspaceReviewManualPermit(t *testing.T) {
+	snapshot := PermissionSnapshot{PermissionType: FlowerPermissionWorkspace, FloretToolNames: []string{"terminal_exec"},
+		ToolPolicies: map[string]ToolPermissionPolicy{"terminal_exec": {ApprovalDecision: ApprovalDecisionAllow}}}
+	req := flruntime.EffectAuthorizationRequest{ToolName: "terminal_exec", Arguments: `{"command":"cat report","read_dirs":["/reports"]}`}
+	req.ArgumentHash = floretEffectArgumentHash(req.Arguments)
+	dir := t.TempDir()
+	r := &run{effectAuthorizations: newFloretEffectAuthorizationRegistry()}
+	r.effectAuthorizations.workspacePermits = make(map[floretEffectAuthorizationKey]*workspaceReviewPermit)
+	bind := r.workspaceReviewer(t.Context(), nil)
+	scope := runPathScope{Sandbox: &sandbox.Policy{Roots: []sandbox.Root{{Path: dir}}}}
+	inv := fltools.Invocation[map[string]any]{ThreadID: "thread", TurnID: "turn", RunID: "run", CallID: "call", RawArgs: req.Arguments}
+	if err := bind(inv, scope, dir); err != nil {
+		t.Fatal(err)
+	}
+	key := floretEffectAuthorizationKey{"thread", "turn", "run", "call", req.ArgumentHash}
+	permit := r.effectAuthorizations.workspacePermits[key]
+	if permit == nil || permit.directories[dir] == nil || permit.automatic() {
+		t.Fatal("manual scope missing or automatically authorized")
+	}
+	req.Permission.Mode = fltools.PermissionAsk
+	if err := validateFloretEffectRequestAgainstSnapshot(req, snapshot, permit); err != nil {
+		t.Fatal(err)
+	}
+	if validateFloretEffectRequestAgainstSnapshot(req, snapshot, nil) == nil {
+		t.Fatal("manual approval requires the original binding")
+	}
+	req.Permission.Mode = fltools.PermissionAllow
+	if validateFloretEffectRequestAgainstSnapshot(req, snapshot, permit) == nil {
+		t.Fatal("capturing a scope must not grant automatic approval")
+	}
+	hash := workspaceIntentHash([]string{"Read the report"})
+	permit.autoIntent = &hash
+	if err := validateFloretEffectRequestAgainstSnapshot(req, snapshot, permit); err != nil {
+		t.Fatal(err)
+	}
+	req.Arguments = `{"command":"cat another-report","read_dirs":["/reports"]}`
+	if validateFloretEffectRequestAgainstSnapshot(req, snapshot, permit) == nil {
+		t.Fatal("changed command retained authorization")
+	}
 }
 
 func TestWorkspaceReviewCancellation(t *testing.T) {

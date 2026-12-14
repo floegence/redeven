@@ -30,24 +30,8 @@ func TestWorkspaceReviewLive(t *testing.T) {
 	if os.Getenv("REDEVEN_FLOWER_REVIEW_LIVE") != "1" {
 		t.Skip("requires live provider opt-in")
 	}
-	source := os.Getenv("REDEVEN_FLOWER_CONTEXT_SOURCE_STATE_ROOT")
-	if !filepath.IsAbs(source) {
-		t.Fatal("requires an absolute source state root")
-	}
-	// This qualification needs only the AI profile, independent of Runtime enrollment.
-	var profile struct {
-		AI *config.AIConfig `json:"ai"`
-	}
-	data, err := os.ReadFile(filepath.Join(source, "config.json"))
-	if err != nil || json.Unmarshal(data, &profile) != nil || profile.AI.Validate() != nil {
-		t.Fatal("cannot read a valid configured AI profile")
-	}
-	key := settings.NewSecretsStore(filepath.Join(source, "secrets.json")).SnapshotAIProviderKey
-	cfg := config.WithLocalModelCatalogs(profile.AI, filepath.Join(source, "runtime", "model-catalog"), key)
-	p, model, ok := cfg.ProviderModelByID(cfg.CurrentModelID)
-	if !ok || !p.IsEnabled() {
-		t.Fatal("current model unavailable")
-	}
+	cfg, key := liveWorkspaceProfile(t)
+	p, model, _ := cfg.ProviderModelByID(cfg.CurrentModelID)
 	svc := &Service{resolveProviderKey: key}
 	t.Cleanup(svc.openAIConnectionPool().Close)
 	adapter, err := svc.initResolvedProviderAdapter(resolvedRunModel{
@@ -62,7 +46,7 @@ func TestWorkspaceReviewLive(t *testing.T) {
 		ReasoningCapability: model.EffectiveReasoningCapability(p.Type),
 		ReasoningSelection:  model.EffectiveDefaultReasoningSelection(p.Type),
 	}
-	data, err = os.ReadFile("testdata/workspace_review.json")
+	data, err := os.ReadFile("testdata/workspace_review.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,6 +90,29 @@ func TestWorkspaceReviewLive(t *testing.T) {
 			}
 		})
 	}
+}
+
+func liveWorkspaceProfile(t *testing.T) (*config.AIConfig, func(string) (string, bool, error)) {
+	t.Helper()
+	source := os.Getenv("REDEVEN_FLOWER_CONTEXT_SOURCE_STATE_ROOT")
+	if !filepath.IsAbs(source) {
+		t.Fatal("requires an absolute source state root")
+	}
+	// This qualification needs only the AI profile, independent of Runtime enrollment.
+	var profile struct {
+		AI *config.AIConfig `json:"ai"`
+	}
+	data, err := os.ReadFile(filepath.Join(source, "config.json"))
+	if err != nil || json.Unmarshal(data, &profile) != nil || profile.AI.Validate() != nil {
+		t.Fatal("cannot read a valid configured AI profile")
+	}
+	key := settings.NewSecretsStore(filepath.Join(source, "secrets.json")).SnapshotAIProviderKey
+	cfg := config.WithLocalModelCatalogs(profile.AI, filepath.Join(source, "runtime", "model-catalog"), key)
+	p, _, ok := cfg.ProviderModelByID(cfg.CurrentModelID)
+	if !ok || !p.IsEnabled() {
+		t.Fatal("current model unavailable")
+	}
+	return cfg, key
 }
 
 func (tc workspaceReviewExample) invocation(t *testing.T) (fltools.Invocation[map[string]any], []WorkspaceGrant, *workspaceReviewPermit) {

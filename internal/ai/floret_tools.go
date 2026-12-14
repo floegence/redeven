@@ -64,7 +64,7 @@ func buildFloretTools(r *run, activeTools []ToolDef, bindings map[string]webTool
 					key := floretEffectAuthorizationKey{req.ThreadID.String(), req.TurnID.String(), req.RunID.String(), req.CallID, floretEffectArgumentHash(req.RawArgs)}
 					auth := r.effectAuthorizations
 					auth.mu.Lock()
-					if auth.reviewed[key] != nil {
+					if auth.workspacePermits[key].automatic() {
 						permission.Mode = fltools.PermissionAllow
 					}
 					auth.mu.Unlock()
@@ -171,8 +171,11 @@ func buildFloretTools(r *run, activeTools []ToolDef, bindings map[string]webTool
 				if err != nil {
 					return fltools.Result{}, err
 				}
-				if ctx.Value(workspaceReviewKey{}) != nil {
-					markWorkspaceReview(toolResult.Activity)
+				if permit, _ := ctx.Value(workspaceReviewKey{}).(*workspaceReviewPermit); permit.automatic() {
+					data, _ := result.Data.(map[string]any)
+					if result.Pending != nil || anyToString(data["process_id"]) != "" {
+						markWorkspaceReview(toolResult.Activity)
+					}
 				}
 				if (def.Source == "mcp" || def.Source == "plugin") && toolResult.Activity != nil {
 					toolResult.Activity.Label = activityPresentationLabel(def.Presentation.ResultLabelFallback)

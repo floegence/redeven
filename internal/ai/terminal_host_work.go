@@ -92,7 +92,8 @@ func (r *run) bindTerminalWork(ctx context.Context, req *terminalProcessStartReq
 		last := fltools.BuildOutputProjection(fltools.Result{Text: suffix.String()}, fltools.OutputPolicy{VisibleMaxBytes: budget, Strategy: fltools.OutputTail, PreserveFullSet: true}).VisibleText
 		return head + marker + last, &threadquery.ContentRange{Source: req.OutputRef, StartByte: int64(len(head)), EndByte: first.RetainedBytes - int64(len(last))}, nil
 	}
-	reviewed := ctx.Value(workspaceReviewKey{}) != nil
+	permit, _ := ctx.Value(workspaceReviewKey{}).(*workspaceReviewPermit)
+	reviewed := permit.automatic()
 	req.Complete = func(p *terminalProcess) error {
 		// Initial PTY input can still report failure after the process exits.
 		<-p.initialResultReady

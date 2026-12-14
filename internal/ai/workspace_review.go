@@ -134,10 +134,16 @@ type workspaceReviewPermit struct {
 	policy      sandbox.Policy
 	grants      []WorkspaceGrant
 	directories map[string]os.FileInfo
-	intentHash  [32]byte
+	autoIntent  *[32]byte
 }
 
 type workspaceReviewKey struct{}
+
+// Only a model allow binds a complete user intent. A pending manual request
+// carries the same scope snapshot but never upgrades the permission mode.
+func (p *workspaceReviewPermit) automatic() bool {
+	return p != nil && p.autoIntent != nil
+}
 
 func workspaceIntentHash(intent []string) [32]byte {
 	data, _ := json.Marshal(intent)
@@ -147,7 +153,14 @@ func workspaceIntentHash(intent []string) [32]byte {
 func (p *workspaceReviewPermit) valid(ctx context.Context, r *run, turn identity.TurnID, scope runPathScope, cwd string) bool {
 	if ctx.Err() != nil || p.owner != r.workspaceOwner() || p.cwd != cwd || scope.Sandbox == nil ||
 		!slices.Equal(scope.Grants, p.grants) || !slices.Equal(scope.Sandbox.Roots, p.policy.Roots) || !slices.Equal(scope.Sandbox.Connect, p.policy.Connect) ||
-		p.policy.Scratch != scope.Sandbox.Scratch || p.intentHash != workspaceIntentHash(r.workspaceIntent(ctx, turn, p.policy.Scratch)) {
+		p.policy.Scratch != scope.Sandbox.Scratch {
+		return false
+	}
+	if p.autoIntent != nil {
+		if *p.autoIntent != workspaceIntentHash(r.workspaceIntent(ctx, turn, p.policy.Scratch)) {
+			return false
+		}
+	} else if mode, err := r.liveThreadPermissionType(ctx); err != nil || mode != FlowerPermissionWorkspace {
 		return false
 	}
 	for path, original := range p.directories {
@@ -163,34 +176,10 @@ type workspaceReviewFunc func(fltools.Invocation[map[string]any], runPathScope, 
 
 func (r *run) workspaceReviewer(dispatch context.Context, provider *floretProviderAdapter) workspaceReviewFunc {
 	return func(inv fltools.Invocation[map[string]any], scope runPathScope, cwd string) error {
-		grants, host := terminalAccess(inv.Args)
-		if host || len(grants) == 0 || scope.Sandbox == nil || anyToString(inv.Args["stdin"]) != "" || len(inv.RawArgs) > 16384 {
-			return nil
-		}
-		// Combining new filesystem authority with network egress needs a person.
-		for _, grant := range scope.Grants {
-			if grant.Kind != "connect" && len(scope.Sandbox.Connect) != 0 {
-				return nil
-			}
-		}
-		snapshot := r.currentPermissionSnapshot()
-		if snapshot.PermissionType != FlowerPermissionWorkspace || snapshot.ToolPolicies[inv.Name].ApprovalDecision != ApprovalDecisionAllow {
-			return nil
-		}
-		if err := validateFloretToolPermissionHostContext(inv.HostContext, snapshot); err != nil {
-			return err
-		}
-		if _, err := floretInvocationRunContext(dispatch, r, inv, snapshot); err != nil {
-			return err
-		}
-		ctx, cancel := context.WithTimeout(dispatch, workspaceReviewTimeout)
-		defer cancel()
-		intent := r.workspaceIntent(ctx, inv.TurnID, scope.Sandbox.Scratch)
-		if len(intent) == 0 {
-			return nil
-		}
+		// A person and the reviewer must authorize the same directories that
+		// were presented, even when review is skipped or interrupted.
 		permit := &workspaceReviewPermit{owner: r.workspaceOwner(), cwd: cwd, policy: *scope.Sandbox, grants: scope.Grants,
-			directories: map[string]os.FileInfo{}, intentHash: workspaceIntentHash(intent)}
+			directories: map[string]os.FileInfo{}}
 		paths := []string{cwd}
 		for _, root := range scope.Sandbox.Roots {
 			paths = append(paths, root.Path)
@@ -198,29 +187,63 @@ func (r *run) workspaceReviewer(dispatch context.Context, provider *floretProvid
 		for _, path := range paths {
 			info, err := os.Lstat(path)
 			if err != nil || !info.IsDir() {
-				return nil
+				return &fltools.PreparationError{Code: "permission_denied", Message: "Workspace directory is no longer available."}
 			}
 			permit.directories[path] = info
 		}
-		decision := r.requestWorkspaceReview(ctx, provider, inv, intent, grants, permit)
-		if dispatch.Err() != nil {
-			return dispatch.Err()
+		if err := r.reviewWorkspacePermit(dispatch, provider, inv, permit); err != nil {
+			return err
 		}
-		switch decision {
-		case ApprovalDecisionDeny:
-			return &fltools.PreparationError{Code: "workspace_review_denied", Message: "Workspace review denied this request. No command was started. Respect the user's limits and do not retry the same action."}
-		case ApprovalDecisionAllow:
-			key := floretEffectAuthorizationKey{inv.ThreadID.String(), inv.TurnID.String(), inv.RunID.String(), inv.CallID, floretEffectArgumentHash(inv.RawArgs)}
-			auth := r.effectAuthorizations
-			auth.mu.Lock()
-			defer auth.mu.Unlock()
-			if auth.reviewed[key] != nil {
-				return errors.New("duplicate workspace review")
-			}
-			auth.reviewed[key] = permit
+		if err := dispatch.Err(); err != nil {
+			return err
 		}
+		key := floretEffectAuthorizationKey{inv.ThreadID.String(), inv.TurnID.String(), inv.RunID.String(), inv.CallID, floretEffectArgumentHash(inv.RawArgs)}
+		auth := r.effectAuthorizations
+		auth.mu.Lock()
+		defer auth.mu.Unlock()
+		if auth.workspacePermits[key] != nil {
+			return errors.New("duplicate workspace permit")
+		}
+		auth.workspacePermits[key] = permit
 		return nil
 	}
+}
+
+func (r *run) reviewWorkspacePermit(dispatch context.Context, provider *floretProviderAdapter, inv fltools.Invocation[map[string]any], permit *workspaceReviewPermit) error {
+	if provider == nil || r.pluginFlower != nil || r.isolatedAutomation || anyToString(inv.Args["stdin"]) != "" || len(inv.RawArgs) > 16384 {
+		return nil
+	}
+	// Combining new filesystem authority with network egress needs a person.
+	for _, grant := range permit.grants {
+		if grant.Kind != "connect" && len(permit.policy.Connect) != 0 {
+			return nil
+		}
+	}
+	snapshot := r.currentPermissionSnapshot()
+	if snapshot.PermissionType != FlowerPermissionWorkspace || snapshot.ToolPolicies[inv.Name].ApprovalDecision != ApprovalDecisionAllow {
+		return nil
+	}
+	if err := validateFloretToolPermissionHostContext(inv.HostContext, snapshot); err != nil {
+		return err
+	}
+	if _, err := floretInvocationRunContext(dispatch, r, inv, snapshot); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(dispatch, workspaceReviewTimeout)
+	defer cancel()
+	intent := r.workspaceIntent(ctx, inv.TurnID, permit.policy.Scratch)
+	if len(intent) == 0 {
+		return nil
+	}
+	grants, _ := terminalAccess(inv.Args)
+	switch r.requestWorkspaceReview(ctx, provider, inv, intent, grants, permit) {
+	case ApprovalDecisionDeny:
+		return &fltools.PreparationError{Code: "workspace_review_denied", Message: "Workspace review denied this request. No command was started. Respect the user's limits and do not retry the same action."}
+	case ApprovalDecisionAllow:
+		hash := workspaceIntentHash(intent)
+		permit.autoIntent = &hash
+	}
+	return nil
 }
 
 func (r *run) requestWorkspaceReview(ctx context.Context, provider *floretProviderAdapter, inv fltools.Invocation[map[string]any], intent []string, grants []WorkspaceGrant, permit *workspaceReviewPermit) ApprovalDecisionKind {

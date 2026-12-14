@@ -195,11 +195,10 @@ func (r *run) liveFloretToolSurface(cfg runToolSurfaceConfig) flruntime.ToolSurf
 			return flruntime.ToolSurface{}, err
 		}
 		current := cfg
-		if request.Phase == "tool_dispatch" && permission == FlowerPermissionWorkspace && cfg.provider != nil &&
-			r.subagentDepth == 0 && !r.noUserInteraction && r.pluginFlower == nil && !r.isolatedAutomation {
+		if request.Phase == "tool_dispatch" && permission == FlowerPermissionWorkspace && r.subagentDepth == 0 && !r.noUserInteraction {
 			// Floret binds this registry to one dispatch batch and its cancellation context.
 			r.effectAuthorizations.mu.Lock()
-			r.effectAuthorizations.reviewed = make(map[floretEffectAuthorizationKey]*workspaceReviewPermit)
+			r.effectAuthorizations.workspacePermits = make(map[floretEffectAuthorizationKey]*workspaceReviewPermit)
 			r.effectAuthorizations.mu.Unlock()
 			current.review = r.workspaceReviewer(ctx, cfg.provider)
 		}

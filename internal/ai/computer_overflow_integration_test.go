@@ -111,8 +111,13 @@ func testComputerDeepSeekImageOverflow(t *testing.T, longHistory bool) {
 		t.Fatal(err)
 	}
 	// Wait for settlement without repeatedly projecting the growing image history.
+	settlementTimeout := 20 * time.Second
+	if raceDetectorEnabled {
+		// Instrumented image serialization spans all eight tool calls and recovery.
+		settlementTimeout = time.Minute
+	}
 	result, err := svc.threadRuntime.(flruntime.ThreadWaiter).WaitThreads(t.Context(), flruntime.WaitThreadsInput{
-		ThreadIDs: []identity.ThreadID{identity.ThreadID(thread.ThreadID)}, Timeout: 20 * time.Second,
+		ThreadIDs: []identity.ThreadID{identity.ThreadID(thread.ThreadID)}, Timeout: settlementTimeout,
 	})
 	if err != nil || result.Reason != flruntime.ThreadWaitCompleted {
 		t.Fatalf("image overflow recovery did not settle: reason=%s err=%v calls=%d", result.Reason, err, calls.Load())
