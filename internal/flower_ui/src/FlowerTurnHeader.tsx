@@ -5,6 +5,7 @@ import type { FlowerTurnProcessCopy } from './copy';
 import { flowerDurationParts, type FlowerTurnProcess } from './flowerTurnPresentation';
 import { flowerTurnElapsedMS, type FlowerTurnClockSample } from './flowerTurnClock';
 import { bindFlowerFoldSpace } from './flowerFoldMotion';
+import { FlowerFoldStats, flowerFoldText } from './FlowerFoldStats';
 
 export function FlowerTurnHeader(props: Readonly<{
   group: FlowerTurnProcess;
@@ -60,16 +61,18 @@ export function FlowerTurnHeader(props: Readonly<{
       : outcome === 'waiting_approval' ? props.copy.waitingApproval : props.copy.inProgress;
   };
   const timeLabel = () => elapsed() === undefined ? '' : terminal() ? props.copy.total(duration(elapsed()!)) : props.copy.elapsed(duration(elapsed()!));
-  const details = () => {
+  const fields = createMemo(() => {
     const current = props.group;
-    if (!terminal() || !current.countsComplete) return '';
-    return (current.interleavedInputs || current.toolErrorCount !== undefined ? [
-      current.toolCallCount ? props.copy.toolCalls(current.toolCallCount) : '',
-      current.inputResponseCount ? props.copy.userResponses(current.inputResponseCount) : '',
-      current.toolErrorCount !== undefined ? current.toolErrorCount && props.errorStatusLabel ? `${props.errorStatusLabel}: ${current.toolErrorCount}` : '' : current.failedCallCount ? props.copy.failedCalls(current.failedCallCount) : '',
-      current.parentEventCount ? props.copy.subtaskUpdates(current.parentEventCount) : '',
-    ] : current.parentEventCount ? [props.copy.subtaskUpdates(current.parentEventCount)] : []).filter(Boolean).join(' · ');
-  };
+    if (!terminal() || !current.countsComplete) return {};
+    const detailed = current.interleavedInputs || current.toolErrorCount !== undefined;
+    return {
+      calls: detailed && current.toolCallCount ? props.copy.toolCalls(current.toolCallCount) : '',
+      inputs: detailed && current.inputResponseCount ? props.copy.userResponses(current.inputResponseCount) : '',
+      failed: !detailed ? '' : current.toolErrorCount !== undefined ? current.toolErrorCount && props.errorStatusLabel ? `${props.errorStatusLabel}: ${current.toolErrorCount}` : '' : current.failedCallCount ? props.copy.failedCalls(current.failedCallCount) : '',
+      updates: current.parentEventCount ? props.copy.subtaskUpdates(current.parentEventCount) : '',
+    };
+  });
+  const details = () => flowerFoldText(fields());
   const headerStatus = () => terminal() && (phase() === 'failed' || phase() === 'interrupted') ? '' : status();
   const label = () => [headerStatus(), timeLabel(), details()].filter(Boolean).join(' · ');
   const timingDetail = () => terminal() ? props.copy.timingDetail(duration(props.group.turn!.work_duration_ms), duration(props.group.turn!.waiting_ms)) : undefined;
@@ -130,7 +133,7 @@ export function FlowerTurnHeader(props: Readonly<{
     <span ref={text} class="flower-turn-header-text">
       <span class="flower-turn-header-status" aria-live={terminal() ? 'off' : 'polite'}>{headerStatus()}</span>
       <Show when={timeLabel()}><span class="flower-turn-header-time">{headerStatus() && ' · '}{timeLabel()}</span></Show>
-      <Show when={details()}><span class="flower-turn-header-details">{(headerStatus() || timeLabel()) && ' · '}{details()}</span></Show>
+      <Show when={details()}><span class="flower-turn-header-details">{(headerStatus() || timeLabel()) && ' · '}<FlowerFoldStats turn fields={fields()} expanded={() => props.expanded} enabled={() => props.animate() && props.visible() && !props.reducedMotion()} /></span></Show>
     </span>
   </span>;
   return <div ref={node => {

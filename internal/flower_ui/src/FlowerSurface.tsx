@@ -272,6 +272,7 @@ import { inputResponseVisibleText, submittedInputResponseBlock } from './inputRe
 import {
   createFlowerActivityDisclosureController,
   createFlowerActivityDisclosureMotion,
+  createFlowerTerminalResize,
 } from './activityDisclosure';
 import {
   createTerminalOutputViewportController,
@@ -5628,7 +5629,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let sideLauncher: HTMLButtonElement | undefined;
   const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy, presentRunError, clock: activityClockNow,
     renderTool: row => <PrivateActivityScope.Provider value={row}>{activityRow(row.messageID, () => 0, row.timeline, row.item, row.scroll, undefined, row.node ? {
-      identity: detailDisclosureKey(row.threadID, 'tool', row.messageID()), node: row.node, reader: row.reader,
+      identity: detailDisclosureKey(row.threadID, 'tool', row.messageID()), node: row.node, get reader() { return row.reader; },
     } : undefined)}</PrivateActivityScope.Provider>,
     editScope: () => privateMessageEdit,
     launcher: () => sideLauncher?.isConnected && !sideLauncher.closest('[inert]') ? sideLauncher : statusToggle(),
@@ -12283,6 +12284,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   type FlowerTerminalOutputBlockProps = Readonly<{
     reader: typeof surfaceActivityFields;
+    scroll: FlowerScrollTailController;
     context: Accessor<FlowerTerminalOutputContext>;
     block: Accessor<Extract<FlowerActivityDetailBlock, { kind: 'terminal_output' }>>;
     canonicalStatus: Accessor<FlowerActivityStatus>;
@@ -12302,6 +12304,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const terminal = createMemo(() => detailProps.block().terminal);
     const [commandExpanded, setCommandExpanded] = createSignal(false);
     const [outputExpanded, setOutputExpanded] = createSignal(false);
+    let commandText!: HTMLSpanElement, outputText!: HTMLDivElement;
+    const resizeCommand = createFlowerTerminalResize(reducedMotionPreferred, detailProps.scroll);
+    const resizeOutput = createFlowerTerminalResize(reducedMotionPreferred, detailProps.scroll);
     const [outputClipped, setOutputClipped] = createSignal(false);
     const bindTerminalText = (node: HTMLPreElement) => {
       outputViewport.bindOutput(node);
@@ -12559,6 +12564,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <div class="flower-activity-terminal-header">
             <span class="flower-activity-terminal-prompt" aria-hidden="true">$</span>
             <span
+              ref={commandText}
               id={commandPanelID()}
               class={cn('flower-activity-terminal-command', commandExpanded() && 'flower-activity-terminal-command-expanded')}
             >
@@ -12573,17 +12579,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 type="button"
                 class={cn('flower-activity-terminal-action-button', commandExpanded() && 'flower-activity-terminal-action-button-active')}
                 aria-label={commandExpanded() ? copy().chat.hideFullCommand : copy().chat.showFullCommand}
+                data-flower-disclosure-trigger
                 title={commandExpanded() ? copy().chat.hideFullCommand : copy().chat.showFullCommand}
                 aria-expanded={commandExpanded()}
                 aria-controls={commandPanelID()}
                 onClick={(event) => {
                   event.stopPropagation();
-                  setCommandExpanded((open) => !open);
+                  resizeCommand(event.currentTarget, commandText, () => setCommandExpanded(open => !open));
                 }}
               >
-                <Show when={commandExpanded()} fallback={<ChevronRight class="h-3.5 w-3.5" />}>
-                  <ChevronDown class="h-3.5 w-3.5" />
-                </Show>
+                <ChevronRight class="h-3.5 w-3.5 flower-activity-inline-chevron" />
               </button>
               <button
                 type="button"
@@ -12626,7 +12631,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             </Show>
           </div>
           <div
-            ref={outputViewport.bind}
+            ref={node => { outputText = node; outputViewport.bind(node); }}
             id={`${commandPanelID()}-output`}
             class="flower-activity-terminal-output" classList={{ 'flower-output-expanded': outputExpanded() }}
             onScroll={outputViewport.onScroll}
@@ -12635,8 +12640,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <pre ref={bindTerminalText} />
           </div>
           <Show when={outputClipped() && !['pending', 'running', 'waiting'].includes(displayStatus())}><div class="flower-output-actions flower-local-output-toggle">
-            <button type="button" aria-expanded={outputExpanded()} aria-controls={`${commandPanelID()}-output`}
-              onClick={() => setOutputExpanded(value => !value)}>{outputExpanded() ? copy().chat.toolActivity.outputCollapse : copy().chat.toolActivity.outputExpand}</button>
+            <button type="button" data-flower-disclosure-trigger aria-expanded={outputExpanded()} aria-controls={`${commandPanelID()}-output`}
+              onClick={event => resizeOutput(event.currentTarget, outputText, () => setOutputExpanded(value => !value))}>{outputExpanded() ? copy().chat.toolActivity.outputCollapse : copy().chat.toolActivity.outputExpand}</button>
           </div></Show>
         </Show>
         </Show>
@@ -13120,7 +13125,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const connection = () => privateRow?.connection() ?? liveSyncState().connectionEpoch;
     const summaries = () => !privateRow && timeline().thread_id === selectedThreadID() ? selectedSubagentSummaries() ?? [] : [];
     const title = item;
-    const activityFields = committed?.reader ?? privateRow?.reader ?? surfaceActivityFields;
+    const activityFields = () => committed?.reader ?? privateRow?.reader ?? surfaceActivityFields;
     const disclosureKey = createMemo(() => committed?.identity ?? activityItemKey(messageID(), timeline(), title()));
     const staticTool = useStaticFlowerToolRow();
     const [visible, setVisible] = createSignal(false);
@@ -13144,7 +13149,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!disclosureControl.open() || !thread) return;
       const controller = new AbortController();
       onCleanup(() => controller.abort());
-      void readToolFields(activityFields, thread, node, controller.signal).then(value => {
+      void readToolFields(activityFields(), thread, node, controller.signal).then(value => {
         if (!controller.signal.aborted) setSelectedTool(value);
       }, () => { if (!controller.signal.aborted) setToolReadError(true); });
     });
@@ -13152,9 +13157,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const [targetFocus, setTargetFocus] = createSignal(false);
     const [toolTargets, setToolTargets] = createSignal<FlowerActivityItem['target_refs']>();
     const [targetsFailed, setTargetsFailed] = createSignal(false);
+    const revision = createMemo(() => committed?.node().revision);
+    if (committed) createEffect(on(revision, () => { setToolTargets(undefined); setTargetsFailed(false); }, { defer: true }));
     const targetRequested = createMemo(() => targetFocus() || disclosureControl.open() ? 'now' : targetHover() ? 'hover' : undefined);
     createEffect(() => {
-      if (!committed || !targetRequested() || untrack(toolTargets)) return;
+      if (!committed || !targetRequested() || toolTargets()) return;
       const node = committed.node();
       const selection = node.tool && readingToolTargetSelection(node.tool);
       const thread = timeline().thread_id;
@@ -13162,7 +13169,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       toolRetry();
       setTargetsFailed(false);
       const controller = new AbortController();
-      const load = () => void readToolTargets(activityFields, thread, node, selection, controller.signal).then(targets => {
+      const reader = activityFields();
+      const load = () => void readToolTargets(reader, thread, node, selection, controller.signal).then(targets => {
         if (!controller.signal.aborted) setToolTargets(targets);
       }, () => { if (!controller.signal.aborted) setTargetsFailed(true); });
       const timer = targetRequested() === 'hover' ? setTimeout(load, 180) : undefined;
@@ -13189,7 +13197,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       observer.observe(activityNode);
       onCleanup(() => { active = false; observer.disconnect(); setVisible(false); });
     }));
-    const fieldPresentation = createActivityFieldPresentation({ reader: activityFields, item, itemID: messageID,
+    const fieldPresentation = createActivityFieldPresentation({ get reader() { return activityFields(); }, item, itemID: messageID, revision,
       threadID: () => timeline().thread_id ?? '',
       execution: () => [timeline().run_id ?? '', timeline().turn_id ?? ''],
       active: visible,
@@ -13231,7 +13239,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const renderFieldCollections = (inline = false) => <For each={otherFieldCollections()
       .filter(field => (field.path === inlineSubagentField()?.path) === inline).map(field => field.path)}>{path => {
       const field = createMemo(() => otherFieldCollections().find(value => value.path === path)!);
-      return <ActivityFieldRows reader={activityFields} threadID={timeline().thread_id ?? ''} itemID={messageID()}
+      return <ActivityFieldRows reader={activityFields()} threadID={timeline().thread_id ?? ''} itemID={messageID()}
         item={fieldPresentation.item()} field={field()} section="results" copy={copy().chat} revision={item().field_summary?.version} inline={inline}
         active={visible() && (open() || subagentOperation() || compactReports())} connection={connection()}
         renderValue={value => <FieldCollectionValue value={value} path={path} item={fieldPresentation.item()} media={media?.()}
@@ -13300,6 +13308,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     };
     const disclosure = createFlowerActivityDisclosureMotion(open, {
       reducedMotion: () => viewportScope.isPreparing() || reducedMotionPreferred(),
+      adaptive: true, closeDurationMs: 170, closeMaxFrameMs: 1000 / 30,
+      resizeKey: () => [awaitingStructure(), awaitingImageTarget(), toolReadError(), targetsFailed(), fieldPresentation.failed(),
+        !fieldPresentation.sourcePayload() && !detailsConfirmed(), toolPreview.state, detailKeys().join(',')].join(':'),
       onLayoutFrame: viewportScope.measureAfterLayout,
       onMotionEnd: () => { if (toggleButtonRef) viewportScope.finishDisclosure(toggleButtonRef); },
       onBeforeClose: () => {
@@ -13436,6 +13447,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             }}
             id={`flower-activity-detail-${disclosureKey()}`}
             class="flower-activity-inline-details"
+            inert={!open()}
             data-state={disclosure.state()}
             style={{ height: disclosure.height() }}
           >
@@ -13447,6 +13459,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   terminalDisclosure() && 'flower-activity-inline-details-content-terminal',
                 )}
               >
+                <Show when={activityFields()} keyed>{reader => <>
                 <Show when={awaitingStructure()}><Show when={toolReadError()} fallback={<HistoryReadPending />}><Button size="sm" variant="ghost" onClick={() => setToolRetry(value => value + 1)}>{copy().chat.handlerRetry}</Button></Show></Show>
                 <Show when={item().body_pending}>{historyBodyControl(() => timeline().thread_id ?? '', messageID)}</Show>
                 <Show when={targetsFailed()}><Button size="sm" variant="ghost" onClick={() => setToolRetry(value => value + 1)}>{copy().chat.toolActivity.reloadDetails}</Button></Show>
@@ -13485,7 +13498,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   <Show when={fieldGoal()}>
                     <div class="flower-goal-review-body">
                       <For each={['text', 'evidence']}>{name => <Show when={fieldPresentation.field('/payload/goal/' + name)}>{field =>
-                        <ActivityFieldText reader={activityFields} threadID={timeline().thread_id ?? ''} itemID={messageID()}
+                        <ActivityFieldText reader={reader} threadID={timeline().thread_id ?? ''} itemID={messageID()}
                           field={field()} label={copy().chat.goalTitle} loadingLabel={copy().chat.history.loading}
                           failedLabel={copy().chat.history.failed} active={visible() && open()}
                           connection={connection()} viewportClass={'flower-goal-review-' + name} />
@@ -13496,7 +13509,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     const field = createMemo(() => section === 'inputs' && historicalToolName(item().tool_name ?? '') === 'file_read_many'
                       && fieldCollections().some(value => value.path === '/payload/rows') ? undefined
                       : fieldCollections().find(value => value.path === (section === 'inputs' ? '/payload/inputs' : '/payload/rows')));
-                    return <Show when={field()}>{selected => <ActivityFieldRows reader={activityFields}
+                    return <Show when={field()}>{selected => <ActivityFieldRows reader={reader}
                       threadID={timeline().thread_id ?? ''} itemID={messageID()} item={item()} field={selected()}
                       section={section} copy={copy().chat} revision={item().field_summary?.version}
                       active={visible() && open()} connection={connection()}
@@ -13520,7 +13533,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                           <Show when={terminalBlock()}>
                             {(value) => (
                               <TerminalOutputBlock
-                                reader={activityFields}
+                                scroll={viewportScope}
+                                reader={reader}
                                 context={() => ({
                                   ownerThreadID: privateRow?.threadID ?? trimString(selectedThreadID()),
                                   renderThreadID: privateRow?.threadID ?? (trimString(timeline().thread_id) || trimString(selectedThreadID())),
@@ -13555,6 +13569,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     <FlowerRetainedOutput request={request} load={props.adapter.loadToolPreview!} active={visible() && open()} copy={copy().chat} />
                   }</Show>
                 </Show>
+                </>}</Show>
               </div>
             </div>
           </div>
@@ -14488,12 +14503,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           if (node().tool) {
             const title = createMemo(() => toolTitle(node()));
             const block = createMemo(() => readingToolBlock(owner.threadID, node(), title()));
-            const version = createMemo(() => node().revision);
-            return <Show when={version()} keyed>{revision => activityRow(() => node().key.id, () => 0, block, title, scroll, media, {
+            const revision = createMemo(() => node().revision);
+            const reader = createMemo(() => pinnedActivityReader(surfaceActivityFields, { parent, generation: owner.document.generation(), revision: revision() }));
+            return activityRow(() => node().key.id, () => 0, block, title, scroll, media, {
               identity: detailDisclosureKey(owner.threadID, 'tool', node().key.id), node,
               bindTitle: element => bindTitle(element, () => node().key.id),
-              reader: pinnedActivityReader(surfaceActivityFields, { parent, generation: owner.document.generation(), revision }),
-            })}</Show>;
+              get reader() { return reader(); },
+            });
           }
           return <FlowerReadingMessage threadID={owner.threadID} document={owner.document} parent={parent} node={node()} transport={owner.api} copy={copy().chat} scroll={scroll}
             presentedText={() => presentedText(node())} render={entry => messageEntry(entry, scroll, thread, media)} />;

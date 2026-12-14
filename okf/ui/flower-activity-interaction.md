@@ -15,7 +15,9 @@ Desktop and Env display canonical Floret facts under one transcript viewport own
 
 Align prose/Activity/progress/Goal with composer. Full-row Details retains intent/result; chevron follows `aria-expanded`. Read exact UTF-8/whitespace on demand, 16 KiB chunks/128 KiB windows with yields. Hide/close/navigation cancels demand.
 
-Reserve visible space from disclosure through the first result row. Replace the placeholder with the saved details or, once the canonical read confirms their absence, the appropriate empty state. A failed read retains its recovery action.
+Reserve visible space from disclosure through the first result row. Replace the placeholder with the saved details or, once the canonical read confirms their absence, the appropriate empty state. A failed read retains its recovery action. Preserve the focused header and viewport when the published revision changes. Pin each detail read to one revision, cancel obsolete demand and never display a late result in its successor.
+
+Apply the [measured disclosure motion](flower-turn-process-disclosure.md#placement-and-motion) to details, including asynchronous payloads. Expanding a terminal command or local output changes the clipping height without replacing the selected text. The same transcript anchor owns these secondary controls. Reduced motion and direct manipulation settle to natural layout.
 
 Keep Thread Query/Read technical names + localized intent; [query contract](../ai/flower-thread-queries.md) owns privacy/limits. Search shows actual call result/error, even URL-only. Batch reads retain ordered files/types/ranges and confirmed outcome, no invented range/code control/authority. Exact name/path/error reachable on touch/truncation. Model retains content/continuation.
 

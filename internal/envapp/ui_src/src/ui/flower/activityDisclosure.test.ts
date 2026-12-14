@@ -143,6 +143,7 @@ function createMotionPlatformHarness() {
 
   const platform: FlowerActivityDisclosureMotionPlatform = {
     now: () => timestamp,
+    contentHeight: node => node.getBoundingClientRect().height,
     requestAnimationFrame(callback) {
       const handle = nextFrame;
       nextFrame += 1;

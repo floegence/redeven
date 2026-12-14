@@ -7082,6 +7082,12 @@ button.flower-chat-md-link {
   animation-delay: 405ms;
 }
 
+:is(.flower-tool-sequence-preview, .flower-activity-inline-button):has([data-flower-motion-paused]) [data-floe-progress-shimmer],
+[data-flower-motion-paused] .flower-activity-inline-loader-square,
+:is(.flower-tool-sequence-body, .flower-reading-process-viewport, .flower-turn-row-viewport)[inert] :is([data-floe-progress-shimmer], .flower-activity-inline-loader-square) {
+  animation-play-state: paused;
+}
+
 .flower-activity-user-rejected-marker {
   display: inline-flex;
   width: 0.875rem;
@@ -7184,12 +7190,6 @@ button.flower-chat-md-link {
   white-space: nowrap;
 }
 
-.flower-activity-inline-row[data-flower-activity-active='true'] .flower-activity-inline-title {
-  font-weight: 500;
-  will-change: transform;
-}
-
-
 .flower-activity-inline-row[data-flower-activity-active='true'] .flower-activity-inline-button {
   color: var(--flower-activity-tool-row-foreground-strong);
 }
@@ -7199,7 +7199,7 @@ button.flower-chat-md-link {
   transition: transform 160ms ease;
 }
 
-.flower-activity-inline-button[aria-expanded='true'] .flower-activity-inline-chevron {
+:is(.flower-activity-inline-button, .flower-activity-terminal-action-button)[aria-expanded='true'] .flower-activity-inline-chevron {
   transform: rotate(90deg);
 }
 
@@ -7283,7 +7283,7 @@ button.flower-chat-md-link {
   line-height: 1.25rem;
   opacity: 0;
   overflow-wrap: anywhere;
-  transform: translateY(-0.125rem);
+  transform: none;
 }
 
 .flower-activity-inline-details[data-state='opening'],
@@ -7294,7 +7294,7 @@ button.flower-chat-md-link {
 
 .flower-activity-inline-details[data-state='closing'] {
   opacity: 0;
-  transform: translateY(-0.125rem);
+  transform: none;
 }
 
 .flower-activity-inline-details[data-state='opening'],
@@ -7668,7 +7668,8 @@ button.flower-chat-md-link {
 .flower-activity-terminal-command {
   min-width: 0;
   flex: 1 1 auto;
-  display: -webkit-box;
+  box-sizing: border-box;
+  display: block;
   overflow: hidden;
   color: var(--redeven-code-foreground);
   font-family: var(--flower-activity-terminal-font);
@@ -7677,13 +7678,11 @@ button.flower-chat-md-link {
   padding-top: 0.1875rem;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  max-height: calc(2lh + 0.1875rem);
 }
 
 .flower-activity-terminal-command-expanded {
-  display: block;
-  -webkit-line-clamp: unset;
+  max-height: none;
 }
 
 .flower-activity-terminal-command-code {
@@ -12959,7 +12958,7 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-turn-header-text { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
 .flower-turn-header-status { flex-shrink: 0; }
 .flower-turn-header-time { font-variant-numeric: tabular-nums; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-.flower-turn-header-details { flex-shrink: 1000; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.flower-turn-header-details { flex-shrink: 1000; overflow: hidden; text-overflow: ellipsis; white-space: pre; font-variant-numeric: tabular-nums; }
 :root.dark .flower-turn-summary,
 :where([data-floe-theme='dark']) .flower-turn-summary { --flower-turn-foreground: oklch(from var(--muted-foreground) max(l, 0.72) c h); }
 .flower-turn-summary-button:hover { color: var(--foreground); }
@@ -13478,6 +13477,9 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-tool-sequence-slot { display: contents; }
 .flower-tool-sequence-node, .flower-tool-sequence-content { position: relative; min-width: 0; }
 .flower-tool-sequence-body { min-width: 0; }
+.flower-tool-sequence-body[data-motion]:not([data-motion='open']) { overflow: clip; }
+.flower-tool-sequence-body[data-motion]:not([data-motion='closed']) .flower-tool-sequence-viewport[hidden] { display: block; }
+.flower-tool-sequence-interior { display: flow-root; min-width: 0; }
 .flower-chat-shell, .flower-side-transcript, .flower-subagent-detail-transcript {
   --flower-sequence-rail-width: 1.5rem;
   --flower-sequence-indent: 2rem;
@@ -13509,8 +13511,8 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
   display: flex; align-items: center; min-width: 0; overflow: hidden; gap: 0.42rem;
 }
 .flower-tool-sequence-summary[data-preview='active'] .flower-tool-sequence-current { color: var(--foreground); }
-.flower-tool-sequence-preview { flex: 0 1 auto; }
-.flower-tool-sequence-preview:not(:only-child) { min-width: min(6rem, 100%); }
+.flower-tool-sequence-preview { flex: 0 1 auto; min-height: var(--flower-sequence-row-height, 2rem); white-space: nowrap; }
+.flower-tool-sequence-preview:not(:only-child) { flex: 1 1 auto; min-width: min(4rem, 40%); }
 .flower-tool-sequence-preview + .flower-tool-sequence-preview { border-inline-start: 1px solid var(--border); padding-inline-start: 0.5rem; }
 .flower-tool-sequence-preview .flower-activity-inline-title { order: 1; }
 .flower-tool-sequence-preview .flower-activity-inline-change-stats { order: 2; }
@@ -13532,9 +13534,11 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-tool-sequence-icon { flex: none; width: 1rem; height: 1rem; }
 .flower-tool-sequence-body .flower-activity-inline-button { min-height: var(--flower-sequence-row-height); }
 .flower-tool-sequence-label {
-  display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.125rem 0.625rem; min-width: 0;
-  padding-block: 0.3125rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+  display: flex; align-items: baseline; gap: 0.625rem; min-width: 0;
+  padding-block: 0.3125rem; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
+.flower-tool-sequence-label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.flower-tool-sequence-label > .flower-tool-sequence-failures { flex-shrink: 0.25; }
 .flower-tool-sequence-toggle[aria-expanded='true'] :is(.flower-tool-sequence-icon, .flower-tool-sequence-label > span:first-child) {
   font-weight: 600; color: var(--foreground);
 }
@@ -13570,7 +13574,6 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 }
 @keyframes flower-sequence-reveal { from { opacity: 0.65; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-floe-hot-interaction]) .flower-tool-sequence-node[data-flower-sequence-start='true'][data-state='open'] > .flower-tool-sequence-body,
   :root:not([data-floe-hot-interaction]) .flower-tool-sequence-rail { animation: flower-sequence-reveal 150ms ease-out; }
 }
 @media (prefers-reduced-motion: reduce) {

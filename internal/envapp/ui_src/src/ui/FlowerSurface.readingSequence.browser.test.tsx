@@ -25,7 +25,7 @@ const occurrence = (call: string, ordinal: number, status: 'running' | 'success'
     started_at_unix_ms: 1000, ...(status === 'success' && { ended_at_unix_ms: 6000 }) } };
 };
 
-async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process, waitForSequence = true, initialItems: FlowerRuntimeCurrentItem[] = [], firstPage?: Promise<void>, pane = 'main') {
+async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process, waitForSequence = true, initialItems: FlowerRuntimeCurrentItem[] = [], firstPage?: Promise<void>, pane = 'main', fields?: Pick<FlowerSurfaceAdapter, 'loadActivityStructure' | 'loadActivityValue'>) {
   const seed = thread({ thread_id: 'reading-sequence', messages: [] });
   let version = 1, leaf = 'initial', revision: number | undefined;
   let items = initialItems;
@@ -50,7 +50,7 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
     return history().loadHistory(id, request, signal);
   };
   const reading = { ...history().reading, page: read };
-  const mount = renderSurfaceWithAdapterProps(pane === 'main' ? { ...adapter(true), listThreads: async () => [seed], connectLiveStream: stream.connect, loadHistory, reading }
+  const mount = renderSurfaceWithAdapterProps(pane === 'main' ? { ...adapter(true), ...fields, listThreads: async () => [seed], connectLiveStream: stream.connect, loadHistory, reading }
     : pane === 'subagent' ? { ...adapter(true), listThreads: async () => [parent], connectLiveStream: stream.connect, loadHistory: emptyParent.loadHistory, reading,
       async loadSubagentDetail(_parent, id, request, signal) { return subagentDetail({ summary, current: (await loadHistory(id, request!, signal!)).current }); } }
     : { ...adapter(), ...emptyParent, listThreads: async () => [parent], sideConversations: {
@@ -136,6 +136,184 @@ it('settles an observed leaf when navigation releases the reading document witho
     await expect.poll(() => session.current()?.document.leaf()).toBe('finished');
     expect(session.current()?.document.rows(readingRoot)[0].tool?.status).toBe('success');
   } finally { dispose(); }
+});
+
+it.each([[320, 'main'], [390, 'private'], [768, 'subagent'], [1280, 'main']] as const)('carries the preview into late members and back frame by frame at %i in %s', async (width, pane) => {
+  await page.viewport(width, 850);
+  const members = Array.from({ length: 10 }, (_, index) => tool(`step-${index}`));
+  const group = { ...sequence('step-0', members.length), sequence_previews: [{ ...members[9].tool!, item_id: 'step-9' }] };
+  const { root, turnButton, hold } = await openTurn(new Map([['turn', [group]], ['step-0', members]]), () => ({ ...process, tool_count: 10 }), false, [], undefined, pane);
+  await expect.poll(() => root.querySelector('.flower-turn-activity-preview')?.textContent).toContain('step-9');
+  const button = turnButton(), body = root.querySelector<HTMLElement>(`[id="${button.getAttribute('aria-controls')}"]`)!;
+  const windowSurface = button.closest('.floe-floating-window-motion');
+  if (windowSurface) await expect.poll(() => {
+    const style = getComputedStyle(windowSurface);
+    return style.opacity === '1' && (style.transform === 'none' || new DOMMatrixReadOnly(style.transform).isIdentity);
+  }).toBe(true);
+  for (let parent: HTMLElement | null = button; parent; parent = parent.parentElement) {
+    await Promise.all(parent.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})));
+  }
+  const settle = async () => {
+    await paint();
+    await Promise.all(body.getAnimations({ subtree: true }).filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})));
+    await paint();
+  };
+  await settle();
+  const start = button.getBoundingClientRect().top, height = () => body.getBoundingClientRect().height;
+  const preview = height();
+  const pending = hold('sequence');
+  const sample = async (change: () => void) => {
+    const frames = [height()], deltas: number[] = [];
+    let drift = 0, last = 0, handle = 0, blank = 0;
+    const tasks: number[] = [];
+    const observer = new PerformanceObserver(list => tasks.push(...list.getEntries().map(entry => entry.duration)));
+    observer.observe({ type: 'longtask' });
+    const bounds = new ResizeObserver(() => {
+      frames.push(height());
+      if (!body.querySelector('.flower-activity-inline-title')?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) blank++;
+      drift = Math.max(drift, Math.abs(button.getBoundingClientRect().top - start));
+    });
+    bounds.observe(body);
+    const measure = (time: number) => {
+      if (last) deltas.push(time - last);
+      last = time;
+      drift = Math.max(drift, Math.abs(button.getBoundingClientRect().top - start));
+      handle = requestAnimationFrame(measure);
+    };
+    handle = requestAnimationFrame(measure);
+    try { change(); await settle(); } finally {
+      cancelAnimationFrame(handle); bounds.disconnect();
+      tasks.push(...observer.takeRecords().map(entry => entry.duration)); observer.disconnect();
+    }
+    frames.push(height());
+    const distance = frames.at(-1)! - frames[0];
+    const steps = frames.slice(1).map((value, index) => (value - frames[index]) * Math.sign(distance));
+    const p95 = [...deltas].sort((left, right) => left - right)[Math.ceil(deltas.length * 0.95) - 1];
+    console.info('Flower manual frames', JSON.stringify({ width, pane, frames, deltas, drift, blank, tasks, p95 }));
+    expect(blank).toBe(0);
+    expect(tasks).toEqual([]);
+    expect(p95).toBeLessThanOrEqual(20);
+    expect(drift).toBeLessThanOrEqual(1);
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(-1);
+    expect(Math.max(...steps)).toBeLessThan(Math.abs(distance) * 0.4);
+    expect(new Set(frames).size).toBeGreaterThan(4);
+    expect(turnButton()).toBe(button);
+  };
+  button.click();
+  await settle();
+  expect(body.querySelector('[data-flower-member-preview]')).not.toBeNull();
+  expect(height()).toBeCloseTo(preview, 0);
+  await sample(() => pending.resolve());
+  expect([...body.querySelectorAll('.flower-activity-inline-title')].map(title => title.textContent?.match(/step-\d+/)?.[0])).toEqual(members.map(member => member.key.id));
+  expect(height()).toBeGreaterThanOrEqual(320);
+  await sample(() => button.click());
+  expect(height()).toBeCloseTo(preview, 0);
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+});
+
+it.each([0, 50, 150, 180, 220, 350, 800, 2000])('does not collapse or flash during a %i ms member handoff', async delay => {
+  await page.viewport(390, 850);
+  const members = Array.from({ length: 8 }, (_, index) => tool(`load-${index}`));
+  const group = { ...sequence('load-0', members.length), sequence_previews: [{ ...members[7].tool!, item_id: 'load-7' }] };
+  const { root, turnButton, hold, read } = await openTurn(new Map([['turn', [group]], ['load-0', members]]), () => ({ ...process, tool_count: 8 }), false);
+  await expect.poll(() => root.querySelector('.flower-turn-activity-preview')?.textContent).toContain('load-7');
+  const button = turnButton(), body = document.getElementById(button.getAttribute('aria-controls')!)!;
+  await expect.poll(() => body.dataset.motion).toBe('open');
+  const initial = body.offsetHeight, top = button.getBoundingClientRect().top;
+  const gate = hold('sequence');
+  const samples: number[] = [];
+  let drift = 0, blank = 0;
+  const observer = new ResizeObserver(() => samples.push(body.getBoundingClientRect().height));
+  observer.observe(body);
+  let frame = requestAnimationFrame(function tick() {
+    if (!body.querySelector('.flower-activity-inline-title')?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) blank++;
+    drift = Math.max(drift, Math.abs(button.getBoundingClientRect().top - top));
+    frame = requestAnimationFrame(tick);
+  });
+  try {
+    button.focus({ preventScroll: true }); button.click();
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    expect(body.offsetHeight).toBe(initial);
+    gate.resolve();
+    await expect.poll(() => body.querySelectorAll('[data-flower-activity-item-id]').length).toBe(8);
+    await expect.poll(() => body.dataset.motion).toBe('open');
+    await paint();
+    expect(document.activeElement).toBe(button);
+    expect(read.mock.calls.filter(([, request]) => request.parent.kind === 'sequence')).toHaveLength(1);
+    expect(drift).toBeLessThanOrEqual(1);
+    expect(blank).toBe(0);
+    expect(body.offsetHeight - initial).toBe(7 * 32);
+    const deltas = samples.slice(1).map((height, index) => height - samples[index]);
+    expect(Math.min(...deltas)).toBeGreaterThanOrEqual(-1);
+    expect(Math.max(...deltas)).toBeLessThan((body.offsetHeight - initial) * 0.4);
+  } finally { gate.resolve(); observer.disconnect(); cancelAnimationFrame(frame); }
+});
+
+it('updates the count without repainting unchanged turn fields or moving the title baseline', async () => {
+  const { turnButton, publish } = await openTurn(new Map([['turn', []]]), () => ({ ...process, tool_count: 0 }), false, [occurrence('one', 1)]);
+  const header = turnButton();
+  const status = header.querySelector<HTMLElement>('[data-flower-stat="status"]')!;
+  const calls = header.querySelector<HTMLElement>('[data-flower-stat="calls"]')!;
+  expect(status.textContent).toContain('In progress');
+  const top = status.getBoundingClientRect().top;
+  await publish([occurrence('one', 1), occurrence('two', 2)]);
+  expect(header.querySelector('[data-flower-stat="calls"]')).toBe(calls);
+  expect(calls.textContent).toContain('2 tool calls');
+  expect(calls.getAnimations({ subtree: true }).some(animation => animation.id === 'flower-fold-label')).toBe(true);
+  expect(status.getAnimations()).toHaveLength(0);
+  expect(status.parentElement!.getAnimations()).toHaveLength(0);
+  expect(status.getBoundingClientRect().top).toBeCloseTo(top, 1);
+  const nine = Array.from({ length: 9 }, (_, index) => occurrence(`tool-${index}`, index + 1));
+  await publish(nine);
+  expect(calls.textContent).toContain('9 tool calls');
+  const digit = calls.querySelector('span')!;
+  await Promise.all(digit.getAnimations().map(animation => animation.finished));
+  await publish([...nine, occurrence('tenth', 10)]);
+  expect(calls.querySelector('span')).toBe(digit);
+  expect(digit.textContent).toBe('10');
+  expect(digit.getAnimations().map(animation => animation.id)).toEqual(['flower-fold-label']);
+  expect(status.getAnimations()).toHaveLength(0);
+  expect(calls.getAnimations()).toHaveLength(0);
+  expect(status.getBoundingClientRect().top).toBeCloseTo(top, 1);
+  expect(header.querySelector('.flower-turn-summary-chevron')!.getAnimations().some(animation => animation.id === 'flower-heading-edge')).toBe(true);
+});
+
+it('keeps the focused tool control but rejects an earlier revision that finishes after the new detail', async () => {
+  const id = 'tool:turn:revision';
+  const intro = text('intro', 'Checking output', 1);
+  const children = new Map([['turn', [intro, tool(id)]]]);
+  const held = deferred<void>();
+  const identity = { thread_id: 'reading-sequence', item_id: id, turn_id: 'turn', run_id: 'run' };
+  const requested: number[] = [];
+  const { root, publish } = await openTurn(children, () => process, false, [], undefined, 'main', {
+    loadActivityStructure: async (_thread, request) => ({ ...identity, version: `v${request.reading!.revision}`,
+      field: { path: '/payload', kind: 'object', count: 1 }, children: [{ path: '/payload/output', kind: 'string', bytes: 8 }], next: 1, has_more: false }),
+    loadActivityValue: async (_thread, request) => {
+      const revision = request.reading!.revision;
+      requested.push(revision);
+      if (revision === 1) await held.promise;
+      expect(request.fields).toEqual(['output']);
+      return { ...identity, path: request.path, value: { output: `result-${revision}` } };
+    },
+  });
+  const row = () => root.querySelector<HTMLElement>(`[data-flower-activity-item-id="${id}"]`)!;
+  const button = () => root.querySelector<HTMLButtonElement>(`[data-flower-activity-item-id="${id}"] .flower-activity-inline-button`)!;
+  await expect.poll(() => Boolean(button())).toBe(true);
+  const original = button();
+  original.focus(); original.click();
+  try {
+    await expect.poll(() => requested).toEqual([1]);
+    children.set('turn', [intro, { ...tool(id), revision: 2 }]);
+    await publish([], 'revision-2');
+    await expect.poll(() => row().textContent).toContain('result-2');
+  } finally { held.resolve(); }
+  await paint();
+  expect(requested).toEqual([1, 2]);
+  expect(row().textContent).not.toContain('result-1');
+  expect(row().textContent).toContain('result-2');
+  expect(button()).toBe(original);
+  expect(original.getAttribute('aria-expanded')).toBe('true');
+  expect(document.activeElement).toBe(original);
 });
 
 it('replaces the folded heading in place when the next occurrence starts', async () => {

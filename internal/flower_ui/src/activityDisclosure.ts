@@ -1,4 +1,5 @@
-import { createEffect, createMemo, createSignal, on, onCleanup, type Accessor } from 'solid-js';
+import { createEffect, createMemo, createSignal, on, onCleanup, untrack, type Accessor } from 'solid-js';
+import type { FlowerScrollTailController } from './flowerScrollTail';
 
 export const FLOWER_ACTIVITY_OPEN_DURATION_MS = 180;
 export const FLOWER_ACTIVITY_CLOSE_DURATION_MS = 140;
@@ -50,6 +51,7 @@ export type FlowerActivityDisclosureMotionPlatform = Readonly<{
   requestAnimationFrame: (callback: FrameRequestCallback) => number;
   cancelAnimationFrame: (handle: number) => void;
   observeResize: (node: Element, callback: () => void) => () => void;
+  contentHeight: (node: HTMLElement) => number;
   readPresentation: (node: HTMLElement) => FlowerActivityDisclosurePresentation;
   animate: (
     node: HTMLElement,
@@ -69,14 +71,18 @@ export type FlowerActivityDisclosureMotion = Readonly<{
 
 export type FlowerActivityDisclosureMotionOptions = Readonly<{
   reducedMotion?: Accessor<boolean>;
+  animateOpen?: Accessor<boolean>;
   animateClose?: Accessor<boolean>;
   initialOpen?: boolean;
   openDurationMs?: number;
+  resizeKey?: Accessor<unknown>;
+  adaptive?: boolean;
   closeDurationMs?: number | ((height: number) => number);
   closeEasing?: string;
   closeFadeOffset?: number;
   closeMaxFrameMs?: number;
   collapsedHeight?: Accessor<number>;
+  retainPreview?: Accessor<boolean>;
   closePresentation?: (current: FlowerActivityDisclosurePresentation) => FlowerActivityDisclosurePresentation;
   onBeforeClose?: () => void;
   onLayoutFrame?: () => void;
@@ -88,16 +94,21 @@ export function flowerVisibleDisclosureCloseDuration(height: number, viewportHei
   return Math.max(260, Math.min(900, Math.min(height, viewportHeight) * 0.8));
 }
 
-const OPEN_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const OPEN_EASING = 'cubic-bezier(0.33, 0, 0.2, 1)';
 const CLOSE_EASING = 'ease-in-out';
 const CLOSED_TRANSFORM = 'translateY(0px)';
 const OPEN_TRANSFORM = 'translateY(0px)';
+
+export function flowerExpansionDuration(distance: number) {
+  return Math.min(360, Math.round(180 + Math.max(0, distance - 80) * 0.32));
+}
 
 function browserMotionPlatform(): FlowerActivityDisclosureMotionPlatform {
   return {
     now: () => performance.now(),
     requestAnimationFrame: (callback) => window.requestAnimationFrame(callback),
     cancelAnimationFrame: (handle) => window.cancelAnimationFrame(handle),
+    contentHeight: node => node.offsetHeight,
     observeResize: (node, callback) => {
       const observer = new ResizeObserver(callback);
       observer.observe(node);
@@ -106,7 +117,7 @@ function browserMotionPlatform(): FlowerActivityDisclosureMotionPlatform {
     readPresentation: (node) => {
       const style = window.getComputedStyle(node);
       return {
-        height: Math.max(0, node.getBoundingClientRect().height),
+        height: Math.max(0, Number.parseFloat(style.height) || 0),
         opacity: Number.parseFloat(style.opacity) || 0,
         transform: style.transform === 'none' ? OPEN_TRANSFORM : style.transform,
       };
@@ -114,12 +125,13 @@ function browserMotionPlatform(): FlowerActivityDisclosureMotionPlatform {
     animate: (node, keyframes, animationOptions, maxFrameMs) => {
       const animation = node.animate(keyframes, animationOptions);
       if (maxFrameMs && maxFrameMs > 0) {
-        let previous = 0;
+        let previous = 0, adjusted = 0;
         const pace = () => {
           const current = animation.currentTime;
           if (document.hidden || animation.playState !== 'running' || typeof current !== 'number') return;
-          previous = Math.min(current, previous + maxFrameMs);
-          if (current > previous) animation.currentTime = previous;
+          const excess = Math.min(180 - adjusted, Math.max(0, current - previous - maxFrameMs));
+          previous = current - excess;
+          if (excess > 0) { adjusted += excess; animation.currentTime = previous; }
           frame = requestAnimationFrame(pace);
         };
         let frame = requestAnimationFrame(pace);
@@ -132,6 +144,37 @@ function browserMotionPlatform(): FlowerActivityDisclosureMotionPlatform {
 }
 
 const browserPlatform = browserMotionPlatform();
+
+export function createFlowerTerminalResize(reduced: Accessor<boolean>, scroll: FlowerScrollTailController) {
+  let motion: FlowerActivityDisclosureAnimation | undefined;
+  let anchor: HTMLElement | undefined;
+  const finish = () => {
+    if (anchor) scroll.finishDisclosure(anchor);
+    motion = undefined;
+    anchor = undefined;
+  };
+  const stop = () => { motion?.cancel(); finish(); };
+  createEffect(() => { if (reduced()) stop(); });
+  onCleanup(stop);
+  return (button: HTMLElement, node: HTMLElement, change: () => void) => {
+    const immediate = reduced() || document.hidden || !node.animate;
+    const before = immediate ? 0 : browserPlatform.readPresentation(node).height;
+    stop();
+    anchor = button;
+    scroll.activateDisclosure(button);
+    change();
+    if (immediate) return finish();
+    const after = browserPlatform.readPresentation(node).height;
+    if (Math.abs(before - after) < 1) return finish();
+    const owner = browserPlatform.animate(node, [before, after].map(size => ({ height: `${size}px`, maxHeight: `${size}px` })), {
+      id: 'flower-terminal-resize', duration: flowerExpansionDuration(Math.abs(before - after)), easing: OPEN_EASING,
+    }, 1000 / 30);
+    motion = owner;
+    const settle = () => { if (motion === owner) finish(); };
+    void owner.finished.then(settle, settle);
+  };
+}
+
 type OpeningMeasure = () => (() => void) | undefined;
 const openingFrames = new WeakMap<FlowerActivityDisclosureMotionPlatform, { handle: number; reads: Set<OpeningMeasure> }>();
 
@@ -176,6 +219,9 @@ export function createFlowerActivityDisclosureMotion(
   let animation: FlowerActivityDisclosureAnimation | undefined;
   let openingDeadline = 0;
   let openingStart: FlowerActivityDisclosurePresentation | undefined;
+  let measuredHeight = 0;
+  let openingKey: unknown;
+  const phase = options.resizeKey && createMemo(() => open() ? options.resizeKey!() : undefined);
 
   const stopMeasuring = () => {
     cancelMeasure?.();
@@ -191,11 +237,19 @@ export function createFlowerActivityDisclosureMotion(
     stopMeasuring();
     setHeight('auto');
     setState('open');
+    observeContent();
     options.onLayoutFrame?.();
     options.onMotionEnd?.();
   };
   const finishClose = () => {
     if (open()) return;
+    if (options.retainPreview?.()) {
+      setHeight('auto');
+      setState('open');
+      options.onMotionEnd?.();
+      observeContent();
+      return;
+    }
     setMounted(false);
     setState('closed');
     setHeight('0px');
@@ -212,8 +266,8 @@ export function createFlowerActivityDisclosureMotion(
     const owner = platform.animate(viewport, [
       { height: `${start.height}px`, opacity: String(start.opacity), transform: start.transform },
       ...(fadeOffset ? [{ offset: fadeOffset, opacity: '0' }] : []),
-      { height: `${target}px`, opacity: closing ? '0' : '1', transform: closing ? CLOSED_TRANSFORM : OPEN_TRANSFORM },
-    ], { duration, easing: closing ? options.closeEasing ?? CLOSE_EASING : OPEN_EASING }, closing ? options.closeMaxFrameMs : undefined);
+      { height: `${target}px`, opacity: closing && !options.retainPreview?.() ? '0' : '1', transform: closing ? CLOSED_TRANSFORM : OPEN_TRANSFORM },
+    ], { duration, easing: closing ? options.closeEasing ?? CLOSE_EASING : OPEN_EASING }, closing ? options.closeMaxFrameMs : options.adaptive ? 1000 / 30 : undefined);
     animation = owner;
     setHeight(`${target}px`);
     options.onLayoutFrame?.();
@@ -223,20 +277,37 @@ export function createFlowerActivityDisclosureMotion(
       if (closing) finishClose(); else finishOpen();
     }, () => undefined);
   };
+  const observeContent = () => {
+    if (!content || !viewport || !phase || phase() === undefined || reducedMotion() || !open()) return;
+    const target = content;
+    const remember = () => {
+      measuredHeight = platform.contentHeight(target);
+    };
+    remember();
+    disconnectResize?.();
+    disconnectResize = platform.observeResize(target, remember);
+  };
   const scheduleOpeningMeasure = () => {
     if (cancelMeasure || state() !== 'opening') return;
     const cancel = scheduleOpeningRead(platform, () => {
       if (!open() || !content || state() !== 'opening') { cancelMeasure = undefined; return; }
-      const nextHeight = Math.max(0, content.getBoundingClientRect().height);
+      const nextHeight = Math.max(0, platform.contentHeight(content));
       if (animation && Math.abs(nextHeight - Number.parseFloat(height())) <= 0.5) { cancelMeasure = undefined; return; }
+      const initial = Boolean(openingStart);
       const start = openingStart ?? presentation();
+      const nextKey = phase?.();
+      const handoff = nextKey !== openingKey;
+      openingKey = nextKey;
       openingStart = undefined;
       // Retargeting consumes the remaining time of this interaction. Streaming
       // content cannot extend the deadline or animate a settled open panel.
       return () => {
         if (cancelMeasure !== cancel) return;
         cancelMeasure = undefined;
-        animate(start, nextHeight, Math.max(0, openingDeadline - platform.now()), false);
+        const now = platform.now();
+        if (initial && start.opacity === 1 && Math.abs(nextHeight - start.height) < 1) { finishOpen(); return; }
+        if (options.adaptive && (initial || handoff)) openingDeadline = now + Math.max(openDurationMs, flowerExpansionDuration(Math.abs(nextHeight - start.height)));
+        animate(start, nextHeight, Math.max(0, openingDeadline - now), false);
       };
     });
     cancelMeasure = cancel;
@@ -246,10 +317,24 @@ export function createFlowerActivityDisclosureMotion(
     disconnectResize = content && state() === 'opening'
       ? platform.observeResize(content, scheduleOpeningMeasure) : undefined;
   };
+  if (phase) createEffect(on(phase, () => {
+    if (!open() || reducedMotion() || document.hidden || !content || !viewport || state() !== 'open') return;
+    if (!disconnectResize) { observeContent(); return; }
+    openingStart = { height: measuredHeight, opacity: 1, transform: OPEN_TRANSFORM };
+    stopMeasuring();
+    setHeight(`${measuredHeight}px`);
+    setState('opening');
+    observeOpening();
+    scheduleOpeningMeasure();
+  }, { defer: true }));
   createEffect(on([open, reducedMotion], ([shouldOpen, reduced]) => {
     if (shouldOpen) {
-      if (mounted() && state() === 'open') return;
-      if (reduced) {
+      if (mounted() && state() === 'open') {
+        stopMeasuring();
+        observeContent();
+        return;
+      }
+      if (reduced || options.animateOpen?.() === false) {
         cancelAnimation();
         setMounted(true);
         finishOpen();
@@ -275,7 +360,8 @@ export function createFlowerActivityDisclosureMotion(
         return;
       }
       const current = presentation();
-      const duration = closeDurationMs(current.height);
+      const target = Math.max(0, options.collapsedHeight?.() ?? 0);
+      const duration = options.retainPreview?.() && Math.abs(current.height - target) < 1 ? 0 : closeDurationMs(current.height);
       if (duration <= 0) {
         cancelAnimation();
         finishClose();
@@ -283,7 +369,7 @@ export function createFlowerActivityDisclosureMotion(
       }
       const start = options.closePresentation?.(current) ?? current;
       setState('closing');
-      animate(start, Math.max(0, options.collapsedHeight?.() ?? 0), duration, true);
+      animate(start, target, duration, true);
     }
   }));
   onCleanup(() => { stopMeasuring(); cancelAnimation(); });
@@ -292,6 +378,7 @@ export function createFlowerActivityDisclosureMotion(
     bindViewport: (node) => { viewport = node; },
     bindContent: (node) => {
       content = node;
+      if (untrack(state) === 'open') return;
       observeOpening();
       scheduleOpeningMeasure();
     },

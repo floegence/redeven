@@ -493,7 +493,8 @@ it('previews the failed tool rather than hidden reasoning and counts failures on
   await waitFor(() => !!row(root, 'failed'));
   expect(row(root, 'failed').getAttribute('data-flower-activity-status')).toBe('error');
   expect(group.innerText.split('\n')).toEqual(['2 tool calls', '1 failed']);
-  expect(title(root, 'failed')!.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })).toBe(true);
+  expect(group.getAttribute('aria-expanded')).toBe('true');
+  await expect.poll(() => title(root, 'failed')!.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })).toBe(true);
 });
 
 it('types the first public tool after hidden reasoning in an empty conversation before shimmering', async () => {

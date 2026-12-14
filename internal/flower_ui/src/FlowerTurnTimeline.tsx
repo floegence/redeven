@@ -344,6 +344,8 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   const [previewSlots, setPreviewSlot] = createStore<Record<string, HTMLSpanElement | undefined>>({});
   const demandedGroups = new Map<string, FlowerToolSequence>();
   const sequenceContext = {
+    scroll: props.scroll,
+    live: () => liveArrival() && !props.reducedMotion() && !props.scroll.isPreparing(),
     previewSlot: (key: string) => previewSlots[key],
     bindPreview: (key: string, slot: HTMLSpanElement) => {
       setPreviewSlot(key, slot);
@@ -370,7 +372,6 @@ export function FlowerTurnTimeline(props: TimelineProps) {
       props.scroll.activateDisclosure(button);
       props.choices.toggle(key, 'automatic');
       sequenceLayout.flushPlacement();
-      props.scroll.finishDisclosure(button);
       if (restoreSummary) props.scroll.restoreReadingAnchor(button, viewportTop);
     },
     contentID: (key: string) => `flower-tool-sequence-${encodeURIComponent(`${props.scope}:${threadID()}:${key}`)}`,
@@ -441,6 +442,8 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     const motion = createFlowerActivityDisclosureMotion(expanded, {
       initialOpen: untrack(expanded),
       reducedMotion: rowReducedMotion,
+      adaptive: true,
+      closeMaxFrameMs: 1000 / 30,
       closeDurationMs: height => flowerVisibleDisclosureCloseDuration(height, props.scroll.viewport()?.clientHeight ?? height),
       closeEasing: 'cubic-bezier(0.32, 0, 0.2, 1)',
       onLayoutFrame: () => {

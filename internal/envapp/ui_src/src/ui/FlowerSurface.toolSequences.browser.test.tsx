@@ -11,6 +11,7 @@ import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 import type { EnvAppTranslationKey } from './i18n';
 import { flowerActivityIdentity } from '../../../../flower_ui/src/flowerActivityIdentity';
+import { renderThinkingComponent } from './flowerThinkingComponent.testHarness';
 import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const media = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void>; emulateMediaPreferences: (input: { reducedMotion?: 'reduce' | 'no-preference'; forcedColors?: 'active' | 'none' }) => Promise<void> };
@@ -86,6 +87,76 @@ async function readToEnd(root: HTMLElement) {
 afterEach(async () => { await media.emulateTouchInput(false); document.getSelection()?.removeAllRanges(); await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' }); });
 
 describe('consecutive tools in the shared Flower surface', () => {
+  it('moves the live group edge continuously and reverses from the displayed height', async () => {
+    const { root } = await mount(Array.from({ length: 10 }, (_, index) => tool(`live-${index}`)));
+    const button = toggle(root, 'live-0');
+    const body = group(root, 'live-0').querySelector<HTMLElement>('.flower-tool-sequence-body')!;
+    const motion = () => body.getAnimations().find(animation => (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'height' in frame));
+    button.click();
+    await expect.poll(() => Boolean(motion())).toBe(true);
+    const opening = motion()!;
+    opening.pause();
+    const duration = Number(opening.effect!.getTiming().duration);
+    const steps = Math.ceil(duration * 120 / 1000);
+    let previous = 0;
+    for (let index = 0; index <= steps; index++) {
+      opening.currentTime = duration * index / steps;
+      const height = body.getBoundingClientRect().height;
+      expect(height).toBeGreaterThanOrEqual(previous);
+      expect(height - previous).toBeLessThan(32);
+      previous = height;
+    }
+    expect(previous).toBe(320);
+    opening.currentTime = duration * 0.4;
+    const between = body.getBoundingClientRect().height;
+    expect(between).toBeGreaterThan(32);
+    expect(between).toBeLessThan(300);
+    button.click();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(body.inert).toBe(true);
+    const closing = motion()!;
+    closing.pause(); closing.currentTime = 0;
+    expect(body.getBoundingClientRect().height).toBeCloseTo(between, 0);
+    closing.finish();
+    await expect.poll(() => body.getBoundingClientRect().height).toBe(0);
+  });
+
+  it.each([50, 100, 150])('paces a %i ms animation clock gap without skipping tool rows', async gap => {
+    const { root } = await mount(Array.from({ length: 10 }, (_, index) => tool(`paced-${index}`)));
+    const header = toggle(root, 'paced-0');
+    const body = group(root, 'paced-0').querySelector<HTMLElement>('.flower-tool-sequence-body')!;
+    header.focus();
+    for (const opening of [true, false]) {
+      await userEvent.keyboard('{Enter}');
+      await expect.poll(() => body.getAnimations().length).toBe(1);
+      const motion = body.getAnimations()[0];
+      await motion.ready;
+      const before = Number(motion.currentTime);
+      motion.currentTime = before + gap;
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      expect(Number(motion.currentTime) - before).toBeLessThanOrEqual(1000 / 30 + 0.1);
+      expect(header.getAttribute('aria-expanded')).toBe(String(opening));
+      await motion.finished;
+      expect(body.offsetHeight).toBe(opening ? 320 : 0);
+      expect(document.activeElement).toBe(header);
+    }
+  });
+
+  it('settles the current height and skips subsequent geometry motion under reduced motion', async () => {
+    const { root } = await mount([tool('motion-first'), tool('motion-second')]);
+    const button = toggle(root, 'motion-first');
+    const body = group(root, 'motion-first').querySelector<HTMLElement>('.flower-tool-sequence-body')!;
+    button.click();
+    await expect.poll(() => body.dataset.motion).toBe('opening');
+    await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+    await expect.poll(() => body.dataset.motion).toBe('open');
+    expect(body.offsetHeight).toBe(64);
+    button.click();
+    expect(body.offsetHeight).toBe(0);
+    button.click();
+    expect(body.offsetHeight).toBe(64);
+    expect(body.getAnimations()).toHaveLength(0);
+  });
   it.each([390, 1200])('paces mixed live rows past the same reading marker at %i px', async width => {
     await page.viewport(width, 800);
     await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
@@ -138,7 +209,9 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(row(root, 'fast')).toBeNull();
     const thought = item('thinking', 'thinking', 'Preparing the next step.');
     push([...calls, { ...thought, live: true }]);
-    await expect.poll(titles).toEqual(['Thinking...']);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(titles()).toEqual(['Run command: Execute slow']);
+    expect(root.querySelector('.flower-thinking-disclosure')).toBeNull();
     push([...calls, thought, tool('next', 'running')]);
     await expect.poll(titles).toEqual(['Run command: Execute next']);
     push([...calls, thought, finished('next', 5000)]);
@@ -161,7 +234,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(history.getAttribute('aria-label')).toContain('3 tool calls · 1 failed');
     expect(row(root, 'two')).toBeNull();
   });
-  it('uses the folded Companion button itself for live thinking and moves statistics to the open header', async () => {
+  it('keeps Companion on the latest public tool through hidden reasoning and moves statistics to the open header', async () => {
     const html = document.documentElement;
     const previous = ['style', 'class', 'data-floe-shell-theme'].map(key => [key, html.getAttribute(key)] as const);
     onTestFinished(() => { for (const [key, value] of previous) { if (value === null) html.removeAttribute(key); else html.setAttribute(key, value); } });
@@ -173,11 +246,13 @@ describe('consecutive tools in the shared Flower surface', () => {
     const copy = createLocalizedFlowerSurfaceCopy({ locale: 'zh-CN', t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
       tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
     const calls = Array.from({ length: 5 }, (_, index) => tool(`checked-${index}`));
+    calls[4] = { ...calls[4], activity: { ...calls[4].activity!, started_at_unix_ms: 1000, ended_at_unix_ms: 1369 } };
     const thought = { ...item('next-step', 'thinking'), output_started_at: '2026-10-21T10:00:00Z', output_ended_at: '2026-10-21T10:00:00.369Z' };
     const { root, push } = await mount([...calls, { ...thought, live: true }], [], [], false, copy, { presentation: 'companion' });
     await page.viewport(390, 850);
     const header = toggle(root, calls[0].id);
-    expect(header.textContent).toContain(copy.chat.thinkingActiveLabel);
+    expect(header.textContent).toContain('Execute checked-4');
+    expect(header.textContent).not.toContain(copy.chat.thinkingActiveLabel);
     expect(header.textContent).toContain('369ms');
     expect(header.querySelector('.flower-activity-inline-duration')!.getBoundingClientRect().width).toBeGreaterThan(0);
     expect(header.textContent).not.toContain(copy.chat.turnProcess.toolCalls(5));
@@ -190,7 +265,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(row(root, calls[4].id).getBoundingClientRect().height).toBeGreaterThan(0);
     await page.screenshot({ element: transcript, path: '__screenshots__/flower-current-expanded.png' });
     await userEvent.click(header.querySelector('.flower-tool-sequence-rail')!);
-    expect(header.textContent).toContain(copy.chat.thinkingActiveLabel);
+    expect(header.textContent).toContain('Execute checked-4');
     push([...calls, thought]);
     await expect.poll(() => header.textContent).not.toContain(copy.chat.thinkingActiveLabel);
     expect(header.textContent).not.toContain(copy.chat.turnProcess.toolCalls(5));
@@ -206,20 +281,23 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(root.querySelector('.flower-tool-sequence-toggle')).toBeNull();
   });
 
-  it('aligns quiet group, tool and thinking headers at the same transcript depth', async () => {
+  it('aligns quiet group and standalone headers without exposing hidden reasoning', async () => {
     const { root } = await mount([tool('first'), tool('second', 'error'), item('break', 'assistant', 'Checking the server.'),
       item('thought', 'thinking'), item('next', 'assistant'), tool('alone')]);
     const grouped = toggle(root, 'first');
     const single = row(root, 'alone').querySelector<HTMLButtonElement>('button[aria-expanded]')!;
-    const thinking = root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!;
+    expect(root.querySelector('.flower-thinking-toggle')).toBeNull();
     expect(toggle(root, 'alone')).toBeNull();
     for (const width of [1280, 390]) {
       await page.viewport(width, 900);
+      await userEvent.hover(root.querySelector<HTMLElement>('[data-flower-message-id="break"]')!);
+      expect(grouped.matches(':hover')).toBe(false);
+      expect(single.matches(':hover')).toBe(false);
       expect(getComputedStyle(grouped).backgroundColor).toBe('rgba(0, 0, 0, 0)');
       expect(getComputedStyle(single).backgroundColor).toBe('rgba(0, 0, 0, 0)');
       expect(single.offsetHeight).toBe(grouped.offsetHeight);
       for (const [individual, sequence] of [['icon', 'icon'], ['title', 'label']]) {
-        const expected = thinking.querySelector(`.flower-activity-inline-${individual}`)!.getBoundingClientRect().left;
+        const expected = single.getBoundingClientRect().left + (individual === 'icon' ? 0 : 16 + parseFloat(getComputedStyle(single).columnGap));
         for (const peer of [single.querySelector(`.flower-activity-inline-${individual}`), grouped.querySelector(`.flower-tool-sequence-${sequence}`)]) {
           expect(Math.abs(peer!.getBoundingClientRect().left - expected)).toBeLessThanOrEqual(1);
         }
@@ -245,8 +323,14 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(header.getAttribute('aria-expanded')).toBe('false');
     expect(header.textContent).toContain('Execute second');
     expect(header.textContent).toContain('Execute last');
+    const before = header.getBoundingClientRect();
+    const lastTitle = header.querySelectorAll('.flower-activity-inline-title')[1];
     push([first, tool(second.id), last]);
     await waitFor(() => !header.textContent?.includes('Execute second'));
+    expect(header.querySelector('.flower-activity-inline-title')).toBe(lastTitle);
+    expect(header.getBoundingClientRect().height).toBe(before.height);
+    expect(header.getBoundingClientRect().top).toBeCloseTo(before.top, 1);
+    expect(header.querySelector('.flower-tool-sequence-summary')!.getAnimations().map(animation => animation.id)).toContain('flower-fold-label');
     const active = row(root, last.id);
     expect(header.textContent).toContain('Execute last');
     expect(header.querySelector('button')).toBeNull();
@@ -329,7 +413,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     ['en-US', '2 failed'], ['zh-CN', '2 次失败'], ['zh-TW', '2 次失敗'],
     ['de-DE', '2 fehlgeschlagen'], ['ja-JP', '2 件失敗'], ['ko-KR', '2건 실패'],
     ['fr-FR', '2 échecs'], ['es-ES', '2 fallos'], ['pt-BR', '2 falhas'], ['ru-RU', '2 сбоя'],
-  ] as const)('keeps the tool summary concise while preserving thinking in %s', async (locale, failures) => {
+  ] as const)('keeps the tool summary and every failure accessible without exposing reasoning in %s', async (locale, failures) => {
     const i18n = createTestI18nHelpers(locale);
     const copy = createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
       tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
@@ -360,10 +444,11 @@ describe('consecutive tools in the shared Flower surface', () => {
       await Promise.all(group(root, 'summary-first').getAnimations({ subtree: true }).filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
       await page.screenshot({ element: root.querySelector<HTMLElement>('.flower-chat-transcript')!, path: '__screenshots__/flower-sequence-open-zh.png' });
     }
-    const thinking = root.querySelector<HTMLElement>('.flower-thinking-disclosure')!;
-    thinking.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!.click();
-    await waitFor(() => thinking.querySelector('.flower-thinking-content')?.textContent?.includes('Keep the reasoning available.') === true);
-    expect(thinking.closest('[inert]')).toBeNull();
+    expect(root.querySelector('.flower-thinking-disclosure')).toBeNull();
+    expect(root.textContent).not.toContain('Keep the reasoning available.');
+    const failed = [...root.querySelectorAll<HTMLElement>('[data-flower-activity-status="error"]')];
+    expect(failed.map(node => node.dataset.flowerActivityItemId)).toEqual(['summary-first', 'summary-last']);
+    expect(failed.every(node => !node.closest('[inert]'))).toBe(true);
     push([...calls, item('summary-answer', 'assistant', 'Finished.')], [], true);
     await waitFor(() => root.textContent?.includes('Finished.') === true);
     assertSummary();
@@ -741,20 +826,23 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(transcript.scrollTop).toBe(readingTop);
   });
 
-  it.each([1280, 390])('scrolls the conversation over short expanded thinking at width %i', async width => {
+  it.each([1280, 390])('scrolls the conversation over short expanded output at width %i', async width => {
     const initial = [item('thinking-history', 'assistant', 'Earlier conversation paragraph.\n\n'.repeat(60)),
-      item('short-thinking', 'thinking', 'A short reasoning paragraph.')];
+      item('short-thinking', 'thinking', 'A short reasoning paragraph.'), tool('short-output')];
     const { root, push } = await mount(initial);
     await page.viewport(width, 900);
-    root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!.click();
-    const content = root.querySelector<HTMLElement>('.flower-thinking-content')!;
+    expect(root.querySelector('.flower-thinking-toggle')).toBeNull();
+    row(root, 'short-output').querySelector<HTMLButtonElement>('.flower-activity-inline-button')!.click();
+    const content = root.querySelector<HTMLElement>('.flower-activity-inline-details-content')!;
     const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
-    await expect.poll(() => content.closest('.flower-thinking-viewport')!.getAttribute('data-state')).toBe('open');
+    await expect.poll(() => content.closest('.flower-activity-inline-details')!.getAttribute('data-state')).toBe('open');
+    root.querySelector<HTMLButtonElement>('[data-flower-scroll-to-latest]')?.click();
+    await expect.poll(() => transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop).toBeLessThanOrEqual(1);
     expect(content.scrollHeight).toBe(content.clientHeight);
     const wheel = commands as unknown as { wheelScrollRegion: (request: { regionSelector: string; targetSelector: string; deltaY: number }) => Promise<{ before: number; after: number }> };
     let before = transcript.scrollTop;
     transcript.addEventListener('wheel', () => { before = transcript.scrollTop; }, { once: true });
-    await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', targetSelector: '.flower-thinking-content', deltaY: -180 });
+    await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', targetSelector: '.flower-activity-inline-details-content', deltaY: -180 });
     await expect.poll(() => transcript.scrollTop).toBeLessThan(before - 100);
     const readingTop = transcript.scrollTop;
     push([...initial, item('thinking-growth', 'assistant', 'Later output.\n\n'.repeat(10))]);
@@ -763,15 +851,19 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(transcript.scrollTop).toBe(readingTop);
   });
 
-  it.each([['wheel', false], ['keyboard', false], ['wheel', true], ['keyboard', true]] as const)('hands long thinking edge input to the transcript with %s (grouped: %s)', async (source, grouped) => {
+  it.each([['wheel', false], ['keyboard', false], ['wheel', true], ['keyboard', true]] as const)('hands long file edge input to the transcript with %s (grouped: %s)', async (source, grouped) => {
+    const file = tool('long-file', 'success', 'file_read', 'file');
     const initial = [item('thinking-history', 'assistant', 'Earlier conversation paragraph.\n\n'.repeat(60)),
-      item('long-thinking', 'thinking', 'Reasoning line.\n'.repeat(100)), ...(grouped ? [tool('after-thinking')] : [])];
+      item('long-thinking', 'thinking', 'Reasoning line.\n'.repeat(100)), { ...file, activity: { ...file.activity!, presentation: {
+        label: 'Read log', renderer: 'file', payload: { operation: 'read', display_name: 'log.txt', content: 'Log line.\n'.repeat(100) },
+      } } }, ...(grouped ? [tool('after-thinking')] : [])];
     const { root, push } = await mount(initial);
     if (grouped) openGroup(root);
-    root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!.click();
-    const content = root.querySelector<HTMLElement>('.flower-thinking-content')!;
+    expect(root.querySelector('.flower-thinking-toggle')).toBeNull();
+    row(root, 'long-file').querySelector<HTMLButtonElement>('.flower-activity-inline-button')!.click();
+    const content = root.querySelector<HTMLElement>('.flower-activity-file-read-content')!;
     const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
-    await expect.poll(() => content.closest('.flower-thinking-viewport')!.getAttribute('data-state')).toBe('open');
+    await expect.poll(() => content.closest('.flower-activity-inline-details')!.getAttribute('data-state')).toBe('open');
     expect(content.scrollHeight).toBeGreaterThan(content.clientHeight * 2);
     // Opening pins the title; expose its reading body before testing native
     // nested input, so hover cannot fight that anchor or hit the composer.
@@ -780,7 +872,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const wheel = commands as unknown as { wheelScrollRegion: (request: { regionSelector: string; targetSelector: string; deltaY: number; preserveScroll?: boolean }) => Promise<{ before: number; after: number }> };
     const input = async (direction: number, preserveScroll = false) => {
       if (source === 'keyboard') { content.focus({ preventScroll: true }); await userEvent.keyboard(direction < 0 ? preserveScroll ? '{PageUp}' : '{ArrowUp}' : '{PageDown}'); }
-      else await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', targetSelector: '.flower-thinking-content', deltaY: direction * 120, preserveScroll });
+      else await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', targetSelector: '.flower-activity-file-read-content', deltaY: direction * 120, preserveScroll });
     };
     content.scrollTop = 200;
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -854,6 +946,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const viewport = group(root, 'limit-0').querySelector<HTMLElement>('.flower-tool-sequence-body')!;
     const rowHeight = row(root, 'limit-0').querySelector('.flower-activity-inline-button')!.getBoundingClientRect().height;
     expect(rowHeight).toBe(touch ? 44 : 32);
+    await expect.poll(() => viewport.dataset.motion).toBe('open');
     expect(viewport.clientHeight).toBe(count * rowHeight);
     await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
     const bounds = viewport.getBoundingClientRect();
@@ -865,10 +958,7 @@ describe('consecutive tools in the shared Flower surface', () => {
 
   it('bounds long thinking independently and preserves the reading position while content streams', async () => {
     const longThought = Array.from({ length: 100 }, (_, index) => `Reasoning line ${index}.`).join('\n');
-    const initial = [tool('before-thinking'), { ...item('bounded-thinking', 'thinking', longThought), live: true }];
-    const { root, push } = await mount(initial);
-    openGroup(root);
-    const thinking = root.querySelector<HTMLElement>('.flower-thinking-disclosure')!;
+    const { root, row: thinking, setContent } = renderThinkingComponent(longThought);
     thinking.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!.click();
     const content = thinking.querySelector<HTMLElement>('.flower-thinking-content')!;
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
@@ -877,7 +967,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(content.scrollHeight).toBeGreaterThan(content.clientHeight * 2);
     content.scrollTop = 40;
     content.dispatchEvent(new Event('scroll'));
-    push([initial[0], { ...initial[1], text: `${longThought}\nNew reasoning.` }]);
+    setContent(`${longThought}\nNew reasoning.`);
     await waitFor(() => content.textContent?.includes('New reasoning.') === true);
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     expect(content.scrollTop).toBe(40);
@@ -886,12 +976,12 @@ describe('consecutive tools in the shared Flower surface', () => {
     await page.screenshot({ element: root, path: '__screenshots__/flower-bounded-thinking.png' });
     content.scrollTop = content.scrollHeight;
     content.dispatchEvent(new Event('scroll'));
-    push([initial[0], { ...initial[1], text: `${longThought}\nLatest reasoning.\nMore reasoning.` }]);
+    setContent(`${longThought}\nLatest reasoning.\nMore reasoning.`);
     await waitFor(() => content.textContent?.includes('Latest reasoning.') === true);
     await expect.poll(() => content.scrollHeight - content.clientHeight - content.scrollTop).toBeLessThanOrEqual(1);
   });
 
-  it.each([false, true])('preserves selected thinking and focused controls when grouping grows (standard DOM moves: %s)', async standardMoves => {
+  it.each([false, true])('preserves selected output and focused controls when grouping grows (standard DOM moves: %s)', async standardMoves => {
     const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'moveBefore');
     if (standardMoves) Object.defineProperty(Element.prototype, 'moveBefore', { configurable: true, value: undefined });
     try {
@@ -900,23 +990,24 @@ describe('consecutive tools in the shared Flower surface', () => {
       const firstRow = row(root, 'stable-first');
       firstRow.querySelector<HTMLButtonElement>('.flower-activity-inline-button')!.focus();
       const focused = document.activeElement;
-      push([...initial, item('selected-thought', 'thinking', 'Keep this selected thought.')]);
-      await waitFor(() => Boolean(root.querySelector('[data-flower-thinking-id="selected-thought:block:0"]')));
+      const pair = [...initial, tool('selected')];
+      push(pair);
+      await waitFor(() => Boolean(row(root, 'selected')));
       expect(row(root, 'stable-first')).toBe(firstRow);
       expect(document.activeElement).toBe(focused);
-      const thinking = root.querySelector<HTMLElement>('[data-flower-thinking-id="selected-thought:block:0"]')!;
-      thinking.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!.click();
-      await expect.poll(() => thinking.querySelector('.flower-thinking-viewport')!.getAttribute('data-state')).toBe('open');
-      const text = thinking.querySelector('.flower-thinking-content-body')!.firstChild!;
+      const selected = row(root, 'selected');
+      selected.querySelector<HTMLButtonElement>('.flower-activity-inline-button')!.click();
+      await expect.poll(() => selected.querySelector('.flower-activity-inline-details')?.getAttribute('data-state')).toBe('open');
+      const text = selected.querySelector('.flower-activity-terminal-output pre')!;
       const selection = document.getSelection()!;
       const range = document.createRange();
       range.selectNodeContents(text);
       selection.removeAllRanges();
       selection.addRange(range);
-      push([...initial, item('selected-thought', 'thinking', 'Keep this selected thought.'), tool('stable-third')]);
+      push([...pair, tool('stable-third')]);
       await waitFor(() => Boolean(row(root, 'stable-third')));
-      expect(selection.toString()).toBe('Keep this selected thought.');
-      expect(root.querySelector('[data-flower-thinking-id="selected-thought:block:0"]')).toBe(thinking);
+      expect(selection.toString()).toBe('selected output');
+      expect(row(root, 'selected')).toBe(selected);
     } finally {
       if (descriptor) Object.defineProperty(Element.prototype, 'moveBefore', descriptor);
       else Reflect.deleteProperty(Element.prototype, 'moveBefore');
@@ -946,7 +1037,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(row(root, 'goal').closest('[inert]')).not.toBeNull();
   });
 
-  it('folds SubAgent activity and surrounding thinking in the shared sequence', async () => {
+  it('folds adjacent SubAgent activity without exposing surrounding reasoning', async () => {
     const { root } = await mount([
       item('leading-thought', 'thinking'),
       tool('subagent-a', 'success', 'subagents', 'subagent_operation'),
@@ -955,14 +1046,15 @@ describe('consecutive tools in the shared Flower surface', () => {
       item('trailing-thought', 'thinking'),
     ]);
     openGroup(root);
-    const ids = ['leading-thought', 'subagent-a', 'middle-thought', 'subagent-b', 'trailing-thought'];
+    const ids = ['subagent-a', 'subagent-b'];
     const nodes = [...root.querySelectorAll<HTMLElement>('.flower-tool-sequence-node[data-flower-sequence]')];
     expect(nodes).toHaveLength(ids.length);
     expect(root.querySelectorAll('.flower-tool-sequence-toggle')).toHaveLength(1);
-    expect(root.querySelectorAll('.flower-tool-sequence-node[data-flower-sequence] .flower-thinking-disclosure')).toHaveLength(3);
-    expect(nodes.map(node => node.dataset.flowerSequence)).toEqual(Array(5).fill(nodes[0].dataset.flowerSequence));
-    expect(nodes.map(node => node.dataset.flowerSequenceStart)).toEqual(['true', 'false', 'false', 'false', 'false']);
-    expect(nodes.map(node => node.dataset.flowerSequenceEnd)).toEqual(['false', 'false', 'false', 'false', 'true']);
+    expect(root.querySelector('.flower-thinking-disclosure')).toBeNull();
+    expect(nodes).toEqual(ids.map(id => group(root, id)));
+    expect(nodes.map(node => node.dataset.flowerSequence)).toEqual(ids.map(() => nodes[0].dataset.flowerSequence));
+    expect(nodes.map(node => node.dataset.flowerSequenceStart)).toEqual(['true', 'false']);
+    expect(nodes.map(node => node.dataset.flowerSequenceEnd)).toEqual(['false', 'true']);
     for (let index = 1; index < nodes.length; index += 1) {
       const previous = nodes[index - 1]!.querySelector('.flower-tool-sequence-content')!;
       expect(Math.abs(nodes[index]!.getBoundingClientRect().top - previous.getBoundingClientRect().bottom)).toBeLessThan(1);
@@ -976,7 +1068,7 @@ describe('consecutive tools in the shared Flower surface', () => {
 
   it('folds canonical SubAgent report and completion events with their surrounding tools', async () => {
     const items = [item('before', 'thinking'), tool('spawn', 'success', 'subagents', 'subagent_operation'),
-      item('after', 'thinking'), tool('read', 'success', 'subagent_events', 'subagent')];
+      item('after', 'thinking'), tool('read', 'success', 'subagent_events', 'subagent')].map((entry, index) => ({ ...entry, canonical_ordinal: index + 1 }));
     const event = (id: string, kind: FlowerParentEvent['kind'], canonical_ordinal: number): FlowerParentEvent => ({
       id, canonical_ordinal, parent_thread_id: 'sequences', parent_turn_id: 'turn',
       source_thread_id: `child-${id}`, source_turn_id: `child-turn-${id}`, source_run_id: `child-run-${id}`,
@@ -989,7 +1081,9 @@ describe('consecutive tools in the shared Flower surface', () => {
     const sequenceNodes = [...root.querySelectorAll<HTMLElement>('.flower-tool-sequence-node[data-flower-sequence]')];
     const reportNode = root.querySelector<HTMLElement>('[data-parent-event="report"]')!.closest<HTMLElement>('.flower-tool-sequence-node')!;
     const completeNode = root.querySelector<HTMLElement>('[data-parent-event="completed"]')!.closest<HTMLElement>('.flower-tool-sequence-node')!;
-    expect(sequenceNodes).toHaveLength(7);
+    expect(sequenceNodes).toEqual([group(root, 'spawn'), group(root, 'read'), reportNode, completeNode,
+      root.querySelector('[data-parent-event="failed"]')!.closest('.flower-tool-sequence-node')]);
+    expect(root.querySelector('.flower-thinking-disclosure')).toBeNull();
     expect(reportNode.dataset.flowerSequence).toBe(group(root, 'spawn').dataset.flowerSequence);
     expect(completeNode.dataset.flowerSequence).toBe(group(root, 'spawn').dataset.flowerSequence);
     const sequenceToggle = sequenceNodes[0]!.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
@@ -1009,7 +1103,8 @@ describe('consecutive tools in the shared Flower surface', () => {
     const activeThinking = { ...item('active-thinking', 'thinking'), live: true };
     const { root } = await mount([tool('before'), activeThinking, waiting, tool('after')]);
     openGroup(root);
-    const thinking = root.querySelector<HTMLElement>('[data-flower-thinking-id="active-thinking:block:0"]')!;
+    expect(root.querySelector('.flower-thinking-disclosure')).toBeNull();
+    const { row: thinking } = renderThinkingComponent('Active');
     expect(thinking.dataset.flowerThinkingView).toBe('collapsed');
     expect(thinking.querySelector('.flower-thinking-toggle')?.textContent).toContain('Thinking...');
     expect(thinking.querySelector('[data-floe-progress-shimmer="text"]')?.textContent).toContain('Thinking...');
@@ -1017,7 +1112,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(row(root, 'wait').querySelector('[data-floe-progress-shimmer="text"]')?.textContent).not.toBe('');
   });
 
-  it('folds older tools and bounded thinking, keeping prose and outside thinking visible', async () => {
+  it('folds older tools while preserving prose and omitting private reasoning', async () => {
     const { root } = await mount([item('leading', 'thinking'), tool('a'), item('inside', 'thinking'), tool('b'), item('outside', 'thinking'),
       item('progress', 'assistant', 'A useful progress report.'), tool('failure', 'error'), tool('c'), tool('d', 'running')]);
     const firstToggle = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
@@ -1034,12 +1129,11 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(root.querySelectorAll('.flower-thinking-disclosure')).toHaveLength(0);
     firstToggle.click();
     await waitFor(() => firstToggle.closest('.flower-tool-sequence-node')?.getAttribute('data-state') === 'open');
-    const thoughts = [...root.querySelectorAll<HTMLElement>('.flower-thinking-disclosure')];
-    expect(thoughts.map(node => Boolean(node.closest<HTMLElement>('.flower-tool-sequence-node')?.dataset.flowerSequence))).toEqual([true, true, true]);
-    expect(thoughts[1].querySelectorAll('.flower-thinking-petal')).toHaveLength(5);
+    expect(root.querySelector('.flower-thinking-disclosure')).toBeNull();
+    expect(group(root, 'a').dataset.flowerSequence).toBe(group(root, 'b').dataset.flowerSequence);
     expect(collapsed(root, 'b')).toBe(false);
     expect(row(root, 'a').getBoundingClientRect().height).toBe(32);
-    expect(Math.abs(row(root, 'b').getBoundingClientRect().top - thoughts[1].getBoundingClientRect().bottom)).toBeLessThan(1);
+    expect(Math.abs(row(root, 'b').getBoundingClientRect().top - row(root, 'a').getBoundingClientRect().bottom)).toBeLessThan(1);
     expect(getComputedStyle(row(root, 'a').querySelector('.flower-activity-inline-title')!).fontSize).toBe('13px');
     expect(getComputedStyle(row(root, 'a').querySelector('.flower-activity-inline-title')!).lineHeight).toBe('18px');
     await page.screenshot({ element: root, path: '__screenshots__/flower-tools-mixed.png' });
@@ -1271,6 +1365,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const button = toggle(root, calls[0].id);
     await userEvent.click(button);
     button.blur();
+    await expect.poll(() => group(root, calls[0].id).querySelector<HTMLElement>('.flower-tool-sequence-body')!.dataset.motion).toBe('open');
     const viewport = root.querySelector('.flower-chat-transcript')!.getBoundingClientRect();
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     row(root, calls[32].id).scrollIntoView({ block: 'center' });
@@ -1346,22 +1441,21 @@ describe('consecutive tools in the shared Flower surface', () => {
     document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 9 }));
   });
 
-  it('keeps a selected trailing thought expanded when its sequence becomes older', async () => {
-    const initial = [tool('a'), item('trailing', 'thinking', 'Keep this selected thought.')];
+  it('keeps selected output expanded when its sequence becomes older', async () => {
+    const initial = [tool('a'), tool('trailing')];
     const { root, push } = await mount(initial);
     openGroup(root);
-    const thinking = root.querySelector<HTMLElement>('.flower-thinking-disclosure')!;
-    thinking.querySelector<HTMLButtonElement>('button')!.click();
-    await waitFor(() => thinking.querySelector('.flower-thinking-viewport')?.getAttribute('data-state') === 'open'
-      && thinking.querySelector('.flower-thinking-content')?.textContent?.includes('Keep this selected thought.') === true);
-    const content = thinking.querySelector('.flower-thinking-content')!;
+    const selected = row(root, 'trailing');
+    selected.querySelector<HTMLButtonElement>('.flower-activity-inline-button')!.click();
+    await waitFor(() => selected.querySelector('.flower-activity-inline-details')?.getAttribute('data-state') === 'open');
+    const content = selected.querySelector('.flower-activity-terminal-output pre')!;
     const range = document.createRange(); range.selectNodeContents(content);
     document.getSelection()!.removeAllRanges(); document.getSelection()!.addRange(range);
     push([...initial, item('progress', 'assistant', 'A new visible progress message.'), tool('c'), tool('d')]);
     await waitFor(() => Boolean(toggle(root, 'c')));
-    expect(root.querySelector('.flower-thinking-disclosure')).toBe(thinking);
-    expect(thinking.closest('[inert]')).toBeNull();
-    expect(document.getSelection()?.toString()).toContain('Keep this selected thought.');
+    expect(row(root, 'trailing')).toBe(selected);
+    expect(selected.closest('[inert]')).toBeNull();
+    expect(document.getSelection()?.toString()).toBe('trailing output');
     expect(toggle(root, 'a').getAttribute('aria-expanded')).toBe('true');
   });
 

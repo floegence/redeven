@@ -15,6 +15,23 @@ afterEach(() => {
   document.documentElement.removeAttribute('data-floe-shell-theme');
 });
 
+async function verifyTerminalResize(node: Element, growing: boolean) {
+  const motion = node.getAnimations().find(animation => animation.id === 'flower-terminal-resize')!;
+  expect(motion).toBeDefined();
+  motion.pause();
+  const samples = Array.from({ length: 25 }, (_, index) => {
+    motion.currentTime = Number(motion.effect!.getTiming().duration) * index / 24;
+    return node.getBoundingClientRect().height;
+  });
+  const steps = samples.slice(1).map((value, index) => (value - samples[index]) * (growing ? 1 : -1));
+  expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
+  expect(Math.max(...steps)).toBeLessThan(Math.abs(samples.at(-1)! - samples[0]) / 6);
+  expect(new Set(samples).size).toBeGreaterThan(15);
+  motion.finish();
+  await motion.finished;
+  expect(node.getBoundingClientRect().height).toBeCloseTo(samples.at(-1)!, 0);
+}
+
 function fixture(items: readonly FlowerActivityItem[]) {
   return thread({ thread_id: 'terminal-activity', title: 'SSH GPU diagnostics', status: 'running', active_run_id: 'run-terminal', messages: [{
     id: 'terminal-message', turn_id: 'turn-terminal', run_id: 'run-terminal', role: 'assistant', content: '', status: 'streaming', created_at_ms: 10,
@@ -93,8 +110,11 @@ describe('SSH terminal activity', () => {
       action()!.click();
       if (mode === 'local') {
         expect(action()!.getAttribute('aria-expanded')).toBe('true');
+        const panel = row.querySelector('.flower-activity-terminal-output')!;
+        await verifyTerminalResize(panel, true);
         action()!.click();
         expect(action()!.getAttribute('aria-expanded')).toBe('false');
+        await verifyTerminalResize(panel, false);
       } else {
         await waitFor(() => row.textContent?.includes('Reload output') === true);
         expect(row.querySelector('.flower-activity-terminal-output')!.textContent).toBe(output);
@@ -276,12 +296,15 @@ describe('SSH terminal activity', () => {
       expect(document.getElementById(button.getAttribute('aria-controls')!)).toBe(commandNode);
       expect(panel.querySelector('.flower-activity-terminal-command')).toBe(commandNode);
       expect(selection.toString()).toBe(command);
+      await verifyTerminalResize(commandNode, true);
+      expect(selection.toString()).toBe(command);
       expect(commandNode.getBoundingClientRect().height).toBeGreaterThan(collapsedHeight);
       expect(panel.querySelectorAll('.flower-activity-terminal-command-code')).toHaveLength(1);
       expect(panel.querySelector('.flower-activity-terminal-output')).toBe(output);
       expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
       button.click();
       await waitFor(() => button.getAttribute('aria-expanded') === 'false');
+      await verifyTerminalResize(commandNode, false);
       expect(commandNode.getBoundingClientRect().height).toBe(collapsedHeight);
     } finally {
       selection.removeAllRanges();

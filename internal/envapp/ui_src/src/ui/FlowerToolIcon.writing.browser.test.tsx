@@ -10,6 +10,27 @@ import { waitFor } from './FlowerSurface.navigation.testHarness';
 
 const editTools = ['file_write', 'file_apply_patch', 'tessiven_edit_canvas'];
 
+it('stops offscreen ink and loader motion without replacing either icon', async () => {
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;top:10px;left:10px';
+  document.body.append(host);
+  const dispose = render(() => <><FlowerToolIcon toolName="file_write" running /><FlowerToolIcon toolName="terminal_exec" running /></>, host);
+  try {
+    const icon = host.querySelector('.flower-tool-icon')!, loader = host.querySelector('.flower-activity-inline-loader')!;
+    const tracks = () => icon.getAnimations({ subtree: true });
+    const state = () => getComputedStyle(loader.firstElementChild!).animationPlayState;
+    await expect.poll(() => tracks().length).toBe(2);
+    host.style.top = '-200px';
+    await expect.poll(() => tracks().length).toBe(0);
+    await expect.poll(state).toBe('paused');
+    host.style.top = '10px';
+    await expect.poll(() => tracks().length).toBe(2);
+    await expect.poll(state).toBe('running');
+    expect(host.querySelector('.flower-tool-icon')).toBe(icon);
+    expect(host.querySelector('.flower-activity-inline-loader')).toBe(loader);
+  } finally { dispose(); host.remove(); }
+});
+
 it('keeps the pencil tip on the revealed stroke and lifts it for the return', async () => {
   await page.viewport(1000, 760);
   const media = commands as unknown as { emulateMediaPreferences: (preferences: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };

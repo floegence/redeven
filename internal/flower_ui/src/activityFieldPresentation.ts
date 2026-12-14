@@ -16,11 +16,12 @@ export function createActivityFieldPresentation(options: {
   active: () => boolean;
   connection: () => unknown;
   execution?: () => readonly [string, string];
+  revision?: () => number | undefined;
 }) {
   const [loaded, setLoaded] = createSignal<{ owner: string; value: FlowerActivityItem; fields: readonly FlowerActivityField[] }>();
   const [failed, setFailed] = createSignal<false | 'unavailable' | 'retryable'>(false);
   const [loading, setLoading] = createSignal(false);
-  const owner = () => JSON.stringify([options.threadID(), options.itemID(), options.item().tool_id, options.item().renderer, options.execution?.()]);
+  const owner = () => JSON.stringify([options.threadID(), options.itemID(), options.item().tool_id, options.item().renderer, options.execution?.(), options.revision?.()]);
   const summaryVersion = (item: FlowerActivityItem) => item.field_summary?.version ?? JSON.stringify(item.field_summary);
   let scope = new AbortController();
   let retainedOwner = '';
@@ -34,6 +35,7 @@ export function createActivityFieldPresentation(options: {
     if (busy || !requested || disposed || accepted === requested.key || rejected === requested.key) return;
     const request = requested;
     const item = request.item;
+    const reader = options.reader;
     const summary = item.field_summary!;
     const signal = scope.signal;
     busy = true; setLoading(true); setFailed(false);
@@ -44,7 +46,7 @@ export function createActivityFieldPresentation(options: {
       const deferred = item.renderer === 'terminal' && summary.fields.some(field => field.path === '/payload/output'
         && field.kind === 'string' && (field.bytes ?? 0) > (64 << 10)) ? ['output'] : [];
       const snapshot = fields.length || deferred.length
-        ? await options.reader.snapshot(request.thread, request.id, '/payload', signal, 256 << 10, 128, fields.length ? fields : ['status'], deferred.length ? deferred : undefined,
+        ? await reader.snapshot(request.thread, request.id, '/payload', signal, 256 << 10, 128, fields.length ? fields : ['status'], deferred.length ? deferred : undefined,
           item.renderer === 'file' ? 'manual' : 'automatic') : undefined;
       signal.throwIfAborted();
       const execution = options.execution?.();
@@ -53,7 +55,7 @@ export function createActivityFieldPresentation(options: {
       }
       const payload = { ...(snapshot?.value ?? {}) as Record<string, unknown> };
       const goal = summary.fields.some(field => field.path === '/payload/goal' && field.kind === 'object')
-        ? await options.reader.snapshot(request.thread, request.id, '/payload/goal', signal, 4096, 16,
+        ? await reader.snapshot(request.thread, request.id, '/payload/goal', signal, 4096, 16,
           ['operation', 'applied', 'version', 'outcome'], ['text', 'evidence']) : undefined;
       if (goal) {
         if (execution && (goal.run_id !== execution[0] || goal.turn_id !== execution[1])) throw new Error('Activity detail execution changed.');

@@ -191,9 +191,11 @@ export function FlowerSideReading(props: {
         const item = createMemo(() => process.toolTitle(node()));
         const confirmed = () => matchesExecution(node().turn_id, node().run_id);
         if (!props.renderTool || !api().loadActivityStructure) return toolRow(item, confirmed);
-        return <Show when={node().revision} keyed>{revision => props.renderTool!({threadID: props.child, connection, messageID: () => node().key.id,
+        const revision = createMemo(() => node().revision);
+        const reader = createMemo(() => pinnedActivityReader(fields(), { parent, generation: o.document.generation(), revision: revision() }));
+        return props.renderTool({threadID: props.child, connection, messageID: () => node().key.id,
           timeline: () => readingToolBlock(props.child, node(), item()), item, node, confirmed, scroll: props.scroll, renderImage: props.renderImage,
-          reader: pinnedActivityReader(fields(), {parent, generation: o.document.generation(), revision})})}</Show>;
+          get reader() { return reader(); }});
       }}/>}</Show>
     <FlowerTurnTimeline entries={process.remainingTail()} thread={props.view.thread} publishedRuns={process.publishedRuns()} scope="private" receipt={props.receipt}
       runtimeID={props.runtimeID} liveConfirmed={() => Boolean(execution())} choices={choices} scroll={props.scroll} reducedMotion={reducedMotion} clock={props.clock}

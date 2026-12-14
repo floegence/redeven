@@ -1,13 +1,43 @@
 import { historicalToolName } from './historicalToolName';
-import { Show, createEffect, createMemo, createSignal, onCleanup, onMount, type Component } from 'solid-js';
+import { Show, createEffect, createMemo, createSignal, onCleanup, onMount, type Accessor, type Component } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { flowerToolGlyphs } from './flowerToolGlyphs';
 import { flowerToolMotion, type FlowerToolMotionRecipe } from './flowerToolMotion';
 
+function observeRunningIcon(element: () => HTMLElement, running: Accessor<boolean>, reduced: Accessor<boolean | undefined>) {
+  const [paused, setPaused] = createSignal(false);
+  onMount(() => createEffect(() => {
+    if (!running()) return;
+    const host = element();
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let visible = true;
+    const update = () => {
+      const inactive = !visible || document.hidden || preference.matches || Boolean(reduced());
+      host.toggleAttribute('data-flower-motion-paused', inactive);
+      setPaused(inactive);
+    };
+    const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+      visible = Boolean(entries.at(-1)?.isIntersecting);
+      update();
+    }) : undefined;
+    observer?.observe(host);
+    preference.addEventListener('change', update);
+    document.addEventListener('visibilitychange', update);
+    update();
+    onCleanup(() => {
+      observer?.disconnect();
+      preference.removeEventListener('change', update);
+      document.removeEventListener('visibilitychange', update);
+      host.removeAttribute('data-flower-motion-paused');
+    });
+  }));
+  return paused;
+}
+
 const AnimatedGlyph: Component<{ recipe: FlowerToolMotionRecipe; running: boolean; reducedMotion?: boolean }> = (props) => {
   let host!: HTMLSpanElement;
   const [mounted, setMounted] = createSignal(false);
-  const [reduced, setReduced] = createSignal(false);
+  const paused = observeRunningIcon(() => host, () => props.running, () => props.reducedMotion);
   const groups: { node: SVGGElement; track: FlowerToolMotionRecipe['tracks'][number] }[] = [];
   let animations: Animation[] = [];
   const stop = () => {
@@ -18,11 +48,6 @@ const AnimatedGlyph: Component<{ recipe: FlowerToolMotionRecipe; running: boolea
     });
   };
   onMount(() => {
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => setReduced(preference.matches);
-    update();
-    preference.addEventListener('change', update);
-    onCleanup(() => preference.removeEventListener('change', update));
     const svg = host.querySelector('svg');
     if (!svg) return;
     const parts = Array.from(svg.children);
@@ -42,7 +67,7 @@ const AnimatedGlyph: Component<{ recipe: FlowerToolMotionRecipe; running: boolea
   });
   createEffect(() => {
     stop();
-    if (!mounted() || !props.running || reduced() || props.reducedMotion) return;
+    if (!mounted() || !props.running || paused() || props.reducedMotion) return;
     for (const { node, track } of groups) {
       Object.assign(node.style, track.base ?? {});
       const animation = node.animate(track.keyframes, {
@@ -75,7 +100,7 @@ export const FlowerToolIcon: Component<{ toolName?: string; source?: string; web
   return <Show when={runningCommand()} fallback={
     <Show when={recipe()} keyed>{value => <AnimatedGlyph recipe={value} running={props.running} reducedMotion={props.reducedMotion} />}</Show>
   }>
-    <span class="flower-activity-inline-loader" aria-hidden="true">
+    <span class="flower-activity-inline-loader" aria-hidden="true" ref={host => observeRunningIcon(() => host, () => true, () => props.reducedMotion)}>
       <span class="flower-activity-inline-loader-square" />
       <span class="flower-activity-inline-loader-square" />
       <span class="flower-activity-inline-loader-square" />

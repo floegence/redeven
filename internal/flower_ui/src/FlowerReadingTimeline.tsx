@@ -8,7 +8,8 @@ import { historyProseWindow, type HistoryProseWindow } from './historyProseWindo
 import { flowerDurationParts } from './flowerTurnPresentation';
 import { blankAssistant, foldableTurnActivity, projectReadingProcess, readingApprovalFact, type ReadingDisplayNode } from './flowerReadingActivityGroups';
 import { FlowerKeyedList } from './FlowerKeyedList';
-import { bindFlowerFoldLabel, bindFlowerFoldSpace } from './flowerFoldMotion';
+import { bindFlowerFoldLabel, bindFlowerFoldSpace, bindFlowerHeadingLayout } from './flowerFoldMotion';
+import { FlowerFoldStats, flowerFoldText } from './FlowerFoldStats';
 import { createFlowerActivityDisclosureMotion, flowerVisibleDisclosureCloseDuration } from './activityDisclosure';
 
 type Document = ReturnType<typeof createFlowerReadingDocument>;
@@ -216,7 +217,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         if (!complete || counts().tool_count === undefined) return;
         return complete.reduce((sum, member) => sum + (member.canceled_count ?? Number(member.tool?.status === 'canceled')), counts().canceled_count ?? 0);
       };
-      const label = createMemo(() => {
+      const fields = createMemo(() => {
         props.revision();
         const facts = turn();
         const copy = props.copy.turnProcess;
@@ -230,9 +231,16 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         const { tool_count, failure_count } = counts();
         const separateOutcome = currentFailure() || (facts?.has_failure && props.renderFailure);
         const approvals = approvalCount();
-        return [sequence ? copy.continuousTools : separateOutcome ? '' : status, facts?.ended_at ? copy.total(duration(facts.elapsed_ms)) : '', tool_count ? copy.toolCalls(tool_count) : '', approvals ? props.copy.approvalCount(approvals) : '',
-          failure_count ? copy.failedCalls(failure_count) : '', canceledCount() ? copy.canceledCalls(canceledCount()!) : ''].filter(Boolean).join(' · ') || (expanded() ? copy.collapse : copy.expand);
+        return {
+          status: sequence ? copy.continuousTools : separateOutcome ? '' : status,
+          time: facts?.ended_at ? copy.total(duration(facts.elapsed_ms)) : '',
+          calls: tool_count ? copy.toolCalls(tool_count) : '',
+          approvals: approvals ? props.copy.approvalCount(approvals) : '',
+          failed: failure_count ? copy.failedCalls(failure_count) : '',
+          canceled: canceledCount() ? copy.canceledCalls(canceledCount()!) : '',
+        };
       });
+      const label = createMemo(() => flowerFoldText(fields()) || (expanded() ? props.copy.turnProcess.collapse : props.copy.turnProcess.expand));
       const open = async (direction: 'before' | 'after' = 'after', automatic = false) => {
         setFailed(false);
         try {
@@ -262,22 +270,33 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         const previews = last.tool ? [{ ...last.tool, item_id: last.key.id }] : last.sequence_previews;
         return readingHeadings(previews, readingDraftHeadings(last.drafts ?? []), props.observedHeadings)[0];
       });
-      const bodyVisible = createMemo(() => Boolean(turnPreview()) || expanded() && (sequence || props.document.initialized(key) || failed()));
+      const [showLoading, setShowLoading] = createSignal(false);
+      const bodyVisible = createMemo(() => !closing() && (Boolean(turnPreview()) || expanded() && (sequence || props.document.initialized(key) || failed() || showLoading())));
       const automaticFold = createMemo(() => !sequence && !bodyVisible() && !activeTurn() && props.document.automatic(key)
         && Boolean(members()?.length) && activityOnly() && !currentFailure() && !turn()?.has_failure && !document.hidden && !props.scroll.isPreparing());
-      const immediate = () => typeof Element.prototype.animate !== 'function' || props.scroll.reducedMotionPreferred()
-        || !trigger && !untrack(() => automaticFold() || turnPreview() && enabled() && !document.hidden);
-      const canAnimateClose = () => {
-        const active = props.activeExecution;
-        return !active || active.turn_id !== row().turn_id || active.run_id !== row().run_id;
-      };
+      const immediate = () => typeof Element.prototype.animate !== 'function' || props.scroll.reducedMotionPreferred() || props.scroll.isPreparing();
+      const retainPreview = () => closing() && Boolean(turnPreview());
+      let body!: HTMLDivElement;
       const finish = () => {
         if (closing()) close();
         if (trigger) props.scroll.finishDisclosure(trigger);
         trigger = undefined;
       };
       const motion = createFlowerActivityDisclosureMotion(bodyVisible, {
-        initialOpen: untrack(bodyVisible), reducedMotion: immediate, animateClose: canAnimateClose,
+        initialOpen: untrack(bodyVisible), reducedMotion: immediate, adaptive: true,
+        animateOpen: () => Boolean(trigger || turnPreview() && enabled() && !document.hidden),
+        animateClose: () => Boolean(trigger || automaticFold()),
+        resizeKey: () => {
+          props.revision();
+          const group = sequence ? row() : soleSequence();
+          if (!expanded()) return 'preview';
+          if (showLoading() || failed()) return failed() ? 'failed' : 'loading';
+          if (direct()) return undefined;
+          if (!group) return 'members';
+          return (group.parts ?? [group]).map(part => props.document.initialized(part.key) ? 'ready' : props.document.loading(part.key) ? 'pending' : 'idle').join();
+        },
+        retainPreview,
+        collapsedHeight: () => retainPreview() ? trigger!.offsetHeight + parseFloat(getComputedStyle(body).paddingBlockStart) : 0,
         openDurationMs: sequence ? undefined : 220,
         onBeforeClose: () => {
           if (automaticFold()) props.scroll.beginAutomaticFold(() => motion.state() === 'closing');
@@ -285,11 +304,10 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         closeDurationMs: height => flowerVisibleDisclosureCloseDuration(height, props.scroll.viewport()?.clientHeight ?? height),
         get closeEasing() { return automaticFold() ? 'cubic-bezier(0.4, 0, 0.3, 1)' : undefined; },
         get closeFadeOffset() { return automaticFold() ? 0.28 : undefined; },
-        get closeMaxFrameMs() { return automaticFold() ? 1000 / 30 : undefined; },
+        closeMaxFrameMs: 1000 / 30,
         onMotionEnd: finish,
       });
-      const displayedPreview = createMemo<ReadingHeading | undefined>(previous => automaticFold() && motion.mounted() ? previous : turnPreview());
-      const [showLoading, setShowLoading] = createSignal(false);
+      const displayedPreview = createMemo<ReadingHeading | undefined>(previous => automaticFold() && motion.mounted() ? previous : closing() ? undefined : turnPreview());
       const pending = createMemo(() => !sequence && expanded() && !props.document.initialized(key) && props.document.loading(key));
       createEffect(() => {
         if (!pending()) { setShowLoading(false); return; }
@@ -302,11 +320,10 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         trigger = button;
         if (closing()) setClosing(false);
         else if (!expanded()) {
-          const replacingPreview = Boolean(turnPreview());
           void open();
-          if (replacingPreview) finish();
+          if (immediate()) finish();
         }
-        else if (motion.mounted() && !immediate() && canAnimateClose() && !(row().parts ?? [row()]).some(part => props.document.loading(part.key))) setClosing(true);
+        else if (motion.mounted() && !immediate() && !(row().parts ?? [row()]).some(part => props.document.loading(part.key))) setClosing(true);
         else { close(); finish(); }
       };
       const action = () => sequence ? (expanded() ? props.copy.turnProcess.collapseTools : props.copy.turnProcess.expandTools)
@@ -330,10 +347,11 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         return members()?.length === 0 || props.document.loading(key) && !props.document.initialized(key);
       });
       const headingKey = (heading: ReadingHeading) => [heading.id, heading.tool?.status, heading.tool?.label, heading.tool?.description, heading.argument?.call.preview?.display_name];
-      const summaryKey = () => hasSequencePreview() ? JSON.stringify(headings().map(headingKey)) : label();
+      const summaryKey = () => hasSequencePreview() ? JSON.stringify(headings().map(headingKey)) : 'summary';
+      const statsEnabled = () => enabled() && !currentFailure() && !turn()?.has_failure;
       const lines = createMemo(() => direct() || emptyProcess() ? 0 : 1);
       return <div ref={props.trackRow} hidden={emptyProcess()} data-flower-reading-node={id} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
-        <For each={sequence && expanded() ? (row().parts ?? [row()]).filter(part => part.key.kind === 'sequence').map(part => part.key.id) : []}>{partID => {
+        <For each={sequence && expanded() && !props.folding ? (row().parts ?? [row()]).filter(part => part.key.kind === 'sequence').map(part => part.key.id) : []}>{partID => {
           const key = { kind: 'sequence' as const, id: partID };
           createEffect(() => { if (!failed()) untrack(() => void props.document.loadMembers(props.parent, key).catch(() => setFailed(true))); });
           onCleanup(() => props.document.releaseMembers(key));
@@ -342,16 +360,16 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         <div class="flower-reading-fold" ref={node => bindFlowerFoldSpace(node, { lines, enabled, expanded, active: () => Boolean(execution()), appended: arrival === 'insert', gap: () => [node.parentElement!, 'marginBlockStart'] })}>
         <Show when={!direct() && !emptyProcess()}><div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
           <button type="button" data-flower-disclosure-trigger class={sequence ? 'flower-tool-sequence-toggle' : 'flower-turn-summary-button'}
+            ref={node => bindFlowerHeadingLayout(node, () => hasSequencePreview() ? summaryKey() : label(), () => statsEnabled() && Boolean(execution()))}
             aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={hasSequencePreview() ? undefined : `${action()}: ${label()}`}
             onClick={event => toggle(event.currentTarget)}>
-            <Show when={sequence} fallback={<><span class="flower-turn-header-label" ref={node => bindFlowerFoldLabel(node, label, enabled, expanded)}><span class="flower-turn-header-details">{label()}</span></span>
+            <Show when={sequence} fallback={<><span class="flower-turn-header-label"><span class="flower-turn-header-details"><FlowerFoldStats turn fields={flowerFoldText(fields()) ? fields() : { status: label() }} enabled={statsEnabled} expanded={expanded} /></span></span>
               <ChevronRight class="flower-turn-summary-chevron" aria-hidden="true" /></>}>
               <Show when={expanded()}><span class="flower-tool-sequence-rail" aria-hidden="true" /></Show>
               <span class="flower-tool-sequence-summary" ref={node => bindFlowerFoldLabel(node, summaryKey, enabled, expanded, Boolean(arrival && execution()))} data-preview={headings().some(headingActive) ? 'active' : headings().length ? 'recent' : undefined}>
                 <Show when={hasSequencePreview()} fallback={<><Layers class="flower-tool-sequence-icon" aria-hidden="true" />
-                  <span class="flower-tool-sequence-label"><span>{counts().tool_count ? props.copy.turnProcess.toolCalls(counts().tool_count!) : props.copy.turnProcess.continuousTools}</span>
-                    <Show when={counts().failure_count}>{count => <span class="flower-tool-sequence-failures">{props.copy.turnProcess.failedCalls(count())}</span>}</Show>
-                    <Show when={canceledCount()}>{count => <span>{props.copy.turnProcess.canceledCalls(count())}</span>}</Show>
+                  <span class="flower-tool-sequence-label"><FlowerFoldStats fields={{ calls: fields().calls || props.copy.turnProcess.continuousTools,
+                    failed: fields().failed, canceled: fields().canceled }} enabled={statsEnabled} expanded={expanded} />
                   </span></>}><span class="flower-visually-hidden">{action()}: </span><span class="flower-tool-sequence-current">
                   <FlowerKeyedList each={headings()} identity={heading => heading.id}>{heading =>
                     <span class="flower-tool-sequence-preview" data-flower-sequence-preview={heading().id}>{props.renderHeading?.(heading)}</span>}
@@ -363,13 +381,16 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
           </button>
         </div></Show>
         </div>
-        <Show when={showLoading()}><span class="flower-reading-pending" role="status">{props.copy.history.loading}</span></Show>
-        <div id={controls} ref={motion.bindViewport} hidden={!motion.mounted()} inert={!expanded() && !turnPreview()} aria-busy={pending()}
+        <div id={controls} ref={motion.bindViewport} data-motion={motion.state()} hidden={!motion.mounted()} inert={closing() || !expanded() && !turnPreview()} aria-busy={pending()}
           class={sequence ? 'flower-tool-sequence-body' : 'flower-reading-process-viewport'}
           style={{ height: motion.height(), overflow: motion.state() === 'open' ? undefined : 'clip' }}>
-          <Show when={motion.mounted()}><div ref={motion.bindContent} class={sequence ? 'flower-reading-sequence-content' : 'flower-reading-process-body'}>
+          <Show when={motion.mounted()}><div ref={node => { body = node; motion.bindContent(node); }} class={sequence ? 'flower-reading-sequence-content' : 'flower-reading-process-body'}>
             <Show when={displayedPreview()} fallback={renderMembers()}>{heading =>
-              <div class="flower-turn-activity-preview"><span class="flower-tool-sequence-preview" ref={node => bindFlowerFoldLabel(node, () => JSON.stringify(headingKey(heading())), enabled, expanded)}>{props.renderHeading?.(heading)}</span></div>}
+              <div class="flower-turn-activity-preview"><span class="flower-tool-sequence-preview" ref={node => {
+                const identity = () => JSON.stringify(headingKey(heading()));
+                bindFlowerFoldLabel(node, identity, enabled, expanded);
+                bindFlowerHeadingLayout(node, identity, enabled);
+              }}>{props.renderHeading?.(heading)}</span></div>}
             </Show>
           </div></Show>
         </div>
@@ -381,6 +402,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
 
       function renderMembers() {
         return <>
+          <Show when={showLoading()}><span class="flower-reading-pending" role="status">{props.copy.history.loading}</span></Show>
           <Show when={failed()}><button type="button" class="flower-history-gap-button" onClick={() => sequence ? setFailed(false) : void open()}>{props.copy.history.failed}</button></Show>
           <Show when={row().parts} fallback={childRows(row)}>{parts => <For each={parts().map(part => readingIdentity(part.key))}>{partID => {
             const part = createMemo(() => parts().find(part => readingIdentity(part.key) === partID)!);
@@ -393,15 +415,15 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       }
 
       function childRows(node: Accessor<ReadingNode>) {
-        const pending = () => { props.revision(); return node().key.kind === 'sequence' && !props.document.initialized(node().key); };
+        const pending = () => { props.revision(); return !props.folding && !closing() && node().key.kind === 'sequence' && !props.document.initialized(node().key); };
         return <>
           <Show when={pending()}>
             <FlowerKeyedList each={props.renderHeading ? node().sequence_previews?.map(tool => publishedHeading(tool, props.observedHeadings?.get(tool.item_id))) ?? [] : []} identity={heading => heading.id}>{heading =>
               <div class="flower-tool-sequence-preview" data-flower-member-preview={heading().id}>{props.renderHeading!(heading)}</div>}
             </FlowerKeyedList>
-            <Show when={(props.revision(), props.document.loading(node().key))}><span role="status" class="flower-history-gap-button">{props.copy.history.loading}</span></Show>
+            <Show when={(props.revision(), props.document.loading(node().key))}><span role="status" class={props.renderHeading && node().sequence_previews?.length ? 'flower-visually-hidden' : 'flower-history-gap-button'}>{props.copy.history.loading}</span></Show>
           </Show>
-          <SiblingList {...props} parent={node().key} folding={automaticFold()} directSequence={node().key.kind === 'process' && !automaticFold() ? soleSequence()?.key.id : undefined} />
+          <SiblingList {...props} parent={node().key} folding={props.folding || automaticFold() || closing()} directSequence={node().key.kind === 'process' && !automaticFold() ? soleSequence()?.key.id : undefined} />
         </>;
       }
   }
