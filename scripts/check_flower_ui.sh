@@ -232,6 +232,12 @@ main() {
       # Restart Chromium between bounded groups so large suites do not retain
       # every transformed module and mock graph in one browser process.
       local browser_tests=(
+        src/ui/FlowerSurface.messageEdit.browser.test.tsx
+        src/ui/FlowerSurface.scrollContinuity.browser.test.tsx
+        src/ui/FlowerSideConversations.passages.browser.test.tsx
+        src/ui/automation/AutomationFlower.browser.test.tsx
+        src/styles/tessiven-flower.browser.test.tsx
+        src/ui/apps/AppFlowerLayout.browser.test.tsx
         src/ui/FlowerSurface.threadPresentation.browser.test.tsx
         src/ui/FlowerSurface.history.browser.test.tsx
         src/ui/FlowerSurface.historySyncRecovery.browser.test.tsx

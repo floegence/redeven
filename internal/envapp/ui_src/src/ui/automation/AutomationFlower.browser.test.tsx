@@ -20,6 +20,7 @@ import { streamingFixture } from "../../../../../flower_ui/testing/streamingFixt
 import { createLocalizedFlowerSurfaceCopy } from "../../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy";
 import {
   adapter,
+  checkFlowerComputationOwnership,
   thread,
   liveBootstrap,
 } from "../FlowerSurface.navigation.testHarness";
@@ -30,21 +31,14 @@ import type { Definition } from "./api";
 import { starterDefinition } from "./testing/legacyStarterFixture";
 import { automationText } from "./messages";
 
-beforeEach(() => {
-  const warn = vi.spyOn(console, "warn");
-  onTestFinished(() => {
-    const calls = warn.mock.calls;
-    warn.mockRestore();
-    expect(calls.filter(args => String(args[0]).includes("computations created outside"))).toEqual([]);
-  });
-});
+beforeEach(checkFlowerComputationOwnership);
 let runtime: FlowerSurfaceAdapter;
 let mounts = 0;
 const genericAsk = vi.fn();
-function AutomationHost() {
+function AutomationHost(props: { visible?: boolean }) {
   return <GlobalFlowerContextMenu label="询问 Flower" editingLabels={{ undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all", openLink: "Open link", copyLink: "Copy link" }} onError={error => { throw error; }} prepare={() => genericAsk}>
     <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}>
-      <EnvAutomationPage />
+      <EnvAutomationPage visible={props.visible} />
     </DialogPlacementProvider>
   </GlobalFlowerContextMenu>;
 }
@@ -139,26 +133,27 @@ vi.mock("../services/sessionHTTP", () => ({
 }));
 
 it('keeps the canvas and publication controls in place while the designer opens cold and warm', async () => {
+  await page.viewport(1280, 900);
   localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
   const requests = fixture.designs;
-  let finishDesigner!: () => void, finishDirectory!: () => void;
+  let finishDesigner!: () => void, finishThread!: () => void;
   fixture.designerWait = new Promise<void>(resolve => { finishDesigner = resolve; });
-  const directory = new Promise<void>(resolve => { finishDirectory = resolve; });
-  const loadDirectory = vi.fn(async () => {
-    await directory;
-    return {agentHomePathAbs:'/work', homePathAbs:'/work', defaultRootId:'', roots:[]};
+  const detail = new Promise<void>(resolve => { finishThread = resolve; });
+  const loadThread = vi.fn(async () => {
+    await detail;
+    return liveBootstrap(thread({thread_id: 'news-design'}));
   });
   const base = adapter();
-  runtime = {...base, getWorkingDirectoryPathContext:loadDirectory,
-    loadSettings:async () => withModelDirectoryFixture(await base.loadSettings()),
-    loadThread:async () => liveBootstrap(thread({thread_id:'news-design'}))};
+  runtime = {...base, loadThread, loadSettings: async () => withModelDirectoryFixture(await base.loadSettings())};
   const host = document.createElement('div'); host.style.cssText = 'width:1200px;height:800px'; document.body.append(host);
   const dispose = render(() => <I18nProvider><Suspense fallback={<p>Loading activity</p>}><AutomationHost/></Suspense></I18nProvider>, host);
-  onTestFinished(() => { dispose(); finishDesigner(); finishDirectory(); fixture.designerWait = undefined; host.remove(); localStorage.clear(); });
+  onTestFinished(() => { dispose(); finishDesigner(); finishThread(); fixture.designerWait = undefined; host.remove(); localStorage.clear(); });
   await page.getByRole('button', {name:/^新闻日报/}).last().click();
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   const graph = host.querySelector<HTMLElement>('.automation-infinite')!;
   const node = graph.querySelector<HTMLElement>('.automation-node')!;
+  await document.fonts.ready;
+  await Promise.all(graph.getAnimations({subtree: true}).filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})));
   const before = node.getBoundingClientRect().toJSON();
   const launch = page.getByRole('button',{name:'用 Flower 设计',exact:true});
   const publish = host.querySelector<HTMLButtonElement>('.automation-next-action')!;
@@ -168,11 +163,11 @@ it('keeps the canvas and publication controls in place while the designer opens 
   expect(publish.disabled, 'opening a designer is not a publication').toBe(false);
   expect(publish.querySelector('.automation-action-spinner')).toBeNull();
   finishDesigner();
-  await expect.poll(() => loadDirectory.mock.calls.length).toBeGreaterThan(0);
+  await expect.poll(() => loadThread.mock.calls.length).toBeGreaterThan(0);
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   expect(host.textContent).not.toContain('Loading activity');
   expect(node.isConnected, 'pending Flower content must not replace the activity').toBe(true);
-  finishDirectory();
+  finishThread();
   await expect.element(page.getByRole('dialog',{name:'Flower',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'关闭',exact:true}).last().click();
   await launch.click();
@@ -180,6 +175,11 @@ it('keeps the canvas and publication controls in place while the designer opens 
   expect(fixture.designs).toBe(requests + 1);
   expect(node.getBoundingClientRect().toJSON()).toEqual(before);
   expect(graph.isConnected).toBe(true);
+  await userEvent.click(document.querySelector<HTMLElement>('.automation-flower-window [data-flower-actions-trigger]')!);
+  await page.getByRole('menuitem', {name: '打开子代理', exact: true}).click();
+  await expect.poll(() => document.querySelector('.flower-subagents-dropdown')?.checkVisibility()).toBe(true);
+  await expect.poll(() => document.querySelector('.flower-subagents-dropdown')?.contains(document.activeElement)).toBe(true);
+  await userEvent.keyboard('{Escape}');
 });
 
 it.each(["light", "dark"])(
@@ -400,7 +400,8 @@ it.each([
   const host = document.createElement("div");
   host.style.cssText = `width:${width}px;height:900px`;
   document.body.append(host);
-  const dispose = render(() => <I18nProvider><AutomationHost /></I18nProvider>, host);
+  const [active, setActive] = createSignal(true);
+  const dispose = render(() => <I18nProvider><AutomationHost visible={active()} /></I18nProvider>, host);
   onTestFinished(() => {
     dispose(); host.remove(); localStorage.clear(); document.documentElement.classList.remove("dark");
     fixture.designerThreadID = "news-design";
@@ -446,6 +447,19 @@ it.each([
   stream.append("\n\nFurther output must not interrupt reading.");
   await expect.poll(() => tail()?.textContent).toContain("Further output");
   expect(Math.abs(transcript().scrollTop - readingOffset)).toBeLessThanOrEqual(1);
+  await assertReachable();
+
+  setActive(false);
+  host.style.display = 'none';
+  await expect.poll(() => document.querySelector('.automation-flower-window')).toBeNull();
+  expect(host.querySelector('[data-flower-transcript-visible]')?.getAttribute('data-flower-transcript-visible')).toBe('false');
+  stream.append("\n\nArrived while viewing another page.");
+  host.style.removeProperty('display');
+  setActive(true);
+  await expect.poll(() => tail()?.textContent).toContain('Arrived while viewing another page');
+  await expect.poll(() => document.querySelector('.automation-flower-window')?.closest('[data-floating-presence]')?.getAttribute('data-floating-presence')).toBe('open');
+  expect(document.querySelector('.automation-flower-window textarea')).toBe(editor);
+  expect(editor.value).toBe(draft);
   await assertReachable();
 
   if (width > 560) {
@@ -521,7 +535,10 @@ it.each([
   expect(document.querySelector(".automation-flower-history")).toBeNull();
   const editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")!;
   expect(editor).not.toBeNull();
-  await userEvent.fill(editor, "每天早上八点研究人工智能新闻，输出一份 HTML 日报。");
+  const prompt = "每天早上八点研究人工智能新闻，输出一份 HTML 日报。";
+  await userEvent.fill(editor, prompt);
+  await expect.poll(() => host.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id')).toBe(snapshot.thread_id);
+  expect(editor.value).toBe(prompt);
   await expect.poll(() => document.querySelector(".automation-flower-entry")?.getAttribute("data-floating-presence")).toBe("open");
   expect(document.querySelector(".automation-flower-window")).toBeNull();
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
@@ -886,6 +903,12 @@ it.each([{ theme: "light", width: 1440 }, { theme: "dark", width: 1440 }, { them
   await expect.poll(transcript).toBe(viewport);
   stream.append("\n\nNew live work is visible in the same Flower transcript.");
   await expect.poll(() => tail()?.textContent).toContain("New live work");
+  const latest = () => document.querySelector<HTMLButtonElement>('.automation-run-inspector [data-flower-scroll-to-latest]');
+  await expect.poll(latest).toBeTruthy();
+  expect(latest()!.getAttribute('aria-label')).toBeTruthy();
+  await userEvent.click(latest()!);
+  await expect.poll(() => viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight).toBeLessThanOrEqual(1);
+  await expect.poll(latest).toBeNull();
   await assertTail();
   const close = page.getByRole('button', { name: 'Close', exact: true }).last();
   await close.click();

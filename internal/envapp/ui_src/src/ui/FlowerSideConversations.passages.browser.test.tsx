@@ -2,13 +2,13 @@ import '../index.css';
 import './flower-feature.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
-import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import { createI18nHelpers } from './i18n/createI18n';
 import { loadEnvAppDictionary, type EnvAppTranslationKey } from './i18n/locales';
-import { TestFlowerSurface, adapter, deferred, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { checkFlowerComputationOwnership, TestFlowerSurface, adapter, deferred, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { GlobalFlowerContextMenu } from '../../../../flower_ui/src/GlobalFlowerContextMenu';
 import { DEFAULT_FLOWER_SURFACE_COPY as labels } from '../../../../flower_ui/src/copy';
 import { sideConversationAdapter, type SideConversationAdapter } from '../../../../flower_ui/src/sideConversation';
@@ -16,6 +16,8 @@ import { createFlowerSideConversations } from '../../../../flower_ui/src/FlowerS
 import { readingRoot, type ReadingNode, type ReadingPage } from '../../../../flower_ui/src/flowerReadingDocument';
 import { fixtureChunk, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import type { FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+
+beforeEach(checkFlowerComputationOwnership);
 
 const reader = () => ({page:vi.fn<ReturnType<SideConversationAdapter['reading']>['page']>(), locate:vi.fn(), details:vi.fn(), loadHistoryBody:vi.fn()});
 const motion = commands as unknown as {emulateMediaPreferences: (value:{reducedMotion?:'reduce'|'no-preference'}) => Promise<void>};
@@ -424,6 +426,48 @@ function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly Re
   onTestFinished(() => { dispose(); root.remove(); });
   return root;
 }
+
+it('retains the private reader through reconnect and restores its position after returning from the list', async () => {
+  await page.viewport(1200, 850);
+  const child = thread({thread_id: 'private-reconnect'});
+  const answer = messageNode('answer', Array.from({length: 60}, (_, i) => `History paragraph ${i}`).join('\n\n'));
+  const interrupted = deferred<void>();
+  let connections = 0;
+  const root = mountPrivateReader(child, [answer], reader(), {
+    async *connect(_parent, _child, signal) {
+      const attempt = ++connections;
+      yield {schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: `observer-${attempt}`};
+      if (attempt === 1) await interrupted.promise;
+      else if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once: true}));
+    },
+  });
+  const body = () => root.querySelector('[data-flower-reading-item="answer"]');
+  const viewport = () => root.querySelector<HTMLElement>('.flower-side-transcript')!;
+  const open = async () => {
+    await waitFor(() => !!root.querySelector('.flower-side-row'));
+    await userEvent.click(root.querySelector('.flower-side-row')!);
+    await expect.poll(() => body()?.textContent).toContain('History paragraph 59');
+  };
+  await open();
+  const original = body();
+  viewport().dispatchEvent(new WheelEvent('wheel', {deltaY: -350, bubbles: true}));
+  viewport().scrollTop = 100;
+  viewport().dispatchEvent(new Event('scroll'));
+  const latest = () => root.querySelector<HTMLButtonElement>('[data-flower-scroll-to-latest]');
+  await waitFor(() => !!latest());
+  interrupted.resolve();
+  await waitFor(() => viewport().getAttribute('aria-busy') === 'true');
+  expect(body()).toBe(original);
+  await waitFor(() => connections === 2 && viewport().getAttribute('aria-busy') === 'false');
+  expect(body()).toBe(original);
+  expect(viewport().scrollTop).toBe(100);
+  await userEvent.click(root.querySelector('.flower-side-back')!);
+  await open();
+  await expect.poll(() => viewport().scrollTop).toBe(100);
+  await userEvent.click(latest()!);
+  await expect.poll(() => viewport().scrollHeight - viewport().scrollTop - viewport().clientHeight).toBeLessThanOrEqual(1);
+  expect(latest()).toBeNull();
+});
 
 it.each(['closed', 'draft', 'list', 'detail'])('keeps a new conversation’s first send in the main pane (previous pane: %s)', async previousPane => {
   await page.viewport(1440, 840);
@@ -945,6 +989,48 @@ it.each(['pending', 'answered', 'deferred'] as const)('spaces only visible inter
   }
   const expected = state === 'pending' ? [12, 12] : [12, 12, 12];
   expect(measurements).toEqual([expected, expected]);
+});
+
+it('retries a failed private body in place using the authorized child endpoint', async () => {
+  const child = thread({thread_id: 'private-body-retry', messages: []});
+  const text = 'Ready after retry.';
+  const answer: ReadingNode = {...messageNode('answer', ''), item: {kind: 'assistant', canonical_ordinal: 2, final: true,
+    body: {field: 'content', source_id: 'answer', bytes: text.length, preview_bytes: 0}}};
+  const transport = reader();
+  transport.loadHistoryBody.mockRejectedValueOnce(Object.assign(new Error('Invalid response'), {status: 422}))
+    .mockImplementation(async (id, request) => fixtureChunk(id, request, text));
+  const root = mountPrivateReader(child, [answer], transport);
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  const retry = () => root.querySelector<HTMLButtonElement>('.flower-history-body-control button');
+  await waitFor(() => !!retry());
+  const viewport = root.querySelector('.flower-side-transcript');
+  await userEvent.click(retry()!);
+  await expect.poll(() => viewport?.textContent).toContain(text);
+  expect(retry()).toBeNull();
+  expect(transport.loadHistoryBody.mock.calls.map(([id]) => id)).toEqual([child.thread_id, child.thread_id]);
+});
+
+it('retires the private reader when a reconnect loses authorization', async () => {
+  const child = thread({thread_id: 'private-authorization'});
+  const answer = messageNode('answer', 'Authorized reply');
+  const interrupt = deferred<void>();
+  const open = vi.fn<SideConversationAdapter['open']>().mockResolvedValueOnce(published(child, [answer]))
+    .mockRejectedValue(Object.assign(new Error('Access revoked'), {status: 403}));
+  const root = mountPrivateReader(child, [answer], reader(), {open,
+    async *connect(_parent, _child, signal) {
+      yield {schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'scoped-reader'};
+      if (open.mock.calls.length === 1) await interrupt.promise;
+      else if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once: true}));
+    },
+  });
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  await expect.poll(() => root.textContent).toContain('Authorized reply');
+  interrupt.resolve();
+  await waitFor(() => !!root.querySelector('.flower-side-failure'));
+  expect(root.textContent).not.toContain('Authorized reply');
+  expect(open).toHaveBeenCalledTimes(2);
 });
 
 it('reads public prose from the selected private child without fetching saved reasoning', async () => {

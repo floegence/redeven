@@ -17,6 +17,21 @@ describe('activity read scheduling', () => {
     await expect(second).resolves.toBe('complete');
     await tick(); expect(queue.active).toBe(0); expect(queue.pending).toBe(0);
   });
+  it('shares physical slots across endpoints but isolates results even for matching keys', async () => {
+    const queue = createActivityReadQueue();
+    const left = queue.scoped(), right = queue.scoped();
+    const signal = new AbortController().signal;
+    const starts: string[] = [];
+    const load = (owner: string) => async () => { starts.push(owner); return owner; };
+    const mainRead = queue.run('same', signal, load('main'));
+    const leftRead = left.run('same', signal, load('left'));
+    const rightRead = right.run('same', signal, load('right'));
+    const duplicate = left.run('same', signal, load('duplicate'));
+    expect(starts).toEqual(['main', 'left']);
+    expect(queue.active).toBe(2);
+    await expect(Promise.all([mainRead, leftRead, rightRead, duplicate])).resolves.toEqual(['main', 'left', 'right', 'left']);
+    expect(starts).toEqual(['main', 'left', 'right']);
+  });
   it('bounds in-flight IO even when cancelled transports ignore their signals', async () => {
     const queue = createActivityReadQueue();
     const completions: Array<() => void> = [];

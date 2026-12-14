@@ -191,33 +191,21 @@ describe('FlowerSurface markdown rendering boundary', () => {
     expect(src).not.toContain("case 'decoration':");
   });
 
-  it('renders the scroll-to-latest control as a floating dock affordance above the composer', () => {
+  it('keeps latest navigation with the transcript even in composer-free hosts', () => {
     const src = surfaceSource();
     const scrollTail = scrollTailSource();
-    const dockIndex = src.indexOf('flower-chat-bottom-dock');
-    const floatIndex = src.indexOf('flower-scroll-to-latest-float', dockIndex);
-    const scrollButtonIndex = src.indexOf('flower-scroll-to-latest-button', floatIndex);
-    const dockTrackIndex = src.indexOf('flower-chat-bottom-dock-track', scrollButtonIndex);
-    const statusLaneIndex = src.indexOf('<Show when={!props.embeddedConversation}>{progressLane()}</Show>', dockTrackIndex);
-    const composerIndex = src.indexOf('{composerInputSurface()}', statusLaneIndex);
-
-    expect(dockIndex).toBeGreaterThanOrEqual(0);
-    expect(floatIndex).toBeGreaterThan(dockIndex);
-    expect(scrollButtonIndex).toBeGreaterThan(floatIndex);
-    expect(dockTrackIndex).toBeGreaterThan(scrollButtonIndex);
-    expect(statusLaneIndex).toBeGreaterThan(dockTrackIndex);
-    expect(composerIndex).toBeGreaterThan(statusLaneIndex);
-    expect(scrollTail).toContain('export function createFlowerScrollTailController');
-    expect(src).toContain('const transcriptScroll = createFlowerScrollTailController');
-    expect(src).toContain('const subagentDetailScroll = createFlowerScrollTailController');
-    expect(src).toContain('const [transcriptLayoutRevision, setTranscriptLayoutRevision] = createSignal(0)');
-    expect(src).toContain('const showScrollToLatestButton = createMemo');
-    expect(src).toContain('aria-label={copy().chat.scrollToLatest}');
-    expect(src).toContain('title={copy().chat.scrollToLatest}');
-    expect(src).toContain('transcriptScroll.startFollowing();');
-    expect(src.slice(scrollButtonIndex, dockTrackIndex)).toContain('onClick={() => returnToLatest()}');
-    expect(src).toContain('const returnToLatest = async (child = false, smooth = true)');
-    expect(src).toContain('if (stillRequested()) scroll.scrollToBottom({ smooth });');
+    const shared = (name: string) => fs.readFileSync(path.join(path.dirname(surfacePath), name), 'utf8');
+    const latest = shared('FlowerScrollToLatest.tsx');
+    const region = src.indexOf('class="flower-transcript-region"');
+    expect(region).toBeGreaterThan(0);
+    expect(src.slice(region, src.indexOf('{composerPanel()}', region))).toContain('<FlowerScrollToLatest');
+    expect(src).toContain('const transcriptScroll = createFlowerTranscriptScroll');
+    expect(src).toContain('const subagentDetailScroll = createFlowerTranscriptScroll');
+    expect(shared('FlowerSideConversations.tsx')).toContain('createFlowerTranscriptScroll(');
+    expect(shared('SubagentDetailWindow.tsx')).toContain('<FlowerScrollToLatest');
+    expect(latest).toContain('aria-label={props.label}');
+    expect(latest).toContain('title={props.label}');
+    expect(shared('flowerReadingSession.ts')).toContain('if (stillRequested()) scroll.scrollToBottom({ smooth });');
     expect(scrollTail).toContain('FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS');
     expect(scrollTail).not.toContain('captureWasNearBottom');
   });

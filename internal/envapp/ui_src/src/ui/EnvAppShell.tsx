@@ -2232,7 +2232,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       onRestartReady={save => { pluginCreationSaveForRestart = save; }}
       installedItems={pluginInventoryProjection()?.items}
       renderFlower={options => <EnvAIPage draftCoordinator={flowerDraftCoordinator} embeddedConversation={options.embeddedConversation}
-        prepareTurnRoute={options.prepareTurnRoute} presentation="full" engaged={pluginCreationOpen()} transcriptVisible={pluginCreationOpen() && !settingsSession.present()}
+        prepareTurnRoute={options.prepareTurnRoute} presentation="full" engaged={pluginCreationOpen()} transcriptVisible={options.transcriptVisible && !settingsSession.present()}
         focusRequestScope="workbench" onOpenPluginCreation={openPluginCreation} />}
     />
   </Show>}</Show>;

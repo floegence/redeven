@@ -1,15 +1,19 @@
 import '../../index.css';
 import '../flower-feature.css';
 import { render } from 'solid-js/web';
-import { onCleanup } from 'solid-js';
-import { afterEach, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { createSignal, onCleanup } from 'solid-js';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import { FloeConfigProvider, LayoutProvider } from '@floegence/floe-webapp-core';
-import { FlowerSurface, createFlowerComposerDraftCoordinator } from '../../../../../flower_ui/src';
+import { FlowerSurface, createFlowerComposerDraftCoordinator, type FlowerSurfaceAdapter } from '../../../../../flower_ui/src';
 import { I18nProvider } from '../i18n';
 import { REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY } from '../i18n/storageKey';
+import { checkFlowerComputationOwnership, liveBootstrap, thread } from '../FlowerSurface.navigation.testHarness';
+import { liveStream } from '../FlowerSurface.publishedTranscript.testFixture';
 import { AppCreationWorkspace } from './AppCreationWorkspace';
 import { canvasFlowerAdapter } from '../../styles/tessiven-flower.test-support';
+
+beforeEach(checkFlowerComputationOwnership);
 
 let dispose: (() => void) | undefined;
 let host: HTMLDivElement;
@@ -70,7 +74,7 @@ it.each([
         begin = () => { options.embeddedConversation.onSubmit?.(); };
         return <div class="ai-readiness-boundary h-full min-h-0" data-embedded="true">
         <div class="h-full min-h-0" data-ai-readiness-content>
-          <FlowerSurface adapter={adapter} draftCoordinator={coordinator} embeddedConversation={options.embeddedConversation} notify={() => {}} />
+          <FlowerSurface adapter={adapter} draftCoordinator={coordinator} embeddedConversation={options.embeddedConversation} transcriptVisible={options.transcriptVisible} notify={() => {}} />
         </div>
       </div>; }}
     /></I18nProvider></LayoutProvider></FloeConfigProvider>;
@@ -93,7 +97,7 @@ it.each([
   expect(host.scrollWidth).toBeLessThanOrEqual(width);
   if (locale === 'zh-CN') {
     await expect.element(page.getByRole('button', { name: '返回创建历史', exact: true })).toBeVisible();
-    await expect.element(page.getByPlaceholder('告诉 Flower 你希望插件实现什么功能…')).toBeVisible();
+    await expect.element(page.getByPlaceholder('告诉 Flower 你希望应用实现什么功能…')).toBeVisible();
   }
   const toolbar = host.querySelector<HTMLElement>('.plugin-creation-toolbar')!;
   expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth);
@@ -120,4 +124,60 @@ it.each([
     await page.screenshot({ path: `__screenshots__/workspace-${width}-${theme}-generating-preview.png` });
   }
   document.documentElement.classList.remove(theme);
+});
+
+it('acknowledges a warm Studio update only after returning from the mobile preview', async () => {
+  await page.viewport(390, 800);
+  localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, 'en-US');
+  host = document.createElement('div');
+  host.style.cssText = 'height:800px;width:390px';
+  document.body.append(host);
+  const [id, setID] = createSignal('');
+  let begin!: () => void;
+  let seed = thread({updated_at_ms: 7, thread_id: 'studio-reading', read_status: {
+    is_unread: true, snapshot: {activity_revision: 7}, read_state: {last_seen_activity_revision: 0},
+  }});
+  const markThreadRead = vi.fn<FlowerSurfaceAdapter['markThreadRead']>(async (_id, snapshot) => ({
+    is_unread: false, snapshot, read_state: {last_seen_activity_revision: snapshot.activity_revision},
+  }));
+  const stream = liveStream(liveBootstrap(seed, 7).current);
+  stream.envelope({schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [seed]});
+  const runtime = {...canvasFlowerAdapter(), markThreadRead, loadThread: async () => liveBootstrap(seed, seed.updated_at_ms),
+    connectLiveStream: stream.connect, listThreads: async () => [seed]};
+  dispose = render(() => {
+    const coordinator = createFlowerComposerDraftCoordinator();
+    onCleanup(() => coordinator.dispose());
+    return <FloeConfigProvider><LayoutProvider><I18nProvider><AppCreationWorkspace
+      draftCoordinator={coordinator} draftID="new" visible canManage onBack={() => {}} onSaved={() => {}} onInstalled={() => {}}
+      renderFlower={options => {
+        begin = () => options.embeddedConversation.onSubmit?.();
+        const embedded = Object.create(options.embeddedConversation, { threadID: {get: id} });
+        return <div class="ai-readiness-boundary h-full min-h-0" data-embedded="true"><div class="h-full min-h-0" data-ai-readiness-content>
+          <FlowerSurface adapter={runtime} draftCoordinator={coordinator} embeddedConversation={embedded}
+            engaged transcriptVisible={options.transcriptVisible} notify={() => {}} />
+        </div></div>;
+      }} /></I18nProvider></LayoutProvider></FloeConfigProvider>;
+  }, host);
+  const revisions = () => markThreadRead.mock.calls.map(([, snapshot]) => snapshot.activity_revision);
+  await expect.element(page.getByRole('textbox')).toBeVisible();
+  begin();
+  setID(seed.thread_id);
+  await expect.poll(revisions).toEqual([7]);
+  await page.getByRole('tab', {name: 'Preview', exact: true}).click();
+  const transcript = host.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  await expect.poll(() => transcript.checkVisibility()).toBe(false);
+  seed = thread({...seed, updated_at_ms: 8, read_status: {
+    is_unread: true, snapshot: {activity_revision: 8}, read_state: {last_seen_activity_revision: 7},
+  }, messages: [...seed.messages, {role: 'assistant', id: 'answer-8', turn_id: 'turn-1', content: 'Arrived during preview', status: 'complete', created_at_ms: 8}]});
+  stream.envelope({schema_version: 3, kind: 'summary.batch', summaries: [seed]});
+  await expect.poll(() => transcript.textContent).toContain('Arrived during preview');
+  expect(host.querySelector('[data-flower-transcript-visible]')?.getAttribute('data-flower-transcript-visible')).toBe('false');
+  expect(revisions()).toEqual([7]);
+  await page.getByRole('tab', {name: 'Conversation', exact: true}).click();
+  await expect.poll(revisions).toEqual([7, 8]);
+  await userEvent.click(host.querySelector<HTMLElement>('.plugin-creation-toolbar [data-flower-actions-trigger]')!);
+  await page.getByRole('menuitem', {name: 'Open subagents', exact: true}).click();
+  await expect.element(page.getByRole('dialog', {name: 'Subagents', exact: true})).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  expect(transcript.checkVisibility()).toBe(true);
 });

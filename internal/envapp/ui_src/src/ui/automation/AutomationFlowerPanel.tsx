@@ -1,7 +1,9 @@
 import { Show, Suspense, createEffect, createMemo, createSignal, untrack, type JSX } from "solid-js";
-import { FloatingWindow, createFloatingPresence } from "@floegence/floe-webapp-core/ui";
+import { Dropdown, FloatingWindow, createFloatingPresence } from "@floegence/floe-webapp-core/ui";
 import type { FlowerConversationParts, FlowerEmbeddedConversation } from "../../../../../flower_ui/src/FlowerSurface";
-import type { RedevenLocale } from "../i18n";
+import { MoreHorizontal } from "@floegence/floe-webapp-core/icons";
+import { createFlowerConversationMenu } from "../../../../../flower_ui/src/flowerConversationMenu";
+import { useI18n, type RedevenLocale } from "../i18n";
 import { FlowerIcon } from "../icons/FlowerIcon";
 import { automationFlowerMessages } from "./automationFlowerMessages";
 import { automationStudioMessages } from './automationStudioMessages';
@@ -24,6 +26,7 @@ export function AutomationFlowerPanel(props: GalleryHost & {
   onError?: (error: unknown) => void;
   workflowID: string;
   open: boolean;
+  workspaceVisible?: boolean;
   canvasActive: boolean;
   onOpenChange: (open: boolean) => void;
   boundary?: HTMLElement;
@@ -36,13 +39,24 @@ export function AutomationFlowerPanel(props: GalleryHost & {
   changeSummary?: JSX.Element;
   renderSurface: (props: AutomationFlowerSurfaceProps) => JSX.Element;
 }) {
+  const i18n = useI18n();
   const [started, setStarted] = createSignal(!props.initialComposer);
   const [preparedText, setPreparedText] = createSignal('');
   const initial = () => props.initialComposer && !started();
-  const windowOpen = createMemo(() => props.open && !initial());
-  const visible = () => props.open && (props.canvasActive || !initial());
+  const visible = () => props.workspaceVisible !== false && props.open && (props.canvasActive || !initial());
+  const windowOpen = createMemo(() => visible() && !initial());
   const copy = () => automationFlowerMessages[props.locale];
   const renderConversation = (parts: FlowerConversationParts) => {
+    // Keep the action trigger with the retained conversation across window remounts.
+    const menu = createFlowerConversationMenu(() => windowOpen() ? parts : undefined);
+    const header = <>
+      <Show when={menu.items().length}>
+        <Dropdown align="end" triggerClass="flower-header-icon-button" triggerAriaLabel={i18n.t('common.actions.more')}
+          trigger={<span ref={menu.bind} data-flower-actions-trigger class="inline-flex"><MoreHorizontal class="h-4 w-4" /></span>}
+          items={menu.items} onSelect={menu.select} />
+      </Show>
+      {parts.trailingActions}
+    </>;
     createEffect(() => { if (parts.hasConversationContent?.()) setStarted(true); });
     createEffect(() => {
       if (!props.autoSubmit || !props.request?.prompt || preparedText() !== props.request.prompt || !visible() || !parts.canSubmit()) return;
@@ -83,7 +97,7 @@ export function AutomationFlowerPanel(props: GalleryHost & {
           minSize={{ width: 300, height: 280 }} compactBelow={560}
           viewportInsets={{ top: 16, left: 16, right: 16, bottom: 96 }}
           labels={{ close: props.t("close"), maximize: props.t("expand"), restore: props.t("restore") }}
-          class="automation-flower-window" zIndex={25} headerActions={parts.trailingActions}>
+          class="automation-flower-window" zIndex={25} headerActions={header}>
           <div class="automation-flower-chat flower-surface flower-surface-companion">
             <div class="flower-chat-main" data-flower-action-layout={parts.actionLayout()}>
               <div class="automation-flower-conversation">{conversation}</div>
@@ -101,7 +115,7 @@ export function AutomationFlowerPanel(props: GalleryHost & {
       <Suspense fallback={<Show when={visible()}><span class="automation-flower-loading" role="status">{props.t('waiting')}</span></Show>}>{props.renderSurface({
         prepareTurnRoute: props.prepareTurnRoute,
         get engaged() { return visible(); },
-        get transcriptVisible() { return props.open && !initial(); },
+        get transcriptVisible() { return windowOpen(); },
         embeddedConversation: {
           get scope() { return `automation:${props.workflowID}`; },
           get threadID() { return props.threadID; },

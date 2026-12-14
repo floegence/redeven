@@ -1765,7 +1765,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     onClose={() => setRecoveryOpen(false)} onRetry={intent => updateRun("retry", intent)} onRefresh={() => updateRun("refresh")}
                     onWorkflow={flow()?.archived ? undefined : () => { setGlobalRun(false); showHistory(); setTab("canvas"); }} />
                   <div class="automation-run-execution" hidden={runPage() !== "execution"} inert={runPage() !== "execution"}>
-                    <AutomationRunCanvas run={current()} active={tab() === "runs" && runPage() === "execution"} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
+                    <AutomationRunCanvas run={current()} active={props.visible !== false && tab() === "runs" && runPage() === "execution"} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
                       ready={ready()} onPreview={(path, location) => setFilePreview({ runID: current().id, path, location })} onOpenDirectory={path => { setRunFilesPath(path); setRunPage("files"); }} onFiles={() => { setRunFilesPath(""); setRunPage("files"); }} onRecover={() => setRecoveryOpen(true)} onRefresh={() => void refreshRuns().catch(fail)} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
                   </div>
                   <Show when={runPage() === "context"}>
@@ -2326,7 +2326,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             </Dialog>}</Show>
           </DialogPlacementProvider>
           <Show when={flowerMounted() && props.renderFlower}>
-            <AutomationFlowerPanel threadID={thread()} request={flowerRequest()}
+            <AutomationFlowerPanel workspaceVisible={props.visible !== false} threadID={thread()} request={flowerRequest()}
               autoSubmit={autoSubmitFlower()} onAutoSubmit={() => setAutoSubmitFlower(false)} onError={fail} workflowID={editorID()} prepareTurnRoute={prepareTurnRoute()}
               open={flowerOpen()} canvasActive={tab() === "canvas"} onOpenChange={setFlowerOpen} boundary={boundary()}
               initialComposer={initialComposer()} locale={i18n.locale()} t={t}

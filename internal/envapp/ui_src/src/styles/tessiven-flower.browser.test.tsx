@@ -15,8 +15,10 @@ import { TessivenFlowerPanel, type CanvasFlowerRequest } from '../../../../tessi
 import { tessivenText } from '../../../../tessiven_ui/src/i18n';
 import { CanvasFlowerTestSurface, canvasFlowerAdapter } from './tessiven-flower.test-support';
 import { liveBootstrap, thread } from '../ui/FlowerSurface.media.test-support';
-import { inputRequest, liveBootstrap as interactionBootstrap, thread as interactionThread } from '../ui/FlowerSurface.navigation.testHarness';
+import { checkFlowerComputationOwnership, inputRequest, liveBootstrap as interactionBootstrap, thread as interactionThread } from '../ui/FlowerSurface.navigation.testHarness';
 import type { FlowerLiveStreamEnvelope, FlowerSurfaceAdapter } from '../../../../flower_ui/src';
+
+beforeEach(checkFlowerComputationOwnership);
 beforeEach(async () => { await new Promise<void>((resolve, reject) => { const request = indexedDB.deleteDatabase('redeven-flower-transport'); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); });
 let dispose: (() => void) | undefined;
 let host: HTMLDivElement;
@@ -526,6 +528,10 @@ it('opens native subagent and settings surfaces from the projected reply menu', 
   await page.viewport(1200, 800);
   mount(true);
   await expect.element(editor()).toBeVisible();
+  await page.getByRole('button', { name: 'Hide replies', exact: true }).click();
+  await expect.poll(() => document.querySelector('.tessiven-flower-output')).toBeNull();
+  await page.getByRole('button', { name: 'Show replies', exact: true }).click();
+  await expect.element(editor()).toBeVisible();
   await replyMenu().click();
   const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
   expect(menu.closest('[data-floe-local-interaction-surface]')).not.toBeNull();
@@ -803,11 +809,14 @@ it('keeps reply text, context and controls legible across every theme and clamps
 it('sends native file references alongside the exact canvas selection', async () => {
   await page.viewport(1200, 800);
   const runtime = mount(false, {
-    loadThread: async id => liveBootstrap(thread({ thread_id: id, working_dir: '/workspace' }), 1),
+    loadThread: async id => liveBootstrap(thread({ thread_id: id, working_dir: '/workspace', project_dir: '/workspace' }), 1),
     getWorkingDirectoryPathContext: async () => ({ agentHomePathAbs: '/workspace', homePathAbs: '/workspace', defaultRootId: 'workspace', roots: [
       { id: 'workspace', label: 'Workspace', pathAbs: '/workspace', kind: 'workspace', permissions: { read: true, write: true } },
     ] }),
     listWorkingDirectoryEntries: async () => [{ name: 'orders.ts', path: '/workspace/orders.ts', isDirectory: false, modifiedAt: 1 }],
+  }, false, false, {
+    flower_thread_id: 'canvas-thread', selection: {canvas_id: 'commerce', version_id: 2, object_refs: ['orders']},
+    labels: {orders: 'Orders API'}, nonce: 0,
   });
   await expect.element(editor()).toBeVisible();
   await editor().click(); await userEvent.keyboard('@');
@@ -821,7 +830,7 @@ it('sends native file references alongside the exact canvas selection', async ()
     { kind: 'file_path', path: '/workspace/orders.ts', is_directory: false },
   ]);
   await expect.poll(() => document.querySelector<HTMLElement>('[data-flower-selected-thread-id]')?.dataset.flowerSelectedThreadId).toBe('canvas-thread');
-  runtime.setRequest({ selection: { canvas_id: 'commerce', version_id: 3, object_refs: [] }, labels: {}, nonce: 0 });
+  runtime.setRequest({ flower_thread_id: 'canvas-thread', selection: { canvas_id: 'commerce', version_id: 3, object_refs: [] }, labels: {}, nonce: 0 });
   await editor().click(); await userEvent.keyboard('@');
   await page.getByRole('option', { name: /orders.ts/ }).click();
   await editor().fill('Explain this code');
@@ -910,7 +919,7 @@ it('keeps appended live output visible after a long canvas tool history', async 
   }
 });
 
-it('shows reasoning as it arrives before any assistant reply or tool result', async () => {
+it('keeps live reasoning private and displays the first public canvas reply', async () => {
   await page.viewport(1000, 600);
   const runtime = mount(false, {}, false, true);
   await editor().fill('Update the architecture');
@@ -925,13 +934,19 @@ it('shows reasoning as it arrives before any assistant reply or tool result', as
         { id: 'thinking', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'thinking', live: true, text },
       ],
     } });
-    if (index === 0) {
-      await expect.poll(() => document.querySelector('.flower-thinking-toggle')).toBeTruthy();
-      await userEvent.click(document.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!);
-    }
-    await expect.poll(() => document.querySelector('.flower-thinking-content')?.textContent).toContain(`Inspecting canvas layer ${index}.`);
-    expect(document.querySelector('.flower-thinking-content')!.clientHeight).toBeGreaterThan(0);
+    await expect.poll(() => document.querySelector('[data-flower-selected-thread-status="running"]')).toBeTruthy();
+    expect(document.querySelector('.flower-thinking-toggle, .flower-thinking-content')).toBeNull();
+    expect(host.textContent).not.toContain('Inspecting canvas layer');
   }
+  runtime.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'canvas-thread', current: {
+    thread_id: 'canvas-thread', view_version: 5, activity: 'active', turn_id: 'turn', run_id: 'run',
+    run_progress: {phase: 'streaming'}, queue: [], interactions: [], items: [
+      {id: 'thinking', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'thinking', text},
+      {id: 'reply', turn_id: 'turn', run_id: 'run', ordinal: 2, kind: 'assistant', live: true, text: 'Public canvas reply'},
+    ],
+  }});
+  await expect.poll(() => document.querySelector('.flower-chat-transcript')?.textContent).toContain('Public canvas reply');
+  expect(document.querySelector('.flower-chat-transcript')!.textContent).not.toContain('Inspecting canvas layer');
 });
 
 it('starts a fresh draft and explicitly activates a selected canvas conversation', async () => {
@@ -977,4 +992,33 @@ it('disables new conversations and activation while the current turn is running'
   await replyMenu().click();
   await expect.element(page.getByRole('menuitem', { name: 'New conversation', exact: true })).toBeDisabled();
   await expect.element(page.getByRole('menuitem', { name: 'Earlier canvas conversation', exact: true })).toBeDisabled();
+});
+
+it.each([390, 1100])('keeps the Tessiven reading column stable as streaming starts to overflow at %ipx', async width => {
+  await page.viewport(1200, 820);
+  const runtime = mount(false, {}, false, true, {selection: {canvas_id: 'commerce', version_id: 2, object_refs: []}, labels: {}, nonce: 0});
+  host.style.cssText = `position:absolute;inset:0;width:${width}px;height:710px`;
+  await expect.element(editor()).toBeVisible();
+  await editor().fill('Check');
+  await page.getByRole('button', {name: 'Send', exact: true}).click();
+  await expect.poll(() => runtime.sent.mock.calls.length).toBe(1);
+  const input = runtime.sent.mock.calls[0]![0];
+  await expect.poll(() => document.querySelector('.tessiven-flower-output')?.getAttribute('data-floating-presence')).toBe('open');
+  const viewport = document.querySelector<HTMLElement>('.tessiven-flower-conversation .flower-chat-transcript')!;
+  const column = () => viewport.querySelector('.flower-transcript-stack')!.getBoundingClientRect().width;
+  const publish = (version: number, text: string) => runtime.push({schema_version: 3, kind: 'thread.batch', thread_id: 'canvas-thread', current: {
+    thread_id: 'canvas-thread', view_version: version, activity: 'active', turn_id: 'turn', run_id: 'run',
+    run_progress: {phase: 'streaming'}, queue: [], interactions: [], items: [
+      {id: `user:${input.client_request_id}`, turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'user', text: input.prompt},
+      {id: 'reply', turn_id: 'turn', run_id: 'run', ordinal: 2, kind: 'assistant', live: true, text},
+    ],
+  }});
+  publish(2, 'First line.');
+  await expect.poll(() => viewport.textContent).toContain('First line.');
+  expect(viewport.scrollHeight).toBe(viewport.clientHeight);
+  const before = column();
+  publish(3, 'First line.' + '\n\nMore streaming output.'.repeat(45) + '\n\nLast line.');
+  await expect.poll(() => viewport.textContent).toContain('Last line.');
+  await expect.poll(() => viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
+  expect(column()).toBe(before);
 });

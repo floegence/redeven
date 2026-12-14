@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-14: Share Flower timeline, scrolling, live updates and body reads across conversation readers. Gate embedded read receipts on actual presentation.
+
 - 2026-12-14: Document opt-in [message suggestions](ui/flower-conversation-preferences.md#message-suggestions), read-only sampling and the personal preference migration.
 
 - 2026-12-13: Verify public history through its reading controls and canonical reasoning at its privacy boundary.

@@ -23,6 +23,8 @@
   --creation-cycle: 24s;
   --creation-ease: cubic-bezier(.22, .68, .18, 1);
   position: relative; width: 240px; max-width: 100%; aspect-ratio: 4 / 3;
+  /* Keep the offstage artwork out of the preview's scrollable extent. */
+  overflow: clip; overflow-clip-margin: 24px;
   pointer-events: none; user-select: none;
 }
 .plugin-creation-scene {

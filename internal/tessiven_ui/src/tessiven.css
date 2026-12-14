@@ -1961,7 +1961,7 @@
 }
 .tessiven-flower-conversation .flower-chat-shell { flex: 1; min-height: 0; }
 .tessiven-flower-conversation .flower-chat-main { min-height: 0; flex: 1; }
-.tessiven-flower-conversation .flower-chat-transcript { padding: 6px 18px 16px; flex: 1; min-height: 0; scrollbar-gutter: auto; }
+.tessiven-flower-conversation .flower-chat-transcript { padding: 6px 18px 16px; flex: 1; min-height: 0; }
 .tessiven-flower-conversation .flower-transcript-stack { max-width: 100%; gap: 14px; }
 .tessiven-flower-conversation :is(.flower-body-copy, .flower-message-bubble) { font-size: 13px; line-height: 1.85; }
 .tessiven-flower-conversation .flower-message-bubble-user {

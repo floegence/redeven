@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
-import { readingIdentity, createFlowerReadingDocument, type FlowerReadingTransport, type ReadingChoices, type ReadingExecution, type ReadingKey, type ReadingPage } from './flowerReadingDocument';
+import { readingIdentity, readingRoot, createFlowerReadingDocument, type FlowerReadingTransport, type ReadingChoices, type ReadingExecution, type ReadingKey, type ReadingPage } from './flowerReadingDocument';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerRuntimeCurrentView, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 
@@ -30,23 +30,28 @@ function protectedNode(viewport: HTMLElement | undefined, key: ReadingKey) {
   return rect.height > 0 && rect.bottom > bounds.top && rect.top < bounds.bottom;
 }
 
-export function createFlowerReadingSession(thread: Accessor<string>, transport: Accessor<FlowerReadingTransport | undefined>, scroll: FlowerScrollTailController, authority: Accessor<unknown>, activeExecution: (threadID: string) => ReadingExecution | undefined) {
+export function createFlowerReadingSession(thread: Accessor<string>, transport: Accessor<FlowerReadingTransport | undefined>, scroll: FlowerScrollTailController, authority: Accessor<unknown>, activeExecution: (threadID: string) => ReadingExecution | undefined, privateKey?: (threadID: string) => string) {
   const [revision, notify] = createSignal(0);
   const [failure, setFailure] = createSignal<unknown>();
-  const bookmarks = new Map<string, { window?: ReturnType<ReturnType<typeof createFlowerReadingDocument>['retain']>; choices: ReadingChoices; anchor?: { key: ReadingKey; offset: number } }>();
+  const bookmarks = new Map<string, { generation: number; window?: ReturnType<ReturnType<typeof createFlowerReadingDocument>['retain']>; choices: ReadingChoices; anchor?: { key: ReadingKey; offset: number } }>();
   let scope: unknown, endpoint: FlowerReadingTransport | undefined;
   const current = createMemo(() => {
     const threadID = thread(), api = transport(), nextScope = authority();
-    if (scope !== nextScope || endpoint !== api) { bookmarks.clear(); scope = nextScope; endpoint = api; }
+    if (scope !== nextScope || (!privateKey && endpoint !== api)) bookmarks.clear();
+    scope = nextScope;
+    endpoint = api;
     if (!threadID || !api) return;
     let retired = false;
-    const saved = bookmarks.get(threadID)?.window;
+    // Private endpoints are bound per child. Restore only position and disclosures
+    // after a fresh authorized opening, never retained private content.
+    const key = privateKey?.(threadID) ?? threadID;
+    const saved = bookmarks.get(key)?.window;
     const [observed, setObserved] = createSignal('');
     const document = createFlowerReadingDocument(threadID, (request, signal) => api.page(threadID, request, signal),
       () => { if (!retired) notify(value => value + 1); }, key => protectedNode(scroll.viewport(), key), () => scroll.preserveLayoutAnchor(), saved);
     onCleanup(() => { retired = true; document.dispose(); });
     setFailure(undefined);
-    return { threadID, document, api, opening: undefined as ReadingPage | undefined, interruptedTurn: undefined as ReturnType<typeof interruptedOpeningTurn>, initialAnchor: undefined as ReadingKey | undefined,
+    return { threadID, key, document, api, opening: undefined as ReadingPage | undefined, interruptedTurn: undefined as ReturnType<typeof interruptedOpeningTurn>, initialAnchor: undefined as ReadingKey | undefined,
       preparing: false, observed, setObserved, pending: '', live: false, refreshing: false, restored: false, prepared: Boolean(saved) };
   });
   const remember = () => {
@@ -64,11 +69,12 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
         anchor = { key: { kind, id }, offset: row.getBoundingClientRect().top - bounds.top };
       }
     }
-    bookmarks.delete(owner.threadID); bookmarks.set(owner.threadID, { choices, anchor, window: owner.document.retain() });
+    bookmarks.delete(owner.key);
+    bookmarks.set(owner.key, { choices, anchor, generation: owner.document.generation(), window: privateKey ? undefined : owner.document.retain() });
     if (bookmarks.size > 12) bookmarks.delete(bookmarks.keys().next().value!);
   };
   const restorePosition = () => {
-    const owner = current(), viewport = scroll.viewport(), anchor = owner && (bookmarks.get(owner.threadID)?.anchor ?? (owner.initialAnchor && { key: owner.initialAnchor, offset: 16 }));
+    const owner = current(), viewport = scroll.viewport(), anchor = owner && (bookmarks.get(owner.key)?.anchor ?? (owner.initialAnchor && { key: owner.initialAnchor, offset: 16 }));
     if (!owner?.prepared || owner.restored || !viewport || !anchor) return false;
     const row = viewport.querySelector<HTMLElement>(`[data-flower-reading-node="${CSS.escape(readingIdentity(anchor.key))}"]`);
     if (!row || !row.getBoundingClientRect().height) return false;
@@ -78,8 +84,11 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
   };
   const open = async () => {
     const owner = current(); setFailure(undefined);
-    if (!owner || owner.preparing || owner.prepared || !owner.opening && !owner.document.ready()) return;
-    const bookmark = bookmarks.get(owner.threadID);
+    if (!owner || owner.preparing) return;
+    if (owner.prepared) return synchronize(owner);
+    if (!owner.opening && !owner.document.ready()) return;
+    if (privateKey && owner.opening && owner.opening.generation !== bookmarks.get(owner.key)?.generation) bookmarks.delete(owner.key);
+    const bookmark = bookmarks.get(owner.key);
     owner.preparing = true;
     try {
       const interrupted = owner.interruptedTurn;
@@ -92,7 +101,10 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
         } else owner.document.acceptOpening(owner.opening);
       }
       owner.opening = undefined;
-      if (bookmark?.anchor) await owner.document.reveal(bookmark.anchor.key, owner.api.locate);
+      const target = bookmark?.anchor?.key;
+      if (target && !owner.document.rows(readingRoot).some(row => readingIdentity(row.key) === readingIdentity(target))) {
+        await owner.document.reveal(target, owner.api.locate);
+      }
       if (current() !== owner) return;
       if (bookmark) await owner.document.restoreChoices(bookmark.choices);
       if (current() !== owner) return;
@@ -107,6 +119,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     if (owner.prepared) {
       if (page.generation > owner.document.generation()) {
         owner.document.acceptOpening(page);
+        setFailure(undefined);
         owner.setObserved(''); owner.pending = ''; owner.opening = undefined;
         return;
       }
@@ -118,7 +131,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     if (!owner.prepared) void open();
   };
   async function synchronize(owner: NonNullable<ReturnType<typeof current>>) {
-    if (owner.refreshing || !owner.pending || !owner.document.ready()) return;
+    if (untrack(failure) || owner.refreshing || !owner.pending || !owner.document.ready()) return;
     if (owner.pending === owner.document.leaf()) { owner.pending = ''; return; }
     owner.refreshing = true;
     try {
@@ -139,7 +152,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
         superseded = result.from;
         owner.pending = result.to;
       }
-    } catch (error) { if (current() === owner) { owner.pending = ''; setFailure(error); } }
+    } catch (error) { if (current() === owner) setFailure(error); }
     finally { owner.refreshing = false; }
   }
   const observe = (id: string, leaf: string | undefined, live = false) => {
@@ -168,6 +181,15 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     scroll.preserveLayoutAnchor(target);
     return true;
   };
+  const latest = async (smooth: boolean, failed: (error: unknown) => void) => {
+    const owner = current();
+    const moved = scroll.userInterruptionRevision();
+    const stillRequested = () => current() === owner && moved === scroll.userInterruptionRevision();
+    try {
+      if (owner) await owner.document.latest(activeExecution(owner.threadID), stillRequested);
+      if (stillRequested()) scroll.scrollToBottom({ smooth });
+    } catch (error) { if (current() === owner && !(error instanceof DOMException && error.name === 'AbortError')) failed(error); }
+  };
   const hasWindow = (id: string) => Boolean(endpoint && endpoint === transport() && scope === authority() && bookmarks.get(id)?.window);
-  return { current, revision, failure, open, acceptOpening, reveal, observe, remember, restorePosition, hasWindow, forget: (id: string) => bookmarks.delete(id) };
+  return { current, revision, failure, open, latest, acceptOpening, reveal, observe, remember, restorePosition, hasWindow, forget: (id: string) => bookmarks.delete(id) };
 }

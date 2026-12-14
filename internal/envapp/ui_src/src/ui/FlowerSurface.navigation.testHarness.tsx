@@ -2,7 +2,7 @@ import { withModelDirectoryFixture } from '../../../../flower_ui/testing/modelDi
 import { restoreTransportOutbox } from '../../../../flower_ui/src/transportOutbox';
 import { Show, createEffect, createSignal, onCleanup, type Component, type JSX } from 'solid-js';
 import { Dynamic, render } from 'solid-js/web';
-import { afterEach, vi } from 'vitest';
+import { afterEach, expect, onTestFinished, vi } from 'vitest';
 import { FloeConfigProvider, LayoutProvider, type UIFirstSelectionEvent } from '@floegence/floe-webapp-core';
 
 import {
@@ -21,6 +21,15 @@ const FlowerSurface: Component<Omit<FlowerSurfaceProps, 'draftCoordinator'>> = (
   return <FlowerSurfaceComponent {...props} adapter={adapter} draftCoordinator={createFlowerComposerDraftCoordinator()} />;
 };
 export { FlowerSurface as TestFlowerSurface };
+
+export function checkFlowerComputationOwnership() {
+  const warn = vi.spyOn(console, 'warn');
+  onTestFinished(() => {
+    const warnings = warn.mock.calls.filter(args => String(args[0]).includes('computations created outside'));
+    warn.mockRestore();
+    expect(warnings).toEqual([]);
+  });
+}
 
 const fixtureAdapters = new WeakMap<TestFlowerSurfaceAdapter, FlowerSurfaceAdapter>();
 function fixtureAdapter(adapter: TestFlowerSurfaceAdapter): FlowerSurfaceAdapter {

@@ -455,7 +455,9 @@ describe('Flower scroll tail controller', () => {
     const title = { isConnected: true, closest: () => null, getBoundingClientRect: () => ({ top: documentTop - metrics.scrollTop(), height: 24 }) } as unknown as HTMLElement;
     Object.assign(metrics.viewport, { contains: (value: unknown) => value === title });
     controller.bind(metrics.viewport);
-    controller.onWheel({ target: metrics.viewport, deltaY: -80 } as unknown as WheelEvent);
+    const preventDefault = vi.fn();
+    controller.onWheel({ target: metrics.viewport, deltaY: -80, cancelable: true, preventDefault } as unknown as WheelEvent);
+    expect(preventDefault).not.toHaveBeenCalled();
     controller.preserveLayoutAnchor(title);
     metrics.setScrollTop(0);
     controller.onScroll();
@@ -845,7 +847,9 @@ it('advances retained wheel distance only once per animation frame', () => {
   Object.assign(metrics.viewport, { contains: () => true });
   try {
     controller.bind(metrics.viewport); controller.stopFollowing(); controller.preserveLayoutAnchor(title);
-    controller.onWheel({ target: metrics.viewport, deltaY: -120 } as unknown as WheelEvent);
+    const preventDefault = vi.fn();
+    controller.onWheel({ target: metrics.viewport, deltaY: -120, cancelable: true, preventDefault } as unknown as WheelEvent);
+    expect(preventDefault).toHaveBeenCalledOnce();
     documentTop += 1000; metrics.setScrollHeight(1100);
     controller.flushLayout(false); raf.flushFrame();
     const first = title.getBoundingClientRect().top;

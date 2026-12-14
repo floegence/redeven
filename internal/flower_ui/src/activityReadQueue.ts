@@ -6,12 +6,15 @@ const priorities: Record<ActivityReadPriority, number> = { interactive: 2, visib
 type Consumer = { resolve: (value: unknown) => void; reject: (error: unknown) => void; cancel: () => void; signal: AbortSignal };
 type Read = { key: string; controller: AbortController; consumers: Set<Consumer>; start: (signal: AbortSignal) => Promise<unknown>; active: boolean; priority: number; queuedAt: number };
 
+export type ActivityReadQueue = Pick<ReturnType<typeof createActivityReadQueue>, 'run' | 'pending' | 'active'>;
+
 // An abandoned transport keeps its slot until it settles. Closing panels
 // releases their consumers immediately without multiplying outstanding IO.
 export function createActivityReadQueue() {
   const reads = new Map<string, Read>();
   let active = 0;
   let dispatches = 0;
+  let scope = 0;
   const detach = (read: Read) => { if (reads.get(read.key) === read) reads.delete(read.key); };
   const pump = () => {
     while (active < CONCURRENCY) {
@@ -33,9 +36,10 @@ export function createActivityReadQueue() {
       });
     }
   };
-  return {
-    run<T>(key: string, signal: AbortSignal, start: (signal: AbortSignal) => Promise<T>, priority: ActivityReadPriority = 'visible'): Promise<T> {
+  const makeQueue = (prefix: string) => ({
+    run<T>(id: string, signal: AbortSignal, start: (signal: AbortSignal) => Promise<T>, priority: ActivityReadPriority = 'visible'): Promise<T> {
       signal.throwIfAborted();
+      const key = prefix + id;
       let read = reads.get(key);
       if (!read) {
         if (reads.size >= MAX_READS) return Promise.reject(new RangeError('Activity read capacity exceeded.'));
@@ -59,5 +63,7 @@ export function createActivityReadQueue() {
     },
     get pending() { return reads.size; },
     get active() { return active; },
-  };
+  });
+  // Each private endpoint shares the physical read limit, never another owner's results.
+  return Object.assign(makeQueue('main:'), { scoped: () => makeQueue(`private:${++scope}:`) });
 }

@@ -192,7 +192,7 @@ describe('Flower activity status presentation', () => {
     const detailOverviewRule = cssRule(css, '.flower-subagent-detail-overview');
     const detailAvatarRule = cssRule(css, '.flower-subagent-detail-window .flower-subagent-detail-avatar');
     const runningStatusRule = cssRule(css, '.flower-subagent-status-label-running');
-    const detailScrollRule = cssRule(css, '.flower-subagent-detail-scroll-to-latest');
+    const detailScrollRule = cssRule(css, '.flower-scroll-to-latest-float');
 
     expect(shellRule).toContain('isolation: isolate');
     expect(shellRule).toContain('--flower-layer-chat-main: 0');
@@ -244,7 +244,7 @@ describe('Flower activity status presentation', () => {
     expect(detailAvatarRule).toContain('width: 1.5rem');
     expect(detailAvatarRule).toContain('height: 1.5rem');
     expect(runningStatusRule).toContain('color: var(--foreground)');
-    expect(detailScrollRule).toContain('position: sticky');
+    expect(detailScrollRule).toContain('position: absolute');
     expect(css).not.toContain('.flower-subagent-detail-bottom-dock');
     expect(css).not.toContain('.flower-subagent-detail-bottom-track');
     expect(css).not.toContain('.flower-subagent-status-loader');
@@ -253,7 +253,7 @@ describe('Flower activity status presentation', () => {
     expect(css).not.toContain('.flower-subagent-ledger-entry-body .flower-activity-inline-row-running .flower-activity-inline-button {');
     expect(css).not.toContain('.flower-subagent-ledger-entry-body .flower-activity-inline-row-running .flower-activity-inline-button::before');
     expect(css).not.toContain('z-index: 50');
-    expect(detailScrollRule).not.toContain('z-index: ');
+    expect(detailScrollRule).toContain('pointer-events: none');
     expect(dropdownRule).not.toContain('right: 0');
     expect(css).not.toContain('.flower-subagent-status-dot-running');
   });

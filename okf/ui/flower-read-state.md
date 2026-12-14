@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower read state
 tags: [ui, flower, threads, read-state]
 lifecycle: contract
-reviewed_at: "2026-12-06"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ Schema 5 records the maximum confirmed revision per endpoint and thread. Missing
 The selected reader tracks the loaded-content revision independently. Once its prepared viewport is presented, check document visibility and content revision after layout for both selection telemetry and acknowledgement. Foreground return coalesces the existing loader refresh. Canceled or failed reads affect only their destination. Use the existing retry policy with one in-flight acknowledgement per thread. [Destination presentation](flower-thread-selection.md)
 
 At a followed running tail, complete newly committed assistant prose establishes an activity lower bound from the last nonempty item's canonical creation time, including after an indexed sibling refresh. An adjacent empty tool row contributes no time. A newer receipt alone needs no history read while that tail is observed. Shared activity, settings, run changes and loss of observation retain their refresh behavior.
+
+Embedded readers require host engagement, an exposed transcript and a visible viewport intersection. A landing composer can accept input before the transcript opens. A retained Studio preview tab, hidden automation workspace or closed canvas window can receive updates without acknowledging them. Present the latest loaded revision when the reader becomes visible again.
 
 A private side panel confirms through its authorized parent and exact child. Require the current leaf, matching opening and snapshot activity revisions, and a settled user or assistant tail with all body bytes loaded. Its end marker must fit wholly in the focused, visible viewport after layout and pass hit testing. Recheck when an obstruction clears. Previews carry no receipt. Scope pending and confirmed reads to the host: a late receipt cannot suppress another workspace's confirmation, even for identical IDs. [Parent scope](../ai/flower-thread-fork-coordination.md#parent-scoped-membership)
 

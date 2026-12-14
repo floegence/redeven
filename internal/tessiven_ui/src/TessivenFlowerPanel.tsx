@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from 'solid-js';
 import { Check, Clock, Layers, MoreHorizontal, Plus } from '@floegence/floe-webapp-core/icons';
 import { Dropdown, FloatingWindow } from '@floegence/floe-webapp-core/ui';
+import { createFlowerConversationMenu } from '../../flower_ui/src/flowerConversationMenu';
 import type { FlowerConversationParts, FlowerEmbeddedConversation } from '../../flower_ui/src/FlowerSurface';
 import { FlowerIcon } from '../../flower_ui/src/icons/FlowerIcon';
 import { FlowerComposerContextReference, FlowerComposerContextReferences } from '../../flower_ui/src/composer/FlowerComposerContextReferences';
@@ -53,6 +54,7 @@ export function TessivenFlowerPanel(props: {
   const initialComposer = () => props.initialComposer === true
     && !props.request.flower_thread_id
     && !startedCanvasIDs().has(canvasID());
+  const conversationVisible = () => props.visible && !initialComposer() && repliesOpen();
   createEffect(on(() => props.request.nonce, nonce => {
     if (nonce && !initialComposer()) setRepliesOpen(true);
   }));
@@ -72,12 +74,12 @@ export function TessivenFlowerPanel(props: {
       setRepliesOpen(true);
       parts.selectConversation?.(focus.threadID);
     });
-    let menuAnchor: HTMLSpanElement | undefined;
+    const menu = createFlowerConversationMenu(() => conversationVisible() ? parts : undefined);
     const [switching, setSwitching] = createSignal(false);
     const [switchError, setSwitchError] = createSignal('');
     const menuItems = () => [
       { id: 'canvas-new', label: props.t('newConversation'), icon: () => <Plus />, disabled: switching() || parts.conversationBusy?.() },
-      ...parts.actions().map(({ id, label, icon, disabled }) => ({ id, label, icon, disabled })),
+      ...menu.items(),
       ...((props.conversations?.length ?? 0) > 0 ? [
         { id: 'canvas-history-separator', label: '', separator: true },
         ...(props.conversations ?? []).map(thread => {
@@ -96,7 +98,7 @@ export function TessivenFlowerPanel(props: {
             aria-label={props.t('showReplies')}><FlowerIcon /><span>{props.t('showReplies')}</span></button>
         </Show>
         <Show when={!initialComposer()}>
-          <FloatingWindow open={props.visible && repliesOpen()} onOpenChange={setRepliesOpen}
+          <FloatingWindow open={conversationVisible()} onOpenChange={setRepliesOpen}
             boundary={boundary()} defaultPosition={{ x: 0, y: 0 }}
             defaultSize={{ width: 356, height: 440 }} minSize={{ width: 300, height: 260 }}
             viewportInsets={{ top: 16, right: 16, bottom: 12, left: 16 }} compactBelow={480}
@@ -106,7 +108,7 @@ export function TessivenFlowerPanel(props: {
             headerActions={<>
               <Dropdown align="end" class="tessiven-flower-menu" triggerClass="tessiven-icon-button"
                 triggerAriaLabel={props.t('replyActions')}
-                trigger={<span ref={menuAnchor} class="tessiven-flower-menu-trigger"><MoreHorizontal /></span>}
+                trigger={<span ref={menu.bind} class="tessiven-flower-menu-trigger"><MoreHorizontal /></span>}
                 items={menuItems}
                 onSelect={id => {
                   setSwitchError('');
@@ -120,10 +122,7 @@ export function TessivenFlowerPanel(props: {
                     }).catch(error => {
                       if (canvasID() === sourceCanvas) setSwitchError(error instanceof Error ? error.message : String(error));
                     }).finally(() => setSwitching(false));
-                  } else {
-                    const source = menuAnchor?.closest<HTMLElement>('button, [role="button"]');
-                    if (source) parts.actions().find(action => action.id === id)?.run(source);
-                  }
+                  } else menu.select(id);
                 }} />
               {parts.actionOverlays}
               {parts.trailingActions}
@@ -185,7 +184,7 @@ export function TessivenFlowerPanel(props: {
     data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true">
     {props.renderSurface({
       get engaged() { return props.visible; },
-      get transcriptVisible() { return props.visible && repliesOpen(); },
+      get transcriptVisible() { return conversationVisible(); },
       embeddedConversation: embedded,
     })}
   </div>;

@@ -6,10 +6,9 @@ import { deepActiveElement, composedEventTarget } from '@floegence/floe-webapp-c
 import { applyFlowerChildChange, type FlowerChildChange } from './flowerChildDirectory';
 import { createMessageEditAvailability } from './composer/createMessageEditAvailability';
 import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
-import { FlowerReadingBody, FlowerReadingMessage, useReadingMessageOwner, type ReadingMessageOwner } from './FlowerReadingMessage';
-import { FlowerReadingTimeline } from './FlowerReadingTimeline';
+import { FlowerReadingBody, FlowerReadingMessage, useReadingMessageOwner } from './FlowerReadingMessage';
+import { FlowerConversationTimeline } from './FlowerConversationTimeline';
 import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
-import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { createFlowerTimelineReceipt } from './flowerTimelineReceipt';
 import { activeFlowerReadingExecution, createFlowerReadingSession } from './flowerReadingSession';
 import { readingIdentity, readingRoot } from './flowerReadingDocument';
@@ -35,7 +34,8 @@ import { readingToolBlock, readToolFields, readingToolTargetSelection, readToolT
 import type { ReadingNode, ReadingKey } from './flowerReadingDocument';
 import { createHistoryHandoffQueue } from './historyHandoffQueue';
 import { clampThreadRailWidth, createThreadRailResize, loadThreadRailWidth, saveThreadRailWidth, THREAD_RAIL_WIDTH_MIN, THREAD_RAIL_WIDTH_MAX, THREAD_CONTENT_MIN } from './threadRailResize';
-import { createHistoryBodyLoader, createHistoryBodyVisibility, HISTORY_BODY_CONCURRENCY, HISTORY_BODY_VIEWPORT_MARGIN_PX } from './historyBodyLoader';
+import { createFlowerHistoryBodies } from './flowerHistoryBodies';
+import { createHistoryBodyVisibility, HISTORY_BODY_CONCURRENCY, HISTORY_BODY_VIEWPORT_MARGIN_PX } from './historyBodyLoader';
 import { createFlowerThreadBaseline } from './threadBaseline';
 import { loadFlowerThreadList } from './threadListLoad';
 import { createThreadReadSync } from './threadReadSync';
@@ -89,7 +89,7 @@ import type { FlowerComputerEnvironment, FlowerComputerFrameSource, FlowerComput
 import { FLOE_HOT_INTERACTION_ATTR, secureRandomUUID, useOverlayMask } from '@floegence/floe-webapp-core';
 import { FlowerKeyedList } from './FlowerKeyedList';
 import { FlowerApprovalLabel, FlowerApprovalRow, FlowerApprovalDecisionActions, FlowerApprovalScope, approvalScopeIDs } from './FlowerApprovalRow';
-import { createFlowerLiveFrameQueue } from './flowerLiveFrameQueue';
+import { createFlowerPresentationQueue } from './flowerPresentationQueue';
 import { createFlowerMotionPreference } from './flowerMotionPreference';
 import { retainEqualValue, retainKeyedItems } from './presentationIdentity';
 import { consumeFlowerComposerInput } from './composer/consumeFlowerComposerInput';
@@ -361,7 +361,9 @@ import { captureFlowerLiveFailure, flowerSyncFailureDiagnostic } from './flowerS
 import { applyFlowerRuntimeContext, applyFlowerRuntimeCurrentView, FlowerTurnPresentationError } from './runtimeCurrentView';
 import { threadNeedsFileActivityTargets } from './fileActivityTargets';
 import { mapFlowerActivityItem, mapFlowerGoal } from './flowerLiveMapper';
-import { createFlowerScrollTailController, type FlowerScrollTailController } from './flowerScrollTail';
+import type { FlowerScrollTailController } from './flowerScrollTail';
+import { createFlowerTranscriptScroll, requestTranscriptAnimationFrame, cancelTranscriptAnimationFrame } from './flowerTranscriptViewport';
+import { FlowerScrollToLatest } from './FlowerScrollToLatest';
 import type { FlowerHistoryRequest } from './contracts/flowerSurfaceContracts';
 import { assertAdjacentHistoryPage, createHistoryReadAhead, HISTORY_EDGE_MARGIN_PX, HISTORY_PAGE_ITEMS, historyFoldedNavigation, historyReadingKey, historyReadingRequest, historyReadingSelection, historyReadingGaps, measureHistoryGapAnchor, measureHistoryReadingHeights, historyGapRequest, historyReadingItemBytes, snapshotHistorySelection, type HistoryReadingGap } from './historyReadingWindow';
 import { recoverHistoryRequest, recoverableHistoryRead } from './historyReadRecovery';
@@ -1149,13 +1151,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [childPreview, setChildPreview] = createSignal<AbortController>();
   const mainHistoryLoading = createHistoryLoadingScope(historyBusy);
   const [historyError, setHistoryError] = createSignal('');
-  const [historyBodyRevision, setHistoryBodyRevision] = createSignal(0);
   const activityReads = createActivityReadQueue();
   const surfaceActivityFields = createActivityFieldReader(props.adapter, undefined, activityReads);
-  const historyBodies = createHistoryBodyLoader(() => copy().chat.syncTimeout, () => setHistoryBodyRevision(value => value + 1), activityReads);
+  const bodies = createFlowerHistoryBodies({
+    copy, queue: activityReads, connection: () => liveSyncState().connectionEpoch, load: () => props.adapter.loadHistoryBody,
+    scroll: id => id === selectedThreadID() ? transcriptScroll : id === activeSubagentID() ? subagentDetailScroll : undefined,
+  });
+  const { historyBodies, historyBodyKey, historyBodyState, historyBodyRevision, historyBodyControl, historyProseBoundary, requestReadingText } = bodies;
   onMount(() => {
     const recover = () => {
-      historyBodies.resume();
       if (historyEdgeRecoverable) {
         historyEdgeRecoverable = false; historyEdgeKey = ''; historyReadingPending = true; scheduleHistoryReading();
       }
@@ -1166,9 +1170,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     window.addEventListener('online', recover);
     onCleanup(() => window.removeEventListener('online', recover));
   });
-  onCleanup(() => { historyBodies.dispose(); surfaceActivityFields.dispose(); });
+  onCleanup(surfaceActivityFields.dispose);
   const historyBodyVisibility = createHistoryBodyVisibility();
-  const historyBoundaryVisibility = createHistoryBodyVisibility(HISTORY_EDGE_MARGIN_PX);
   const [threadDetailLoadingIDs, setThreadDetailLoadingIDs] = createSignal<ReadonlySet<string>>(new Set());
   const [localReadVisibilityRevision, setLocalReadVisibilityRevision] = createSignal(0);
   const [threadActionBusy, setThreadActionBusy] = createSignal<{ threadID: string; action: FlowerThreadMenuAction } | null>(null);
@@ -1501,13 +1504,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   });
 
-  const requestTranscriptAnimationFrame = (callback: FrameRequestCallback): number => {
-    if (typeof window.requestAnimationFrame === 'function') {
-      return window.requestAnimationFrame(callback);
-    }
-    return window.setTimeout(() => callback(typeof performance !== 'undefined' ? performance.now() : Date.now()), 16);
-  };
-
   const emitThreadSelectionEvent = (
     transaction: NonNullable<typeof threadSelectionTransaction>,
     phase: UIFirstSelectionEvent<string, { source: 'thread-list' }>['phase'],
@@ -1560,13 +1556,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
   };
 
-  const cancelTranscriptAnimationFrame = (handle: number) => {
-    if (typeof window.cancelAnimationFrame === 'function') {
-      window.cancelAnimationFrame(handle);
-      return;
-    }
-    window.clearTimeout(handle);
-  };
   const cancelPresentedSelectionSchedule = () => {
     if (presentedSelectionFrame) {
       cancelTranscriptAnimationFrame(presentedSelectionFrame);
@@ -1577,7 +1566,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       presentedSelectionTimer = undefined;
     }
   };
-  const readPresentationVisible = () => foregroundEngagementRequested() && sidePanel() === 'chat'
+  // An embedded host can keep the live reader mounted behind a tab or a closed
+  // floating window. Only a laid-out transcript can confirm presentation.
+  const [transcriptInView, setTranscriptInView] = createSignal(!props.embeddedConversation || typeof IntersectionObserver !== 'function');
+  const readPresentationVisible = () => transcriptInView() && foregroundEngagementRequested() && sidePanel() === 'chat'
     && !companionCollapsed() && !settingsPresent();
   const schedulePresentedSelection = (threadID: string, sequence: number, contentRevision = selectedContentRevision()) => {
     const tid = trimString(threadID);
@@ -1608,18 +1600,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     JSON.stringify([props.adapter.runtime.runtime_id, threadID, kind, id]);
   let transcriptGutter: number | undefined;
   let pendingTranscriptGutter: number | undefined;
-  const transcriptScroll = createFlowerScrollTailController({
-    smoothContentGrowth: true,
+  const transcriptScroll = createFlowerTranscriptScroll({
+    document: () => mainReading.current()?.document,
     liveContentGrowing: () => selectedThreadLiveStatus() === 'running',
     preparing: () => selectedThreadTailPreparing(),
-    canFollowLatest: () => !mainReading.current()?.document.hasMore(readingRoot, 'after')
-      && (selectedThreadHasContent() || selectedThreadHasLiveProgress() || visibleTransportOutbox().length > 0 || composerPreviews().length > 0),
+    canFollowLatest: () => (selectedThreadHasContent() || selectedThreadHasLiveProgress() || visibleTransportOutbox().length > 0 || composerPreviews().length > 0),
     onUserInteraction: () => {
       interruptLatestReading?.();
       if (selectedThreadTailPreparing()) cancelSelectedThreadTailReveal();
     },
     onScrollIntent: (direction, pixels) => requestWindowReading(false, direction, pixels),
-    canReadBefore: () => mainReading.current()?.document.hasMore(readingRoot, 'before') ?? Boolean(selectedThread()?.history_window?.has_before),
+    canReadBefore: () => Boolean(selectedThread()?.history_window?.has_before),
     onViewportResize: viewport => {
       // Reuse the viewport's resize delivery; streamed rows never measure or
       // rewrite the horizontal layout of the status/composer column.
@@ -1642,21 +1633,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (pending) settleSelectedThreadTailReveal(pending.threadID, pending.sequence);
     },
     reducedMotionPreferred,
-    requestAnimationFrame: requestTranscriptAnimationFrame,
-    cancelAnimationFrame: cancelTranscriptAnimationFrame,
   });
-  const subagentDetailScroll = createFlowerScrollTailController({
-    smoothContentGrowth: true,
+  const subagentDetailScroll = createFlowerTranscriptScroll({
+    document: () => childReading.current()?.document,
     liveContentGrowing: () => subagentDetailActiveStatus() === 'running',
     preparing: () => subagentTailPreparing(),
-    canFollowLatest: () => !childReading.current()?.document.hasMore(readingRoot, 'after'),
     onUserInteraction: () => cancelSubagentTailReveal(),
     onScrollIntent: (direction, pixels) => requestWindowReading(true, direction, pixels),
-    canReadBefore: () => childReading.current()?.document.hasMore(readingRoot, 'before') ?? Boolean(subagentDetailThread()?.history_window?.has_before),
+    canReadBefore: () => Boolean(subagentDetailThread()?.history_window?.has_before),
     onLayout: () => settleSubagentTailReveal(),
     reducedMotionPreferred,
-    requestAnimationFrame: requestTranscriptAnimationFrame,
-    cancelAnimationFrame: cancelTranscriptAnimationFrame,
   });
   const resetSubagentDetailScroll = (retainViewport = false) => {
     cancelSubagentTailReveal();
@@ -4783,11 +4769,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
   };
 
-  const historyBodyKey = (threadID: string, itemID: string) => JSON.stringify([threadID, itemID]);
-  const historyBodyState = (threadID: string, itemID: string) => {
-    historyBodyRevision();
-    return historyBodies.state(historyBodyKey(threadID, itemID));
-  };
   const loadHistoryItem = (threadID: string, itemID: string, visibleSignal?: AbortSignal, viewportScope?: FlowerScrollTailController, priority?: ActivityReadPriority) => {
     const initial = threadCache().runtimeItem(threadID, itemID);
     if (!initial || (!initial.body && !initial.activity_bodies?.length) || !props.adapter.loadHistoryItem) return;
@@ -4839,58 +4820,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return Boolean(remaining?.body || remaining?.activity_bodies?.length);
     }, priority ?? (initial.live ? 'interactive' : 'visible'));
   };
-  const historyBodyControl = (threadID: Accessor<string>, itemID: Accessor<string>) => {
-    const state = () => historyBodyState(threadID(), itemID());
-    const correctFailureLayout = () => {
-      if (surfaceDisposed) return;
-      const scroll = threadID() === selectedThreadID() ? transcriptScroll : threadID() === activeSubagentID() ? subagentDetailScroll : undefined;
-      if (!scroll) return;
-      if (scroll.followingLatest()) scroll.scrollToBottom({ smooth: false });
-      else scroll.flushLayout(false);
-    };
-    createEffect(on(() => state() === 'failed', () => queueMicrotask(correctFailureLayout), { defer: true }));
-    return <Show when={state()}><Show when={state() === 'failed'} fallback={<HistoryReadPending />}>
-      <div class="flower-history-body-control" role="status" aria-busy="false">
-        <span>{copy().chat.history.failed}</span>
-        <Button size="xs" variant="ghost" onClick={() => historyBodies.retry(historyBodyKey(threadID(), itemID()))}>{copy().chat.handlerRetry}</Button>
-      </div>
-    </Show></Show>;
-  };
   const releaseHistoryInterest = (threadID: string, revision: number, subagent = false) => {
     const observer = computerObserverID();
     if (threadID && observer) void props.adapter.releaseHistory?.(threadID, { observer_id: observer, reading_revision: revision, subagent }).catch(() => undefined);
-  };
-  const historyProseBoundary = (threadID: Accessor<string>, scroll: FlowerScrollTailController, itemID: string, direction: 'before' | 'after', request: (signal: AbortSignal) => void, handoff?: Accessor<boolean>) => {
-    let marker!: HTMLDivElement;
-    const [visible, setVisible] = createSignal(false);
-    onMount(() => createEffect(() => {
-      const viewport = scroll.viewport();
-      if (viewport) onCleanup(historyBoundaryVisibility.observe(marker, viewport, setVisible));
-    }));
-    // Intersection can arrive after live handoff has already started the read.
-    const wanted = createMemo(() => visible() || handoff?.() === true);
-    createEffect(() => {
-      const tid = threadID();
-      void liveSyncState().connectionEpoch;
-      if (!tid || !wanted()) return;
-      const controller = new AbortController();
-      onCleanup(() => controller.abort());
-      untrack(() => request(controller.signal));
-    });
-    return <div ref={marker} data-flower-prose-boundary={direction} data-flower-reading-boundary={direction}>{historyBodyControl(threadID, () => itemID)}</div>;
-  };
-  const requestReadingText = (reading: Omit<ReadingMessageOwner, 'transport'>, direction: 'before' | 'after', signal: AbortSignal, priority: ActivityReadPriority) => {
-    const node = reading.node;
-    const body = node.item?.body;
-    if (!body) return;
-    const reverse = direction === 'before' && (node.item?.kind === 'assistant' || node.item?.kind === 'user') && !body.run_id && body.field === 'content';
-    const offset = reverse ? node.textRange?.start ?? body.bytes : node.textRange?.end ?? 0;
-    const identity = JSON.stringify([readingIdentity(reading.parent), reading.document.generation(), node.revision, direction, offset]);
-    historyBodies.request(historyBodyKey(reading.threadID, node.key.id), identity, signal, async interest => {
-      const read = props.adapter.loadHistoryBody;
-      if (!read) throw new Error('Body transport unavailable.');
-      return reading.document.hydrateText(reading.parent, node, read, interest, reverse ? 'before' : 'after');
-    }, priority);
   };
   const readHistory = async (tid: string, input: FlowerHistoryRequest, signal: AbortSignal, mode: 'observed' | 'preview' | 'snapshot') => {
     if (!props.adapter.loadHistory) return props.adapter.loadThread(tid, signal);
@@ -5803,12 +5735,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   // Settings covers the chat. Its status card and side pane still own their space.
   const conversationToolsVisible = () => !props.embeddedConversation && surfaceEngaged() && !companionCollapsed() && visiblePanel() === 'chat';
   // Keep the outgoing pane beside its transcript until the new selection commits.
-  const sideParent = createMemo(() => props.adapter.sideConversations && conversationToolsVisible()
+  const sideParent = createMemo(() => readingAuthorized() && props.adapter.sideConversations && conversationToolsVisible()
     && selectedThread()?.persistent_side_threads && !selectedThread()?.parent_thread_id && !selectedThread()?.tessiven_canvas_id ? selectedThreadID() || '' : '');
   const sideCanCreate = () => !pendingThreadSelection() && !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
   let sideLauncher: HTMLButtonElement | undefined;
   const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy, presentRunError, clock: activityClockNow,
-    selectionPending: () => !!pendingThreadSelection(),
+    activityReads, visible: readPresentationVisible, selectionPending: () => !!pendingThreadSelection(),
     renderTool: row => <PrivateActivityScope.Provider value={row}>{activityRow(row.messageID, () => 0, row.timeline, row.item, row.scroll, undefined, row.node ? {
       identity: detailDisclosureKey(row.threadID, 'tool', row.messageID()), node: row.node, get reader() { return row.reader; },
     } : undefined)}</PrivateActivityScope.Provider>,
@@ -6014,7 +5946,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const refreshNeeded = !unavailable && (!cached || Boolean(props.adapter.loadHistory || revalidateWarmDetail
       || threadNeedsFileActivityTargets(cached.thread)
       || needsThreadDetail(tid)));
-    if (selectedThreadID() !== tid) mainReading.remember();
+    if (selectedThreadID() !== tid) { mainReading.remember(); sideChats.remember(); }
     batch(() => {
       setThreadNavigationOpen(false);
       cancelDeferredThreadSelection();
@@ -6999,23 +6931,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     // explicitly allowed to remain live in the background.
     const visible = keepLiveWhenHidden ? true : documentVisible();
     if (!connect || (!visible && !keepLiveWhenHidden)) return;
-    const frames = createFlowerLiveFrameQueue({
-      batch,
-      apply: (envelope, epoch) => applyObservedEnvelope(envelope, epoch),
-      onError: (error, epoch) => liveTransport.fail(error, epoch),
-      connectionEpoch: liveTransport.connectionEpoch,
-      requestFrame: requestTranscriptAnimationFrame,
-      cancelFrame: cancelTranscriptAnimationFrame,
-      interaction: { root: document.documentElement, attribute: FLOE_HOT_INTERACTION_ATTR },
-
-    });
+    const frames = createFlowerPresentationQueue(liveTransport, applyObservedEnvelope);
     setViewerBaselineEpoch(undefined);
     const stop = liveTransport.start({
       connect,
-      onCurrent: (envelope, epoch) => {
-        frames.push(envelope, epoch);
-        return envelope.kind === 'ready' ? frames.waitUntilIdle() : frames.waitForCapacity();
-      },
+      onCurrent: frames.receive,
       isReady: envelope => envelope.kind === 'ready',
       onState: state => {
         const previous = untrack(liveSyncState).status;
@@ -7305,6 +7225,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (parent) void readChildDirectory(parent, 'first');
   }));
   onCleanup(() => childDirectoryRead?.abort());
+  createEffect(() => {
+    if (!surfaceEngaged() || !transcriptVisible()) setSubagentDropdownOpen(false);
+  });
   const openSubagents = () => {
     if (!subagentDropdownOpen()) setSettledSubagentsExpanded(false);
     setSubagentDropdownOpen((open) => !open);
@@ -8531,7 +8454,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       void result.catch(() => undefined);
       selectionWindowRead = { tid, sequence: claimedSequence, epoch: liveTransport.connectionEpoch(), revision: historyReadingRevision, result };
     }
-    if (mainReading.hasWindow(tid) && threadCache().views.has(tid) && !threadCache().summaries.get(tid)?.summary_unavailable) {
+    // A fixed embedded destination has no rail selection to paint first. Bind
+    // its draft before the first keystroke, even while the detail is loading.
+    const initialEmbeddedThread = props.embeddedConversation && !selectedThreadID();
+    const warm = mainReading.hasWindow(tid) && threadCache().views.has(tid) && !threadCache().summaries.get(tid)?.summary_unavailable;
+    if (initialEmbeddedThread || warm) {
       const transaction = threadSelectionTransaction;
       if (transaction?.value === tid) emitThreadSelectionEvent(transaction, 'commit_started');
       void loadAndSelectThread(tid, false, claimedSequence, focusOwner);
@@ -8595,8 +8522,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const scrollTranscriptToBottom = (options: Readonly<{ smooth?: boolean }> = {}) => transcriptScroll.scrollToBottom(options);
   const returnToLatest = async (child = false, smooth = true) => {
-    const scroll = child ? subagentDetailScroll : transcriptScroll;
-    const session = child ? childReading : mainReading, owner = session.current();
+    const session = child ? childReading : mainReading;
     if (!props.adapter.reading && props.adapter.loadHistory) {
       const preview = child ? childPreview() : mainPreview();
       preview?.abort();
@@ -8621,12 +8547,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         }
       }
     }
-    const moved = scroll.userInterruptionRevision();
-    const stillRequested = () => session.current() === owner && moved === scroll.userInterruptionRevision();
-    try {
-      if (owner) await owner.document.latest(activeReadingExecution(owner.threadID), stillRequested);
-      if (stillRequested()) scroll.scrollToBottom({ smooth });
-    } catch (error) { if (session.current() === owner && !(error instanceof DOMException && error.name === 'AbortError')) notifyThreadActionError(getErrorMessage(error)); }
+    await session.latest(smooth, error => notifyThreadActionError(getErrorMessage(error)));
   };
 
   const measureTranscriptNearBottomAfterLayout = () => transcriptScroll.measureAfterLayout();
@@ -12008,6 +11929,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <div class="flower-input-request-questions" {...(composerSurface ? props.approvalScrollViewportProps : {})}>
             <FlowerKeyedList scope={selectedThreadID()} focusFallback={focusComposerIfConnected} each={visibleQuestions(inputRequest())} identity={(question) => JSON.stringify([selectedThreadID(), inputRequest().prompt_id, inputRequest().tool_id, question.id])}>
               {(question) => {
+                const choiceQuestion = createMemo(() => {
+                  const value = question();
+                  if (!isSubagentAttention(inputRequest())) return value;
+                  const choices = value.choices?.map(choice => ({ ...choice, label: subagentAttentionChoice(choice.label) }));
+                  return { ...value, choices };
+                });
                 const selectedChoiceID = () => questionDraft(question().id).answer_kind === 'choice'
                   ? trimString(questionDraft(question().id).choice_id)
                   : '';
@@ -12036,7 +11963,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       <Suspense fallback={<div class="h-20 animate-pulse rounded-md bg-muted/40" aria-hidden="true" />}>
                         <FlowerInputChoices
                           threadID={selectedThreadID()}
-                          question={isSubagentAttention(inputRequest()) ? { ...question(), choices: question().choices?.map(choice => ({ ...choice, label: subagentAttentionChoice(choice.label) })) } : question()}
+                          question={choiceQuestion()}
                           selectedChoiceID={selectedChoiceID()}
                           customSelected={customSelected()}
                           showCustomChoice={showCustomChoice()}
@@ -13936,9 +13863,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       />
     </Show>;
     const assistantCopyLayout = createMemo(() => message().role === 'assistant' && block().block_type !== 'thinking');
-    const boundary = (direction: 'before' | 'after') => historyProseBoundary(() => reading!.threadID, viewportScope, reading!.node.key.id, direction,
-      signal => requestReadingText(reading!, direction, signal, 'visible'),
-      () => documentVisible() && surfaceEngaged() && !companionCollapsed() && reading!.presentedText?.() !== undefined);
+    const messageLink = () => assistantCopyLayout() ? props.adapter.messageLink : undefined;
+    const boundary = (direction: 'before' | 'after') => reading && bodies.readingBoundary(reading, viewportScope, direction, readPresentationVisible);
     const ContentBody: Component = () => (
       <FlowerReadingBody boundary={boundary}>
         <CompleteContentBody />
@@ -13966,7 +13892,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           mediaLabels={message().role === 'assistant' ? copy().chat.media : undefined}
           mediaEnabled={message().role === 'assistant'}
           linkDirectory={thread()?.working_dir}
-          messageLink={assistantCopyLayout() ? props.adapter.messageLink : undefined}
+          messageLink={messageLink()}
           htmlPreviews={props.embeddedConversation?.htmlPreviews}
           resolveSourceIcon={props.adapter.resolveSourceIcon}
           resolveMedia={media().resolve}
@@ -14757,7 +14683,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const thread = child ? subagentDetailThread : selectedThread;
     const media = child ? subagentThreadMedia : selectedThreadMedia;
     const events = child ? subagentParentEventReading : parentEventReading;
-    const visible = () => documentVisible() && surfaceEngaged() && !companionCollapsed();
+    const visible = readPresentationVisible;
     const liveEntries = createMemo(() => {
       if (!child) return visibleTimelineEntries();
       const entries = subagentDetailTimelineEntries();
@@ -14765,7 +14691,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
     const gaps = child ? childHistoryGaps : mainHistoryGaps;
     const windowed = () => !props.adapter.reading && Boolean(props.adapter.loadHistory);
-    const { rootRows, publishedRuns, presentedText, remainingTail, timelineProps, toolTitle } = createFlowerReadingProcess(session, thread, liveEntries);
+    const process = createFlowerReadingProcess(session, thread, liveEntries);
+    const { rootRows, presentedText, remainingTail, timelineProps, toolTitle } = process;
     const receipt = (child ? subagentTimeline : selectedTimeline).receipt;
     const failureNotice = createMemo(() => {
       const current = thread();
@@ -14784,12 +14711,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const published = publishedFailure();
       return remainingTail().filter(entry => entry !== published?.entry);
     });
-    return <div class="flower-transcript-flow">
-      <Show when={child ? groupCompletion().childFailed : groupCompletion().mainFailed}>
+    return <FlowerConversationTimeline session={session} process={process} bodies={bodies} chat={copy().chat}
+      before={<Show when={child ? groupCompletion().childFailed : groupCompletion().mainFailed}>
         <button type="button" class="flower-history-gap-button" onClick={() => (child ? childGroupCompletion : mainGroupCompletion)?.retry()}>{copy().chat.history.failed}</button>
-      </Show>
-      <Show when={session.failure()}><button type="button" class="flower-history-gap-button" onClick={() => void session.open()}>{copy().chat.history.failed}</button></Show>
-      <Show when={session.current()} keyed>{owner => {
+      </Show>}
+      currentFailure={publishedFailure()} activeExecution={activeReadingExecution(thread()?.thread_id ?? '')}
+      published={owner => {
         const bindTitle = (element: HTMLElement, id: Accessor<string>) => bindReadingTitle(element, id, owner.document.claimTitle,
           () => visible() && livePresentationConfirmed() && !reducedMotionPreferred());
         const render = (parent: ReadingKey, node: Accessor<ReadingNode>) => {
@@ -14814,35 +14741,27 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           return <FlowerReadingMessage threadID={owner.threadID} document={owner.document} parent={parent} node={node()} transport={owner.api} copy={copy().chat} scroll={scroll}
             presentedText={() => presentedText(node())} render={entry => messageEntry(entry, scroll, thread, media)} />;
         };
-        const bodyBoundary = (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => {
-          const presented = createMemo(() => presentedText(node));
-          return historyProseBoundary(() => owner.threadID, scroll, node.key.id, direction,
-            signal => requestReadingText({ threadID: owner.threadID, parent, node, document: owner.document }, direction, signal, 'visible'),
-            () => visible() && Boolean(presented()));
-        };
         const renderToolHeading = (heading: Accessor<FlowerActivityItem>) => toolHeading(heading, item => presentTool(item, child ? [] : selectedSubagentSummaries() ?? []), bindTitle);
         const activity = timelineProps({ preview: argumentPreviewHeading, tool: renderToolHeading,
           entry: entry => timelineEntry(entry, scroll, thread, media, visible, events) });
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} liveReceipt={visible() && livePresentationConfirmed() && receipt().live} activeExecution={activeReadingExecution(owner.threadID)} currentFailure={publishedFailure()} {...activity} renderNode={render} renderBodyBoundary={bodyBoundary}
-          renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
-      }}</Show>
-      <FlowerTurnTimeline entries={unpublishedTail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}
-        runtimeID={props.adapter.runtime.runtime_id} choices={turnDisclosureChoices} reducedMotion={reducedMotionPreferred} scroll={scroll} clock={activityClockNow}
-        copy={copy().chat.turnProcess} visible={visible} liveConfirmed={livePresentationConfirmed} failureNoticeVisible={!!failureNotice()}
-        readingBreaks={windowed() ? gaps.breaks() : undefined} sequenceGaps={windowed() ? gaps.sequences() : undefined}
-        outlines={windowed() ? gaps.outlines() : undefined} missingEvents={windowed() ? events.missingIntervals() : undefined}
-        renderBefore={windowed() ? entry => historyGapBefore(entry, child) : undefined}
-        renderInside={windowed() ? entry => historyGapBefore(entry, child, true) : undefined}
-        onSequenceDemand={windowed() ? (group, expanded) => sequenceDemand(group, expanded, child) : undefined}
-        onDisclosure={windowed() ? (id, turn) => interruptDisclosureRead(child, id, turn) : undefined}
-        renderHistoryBoundary={windowed() && props.adapter.loadHistoryItem ? (id, direction) => {
-          const threadID = child ? activeSubagentID : selectedThreadID;
-          return historyProseBoundary(threadID, scroll, id, direction, signal => loadHistoryItem(threadID(), id, signal, scroll));
-        } : undefined}
-        receipt={receipt()} errorStatusLabel={copy().chat.toolStatuses.error}
-        renderError={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(thread()!.thread_id, turnID, runID, label))}
-        renderEntry={(entry, shown) => timelineEntry(entry, scroll, thread, media, shown, events)} />
-    </div>;
+        return {activity, renderNode: render};
+      }}
+      entries={unpublishedTail()} thread={thread()} scope={child ? 'subagent' : 'main'}
+      runtimeID={props.adapter.runtime.runtime_id} choices={turnDisclosureChoices} scroll={scroll} clock={activityClockNow}
+      visible={visible} liveConfirmed={livePresentationConfirmed} failureNoticeVisible={!!failureNotice()}
+      readingBreaks={windowed() ? gaps.breaks() : undefined} sequenceGaps={windowed() ? gaps.sequences() : undefined}
+      outlines={windowed() ? gaps.outlines() : undefined} missingEvents={windowed() ? events.missingIntervals() : undefined}
+      renderBefore={windowed() ? entry => historyGapBefore(entry, child) : undefined}
+      renderInside={windowed() ? entry => historyGapBefore(entry, child, true) : undefined}
+      onSequenceDemand={windowed() ? (group, expanded) => sequenceDemand(group, expanded, child) : undefined}
+      onDisclosure={windowed() ? (id, turn) => interruptDisclosureRead(child, id, turn) : undefined}
+      renderHistoryBoundary={windowed() && props.adapter.loadHistoryItem ? (id, direction) => {
+        const threadID = child ? activeSubagentID : selectedThreadID;
+        return historyProseBoundary(threadID, scroll, id, direction, signal => loadHistoryItem(threadID(), id, signal, scroll));
+      } : undefined}
+      receipt={receipt()}
+      renderError={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(thread()!.thread_id, turnID, runID, label))}
+      renderEntry={(entry, shown) => timelineEntry(entry, scroll, thread, media, shown, events)} />;
   };
 
   const subagentStatusLabel = (status: FlowerSubagentPanelStatus): string => subagentsCopy().statusLabels[status] ?? subagentsCopy().statusLabels.unknown;
@@ -15150,7 +15069,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <FlowerProgressIndicator progress={progress()} label={liveProgressLabel(progress().kind, progress().retry)} outputCopy={copy().chat.outputProgress} />
         </div>
       )}</Show>}
-      open={subagentDetailOpen()}
+      open={subagentDetailOpen() && transcriptVisible()}
       onOpenChange={(open) => {
         if (open) return;
         const opener = subagentDetailOpener;
@@ -16686,23 +16605,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const composerPanel = () => (
         <div class="flower-chat-bottom-dock" data-flower-action-layout={bottomActionMode()}>
-          <Show when={showScrollToLatestButton()}>
-            <div class="flower-scroll-to-latest-float">
-              <button
-                type="button"
-                class="flower-scroll-to-latest-button"
-                data-flower-scroll-to-latest
-                data-pointer-blocked={transcriptScroll.latestPointerBlocked() ? 'true' : undefined}
-                onPointerDown={transcriptScroll.onPointerDown}
-                onKeyDown={transcriptScroll.onKeyDown}
-                aria-label={copy().chat.scrollToLatest}
-                title={copy().chat.scrollToLatest}
-                onClick={() => returnToLatest()}
-              >
-                <ChevronDown class="h-4 w-4" />
-              </button>
-            </div>
-          </Show>
           <div class="flower-chat-bottom-dock-track">
             <Show when={!props.embeddedConversation}>{progressLane()}</Show>
             <div class="flower-composer-anchor">
@@ -17098,6 +17000,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           ref={(node) => {
             setComputerLauncherBoundary(node);
             transcriptScroll.bind(node);
+            if (props.embeddedConversation && typeof IntersectionObserver === 'function') {
+              const observer = new IntersectionObserver(entries => {
+                const rect = entries.at(-1)?.intersectionRect;
+                setTranscriptInView(Boolean(rect && rect.width > 0 && rect.height > 0));
+              });
+              observer.observe(node);
+              onCleanup(() => observer.disconnect());
+            }
           }}
           class="flower-chat-transcript" data-flower-transcript-menu=""
           data-computer-launcher={computerStageAvailable() && !computerStageHistorical() && !computerStageOpen() ? 'true' : undefined}
@@ -17132,6 +17042,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             </Show>
           </div>
         </div>
+        <FlowerScrollToLatest visible={showScrollToLatestButton()} label={copy().chat.scrollToLatest}
+          blocked={transcriptScroll.latestPointerBlocked()} onPointerDown={transcriptScroll.onPointerDown}
+          onKeyDown={transcriptScroll.onKeyDown} activate={() => void returnToLatest()} />
         </div>
         <Show when={props.embeddedConversation}>{progressLane(true)}</Show>
         <Show when={!props.embeddedConversation}>{composerPanel()}</Show>

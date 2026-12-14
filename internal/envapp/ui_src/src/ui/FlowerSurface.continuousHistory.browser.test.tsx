@@ -4,7 +4,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import { createRoot, createSignal } from 'solid-js';
 import { createFlowerScrollTailController } from '../../../../flower_ui/src/flowerScrollTail';
 import { createHistoryLoadingScope } from '../../../../flower_ui/src/FlowerHistoryLoading';
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { activityItem, activityTimeline, adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
@@ -418,7 +418,7 @@ describe('continuous history navigation', () => {
       expect(notice.querySelector('.flower-thread-wave')!.getBoundingClientRect().width).toBeGreaterThan(0);
       expect(document.querySelectorAll('.flower-history-loading-notice')).toHaveLength(1);
       expect(viewport.textContent).not.toContain(notice.textContent);
-      const latest = document.querySelector<HTMLButtonElement>(kind === 'main' ? '.flower-chat-bottom-dock [data-flower-scroll-to-latest]' : '.flower-subagent-detail-window [data-flower-scroll-to-latest]')!;
+      const latest = document.querySelector<HTMLButtonElement>(kind === 'main' ? '.flower-chat-transcript + .flower-scroll-to-latest-float [data-flower-scroll-to-latest]' : '.flower-subagent-detail-window [data-flower-scroll-to-latest]')!;
       latest.click();
       await waitFor(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1);
     } finally { hold.resolve(); }
@@ -441,7 +441,7 @@ describe('continuous history navigation', () => {
       mounted.append(329, ' still streaming', calls()[0].reading_revision!);
       await waitFor(() => tail?.textContent?.includes('still streaming') === true);
     }
-    const latest = document.querySelector<HTMLButtonElement>(kind === 'main' ? '.flower-chat-bottom-dock [data-flower-scroll-to-latest]' : '.flower-subagent-detail-window [data-flower-scroll-to-latest]')!;
+    const latest = document.querySelector<HTMLButtonElement>(kind === 'main' ? '.flower-chat-transcript + .flower-scroll-to-latest-float [data-flower-scroll-to-latest]' : '.flower-subagent-detail-window [data-flower-scroll-to-latest]')!;
     latest.click();
     await waitFor(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1);
     expect(viewport.querySelector(`[data-flower-message-id="${prefix}329"]`)).toBe(tail);
@@ -497,7 +497,7 @@ describe('continuous history navigation', () => {
       scroll(350, -100);
       await waitFor(() => calls() === 2);
       const latest = document.querySelector<HTMLButtonElement>(kind === 'main'
-        ? '.flower-chat-bottom-dock [data-flower-scroll-to-latest]'
+        ? '.flower-chat-transcript + .flower-scroll-to-latest-float [data-flower-scroll-to-latest]'
         : '.flower-subagent-detail-window [data-flower-scroll-to-latest]');
       expect(latest).not.toBeNull();
       latest!.click();
@@ -1267,6 +1267,7 @@ describe('continuous history navigation', () => {
       if (query.includes('prefers-reduced-motion')) Object.defineProperty(result, 'matches', { value: reduced });
       return result;
     });
+    onTestFinished(() => { media.mockRestore(); });
     await page.viewport(1280, 900);
     const seed = thread({ thread_id: 'folded-cold-reader', messages: [] });
     const summary = subagentSummary({ parent_thread_id: 'folded-cold-parent', thread_id: seed.thread_id, task_name: 'Reader', status: 'failed' });
@@ -1397,7 +1398,7 @@ describe('continuous history navigation', () => {
       expect([...viewport.querySelectorAll('.flower-turn-summary-button')].every(button => button.getAttribute('aria-expanded') === 'false')).toBe(true);
       expect(editor.value).toBe('Preserve the next request');
       expect(document.activeElement).toBe(editor);
-    } finally { viewport.removeEventListener('wheel', recordWheel); sampling = false; held.resolve(); pageHeld.resolve(); media.mockRestore(); }
+    } finally { viewport.removeEventListener('wheel', recordWheel); sampling = false; held.resolve(); pageHeld.resolve(); }
   });
 
   it('bounds collapsed history reads to scroll demand, including input at an immovable edge', async () => {

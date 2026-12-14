@@ -354,7 +354,7 @@ describe('Flower progress indicator', () => {
     expect(answerRule).toContain('overflow-wrap: anywhere');
   });
 
-  it('keeps the scroll-to-latest dock control floating, compact, and interactive', () => {
+  it('keeps the scroll-to-latest viewport control floating, compact, and interactive', () => {
     const css = flowerStyles();
     const dockRule = cssRule(css, '.flower-chat-bottom-dock');
     const floatRule = cssRule(css, '.flower-scroll-to-latest-float');
@@ -362,7 +362,7 @@ describe('Flower progress indicator', () => {
 
     expect(dockRule).toContain('overflow: visible');
     expect(floatRule).toContain('position: absolute');
-    expect(floatRule).toContain('top: -3.05rem');
+    expect(floatRule).toContain('bottom: .95rem');
     expect(floatRule).toContain('width: 2.1rem');
     expect(floatRule).toContain('height: 2.1rem');
     expect(floatRule).toContain('pointer-events: none');

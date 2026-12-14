@@ -1,16 +1,15 @@
 import { flowerLatestUserMessageID } from './composer/flowerInputHistory';
 import { createFlowerToolHeadings } from './flowerToolHeadings';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type Accessor } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, type Accessor } from 'solid-js';
 import { FileText } from '@floegence/floe-webapp-core/icons';
 import { FlowerReadingBody, FlowerReadingMessage, useReadingMessageOwner } from './FlowerReadingMessage';
 import { FlowerFinalAnswerFooter, resolveFinalAnswer } from './FlowerFinalAnswerFooter';
 import { createFlowerFinalAnswerActionSubscriptions, createFlowerTurnEndSubscriptions } from './flowerPresentationSubscriptions';
-import { FlowerReadingTimeline } from './FlowerReadingTimeline';
+import { FlowerConversationTimeline } from './FlowerConversationTimeline';
 import { FlowerKeyedList } from './FlowerKeyedList';
 import { belongsInReadingTail } from './flowerReadingTail';
 import { createFlowerReadingProcess } from './createFlowerReadingProcess';
 import { createFlowerTimelineProjection, type FlowerTimelineEntry } from './flowerTimelineProjection';
-import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import type { FlowerTimelineReceipt } from './flowerTimelineReceipt';
 import { createFlowerTurnDisclosureStore } from './flowerTurnDisclosure';
 import { FlowerSequenceHeadingPart, FlowerToolSequenceNode } from './FlowerToolSequenceNode';
@@ -34,49 +33,12 @@ import type { SideConversationAdapter } from './sideConversation';
 import type { SideDetail } from './sideConversationObservation';
 import { admittedMessageRequestKey } from './transportOutbox';
 
-function BodyEdge(props: {
-  direction: 'before' | 'after'; scroll: FlowerScrollTailController; copy: FlowerSurfaceCopy;
-  load: (signal: AbortSignal) => Promise<boolean | void>;
-}) {
-  let marker!: HTMLButtonElement;
-  let pending: AbortController | undefined;
-  const [state, setState] = createSignal<'idle' | 'loading' | 'failed'>('idle');
-  const cancel = () => {
-    if (!pending) return;
-    pending.abort();
-    pending = undefined;
-    setState('idle');
-  };
-  const read = async () => {
-    if (pending) return;
-    const controller = new AbortController();
-    pending = controller;
-    setState('loading');
-    try {
-      while (await props.load(controller.signal)) controller.signal.throwIfAborted();
-      if (!controller.signal.aborted) setState('idle');
-    } catch {
-      if (!controller.signal.aborted) setState('failed');
-    } finally {
-      if (pending === controller) pending = undefined;
-    }
-  };
-  onMount(() => {
-    const observer = new IntersectionObserver(records => {
-      if (!records.at(-1)?.isIntersecting) cancel();
-      else if (state() !== 'failed') void read();
-    }, { root: props.scroll.viewport(), rootMargin: '160px 0px' });
-    observer.observe(marker);
-    onCleanup(() => observer.disconnect());
-  });
-  onCleanup(cancel);
-  return <button ref={marker} type="button" class="flower-history-gap-button" aria-busy={state() === 'loading'} onClick={() => void read()}>
-    {state() === 'failed' ? props.copy.chat.history.failed : state() === 'loading' ? props.copy.chat.history.loading
-      : props.direction === 'before' ? props.copy.chat.history.older : props.copy.chat.history.newer}
-  </button>;
-}
+import type { createActivityReadQueue } from './activityReadQueue';
+import { createFlowerHistoryBodies } from './flowerHistoryBodies';
 
 export function FlowerSideReading(props: {
+  activityReads: ReturnType<typeof createActivityReadQueue>;
+  visible: Accessor<boolean>;
   renderTool?: (row: PrivateActivityRow) => import('solid-js').JSX.Element;
   renderImage: (src: string, name: string, messageID: string) => import('solid-js').JSX.Element;
   child: string; api: ReturnType<SideConversationAdapter['reading']>; session: ReturnType<typeof createFlowerReadingSession>; execution: Accessor<ReadingExecution | undefined>; view: SideDetail; copy: FlowerSurfaceCopy;
@@ -89,18 +51,22 @@ export function FlowerSideReading(props: {
 }) {
   const { session, execution } = props;
   const api = () => props.api;
+  const queue = props.activityReads.scoped();
   const fields = createMemo(() => {
-    const reader = createActivityFieldReader(api());
+    const reader = createActivityFieldReader(api(), undefined, queue);
     onCleanup(reader.dispose);
     return reader;
   });
   const connection = () => props.view.observation.epoch;
+  const bodies = createFlowerHistoryBodies({
+    queue, connection, copy: () => props.copy, scroll: () => props.scroll, load: () => api().loadHistoryBody,
+  });
   const project = createFlowerTimelineProjection();
   const liveEntries = createMemo(() => project(props.view.thread).filter(belongsInReadingTail));
   const process = createFlowerReadingProcess(session, () => props.view.thread, liveEntries);
   const choices = createFlowerTurnDisclosureStore();
   const reducedMotion = props.scroll.reducedMotionPreferred;
-  const headings = createFlowerToolHeadings(() => props.copy, () => Boolean(execution()), reducedMotion, props.clock);
+  const headings = createFlowerToolHeadings(() => props.copy, () => props.visible() && Boolean(execution()), reducedMotion, props.clock);
   const present = (item: FlowerActivityItem) => {
     const chat = props.copy.chat;
     return presentFlowerActivityItem(item, { tools: chat.toolActivity, webSearch: chat.webSearch, statuses: chat.toolStatuses,
@@ -146,7 +112,7 @@ export function FlowerSideReading(props: {
     const presented = () => node && process.presentedText(node());
     const complete = () => !node?.().item?.body || range()?.start === 0 && range()?.end === range()?.extent;
     const settled = () => isSettledPassage(message(), node?.());
-    const edge = (direction:'before'|'after') => parent && node && <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => owner()!.document.hydrateText(parent,node(),api().loadHistoryBody,signal,direction)}/>;
+    const edge = (direction: 'before' | 'after') => reading && bodies.readingBoundary(reading, props.scroll, direction, props.visible);
     return <div class={`flower-side-message flower-message-row flower-message-row-${message().role}`} data-role={message().role} data-flower-message-id={message().id}
       ref={() => { if (node) createEffect(() => {
         const item = node(), key = admittedMessageRequestKey(item.item?.kind,item.key.id);
@@ -200,11 +166,8 @@ export function FlowerSideReading(props: {
   };
   const activity = process.timelineProps({entry: renderEntry,
     tool: item => heading(item, () => Boolean(execution())), preview: headings.argumentPreviewHeading});
-  return <div class="flower-transcript-flow">
-    <Show when={session.failure()}><p role="alert" class="flower-side-notice">{props.copy.chat.history.failed}</p></Show>
-    <Show when={owner()} keyed>{o => <FlowerReadingTimeline document={o.document} revision={session.revision} liveReceipt={props.receipt.live} scroll={props.scroll} copy={props.copy.chat} activeExecution={execution()} {...activity}
-      renderBodyBoundary={(parent,node,direction) => <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => o.document.hydrateText(parent,node,api().loadHistoryBody,signal,direction)}/>}
-      renderNode={(parent,node) => {
+  return <FlowerConversationTimeline session={session} process={process} bodies={bodies} chat={props.copy.chat}
+    activeExecution={execution()} published={o => ({activity, renderNode: (parent, node) => {
         if (!node().tool) return <FlowerReadingMessage threadID={props.child} document={o.document} parent={parent} node={node()} scroll={props.scroll} transport={o.api} copy={props.copy.chat} presentedText={() => process.presentedText(node())} render={entry => renderEntry(entry,parent,node)}/>;
         const item = createMemo(() => process.toolTitle(node()));
         const confirmed = () => matchesExecution(node().turn_id, node().run_id);
@@ -214,11 +177,10 @@ export function FlowerSideReading(props: {
         return props.renderTool({threadID: props.child, connection, messageID: () => node().key.id,
           timeline: () => readingToolBlock(props.child, node(), item()), item, node, confirmed, scroll: props.scroll, renderImage: props.renderImage,
           get reader() { return reader(); }});
-      }}/>}</Show>
-    <FlowerTurnTimeline entries={process.remainingTail()} thread={props.view.thread} publishedRuns={process.publishedRuns()} scope="private" receipt={props.receipt}
-      runtimeID={props.runtimeID} liveConfirmed={() => Boolean(execution())} choices={choices} scroll={props.scroll} reducedMotion={reducedMotion} clock={props.clock}
-      copy={props.copy.chat.turnProcess} errorStatusLabel={props.copy.chat.toolStatuses.error} failureNoticeVisible={Boolean(props.view.thread.error)}
-      visible={() => !document.hidden} renderEntry={entry => {
+    }})}
+    entries={process.remainingTail()} thread={props.view.thread} scope="private" receipt={props.receipt}
+    runtimeID={props.runtimeID} liveConfirmed={() => Boolean(execution())} choices={choices} scroll={props.scroll} clock={props.clock}
+    failureNoticeVisible={Boolean(props.view.thread.error)} visible={props.visible} renderEntry={entry => {
       const message = () => { const row = entry(); return row.type === 'message' ? row : undefined; };
       const queued = () => { const row = entry(); return row.type === 'queued_turn' ? row : undefined; };
       createEffect(() => {
@@ -227,6 +189,5 @@ export function FlowerSideReading(props: {
       });
       return <><Show when={message()}>{value => renderEntry(value)}</Show>
         <Show when={queued()}>{value => <FlowerQueuedMessage entry={value()} label={props.copy.chat.pendingQueued} />}</Show></>;
-    }} />
-  </div>;
+    }} />;
 }

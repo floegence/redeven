@@ -1421,7 +1421,8 @@
 .flower-side-delete:is(:hover,:focus-visible) { color: var(--error); background: color-mix(in srgb, var(--error) 9%, transparent); }
 .flower-side-detail { display: contents; }
 .flower-side-detail[data-first-entry] { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: min(56vh, 34rem); justify-content: center; gap: .75rem; padding: clamp(.75rem, 5cqi, 2.5rem); overflow: auto; }
-.flower-side-detail[data-first-entry] > .flower-side-transcript { flex: 0 0 auto; min-height: 0; max-height: none; overflow: visible; padding: 0; }
+.flower-side-detail[data-first-entry] > .flower-transcript-region { display: contents; }
+.flower-side-detail[data-first-entry] .flower-side-transcript { contain: none; scrollbar-gutter: auto; flex: 0 0 auto; min-height: 0; max-height: none; overflow: visible; padding: 0; }
 .flower-side-detail[data-first-entry] .flower-side-transcript > div { display: contents; }
 .flower-side-context { color: var(--muted-foreground); font-size: var(--floe-type-caption); }
 .flower-side-context { display: flex; align-items: center; gap: .5rem; padding-block: .25rem .875rem; }
@@ -3790,15 +3791,11 @@
 }
 
 .flower-chat-transcript {
-  /* Confine live text paint to the existing clipped scroll viewport. */
-  contain: paint;
-  will-change: scroll-position;
   min-width: 0;
   min-height: 0;
   flex: 1 1 auto;
   overflow-y: auto;
   padding: clamp(0.875rem, 1.8vw, 1.5rem) clamp(0.875rem, 3vw, 1.5rem) 1rem;
-  scrollbar-gutter: stable;
 }
 
 /* This is the keyboard-scroll/context-menu owner, not an interactive field.
@@ -3821,6 +3818,7 @@
 /* Paused reading may retain trailing room during history insertion. Automatic
    folding follows real content instead of extending the scrollable range. */
 .flower-chat-transcript::after,
+.flower-side-transcript::after,
 .flower-subagent-detail-transcript::after {
   content: '';
   display: block;
@@ -4807,7 +4805,8 @@
 
 .flower-scroll-to-latest-float {
   position: absolute;
-  top: -3.05rem;
+  bottom: .95rem;
+  z-index: 2;
   left: calc((100% - var(--flower-transcript-gutter, 0px)) / 2);
   display: flex;
   width: 2.1rem;
@@ -4837,6 +4836,14 @@
   animation: flower-scroll-to-latest-pop 130ms ease-out;
   transition:
     background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+@media (pointer: coarse) {
+  .flower-scroll-to-latest-float, .flower-scroll-to-latest-button {
+    width: 2.75rem;
+    height: 2.75rem;
+    flex-basis: 2.75rem;
+  }
 }
 
 .flower-scroll-to-latest-button:hover,
@@ -11695,12 +11702,9 @@ button.flower-attachment-preview-trigger:disabled {
 
 .flower-subagent-detail-transcript {
   position: relative;
-  will-change: scroll-position;
   min-height: 0;
   flex: 1 1 auto;
   overflow-y: auto;
-  scrollbar-gutter: stable;
-  overscroll-behavior: contain;
   scrollbar-color: color-mix(in srgb, var(--flower-subagent-window-border) 70%, transparent) transparent;
   scrollbar-width: thin;
 }
@@ -11723,20 +11727,9 @@ button.flower-attachment-preview-trigger:disabled {
   padding: 0.875rem 1rem;
 }
 
-.flower-subagent-detail-scroll-to-latest {
-  position: sticky;
-  bottom: 0.75rem;
-  display: flex;
-  height: 0;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.flower-subagent-detail-scroll-to-latest .flower-scroll-to-latest-button {
+.flower-subagent-detail-transcript-region .flower-scroll-to-latest-button {
   border-color: var(--flower-subagent-window-border);
   background: var(--flower-subagent-window-surface-raised);
-  pointer-events: auto;
-  transform: translateY(-2.5rem);
 }
 
 .flower-subagent-detail-empty {
@@ -12691,7 +12684,14 @@ button.flower-attachment-preview-trigger:disabled {
 
 /* The viewport controller exclusively owns transcript position compensation. */
 .flower-chat-transcript,
+.flower-side-transcript,
 .flower-subagent-detail-transcript {
+  min-width: 0;
+  contain: paint;
+  will-change: scroll-position;
+  scrollbar-gutter: stable;
+  /* Prevent a clipped wheel impulse from rebounding into a newly expanded row. */
+  overscroll-behavior: none;
   --flower-reading-tail-space: 0px;
   overflow-anchor: none;
 }

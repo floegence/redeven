@@ -13,6 +13,12 @@ Indexed ThreadCache and incremental Markdown update only affected text and DOM. 
 
 Validate references on definition change, replacement or removal. Long disclosures animate ≤12 process rows at each end and retain all owners. Observe tool visibility only for requested details or inline fields. Release on close or unmount.
 
+## Shared conversation presentation
+
+[FlowerConversationTimeline](../../internal/flower_ui/src/FlowerConversationTimeline.tsx) joins the published reading document to the live tail for the parent, private side reader and SubAgent detail. Automation design and execution, Tessiven and Build Studio embed the same Flower surface. Keep Latest with the viewport, including read-only execution. Every reader uses the same scroll controller, stable gutter, tail compensation, interruption checks and reduced-motion behavior. A fully clipped upward wheel moves the history anchor once when the page arrives.
+
+Use the [presentation queue](../../internal/flower_ui/src/flowerPresentationQueue.ts) for each authorized stream. Drain before changing the private reading revision. On reconnect retain the same authorized content and draft while pausing receipts and execution controls. Discard the reader on a terminal failure or owner change. Store only bounded position and disclosure choices for private returns, scoped to adapter, parent, child and generation. Restore after an authorized opening. Text and tool detail reads share the physical concurrency limit with isolated request identities. [Read state](flower-read-state.md)
+
 ## Incremental owners
 
 Index canonical IDs. Preserve windows, turns and decorations on text/extent updates. Only structure changes membership. Preview one argument block. Withdrawal restores nearby focus unless navigation supersedes. Twenty appends over 100 or 10,000 archived rows read zero historical ordinals.
@@ -54,6 +60,8 @@ Coalesce contiguous single-item appends by thread/item/turn/run/revision/attempt
 Floret owns runtime/storage, Floe parsing, Redeven projection/DOM. Preserve drafts, visible content, retry and navigation on failure.
 
 # Evidence
+
+[Flower UI acceptance](../../scripts/check_flower_ui.sh) exercises the shared native wheel and streaming contraction cases, private reconnect and access loss, SubAgent disclosure, both automation readers, Tessiven overflow and Studio preview switching in Chromium.
 
 During the handoff from a streaming reply to the completed reading page, the viewport preserves its last displayed position across the small loss of progress chrome. New content consumes the retained space. Manual scroll, automatic folds, width changes and explicit navigation supersede the handoff. Live contractions use the same controller-owned bounded tail continuity rather than a second timeline owner or a timer. The [ordinary Enter browser regression](../../internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx) measures reverse travel and paused-reading drift every frame through short reply completion (≤1 CSS px); the completed-process regression covers a long fold's closing frames.
 

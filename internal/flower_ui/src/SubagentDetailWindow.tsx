@@ -2,9 +2,10 @@ import { FeedbackIndicator, Button, FloatingWindow } from '@floegence/floe-webap
 import type { JSX } from 'solid-js';
 import { Show } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
-import { ChevronDown, Clock } from '@floegence/floe-webapp-core/icons';
+import { Clock } from '@floegence/floe-webapp-core/icons';
 
 import type { FlowerSubagentsCopy } from './copy';
+import { FlowerScrollToLatest } from './FlowerScrollToLatest';
 import { SubagentAvatar } from './SubagentAvatar';
 import { FlowerHistoryLoading } from './FlowerHistoryLoading';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
@@ -134,22 +135,10 @@ export function SubagentDetailWindow(props: SubagentDetailWindowProps): JSX.Elem
               </Show>
               {props.inputControls}
             </div>
-            <Show when={props.showScrollToLatest}>
-              <div class="flower-subagent-detail-scroll-to-latest">
-                <button
-                  type="button"
-                  class="flower-scroll-to-latest-button"
-                  data-flower-scroll-to-latest
-                  data-pointer-blocked={props.latestPointerBlocked ? 'true' : undefined}
-                  aria-label={props.scrollToLatestLabel}
-                  title={props.scrollToLatestLabel}
-                  onClick={props.onScrollToLatest}
-                >
-                  <ChevronDown class="h-4 w-4" />
-                </button>
-              </div>
-            </Show>
           </div>
+          <FlowerScrollToLatest visible={props.showScrollToLatest} blocked={props.latestPointerBlocked}
+            onPointerDown={props.onPointerDown} onKeyDown={props.onKeyDown}
+            label={props.scrollToLatestLabel} activate={props.onScrollToLatest} />
         </Show>
 
         </div>

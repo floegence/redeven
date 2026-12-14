@@ -605,8 +605,8 @@ describe('Flower final thread cache and workspace transport', () => {
     await stream.drained();
     await waitFor(() => parentViewport.scrollTop === 1_200);
 
-    await waitFor(() => Boolean(detail.querySelector('.flower-subagent-detail-scroll-to-latest button')));
-    const childScrollToLatest = detail.querySelector('.flower-subagent-detail-scroll-to-latest button') as HTMLButtonElement;
+    await waitFor(() => Boolean(detail.querySelector('[data-flower-scroll-to-latest]')));
+    const childScrollToLatest = detail.querySelector('[data-flower-scroll-to-latest]') as HTMLButtonElement;
     childScrollToLatest.click();
     await waitFor(() => childViewport.scrollTop === 1_200);
     expect(parentViewport.scrollTop).toBe(1_200);
@@ -624,8 +624,8 @@ describe('Flower final thread cache and workspace transport', () => {
     await wait(55);
     expect(childViewport.scrollTop).toBe(900);
     expect(parentViewport.scrollTop).toBe(1_200);
-    await waitFor(() => Boolean(detail.querySelector('.flower-subagent-detail-scroll-to-latest button')));
-    (detail.querySelector('.flower-subagent-detail-scroll-to-latest button') as HTMLButtonElement).click();
+    await waitFor(() => Boolean(detail.querySelector('[data-flower-scroll-to-latest]')));
+    (detail.querySelector('[data-flower-scroll-to-latest]') as HTMLButtonElement).click();
     await waitFor(() => childViewport.scrollTop === 1_400);
     expect(parentViewport.scrollTop).toBe(1_200);
 

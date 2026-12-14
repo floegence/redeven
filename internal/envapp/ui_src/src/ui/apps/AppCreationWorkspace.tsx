@@ -1,10 +1,11 @@
-import { For, Show, Suspense, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack, type JSX } from 'solid-js';
+import { For, Show, Suspense, batch, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import { ArrowLeft, AlertTriangle, Check, MoreHorizontal, Refresh } from '@floegence/floe-webapp-core/icons';
 import { Monitor, Smartphone, MessageSquare, CircleCheck, CircleDashed, ChevronDown, History, X } from 'lucide-solid';
 import { ResizeHandle } from '@floegence/floe-webapp-core/layout';
 import { readUIStorageItem, writeUIStorageItem, removeUIStorageItem } from '../services/uiStorage';
 import { Button, Dropdown, Input, Tabs, Tag } from '@floegence/floe-webapp-core/ui';
 import { Dialog, ConfirmDialog } from '../primitives/EnvAppModal';
+import { createFlowerConversationMenu } from '../../../../../flower_ui/src/flowerConversationMenu';
 import type { FlowerEmbeddedConversation, FlowerConversationParts, FlowerThreadReference } from '../../../../../flower_ui/src';
 import {
   CONTEXT_ACTION_SCHEMA_VERSION,
@@ -72,6 +73,7 @@ export type AppCreationWorkspaceProps = Readonly<{
   onOpenInstalled?: (appInstanceID: string) => Promise<unknown> | unknown;
   onInstalled: (appInstanceID: string) => Promise<unknown> | unknown;
   renderFlower: (options: {
+    transcriptVisible: boolean;
     embeddedConversation: FlowerEmbeddedConversation;
     prepareTurnRoute: (requestID: string) => Promise<string>;
   }) => JSX.Element;
@@ -455,6 +457,8 @@ export function AppCreationWorkspace(props: AppCreationWorkspaceProps): JSX.Elem
   };
 
   const [tab, setTab] = createSignal<'conversation' | 'preview'>('conversation');
+  const conversationVisible = () => props.visible && !landing() && (!narrow() || tab() === 'conversation');
+  const flowerMenu = createFlowerConversationMenu(() => conversationVisible() ? conversationParts() : undefined);
   const [checks, setChecks] = createSignal(false);
   const [deleteOpen, setDeleteOpen] = createSignal(false);
   const [deleting, setDeleting] = createSignal(false);
@@ -1103,6 +1107,7 @@ export function AppCreationWorkspace(props: AppCreationWorkspaceProps): JSX.Elem
         <p>{i18n.t('uiCopy.app.creation.intro')}</p>
       </div>
       <div class="plugin-creation-flower-conversation">{parts.conversation}</div>
+      {parts.actionOverlays}
       <div class="plugin-creation-flower-composer">
         {parts.composer}
       </div>
@@ -1241,10 +1246,12 @@ export function AppCreationWorkspace(props: AppCreationWorkspaceProps): JSX.Elem
             ...(narrow() && preview() ? [{ id: 'comment', label: i18n.t('uiCopy.app.creation.comment') }] : []),
             ...(draft()?.workspace_id ? [{ id: 'capabilities', label: i18n.t('uiCopy.app.creation.capabilities.action'), disabled: applying() || previewClosed() }] : []),
             { id: 'checks', label: i18n.t('uiCopy.app.creation.checks') },
+            ...flowerMenu.items(),
             { id: 'rename', label: i18n.t('uiCopy.app.creation.rename') },
             { id: 'delete', label: i18n.t('uiCopy.app.creation.deleteDraft') },
           ]}
           onSelect={(id) => {
+            if (flowerMenu.select(id)) return;
             if (id === 'latest' || snapshot()?.artifacts.some(artifact => artifact.artifact_id === id)) {
               selectVersion(id);
             } else if (id === 'open') {
@@ -1258,11 +1265,11 @@ export function AppCreationWorkspace(props: AppCreationWorkspaceProps): JSX.Elem
             } else if (id === 'rename') {
               setName(draft()?.title ?? '');
               setRenameOpen(true);
-            } else setDeleteOpen(true);
+            } else if (id === 'delete') setDeleteOpen(true);
           }}
           triggerAriaLabel={i18n.t('common.actions.more')}
           triggerClass="inline-flex h-8 w-8 items-center justify-center rounded-control hover:bg-[var(--floe-state-hover)]"
-          trigger={<MoreHorizontal class="h-4 w-4" />}
+          trigger={<span class="inline-flex" data-flower-actions-trigger ref={flowerMenu.bind}><MoreHorizontal class="h-4 w-4" /></span>}
         />
         </div>
           <AppCommentToolbar active={commentMode()} captured={Boolean(commentDraft().capture)}
@@ -1307,6 +1314,7 @@ export function AppCreationWorkspace(props: AppCreationWorkspaceProps): JSX.Elem
           >
             <Suspense fallback={<div class="m-auto text-muted-foreground" role="status" aria-label={i18n.t('uiCopy.app.creation.conversation')}><Refresh class="h-4 w-4 animate-spin" aria-hidden="true" /></div>}>
             {props.renderFlower({
+              get transcriptVisible() { return conversationVisible(); },
               prepareTurnRoute: async () =>
                 `${appCreationAPI}/drafts/${encodeURIComponent((await ensureDraft()).id)}/turns`,
               embeddedConversation: {

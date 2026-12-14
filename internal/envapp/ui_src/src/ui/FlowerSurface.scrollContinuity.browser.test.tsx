@@ -3,15 +3,17 @@ import './flower-feature.css';
 import { commands, page } from 'vitest/browser';
 import { createRoot } from 'solid-js';
 import { expect, it } from 'vitest';
-import { createFlowerScrollTailController } from '../../../../flower_ui/src/flowerScrollTail';
+import { createFlowerTranscriptScroll } from '../../../../flower_ui/src/flowerTranscriptViewport';
 
-it.each(['flower-chat-transcript', 'flower-subagent-detail-transcript'])(
+const transcripts = ['flower-chat-transcript', 'flower-subagent-detail-transcript', 'flower-side-transcript'];
+
+it.each(transcripts)(
   'keeps native downward scrolling continuous across offscreen contraction in %s', async className => {
     await page.viewport(1280, 900);
     const viewport = document.createElement('div');
     viewport.className = className;
     viewport.dataset.scrollContinuityTest = '';
-    viewport.style.cssText = 'position:fixed;inset:0 auto auto 0;width:600px;height:500px;display:block;padding:0;overflow-anchor:none;';
+    viewport.style.cssText = 'position:fixed;inset:0 auto auto 0;width:600px;height:500px;display:block;padding:0;';
     const stack = document.createElement('div');
     const preceding = document.createElement('div');
     preceding.style.height = '600px';
@@ -24,9 +26,8 @@ it.each(['flower-chat-transcript', 'flower-subagent-detail-transcript'])(
     following.style.height = '2400px';
     message.append(paragraph); stack.append(preceding, message, following);
     viewport.append(stack); document.body.append(viewport);
-    const root = createRoot(dispose => ({ dispose, scroll: createFlowerScrollTailController({
-      reducedMotionPreferred: () => false, requestAnimationFrame: callback => requestAnimationFrame(callback),
-      cancelAnimationFrame: id => cancelAnimationFrame(id),
+    const root = createRoot(dispose => ({ dispose, scroll: createFlowerTranscriptScroll({
+      document: () => undefined, reducedMotionPreferred: () => false,
     }) }));
     const frames: { top: number; paragraphTop: number }[] = [];
     let sampling = false;
@@ -94,3 +95,33 @@ it.each(['flower-chat-transcript', 'flower-subagent-detail-transcript'])(
     }
   },
 );
+
+it.each(transcripts)('holds the streaming tail through a 20px contraction in %s', async className => {
+  const viewport = document.createElement('div');
+  viewport.className = className;
+  viewport.style.cssText = 'position:fixed;left:0;top:0;width:500px;height:340px;display:block;padding:0';
+  const content = document.createElement('div');
+  content.style.height = '1200px';
+  viewport.append(content);
+  document.body.append(viewport);
+  const { dispose, scroll } = createRoot(dispose => ({ dispose, scroll: createFlowerTranscriptScroll({
+    document: () => undefined, liveContentGrowing: () => true, reducedMotionPreferred: () => false,
+  }) }));
+  const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  try {
+    scroll.bind(viewport);
+    scroll.startFollowing();
+    scroll.flushLayout();
+    await paint();
+    expect(viewport.scrollTop).toBe(860);
+    content.style.height = '1180px';
+    scroll.flushLayout();
+    await paint();
+    expect(viewport.scrollTop).toBe(860);
+    expect(getComputedStyle(viewport, '::after').height).toBe('20px');
+    expect(getComputedStyle(viewport).overflowAnchor).toBe('none');
+    expect(getComputedStyle(viewport).overscrollBehaviorY).toBe('none');
+  } finally {
+    scroll.dispose(); dispose(); viewport.remove();
+  }
+});

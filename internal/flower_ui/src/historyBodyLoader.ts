@@ -1,6 +1,6 @@
 import { withFlowerReadDeadline } from './requestDeadline';
 import { historyReadRetryDelay, recoverableHistoryRead } from './historyReadRecovery';
-import { createActivityReadQueue, type ActivityReadPriority } from './activityReadQueue';
+import { type ActivityReadQueue, createActivityReadQueue, type ActivityReadPriority } from './activityReadQueue';
 
 export const HISTORY_BODY_CONCURRENCY = 2;
 export const HISTORY_BODY_VIEWPORT_MARGIN_PX = 160;
@@ -23,7 +23,7 @@ type BodyRead = {
 // One surface owns the queue. Visible text and explicit tool disclosures share
 // two physical read slots. Cancellation releases UI ownership immediately while
 // a transport which ignores abort keeps its slot until its promise settles.
-export function createHistoryBodyLoader(timeoutMessage: () => string, changed: () => void = () => undefined, queue = createActivityReadQueue()) {
+export function createHistoryBodyLoader(timeoutMessage: () => string, changed: () => void = () => undefined, queue: ActivityReadQueue = createActivityReadQueue()) {
   const reads = new Map<string, BodyRead>();
   let active = 0;
   let sequence = 0;

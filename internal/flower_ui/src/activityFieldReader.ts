@@ -1,6 +1,6 @@
 import type { FlowerActivityField, FlowerActivityFieldChunk, FlowerActivityStructurePage, FlowerActivityValue, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
 import { recoverHistoryRequest } from './historyReadRecovery';
-import { createActivityReadQueue } from './activityReadQueue';
+import { type ActivityReadQueue, createActivityReadQueue } from './activityReadQueue';
 import type { ReadingVersion } from './flowerReadingDocument';
 
 const encoder = new TextEncoder();
@@ -51,7 +51,7 @@ export function activityFieldIdentity(field: FlowerActivityField): string {
 
 // Each surface owns finite disposable caches. Unpinned structure reads always
 // revalidate the current shape. A request never downloads an unread remainder.
-export function createActivityFieldReader(transport: Transport, budgets = { fields: ACTIVITY_FIELD_CACHE_BYTES, structure: ACTIVITY_STRUCTURE_CACHE_BYTES }, queue = createActivityReadQueue()) {
+export function createActivityFieldReader(transport: Transport, budgets = { fields: ACTIVITY_FIELD_CACHE_BYTES, structure: ACTIVITY_STRUCTURE_CACHE_BYTES }, queue: ActivityReadQueue = createActivityReadQueue()) {
   const fields = boundedCache<FlowerActivityFieldChunk>(budgets.fields);
   const structures = boundedCache<FlowerActivityStructurePage>(budgets.structure);
   let generation = 0;

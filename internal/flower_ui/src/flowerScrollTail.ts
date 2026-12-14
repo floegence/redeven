@@ -89,6 +89,7 @@ export function createFlowerScrollTailController(
   // Only the part of an upward wheel clamped by the loaded history edge.
   // Prepending restores the anchor first, then spends this input distance.
   let pendingHistoryWheel = 0;
+  let historyWheelStepLimit = 0;
   let nativeHistoryWheel = 0;
   let partialHistoryWheel = false;
   let historyWheelTimestamp: number | undefined;
@@ -479,9 +480,11 @@ export function createFlowerScrollTailController(
       historyWheelTimestamp ??= timestamp;
     } else historyWheelTimestamp = undefined;
     if (advanceInput && historyWheelTimestamp !== undefined && anchor) {
-      const elapsed = Math.min(32, Math.max(0, timestamp - historyWheelTimestamp));
-      const amount = options.reducedMotionPreferred() || pendingHistoryWheel <= 0.75 ? pendingHistoryWheel
-        : pendingHistoryWheel * (1 - Math.exp(-elapsed / 44));
+      // Use elapsed time even on a busy frame, but never spend more than half
+      // the original wheel distance in one paint while easing is enabled.
+      const elapsed = Math.max(0, timestamp - historyWheelTimestamp);
+      const amount = options.reducedMotionPreferred() || pendingHistoryWheel <= 1 ? pendingHistoryWheel
+        : Math.min(historyWheelStepLimit, pendingHistoryWheel * (1 - Math.exp(-elapsed / 44)));
       const consumed = Math.min(nextTop, amount);
       nextTop -= consumed;
       pendingHistoryWheel -= consumed;
@@ -758,12 +761,16 @@ export function createFlowerScrollTailController(
       const pixels = -event.deltaY * (event.deltaMode === 2 ? node.clientHeight : event.deltaMode === 1 ? parseFloat(getComputedStyle(node).lineHeight) || 16 : 1);
       expireWaitingWheel();
       const native = Math.min(pixels, Math.max(0, node.scrollTop - (pendingHistoryWheel ? nativeHistoryWheel : 0)));
+      // A fully clipped wheel is replayed by the reading anchor when the page arrives.
+      // Chromium can otherwise keep applying its native impulse to the new range.
+      if (native === 0 && event.cancelable && !event.deltaX) event.preventDefault();
       partialHistoryWheel = native > 0 && pixels > native;
       nativeHistoryWheel = (pendingHistoryWheel ? nativeHistoryWheel : 0) + native;
       // Preserve a continuous gesture at the unloaded edge, but never queue
       // several screens of motion. A single large input retains its own distance.
       const clipped = pixels - native;
       pendingHistoryWheel = Math.min(pendingHistoryWheel + clipped, Math.max(node.clientHeight, clipped));
+      historyWheelStepLimit = Math.max(1, pendingHistoryWheel / 2);
       historyWheelDeadline = performance.now() + HISTORY_WHEEL_CONTINUITY_MS;
     }
     startUserScroll(event.deltaY);
