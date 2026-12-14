@@ -187,6 +187,7 @@ git -C "$FAKE_CHECKOUT" config user.email 'development@example.invalid'
 git -C "$FAKE_CHECKOUT" add .
 git -C "$FAKE_CHECKOUT" commit -qm 'fixture'
 export HOME="$TEST_HOME"
+export FLOEGENCE_TEST_RUN_DIR="$TEST_ROOT"
 export REDEVEN_STATE_ROOT="$STATE_ROOT"
 export REDEVEN_DESKTOP_BUNDLE_COMMIT="$(git -C "$FAKE_CHECKOUT" rev-parse --short=12 HEAD)"
 export REDEVEN_DESKTOP_LOCAL_UI_BIND="localhost:32140"
