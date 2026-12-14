@@ -124,7 +124,6 @@ assert.match(environmentList, /props\.onOpen\(environment\.id\)/);
 const environmentStyles = read('desktop/src/welcome/EnvironmentSettingsDialog.css');
 assert.doesNotMatch(environmentStyles, /#ssh-settings-ssh_port\s*\{|\.ssh-settings-timeout input\s*\{[^}]*width:\s*88px/);
 assert.match(read('desktop/src/welcome/SSHEnvironmentSettingsForm.tsx'), /<SettingsSelect\s+id="ssh-settings-auth_mode"/);
-console.log('Unified settings ownership contract passed.');
 
 // IMPORTANT: Storage is a read-only overview; recovery and plugin lifecycle keep
 // their own destinations, and ordinary row labels never acquire random indents.
@@ -157,8 +156,9 @@ assert.match(settings, /resourcePath=\{resourceHeader\(\)\?\.path\}/);
 assert.match(read('internal/settings_ui/src/SettingsResourceHeader.tsx'), /if \(publish && props.active\) onCleanup/);
 assert.match(shell, /supportsResourceHeader: true/);
 assert.match(read('internal/flower_ui/src/FlowerComputerConnections.tsx'), /settingsHost\?\.supportsResourceHeader === true/);
-assert.match(read('internal/envapp/ui_src/src/ui/apps/AppSettingsPanel.tsx'), /settings\.plugins\.generation/);
-assert.doesNotMatch(read('internal/envapp/ui_src/src/ui/apps/AppSettingsPanel.tsx'), /'settings\.plugins\.preview'/);
+const appSettings = read('internal/envapp/ui_src/src/ui/apps/AppSettingsPanel.tsx');
+assert.match(appSettings, /'settings\.apps\.generation'/);
+assert.doesNotMatch(appSettings, /settings\.plugins\.|'settings\.apps\.preview'/);
 
 assert.match(read('desktop/src/welcome/DesktopSettingsDialog.tsx'), /data-settings-parent/);
 assert.match(read('internal/envapp/ui_src/src/ui/pages/settings/settings-resources.css'), /settings-resource-row \{[^}]*min-width: 0/s);
@@ -173,13 +173,13 @@ const storageOverview = read('internal/envapp/ui_src/src/ui/pages/settings/Stora
 assert.doesNotMatch(storageOverview, /storage\.partial|≥/);
 assert.match(storageOverview, /!entry\.complete \? i18n\.t\('storage.unavailable'\)/);
 assert.match(read('internal/envapp/ui_src/src/ui/pages/managed-service-settings.css'), /\.managed-settings-script-editor\s*\{[^}]*height:\s*clamp\(/);
-const pluginSettings = read('internal/envapp/ui_src/src/ui/apps/AppSettingsPanel.tsx');
-assert.match(pluginSettings, /iconURL: row\.draft\.icon_url/);
-assert.doesNotMatch(pluginSettings, /item=\{\{\}\}/);
-assert.match(pluginSettings, /loadAuthorSettingsAvailability/);
-assert.match(pluginSettings, /settings\.plugins\.noOptions/);
+assert.match(appSettings, /iconURL: row\.draft\.icon_url/);
+assert.doesNotMatch(appSettings, /item=\{\{\}\}/);
+assert.match(appSettings, /loadAuthorSettingsAvailability/);
+assert.match(appSettings, /'settings\.apps\.noOptions'/);
 const availability = read('internal/envapp/ui_src/src/ui/apps/appSettingsAvailability.ts');
 assert.doesNotMatch(availability, /resumeWorkspace|applyPreview|installPlugin/);
 assert.match(read('internal/envapp/ui_src/src/ui/pages/settings/SettingsResources.tsx'), /data-settings-resource-static/);
 
 assert.match(read('internal/envapp/ui_src/src/ui/pages/ManagedServiceSettingsDrawer.tsx'), /readOnly: !canEditScripts\(\)/);
+console.log('Unified settings ownership contract passed.');
