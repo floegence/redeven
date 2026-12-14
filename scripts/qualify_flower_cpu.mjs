@@ -320,7 +320,7 @@ if (process.argv.includes('--build')) {
       const observedCount = expectedIndices.filter(index => observedIndices.has(index)).length;
       evidence.output = { count: outputDelays.length, p95: percentile(outputDelays, .95), expectedCount: expectedIndices.length, observedCount, coverage: observedCount / expectedIndices.length };
       evidence.display = await page.evaluate(() => ({ textChunks: document.querySelectorAll('.flower-chat-md-text-chunk').length, codeChunks: document.querySelectorAll('.flower-chat-md-code-chunk').length, text: document.querySelector('.flower-transcript-stack')?.textContent?.slice(-2000), selected: document.querySelector('main')?.getAttribute('data-flower-selected-thread-id'), rows: [...document.querySelectorAll('[data-flower-message-id]')].slice(-10).map(node => ({ id: node.getAttribute('data-flower-message-id'), text: node.textContent?.slice(-160) })) }));
-      evidence.rendered = await verifyFlowerRendered({ page, visible, ui, output, bodySelector });
+      evidence.rendered = await verifyFlowerRendered({ page, visible, ui, output, bodySelector, threadID: configured.threads[0] });
       evidence.content = canonical.map(({ timings, text, reasoning, items, ...run }) => ({ ...run, textCharacters: text.length, reasoningCharacters: reasoning.length, itemCount: items.length }));
       evidence.configured = configured;
       assert.ok(evidence.display.rows.length > 0 && evidence.output.count > 0, 'live output must actually render');

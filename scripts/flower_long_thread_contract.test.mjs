@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { qualificationItemPositions } from './qualify_flower_content.mjs';
+import { qualificationItemPositions, qualificationPrivateItem } from './qualify_flower_content.mjs';
+
+test('requires exact authorized history and no ordinary transcript exposure for each reasoning item', () => {
+  const item = { id: 'private', kind: 'thinking', turn_id: 'turn', run_id: 'run', text: 'Synthetic 中\n' };
+  const evidence = qualificationPrivateItem(item, { ...item }, false);
+  assert.equal(evidence.exact, true);
+  assert.equal(evidence.actual, evidence.expected);
+  assert.equal(qualificationPrivateItem(item, item, true).exact, false);
+  for (const field of ['id', 'kind', 'turn_id', 'run_id', 'text']) {
+    assert.equal(qualificationPrivateItem(item, { ...item, [field]: 'different' }, false).exact, false);
+  }
+  assert.throws(() => qualificationPrivateItem(item, { ...item, text: undefined }, false), /Missing reasoning text/);
+});
 
 test('locates the turn outline and its nested sequence using their respective identities', () => {
   const position = qualificationItemPositions(['user','assistant','thinking','assistant','tool','thinking'].map((kind, index) => ({ id: `item-${index}`, kind, turn_id: 'turn-1' })));

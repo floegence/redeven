@@ -15,14 +15,14 @@ export function qualificationItemPositions(items) {
 }
 
 // One content oracle shared by CPU and explicit long-thread qualification.
-export async function verifyFlowerRendered({ page, visible, ui, output, bodySelector = '' }) {
+export async function verifyFlowerRendered({ page, visible, ui, output, threadID, bodySelector = '' }) {
   const require = createRequire(path.join(ui, 'package.json'));
   const hash = value => createHash('sha256').update(value).digest('hex');
   // Inspect after timing; compare every generated item with full parsing.
   const generatedTurn = visible.items.find(item => item.turn_id)?.turn_id;
   const locate = selector => page.locator('css:light=' + selector);
   const turnSelector = bodySelector + '.flower-turn-row[data-flower-turn-id=' + JSON.stringify(generatedTurn) + ']';
-  const settleDisclosures = () => page.waitForFunction(selector => !document.querySelector(selector + ' :is([data-state="opening"], [data-state="closing"])'), turnSelector, { timeout: 15000 });
+  const settleDisclosures = () => page.waitForFunction(selector => !document.querySelector(selector + ' :is([data-state="opening"], [data-state="closing"], [data-motion="opening"], [data-motion="closing"])'), turnSelector, { timeout: 15000 });
   // Follow-latest owns programmatic scrolling until a real reading gesture.
   // Enter reading mode before scrolling older controls into view.
   const viewport = locate(bodySelector ? '.flower-subagent-detail-transcript' : '.flower-chat-transcript').first();
@@ -45,6 +45,7 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
   if (await summary.count() && await summary.getAttribute('aria-expanded') === 'false') {
     await revealSection(summary);
     await summary.click();
+    await settleDisclosures();
   }
   const { createMarkdownParser } = await import(pathToFileURL(path.join(ui, 'node_modules/@floegence/floe-webapp-core/dist/markdown.js')));
   const { JSDOM } = require('jsdom');
@@ -65,14 +66,22 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
       const known = keys.map(([kind, id]) => ({kind, id, start: positionOf(kind, id)})).filter(key => key.start !== undefined);
       const turn = known.find(key => key.kind === 'process' && key.id === item.turn_id);
       const owner = turn ?? known.findLast(key => key.start <= position);
+      if (owner?.kind === 'item' && owner.id === item.id) {
+        await direct.evaluateAll((nodes, id) => nodes.find(node => JSON.parse(node.dataset.flowerReadingNode)[1] === id)?.scrollIntoView({ block: 'nearest', behavior: 'instant' }), item.id);
+        await page.waitForFunction(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))));
+        continue;
+      }
       if (turn || owner?.kind === 'sequence' && (owner.start === position || known.some(key => key.start > position) || !await list.locator(':scope > [data-flower-reading-boundary="after"]').count())) {
         const identity = JSON.stringify([owner.kind, owner.id]);
         const selector = await page.evaluate(value => `[data-flower-reading-node="${CSS.escape(value)}"]`, identity);
         const group = list.locator(':scope > ' + selector);
         await group.evaluateAll(nodes => { if (nodes[0]?.getAttribute('aria-hidden') === 'true') nodes[0].scrollIntoView({block: 'nearest', behavior: 'instant'}); });
-        const toggle = group.locator(':scope > div > button[data-flower-disclosure-trigger]');
+        const toggle = group.locator(':scope > .flower-reading-fold button[data-flower-disclosure-trigger]');
         if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
-        list = group.locator(':scope > div[id]');
+        const controls = await toggle.getAttribute('aria-controls');
+        if (!controls) throw new Error(`Missing reading controls for ${identity}`);
+        list = group.locator(':scope > [id=' + JSON.stringify(controls) + '][data-motion="open"] > :is(.flower-reading-process-body, .flower-reading-sequence-content)');
+        await list.waitFor({ state: 'attached', timeout: 15000 });
         continue;
       }
       const direction = !known.length || position < known[0].start ? 'before' : 'after';
@@ -140,6 +149,16 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
       : '[data-flower-message-id=' + JSON.stringify(item.id) + ']')).first();
   };
   for (const item of visible.items.filter(item => item.kind === 'assistant' || item.kind === 'thinking')) {
+    if (item.kind === 'thinking' && indexed) {
+      const address = new URL('/fixture', page.url());
+      address.search = new URLSearchParams({ op: 'history_item', id: threadID });
+      const response = await fetch(address, { method: 'POST', body: JSON.stringify({ item_id: item.id }), redirect: 'error', signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error(`Historical reasoning ${item.id}: HTTP ${response.status}`);
+      const history = await response.json();
+      const exposed = await viewport.evaluate((node, id) => Boolean(node.querySelector(`[data-flower-reading-item="${CSS.escape(id)}"], [data-flower-message-id="${CSS.escape(id)}"], [data-flower-thinking-id], .flower-thinking-toggle`)), item.id);
+      rendered.push(qualificationPrivateItem(item, history, exposed));
+      continue;
+    }
     const row = await (indexed ? revealReadingItem(item) : revealWindowItem(item));
     try { await row.waitFor({ state: 'attached', timeout: 15000 }); } catch (error) {
       await page.content().then(html => writeFile(output + '.dom.html', html)).catch(() => {});
@@ -202,4 +221,12 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
     if (rendered.length % 50 === 0) console.log('Verified generated content items: ' + rendered.length);
   }
   return rendered;
+}
+
+export function qualificationPrivateItem(item, history, exposed) {
+  const digest = text => createHash('sha256').update(text).digest('hex');
+  if (!item.id || !item.turn_id || !item.run_id || item.kind !== 'thinking' || typeof item.text !== 'string' || typeof history.text !== 'string') throw new Error('Missing reasoning text or identity');
+  const exact = exposed === false && history.id === item.id && history.turn_id === item.turn_id && history.run_id === item.run_id
+    && history.kind === item.kind && history.text === item.text;
+  return { id: item.id, kind: item.kind, source: 'history_item', exposed, actual: digest(history.text), expected: digest(item.text), exact };
 }
