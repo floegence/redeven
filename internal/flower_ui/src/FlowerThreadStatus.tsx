@@ -217,7 +217,7 @@ export function createFlowerStatusLayout(pending: () => string) {
     const next = viewport.offsetWidth - column.offsetWidth >= space + 2 * margin;
     if (next === fits()) return;
     // A placement change can unmount the focused control synchronously.
-    if ((!next || !dockOpen()) && viewport.parentElement?.querySelector(':scope > .flower-status-float:focus-within')) {
+    if ((!next || !dockOpen()) && viewport.parentElement?.querySelector(':scope > .flower-status-track:focus-within')) {
       toggle()?.focus({ preventScroll: true });
     }
     setAnimate(false);

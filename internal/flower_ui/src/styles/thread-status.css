@@ -9,11 +9,21 @@
 .flower-chat-main[data-status-layout='docked'] :is(.flower-transcript-stack, .flower-chat-bottom-dock-track, .flower-scroll-to-latest-float, .flower-chat-notices) {
   translate: var(--flower-status-shift) 0;
 }
-.flower-chat-main[data-status-layout='closed'] .flower-status-float[data-placement='gutter'] {
+/* Keep the horizontal transition on the persistent track. Replacing a thread's
+   controls mid-slide must not move the new card ahead of the reading column. */
+.flower-status-track { display: contents; }
+.flower-chat-main[data-status-layout] .flower-status-track {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.flower-chat-main[data-status-layout='closed'] .flower-status-track {
   translate: calc(-1 * var(--flower-status-shift)) 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .flower-chat-main[data-status-motion] :is(.flower-transcript-stack, .flower-chat-bottom-dock-track, .flower-scroll-to-latest-float, .flower-chat-notices, .flower-status-float[data-placement='gutter']) {
+  .flower-chat-main[data-status-motion] :is(.flower-transcript-stack, .flower-chat-bottom-dock-track, .flower-scroll-to-latest-float, .flower-chat-notices, .flower-status-track) {
     transition: translate 200ms cubic-bezier(.22, .8, .24, 1);
   }
 }

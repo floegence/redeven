@@ -16757,7 +16757,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </Show>
         </div>
         <div class="flower-transcript-region">
-        {threadStatusCard()}
+        <div class="flower-status-track">{threadStatusCard()}</div>
         <div
           ref={(node) => {
             setComputerLauncherBoundary(node);

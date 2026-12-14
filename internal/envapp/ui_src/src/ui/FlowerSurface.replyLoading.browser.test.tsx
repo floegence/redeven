@@ -157,6 +157,7 @@ it('moves the reading column and composer together without moving the history an
   const stack = node('.flower-transcript-stack');
   const composer = node('.flower-composer');
   const toggle = () => node('.flower-thread-status-toggle');
+  const cardGap = () => node('.flower-status-panel').getBoundingClientRect().left - stack.getBoundingClientRect().right;
   const setWidth = (width: number) => { root.style.width = `${root.offsetWidth - viewport.offsetWidth + width}px`; };
   setWidth(1240);
   await frames();
@@ -165,7 +166,7 @@ it('moves the reading column and composer together without moving the history an
   const gap = lane.left - viewport.getBoundingClientRect().left;
   expect(lane.width).toBe(896);
   expect(gap).toBeGreaterThanOrEqual(32);
-  expect(Math.abs(node('.flower-status-panel').getBoundingClientRect().left - lane.right - gap)).toBeLessThanOrEqual(1);
+  expect(Math.abs(cardGap() - gap)).toBeLessThanOrEqual(1);
   viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -400, bubbles: true }));
   viewport.scrollTop = 0;
   viewport.dispatchEvent(new Event('scroll'));
@@ -225,6 +226,36 @@ it('moves the reading column and composer together without moving the history an
   console.info('Status motion and navigation', { gap, maxDrift, maxSwitchShift });
   expect(maxSwitchShift).toBeLessThanOrEqual(1);
   expect(maxDrift).toBeLessThanOrEqual(1);
+
+  // Switch back to the bookmarked passage while the card is still entering.
+  // Freeze the horizontal transitions so even a slow frame catches a remount
+  // that puts the incoming card at its destination ahead of the conversation.
+  setWidth(1186);
+  await frames();
+  const clearance = cardGap();
+  toggle().click();
+  await waitFor(() => !node('.flower-status-panel') && !stack.getAnimations().length);
+  node('[data-thread-id="second"] .flower-thread-card-select-button').click();
+  await waitFor(() => visible('second-35') && !!toggle());
+  const centered = sample();
+  toggle().click();
+  const slides = root.getAnimations({ subtree: true }).filter(animation =>
+    animation instanceof CSSTransition && animation.transitionProperty === 'translate');
+  for (const slide of slides) {
+    slide.pause();
+    slide.currentTime = 50;
+  }
+  const midway = sample();
+  expect(midway).toBeLessThan(centered - 1);
+  node('[data-thread-id="first"] .flower-thread-card-select-button').click();
+  await waitFor(() => visible('first-17') && !!node('.flower-status-panel'));
+  await frames();
+  expect(Math.abs(sample() - midway)).toBeLessThanOrEqual(1);
+  expect(Math.abs(cardGap() - clearance)).toBeLessThanOrEqual(1);
+  expect(Math.abs(node('[data-flower-message-id="first-17"]').getBoundingClientRect().top - anchorTop)).toBeLessThanOrEqual(1);
+  for (const slide of slides) slide.play();
+  await waitFor(() => !stack.getAnimations().length);
+  expect(Math.abs(viewport.scrollTop - scrollTop)).toBeLessThanOrEqual(1);
 });
 
 it('reverses a wide status transition, preserves editing and respects the resize buffer and reduced motion', async () => {
