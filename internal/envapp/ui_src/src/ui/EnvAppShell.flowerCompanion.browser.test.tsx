@@ -1178,8 +1178,8 @@ async function flushAsync(): Promise<void> {
 async function openPluginPanel(trigger: Element) {
   if (trigger.closest('[data-floe-shell-slot="mobile-tab-bar"]')) {
     await page.getByRole('button', { name: 'More', exact: true }).click();
-    await expect.poll(() => document.querySelector('[data-mobile-tool="plugins"]')).not.toBeNull();
-    await page.elementLocator(document.querySelector('[data-mobile-tool="plugins"]')!).click();
+    await expect.poll(() => document.querySelector('[data-mobile-tool="apps"]')).not.toBeNull();
+    await page.elementLocator(document.querySelector('[data-mobile-tool="apps"]')!).click();
     return;
   }
   await expect.poll(() => trigger.closest('[inert]')).toBeNull();
@@ -1833,7 +1833,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
         lifecycleState: 'enabled', trustBadge: 'unknown', managementRevision: 1, publisher: 'Example', category: 'productivity',
         iconFallback: 'generic', searchKeywords: [], sourceKind: 'community', pinned: false, defaultLaunchTarget: target, launchTargets: [target] };
     }) };
-    personalSections.activity={revision:1,value:{hidden:['codespaces','tessiven','containers'],order:[],pins:['instance:launch-0','instance:launch-1']}};
+    personalSections.activity = { revision: 1, value: { hidden: ['codespaces', 'tessiven', 'containers'], order: [] } };
+    personalSections.plugin_pins = { revision: 1, value: { activity: ['instance:launch-0', 'instance:launch-1'], workbench: [] } };
     const fixture = await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
     setInputValue(fixture.input, 'Retained Flower draft');
     const rail = document.querySelector<HTMLElement>('[data-floe-shell-slot="activity-bar"]')!;
@@ -1910,8 +1911,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await page.getByRole('tab', { name: 'Apps', exact: true }).click();
     await expect.poll(() => document.querySelector('[data-redeven-app-center-page]')).not.toBeNull();
     await page.getByRole('button', { name: 'More', exact: true }).click();
-    await expect.poll(() => document.querySelector('[data-mobile-tool="plugins"]')).not.toBeNull();
-    await page.elementLocator(document.querySelector('[data-mobile-tool="plugins"]')!).click();
+    await expect.poll(() => document.querySelector('[data-mobile-tool="apps"]')).not.toBeNull();
+    await page.elementLocator(document.querySelector('[data-mobile-tool="apps"]')!).click();
     await expect.element(page.elementLocator(document.querySelector('.mobile-plugin-content-host')!).getByRole('button', { name: 'Creation history', exact: true })).toBeVisible();
     expect(document.querySelector('[data-redeven-app-center-page]')).not.toBeNull();
   });
@@ -1939,6 +1940,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
 
   it('fills every built-in Activity icon from real navigation state and keeps environment switching momentary', async () => {
     seedBuiltinPins();
+    testRealFlowerPreview = true;
     testDesktopBridge = true;
     await page.viewport(1280, 800);
     const fixture = await mountShell();
@@ -2874,7 +2876,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
         await pluginCreationNavigationFixture.open('installed-1');
         await expect.poll(() => document.querySelector('[data-installed-plugin-review="unavailable"]')).not.toBeNull();
       } else {
-        await expect(pluginCreationNavigationFixture.open('installed-1')).rejects.toThrow('Plugin surface failed');
+        await expect(pluginCreationNavigationFixture.open('installed-1')).rejects.toThrow('The app could not be opened.');
       }
       expect(new URL(window.location.href).searchParams.get('app_draft')).toBe('draft-1');
       expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).not.toBeNull();
@@ -3320,7 +3322,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await mountShell();
     pluginCreationSessionReady?.();
     await flushAsync();
-    await openPluginPanel(document.querySelector<HTMLButtonElement>('[data-floe-shell-slot=activity-bar] button[aria-label=Plugins]')!);
+    await openPluginPanel(document.querySelector<HTMLButtonElement>('[data-floe-shell-slot=activity-bar] button[aria-controls="redeven-app-switcher"]')!);
     await page.getByRole('button', { name: 'App Center', exact: true }).click();
     const url = new URL(window.location.href); url.searchParams.set('app_draft', 'draft-1');
     window.history.pushState(window.history.state, '', url);

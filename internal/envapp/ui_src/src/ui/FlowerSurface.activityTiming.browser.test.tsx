@@ -103,12 +103,13 @@ describe('Flower management operation execution timing', () => {
         child = { ...child, status: 'running', updated_at_ms: now + 60_000 };
         summary = { ...summary, subagents: [child] };
         latest = current(2);
-        yield { schema_version: 3, kind: 'thread.batch' as const, thread_id: parentID, current: latest, subagents: [child] };
+        yield { schema_version: 3, kind: 'thread.batch' as const, thread_id: parentID, current: latest,
+          child_change: { thread_id: child.thread_id, summary: child, count: 1 } };
         childRerunDelivered = true;
         await completeParent.promise;
         latest = current(3, true);
         summary = { ...summary, status: 'idle', active_run_id: undefined, run_progress: undefined };
-        yield { schema_version: 3, kind: 'thread.batch' as const, thread_id: parentID, current: latest, subagents: [child] };
+        yield { schema_version: 3, kind: 'thread.batch' as const, thread_id: parentID, current: latest };
         await new Promise<void>((resolve) => input.signal.addEventListener('abort', () => resolve(), { once: true }));
       }),
     } satisfies Parameters<typeof renderSurfaceWithAdapter>[0];

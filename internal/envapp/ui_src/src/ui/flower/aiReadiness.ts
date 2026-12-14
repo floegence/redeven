@@ -1,5 +1,4 @@
 import { createSignal, getOwner, onCleanup, type Accessor } from 'solid-js';
-import { withFlowerReadDeadline } from '../../../../../flower_ui/src/requestDeadline';
 
 import { fetchSessionJSON, isSessionEventAuthorizationError } from '../services/sessionHTTP';
 import { LocalApiError } from '../services/localApi';
@@ -373,13 +372,24 @@ export function createAIReadinessController(args: CreateAIReadinessControllerArg
     };
   };
 
-  const invokeRequest = (url: string, init: RequestInit): Promise<unknown> => {
-    const controller = new AbortController(); requests.add(controller);
+  const invokeRequest = async (url: string, init: RequestInit): Promise<unknown> => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    requests.add(controller);
+    let cancel: (() => void) | undefined;
     try {
-      const pending = Promise.resolve(request(url, { ...init, signal: controller.signal }));
-      return withFlowerReadDeadline(() => pending, 'Readiness request cancelled.', controller.signal, 0)
-        .finally(() => requests.delete(controller));
-    } catch (error) { requests.delete(controller); return Promise.reject(error); }
+      // Observe the request immediately, even when the shell pauses in this turn.
+      const pending = request(url, { ...init, signal });
+      const cancelled = new Promise<never>((_, reject) => {
+        cancel = () => reject(signal.reason);
+        if (signal.aborted) cancel();
+        else signal.addEventListener('abort', cancel, { once: true });
+      });
+      return await Promise.race([pending, cancelled]);
+    } finally {
+      if (cancel) signal.removeEventListener('abort', cancel);
+      requests.delete(controller);
+    }
   };
 
   refresh = (): Promise<AIReadinessSnapshot> => {

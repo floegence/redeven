@@ -592,10 +592,15 @@ it.each(['zh-CN', 'en-US'] as const)('aligns host approval with the full compose
       hint.focus();
       await userEvent.keyboard('{Shift>}{Tab}{/Shift}{Tab}');
     } else {
-      hint.blur();
-      hint.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
-      hint.dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: 'touch', detail: 1 }));
-      hint.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'touch' }));
+      const touch = commands as unknown as {
+        emulateTouchInput: (enabled: boolean) => Promise<void>;
+        clickVisibleControl: (selector: string, input: 'touch') => Promise<void>;
+      };
+      await touch.emulateTouchInput(true);
+      onTestFinished(() => touch.emulateTouchInput(false));
+      await touch.clickVisibleControl('.flower-approval-command-text', 'touch');
+      await expect.poll(() => getComputedStyle(copyButton).opacity).toBe('1');
+      await touch.clickVisibleControl('.flower-approval-operation .flower-access-hint', 'touch');
     }
     await waitFor(() => Boolean(tooltip()));
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));

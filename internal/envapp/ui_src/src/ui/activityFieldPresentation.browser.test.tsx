@@ -46,7 +46,7 @@ describe('activity presentation lifetime', () => {
       run_id: mode === 'identity' ? 'other-run' : 'run', path: '/payload',
       value: mode === 'range' ? { output: '', first_seq: 1, last_seq: 3 } : { output: 'wrong execution' } });
     f.setConnection(2);
-    await vi.waitFor(() => expect(f.presentation.failed()).toBe(true));
+    await vi.waitFor(() => expect(f.presentation.failed()).toBe('retryable'));
     expect(f.presentation.item().payload?.output).toBe('done');
     for (let i = 0; i < 20; i++) f.setItem(item => ({ ...item, field_summary: { ...item.field_summary!, version: 'v' + i } }));
     expect(f.transport.loadActivityValue).toHaveBeenCalledTimes(2);
@@ -108,7 +108,7 @@ describe('activity presentation lifetime', () => {
     await vi.waitFor(() => expect(f.presentation.item().payload?.output).toBe('done'));
     f.transport.loadActivityValue.mockRejectedValueOnce(new Error('temporary detail failure'));
     f.setConnection(2);
-    await vi.waitFor(() => expect(f.presentation.failed()).toBe(true));
+    await vi.waitFor(() => expect(f.presentation.failed()).toBe('retryable'));
     f.setActive(false); f.setActive(true);
     await vi.waitFor(() => expect(f.transport.loadActivityValue).toHaveBeenCalledTimes(3));
     expect(f.presentation.failed()).toBe(false);

@@ -322,12 +322,12 @@ await session.run(async () => {
   assert.deepEqual(pageErrors, []);
   const sorted = selections.slice(2).map(value => value.syncMs).sort((a, b) => a - b);
   const clickP95 = pinsOnly ? null : sorted[Math.ceil(sorted.length * 0.95) - 1];
-  if (!pinsOnly) assert.ok(clickP95 < 8, 'Warm sidebar click P95 must stay below 8ms: ' + clickP95);
   const report = { commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     sourceDiff: execFileSync('git', ['diff', '--stat'], { cwd: root, encoding: 'utf8' }).trim(),
     version, clickP95, selections, painted, pins, rapid, detailReads, frames: pins.reduce((sum, value) => sum + value.frames, 0),
     traceScreenshots: trace.filter(value => value.name === 'Screenshot').length };
   await session.writeEvidence(path.join(output, 'metrics.json'), JSON.stringify(report, null, 2));
+  if (!pinsOnly) assert.ok(clickP95 < 8, 'Warm sidebar click P95 must stay below 8ms: ' + clickP95);
   console.log(JSON.stringify({ output, electron: version.electron, chrome: version.chrome, clickP95, pinOperations: pins.length, sampledFrames: report.frames, traceScreenshots: report.traceScreenshots, rapid }));
   await session.closeElectron(app);
 });

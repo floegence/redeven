@@ -430,6 +430,23 @@ describe('createAIReadinessController', () => {
     controller.dispose();
   });
 
+  it('observes a transport rejection when paused in the same turn', async () => {
+    const aborted = vi.fn();
+    const request = vi.fn((_url: string, init: RequestInit) => {
+      init.signal!.onabort = aborted;
+      return Promise.reject(new Error('Connection closed'));
+    });
+    const controller = createAIReadinessController({ request, visibilitySource: null, autoStart: false });
+    const first = controller.refresh();
+    controller.pause();
+    await first;
+    expect(aborted).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(controller.snapshot().state).toBe('unavailable');
+    expect(controller.loading()).toBe(false);
+    controller.dispose();
+  });
+
   it('pauses an in-flight generation and prevents its late result from scheduling polls', async () => {
     const firstResponse = deferred<AIReadinessSnapshot>();
     const request = vi.fn()

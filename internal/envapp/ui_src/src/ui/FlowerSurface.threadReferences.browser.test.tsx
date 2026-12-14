@@ -173,7 +173,7 @@ describe('Flower thread references', () => {
     const surface = renderSurfaceWithAdapter(source);
     await waitFor(() => Boolean(surface.querySelector('[data-thread-id="thread-1"]')));
     await userEvent.click(surface.querySelector<HTMLButtonElement>('[data-thread-id="thread-1"] .flower-thread-card-select-button')!);
-    await waitFor(() => Boolean(surface.querySelector('[data-flower-input-question]') || surface.textContent?.includes('Continue')));
+    await waitFor(() => Boolean(surface.querySelector('[data-flower-bottom-mode="input_request"] .flower-input-request-submit')));
     const item = await reference(surface, 'thread-2');
     expect(item.getAttribute('aria-disabled')).toBe('true');
     expect(item.title).toBe('Finish answering the question before adding references.');

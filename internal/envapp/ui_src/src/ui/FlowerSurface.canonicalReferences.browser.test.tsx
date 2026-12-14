@@ -123,7 +123,7 @@ describe('Flower canonical reference browser presentation', () => {
     const message = runtime.querySelector('[data-flower-message-id="entry-canonical-reference-browser"]') as HTMLElement;
     const bubble = message.querySelector('.flower-message-bubble-user') as HTMLElement;
     expect(bubble).not.toBeNull();
-    expect(bubble.querySelector('p')?.textContent).toBe(canonicalThread.messages[0]!.content);
+    expect(bubble.querySelector('.flower-message-plain-text')?.textContent).toBe(canonicalThread.messages[0]!.content);
     expect(message.querySelector('.flower-chat-context-unified-bubble')).toBeNull();
     expect(bubble.querySelector('.flower-chat-context-chips')).toBeNull();
     expect(bubble.querySelector('.flower-message-file')).toBeNull();
