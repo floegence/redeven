@@ -210,6 +210,25 @@ describe('Flower scroll tail controller', () => {
     controller.dispose();
   });
 
+  it.each([8, 16])('does not catch up a missed growth frame in a single jump at %s ms cadence', interval => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ smoothContentGrowth: true, reducedMotionPreferred: () => false,
+      requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });
+    const metrics = createViewport();
+    controller.bind(metrics.viewport); controller.flushLayout();
+    metrics.setScrollHeight(830); controller.measureAfterLayout();
+    raf.flushFrame(interval); raf.flushFrame(interval); raf.flushFrame(interval);
+    for (const elapsed of [96, interval, interval]) {
+      const previous = metrics.scrollTop();
+      raf.flushFrame(elapsed);
+      expect(metrics.scrollTop()).toBeGreaterThan(previous);
+      expect(metrics.scrollTop() - previous).toBeLessThanOrEqual(interval);
+    }
+    raf.flushAll();
+    expect(metrics.scrollTop()).toBe(730);
+    controller.dispose();
+  });
+
   it.each([8, 16, 32])('retargets continuous growth without restarting at %s ms frames', milliseconds => {
     const raf = createRafHarness();
     const controller = createFlowerScrollTailController({ smoothContentGrowth: true, reducedMotionPreferred: () => false,
@@ -976,7 +995,7 @@ it('shares the native reading sample and the clamped anchor write receipt', () =
   const title = { isConnected: true, closest: () => null,
     getBoundingClientRect: () => ({ top: contentTop - metrics.scrollTop(), height: 20 }) } as unknown as HTMLElement;
   Object.assign(metrics.viewport, { contains: () => true });
-  Object.defineProperty(metrics.viewport, 'scrollTop', { get: offset, set: (value: number) => metrics.setScrollTop(Math.round(value)) });
+  Object.defineProperty(metrics.viewport, 'scrollTop', { get: offset, set: (value: number) => { metrics.setScrollTop(Math.round(value)); } });
   controller.bind(metrics.viewport); controller.flushLayout();
   metrics.setScrollTop(400);
   controller.onWheel({ target: metrics.viewport, deltaY: -80 } as unknown as WheelEvent);

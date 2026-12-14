@@ -107,7 +107,7 @@ export function createFlowerScrollTailController(
   let layoutNotificationPending = false;
   let presentationHidden = false;
   let immediateTail = true;
-  let growthScroll: { bottom: number; position: number; velocity: number; timestamp?: number } | undefined;
+  let growthScroll: { bottom: number; position: number; velocity: number; timestamp?: number; frameInterval?: number } | undefined;
   let growthScrollEvent = false;
   let pendingScroll: Readonly<{ smooth?: boolean; force?: boolean; arrival?: boolean }> | undefined;
   let lastLayoutLive = false;
@@ -348,7 +348,9 @@ export function createFlowerScrollTailController(
       growthScroll = undefined;
       return;
     }
-    const elapsed = Math.min(32, Math.max(0, timestamp - (motion.timestamp ?? timestamp)));
+    const interval = Math.max(0, timestamp - (motion.timestamp ?? timestamp));
+    const elapsed = Math.min(32, interval, motion.frameInterval ?? 1000 / 60);
+    if (interval > 0) motion.frameInterval = interval;
     motion.timestamp = timestamp;
     const remaining = motion.bottom - motion.position;
     const speedLimit = Math.max(GROWTH_SPEED_PX_PER_MS, remaining / GROWTH_BACKLOG_MS);
