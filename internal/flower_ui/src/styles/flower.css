@@ -7769,6 +7769,13 @@ button.flower-chat-md-link {
   transition: background 120ms ease, color 120ms ease;
 }
 
+@media (hover: hover) {
+  .flower-activity-terminal-header:not(:hover, :focus-within) .flower-activity-terminal-action-button[data-copied='false'] {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 .flower-activity-terminal-action-button:hover,
 .flower-activity-terminal-action-button:focus-visible,
 .flower-activity-terminal-action-button-active {

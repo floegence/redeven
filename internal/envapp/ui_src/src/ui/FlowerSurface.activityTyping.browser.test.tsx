@@ -755,26 +755,43 @@ it('prepares a reopened child against its new baseline without exposing the cach
   expect(loadChild).toHaveBeenCalledTimes(2);
 });
 
+function reviewedCommand(done: boolean): FlowerRuntimeCurrentItem {
+  const source = tool('reviewed', done ? 'success' : 'running');
+  return { ...source, activity: { ...source.activity!, tool_name: 'terminal_exec', presentation: {
+    renderer: 'terminal', label: 'Check report', payload: { operation: 'exec', command: 'cat report.txt', output: done ? 'ready' : '' },
+    chips: done ? [{ kind: 'workspace_review', label: 'Workspace review', value: 'allow' }] : [],
+  } } };
+}
+
+it('clears a workspace review that finishes while another conversation is open', async () => {
+  const { root, review } = await mount([reviewedCommand(false)]);
+  review('reviewed', true);
+  await waitFor(() => Boolean(root.querySelector('.flower-workspace-reviewing')));
+  root.querySelector<HTMLButtonElement>('[data-thread-id="peer"] button')!.click();
+  await waitFor(() => root.querySelector('main')?.getAttribute('data-flower-selected-thread-id') === 'peer');
+  review('reviewed', false);
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  root.querySelector<HTMLButtonElement>('[data-thread-id="typing"] button')!.click();
+  await waitFor(() => Boolean(title(root, 'reviewed')));
+  expect(row(root, 'reviewed').querySelector('.flower-workspace-reviewing')).toBeNull();
+});
 
 it('keeps workspace review in its command row and reveals the result only on expansion', async () => {
-  const command = (done: boolean): FlowerRuntimeCurrentItem => {
-    const source = tool('reviewed', done ? 'success' : 'running');
-    return { ...source, activity: { ...source.activity!, tool_name: 'terminal_exec', presentation: {
-      renderer: 'terminal', label: 'Check report', payload: { operation: 'exec', command: 'cat report.txt', output: done ? 'ready' : '' },
-      chips: done ? [{ kind: 'workspace_review', label: 'Workspace review', value: 'allow' }] : [],
-    } } };
-  };
-  const fixture = await mount([command(false)]);
+  const fixture = await mount([reviewedCommand(false)]);
   const item = row(fixture.root, 'reviewed');
   fixture.review('reviewed', true);
   await waitFor(() => Boolean(item.querySelector('.flower-workspace-reviewing')));
   expect(fixture.root.querySelector('[data-flower-composer-approval]')).toBeNull();
   fixture.review('reviewed', false);
-  fixture.push([command(true)]);
+  fixture.push([reviewedCommand(true)]);
   await waitFor(() => !item.querySelector('.flower-workspace-reviewing'));
   expect(row(fixture.root, 'reviewed')).toBe(item);
   expect(item.querySelector('.flower-workspace-approved')).toBeNull();
   item.querySelector<HTMLButtonElement>('.flower-activity-inline-button')!.click();
   await waitFor(() => Boolean(item.querySelector('.flower-workspace-approved')));
   expect(item.textContent).toContain('cat report.txt');
+  const copy = item.querySelector<HTMLButtonElement>('.flower-activity-terminal-actions [data-copied]')!;
+  expect(getComputedStyle(copy).opacity).toBe('0');
+  copy.focus();
+  expect(getComputedStyle(copy).opacity).toBe('1');
 });

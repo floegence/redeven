@@ -6831,10 +6831,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (elapsed >= 1000) { setReceivedComputerFPS(Math.round(computerRateFrames * 10000 / elapsed) / 10); computerRateWindow = Date.now(); computerRateFrames = 0; }
       return;
     }
-    if (envelope.workspace_review && envelope.thread_id === selectedThreadID()) {
+    if (envelope.workspace_review && envelope.thread_id) {
+      const threadID = envelope.thread_id;
       const { active, run_id, tool_id } = envelope.workspace_review;
-      if (active) setWorkspaceReview({ threadID: envelope.thread_id, runID: run_id, toolID: tool_id });
-      else setWorkspaceReview(current => current?.runID === run_id && current.toolID === tool_id ? undefined : current);
+      if (!active) {
+        setWorkspaceReview(current => current?.threadID === threadID && current.runID === run_id && current.toolID === tool_id ? undefined : current);
+      } else if (threadID === selectedThreadID()) {
+        setWorkspaceReview({ threadID, runID: run_id, toolID: tool_id });
+      }
     }
     if (envelope.kind === 'computer.status') {
       const status = envelope.computer_status;
