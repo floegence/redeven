@@ -1,9 +1,31 @@
 export function observeHistoryProse(viewport) {
   let previous = new Map(), frame, frames = 0, comparisons = 0, overlapping = 0, pairComparisons = 0;
   const identities = new Set(), changes = [];
+  let idle;
+  window.startFlowerHistoryIdle = () => {
+    const bounds = viewport.getBoundingClientRect();
+    const anchors = [...viewport.querySelectorAll('[data-flower-message-id]')].flatMap(node => {
+      const box = node.getBoundingClientRect();
+      return box.height && box.top < bounds.bottom && box.bottom > bounds.top ? [{ node, top: box.top - bounds.top }] : [];
+    });
+    idle = { anchors, frames: 0, maxSettledDrift: 0 };
+  };
+  window.finishFlowerHistoryIdle = () => {
+    const result = { anchors: idle.anchors.length, frames: idle.frames, maxSettledDrift: idle.maxSettledDrift };
+    idle = undefined;
+    return result;
+  };
   const sample = () => {
     frames++;
     const bounds = viewport.getBoundingClientRect(), visible = new Map();
+    if (idle) {
+      idle.frames++;
+      for (const { node, top } of idle.anchors) {
+        const box = node.getBoundingClientRect();
+        if (!node.isConnected || !box.height) throw new Error('Settled history anchor disappeared.');
+        idle.maxSettledDrift = Math.max(idle.maxSettledDrift, Math.abs(box.top - bounds.top - top));
+      }
+    }
     let last;
     for (const node of viewport.querySelectorAll('[data-flower-message-id] .flower-history-message .flower-chat-md-content')) {
       const box = node.getBoundingClientRect();

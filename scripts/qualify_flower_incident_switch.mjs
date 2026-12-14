@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { distribution } from './flower_long_thread_contract.mjs';
-import { switchBudget } from './flower_thread_switch_contract.mjs';
+import { evaluateSwitchTimings, switchBudget } from './flower_thread_switch_contract.mjs';
 import { measureFlowerSelection } from './flower_thread_switch_collector.mjs';
 import { assertStableTraversal, measureClosedHistory } from './flower_closed_history_qualification.mjs';
 import { inspectFlowerDisclosures } from './flower_reading_disclosure_qualification.mjs';
@@ -35,8 +34,7 @@ try {
     const id = ids[index % ids.length];
     report.samples.push({ id, cold: index < ids.length, ...await measureFlowerSelection(page, id, 'canonical-tail') });
   }
-  report.cold = distribution(report.samples.filter(sample => sample.cold).map(sample => sample.ms));
-  report.warm = distribution(report.samples.filter(sample => !sample.cold).map(sample => sample.firstInteractiveMs));
+  Object.assign(report, evaluateSwitchTimings(report));
   let selected = report.samples.at(-1).id;
   for (const id of ids) {
     if (id !== selected) await measureFlowerSelection(page, id, 'canonical-tail');
@@ -59,7 +57,7 @@ try {
     assertStableTraversal(audit);
   }
   report.passed = !report.errors.length && report.samples.some(sample => sample.presentation === 'assistant' && Number.isFinite(sample.firstReplyMs))
-    && report.cold.max <= switchBudget.coldMs && report.warm.max <= switchBudget.warmMaxMs;
+    && !report.failures.length;
   assert.ok(report.passed, 'Real thread opening or switching missed its budget');
 } catch (error) {
   report.failure = error.message;

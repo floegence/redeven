@@ -3,8 +3,10 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createDesktopTestSession } from './desktop_test_session.mjs';
-import { assertHistoryTraversal } from './flower_history_qualification_contract.mjs';
+import { assertHistoryTraversal, readingOrdinals } from './flower_history_qualification_contract.mjs';
 import { observeHistoryProse } from './flower_history_prose_probe.mjs';
+import { measureFlowerSelection } from './flower_thread_switch_collector.mjs';
+import { switchBudget, validHistoryTiming, validSelectionTiming } from './flower_thread_switch_contract.mjs';
 
 const root = process.cwd();
 const argument = name => process.argv.find(value => value.startsWith('--' + name + '='))?.slice(name.length + 3);
@@ -63,7 +65,7 @@ try {
       await filmstrip.send('Page.startScreencast', { format: 'jpeg', quality: 80, everyNthFrame: 1 });
     }
     const pending = [];
-    const ordinals = new Map();
+    const ordinals = readingOrdinals(info.thread);
     const activityFields = [];
     const activityValues = [];
     const activityOwners = new Map();
@@ -74,7 +76,7 @@ try {
     page.on('console', message => { if (message.type() === 'error') evidence.errors.push(message.text()); });
     page.on('request', request => {
       const url = new URL(request.url());
-      if (url.pathname === '/fixture' && ['history', 'history_page', 'history_item', 'history_body', 'parent_events'].includes(url.searchParams.get('op'))) {
+      if (url.pathname === '/fixture' && ['history', 'history_page', 'reading_page', 'reading_details', 'history_item', 'history_body', 'parent_events'].includes(url.searchParams.get('op'))) {
         historyReads.add(request);
         historyReadRevision++;
       }
@@ -87,10 +89,13 @@ try {
       pending.push((async () => {
         const bytes = await response.body();
         const body = response.ok() && url.searchParams.get('op') === 'history' ? JSON.parse(bytes.toString()) : undefined;
+        if (historyScrollSteps && response.ok()) {
+          if (body?.window?.reading_page) ordinals.observe(body.window.reading_page);
+          if (url.searchParams.get('op') === 'reading_page') ordinals.observe(JSON.parse(bytes.toString()));
+        }
         if (response.ok() && url.searchParams.get('op') === 'activity_field') activityFields.push(JSON.parse(bytes.toString()));
         if (response.ok() && url.searchParams.get('op') === 'activity_value') activityValues.push(JSON.parse(bytes.toString()));
         for (const item of body?.current?.items ?? []) {
-          ordinals.set(item.id, item.ordinal);
           if (item.activity) for (const id of [item.id, item.activity.tool_id, item.activity.item_id].filter(Boolean)) activityOwners.set(id, item.id);
         }
         evidence.requests.push({ op: url.searchParams.get('op'), status: response.status(), bytes: bytes.length,
@@ -119,7 +124,7 @@ try {
         if (event.target.closest('[data-thread-id]')?.getAttribute('data-thread-id') !== id) return;
         document.removeEventListener('click', click, true);
         const evidence = window.threadOpenEvidence;
-        evidence.clickedAt = performance.now(); evidence.trusted = event.isTrusted;
+        evidence.clickedAt = event.timeStamp; evidence.trusted = event.isTrusted;
         let candidate;
         let stableFrames = 0;
         const check = () => {
@@ -150,13 +155,29 @@ try {
           if (ready && stableFrames >= 3) {
             evidence.readyAt = performance.now();
             editor.focus(); evidence.focused = document.activeElement === editor; evidence.interactiveAt = performance.now();
+            const retained = [...document.querySelectorAll('[data-flower-message-id]')].at(-1);
+            if (!viewport || !retained) throw new Error('Missing transcript.');
+            const message = retained.getAttribute('data-flower-message-id'), initial = retained.getBoundingClientRect().top;
+            const frames = window.threadOpenStability = [];
+            const observe = () => {
+              frames.push({ sameNode: document.querySelector('[data-flower-message-id=' + JSON.stringify(message) + ']') === retained,
+                displacement: Math.abs(retained.getBoundingClientRect().top - initial),
+                failed: Boolean(document.querySelector('.flower-thread-load-error,.flower-thread-sync-error')),
+                loading: document.querySelector('main[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-loading') !== 'false' });
+              if (frames.length < 90) requestAnimationFrame(observe);
+            };
+            requestAnimationFrame(observe);
           } else requestAnimationFrame(check);
         };
         requestAnimationFrame(check);
       };
       document.addEventListener('click', click, true);
     }, info.thread);
-    await target.click();
+    if (info.synthetic && historyScrollSteps && !visualFrames) {
+      evidence.selection = await measureFlowerSelection(page, info.thread, 'canonical-tail');
+      assert.ok(validSelectionTiming(evidence.selection) && validHistoryTiming(evidence.selection), 'Missing cold history timing.');
+      assert.ok(evidence.selection.ms <= switchBudget.coldMs, 'Cold history opening exceeded the switch budget.');
+    } else await target.click();
     await page.waitForFunction(() => window.threadOpenEvidence.interactiveAt !== undefined, undefined, { timeout: 60000 });
     evidence.opening = await page.evaluate(() => {
       const value = window.threadOpenEvidence;
@@ -176,23 +197,8 @@ try {
       await tracer.send('IO.close', { handle: stream });
       await writeFile(output + '.trace.json', chunks.join(''));
     }
-    // Observe immediately after the readiness mark. A delayed replacement or
-    // hydration flash must not disappear into an unmeasured settling pause.
-    evidence.stability = await page.evaluate(async () => {
-      const viewport = document.querySelector('.flower-chat-transcript');
-      const retained = [...document.querySelectorAll('[data-flower-message-id]')].at(-1);
-      if (!viewport || !retained) throw new Error('Missing transcript.');
-      const id = retained.getAttribute('data-flower-message-id'), y = retained.getBoundingClientRect().top;
-      const frames = [];
-      for (let index = 0; index < 90; index++) {
-        await new Promise(resolve => requestAnimationFrame(resolve));
-        frames.push({ sameNode: document.querySelector('[data-flower-message-id=' + JSON.stringify(id) + ']') === retained,
-          displacement: Math.abs(retained.getBoundingClientRect().top - y),
-          failed: Boolean(document.querySelector('.flower-thread-load-error,.flower-thread-sync-error')),
-          loading: document.querySelector('main[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-loading') !== 'false' });
-      }
-      return frames;
-    });
+    await page.waitForFunction(() => window.threadOpenStability?.length === 90);
+    evidence.stability = await page.evaluate(() => window.threadOpenStability);
     const editor = page.locator('.flower-composer textarea');
     await editor.click();
     assert.equal(await editor.evaluate(node => node === document.activeElement), true);
@@ -403,17 +409,22 @@ try {
       evidence.historyScroll = [];
       const responses = evidence.requests.length;
       evidence.historyIdle = [];
-      const historyCount = () => evidence.requests.filter(read => read.op === 'history').length;
+      const historyCount = () => evidence.requests.filter(read => ['history', 'history_page', 'reading_page'].includes(read.op)).length;
       const verifyIdle = async direction => {
         // Wait for user-requested pagination, then prove that layout and
         // incomplete group counts cannot trigger additional history reads.
         await page.waitForFunction(() => !document.querySelector('.flower-history-loading-notice'), undefined, { timeout: 30000 });
         await Promise.all(pending);
-        const before = historyCount();
+        const before = historyCount(), revision = historyReadRevision;
+        await page.evaluate(() => window.startFlowerHistoryIdle());
         await page.waitForTimeout(1500);
+        const drift = await page.evaluate(() => window.finishFlowerHistoryIdle());
+        await Promise.all(pending);
         const after = historyCount();
-        evidence.historyIdle.push({ direction, before, after });
+        evidence.historyIdle.push({ direction, before, after, ...drift });
         assert.equal(after, before, 'History requests must stop after scrolling settles.');
+        assert.equal(historyReadRevision, revision, 'Idle reading must not issue new history requests.');
+        assert.ok(drift.frames > 1 && drift.anchors > 0 && drift.maxSettledDrift <= 1, 'Settled reading anchors must stay within one CSS pixel.');
       };
       for (const direction of [-1, 1]) {
         const start = evidence.historyScroll.length;
@@ -440,8 +451,9 @@ try {
               return box.height > 0 && box.bottom > bounds.top && box.top < bounds.bottom;
             }).map(node => node.getAttribute('data-flower-message-id')),
           }));
-          evidence.historyScroll.push({ ...state, direction, ordinal: state.visible.map(id => ordinals.get(id)).find(Number.isSafeInteger),
-            visibleOrdinals: state.visible.map(id => ordinals.get(id)) });
+          await Promise.all(pending);
+          const visibleOrdinals = ordinals.resolve(state.visible);
+          evidence.historyScroll.push({ ...state, direction, ordinal: visibleOrdinals[0], visibleOrdinals });
           if (step % 10 === 9) await verifyIdle(direction);
         }
         await verifyIdle(direction);
@@ -450,6 +462,7 @@ try {
       }
       await Promise.all(pending);
       evidence.historyProse = await page.evaluate(() => window.finishFlowerHistoryProseProbe());
+      assert.ok(evidence.historyProse.comparisons > 0, 'Native scrolling must compare visible history prose.');
       assert.deepEqual(evidence.historyProse.changes, [], 'Visible history prose and its neighbors must remain stable throughout native scrolling.');
       const reads = evidence.requests.slice(responses).filter(read => read.op === 'history');
       const selections = reads.filter(read => read.status === 200).map(read => ({

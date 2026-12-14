@@ -26,14 +26,19 @@ export async function measureFlowerSelection(page, id, expectReply) {
       const click = event => {
         if (!event.isTrusted || event.target.closest('[data-thread-id]')?.getAttribute('data-thread-id') !== id) return;
         document.removeEventListener('click', click, true);
-        const start = event.timeStamp; let frames = 0, firstReady;
+        const start = event.timeStamp;
+        let frames = 0, firstInteractiveMs, firstReadableMs, firstJointReadyMs;
         const sample = () => {
           const main = document.querySelector('[data-flower-selected-thread-id]');
-          const editor = main?.querySelector('.flower-composer textarea');
-          const correct = main?.getAttribute('data-flower-selected-thread-id') === id && !main.getAttribute('data-flower-pending-thread-id')
-            && main.getAttribute('data-flower-selected-thread-loading') === 'false' && !main.querySelector('[data-flower-tail-preparing=true]')
-            && !main.querySelector('.flower-thread-load-error,.flower-thread-sync-error') && editor && !editor.disabled && editor.getBoundingClientRect().height > 0;
-          const transcript = correct ? main.querySelector('.flower-chat-transcript') : null;
+          const selected = main?.getAttribute('data-flower-selected-thread-id') === id && !main.getAttribute('data-flower-pending-thread-id')
+            && !main.querySelector('.flower-thread-load-error,.flower-thread-sync-error');
+          const editor = selected && main.querySelector('.flower-composer textarea');
+          const editorBox = editor && editor.getBoundingClientRect();
+          const interactive = editor && !editor.disabled && !editor.readOnly && !editor.closest('[inert],[aria-hidden=true]')
+            && editor.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && editorBox.height > 0 && editorBox.width > 0
+            && editorBox.bottom > 0 && editorBox.right > 0 && editorBox.top < window.innerHeight && editorBox.left < window.innerWidth;
+          if (interactive) firstInteractiveMs ??= performance.now() - start;
+          const transcript = selected ? main.querySelector('.flower-chat-transcript') : null;
           const viewport = transcript && transcript.getBoundingClientRect();
           const expected = window.switchTarget;
           const row = expected && transcript && transcript.querySelector(`[data-flower-reading-node="${CSS.escape(JSON.stringify([expected.key.kind, expected.key.id]))}"]`);
@@ -42,20 +47,25 @@ export async function measureFlowerSelection(page, id, expectReply) {
               ? '[data-flower-reading-node] .flower-chat-md-content, [data-flower-reading-node] button' : `[data-flower-message-role="${expected.kind}"] .flower-chat-md-content`) : transcript && transcript.querySelectorAll('[data-flower-message-role="assistant"] .flower-chat-md-content');
           const visible = expectReply && viewport && [...(candidates || [])].some(body => {
             const box = body.getBoundingClientRect();
-            if (box.top >= viewport.bottom || box.bottom <= viewport.top || !body.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+            if (box.top >= viewport.bottom || box.bottom <= viewport.top || body.closest('[inert],[aria-hidden=true],[data-flower-history-body-pending]')
+              || !body.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
             const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
             const range = document.createRange();
             for (let text; (text = walker.nextNode());) {
-              if (!text.nodeValue.trim()) continue;
+              if (!text.nodeValue.trim() || text.parentElement && !text.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
               range.selectNodeContents(text);
               if ([...range.getClientRects()].some(rect => rect.height && rect.width && rect.top < viewport.bottom && rect.bottom > viewport.top && rect.left < viewport.right && rect.right > viewport.left)) return true;
             }
             return false;
           });
-          if (correct && (!expectReply || visible)) {
-            if (frames++ === 0) firstReady = performance.now() - start;
+          if (visible) firstReadableMs ??= performance.now() - start;
+          if (interactive && (!expectReply || visible) && main.getAttribute('data-flower-selected-thread-loading') === 'false'
+            && !main.querySelector('[data-flower-tail-preparing=true]')) {
+            if (frames++ === 0) firstJointReadyMs = performance.now() - start;
           } else frames = 0;
-          if (frames >= 3) window.switchSample = { ms: performance.now() - start, firstInteractiveMs: firstReady, firstContentMs: visible ? firstReady : undefined, firstReplyMs: visible && (!expected || expected.kind === 'assistant') ? firstReady : undefined, presentation: expected?.kind, trusted: event.isTrusted, correct: true };
+          if (frames >= 3) window.switchSample = { ms: performance.now() - start, firstInteractiveMs, firstReadableMs, firstJointReadyMs,
+            firstContentMs: firstReadableMs, firstReplyMs: !expected || expected.kind === 'assistant' ? firstReadableMs : undefined,
+            presentation: expected?.kind, trusted: event.isTrusted, correct: true };
           else requestAnimationFrame(sample);
         }; requestAnimationFrame(sample);
       }; document.addEventListener('click', click, true);

@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-13: Separate Flower editor and canonical readability timings without changing joint switch budgets; verify reading-page identities and settled drift in both scroll directions.
+
 - 2026-12-13: Center Flower messages and composer beside docked status and preserve their alignment during conversation switches.
 
 - 2026-12-13: Exclude reasoning-only folds, distinguish repeated tool occurrences and bound Flower scroll catch-up after a burst.
