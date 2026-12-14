@@ -5,7 +5,7 @@ import { chromium } from '../../internal/envapp/ui_src/node_modules/playwright/i
 import { createSSHSettingsPreviewServer } from './ssh-settings-preview.mjs';
 import { assertGatewayEnvironmentChoiceLayout } from './gateway-environment-choice-layout.mjs';
 
-const output = fileURLToPath(new URL('../dist/gateway-environment-choice/', import.meta.url));
+const output = process.env.FLOEGENCE_TEST_REPORTS || fileURLToPath(new URL('../dist/gateway-environment-choice/', import.meta.url));
 await mkdir(output, { recursive: true });
 const server = await createSSHSettingsPreviewServer(0, ['environment-settings.html']);
 await server.watcher.close();

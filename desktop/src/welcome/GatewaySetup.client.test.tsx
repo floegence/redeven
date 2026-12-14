@@ -17,7 +17,7 @@ async function openSetup(transport = 'Local host') {
   button('Gateways').click(); await settle();
   button('Add').click(); await settle();
   document.querySelectorAll<HTMLButtonElement>('[data-gateway-onboarding-intent] button')[transport === 'URL' ? 0 : 1]!.click(); await settle();
-  button(transport).click(); await settle();
+  if (transport !== 'URL') { button(transport).click(); await settle(); }
 }
 async function openGatewayAccess(section = 'edit') {
   button('Gateways').click(); await settle();
@@ -351,6 +351,26 @@ describe('Gateway product navigation', () => {
     await vi.waitFor(() => expect(controlText(document.activeElement!)).toContain('Runtimes I manage'));
   });
 
+  it('returns from a missing address to the same invitation without automatic issuance', async () => {
+    const source = compactEnvironmentPreviewFixture().coverage.gateway_sources[0];
+    const perform = await mount({ ...source, connection_kind: 'local_host', endpoints: [],
+      permissions: { access: true, manage_attachments: true, manage_network: true } });
+    await openGatewayAccess('Runtimes');
+    button('Connect Runtime').click(); await settle();
+    button('Managed by another administrator').click(); await settle();
+    expect(button('Generate invitation code').disabled).toBe(true);
+    button('Gateway access addresses').click(); await settle();
+    expect(selectedSection('network')).toBe('page');
+    perform.publish({ ...perform.snapshot, gateway_sources: perform.snapshot.gateway_sources.map(gateway => ({
+      ...gateway, endpoints: [{ endpoint_id: 'lan', scope: 'lan' as const, address: 'https://office.example:7443', priority: 0 }],
+    })) });
+    await settle();
+    button('Invite Runtime').click(); await settle();
+    expect(selectedSection('runtimes')).toBe('page');
+    expect(button('Generate invitation code').disabled).toBe(false);
+    expect(perform).not.toHaveBeenCalled();
+  });
+
   it('retains network drafts while enrollment replaces the manager', async () => {
     const source = compactEnvironmentPreviewFixture().coverage.gateway_sources[0];
     await mount({ ...source, connection_kind: 'local_host', permissions: { access: true, manage_attachments: true, manage_network: true } });
@@ -413,6 +433,14 @@ describe('Gateway product navigation', () => {
 
   it('offers URL access and host deployment as separate creation intents', async () => {
     await mount(); await openSetup('URL');
+    expect(document.querySelector('.redeven-gateway-transport-options')).toBeNull();
+    expect(document.activeElement).toBe(document.getElementById('gateway-url'));
+    expect(button('Back').closest('.redeven-gateway-task-heading')).toBeTruthy();
+    const loopback = document.querySelector<HTMLInputElement>('.redeven-gateway-setting-toggle input[type="checkbox"]')!;
+    expect(loopback.labels?.[0]?.textContent).toContain('Allow loopback HTTP');
+    expect(loopback.checked).toBe(false);
+    loopback.click();
+    expect(loopback.checked).toBe(true);
     expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('SSH host');
     button('Back').click(); await settle();
     expect(document.querySelector('[data-gateway-onboarding-intent]')).toBeTruthy();

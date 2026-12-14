@@ -3046,27 +3046,89 @@ pre,
   align-items: start;
 }
 
-/* Gateway identity, tasks and observed status have separate layout ownership. */
+/* The library uses the same identity tile and action hierarchy as the detail view. */
+.redeven-gateway-library-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: min(24rem, 54vh);
+  padding: 2rem 1rem;
+}
+.redeven-gateway-library-empty .redeven-gateway-card__mark { width: 3.5rem; height: 3.5rem; }
+.redeven-gateway-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  max-width: min(16rem, 68vw);
+  padding: .375rem .625rem;
+  border-radius: .5rem;
+  color: var(--foreground);
+  font-size: var(--floe-type-control);
+  cursor: pointer;
+}
+.redeven-gateway-filter span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.redeven-gateway-filter svg { flex: none; width: .875rem; height: .875rem; color: var(--muted-foreground); }
+.redeven-gateway-filter:is(:hover, [aria-expanded='true']) { background: var(--floe-state-hover); }
 .redeven-gateway-card {
+  --gateway-inset: clamp(1rem, 1.6vw, 1.375rem);
   container-type: inline-size;
   min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: .75rem;
+  border: 1px solid color-mix(in srgb, var(--border) 86%, transparent);
+  border-radius: 1rem;
   background: var(--card);
+  box-shadow: 0 2px 4px rgb(12 23 52 / .035), 0 6px 16px rgb(12 23 52 / .025);
 }
-.redeven-gateway-card__main { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem .75rem; }
-.redeven-gateway-card__identity { display: flex; align-items: center; gap: .75rem; min-width: 0; flex: 1; }
-.redeven-gateway-card__name { min-width: 0; font-size: var(--floe-type-heading-sm); font-weight: 600; color: var(--foreground); }
+.redeven-gateway-card__main { display: flex; align-items: center; gap: .75rem; padding: var(--gateway-inset); }
+.redeven-gateway-card__identity { display: flex; align-items: center; gap: .875rem; min-width: 0; flex: 1; }
+.redeven-gateway-card__name { min-width: 0; font-size: var(--floe-type-heading-sm); font-weight: 620; color: var(--foreground); }
 .redeven-gateway-card__name > button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: .25rem; }
-.redeven-gateway-card__name > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
-.redeven-gateway-card__mark { display: grid; place-items: center; flex: 0 0 2.5rem; height: 2.5rem; border-radius: var(--radius-lg); color: var(--foreground); background: var(--muted); }
-.redeven-gateway-card__mark > svg { width: 1.5rem; height: 1.5rem; color: inherit; }
-.redeven-gateway-card__actions { padding: .25rem 1.25rem 1rem; }
-.redeven-gateway-card__actions .redeven-gateway-enrollment-actions { width: 100%; }
-.redeven-gateway-enrollment-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: .5rem; max-width: 100%; width: max-content; }
-.redeven-gateway-enrollment-actions > button { min-width: 0; width: 100%; height: auto; min-height: var(--floe-control-height-sm); padding-block: .125rem; line-height: var(--floe-line-control); white-space: normal; text-wrap: balance; }
+.redeven-gateway-card__name > button:hover { color: var(--primary); }
+.redeven-gateway-card__name > button:focus-visible, .redeven-gateway-filter:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.redeven-gateway-card__mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: .875rem;
+  color: var(--primary);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 18%, var(--card)), color-mix(in srgb, var(--primary) 6%, var(--card)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 14%, transparent), inset 0 2px 1px rgb(255 255 255 / .12);
+}
+.redeven-gateway-card__mark > svg { width: 1.625rem; height: 1.625rem; color: inherit; }
+.redeven-gateway-card__actions { padding: 0 var(--gateway-inset) 1.125rem; }
+.redeven-gateway-enrollment-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: .5rem;
+}
+.redeven-gateway-enrollment-actions > button {
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  min-height: 2.125rem;
+  padding-block: .25rem;
+  line-height: var(--floe-line-control);
+  white-space: normal;
+  text-wrap: balance;
+  border-color: color-mix(in srgb, var(--border) 60%, transparent);
+  border-radius: .625rem;
+  background: color-mix(in srgb, var(--muted) 42%, var(--card));
+  box-shadow: none;
+}
+.redeven-gateway-enrollment-actions > button:not(:disabled):hover {
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 32%, var(--border));
+  background: color-mix(in srgb, var(--primary) 7%, var(--card));
+}
 .redeven-gateway-enrollment-actions > button > span:last-child { min-width: 0; overflow-wrap: anywhere; }
-.redeven-gateway-card__menu { display: flex; align-items: center; gap: .375rem; flex: none; }
+.redeven-gateway-card__menu { display: flex; align-items: center; gap: .125rem; flex: none; }
+.redeven-gateway-card__menu > button { color: var(--primary); font-weight: 550; }
+.redeven-gateway-card__menu > button, .redeven-gateway-more-trigger { min-height: 2.125rem; }
+.redeven-gateway-more-trigger { min-width: 2.125rem; cursor: pointer; }
 .redeven-gateway-object-menu { display: flex; }
 .redeven-gateway-more-trigger { display: inline-flex; align-items: center; justify-content: center; width: var(--floe-control-height-sm); height: var(--floe-control-height-sm); border: 1px solid transparent; border-radius: var(--radius-md); color: var(--floe-ink-soft); transition: color var(--floe-duration-fast) var(--floe-ease-out), background-color var(--floe-duration-fast) var(--floe-ease-out); }
 .redeven-gateway-more-trigger:hover, .redeven-gateway-more-trigger[aria-expanded='true'] { color: var(--foreground); background: var(--floe-state-hover); }
@@ -3077,7 +3139,16 @@ pre,
 @media (prefers-reduced-motion: reduce) {
   .redeven-gateway-more-trigger { transition: none; }
 }
-.redeven-gateway-card__statusbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .5rem 1.25rem; border-top: 1px solid var(--border); border-radius: 0 0 .75rem .75rem; background: color-mix(in srgb, var(--muted) 25%, transparent); font-size: var(--floe-type-caption); }
+.redeven-gateway-card__statusbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  margin-inline: var(--gateway-inset);
+  padding-block: .625rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  font-size: var(--floe-type-supporting);
+}
 .redeven-gateway-card__identity-text { flex: 1; min-width: 0; }
 
 .redeven-gateway-mark {
@@ -3099,9 +3170,8 @@ pre,
   line-height: 1.5;
 }
 
-.redeven-gateway-card__connection > :first-child {
-  flex-shrink: 0;
-}
+.redeven-gateway-card__connection > :first-child { overflow-wrap: anywhere; }
+.redeven-gateway-card__connection > :not(:only-child):first-child { flex-shrink: 0; }
 
 .redeven-gateway-card__endpoint {
   min-width: 0;
@@ -3116,14 +3186,13 @@ pre,
   opacity: 0.45;
 }
 
-.redeven-gateway-card__statusbar:not(:last-child) { border-radius: 0; }
-.redeven-gateway-card__status-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; min-width: 0; align-items: center; gap: .375rem .875rem; }
+.redeven-gateway-card__status-row { display: flex; min-width: 0; align-items: center; gap: .375rem 1rem; }
 .redeven-gateway-card__status { min-width: 0; }
 .redeven-gateway-card__status .redeven-status-indicator { display: flex; min-width: 0; }
 .redeven-gateway-card__status .redeven-control-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.redeven-gateway-card__trust { color: var(--muted-foreground); white-space: nowrap; }
-.redeven-gateway-card__trust::before { content: '·'; margin-inline-end: .875rem; opacity: .6; }
-.redeven-gateway-card__directory { display: flex; min-width: 0; }
+.redeven-gateway-card__trust { display: inline-flex; align-items: center; gap: .3125rem; color: var(--muted-foreground); white-space: nowrap; }
+.redeven-gateway-card__trust svg { width: .875rem; height: .875rem; }
+.redeven-gateway-card__directory { display: flex; flex: none; margin-inline-start: auto; }
 .redeven-gateway-card__directory-row { display: flex; align-items: center; gap: .625rem; }
 .redeven-gateway-card__directory-link { display: inline-flex; align-items: center; gap: .375rem; border-radius: .25rem; cursor: pointer; white-space: nowrap; }
 .redeven-gateway-card__directory-link:disabled { cursor: default; }
@@ -3183,19 +3252,44 @@ pre,
 
 .redeven-gateway-card__primary-anchor { display: inline-flex; min-width: 0; margin-inline-start: auto; }
 @container (max-width: 34rem) {
-  .redeven-gateway-card__status-row { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+  .redeven-gateway-card__status-row { gap: .5rem; }
   .redeven-gateway-card__trust { display: none; }
   .redeven-gateway-card__primary-button[data-gateway-action="refresh_gateway"] { padding-inline: .5rem; gap: 0; }
   .redeven-gateway-card__primary-button[data-gateway-action="refresh_gateway"] .redeven-gateway-card__primary-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 
-@media (max-width: 640px) {
-  .redeven-gateway-card__main { padding: 1rem 1rem .75rem; gap: .625rem; }
-  .redeven-gateway-card__actions { padding-inline: 1rem; }
-  .redeven-gateway-card__statusbar { padding-inline: 1rem; }
-  .redeven-gateway-card__directory { flex-basis: auto; padding-inline-start: 0; border-inline-start: 0; }
-  .redeven-gateway-card__environments { padding-inline: 1rem; }
+@container (max-width: 26rem) {
+  .redeven-gateway-card__main, .redeven-gateway-card__identity { gap: .5rem; }
+  .redeven-gateway-card__mark { width: 2.25rem; height: 2.25rem; border-radius: .6875rem; }
+  .redeven-gateway-card__menu > button { padding-inline: .375rem; }
+  .redeven-gateway-card__connection { flex-wrap: wrap; gap: 0; }
+  .redeven-gateway-card__connection > :first-child { flex-shrink: 1; }
+  .redeven-gateway-card__endpoint { flex-basis: 100%; }
+  .redeven-gateway-card__endpoint::before { content: none; }
+  .redeven-gateway-card__directory-row { gap: .125rem; }
+  .redeven-gateway-card__count-value { gap: .25rem; }
+  .redeven-gateway-enrollment-actions > button { padding-inline: .375rem; }
+}
+@container (max-width: 21rem) {
+  .redeven-gateway-card__menu > button svg, .redeven-gateway-card__count-value > svg:first-child { display: none; }
+  .redeven-gateway-card__main { flex-wrap: wrap; }
+  .redeven-gateway-card__identity { flex-basis: 8rem; }
+  .redeven-gateway-card__menu { margin-inline-start: auto; }
+  .redeven-gateway-card__statusbar:has([data-gateway-action]:not([data-gateway-action='refresh_gateway'])) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  .redeven-gateway-card__directory-link, .redeven-gateway-card__help, .redeven-gateway-filter { min-height: 2.75rem; }
+  .redeven-gateway-card__help { min-width: 2.75rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .redeven-gateway-card { transition: box-shadow 200ms ease, border-color 180ms ease; }
+  .redeven-gateway-card:is(:hover, :focus-within) {
+    border-color: color-mix(in srgb, var(--primary) 22%, var(--border));
+    box-shadow: 0 4px 8px rgb(12 23 52 / .035), 0 10px 24px rgb(12 23 52 / .05);
+  }
+  .redeven-gateway-card__mark path:last-child { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
+  .redeven-gateway-card__identity:has(button:is(:hover, :focus-visible)) .redeven-gateway-card__mark path:last-child { transform: translateX(2px); }
 }
 
 .redeven-gateway-permission__control {
@@ -4266,7 +4360,4 @@ pre,
 }
 
 /* Gateway tasks retain the established Welcome shell and dialog geometry. */
-.redeven-gateway-onboarding-choices { display: grid; gap: 1rem; padding: .5rem 0; }
-.redeven-gateway-onboarding-choices > [data-floe-control='button'] { height: auto; min-height: 5rem; min-width: 0; padding: 1rem; justify-content: flex-start; text-align: left; white-space: normal; }
-.redeven-gateway-onboarding-choices strong { display: block; margin-bottom: .375rem; }
 .redeven-gateway-cloud-embedded { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }

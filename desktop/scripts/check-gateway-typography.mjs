@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
+import { chromium, webkit } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
 import { createSSHSettingsPreviewServer } from './ssh-settings-preview.mjs';
 
-const output = process.env.REDEVEN_GATEWAY_QA_OUTPUT || fileURLToPath(new URL('../dist/gateway-typography-acceptance/', import.meta.url));
+const output = process.env.REDEVEN_GATEWAY_QA_OUTPUT || process.env.FLOEGENCE_TEST_REPORTS || fileURLToPath(new URL('../dist/gateway-typography-acceptance/', import.meta.url));
 await mkdir(output, { recursive: true });
 const server = await createSSHSettingsPreviewServer(0, ['environment-settings.html']);
 await server.watcher.close();
-const browser = await chromium.launch({ headless: true });
+const browser = await (process.env.REDEVEN_GATEWAY_QA_BROWSER === 'webkit' ? webkit : chromium).launch({ headless: true });
 const report = { cases: [], errors: [] };
 async function settle(page) {
   await page.evaluate(async () => {

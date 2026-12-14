@@ -122,7 +122,7 @@ export function RuntimeGatewayConnectionsDialog(props: Readonly<{
   return (
     <Dialog open={!!mode()} onOpenChange={value => { if (!value) close(); }}
       title={text('gatewayConnections.unpairTitle')}
-      closeLabel={text('common.close')} class="redeven-gateway-dialog">
+      closeLabel={text('common.close')} class="redeven-gateway-dialog redeven-gateway-task-dialog" contentClass="redeven-gateway-dialog__content">
       <div class="space-y-4">
         <Show when={members().length > 1 && !gatewayID()}>
           <label class="block space-y-2 text-sm">
@@ -134,7 +134,7 @@ export function RuntimeGatewayConnectionsDialog(props: Readonly<{
           </label>
         </Show>
         <Show when={member()}>{item => (
-          <div class="space-y-2">
+          <div class="redeven-gateway-unpair">
             <p class="truncate font-medium" title={item().gateway_name || item().gateway_id}>{item().gateway_name || item().gateway_id}</p>
             <p class="break-all text-xs text-muted-foreground">{item().endpoints?.[0]?.address}</p>
             <p class="text-sm text-muted-foreground">{text('gatewayConnections.unpairImpact')}</p>

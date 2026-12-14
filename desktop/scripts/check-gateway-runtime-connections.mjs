@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
-import {chromium} from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
+import {chromium, webkit} from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
 import {createSSHSettingsPreviewServer} from './ssh-settings-preview.mjs';
 
 const supportedLocales=['en-US','zh-CN','zh-TW','ja-JP','ko-KR','de-DE','fr-FR','es-ES','pt-BR','ru-RU'];
@@ -12,11 +12,11 @@ assert.ok(locales.every(locale=>supportedLocales.includes(locale)),'arguments mu
 const localGateway={connection_id:'local-gateway',display_name:'Office Gateway',local_enabled:true,connection_kind:'local_host',
  management_capability:'managed_local_host',capabilities:[],status:'online',trust_state:'paired',listener_running:true,
  created_at_ms:1,updated_at_ms:1,environments:[],endpoints:[{endpoint_id:'lan',address:'https://office.local:7443',scope:'lan',priority:0}]};
-const output=fileURLToPath(new URL('../dist/gateway-runtime-connections/',import.meta.url));
+const output=process.env.FLOEGENCE_TEST_REPORTS || fileURLToPath(new URL('../dist/gateway-runtime-connections/',import.meta.url));
 await mkdir(output,{recursive:true});
 const server=await createSSHSettingsPreviewServer(0,['environment-settings.html']);
 await server.watcher.close();
-const browser=await chromium.launch({headless:true});
+const browser=await (process.env.REDEVEN_GATEWAY_QA_BROWSER === 'webkit' ? webkit : chromium).launch({headless:true});
 const report={cases:[],layouts:[],errors:[]};
 const wizardLayout=dialog=>dialog.evaluate(panel=>{
  const bounds=element=>{const {x,y,width,height}=element.getBoundingClientRect();return {x,y,width,height};};
@@ -34,7 +34,7 @@ async function assertStableWizard(dialog,initial,stage) {
  assert.ok(Math.abs(layout.actions.y+layout.actions.height-initial.actions.y-initial.actions.height)<1,
   `${stage}: actions must stay pinned to the same bottom edge`);
  assert.ok(layout.actions.y+layout.actions.height<=layout.panel.y+layout.panel.height+1,
-  `${stage}: actions must remain inside the panel`);
+  `${stage}: actions must remain inside the panel: ${JSON.stringify(layout)}`);
  assert.ok(layout.scrollWidth<=layout.clientWidth+1,`${stage}: content must not overflow horizontally`);
  assert.ok(layout.scroll.y>=layout.steps.y+layout.steps.height-1);
  assert.ok(layout.scroll.y+layout.scroll.height<=layout.actions.y+1);
@@ -446,7 +446,8 @@ try {
         await assertWizardTypography(dialog);
         if(step==='connection')assert.equal(await scroll.evaluate(element=>element.scrollTop),0,'the connection step starts at the top');
        }
-       await page.keyboard.press('Tab');
+       // macOS WebKit uses Option-Tab to include buttons in sequential navigation.
+       await page.keyboard.press(browser.browserType() === webkit && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
        assert.equal(await dialog.getByRole('button',{name:i18n.t('gatewayJoin.connectAndContinue'),exact:true})
         .evaluate(button=>button===document.activeElement),true,'Tab moves from connection guidance to its primary action');
        await dialog.getByRole('button',{name:i18n.t('gatewayJoin.connectAndContinue'),exact:true}).click();

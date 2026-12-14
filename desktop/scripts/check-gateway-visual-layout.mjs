@@ -64,6 +64,36 @@ try {
       await card.waitFor();
       await settleVisuals(page);
       await page.screenshot({ path: output + '/' + caseID + '-list.png', fullPage: true });
+      if (locale === 'zh-CN' && !touch && !largeText) {
+        const filter = page.locator('.redeven-gateway-filter');
+        await filter.click();
+        await page.getByRole('menuitem').filter({ hasText: 'Studio Gateway' }).click();
+        await cards.nth(1).waitFor({ state: 'detached' });
+        assert.equal(await cards.count(), 1);
+        assert.equal(await card.locator('h2').innerText(), 'Studio Gateway');
+        await filter.click();
+        await page.getByRole('menuitem', { name: i18n.t('gatewayExperience.allGateways') }).click();
+        await cards.nth(1).waitFor();
+        assert.equal(await cards.count(), 2);
+        await button(page, 'environmentCenter.addGateway').click();
+        const dialog = page.getByRole('dialog');
+        const choices = dialog.locator('[data-gateway-onboarding-intent] button');
+        await choices.first().waitFor();
+        await settleVisuals(page);
+        await page.screenshot({ path: output + '/' + caseID + '-add.png' });
+        await choices.first().click();
+        assert.ok(await dialog.locator('#gateway-url').evaluate(input => input === document.activeElement));
+        await settleVisuals(page);
+        await page.screenshot({ path: output + '/' + caseID + '-url.png' });
+        await button(dialog, 'gatewayJoin.back').click();
+        assert.ok(await choices.first().evaluate(choice => choice === document.activeElement));
+        await choices.last().click();
+        assert.equal(await dialog.locator('.redeven-gateway-transport-options [aria-pressed=true]').count(), 1);
+        await settleVisuals(page);
+        await page.screenshot({ path: output + '/' + caseID + '-host.png' });
+        await button(dialog, 'common.cancel').click();
+        await dialog.waitFor({ state: 'detached' });
+      }
       const layoutIssues = [];
       const firstCard = await card.boundingBox();
       const secondCard = await cards.nth(1).boundingBox();

@@ -154,7 +154,7 @@ describe('Gateway member management', () => {
     expect(document.activeElement?.textContent).toBe(i18n.t('gatewayMembers.invite'));
     button(i18n.t('gatewayJoin.back')).click(); await settle();
     expect(document.activeElement).toBe(other);
-    button(i18n.t('gatewayJoin.back')).click(); await settle();
+    button(i18n.t('common.close')).click(); await settle();
     expect(document.activeElement).toBe(add);
     add!.click(); await settle();
     owned.click();
@@ -224,6 +224,61 @@ describe('Gateway member management', () => {
       attachment_id: memberFixture.attachment_id, attachment_version: memberFixture.attachment_version });
     expect(document.querySelector('li [data-floe-dropdown-trigger]')?.textContent).toContain(i18n.t('gatewayMembers.allow'));
   });
+  it('blocks new invitations until an uncertain issue is reviewed without replaying it', async () => {
+    const perform = vi.fn().mockResolvedValueOnce({ ok: false, gateway_error_code: 'OPERATION_RESULT_UNKNOWN', gateway_operation_id: 'issue-unknown' })
+      .mockResolvedValue({ ok: true });
+    mount(perform); await settle();
+    const issue = button(i18n.t('gatewayMembers.createInvitation'));
+    issue.click(); await settle();
+    expect(issue.disabled).toBe(true);
+    openTargetFeedback(document.querySelector('[role="dialog"]')!, 'issue-unknown');
+    button(i18n.t('gatewayMembers.operationReviewed')).click(); await settle();
+    expect(issue.disabled).toBe(false);
+    expect(perform.mock.calls.map(([request]) => request.kind)).toEqual(['invite_gateway_runtime', 'acknowledge_gateway_operation']);
+  });
+
+  it.each([false, true])('copies the selected address and raw invitation from their own rows (multiple addresses: %s)', async multiple => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      const alternate = 'https://office.example:7443';
+      const delivery = multiple ? { ...invitationFixture, share_addresses: [invitationFixture.share_address, alternate] } : invitationFixture;
+      const perform = vi.fn().mockResolvedValue({ ok: true, gateway_invitation_code: delivery });
+      mount(perform);
+      await settle();
+      button(i18n.t('gatewayMembers.createInvitation')).click();
+      await settle();
+      const rows = document.querySelectorAll('.redeven-gateway-invitation-card .redeven-gateway-delivery-row');
+      expect(rows).toHaveLength(2);
+      expect(document.querySelector('.redeven-gateway-task-owner')?.textContent).toBe(invitationFixture.gateway_name);
+      const picker = rows[0]?.querySelector<HTMLElement>('[data-floe-dropdown-trigger]');
+      if (multiple) {
+        expect(picker).toBeTruthy();
+        picker!.click(); await settle();
+        const menu = document.getElementById(picker!.getAttribute('aria-controls')!)!;
+        const option = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent?.trim() === alternate);
+        option!.click(); await settle();
+      } else expect(picker).toBeNull();
+      const copyAddress = button(i18n.t('gatewayJoin.copyAddress'));
+      const copyCode = button(i18n.t('gatewayJoin.copyCode'));
+      expect(rows[0]?.contains(copyAddress)).toBe(true);
+      expect(rows[1]?.contains(copyCode)).toBe(true);
+      copyAddress.click(); await settle();
+      expect(copyAddress.querySelector('.redeven-gateway-copy-check')).toBeTruthy();
+      vi.useFakeTimers();
+      copyCode.click(); await vi.advanceTimersByTimeAsync(0);
+      expect(copyCode.querySelector('.redeven-gateway-copy-check')).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(copyCode.querySelector('.redeven-gateway-copy-check')).toBeNull();
+      expect(writeText.mock.calls).toEqual([[multiple ? alternate : invitationFixture.share_address], [invitationFixture.code]]);
+      expect(perform).toHaveBeenCalledOnce();
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
   it('keeps an issued invitation when the following refresh fails', async () => {
     const perform = vi.fn().mockResolvedValue({ ok: true, outcome: 'gateway_invitation_created', gateway_invitation_code: invitationFixture });
     mount(perform, vi.fn(async () => { throw new Error('unavailable'); })); await settle();

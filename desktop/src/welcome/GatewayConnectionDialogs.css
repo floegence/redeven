@@ -7,11 +7,92 @@
   font-size: var(--floe-type-body);
 }
 
-.redeven-gateway-dialog > div:first-child {
+.redeven-gateway-dialog [data-floe-dialog-header] {
   flex: none;
+  align-items: center;
   padding: 1.25rem 1.5rem .875rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-bottom: 0;
 }
+.redeven-gateway-dialog .redeven-gateway-dialog__content { padding: .5rem 1.5rem 1.5rem; }
+.redeven-gateway-dialog :is(.redeven-gateway-field, .redeven-gateway-connection-form) input:not([type='checkbox']) { min-height: 2.25rem; }
+.redeven-gateway-dialog :is(.redeven-gateway-field, .redeven-gateway-connection-form) input[aria-invalid='true'] { border-color: var(--destructive); }
+.redeven-gateway-dialog.redeven-gateway-service-dialog > div:first-child { padding: 0; }
+.redeven-gateway-dialog.redeven-gateway-service-dialog .redeven-gateway-action-panel__body { padding: 1.5rem; gap: 1rem; }
+.redeven-gateway-dialog.redeven-gateway-service-dialog .redeven-gateway-action-panel__footer { padding: 1rem 1.5rem; }
+.redeven-gateway-onboarding-choices { display: grid; gap: .75rem; }
+.redeven-gateway-onboarding-choices > [data-floe-control='button'] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  height: auto;
+  min-height: 5.5rem;
+  padding: 1rem;
+  text-align: start;
+  white-space: normal;
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: .875rem;
+  box-shadow: 0 2px 4px rgb(10 14 30 / .025);
+}
+.redeven-gateway-onboarding-choices > button > svg:first-child {
+  width: 2.625rem;
+  height: 2.625rem;
+  padding: .625rem;
+  border-radius: .75rem;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.redeven-gateway-onboarding-choices > button > svg:last-child { width: 1rem; height: 1rem; color: var(--muted-foreground); }
+.redeven-gateway-onboarding-choices > button > span { font-size: var(--floe-type-control); font-weight: 400; line-height: 1.55; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.redeven-gateway-onboarding-choices strong { display: block; color: var(--foreground); margin-bottom: .2rem; font-weight: 600; font-size: var(--floe-type-body); }
+.redeven-gateway-onboarding-choices > button:enabled:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+  background: color-mix(in srgb, var(--primary) 4%, var(--card));
+}
+.redeven-gateway-onboarding-choices > button:enabled:is(:hover, :focus-visible) > svg:last-child { color: var(--primary); }
+.redeven-gateway-connection-form .redeven-gateway-eyebrow { font-size: var(--floe-type-control); font-weight: 550; }
+.redeven-gateway-transport-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  background: color-mix(in srgb, var(--muted) 65%, transparent);
+  padding: .25rem;
+  border-radius: .75rem;
+}
+.redeven-gateway-transport-options > button, .redeven-gateway-fixed-transport {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.25rem;
+  border-radius: .5rem;
+  padding: .375rem .625rem;
+  font-size: var(--floe-type-control);
+  font-weight: 500;
+}
+.redeven-gateway-transport-options > button { flex: 1 1 auto; cursor: pointer; color: var(--muted-foreground); }
+.redeven-gateway-transport-options > button:hover { color: var(--foreground); background: var(--floe-state-hover); }
+.redeven-gateway-transport-options > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.redeven-gateway-transport-options svg, .redeven-gateway-fixed-transport svg { flex: none; width: 1rem; height: 1rem; }
+.redeven-gateway-fixed-transport { align-self: flex-start; color: var(--foreground); background: var(--muted); }
+.redeven-gateway-fixed-transport svg { color: var(--primary); }
+.redeven-gateway-transport-options > button[aria-pressed='true'] {
+  background: var(--card);
+  opacity: 1;
+  color: var(--primary);
+  box-shadow: 0 1px 4px rgb(12 24 48 / .12), 0 0 0 1px color-mix(in srgb, var(--border) 55%, transparent);
+}
+.redeven-gateway-edit-dialog [data-floe-dialog-footer] { padding: 1rem 1.5rem; }
+.redeven-gateway-edit-dialog [data-floe-dialog-footer] button { min-height: 2.25rem; }
+.redeven-gateway-edit-dialog .redeven-gateway-connection-form { gap: 1rem; }
+.redeven-gateway-edit-dialog .redeven-gateway-connection-form > .redeven-gateway-form-section { padding-top: .125rem; border: 0; }
+.redeven-gateway-connection-form label.redeven-gateway-form-label { display: block; }
+@media (pointer: coarse) { .redeven-gateway-transport-options > button { min-height: 2.75rem; } }
+.redeven-gateway-unpair { display: grid; gap: .75rem; }
+.redeven-gateway-unpair > p:nth-child(2) { margin-top: -.5rem; overflow-wrap: anywhere; }
+.redeven-gateway-unpair [role='alert'] { border-inline-start: 2px solid currentColor; padding-inline-start: .75rem; }
 
 .redeven-gateway-dialog h2 {
   font-size: var(--floe-type-heading);
@@ -92,8 +173,7 @@
 .redeven-gateway-connection-kind { gap: .625rem; }
 
 .redeven-gateway-context-help {
-  border-inline-start: 2px solid color-mix(in srgb, var(--border) 85%, transparent);
-  padding: .125rem 0 .125rem .75rem;
+  text-wrap: pretty;
   color: var(--muted-foreground);
   font-size: var(--floe-type-control);
   line-height: 1.5;
@@ -124,15 +204,21 @@
 .redeven-gateway-form-field {
   display: grid;
   gap: .5rem;
-  border-block: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
-  padding-block: 1rem;
 }
 
+.redeven-gateway-ssh-target {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(5rem, 19vw, 7.5rem);
+  gap: .75rem;
+}
+.redeven-gateway-ssh-target input:placeholder-shown { text-overflow: ellipsis; }
+@media (max-width: 22rem) {
+  .redeven-gateway-ssh-target { grid-template-columns: minmax(0, 1fr); }
+}
 .redeven-gateway-setting-toggle {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: .75rem 1rem;
+  display: grid;
+  justify-items: start;
+  gap: .375rem;
   border-top: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
   padding-top: 1rem;
 }
@@ -279,28 +365,146 @@
   list-style: none;
 }
 
+.redeven-gateway-member-list { display: grid; gap: 1rem; }
 .redeven-gateway-member-row {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  padding: 1.125rem 1.25rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: .875rem;
+  background: var(--card);
+}
+.redeven-gateway-member-heading, .redeven-gateway-member-tools {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  min-width: 0;
+  font-size: var(--floe-type-control);
+}
+.redeven-gateway-member-heading > svg { color: var(--primary); width: 1.125rem; height: 1.125rem; }
+.redeven-gateway-member-heading strong { flex: 1; font-weight: 600; font-size: var(--floe-type-body); overflow-wrap: anywhere; }
+.redeven-gateway-member-policy { display: grid; grid-template-columns: minmax(12rem, .8fr) minmax(0, 1fr); align-items: end; gap: .5rem 1rem; }
+.redeven-gateway-member-policy .redeven-gateway-join-field { font-size: var(--floe-type-control); min-width: 0; }
+.redeven-gateway-member-effective { font-size: var(--floe-type-supporting); color: var(--muted-foreground); padding-block: .625rem; }
+.redeven-gateway-member-tools { border-top: 1px solid var(--border); padding-top: .625rem; }
+.redeven-gateway-member-tools > details { flex: 1 1 9rem; min-width: 0; font-size: var(--floe-type-supporting); color: var(--muted-foreground); }
+.redeven-gateway-member-tools > details[open] { flex-basis: 100%; }
+.redeven-gateway-member-tools code { display: block; padding-block: .375rem; overflow-wrap: anywhere; user-select: text; }
+.redeven-gateway-member-tools [role='alert'] { flex-basis: 100%; }
+.redeven-gateway-client-confirmation, .redeven-gateway-review {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: .625rem;
-  border-top: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
-  padding: .75rem .125rem;
+  padding: .875rem 1rem;
+  border-radius: .75rem;
+  background: color-mix(in srgb, var(--warning) 7%, var(--card));
+  font-size: var(--floe-type-control);
 }
-
-.redeven-gateway-member-row:first-child {
-  border-top: 0;
-  padding-top: .25rem;
-}
-
-.redeven-gateway-client-access {
+.redeven-gateway-review > p, .redeven-gateway-client-confirmation > p { flex: 1 1 15rem; margin: 0; }
+.redeven-gateway-review > dl { width: 100%; }
+.redeven-gateway-client-access { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: .875rem; }
+.redeven-gateway-client-access .redeven-gateway-access-code { gap: .5rem; }
+.redeven-gateway-issue-actions, .redeven-gateway-issue-footer {
   display: flex;
-  flex-direction: column;
-  gap: .875rem;
-  padding-bottom: 1.125rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  flex-wrap: wrap;
+  gap: .625rem;
+  align-items: center;
 }
+.redeven-gateway-issue-actions { align-items: flex-start; }
+.redeven-gateway-code-help { flex: 1 1 7.25rem; min-width: 0; color: var(--muted-foreground); font-size: var(--floe-type-supporting); }
+.redeven-gateway-code-help p { text-wrap: pretty; line-height: 1.65; }
+:is(.redeven-gateway-code-help, .redeven-gateway-member-tools > details) > summary {
+  display: flex;
+  gap: .375rem;
+  align-items: center;
+  list-style: none;
+  width: fit-content;
+}
+:is(.redeven-gateway-code-help, .redeven-gateway-member-tools > details) > summary::-webkit-details-marker { display: none; }
+:is(.redeven-gateway-code-help, .redeven-gateway-member-tools > details) > summary svg { width: .875rem; height: .875rem; flex: none; }
+:is(.redeven-gateway-code-help, .redeven-gateway-member-tools > details)[open] > summary svg:last-child { transform: rotate(180deg); }
+.redeven-gateway-issue-actions > button:last-child { margin-inline-start: auto; min-height: 2.25rem; }
+.redeven-gateway-expiry { font-size: var(--floe-type-supporting); color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.redeven-gateway-access-code[data-expired='true'] .redeven-gateway-expiry { color: var(--warning); }
+.redeven-gateway-access-code[data-expired='true'] code { opacity: .5; }
+.redeven-gateway-task-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .625rem;
+  padding: 1rem 1.125rem .625rem 1.5rem;
+}
+.redeven-gateway-task-heading h3 { font-size: var(--floe-type-heading); font-weight: 600; line-height: 1.35; }
+.redeven-gateway-task-heading h3:focus { outline: none; }
+.redeven-gateway-task-heading > button { flex: none; }
+.redeven-gateway-task-heading > button:first-child { margin-inline-start: -.5rem; }
+.redeven-gateway-task-heading > h3:not(:has(+ .redeven-gateway-task-owner)),
+.redeven-gateway-task-owner { margin-inline-end: auto; }
+.redeven-gateway-task-owner {
+  min-width: 0;
+  max-width: 45%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--floe-type-control);
+  color: var(--muted-foreground);
+}
+.redeven-gateway-task-owner::before { content: '/'; opacity: .55; margin-inline-end: .625rem; }
+.redeven-gateway-invitation-card, .redeven-gateway-access-code, [data-gateway-invite-others]:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .875rem;
+}
+.redeven-gateway-delivery-row {
+  display: flex;
+  align-items: flex-end;
+  gap: .375rem;
+  min-width: 0;
+  --gateway-value-height: 2.375rem;
+}
+.redeven-gateway-delivery-row > :first-child { flex: 1; min-width: 0; }
+.redeven-gateway-delivery-field, .redeven-gateway-delivery-row > .redeven-gateway-join-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .375rem;
+  color: var(--muted-foreground);
+  font-size: var(--floe-type-control);
+  font-weight: 500;
+}
+.redeven-gateway-delivery-value {
+  display: flex;
+  align-items: center;
+  min-height: var(--gateway-value-height);
+  padding: .5rem .75rem;
+  background: color-mix(in srgb, var(--muted) 50%, var(--background));
+  border-radius: .5625rem;
+  color: var(--foreground);
+  user-select: all;
+  overflow-wrap: anywhere;
+  font-size: var(--floe-type-body);
+  font-weight: 450;
+  line-height: 1.45;
+}
+code.redeven-gateway-delivery-value { font-size: .9375rem; font-weight: 550; letter-spacing: .025em; }
+.redeven-gateway-delivery-row .redeven-gateway-picker-trigger { min-height: var(--gateway-value-height); }
+.redeven-gateway-delivery-row .redeven-gateway-copy { width: var(--gateway-value-height); height: var(--gateway-value-height); }
+.redeven-gateway-issue-footer { justify-content: flex-end; }
+.redeven-gateway-issue-footer .redeven-gateway-expiry { margin-inline-end: auto; }
+.redeven-gateway-issue-footer:has(.redeven-gateway-expiry) button { color: var(--muted-foreground); margin-inline-end: -.5rem; }
+.redeven-gateway-issue-footer:has(.redeven-gateway-expiry) button:hover { color: var(--foreground); }
+.redeven-gateway-invitation-card .redeven-gateway-issue-footer { padding-top: .25rem; }
+@media (pointer: coarse) { .redeven-gateway-delivery-row { --gateway-value-height: 2.75rem; } }
+@media (max-width: 480px) {
+  .redeven-gateway-task-heading { padding: .875rem 1rem .625rem; gap: .375rem; }
+  .redeven-gateway-task-owner { max-width: 38%; }
+  .redeven-gateway-delivery-row { gap: .125rem; }
+  code.redeven-gateway-delivery-value { letter-spacing: 0; font-size: .875rem; }
+}
+.redeven-gateway-client-access button[aria-pressed='true'] { border-color: var(--primary); color: var(--primary); }
 
-.redeven-gateway-invitation-card,
 .redeven-gateway-join-invitation {
   display: flex;
   flex-direction: column;
@@ -309,27 +513,6 @@
   border-radius: .625rem;
   background: color-mix(in srgb, var(--primary) 4%, var(--background));
   padding: 1rem;
-}
-
-.redeven-gateway-access-code {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: .75rem 1rem;
-  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
-  border-radius: .625rem;
-  background: color-mix(in srgb, var(--primary) 4%, var(--background));
-  padding: .875rem 1rem;
-}
-
-.redeven-gateway-access-code code {
-  min-width: 0;
-  color: var(--foreground);
-  font-size: var(--floe-type-heading-sm);
-  font-weight: 600;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
 }
 
 .redeven-gateway-client-metadata {
@@ -403,7 +586,7 @@
 }
 
 .redeven-gateway-wizard-dialog {
-  height: min(33rem, var(--redeven-welcome-dialog-panel-max-height));
+  height: min(35rem, var(--redeven-welcome-dialog-panel-max-height));
 }
 
 .redeven-gateway-wizard-dialog [data-floe-dialog-header] {
@@ -418,7 +601,6 @@
 }
 
 .redeven-gateway-wizard-dialog .redeven-gateway-join-scroll {
-  gap: 1.25rem;
   overflow-anchor: none;
   padding-block: 1rem;
 }
@@ -581,30 +763,19 @@
 .redeven-gateway-wizard-steps {
   flex: none;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  background: color-mix(in srgb, var(--muted) 15%, var(--background));
-  padding: .875rem 1.5rem;
+  padding: .5rem 1.5rem 1rem;
 }
 
 .redeven-gateway-wizard-steps nav {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.redeven-gateway-wizard-steps nav > div { position: relative; min-width: 0; }
-.redeven-gateway-wizard-steps nav > div > div:first-child { justify-content: center; }
-.redeven-gateway-wizard-steps nav > div > div:last-child {
-  margin-top: .375rem;
-  min-height: calc(var(--floe-line-control) * 2);
-}
+.redeven-gateway-wizard-steps nav > div { min-width: 0; }
+.redeven-gateway-wizard-steps nav > div > div:last-child { margin-top: .375rem; }
 .redeven-gateway-wizard-steps nav > div > div:last-child > div > div {
   font-size: var(--floe-type-control);
   line-height: var(--floe-line-control);
   overflow-wrap: anywhere;
-}
-.redeven-gateway-wizard-steps [data-floe-surface-part='progress-track'] {
-  position: absolute;
-  left: calc(50% + 1.125rem);
-  width: calc(100% - 2.25rem);
-  margin: 0;
 }
 .redeven-gateway-wizard-steps [data-floe-surface-part='step'] { box-shadow: none; }
 
@@ -788,8 +959,10 @@
 
 @media (max-width: 480px) {
   .redeven-gateway-wizard-steps { padding-inline: 1rem; }
-  .redeven-gateway-dialog > div:first-child { padding: 1rem 1rem .75rem; }
-  .redeven-gateway-dialog__content { padding: .875rem 1rem 1rem; }
+  .redeven-gateway-dialog [data-floe-dialog-header] { padding: 1rem 1rem .75rem; }
+  .redeven-gateway-dialog .redeven-gateway-dialog__content { padding: .375rem 1rem 1rem; }
+  .redeven-gateway-onboarding-choices > [data-floe-control='button'] { padding: .875rem .75rem; gap: .625rem; }
+  .redeven-gateway-member-row { padding: 1rem; }
     .redeven-gateway-join-content > p { padding: .75rem 1rem 0; }
   .redeven-gateway-join-scroll { padding: .875rem 1rem; }
   .redeven-gateway-join-actions { padding: .75rem 1rem; }
@@ -806,6 +979,7 @@
     min-height: 2.75rem;
   }
 
+  .redeven-gateway-dialog :is(.redeven-gateway-field, .redeven-gateway-connection-form) input:not([type='checkbox']),
   .redeven-gateway-wizard-dialog .redeven-gateway-join-section input {
     height: 2.75rem;
     font-size: max(16px, 1rem);
@@ -814,11 +988,19 @@
 
 @media (max-height: 600px) {
   .redeven-gateway-wizard-dialog [data-floe-dialog-header] { padding-block: .5rem; }
-  .redeven-gateway-wizard-dialog .redeven-gateway-wizard-steps { padding-block: .5rem; }
-  .redeven-gateway-wizard-steps nav > div > div:last-child { margin-top: .25rem; }
+  .redeven-gateway-wizard-dialog .redeven-gateway-wizard-steps { padding: .25rem 1rem .5rem; }
+  /* The active task is already named in the scrollable section. */
+  .redeven-gateway-wizard-steps nav > div > div:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .redeven-gateway-wizard-steps [data-floe-surface-part='step'] { width: 1.25rem; height: 1.25rem; }
   .redeven-gateway-wizard-dialog .redeven-gateway-join-scroll { padding-block: .5rem; }
-  .redeven-gateway-wizard-dialog .redeven-gateway-join-actions { padding-block: .5rem; }
+  .redeven-gateway-wizard-dialog .redeven-gateway-join-actions { padding: .5rem .75rem; gap: .375rem; }
+  .redeven-gateway-wizard-dialog .redeven-gateway-join-actions > button { padding-inline: .5rem; }
 }
 
 @media (max-height: 600px) and (pointer: fine) {
@@ -999,26 +1181,52 @@
 /* Retained subflows must not contribute to the active panel scroll extent. */
 .redeven-gateway-workspace [hidden] { display: none !important; }
 
-/* Gateway management shares the Welcome content plane and Floe chrome tokens. */
-.redeven-gateway-workspace { --gateway-label-width: 13rem; --gateway-column-gap: 1.5rem; --gateway-control-height: var(--floe-control-height-md); min-width: 0; color: var(--foreground); }
-.redeven-gateway-workspace-header { display: flex; align-items: center; gap: .75rem; padding-block: .25rem 1rem; }
+/* A single bounded workspace keeps the rail, toolbar and setting values aligned. */
+.redeven-gateway-workspace {
+  --gateway-label-width: 12.25rem;
+  --gateway-column-gap: 1.25rem;
+  --gateway-control-height: 2.25rem;
+  --gateway-inset: clamp(1rem, 1.7vw, 1.375rem);
+  --gateway-line: color-mix(in srgb, var(--border) 78%, transparent);
+  --gateway-wash: color-mix(in srgb, var(--primary) 9%, transparent);
+  min-width: 0;
+  max-width: 74rem;
+  margin-inline: auto;
+  color: var(--foreground);
+}
+.redeven-gateway-workspace-header { display: flex; align-items: center; gap: 1rem; padding: .375rem 0 1.5rem; }
 .redeven-gateway-workspace-back { flex: none; }
-.redeven-gateway-workspace-title { display: flex; align-items: center; gap: .75rem; flex: 1; min-width: 0; }
-.redeven-gateway-workspace-title > div:first-of-type { min-width: 0; flex: 1; }
-.redeven-gateway-workspace-title h2 { margin-bottom: .25rem; overflow-wrap: anywhere; font-size: var(--floe-type-heading); font-weight: 600; line-height: var(--floe-line-heading); letter-spacing: var(--floe-tracking-normal, normal); }
-.redeven-gateway-workspace-layout { display: grid; grid-template-columns: 11rem minmax(0,1fr); border-top: 1px solid var(--border); }
-.redeven-gateway-workspace-nav { display: flex; flex-direction: column; align-self: start; gap: .25rem; padding: .75rem .625rem .75rem 0; }
-.redeven-gateway-workspace-nav button { text-align: start; white-space: normal; min-width: 0; padding: .5rem .75rem; min-height: var(--floe-control-height-md); border: 1px solid transparent; border-radius: .375rem; color: var(--muted-foreground); font-size: var(--floe-type-control); cursor: pointer; transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease; }
-.redeven-gateway-workspace-nav button:hover { color: var(--foreground); background: var(--muted); }
-.redeven-gateway-workspace-nav button[aria-current='page'] { color: var(--foreground); background: var(--floe-state-hover); font-weight: 600; border-color: transparent; }
-.redeven-gateway-workspace-nav button:focus-visible { outline: none; border-color: var(--primary); }
-.redeven-gateway-workspace-content { min-width: 0; border-inline-start: 1px solid var(--border); padding: 1.25rem 0 1.25rem 1.5rem; }
+.redeven-gateway-workspace-title { display: flex; align-items: center; gap: .875rem; flex: 1; min-width: 0; }
+.redeven-gateway-workspace-identity { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem 1rem; min-width: 0; flex: 1; }
+.redeven-gateway-workspace-title h2 { overflow-wrap: anywhere; font-size: 1.25rem; font-weight: 620; line-height: 1.35; letter-spacing: -.015em; }
+.redeven-gateway-workspace-identity > .redeven-status-indicator { padding: .25rem .5rem; background: color-mix(in srgb, currentColor 7%, transparent); border-radius: 1rem; }
+.redeven-gateway-workspace-layout { display: grid; grid-template-columns: clamp(10rem, 16vw, 12.5rem) minmax(0, 1fr); gap: clamp(1.5rem, 3vw, 3rem); }
+.redeven-gateway-workspace-nav { display: flex; flex-direction: column; align-self: start; gap: .3125rem; padding: .25rem; margin-inline: -.25rem; }
+.redeven-gateway-workspace-nav button {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  text-align: start;
+  min-width: 0;
+  padding: .625rem .875rem;
+  min-height: 2.625rem;
+  border-radius: .6875rem;
+  color: var(--muted-foreground);
+  font-size: var(--floe-type-control);
+  font-weight: 500;
+  cursor: pointer;
+}
+.redeven-gateway-workspace-nav button svg { width: 1.0625rem; height: 1.0625rem; flex: none; }
+.redeven-gateway-workspace-nav button:hover { color: var(--foreground); background: var(--floe-state-hover); }
+.redeven-gateway-workspace-nav button[aria-current='page'] { color: var(--primary); background: var(--gateway-wash); font-weight: 600; }
+.redeven-gateway-workspace-nav button:focus-visible, .redeven-gateway-members-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.redeven-gateway-workspace-content { min-width: 0; padding-bottom: 1rem; }
 .redeven-gateway-workspace-content [data-floe-control='button'] { min-height: var(--gateway-control-height); }
-.redeven-gateway-workspace-section, .redeven-gateway-connection-form { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+.redeven-gateway-workspace-section, .redeven-gateway-connection-form { display: flex; flex-direction: column; gap: 1.125rem; min-width: 0; }
+.redeven-gateway-workspace-section > button { align-self: flex-start; }
 /* The back affordance sits directly in the form column, so the column's stretch
  * would give it the dialog's full width and centre a short label in empty space.
  * It is a leading action, not a row. */
-.redeven-gateway-connection-form > [data-floe-control='button'] { align-self: start; justify-self: start; width: fit-content; }
 /* The transport choice reads as one more field group: the same 65px rows, the
  * same hairline and surface as the container and SSH groups below it, so the
  * dialog is a list of decisions rather than a card inside a form. */
@@ -1030,20 +1238,20 @@
 .redeven-gateway-transport-help { margin: 0 0 14px; color: var(--muted-foreground); font-size: var(--floe-type-supporting); line-height: 1.65; }
 .redeven-gateway-workspace [hidden], .redeven-center-content [hidden] { display: none !important; }
 .redeven-gateway-workspace-notice { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; font-size: var(--floe-type-control); }
-.redeven-gateway-overview-members { margin: 0; padding: 0; list-style: none; }
-.redeven-gateway-overview-members li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding-block: .75rem; border-top: 1px solid var(--border); font-size: var(--floe-type-control); }
-.redeven-gateway-overview-members strong { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
-.redeven-gateway-overview-members .redeven-status-indicator { flex: none; }
-.redeven-gateway-task-dialog { max-width: min(36rem, calc(100vw - 2rem)); }
-.redeven-welcome-dialog-panel--connection.redeven-gateway-dialog { width: min(40rem, calc(100vw - 2rem)); max-width: min(40rem, calc(100vw - 2rem)); }
+.redeven-gateway-task-dialog { max-width: min(32rem, calc(100vw - 2rem)); }
+.redeven-welcome-dialog-panel--connection.redeven-gateway-dialog { width: min(36rem, calc(100vw - 2rem)); max-width: min(36rem, calc(100vw - 2rem)); }
 @media (max-width: 767px) {
+  .redeven-gateway-workspace-header { gap: .5rem; padding-block: 0 .875rem; }
+  .redeven-gateway-workspace-identity { flex-direction: column; align-items: flex-start; gap: .25rem; }
+  .redeven-gateway-workspace-identity > .redeven-status-indicator { padding: 0; background: none; }
+  .redeven-gateway-workspace-title h2 { font-size: var(--floe-type-heading); }
   .redeven-gateway-workspace-layout { display: block; }
-  .redeven-gateway-workspace-nav { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); padding: .625rem 0; gap: .25rem; border-bottom: 1px solid var(--border); }
-  .redeven-gateway-workspace-nav button { padding: .625rem .375rem; text-align: center; overflow-wrap: anywhere; }
-  .redeven-gateway-workspace-content { border-inline-start: 0; padding: 1rem 0; }
+  .redeven-gateway-workspace-nav { flex-direction: row; overflow-x: auto; margin: 0 0 1rem; scrollbar-width: thin; }
+  .redeven-gateway-workspace-nav button { flex: 1 0 auto; justify-content: center; gap: .375rem; padding: .625rem; font-size: var(--floe-type-supporting); }
+  .redeven-gateway-workspace-nav button span { white-space: nowrap; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .redeven-gateway-workspace-nav button { transition: none; }
+@media (max-width: 580px) {
+  .redeven-gateway-workspace-nav button { flex-direction: column; justify-content: flex-start; min-width: 3.75rem; padding: .5rem; }
 }
 
 .redeven-welcome-surface [hidden] { display: none !important; }
@@ -1060,12 +1268,12 @@
 .redeven-gateway-maintenance { display: flex; flex-direction: column; min-width: 0; font-size: var(--floe-type-control); }
 .redeven-gateway-maintenance .redeven-gateway-section-heading { margin: 0 0 1rem; }
 .redeven-gateway-maintenance :is(h3, h4, dt, dd, button) { font-size: var(--floe-type-control); }
-.redeven-gateway-maintenance-facts { display: grid; gap: .75rem; margin: 0; padding-block: .5rem 1.5rem; }
+.redeven-gateway-maintenance-facts { display: grid; gap: 1rem; margin: 0 0 1.125rem; padding-block: 1.375rem; }
 .redeven-gateway-maintenance-facts > div { display: grid; grid-template-columns: var(--gateway-label-width) minmax(0, 1fr); gap: .25rem var(--gateway-column-gap); min-width: 0; align-items: baseline; }
 .redeven-gateway-maintenance-facts dt { color: var(--muted-foreground); margin: 0; }
 .redeven-gateway-maintenance-facts dd { margin: 0; overflow-wrap: anywhere; }
 .redeven-gateway-maintenance-path { font-family: var(--font-sans); line-height: 1.6; }
-.redeven-gateway-maintenance-row { display: grid; grid-template-columns: var(--gateway-label-width) minmax(0, 1fr); align-items: center; gap: .75rem var(--gateway-column-gap); padding-block: 1rem; border-top: 1px solid var(--border); }
+.redeven-gateway-maintenance-row { display: grid; grid-template-columns: var(--gateway-label-width) minmax(0, 1fr); align-items: center; gap: .75rem var(--gateway-column-gap); padding: 1rem var(--gateway-inset); border-bottom: 1px solid var(--gateway-line); }
 .redeven-gateway-maintenance-row h4 { margin: 0; font-weight: 500; }
 .redeven-gateway-maintenance-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; width: 100%; max-width: 22rem; }
 .redeven-gateway-maintenance-row button { min-width: 0; width: 100%; height: auto; min-height: var(--gateway-control-height); padding-block: .375rem; white-space: normal; text-align: center; line-height: 1.4; }
@@ -1076,28 +1284,50 @@
   .redeven-gateway-maintenance-row { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Gateway pages use one reading column, one toolbar and aligned setting rows. */
-.redeven-gateway-workspace-content > .redeven-gateway-workspace-section { width: 100%; max-width: 54rem; }
-.redeven-gateway-workspace-nav button { display: flex; align-items: center; gap: .5rem; padding-inline: .625rem; }
-.redeven-gateway-workspace-nav button svg { width: .875rem; height: .875rem; flex: none; opacity: .75; }
-.redeven-gateway-workspace :is(.redeven-gateway-section-heading h3, .redeven-gateway-setting-label h3) { display: flex; align-items: center; gap: .625rem; margin: 0; font-size: var(--floe-type-control); font-weight: 600; }
-.redeven-gateway-workspace :is(.redeven-gateway-section-heading h3, .redeven-gateway-item-name) > svg { width: 1rem; height: 1rem; flex: none; color: var(--muted-foreground); }
-.redeven-gateway-count { color: var(--muted-foreground); font-weight: 400; font-variant-numeric: tabular-nums; }
-.redeven-gateway-toolbar-actions { display: flex; align-items: center; gap: .5rem; }
+/* Published addresses, Runtime inventory and device trust are separate actions. */
+.redeven-gateway-workspace .redeven-gateway-section-heading { min-height: 2.625rem; }
+.redeven-gateway-workspace :is(.redeven-gateway-section-heading h3, .redeven-gateway-setting-label h3) { display: flex; align-items: center; gap: .625rem; margin: 0; font-size: var(--floe-type-heading-sm); font-weight: 600; }
+.redeven-gateway-workspace .redeven-gateway-setting-label h3 { font-size: var(--floe-type-control); font-weight: 550; }
+.redeven-gateway-workspace .redeven-gateway-item-name > svg { width: 1rem; height: 1rem; flex: none; color: var(--muted-foreground); }
+.redeven-gateway-count { display: inline-grid; place-items: center; min-width: 1.375rem; padding: .0625rem .375rem; border-radius: .5rem; color: var(--muted-foreground); font-size: var(--floe-type-supporting); font-weight: 500; background: var(--muted); font-variant-numeric: tabular-nums; }
+.redeven-gateway-toolbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .redeven-gateway-item-name { display: inline-flex; align-items: center; gap: .625rem; min-width: 0; }
-.redeven-gateway-overview { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
-.redeven-gateway-address-summary { display: flex; align-items: center; gap: 1rem; min-width: 0; padding-block: .5rem; }
-.redeven-gateway-address-summary > svg { flex: none; width: 1.5rem; height: 1.5rem; color: var(--primary); }
-.redeven-gateway-address-summary > div { display: grid; gap: .375rem; min-width: 0; flex: 1; }
-.redeven-gateway-address-summary strong { font-size: var(--floe-type-body); font-weight: 500; overflow-wrap: anywhere; }
-.redeven-gateway-overview-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
-.redeven-gateway-overview-runtime-section { border-top: 1px solid var(--border); padding-top: 1.25rem; }
-.redeven-gateway-overview-runtime-section .redeven-gateway-section-heading { margin-bottom: .5rem; }
-.redeven-gateway-quiet-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; padding: 2.5rem 1rem; min-height: 10rem; color: var(--muted-foreground); font-size: var(--floe-type-control); text-align: center; }
-.redeven-gateway-quiet-empty > svg { width: 2rem; height: 2rem; stroke-width: 1.25; opacity: .55; }
-.redeven-gateway-clients-panel > .redeven-gateway-settings-section { border-top: 1px solid var(--border); padding-top: .5rem; }
+.redeven-gateway-overview { display: flex; flex-direction: column; gap: 1.125rem; min-width: 0; }
+.redeven-gateway-address-summary, .redeven-gateway-overview-runtime-section, .redeven-gateway-clients-panel > .redeven-gateway-settings-section,
+.redeven-gateway-maintenance-facts, [data-gateway-panel='connection'], .redeven-gateway-workspace .redeven-gateway-policy {
+  background: var(--card);
+  border: 1px solid var(--gateway-line);
+  border-radius: .9375rem;
+  padding-inline: var(--gateway-inset);
+  box-shadow: 0 2px 5px rgb(16 24 48 / .025);
+}
+.redeven-gateway-address-summary {
+  padding: 1.125rem var(--gateway-inset) 1.375rem;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--primary) 6%, var(--card)), var(--card) 85%);
+  border-color: color-mix(in srgb, var(--primary) 12%, var(--border));
+}
+.redeven-gateway-address-heading, .redeven-gateway-origin { display: flex; align-items: center; flex-wrap: wrap; gap: .625rem; }
+.redeven-gateway-address-heading { margin-bottom: .375rem; font-weight: 500; color: var(--muted-foreground); font-size: var(--floe-type-control); }
+.redeven-gateway-address-heading > svg { width: 1.0625rem; height: 1.0625rem; color: var(--primary); }
+.redeven-gateway-address-heading > button { margin-inline-start: auto; }
+.redeven-gateway-origin { flex-wrap: nowrap; }
+.redeven-gateway-origin strong { min-width: 0; font-size: clamp(.9375rem, 1.4vw, 1.125rem); font-weight: 550; letter-spacing: -.01em; overflow-wrap: anywhere; user-select: text; }
+.redeven-gateway-copy { flex: none; color: var(--muted-foreground); }
+.redeven-gateway-copy svg { width: 1rem; height: 1rem; }
+.redeven-gateway-copy-check { color: var(--success); }
+.redeven-gateway-overview-actions { display: flex; flex-wrap: wrap; gap: .625rem; margin-top: 1.25rem; }
+.redeven-gateway-overview-actions > button { min-width: 0; height: auto; white-space: normal; padding-block: .375rem; text-wrap: balance; }
+.redeven-gateway-members-link { display: flex; width: 100%; min-height: 3.625rem; align-items: center; gap: .625rem; cursor: pointer; font-weight: 600; font-size: var(--floe-type-body); }
+.redeven-gateway-members-link > svg { margin-inline-start: auto; width: 1rem; height: 1rem; }
+.redeven-gateway-members-link:hover { color: var(--primary); }
+.redeven-gateway-overview-members { margin: 0; padding: 0; list-style: none; }
+.redeven-gateway-overview-members li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding-block: 1rem; border-top: 1px solid var(--gateway-line); font-size: var(--floe-type-control); }
+.redeven-gateway-overview-members strong { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.redeven-gateway-overview-members .redeven-status-indicator { flex: none; }
+.redeven-gateway-quiet-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .875rem; padding: 1.5rem 1rem 2rem; min-height: 9rem; color: var(--muted-foreground); font-size: var(--floe-type-control); text-align: center; }
+.redeven-gateway-quiet-empty > svg { width: 3rem; height: 3rem; padding: .75rem; border-radius: 1rem; background: var(--gateway-wash); color: var(--primary); }
 .redeven-gateway-clients-panel .redeven-gateway-quiet-empty { min-height: 14rem; }
-.redeven-gateway-identity-details { border-top: 1px solid var(--border); padding-block: .75rem; font-size: var(--floe-type-control); color: var(--muted-foreground); }
+.redeven-gateway-identity-details { padding: .375rem var(--gateway-inset); font-size: var(--floe-type-control); color: var(--muted-foreground); }
 .redeven-gateway-identity-details > summary { display: flex; align-items: center; gap: .625rem; list-style: none; cursor: pointer; min-height: 2rem; }
 .redeven-gateway-identity-details > summary::-webkit-details-marker { display: none; }
 .redeven-gateway-identity-details > summary > svg { flex: none; width: 1rem; height: 1rem; }
@@ -1112,7 +1342,7 @@
 .redeven-gateway-workspace-content > .redeven-gateway-access-notice { margin-bottom: 1.25rem; }
 [data-gateway-panel='connection'] { gap: 0; }
 .redeven-gateway-setting-row { display: grid; grid-template-columns: var(--gateway-label-width) minmax(0, 1fr); gap: .75rem var(--gateway-column-gap); padding-block: 1.25rem; border-bottom: 1px solid var(--border); }
-.redeven-gateway-setting-row:first-child { padding-top: 0; }
+
 .redeven-gateway-setting-label { display: flex; align-items: center; align-self: start; gap: .625rem; min-height: var(--gateway-control-height); }
 .redeven-gateway-setting-label > svg { width: 1rem; height: 1rem; color: var(--muted-foreground); flex: none; }
 .redeven-gateway-help-trigger { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; color: var(--muted-foreground); border-radius: .25rem; cursor: help; }
@@ -1124,30 +1354,24 @@
 .redeven-gateway-listener-status code { font-family: var(--font-sans); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 [data-gateway-panel='connection'] .redeven-gateway-network-advanced { border-top: 0; padding-block: 1rem; }
 [data-gateway-panel='connection'] .redeven-gateway-network-actions { min-height: 3.75rem; padding-block: .75rem; }
-.redeven-gateway-workspace .redeven-gateway-policy { border-block: 1px solid var(--border); border-radius: 0; background: transparent; padding: 1rem 0; }
+.redeven-gateway-workspace .redeven-gateway-policy { padding-block: .875rem; font-size: var(--floe-type-control); }
 .redeven-gateway-setting-value .redeven-gateway-endpoint { padding: 0; border: 0; background: transparent; border-radius: 0; }
 @media (max-width: 1050px) {
   .redeven-gateway-setting-row { grid-template-columns: minmax(0, 1fr); gap: .625rem; }
 }
 @media (max-width: 767px) {
-  .redeven-gateway-workspace-nav button { justify-content: center; }
+  .redeven-gateway-member-policy { grid-template-columns: minmax(0, 1fr); }
+  .redeven-gateway-member-effective { padding: 0; }
 }
 @media (max-width: 480px) {
-  .redeven-gateway-workspace-nav button { flex-direction: column; gap: .375rem; }
   .redeven-gateway-toolbar-actions { margin-inline-start: auto; }
-  .redeven-gateway-address-summary { flex-wrap: wrap; gap: .75rem; }
-  .redeven-gateway-address-summary > button { margin-inline-start: 2.25rem; }
-  .redeven-gateway-overview-actions { display: grid; grid-template-columns: 1fr; }
+  .redeven-gateway-overview-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .redeven-gateway-overview-actions button { padding-inline: .375rem; }
+  .redeven-gateway-member-tools > details { flex-basis: 100%; }
 }
 .redeven-gateway-saved { display: flex; align-items: center; gap: .5rem; color: var(--success); font-size: var(--floe-type-supporting); }
 .redeven-gateway-saved svg { width: 1rem; height: 1rem; }
 .redeven-gateway-workspace-content > .redeven-gateway-workspace-section .redeven-gateway-clients-panel { gap: 1rem; }
-@media (max-width: 767px) {
-  .redeven-gateway-workspace-nav { display: flex; flex-direction: row; overflow-x: auto; }
-  .redeven-gateway-workspace-nav button { flex: 1 0 auto; flex-direction: column; justify-content: flex-start; gap: .375rem; min-width: 4rem; padding: .5rem .625rem; font-size: var(--floe-type-supporting); }
-  .redeven-gateway-workspace-nav button span { white-space: nowrap; overflow-wrap: normal; }
-}
-
 /* Settings and data use the UI face; the narrow editor face stays in code. */
 .redeven-gateway-network-input { height: var(--gateway-control-height); font-family: var(--font-sans); font-size: var(--floe-type-control); letter-spacing: normal; }
 .redeven-gateway-endpoint-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
@@ -1155,6 +1379,11 @@
 .redeven-gateway-network-summary { display: grid; grid-template-columns: var(--gateway-label-width) minmax(0, 1fr) 1rem; align-items: center; column-gap: var(--gateway-column-gap); min-height: 2.25rem; list-style: none; cursor: pointer; }
 .redeven-gateway-network-summary::-webkit-details-marker { display: none; }
 .redeven-gateway-network-advanced__content > .redeven-gateway-setting-label { padding-inline-start: 1.625rem; }
+.redeven-gateway-network-advanced__content > .redeven-gateway-join-field { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+.redeven-gateway-network-advanced__content > .redeven-gateway-join-field .redeven-gateway-picker-trigger { font-size: var(--floe-type-control); }
+@media (min-width: 1051px) {
+  .redeven-gateway-network-advanced__content > .redeven-gateway-join-field { grid-template-columns: subgrid; align-items: center; gap: var(--gateway-column-gap); }
+}
 .redeven-gateway-network-summary-status { color: var(--muted-foreground); font-size: var(--floe-type-supporting); }
 .redeven-gateway-network-summary > svg { height: 1rem; width: 1rem; }
 .redeven-gateway-network-advanced[open] > summary > svg { transform: rotate(180deg); }
@@ -1177,6 +1406,7 @@
 }
 @media (max-width: 1050px) {
   .redeven-gateway-network-advanced__content { grid-template-columns: minmax(0, 1fr); }
+  .redeven-gateway-network-advanced__content > .redeven-gateway-setting-label { padding-inline-start: 0; }
   .redeven-gateway-network-summary { grid-template-columns: auto minmax(0, 1fr) 1rem; column-gap: 1rem; }
   .redeven-gateway-network-summary-status { text-align: end; }
   .redeven-gateway-maintenance-facts > div { grid-template-columns: 9rem minmax(0, 1fr); gap: .25rem 1rem; }
@@ -1188,3 +1418,46 @@
   .redeven-gateway-client-metadata { gap: .75rem 1rem; }
   .redeven-gateway-maintenance-facts > div { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Keep each task in its owning dialog. Only the active stage moves. */
+.redeven-gateway-wizard-dialog .redeven-gateway-join-target { min-height: 1.75rem; }
+.redeven-gateway-join-target > svg { color: var(--primary); }
+.redeven-gateway-join-scroll > .redeven-gateway-step-actions { margin-top: auto; justify-content: flex-end; }
+.redeven-gateway-wizard-dialog .redeven-gateway-connect-stage { padding-block: 1rem; }
+.redeven-gateway-wizard-dialog .redeven-gateway-join-actions { align-items: center; }
+.redeven-gateway-wizard-dialog .redeven-gateway-join-actions > button:last-child { margin-inline-start: auto; }
+.redeven-gateway-wizard-dialog .redeven-gateway-connect-progress.invisible { display: none; }
+.redeven-gateway-join-scroll > .redeven-gateway-connect-stage { margin-block: auto; }
+
+.redeven-gateway-join-summary > div:last-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+.redeven-gateway-join-content > .redeven-gateway-settings-section[data-gateway-enrollment-result] {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1.5rem;
+  align-items: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.redeven-gateway-result-icon { flex: none; width: 3rem; height: 3rem; padding: .75rem; margin-top: auto; border-radius: 1rem; background: color-mix(in srgb, currentColor 9%, transparent); }
+[data-gateway-enrollment-result] h3 { font-size: var(--floe-type-heading); font-weight: 600; }
+[data-gateway-enrollment-result] .redeven-gateway-dialog-actions { margin-top: auto; width: 100%; }
+.redeven-gateway-join-invitation, .redeven-gateway-invitation-card { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .redeven-gateway-workspace-nav button,
+  .redeven-gateway-onboarding-choices > button,
+  .redeven-gateway-members-link { transition: color 150ms ease, background-color 180ms ease, border-color 180ms ease; }
+  .redeven-gateway-onboarding-choices > button > svg:last-child,
+  .redeven-gateway-members-link > svg,
+  .redeven-gateway-disclosure > summary > svg:last-child { transition: transform 210ms cubic-bezier(.2,.8,.2,1); }
+  .redeven-gateway-onboarding-choices > button:enabled:is(:hover, :focus-visible) > svg:last-child,
+  .redeven-gateway-members-link:hover > svg { transform: translateX(2px); }
+  .redeven-gateway-workspace-section:not([hidden]),
+  .redeven-gateway-join-scroll > .redeven-gateway-join-section:not([hidden]),
+  .redeven-gateway-onboarding-choices:not([hidden]),
+  [data-gateway-invite-others]:not([hidden]) { animation: redeven-gateway-content-in 180ms cubic-bezier(.2,.8,.2,1); }
+  .redeven-gateway-copy-check, .redeven-gateway-result-icon { animation: redeven-gateway-confirm 260ms cubic-bezier(.2,.85,.3,1.16); }
+  .redeven-gateway-connect-progress:not(.invisible) .redeven-gateway-connect-progress-dot { animation: redeven-gateway-breathe 1.35s ease-in-out infinite; }
+}
+@keyframes redeven-gateway-confirm { from { opacity: 0; transform: scale(.78); } to { opacity: 1; transform: scale(1); } }
+@keyframes redeven-gateway-breathe { 50% { opacity: .48; transform: scale(.85); } }

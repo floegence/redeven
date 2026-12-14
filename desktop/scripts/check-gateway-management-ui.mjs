@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
+import { chromium, webkit } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
 import { createSSHSettingsPreviewServer } from './ssh-settings-preview.mjs';
 
-const output = fileURLToPath(new URL('../dist/gateway-management-acceptance/', import.meta.url));
+const output = process.env.FLOEGENCE_TEST_REPORTS || fileURLToPath(new URL('../dist/gateway-management-acceptance/', import.meta.url));
 await mkdir(output, { recursive: true });
 const server = await createSSHSettingsPreviewServer(0, ['environment-settings.html']);
 await server.watcher.close();
-const browser = await chromium.launch({ headless: true });
+const browser = await (process.env.REDEVEN_GATEWAY_QA_BROWSER === 'webkit' ? webkit : chromium).launch({ headless: true });
 const report = { cases: [], errors: [] };
 async function settleVisuals(page) {
   await page.evaluate(async () => {
@@ -30,7 +30,7 @@ try {
   const snapshot = { ...source, gateway_sources: [gateway], open_windows: [] };
   for (const locale of locales) {
     const i18n = createDesktopI18n(locale);
-    for (const width of [390, 430, 768, 1280]) {
+    for (const width of (process.env.REDEVEN_GATEWAY_QA_WIDTHS || '390,430,768,1280').split(',').map(Number)) {
       const dark = width === 430 || width === 1280;
       const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: dark ? 'dark' : 'light', reducedMotion: dark ? 'no-preference' : 'reduce' });
       const page = await context.newPage(); page.setDefaultTimeout(10000);
@@ -108,6 +108,15 @@ try {
           });
           assert.ok(metrics.overflow <= 1 && metrics.left >= 0 && metrics.right <= width + 1, locale + '/' + width + ' fits: ' + JSON.stringify(metrics));
           assert.ok(metrics.excess <= 32, 'No blank scroll tail: ' + JSON.stringify(metrics));
+          if (index === 2) {
+            const details = panel.locator('.redeven-gateway-member-tools details');
+            assert.equal(await details.evaluate(element => element.open), false);
+            await details.locator('summary').click();
+            await details.locator('code').waitFor();
+            await details.locator('summary').click();
+            await settleVisuals(page);
+            await workspace.screenshot({ path: output + '/' + locale + '-' + width + '-members.png' });
+          }
           if (index === 4) {
             await button(panel, 'gatewayMaintenance.reinstall').waitFor();
             assert.equal(await button(panel, 'environmentCenter.gatewayActionUpdate').isEnabled(), true);
@@ -158,7 +167,10 @@ try {
         const clientsPanel = workspace.locator('#gateway-management-clients');
         await button(clientsPanel, 'common.refresh').click();
         assert.ok(await button(clientsPanel, 'gatewayClients.revoke').isDisabled(), 'Unknown revocation fences mutations after refresh');
-        await button(clientsPanel, 'gatewayMembers.operationReviewed').click();
+        const notice = clientsPanel.getByRole('button', { name: i18n.t('gatewayMembers.operationUnknown', { id: 'qa-uncertain-revocation' }) });
+        await notice.click();
+        const review = page.locator(`[id=${JSON.stringify(await notice.getAttribute('aria-controls'))}]`);
+        await button(review, 'gatewayMembers.operationReviewed').click();
         assert.equal(await page.evaluate(() => window.settingsFixture.requests.filter(request => request.kind === 'revoke_gateway_client').length), 1, 'Review never repeats revocation');
         await page.evaluate(() => { window.gatewayUnknownRevocation = false; });
         const beforeRevoke = await page.evaluate(() => window.settingsFixture.requests.length);
@@ -174,9 +186,31 @@ try {
         await reauthorize.click();
         assert.equal(await page.evaluate(()=>window.settingsFixture.requests.filter(request=>request.kind==='pair_gateway').length),1);
         await button(nav, 'gatewayClients.runtimes').click(); await button(workspace, 'gatewayExperience.connectRuntime').click();
+        await settleVisuals(page);
+        await page.screenshot({ path: output + '/' + locale + '-' + width + '-runtime-choice.png' });
         await button(dialog, 'gatewayExperience.otherRuntime').click();
         await button(dialog, 'gatewayMembers.createInvitation').click();
         await dialog.getByRole('timer').waitFor();
+        await settleVisuals(page);
+        assert.ok(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth + 1));
+        const delivery = await dialog.evaluate(element => {
+          const rect = node => node.getBoundingClientRect();
+          const rows = Array.from(element.querySelectorAll('.redeven-gateway-delivery-row'), row => {
+            const value = rect(row.querySelector('.redeven-gateway-delivery-value, .redeven-gateway-picker-trigger'));
+            const copy = rect(row.querySelector('.redeven-gateway-copy'));
+            return { gap: copy.x - value.right, overlap: Math.min(copy.bottom, value.bottom) - Math.max(copy.y, value.y) };
+          });
+          const timer = rect(element.querySelector('[role=timer]'));
+          const renew = rect(element.querySelector('.redeven-gateway-issue-footer button'));
+          return { height: rect(element).height, rows, footerAligned: timer.top < renew.bottom && timer.bottom > renew.top };
+        });
+        assert.equal(delivery.rows.length, 2);
+        assert.ok(delivery.rows.every(row => row.gap >= 0 && row.overlap >= 24), 'Each copy button sits next to its value');
+        if (width >= 768 || locale === 'zh-CN') {
+          assert.ok(delivery.footerAligned, 'Expiry and regeneration share one line');
+          assert.ok(delivery.height < 360, 'Invitation fits a compact dialog: ' + delivery.height);
+        }
+        await page.screenshot({ path: output + '/' + locale + '-' + width + '-invitation.png' });
         await button(dialog, 'common.close').click(); await page.locator('[data-floe-dialog-panel].redeven-gateway-dialog').waitFor({ state: 'detached' });
         await button(nav, 'gatewayExperience.maintenance').click();
         await button(workspace, 'environmentCenter.gatewayActionRestart').click();
@@ -201,6 +235,8 @@ try {
         await button(workspace, 'gatewayExperience.moreActions').click();
         await page.getByRole('menuitem', { name: i18n.t('gatewayExperience.editConnection'), exact: true }).click();
         await dialog.locator('#gateway-name').fill('Connection draft');
+        await settleVisuals(page);
+        await page.screenshot({ path: output + '/' + locale + '-' + width + '-edit.png' });
         await button(dialog, 'common.cancel').click(); await page.locator('[data-floe-dialog-panel].redeven-gateway-dialog').waitFor({ state: 'detached' });
         await settleVisuals(page);
         await page.screenshot({ path: output + '/' + locale + '-' + width + '-overview.png' });
@@ -225,7 +261,7 @@ try {
         await button(workspace, 'common.refresh').click();
         await workspace.getByText(i18n.t('gatewayWorkspace.emptyClients'), { exact: true }).waitFor();
         assert.equal(await workspace.locator('#gateway-management-clients h3').count(), 1, 'Client page has one heading and toolbar');
-        assert.equal(await workspace.locator('#gateway-management-clients [role=alert]').count(), 0, 'No stale access error');
+        assert.deepEqual((await workspace.locator('#gateway-management-clients [role=alert]').allTextContents()).filter(text => text.trim()), [], 'No stale access error');
         await settleVisuals(page);
         await page.screenshot({ path: output + '/' + locale + '-' + width + '-clients-empty.png' });
         await button(nav, 'gatewayExperience.network').click();
@@ -274,7 +310,7 @@ try {
         await page.screenshot({ path: output + '/' + locale + '-' + width + '-recovery-confirmation.png' });
         await button(dialog, 'common.close').first().click();
         await page.locator('[data-floe-dialog-panel].redeven-gateway-dialog').waitFor({ state: 'detached' });
-        report.cases.push({ locale, width, dark, sections: keys.length, draftsRetained: true, explicitIssuance: true, serviceConfirmed: true, revocationConfirmed: true, keyboardMenu: true });
+        report.cases.push({ locale, width, dark, delivery, sections: keys.length, draftsRetained: true, explicitIssuance: true, serviceConfirmed: true, revocationConfirmed: true, keyboardMenu: true });
       } catch (error) {
         await page.screenshot({ path: output + '/failure-' + locale + '-' + width + '.png', fullPage: true });
         throw error;

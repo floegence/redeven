@@ -7984,28 +7984,20 @@ function ConnectEnvironmentSurface(props: Readonly<{
                 <Show when={props.activeTab === 'gateways'}>
                   <>
                     <Show when={totalGatewaySourceCount() > 1 || props.gatewaySourceFilter !== ''}>
-                    <button
-                      type="button"
-                      class="redeven-provider-pill"
-                      data-active={props.gatewaySourceFilter === ''}
-                      aria-pressed={props.gatewaySourceFilter === ''}
-                      onClick={() => props.setGatewaySourceFilter('')}
-                    >
-                      {props.i18n.t('environmentCenter.allFilter')} ({totalGatewaySourceCount()})
-                    </button>
-                    <For each={gatewayFilterOptions()}>
-                      {(option) => (
-                        <button
-                          type="button"
-                          class="redeven-provider-pill"
-                          data-active={props.gatewaySourceFilter === option.value}
-                          aria-pressed={props.gatewaySourceFilter === option.value}
-                          onClick={() => props.setGatewaySourceFilter(option.value)}
-                        >
-                          {option.label} ({option.count})
-                        </button>
-                      )}
-                    </For>
+                      <Dropdown
+                        align="end" triggerClass="redeven-gateway-filter"
+                        triggerAriaLabel={props.i18n.t('environmentCenter.gatewayFilter')}
+                        trigger={<>
+                          <span>{gatewayFilterOptions().find(option => option.value === props.gatewaySourceFilter)?.label ?? props.i18n.t('gatewayExperience.allGateways')}</span>
+                          <ChevronDown aria-hidden="true" />
+                        </>}
+                        value={props.gatewaySourceFilter || 'all'}
+                        items={() => [
+                          { id: 'all', label: props.i18n.t('gatewayExperience.allGateways') },
+                          ...gatewayFilterOptions().map(option => ({ id: option.value, label: option.label })),
+                        ]}
+                        onSelect={id => props.setGatewaySourceFilter(id === 'all' ? '' : id)}
+                      />
                     </Show>
                     <div class="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
                       <span>{props.i18n.t('environmentCenter.gatewaysCount', { count: props.gatewaySources.length })}</span>
@@ -10592,10 +10584,8 @@ function GatewaySourcesPanel(props: Readonly<{
     <Show
       when={gatewaySourceIDs().length > 0}
       fallback={(
-        <div class="redeven-empty-panel rounded-lg border border-dashed border-border/70 bg-card/70 px-5 py-8 text-center">
-          <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-md border border-border/70 bg-muted/20 text-muted-foreground">
-            <ShieldCheck class="h-5 w-5" />
-          </div>
+        <div class="redeven-gateway-library-empty">
+          <span class="redeven-gateway-card__mark"><GatewayMark /></span>
           <div class="mt-4 text-[length:var(--floe-type-body)] font-semibold text-foreground">{props.i18n.t('environmentCenter.noGatewaysTitle')}</div>
           <div class="mx-auto mt-1 max-w-md text-xs text-muted-foreground">{props.i18n.t('environmentCenter.noGatewaysDescription')}</div>
           <Button
@@ -11295,11 +11285,10 @@ function GatewaySourceOwner(props: Readonly<{
     : props.gateway.last_sync_error_code === 'GATEWAY_PROTOCOL_VERSION_UNSUPPORTED' ? 'gatewayAccess.protocolMismatch'
     : catalogFailed() ? (row().environment_count > 0 ? 'gatewayAccess.environmentListStale' : 'gatewayAccess.unavailable')
     : !catalogReady() ? 'gatewayAccess.directoryPending' : 'gatewayAccess.directoryIntro');
-  const transportLabel = createMemo(() => props.i18n.t({
-    url: 'connectionDialog.gatewayTransportUrl', local_host: 'gatewayAccess.localService',
-    local_container: 'connectionDialog.localContainer', ssh_host: 'connectionDialog.gatewayTransportSshHost',
-    ssh_container: 'connectionDialog.gatewayTransportSshContainer',
-  }[props.gateway.connection_kind] as DesktopTranslationKey));
+  const transportLabel = () => props.i18n.t(gatewayTransports[props.gateway.connection_kind].label);
+  const cardAddress = () => props.gateway.connection_kind === 'local_host'
+    ? props.gateway.endpoints?.[0]?.address
+    : row().endpoint_label;
   const trustLabel = createMemo(() => props.i18n.t({
     paired: 'environmentCenter.gatewayPanelTrustPaired', unpaired: 'environmentCenter.gatewayPanelTrustNotPaired',
     trust_changed: 'environmentCenter.gatewayPanelTrustReviewRequired', revoked: 'environmentCenter.gatewayPanelTrustRevoked',
@@ -11932,14 +11921,14 @@ function GatewaySourceOwner(props: Readonly<{
             <h2 id={gatewayHeadingID} class="redeven-gateway-card__name" title={row().label}><button type="button" class="cursor-pointer text-left" onClick={() => props.openCreateGatewaySetup(props.gateway)}>{row().label}</button></h2>
             <div class="redeven-gateway-card__connection">
               <span>{transportLabel()}</span>
-              <Show when={props.gateway.connection_kind !== 'local_host' && row().endpoint_label}>
-                <span class="redeven-gateway-card__endpoint" title={row().endpoint_label}>{row().endpoint_label}</span>
+              <Show when={cardAddress()}>
+                <span class="redeven-gateway-card__endpoint" title={cardAddress()}>{cardAddress()}</span>
               </Show>
             </div>
           </div>
         </div>
         <div class="redeven-gateway-card__menu">
-          <Button size="sm" variant="outline" icon={LayoutDashboard} onClick={() => props.openCreateGatewaySetup(props.gateway)}>{props.i18n.t('gatewayExperience.manage')}</Button>
+          <Button size="sm" variant="ghost" icon={LayoutDashboard} onClick={() => props.openCreateGatewaySetup(props.gateway)}>{props.i18n.t('gatewayExperience.manage')}</Button>
           <Dropdown align="end" class="redeven-gateway-object-menu" triggerClass="redeven-gateway-more-trigger" trigger={<MoreHorizontal class="h-3.5 w-3.5" />} triggerAriaLabel={moreActionsForLabel()} items={() => [
             { id: 'edit', label: props.i18n.t('gatewayExperience.editConnection'), icon: Settings },
             { id: 'toggle', label: props.i18n.t(props.gateway.local_enabled === false ? 'gatewayExperience.enableConnection' : 'gatewayExperience.disableConnection'), icon: PowerIcon, disabled: !props.available || primaryActionRunning() },
@@ -11964,7 +11953,7 @@ function GatewaySourceOwner(props: Readonly<{
           <span class="redeven-gateway-card__status" aria-live="polite"><EnvironmentStatusIndicator tone={props.available ? row().status_tone : 'warning'} title={directoryDetail()}>
             {props.available ? localizedGatewaySourceStatusLabel(props.i18n, row().status_label) : props.i18n.t('progress.needsAttention')}
           </EnvironmentStatusIndicator></span>
-          <span class="redeven-gateway-card__trust">{trustLabel()}</span>
+          <span class="redeven-gateway-card__trust"><Shield aria-hidden="true" />{trustLabel()}</span>
           <div class="redeven-gateway-card__directory">
             <div class="redeven-gateway-card__directory-row">
               <button type="button" class="redeven-gateway-card__directory-link"
@@ -11972,6 +11961,7 @@ function GatewaySourceOwner(props: Readonly<{
                 aria-expanded={environmentsOpen() && row().environment_count > 0} aria-controls={environmentsOpen() && row().environment_count > 0 ? environmentListID : undefined}
                 onClick={() => row().environment_count === 0 ? props.openCreateGatewaySetup(props.gateway, 'runtimes') : setEnvironmentsOpen(value => !value)}>
                 <span class="redeven-gateway-card__count-value">
+                  <Terminal aria-hidden="true" class="h-3.5 w-3.5" />
                   <span class="redeven-gateway-card__count">{catalogReady() || row().environment_count > 0 ? props.i18n.tn('plural.environmentCount', row().environment_count) : '—'}</span>
                   <Show when={row().environment_count > 0}><ChevronRight class="redeven-gateway-card__disclosure h-3 w-3" /></Show>
                 </span>
@@ -13316,6 +13306,14 @@ function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JS
   );
 }
 
+const gatewayTransports = {
+  url: { label: 'connectionDialog.gatewayTransportUrl', icon: Globe },
+  local_host: { label: 'gatewayAccess.localService', icon: Monitor },
+  ssh_host: { label: 'connectionDialog.gatewayTransportSshHost', icon: Terminal },
+  local_container: { label: 'connectionDialog.localContainer', icon: GatewayPackageIcon },
+  ssh_container: { label: 'connectionDialog.gatewayTransportSshContainer', icon: GatewayPackageIcon },
+} as const;
+
 function GatewayWorkspace(props: Readonly<{
   pageVisible: boolean;
   onBack: () => void;
@@ -13360,6 +13358,14 @@ function GatewayWorkspace(props: Readonly<{
   onSave: () => Promise<void>;
 }>) {
   const connectionKind = createMemo(() => props.state?.connection_kind ?? 'url');
+  const deploymentKinds = createMemo(() => {
+    const kinds: DesktopGatewayConnectionKind[] = ['ssh_host', 'local_container', 'ssh_container'];
+    if (props.nativeHostSupported) kinds.unshift('local_host');
+    return kinds;
+  });
+  let connectionForm: HTMLDivElement | undefined;
+  let existingChoice: HTMLButtonElement | undefined;
+  let managedChoice: HTMLButtonElement | undefined;
   const managedSession = () => props.state?.mode === 'edit';
   const hostManaged = () => connectionKind() !== 'url';
   const canManage = () => props.available && hostManaged() && props.gateway?.permissions?.manage_attachments === true;
@@ -13373,8 +13379,10 @@ function GatewayWorkspace(props: Readonly<{
     return hostManaged() || selected === 'runtimes' ? selected : 'overview';
   };
   const [refreshing, setRefreshing] = createSignal(false);
-  const [returnToClient, setReturnToClient] = createSignal(false);
-  createEffect(on(() => props.state?.opening_id, () => setReturnToClient(false)));
+  const [networkOrigin, setNetworkOrigin] = createSignal<'clients' | 'runtimes'>();
+  createEffect(on([() => props.state?.opening_id, activeTab], ([opening, tab], previous) => {
+    if (tab !== 'network' || opening !== previous?.[0]) setNetworkOrigin(undefined);
+  }));
   async function refreshGateway() {
     const id = props.gateway?.connection_id;
     if (!id || refreshing()) return;
@@ -13389,15 +13397,48 @@ function GatewayWorkspace(props: Readonly<{
     const state = props.state;
     return state ? { opening: state.opening_id, visited: new Set([...(previous?.opening === state.opening_id ? previous.visited : []), state.settings_tab]) } : undefined;
   });
-  const selectTab = (tab: typeof tabs[number]) => props.updateField('settings_tab', tab);
+  let navigation: HTMLElement | undefined;
+  createEffect(on([activeTab, () => props.pageVisible], () => {
+    if (!props.pageVisible || !navigation) return;
+    const selected = navigation.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!selected || navigation.scrollWidth <= navigation.clientWidth) return;
+    const rail = navigation.getBoundingClientRect();
+    const item = selected.getBoundingClientRect();
+    if (item.left < rail.left || item.right > rail.right) {
+      navigation.scrollLeft += item.left - rail.left + (item.width - rail.width) / 2;
+    }
+  }));
+  const selectTab = (tab: typeof tabs[number]) => {
+    if (tab === activeTab()) return;
+    const moveFocus = !navigation?.contains(document.activeElement);
+    props.updateField('settings_tab', tab);
+    if (moveFocus) navigation?.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true });
+  };
   const connectionOpen = () => !!props.state && (props.state.mode === 'create' || props.state.editing_connection === true) && !props.hidden;
   const closeConnection = () => managedSession() ? props.updateField('editing_connection', false) : props.onOpenChange(false);
+  const connectionTitle = () => {
+    if (managedSession()) return props.i18n.t('gatewayExperience.editConnection');
+    if (choosingIntent()) return props.i18n.t('connectionDialog.addGatewayTitle');
+    return props.i18n.t(hostManaged() ? 'gatewayExperience.deployNew' : 'gatewayExperience.connectExisting');
+  };
+  function backToIntent() {
+    const wasURL = connectionKind() === 'url';
+    props.updateField('onboarding_intent', '');
+    props.updateField('ssh_password', '');
+    props.updateField('access_code', '');
+    (wasURL ? existingChoice : managedChoice)?.focus();
+  }
   const isSSHBacked = createMemo(() => connectionKind() === 'ssh_host' || connectionKind() === 'ssh_container');
   const [advancedState, setAdvancedState] = createSignal({ open: false, initialized_for_state_key: 'closed' });
   const showSSHAdvanced = () => isSSHBacked() && advancedState().open;
   const row = () => props.gateway ? buildGatewaySourceRowModel(props.gateway) : undefined;
   const connectClient = () => { selectTab('clients'); props.updateField('client_enrollment', true); };
   const connectRuntime = () => { selectTab('runtimes'); props.updateField('runtime_enrollment', true); };
+  function configureAddress(origin: 'clients' | 'runtimes') {
+    props.updateField(origin === 'clients' ? 'client_enrollment' : 'runtime_enrollment', false);
+    selectTab('network');
+    setNetworkOrigin(origin);
+  }
   const serviceAction = (operation: string): GatewaySourceActionModel => ({ intent: (operation + '_gateway') as GatewaySourceActionModel['intent'], label: operation[0].toUpperCase() + operation.slice(1) + ' Gateway', variant: 'outline', enabled: props.available });
   let workspaceBack: HTMLButtonElement | undefined, editCancel: HTMLButtonElement | undefined;
   const notices = (restoreFocus: () => HTMLElement | undefined) => <DesktopTargetFeedback i18n={props.i18n}
@@ -13414,7 +13455,12 @@ function GatewayWorkspace(props: Readonly<{
       <section data-gateway-management-page hidden={!props.pageVisible} inert={!props.pageVisible} class="redeven-gateway-workspace" aria-label={props.gateway?.display_name ?? props.state?.display_name}>
         <header class="redeven-gateway-workspace-header">
           <Button ref={workspaceBack} variant="ghost" size="icon" icon={ArrowLeft} class="redeven-gateway-workspace-back" aria-label={props.i18n.t('gatewayExperience.allGateways')} title={props.i18n.t('gatewayExperience.allGateways')} onClick={props.onBack} />
-          <div class="redeven-gateway-workspace-title"><span class="redeven-gateway-card__mark" aria-hidden="true"><GatewayMark /></span><div><h2>{props.gateway?.display_name ?? props.state?.display_name}</h2><EnvironmentStatusIndicator tone={row()?.status_tone ?? 'neutral'}>{localizedGatewaySourceStatusLabel(props.i18n, row()?.status_label ?? '')}</EnvironmentStatusIndicator></div>
+          <div class="redeven-gateway-workspace-title">
+            <span class="redeven-gateway-card__mark" aria-hidden="true"><GatewayMark /></span>
+            <div class="redeven-gateway-workspace-identity">
+              <h2>{props.gateway?.display_name ?? props.state?.display_name}</h2>
+              <EnvironmentStatusIndicator tone={row()?.status_tone ?? 'neutral'}>{localizedGatewaySourceStatusLabel(props.i18n, row()?.status_label ?? '')}</EnvironmentStatusIndicator>
+            </div>
             {notices(() => workspaceBack)}
             <Dropdown align="end" triggerClass="redeven-gateway-more-trigger" trigger={<MoreHorizontal class="h-3.5 w-3.5" />} triggerAriaLabel={props.i18n.t('gatewayExperience.moreActions')} items={() => [
               { id: 'edit', label: props.i18n.t('gatewayExperience.editConnection'), icon: Settings },
@@ -13424,7 +13470,7 @@ function GatewayWorkspace(props: Readonly<{
           </div>
         </header>
         <div class="redeven-gateway-workspace-layout">
-          <nav data-gateway-management-nav class="redeven-gateway-workspace-nav" aria-label={props.i18n.t('environmentCenter.gatewayActionOpenSettings')}>
+          <nav ref={navigation} data-gateway-management-nav class="redeven-gateway-workspace-nav" aria-label={props.i18n.t('environmentCenter.gatewayActionOpenSettings')}>
             <For each={visibleTabs()}>{tab => <button type="button" aria-current={activeTab() === tab ? 'page' : undefined} aria-controls={'gateway-management-' + tab} aria-label={sectionLabel(tab)} onClick={() => selectTab(tab)}><Dynamic component={sectionIcons[tab]} aria-hidden="true" /><span>{tab === 'maintenance' ? props.i18n.t('gatewayWorkspace.maintenanceNav') : sectionLabel(tab)}</span></button>}</For>
           </nav>
           <div class="redeven-gateway-workspace-content">
@@ -13459,9 +13505,20 @@ function GatewayWorkspace(props: Readonly<{
                 </section>
               </Show>
               <Show when={hostManaged() && sectionSession()?.visited.has(tab)}>
-                <Show when={tab === 'clients'}><GatewayClientsPanel onNetwork={canManageNetwork() ? () => {props.updateField('client_enrollment', false); setReturnToClient(true); selectTab('network');} : undefined} showAvailabilityNotice={false} suspended={props.hidden} onPresenceChange={present => dialogPresence('clients', present)} available={canManage()} connectionID={props.state?.connection_id ?? ''} currentClientKeyID={props.gateway?.client_key_id} endpoints={props.gateway?.endpoints} enrolling={props.state?.client_enrollment ?? false} onEnrollmentChange={value => props.updateField('client_enrollment', value)} i18n={props.i18n} /></Show>
-                <Show when={tab === 'runtimes'}><RuntimeAttachmentsPanel showAvailabilityNotice={false} suspended={props.hidden} onPresenceChange={present => dialogPresence('runtimes', present)} available={props.available} gateway={props.gateway} i18n={props.i18n} refresh={props.refresh} onEnroll={props.onEnroll} enrolling={props.state?.runtime_enrollment} onEnrollmentChange={value => props.updateField('runtime_enrollment', value)} onNetwork={() => selectTab('network')} section="runtimes" /></Show>
-                <Show when={tab === 'network'}><Show when={returnToClient()}><Button variant="ghost" size="sm" icon={ArrowLeft} onClick={() => {setReturnToClient(false); connectClient();}}>{props.i18n.t('gatewayExperience.connectClient')}</Button></Show><RuntimeAttachmentsPanel showAvailabilityNotice={false} available={canManageNetwork()} gateway={props.gateway} i18n={props.i18n} refresh={props.refresh} onRestart={() => props.onService(serviceAction('restart'))} section="connection" /><RuntimeAttachmentsPanel showAvailabilityNotice={false} available={canManageNetwork()} gateway={props.gateway} i18n={props.i18n} refresh={props.refresh} section="policy" /></Show>
+                <Show when={tab === 'clients'}><GatewayClientsPanel onNetwork={canManageNetwork() ? () => configureAddress('clients') : undefined} showAvailabilityNotice={false} suspended={props.hidden} onPresenceChange={present => dialogPresence('clients', present)} available={canManage()} connectionID={props.state?.connection_id ?? ''} currentClientKeyID={props.gateway?.client_key_id} endpoints={props.gateway?.endpoints} enrolling={props.state?.client_enrollment ?? false} onEnrollmentChange={value => props.updateField('client_enrollment', value)} i18n={props.i18n} /></Show>
+                <Show when={tab === 'runtimes'}><RuntimeAttachmentsPanel showAvailabilityNotice={false} suspended={props.hidden} onPresenceChange={present => dialogPresence('runtimes', present)} available={props.available} gateway={props.gateway} i18n={props.i18n} refresh={props.refresh} onEnroll={props.onEnroll} enrolling={props.state?.runtime_enrollment} onEnrollmentChange={value => props.updateField('runtime_enrollment', value)} onNetwork={canManageNetwork() ? () => configureAddress('runtimes') : undefined} section="runtimes" /></Show>
+                <Show when={tab === 'network'}>
+                  <Show when={networkOrigin()}>{origin =>
+                    <Button class="self-start" variant="ghost" size="sm" icon={ArrowLeft}
+                      onClick={() => origin() === 'clients' ? connectClient() : connectRuntime()}>
+                      {props.i18n.t(origin() === 'clients' ? 'gatewayExperience.connectClient' : 'gatewayMembers.invite')}
+                    </Button>
+                  }</Show>
+                  <RuntimeAttachmentsPanel showAvailabilityNotice={false} available={canManageNetwork()} gateway={props.gateway}
+                    i18n={props.i18n} refresh={props.refresh} onRestart={() => props.onService(serviceAction('restart'))} section="connection" />
+                  <RuntimeAttachmentsPanel showAvailabilityNotice={false} available={canManageNetwork()} gateway={props.gateway}
+                    i18n={props.i18n} refresh={props.refresh} section="policy" />
+                </Show>
                 <Show when={tab === 'maintenance' && props.gateway}>{gateway => <GatewayMaintenancePanel gateway={gateway()} i18n={props.i18n} available={props.available} busy={props.busyState.action !== IDLE_LAUNCHER_BUSY_STATE.action} onAction={props.onService} />}</Show>
               </Show>
             </section>}</For>
@@ -13469,28 +13526,69 @@ function GatewayWorkspace(props: Readonly<{
         </div>
       </section>
     </Show>
-    <Dialog closeLabel={props.i18n.t('common.close')} open={connectionOpen()} onOpenChange={open => { if (!open) closeConnection(); }} onPresenceChange={present => dialogPresence('connection', present)} title={props.i18n.t(managedSession() ? 'gatewayExperience.editConnection' : 'connectionDialog.addGatewayTitle')} class={cn(CONNECTION_DIALOG_CLASS, 'redeven-gateway-dialog')} footer={<div class="flex items-center justify-end gap-2">{notices(() => editCancel)}<Button ref={editCancel} size="sm" variant="outline" onClick={closeConnection}>{props.i18n.t('common.cancel')}</Button><Show when={!choosingIntent()}><Button size="sm" icon={Save} loading={busyStateMatchesAction(props.busyState, 'upsert_gateway')} disabled={!props.available || props.busyState.action !== IDLE_LAUNCHER_BUSY_STATE.action} onClick={() => void props.onSave()}>{props.i18n.t('connectionDialog.saveGateway')}</Button></Show></div>}>
-      <div class="redeven-gateway-connection-form"><Show when={choosingIntent()}><div class="redeven-gateway-onboarding-choices" data-gateway-onboarding-intent><Button variant="outline" onClick={() => { props.updateField('onboarding_intent', 'connect'); props.updateField('connection_kind', 'url'); }}><span><strong>{props.i18n.t('gatewayExperience.connectExisting')}</strong><span class="block text-xs text-muted-foreground">{props.i18n.t('gatewayExperience.connectExistingHelp')}</span></span></Button><Button variant="outline" onClick={() => { props.updateField('onboarding_intent', 'deploy'); props.updateField('connection_kind', props.nativeHostSupported ? 'local_host' : 'ssh_host'); }}><span><strong>{props.i18n.t('gatewayExperience.deployNew')}</strong><span class="block text-xs text-muted-foreground">{props.i18n.t('gatewayExperience.deployNewHelp')}</span></span></Button></div></Show><Show when={!choosingIntent()}>
-        <Show when={props.state?.mode === 'create'}><Button variant="ghost" size="sm" onClick={() => { props.updateField('onboarding_intent', ''); props.updateField('ssh_password', ''); props.updateField('access_code', ''); }}>{props.i18n.t('gatewayJoin.back')}</Button></Show>
+    <Dialog open={connectionOpen()} onOpenChange={open => { if (!open) closeConnection(); }}
+      onPresenceChange={present => dialogPresence('connection', present)} title={connectionTitle()}
+      closeLabel={props.i18n.t('common.close')} class={cn(CONNECTION_DIALOG_CLASS, 'redeven-gateway-dialog redeven-gateway-edit-dialog')}
+      contentClass="redeven-gateway-dialog__content"
+      header={<div class="redeven-gateway-task-heading">
+        <Show when={props.state?.mode === 'create' && !choosingIntent()}>
+          <Button variant="ghost" size="icon" icon={ArrowLeft} aria-label={props.i18n.t('gatewayJoin.back')}
+            title={props.i18n.t('gatewayJoin.back')} onClick={backToIntent} />
+        </Show>
+        <h3>{connectionTitle()}</h3>
+        <Button variant="ghost" size="icon" icon={X} aria-label={props.i18n.t('common.close')} onClick={closeConnection} />
+      </div>}
+      footer={<div class="flex items-center justify-end gap-2">
+        {notices(() => editCancel)}
+        <Button ref={editCancel} size="sm" variant="outline" onClick={closeConnection}>{props.i18n.t('common.cancel')}</Button>
+        <Show when={!choosingIntent()}>
+          <Button size="sm" icon={Save} loading={busyStateMatchesAction(props.busyState, 'upsert_gateway')}
+            disabled={!props.available || props.busyState.action !== IDLE_LAUNCHER_BUSY_STATE.action}
+            onClick={() => void props.onSave()}>{props.i18n.t('connectionDialog.saveGateway')}</Button>
+        </Show>
+      </div>}>
+      <div class="redeven-gateway-connection-form" ref={connectionForm}>
+        <Show when={choosingIntent()}>
+          <div class="redeven-gateway-onboarding-choices" data-gateway-onboarding-intent>
+            <Button ref={existingChoice} variant="outline" onClick={() => {
+              props.updateField('onboarding_intent', 'connect');
+              props.updateField('connection_kind', 'url');
+              connectionForm?.querySelector<HTMLInputElement>('#gateway-url')?.focus();
+            }}>
+              <Globe aria-hidden="true" />
+              <span><strong>{props.i18n.t('gatewayExperience.connectExisting')}</strong>{props.i18n.t('gatewayExperience.connectExistingHelp')}</span>
+              <ChevronRight aria-hidden="true" />
+            </Button>
+            <Button ref={managedChoice} variant="outline" onClick={() => {
+              props.updateField('onboarding_intent', 'deploy');
+              props.updateField('connection_kind', props.nativeHostSupported ? 'local_host' : 'ssh_host');
+              connectionForm?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+            }}>
+              <GatewayMark />
+              <span><strong>{props.i18n.t('gatewayExperience.deployNew')}</strong>{props.i18n.t('gatewayExperience.deployNewHelp')}</span>
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </div>
+        </Show>
+        <Show when={!choosingIntent()}>
         <div class="redeven-gateway-settings-section redeven-gateway-connection-kind">
-          <div class="redeven-gateway-eyebrow">
-            {props.i18n.t('connectionDialog.gatewayTransport')}
-          </div>
-          <div class="flex flex-wrap gap-2" role="group" aria-label={props.i18n.t('connectionDialog.gatewayTransport')}>
-            <For each={[
-              ...(props.state?.onboarding_intent === 'deploy' ? [] : [{ kind: 'url', key: 'connectionDialog.gatewayTransportUrl' }]),
-              ...(props.state?.onboarding_intent === 'connect' ? [] : [
-                ...(props.nativeHostSupported ? [{ kind: 'local_host', key: 'gatewayAccess.localService' }] : []),
-                { kind: 'ssh_host', key: 'connectionDialog.gatewayTransportSshHost' },
-                { kind: 'local_container', key: 'connectionDialog.localContainer' },
-                { kind: 'ssh_container', key: 'connectionDialog.gatewayTransportSshContainer' },
-              ]),
-            ] as readonly { kind: DesktopGatewayConnectionKind; key: DesktopTranslationKey }[]}>
-              {option => <Button size="sm" variant={connectionKind() === option.kind ? 'default' : 'outline'}
-                aria-pressed={connectionKind() === option.kind} disabled={props.state?.mode === 'edit'}
-                onClick={() => props.updateField('connection_kind', option.kind)}>{props.i18n.t(option.key)}</Button>}
-            </For>
-          </div>
+          <Show when={managedSession()}>
+            <div class="redeven-gateway-fixed-transport">
+              <Dynamic component={gatewayTransports[connectionKind()].icon} aria-hidden="true" />
+              {props.i18n.t(gatewayTransports[connectionKind()].label)}
+            </div>
+          </Show>
+          <Show when={!managedSession() && hostManaged()}>
+            <div class="redeven-gateway-eyebrow">{props.i18n.t('connectionDialog.gatewayTransport')}</div>
+            <div class="redeven-gateway-transport-options" role="group" aria-label={props.i18n.t('connectionDialog.gatewayTransport')}>
+              <For each={deploymentKinds()}>{kind => (
+                <button type="button" aria-pressed={connectionKind() === kind} onClick={() => props.updateField('connection_kind', kind)}>
+                  <Dynamic component={gatewayTransports[kind].icon} aria-hidden="true" />
+                  {props.i18n.t(gatewayTransports[kind].label)}
+                </button>
+              )}</For>
+            </div>
+          </Show>
           <div class="redeven-gateway-context-help">
             {props.i18n.t(connectionKind() === 'url' ? 'connectionDialog.gatewayUrlHelp' : 'gatewayAccess.managedServiceHelp')}
           </div>
@@ -13498,9 +13596,6 @@ function GatewayWorkspace(props: Readonly<{
 
         <Show when={connectionKind() === 'url'}>
           <div class="redeven-gateway-form-section">
-            <div class="redeven-gateway-eyebrow">
-              {props.i18n.t('connectionDialog.connectionUrl')}
-            </div>
             <div class="redeven-gateway-form-group">
               <div class="space-y-1.5">
                 <label for="gateway-url" class="redeven-gateway-form-label">
@@ -13524,7 +13619,7 @@ function GatewayWorkspace(props: Readonly<{
                   <div class="text-[11px] text-destructive">{props.fieldErrors.gateway_url}</div>
                 </Show>
               </div>
-              <div class="mt-3 space-y-1.5">
+              <div class="space-y-1.5">
                 <label for="gateway-access-code" class="redeven-gateway-form-label">
                   {props.i18n.t('connectionDialog.gatewayAccessCode')}
                 </label>
@@ -13551,11 +13646,11 @@ function GatewayWorkspace(props: Readonly<{
 
         <Show when={isSSHBacked()}>
           <div class="redeven-gateway-form-section">
-            <div class="redeven-gateway-eyebrow">
-              {props.i18n.t('connectionDialog.sshHostSection')}
-            </div>
+            <Show when={connectionKind() === 'ssh_container'}>
+              <div class="redeven-gateway-eyebrow">{props.i18n.t('connectionDialog.sshHostSection')}</div>
+            </Show>
             <div class="redeven-gateway-form-group">
-              <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7.5rem]">
+              <div class="redeven-gateway-ssh-target">
                 <div class="space-y-1.5">
                   <label for="gateway-ssh-destination" class="redeven-gateway-form-label">
                     {props.i18n.t('connectionDialog.sshDestination')} <span class="text-destructive">*</span>
@@ -13828,26 +13923,17 @@ function GatewayWorkspace(props: Readonly<{
 
         <Show when={connectionKind() === 'url'}>
           <div class="redeven-gateway-setting-toggle">
-            <div class="flex items-start justify-between gap-4">
-              <div class="min-w-0">
-                <div class="redeven-gateway-form-label">{props.i18n.t('connectionDialog.allowLoopbackHttp')}</div>
-                <div class="redeven-gateway-help mt-1">
-                  {props.i18n.t('connectionDialog.allowLoopbackHttpHelp')}
-                </div>
-              </div>
-              <Checkbox
-                checked={props.state?.allow_loopback_http === true}
-                onChange={(enabled) => props.updateField('allow_loopback_http', enabled)}
-                label={props.i18n.t('connectionDialog.enabled')}
-                size="sm"
-              />
-            </div>
+            <Checkbox checked={props.state?.allow_loopback_http === true} size="sm"
+              onChange={enabled => props.updateField('allow_loopback_http', enabled)}
+              label={props.i18n.t('connectionDialog.allowLoopbackHttp')}
+              aria-describedby="gateway-loopback-help" />
+            <p class="redeven-gateway-help" id="gateway-loopback-help">{props.i18n.t('connectionDialog.allowLoopbackHttpHelp')}</p>
           </div>
         </Show>
 
       </Show></div>
     </Dialog>
-    <Dialog header={null} closeLabel={props.i18n.t('common.close')} open={!!props.serviceContent && !props.hidden} onOpenChange={open => { if (!open) props.closeService(); }} onPresenceChange={present => dialogPresence('service', present)} title={props.i18n.t('gatewayExperience.maintenance')} class={cn(CONNECTION_DIALOG_CLASS, 'redeven-gateway-dialog')}>
+    <Dialog header={null} closeLabel={props.i18n.t('common.close')} open={!!props.serviceContent && !props.hidden} onOpenChange={open => { if (!open) props.closeService(); }} onPresenceChange={present => dialogPresence('service', present)} title={props.i18n.t('gatewayExperience.maintenance')} class={cn(CONNECTION_DIALOG_CLASS, 'redeven-gateway-dialog redeven-gateway-service-dialog')}>
       {props.serviceContent?.()}
     </Dialog>
   </>;

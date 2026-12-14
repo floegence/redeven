@@ -394,7 +394,7 @@ describe('DesktopWelcomeShell', () => {
     expect(appSrc).toContain('<GatewayWorkspace');
     expect(appSrc).toContain("kind: 'upsert_gateway'");
     expect(appSrc).toContain('gatewayAccess.managedServiceHelp');
-    const gatewayDialogStart = appSrc.indexOf('function GatewayWorkspace');
+    const gatewayDialogStart = appSrc.indexOf('const gatewayTransports');
     const gatewayDialogEnd = appSrc.indexOf('function ControlPlaneDialog');
     const gatewayDialogSrc = appSrc.slice(gatewayDialogStart, gatewayDialogEnd);
     expect(gatewayDialogSrc).toContain("props.i18n.t('connectionDialog.gatewayUrl')");

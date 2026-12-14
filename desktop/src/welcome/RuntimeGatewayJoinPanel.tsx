@@ -4,7 +4,7 @@ import { GatewayPicker } from './GatewayPicker';
 import { DesktopTargetFeedback } from './DesktopTargetFeedback';
 import type { DesktopGatewaySource } from '../shared/desktopGateway';
 import { gatewayRuntimeAddress, savedGatewaySuggestions } from './savedGatewaySuggestions';
-import { Monitor, ArrowRight } from '@floegence/floe-webapp-core/icons';
+import { Check, Monitor, ArrowLeft, ArrowRight } from '@floegence/floe-webapp-core/icons';
 import { Button, Input, StableText, Stepper, Tabs, TabPanel } from '@floegence/floe-webapp-core/ui';
 import { createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, Show, type JSX } from 'solid-js';
 
@@ -624,7 +624,7 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
     </div>
     <div class="redeven-gateway-join-actions">
       {feedback()}
-      <Show when={props.wizard && currentStep() > 0}><Button class="cursor-pointer whitespace-nowrap" variant="outline" disabled={busy()}
+      <Show when={props.wizard && currentStep() > 0}><Button class="cursor-pointer whitespace-nowrap" icon={ArrowLeft} variant="outline" disabled={busy()}
         onClick={() => { setStep(currentStep() - 1); setError(''); setStatusError(''); queueMicrotask(() => { if (currentStep() === 1) focusAddress(); else connectionHeading?.focus({ preventScroll: true }); }); }}>{text('gatewayJoin.back')}</Button></Show>
       <Button ref={el => { feedbackOwner = el; }} class="cursor-pointer whitespace-nowrap" variant="ghost" onClick={close}>{text('common.cancel')}</Button>
     </div>
@@ -639,7 +639,10 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
     return text('gatewayExperience.joinedHelp');
   }
   const body = () => <Show when={joined() || uncertainGateway()} fallback={formBody()}>
-    <div class="redeven-gateway-settings-section" data-gateway-enrollment-result>
+    <div class="redeven-gateway-settings-section redeven-gateway-content-enter" data-gateway-enrollment-result>
+      <Show when={joined()?.phase === 'joined' && !uncertainGateway()} fallback={<Monitor class="redeven-gateway-result-icon" aria-hidden="true" />}>
+        <Check class="redeven-gateway-result-icon text-success" aria-hidden="true" />
+      </Show>
       <h3 ref={el => { feedbackOwner = el; }} tabindex="-1" role="status">{text(pendingMember()?.phase === 'reauthorization_required' ? 'gatewayMembership.reauthorization_required' : uncertainGateway() ? 'gatewayExperience.confirming' : purpose() === 'update-endpoints' ? 'gatewayNetwork.saved' : joined()?.phase === 'joined' ? 'gatewayExperience.joined' : `gatewayMembership.${joined()?.phase ?? 'unknown'}`)}</h3>
       <p class="redeven-gateway-help">{resultHelp()}</p>
       {removalNotice()}

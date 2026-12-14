@@ -258,7 +258,7 @@ await session.run(async () => {
     );
     await page.getByRole('button', { name: 'Add Gateway', exact: true }).first().click();
     await page.getByRole('button', { name: /^Connect an existing Gateway/ }).click();
-    await page.getByRole('button', { name: 'URL', exact: true }).click();
+    await page.locator('#gateway-url').waitFor();
     await page.locator('#gateway-url').fill('ftp://invalid.example/');
     await page.locator('#gateway-access-code').fill('QUALIFICATION-ONLY-INVALID-CODE');
     await page.getByRole('button', { name: 'Save Gateway', exact: true }).click();
