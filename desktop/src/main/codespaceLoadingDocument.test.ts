@@ -31,6 +31,12 @@ function decodeDocument(url: string): string {
 }
 
 describe('buildCodespaceLoadingDocumentURL', () => {
+  it.each(['light', 'dark'] as const)('projects high contrast on the first %s paint', mode => {
+    const html = decodeDocument(buildCodespaceLoadingDocumentURL('codespace', snapshot(mode, `hc-${mode}`)));
+    expect(html).toContain('data-floe-theme-features="high-contrast"');
+    expect(html).toContain(`color-scheme: ${mode}`);
+  });
+
   it('renders the active dark preset from the versioned semantic palette', () => {
     const html = decodeDocument(buildCodespaceLoadingDocumentURL(
       'codespace-forest',
@@ -40,10 +46,11 @@ describe('buildCodespaceLoadingDocumentURL', () => {
     expect(html).toContain('data-floe-shell-theme="forest"');
     expect(html).toContain('data-theme-palette-version="1"');
     expect(html).toContain('color-scheme: dark');
-    expect(html).toContain('--background: #0B1A17');
-    expect(html).toContain('--surface: #132621');
-    expect(html).toContain('--primary: #71D0B1');
-    expect(html).toContain('--error: #FF8A82');
+    const palette = desktopSemanticPaletteForShellTheme('forest');
+    expect(html).toContain(`--background: ${palette.background}`);
+    expect(html).toContain(`--surface: ${palette.surface}`);
+    expect(html).toContain(`--primary: ${palette.primary}`);
+    expect(html).toContain(`--error: ${palette.error}`);
     expect(html).not.toContain('prefers-color-scheme');
   });
 
@@ -55,8 +62,9 @@ describe('buildCodespaceLoadingDocumentURL', () => {
 
     expect(html).toContain('data-floe-shell-theme="mist"');
     expect(html).toContain('color-scheme: light');
-    expect(html).toContain('--background: #EEF3F7');
-    expect(html).toContain('--primary: #234E63');
+    const palette = desktopSemanticPaletteForShellTheme('mist');
+    expect(html).toContain(`--background: ${palette.background}`);
+    expect(html).toContain(`--primary: ${palette.primary}`);
     expect(html).not.toContain('#0e121b');
     expect(html).not.toContain('prefers-color-scheme');
   });
@@ -72,7 +80,7 @@ describe('buildCodespaceLoadingDocumentURL', () => {
       },
     ));
 
-    expect(html).toContain('--error: #FF8A82');
+    expect(html).toContain(`--error: ${desktopSemanticPaletteForShellTheme('dracula').error}`);
     expect(html).toContain('floe-window-status__content');
     expect(html).not.toContain('role="progressbar"');
     expect(html).toContain('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');

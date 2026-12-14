@@ -348,11 +348,11 @@ describe('DesktopWelcomeShell', () => {
     expect(cornerActions).toContain("desktopUpdateSnapshot().state === 'checking' ? 'animate-spin' : ''");
     expect(cornerActions).toContain('class="redeven-desktop-update-button__indicator" aria-hidden="true"');
     expect(styles).toContain('.redeven-desktop-titlebar-corner-actions {');
-    expect(styles).toContain('padding-inline-end: calc(0.75rem + var(--redeven-desktop-titlebar-end-inset, 0px));');
+    expect(cssRuleBlock(styles, '.redeven-desktop-titlebar-corner-actions')).not.toContain('position: absolute');
     expect(styles).toContain('app-region: no-drag;');
     const updateButton = cssRuleBlock(styles, '.redeven-desktop-update-button');
-    expect(updateButton).toContain('width: 1.75rem;');
-    expect(updateButton).toContain('height: 1.75rem;');
+    expect(updateButton).toContain('width: var(--floe-control-height-md);');
+    expect(updateButton).toContain('height: var(--floe-control-height-md);');
     expect(updateButton).toContain('background: transparent;');
     expect(updateButton).toContain('border: 0;');
     expect(styles).toContain('.redeven-desktop-update-button:focus-visible {\n  outline: 2px solid var(--ring);');

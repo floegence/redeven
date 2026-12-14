@@ -127,9 +127,7 @@
   .plugin-creation-workspace-body[data-active-tab='conversation'] .plugin-creation-preview,
   .plugin-creation-workspace-body[data-active-tab='preview'] .plugin-creation-main { display: none; }
   .plugin-creation-mobile-tabs { display: flex; flex: 0 1 auto; }
-  .plugin-creation-mobile-tabs [role="tablist"] { background: transparent; border: 0; box-shadow: none; }
-  .plugin-creation-mobile-tabs [role="tab"] { padding: 0; width: 44px; min-height: 44px; border: 0; border-radius: 6px; box-shadow: none; background: transparent; }
-  .plugin-creation-mobile-tabs [role="tab"][aria-selected='true'] { background: var(--muted); }
+  .plugin-creation-mobile-tabs [role="tab"] { padding: 0; width: 44px; min-height: 44px; }
   .plugin-creation-mobile-tabs [role="tab"] > span.min-w-0 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .plugin-creation-canvas[data-canvas-size='phone'] { padding: 0; }
   .plugin-creation-canvas[data-canvas-size='phone'] .plugin-creation-preview-content { border-radius: 0; box-shadow: none; }

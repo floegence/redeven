@@ -156,7 +156,7 @@ describe('browser workspace layout wiring', () => {
     expect(shellSrc).toContain("aria-label={i18n.t('uiCopy.shell.closeSidebar')}");
 
     expect(navSrc).toContain('<Tabs');
-    expect(navSrc).toContain("indicator: { mode: 'slider', animated: true }");
+    expect(navSrc).toContain("indicator: { mode: 'pill' }");
     expect(navSrc).toContain("activeId={props.stashActive ? 'stashes' : props.value}");
     expect(navSrc).toContain("ariaLabel={i18n.t('uiCopy.git.views')}");
     expect(navSrc).not.toContain('gitSelectedChipClass(true)');
@@ -238,8 +238,9 @@ describe('browser workspace layout wiring', () => {
     expect(branchesSrc).not.toContain('branchHeaderUsesOverflow');
     expect(branchesSrc).toContain('localizedGitBranchSubviewLabel(view, i18n)');
     expect(branchesSrc).toContain('git.contextMenu.deleteBranch');
-    expect(branchesSrc).toContain('role="tablist"');
-    expect(branchesSrc).toContain("aria-label={i18n.t('git.overview.branchDetailTabs')}");
+    expect(branchesSrc).toContain('<Tabs');
+    expect(branchesSrc).toContain("ariaLabel={i18n.t('git.overview.branchDetailTabs')}");
+    expect(branchesSrc).toContain('activeId={branchSubview()} activationTiming="immediate"');
     expect(branchesSrc).toContain('statusToolbarActions');
     expect(branchesSrc).toContain('statusSectionCards');
     expect(branchesSrc).toContain('aria-label={action.label}');

@@ -1,4 +1,5 @@
 import { floeStandaloneStyleText } from '../shared/floeStandaloneStyles.generated';
+import { installedFeatures } from '../shared/appearanceFields';
 import { formatBlockedLaunchDiagnostics, type LaunchBlockedReport } from './launchReport';
 import { desktopSemanticPaletteForShellTheme } from './desktopTheme';
 import { desktopWindowTitleBarInsetCSSValue } from '../shared/windowChromePlatform';
@@ -117,7 +118,7 @@ export function buildBlockedPageHTML(
   report: LaunchBlockedReport,
   platform: NodeJS.Platform = process.platform,
   locale: RedevenLocale = 'en-US',
-  theme?: Pick<DesktopThemeSnapshot, 'resolvedTheme' | 'activeShellTheme' | 'semantic'>,
+  theme?: Pick<DesktopThemeSnapshot, 'resolvedTheme' | 'activeShellTheme' | 'semantic'> & Partial<Pick<DesktopThemeSnapshot, 'shellThemes'>>,
 ): string {
   const i18n = createDesktopI18n(locale);
   const headline = blockedHeadline(report, i18n);
@@ -136,7 +137,7 @@ export function buildBlockedPageHTML(
   const palette = theme?.semantic ?? desktopSemanticPaletteForShellTheme(DESKTOP_SHELL_THEME_DEFAULTS.light);
 
   return `<!doctype html>
-<html lang="${escapeHTML(locale)}" data-floe-shell-theme="${activeShellTheme}" data-theme-palette-version="${palette.version}">
+<html lang="${escapeHTML(locale)}" data-floe-shell-theme="${escapeHTML(activeShellTheme)}" data-floe-theme-features="${escapeHTML(installedFeatures(activeShellTheme, theme?.shellThemes?.custom).join(' '))}" data-theme-palette-version="${palette.version}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -324,7 +325,7 @@ export function blockedPageDataURL(
   report: LaunchBlockedReport,
   platform: NodeJS.Platform = process.platform,
   locale: RedevenLocale = 'en-US',
-  theme?: Pick<DesktopThemeSnapshot, 'resolvedTheme' | 'activeShellTheme' | 'semantic'>,
+  theme?: Pick<DesktopThemeSnapshot, 'resolvedTheme' | 'activeShellTheme' | 'semantic'> & Partial<Pick<DesktopThemeSnapshot, 'shellThemes'>>,
 ): string {
   return `data:text/html;charset=utf-8,${encodeURIComponent(buildBlockedPageHTML(report, platform, locale, theme))}`;
 }

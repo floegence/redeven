@@ -551,8 +551,9 @@ function EnvDisplayModeSwitcher(props: {
             aria-selected={active()}
             aria-label={label()}
             title={label()}
-            data-floe-surface={active() ? 'raised' : 'flat'}
+            data-floe-surface="flat"
             data-floe-surface-part="tab"
+            data-floe-interactive="item"
             onClick={() => props.onChange(option.id)}
           >
             <Icon size={15} aria-hidden="true" />

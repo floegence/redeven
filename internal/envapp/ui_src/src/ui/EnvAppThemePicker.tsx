@@ -5,6 +5,7 @@ import { themeChoiceError, themeStudioLabel } from '../../../../settings_ui/src/
 import { ThemePreview } from '../../../../settings_ui/src/ThemePreview';
 import { themeStudioEntries, themeStudioSelection } from '../../../../settings_ui/src/themeStudio';
 import { ThemeCardGallery } from '../../../../settings_ui/src/ThemeCardGallery';
+import { shellPresetLabel } from '../../../../../desktop/src/shared/appearanceFields';
 import { BUILT_IN_SHELL_THEME_DEFAULTS } from '@floegence/floe-webapp-core/themes';
 import { installClientTheme, removeClientTheme } from './services/personalThemes';
 import { Button, ThemePicker } from '@floegence/floe-webapp-core/ui';
@@ -23,38 +24,8 @@ export type EnvAppThemePickerProps = Readonly<{
 
 const THEME_SOURCE_OPTIONS = ['system', 'light', 'dark'] as const satisfies readonly ThemeType[];
 
-const PRESET_TRANSLATION_KEYS = {
-  'classic-light': 'shell.themePicker.presets.classic-light',
-  paper: 'shell.themePicker.presets.paper',
-  mist: 'shell.themePicker.presets.mist',
-  meadow: 'shell.themePicker.presets.meadow',
-  citrus: 'shell.themePicker.presets.citrus',
-  lilac: 'shell.themePicker.presets.lilac',
-  'light-plus': 'shell.themePicker.presets.light-plus',
-  'quiet-light': 'shell.themePicker.presets.quiet-light',
-  'solarized-light': 'shell.themePicker.presets.solarized-light',
-  'github-light': 'shell.themePicker.presets.github-light',
-  'hc-light': 'shell.themePicker.presets.hc-light',
-  'classic-dark': 'shell.themePicker.presets.classic-dark',
-  ink: 'shell.themePicker.presets.ink',
-  slate: 'shell.themePicker.presets.slate',
-  forest: 'shell.themePicker.presets.forest',
-  ember: 'shell.themePicker.presets.ember',
-  ocean: 'shell.themePicker.presets.ocean',
-  'dark-plus': 'shell.themePicker.presets.dark-plus',
-  monokai: 'shell.themePicker.presets.monokai',
-  nord: 'shell.themePicker.presets.nord',
-  dracula: 'shell.themePicker.presets.dracula',
-  abyss: 'shell.themePicker.presets.abyss',
-  'cloud-white': 'shell.themePicker.presets.cloud-white',
-  'soft-black': 'shell.themePicker.presets.soft-black',
-  'porcelain-light': 'shell.themePicker.presets.porcelain-light',
-  'porcelain-dark': 'shell.themePicker.presets.porcelain-dark',
-} as const satisfies Readonly<Record<string, EnvAppTranslationKey>>;
-
 function presetLabel(i18n: ReturnType<typeof useI18n>, preset: FloeThemePreset): string {
-  const key = PRESET_TRANSLATION_KEYS[preset.name as keyof typeof PRESET_TRANSLATION_KEYS];
-  return key ? i18n.t(key) : preset.displayName;
+  return shellPresetLabel(preset, key => i18n.t(key as EnvAppTranslationKey));
 }
 
 export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {

@@ -32,11 +32,14 @@ it('keeps the rendered appearance and editing state when a preset changes instal
     for (const [index,preset] of redevenShellPresets.entries()) {
       const mode = preset.mode as 'light'|'dark';
       theme.selectShellTheme(mode,preset.name); await settle(); const baseline = styles();
+      if (preset.features?.includes('high-contrast')) {
+        expect(baseline.underline, preset.name).toBe('2px');
+        expect(baseline.outline, preset.name).toContain('solid');
+      }
       theme.selectShellTheme(mode,copies[index].name); await settle(); expect(styles(),preset.name).toEqual(baseline);
       expect(document.activeElement).toBe(input); expect([input.selectionStart,input.selectionEnd]).toEqual([2,6]);
     }
     theme.selectShellTheme('light',original.name); await settle(); const baseline = styles();
-    expect(baseline.underline).toBe('2px'); expect(baseline.outline).toContain('solid');
     theme.selectShellTheme('light',modified.name); await settle();
     expect(styles()).toEqual({...baseline,link:'rgb(172, 98, 12)',terminal:{...baseline.terminal,brightRed:'#ff3322'}});
     await page.screenshot({path:'../../.vitest-attachments/independent-high-contrast.png'});

@@ -480,7 +480,7 @@ function UpdateSourceForm(props: { kind: ExternalAppSourceKind; url: string; tag
       <Tabs ariaLabel={i18n.t('uiCopy.app.external.source')}
         items={choices().map(choice => ({ ...choice, domId: 'plugin-update-source-' + choice.id, panelId: 'plugin-update-source-panel' }))}
         activeId={props.kind} onChange={kind => props.onKind(kind as ExternalAppSourceKind)}
-        features={{ containerBorder: false, scrollButtons: 'never' }}
+        features={{ scrollButtons: 'never' }}
         slotClassNames={{ scrollContainer: 'grid grid-cols-3 w-full', tab: 'min-h-[46px] min-w-0 justify-center px-1 [&>span]:min-w-0 [&>span]:truncate' }} />
       <div id="plugin-update-source-panel" role="tabpanel" aria-labelledby={'plugin-update-source-' + props.kind}>
         <Show when={props.kind === 'package_upload'} fallback={(

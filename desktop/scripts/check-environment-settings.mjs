@@ -191,7 +191,7 @@ try {
     await page.locator('#ssh-settings-label').waitFor();
     await settleMotion();
     await switchTab(locale === 'zh-CN' ? '访问与安全' : 'Access & security');
-    const alert = dialog.getByRole('alert');
+    const alert = dialog.locator('.environment-settings-information[role="alert"]');
     assert.ok((await alert.textContent()).includes(locale === 'zh-CN' ? '此环境未授权 Desktop 管理这些设置' : 'The environment did not authorize Desktop'));
     assert.equal((await alert.textContent()).includes('open this Environment from Desktop'), false);
     assert.equal(await dialog.evaluate(panel => panel.scrollWidth > panel.clientWidth), false);

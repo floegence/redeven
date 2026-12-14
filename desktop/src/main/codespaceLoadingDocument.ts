@@ -2,6 +2,7 @@ import { windowStatusIllustrationSvg } from '@floegence/floe-webapp-core/window-
 import { createDesktopI18n, normalizeRedevenLocale } from '../shared/i18n';
 import { windowStatusDocumentStyleText } from './windowStatusDocument';
 import type { DesktopThemeSnapshot } from '../shared/desktopTheme';
+import { installedFeatures } from '../shared/appearanceFields';
 
 export type CodespaceLoadingWindowCopy = Readonly<{
   state?: 'loading' | 'error';
@@ -35,7 +36,7 @@ export function buildCodespaceLoadingDocumentURL(
   const i18n = createDesktopI18n(normalizeRedevenLocale(copy.locale) || 'en-US');
   const palette = theme.semantic;
   const html = `<!doctype html>
-<html lang="${htmlEscape(i18n.locale)}" data-floe-shell-theme="${htmlEscape(theme.activeShellTheme)}" data-theme-palette-version="${palette.version}">
+<html lang="${htmlEscape(i18n.locale)}" data-floe-shell-theme="${htmlEscape(theme.activeShellTheme)}" data-floe-theme-features="${htmlEscape(installedFeatures(theme.activeShellTheme, theme.shellThemes.custom).join(' '))}" data-theme-palette-version="${palette.version}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

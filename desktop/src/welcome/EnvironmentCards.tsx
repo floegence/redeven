@@ -679,7 +679,7 @@ export function EnvironmentCardsPanel(
               onChange={id => selectOwner(group(), id)}
               ariaLabel={props.i18n.t('environmentCenter.accessPerspective')}
               size="sm"
-              features={{ indicator: { mode: 'none' }, containerBorder: false, scrollButtons: 'never' }}
+              features={{ scrollButtons: 'never' }}
               class="redeven-environment-owner-tabs"
               title={items().map(item => item.fullName).join(' / ')}
               slotClassNames={{ scrollContainer: 'redeven-environment-owner-tablist', tab: 'redeven-environment-owner-tab' }}

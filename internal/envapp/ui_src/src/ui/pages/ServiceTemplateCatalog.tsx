@@ -889,7 +889,7 @@ export function ServiceTemplateCatalog(props: ServiceTemplateCatalogProps): JSX.
             ariaLabel={i18n.t('webServices.managed.templateCategories')}
             activeId={props.category}
             onChange={(id) => props.onCategoryChange(id as ServiceTemplateCategory)}
-            features={{ indicator: { mode: 'none' }, containerBorder: false, scrollButtons: 'never' }}
+            features={{ scrollButtons: 'never' }}
             items={[
               { id: 'all', domId: categoryID + '-all', panelId: categoryID, label: `${i18n.t('webServices.market.allTypes')} · ${props.hostCount + props.containerCount + (props.composeCount ?? 0)}` },
               { id: 'host', domId: categoryID + '-host', panelId: categoryID, label: `${i18n.t('webServices.managed.hostTemplates')} · ${props.hostCount}` },

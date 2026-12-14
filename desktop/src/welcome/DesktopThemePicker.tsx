@@ -1,5 +1,6 @@
 import { createMemo, createSignal, onCleanup } from 'solid-js';
-import { builtInShellThemePresets, getShellThemePresetsForMode, deferAfterPaint, type FloeShellThemeMode, type FloeThemePreset } from '@floegence/floe-webapp-core';
+import { getShellThemePresetsForMode, deferAfterPaint, type FloeShellThemeMode, type FloeThemePreset } from '@floegence/floe-webapp-core';
+import { redevenShellPresets, shellPresetLabel } from '../shared/appearanceFields';
 import { ThemePicker } from '@floegence/floe-webapp-core/ui';
 import type { DesktopI18n, DesktopTranslationKey } from '../shared/i18n';
 import type { DesktopThemeSource } from '../shared/desktopTheme';
@@ -22,35 +23,6 @@ export type DesktopThemePickerProps = Readonly<{
 
 const THEME_SOURCE_OPTIONS = ['system', 'light', 'dark'] as const satisfies readonly DesktopThemeSource[];
 
-const PRESET_TRANSLATION_KEYS = {
-  'classic-light': 'shell.themePicker.presets.classic-light',
-  paper: 'shell.themePicker.presets.paper',
-  mist: 'shell.themePicker.presets.mist',
-  meadow: 'shell.themePicker.presets.meadow',
-  citrus: 'shell.themePicker.presets.citrus',
-  lilac: 'shell.themePicker.presets.lilac',
-  'light-plus': 'shell.themePicker.presets.light-plus',
-  'quiet-light': 'shell.themePicker.presets.quiet-light',
-  'solarized-light': 'shell.themePicker.presets.solarized-light',
-  'github-light': 'shell.themePicker.presets.github-light',
-  'hc-light': 'shell.themePicker.presets.hc-light',
-  'classic-dark': 'shell.themePicker.presets.classic-dark',
-  ink: 'shell.themePicker.presets.ink',
-  slate: 'shell.themePicker.presets.slate',
-  forest: 'shell.themePicker.presets.forest',
-  ember: 'shell.themePicker.presets.ember',
-  ocean: 'shell.themePicker.presets.ocean',
-  'dark-plus': 'shell.themePicker.presets.dark-plus',
-  monokai: 'shell.themePicker.presets.monokai',
-  nord: 'shell.themePicker.presets.nord',
-  dracula: 'shell.themePicker.presets.dracula',
-  abyss: 'shell.themePicker.presets.abyss',
-  'cloud-white': 'shell.themePicker.presets.cloud-white',
-  'soft-black': 'shell.themePicker.presets.soft-black',
-  'porcelain-light': 'shell.themePicker.presets.porcelain-light',
-  'porcelain-dark': 'shell.themePicker.presets.porcelain-dark',
-} as const satisfies Readonly<Record<string, string>>;
-
 function translationKey(value: string): DesktopTranslationKey {
   return value as DesktopTranslationKey;
 }
@@ -60,12 +32,11 @@ function sourceLabelKey(source: DesktopThemeSource): DesktopTranslationKey {
 }
 
 export function desktopThemePresetLabel(i18n: DesktopI18n, preset: FloeThemePreset): string {
-  const key = PRESET_TRANSLATION_KEYS[preset.name as keyof typeof PRESET_TRANSLATION_KEYS];
-  return key ? i18n.t(translationKey(key)) : preset.displayName;
+  return shellPresetLabel(preset, key => i18n.t(translationKey(key)));
 }
 
 export function desktopThemePresetsForMode(mode: FloeShellThemeMode): readonly FloeThemePreset[] {
-  return getShellThemePresetsForMode(builtInShellThemePresets, mode);
+  return getShellThemePresetsForMode([...redevenShellPresets, ...themeStudioPresets()], mode);
 }
 
 export function DesktopThemePicker(props: DesktopThemePickerProps) {
@@ -79,7 +50,7 @@ export function DesktopThemePicker(props: DesktopThemePickerProps) {
   const activeMode = createMemo<FloeShellThemeMode>(() => (
     props.snapshot.source === 'system' ? props.snapshot.resolvedTheme : props.snapshot.source
   ));
-  const presets = createMemo(() => [...themeStudioPresets().filter(preset => preset.mode === activeMode()), ...desktopThemePresetsForMode(activeMode())]);
+  const presets = createMemo(() => desktopThemePresetsForMode(activeMode()));
   const selectedPresetName = createMemo(() => props.snapshot.shellThemes[activeMode()]);
 
   const showUpdateFailure = (error?:unknown) => {

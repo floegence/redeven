@@ -489,7 +489,8 @@ it.each([[320, false, 'zh-TW'], [390, false, 'zh-CN'], [390, true, 'de-DE'], [12
   const tabs = [...host.querySelectorAll<HTMLElement>('[role="tab"]')];
   expect(tabs.map(tab => tab.querySelector('svg')?.innerHTML).filter((value, index, all) => all.indexOf(value) === index)).toHaveLength(3);
   const indicator = host.querySelector<HTMLElement>('.flower-extensions-tab-indicator')!;
-  expect(getComputedStyle(indicator).height).toBe('2px');
+  expect(indicator.dataset.floeTabIndicator).toBe('pill');
+  expect(indicator.getBoundingClientRect().height).toBe(tabs.find(tab => tab.ariaSelected === 'true')!.getBoundingClientRect().height);
   expect(getComputedStyle(indicator).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
   expect(host.querySelector('.flower-plugin-segments')).toBeNull();
   for (const tab of tabs) {

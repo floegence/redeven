@@ -885,7 +885,6 @@
   white-space: nowrap;
 }
 
-.redeven-gateway-source-indicator { border-radius: 2px 2px 0 0; }
 
 .redeven-gateway-source-panel:not([aria-hidden='true']) {
   display: flex;

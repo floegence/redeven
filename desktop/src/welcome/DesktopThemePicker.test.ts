@@ -3,6 +3,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 import { describe, expect, it } from 'vitest';
+import { redevenShellPresets, shellPresetLabel } from '../shared/appearanceFields';
+import { enUS } from '../shared/i18n/locales/en-US';
 
 type PublishedPreset = Readonly<{
   name: string;
@@ -79,12 +81,8 @@ const DARK_PRESET_NAMES = [
   'abyss',
   'studio',
   'graphite',
+  'hc-dark',
 ] as const;
-
-const LOCALIZED_PRESET_NAMES = new Set<string>([
-  ...LIGHT_PRESET_NAMES,
-  ...DARK_PRESET_NAMES.filter((name) => name !== 'studio' && name !== 'graphite'),
-]);
 
 function readPickerSource(): string {
   return fs.readFileSync(path.join(__dirname, 'DesktopThemePicker.tsx'), 'utf8');
@@ -95,7 +93,7 @@ function readWelcomeStyles(): string {
 }
 
 describe('DesktopThemePicker', () => {
-  it('keeps the 13 light and 15 dark presets in their published order', () => {
+  it('keeps the 13 light and 16 dark presets in their published order', () => {
     const lightPresets = builtInShellThemePresets.filter((preset) => preset.mode === 'light');
     const darkPresets = builtInShellThemePresets.filter((preset) => preset.mode === 'dark');
 
@@ -103,19 +101,14 @@ describe('DesktopThemePicker', () => {
     expect(darkPresets.map((preset) => preset.name)).toEqual(DARK_PRESET_NAMES);
     expect(lightPresets[0]?.name).toBe('porcelain-light');
     expect(darkPresets[0]?.name).toBe('porcelain-dark');
-    expect([...lightPresets, ...darkPresets]).toHaveLength(28);
+    expect([...lightPresets, ...darkPresets]).toHaveLength(29);
   });
 
   it('provides localized labels with an upstream display-name fallback and complete Monaco-aware previews', () => {
-    const pickerSource = readPickerSource();
-
+    expect(Object.keys(enUS.shell.themePicker.presets).sort()).toEqual(builtInShellThemePresets.map(preset => preset.name).sort());
     for (const preset of builtInShellThemePresets) {
-      if (LOCALIZED_PRESET_NAMES.has(preset.name)) {
-        expect(pickerSource).toContain(`shell.themePicker.presets.${preset.name}`);
-      } else {
-        expect(['studio', 'graphite']).toContain(preset.name);
-        expect(preset.displayName).toMatch(/^(Studio|Graphite)$/u);
-      }
+      const installed = redevenShellPresets.find(item => item.name === preset.name)!;
+      expect(shellPresetLabel(installed, key => key)).toBe(`shell.themePicker.presets.${preset.name}`);
       expect(preset.preview).toMatchObject({
         background: expect.any(String),
         surface: expect.any(String),
@@ -126,8 +119,9 @@ describe('DesktopThemePicker', () => {
       expect(preset.hasMonacoTheme).toBe(true);
     }
 
-    expect(pickerSource).toContain(': preset.displayName;');
-    expect(pickerSource).toContain('<ThemePicker mode={props.snapshot.source}');
+    const custom = { ...redevenShellPresets[0], name: 'local-copy', displayName: 'My theme' };
+    expect(shellPresetLabel(custom, key => key)).toBe('My theme');
+    expect(readPickerSource()).toContain('<ThemePicker mode={props.snapshot.source}');
   });
 
   it('delegates appearance rendering and keyboard mechanics to the published control', () => {

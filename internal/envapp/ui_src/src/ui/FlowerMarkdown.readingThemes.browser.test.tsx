@@ -95,7 +95,7 @@ it('preserves the original compact reading scale for assistant and user bubbles'
   const user = host.querySelector<HTMLElement>('.flower-message-bubble-user .flower-chat-md-block')!;
   expect(parseFloat(getComputedStyle(assistant).fontSize)).toBe(14);
   expect(parseFloat(getComputedStyle(assistant).lineHeight)).toBeCloseTo(24.5);
-  expect(assistant.getBoundingClientRect().width).toBeLessThanOrEqual(700);
+  expect(assistant.getBoundingClientRect().width).toBe(896);
   expect(parseFloat(getComputedStyle(user).fontSize)).toBe(14);
   expect(parseFloat(getComputedStyle(user).lineHeight)).toBeCloseTo(24.5);
   const code = assistant.querySelector<HTMLElement>('.flower-chat-md-inline-code')!;
@@ -148,7 +148,7 @@ it.each(['porcelain-light', 'classic-dark', 'hc-light', 'cloud-white', 'soft-bla
   expect(link.getAttribute('href')).toBe('https://github.com/openai/codex/commits/main/');
   expect(getComputedStyle(link).fontSize).toBe('14px');
   expect(getComputedStyle(message.querySelector('time')!).fontSize).toBe('12px');
-  expect(article.getBoundingClientRect().width).toBeLessThanOrEqual(700);
+  expect(article.getBoundingClientRect().width).toBeCloseTo(Math.min(message.clientWidth, 896), 0);
   expect(runtime.scrollWidth).toBeLessThanOrEqual(1100);
   await page.screenshot({ element: runtime, path: '__screenshots__/flower-reading-scale-' + theme + '.png' });
 });
@@ -170,7 +170,7 @@ it.each(['standard', 'soft-neumorphic'])('keeps assistant text readable in every
     for (const node of [assistant, timestamp, assistant.querySelector('blockquote')!, link]) {
       expect.soft(contrast(getComputedStyle(node).color, background), label + ': ' + node.tagName).toBeGreaterThanOrEqual(4.5);
     }
-    probe.style.color = preset.name === 'hc-light' ? 'var(--info)' : 'color-mix(in srgb, var(--info) 78%, var(--foreground) 22%)';
+    probe.style.color = preset.features?.includes('high-contrast') ? 'var(--info)' : 'color-mix(in srgb, var(--info) 78%, var(--foreground) 22%)';
     expect.soft(rgb(getComputedStyle(link).color), label + ': semantic link').toEqual(rgb(getComputedStyle(probe).color));
     probe.style.color = 'var(--inline-code-foreground)';
     expect.soft(rgb(getComputedStyle(code).color), label + ': semantic code').toEqual(rgb(getComputedStyle(probe).color));

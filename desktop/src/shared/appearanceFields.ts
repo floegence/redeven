@@ -1,13 +1,14 @@
 import { builtInShellThemePresets, exportShellTheme, type FloeThemePreset } from '@floegence/floe-webapp-core/themes';
 
 const featuresByPreset: Record<string, readonly string[]> = {
-  'classic-light': ['neutral-light-links'], 'porcelain-light': ['neutral-light-links'],
-  'classic-dark': ['neutral-dark-links'], 'porcelain-dark': ['neutral-dark-links'],
+  'porcelain-light': ['neutral-light-links'], 'porcelain-dark': ['neutral-dark-links'],
   'solarized-light': ['strong-git-ink'], studio: ['quiet-stream-selection'],
-  nord: ['distinct-network-series'], graphite: ['warm-upload-series'],
-  'hc-light': ['strong-reader-links', 'outlined-inline-code'],
 };
-export const appearanceFeatures = ['high-contrast','opaque-muted-ink', ...new Set(Object.values(featuresByPreset).flat())];
+export const appearanceFeatures = [...new Set([
+  ...builtInShellThemePresets.flatMap(preset => preset.features ?? []),
+  ...Object.values(featuresByPreset).flat(),
+  'strong-reader-links', 'outlined-inline-code', 'distinct-network-series', 'warm-upload-series',
+])];
 export const appearanceParts = [
   'file-preview-background','file-preview-foreground',
   'flower-link','flower-link-hover','flower-meta','flower-inline-code-ink','flower-inline-code-fill','flower-quote-edge','settings-field-border','settings-field-background',
@@ -20,6 +21,11 @@ export const appearanceParts = [
   ...['divider','overlay','panel','panel-strong'].map(role => `redeven-stroke-${role}`),
 ];
 export const redevenShellPresets: readonly FloeThemePreset[] = builtInShellThemePresets.map(preset => ({...preset,features:[...(preset.features ?? []),...(featuresByPreset[preset.name] ?? [])]}));
+export function shellPresetLabel(preset: FloeThemePreset, translate: (key: `shell.themePicker.presets.${string}`) => string): string {
+  return redevenShellPresets.some(item => item.name === preset.name)
+    ? translate(`shell.themePicker.presets.${preset.name}`)
+    : preset.displayName;
+}
 export function exportRedevenPreset(preset: FloeThemePreset, label = preset.displayName) {
   const document = exportShellTheme(redevenShellPresets.find(item => item.name === preset.name) ?? preset);
   document.name = label;

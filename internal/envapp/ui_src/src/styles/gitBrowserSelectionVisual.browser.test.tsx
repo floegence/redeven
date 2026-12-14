@@ -1,6 +1,6 @@
 import '../index.css';
 
-import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
+import { redevenShellPresets as builtInShellThemePresets } from '../../../../../desktop/src/shared/appearanceFields';
 import { LayoutProvider } from '@floegence/floe-webapp-core';
 import { render } from 'solid-js/web';
 import { page } from 'vitest/browser';
@@ -67,6 +67,7 @@ function applyTheme(preset: (typeof builtInShellThemePresets)[number]): void {
   document.documentElement.classList.toggle('dark', mode === 'dark');
   document.documentElement.classList.toggle('light', mode === 'light');
   document.documentElement.dataset.floeShellTheme = preset.name;
+  document.documentElement.dataset.floeThemeFeatures = (preset.features ?? []).join(' ');
   for (const [name, value] of Object.entries(preset.semanticTokens ?? {})) {
     if (value) document.documentElement.style.setProperty(name, value);
   }
@@ -107,13 +108,14 @@ afterEach(() => {
   document.body.replaceChildren();
   document.documentElement.classList.remove('dark', 'light');
   document.documentElement.removeAttribute('data-floe-shell-theme');
+  document.documentElement.removeAttribute('data-floe-theme-features');
   document.documentElement.removeAttribute('data-floe-surface-style');
   document.documentElement.removeAttribute('style');
 });
 
 describe('Git browser rendered selection contract', () => {
   it.each(['standard', 'soft-neumorphic'])('keeps selected, hovered, focused, and current states distinct in every built-in theme with %s', async (material) => {
-    expect.soft(builtInShellThemePresets).toHaveLength(28);
+    expect.soft(builtInShellThemePresets).toHaveLength(29);
     document.documentElement.dataset.floeSurfaceStyle = material;
 
     for (const preset of builtInShellThemePresets) {

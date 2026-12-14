@@ -37,7 +37,7 @@ export function GitViewNav(props: GitViewNavProps) {
   return <Tabs activationTiming="immediate" class={props.class} items={items()} activeId={props.stashActive ? 'stashes' : props.value}
     onChange={id => { if (id === 'stashes') props.onShowStashes?.(); else props.onChange(id as GitWorkbenchSubview); }}
     ariaLabel={i18n.t('uiCopy.git.views')}
-    features={{ containerBorder: false, scrollButtons: 'never', indicator: { mode: 'slider', animated: true } }}
+    features={{ scrollButtons: 'never', indicator: { mode: 'pill' } }}
     slotClassNames={{ root: 'git-workspace-view-nav', scrollContainer: 'git-workspace-views', tab: 'git-workspace-view-tab', indicator: 'git-workspace-view-indicator' }}
   />;
 }

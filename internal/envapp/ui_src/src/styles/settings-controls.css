@@ -89,14 +89,6 @@
   border-color: var(--error);
 }
 
-/* High contrast presets keep their stronger field boundaries. */
-[data-floe-theme-features~='high-contrast'] :is(.redeven-settings-shell, .redeven-settings-dialog,
-  .redeven-provider-dialog, .redeven-environment-settings-dialog, .flower-settings-surface,
-  .flower-provider-dialog, .redeven-terminal-settings-dialog, .managed-service-settings-drawer) {
-  --redeven-settings-field-border: var(--theme-part-settings-field-border, var(--foreground));
-  --redeven-settings-field-bg: var(--theme-part-settings-field-background, var(--background));
-}
-
 @media (pointer: coarse) {
   :is(.redeven-settings-shell, .redeven-settings-dialog, .redeven-provider-dialog,
     .redeven-environment-settings-dialog, .flower-settings-surface,

@@ -588,7 +588,7 @@ function SourceForm(props: {
         }))}
         activeId={props.sourceKind}
         onChange={kind => { props.onSourceKind(kind as ExternalAppSourceKind); setValidationVisible(false); }}
-        features={{ containerBorder: false, scrollButtons: 'never' }}
+        features={{ scrollButtons: 'never' }}
         slotClassNames={{ scrollContainer: 'grid grid-cols-3 w-full', tab: 'min-h-[46px] min-w-0 justify-center px-1 [&>span]:min-w-0 [&>span]:truncate' }}
       />
       <div

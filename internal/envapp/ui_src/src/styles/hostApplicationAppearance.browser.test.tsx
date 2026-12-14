@@ -56,6 +56,7 @@ async function viewer(theme: string, locale = 'zh-CN', width = 420) {
       send(value){window.sent.push(JSON.parse(value))}close(){}
     };`;
   frame.srcdoc = viewerHTML.replaceAll('{{.Locale}}', locale).replaceAll('{{.Theme}}', theme).replaceAll('{{.Name}}', 'Text Editor')
+    .replace('{{.Mode}}', '').replace('{{.Features}}', '')
     .replace('<script src="{{.TransportScript}}"></script>', () => `<script>${fixture};window.RedevenWindowTransport={create:()=>({fetch:window.fetch,WebSocket:window.WebSocket,dispose(){}})};</script>`)
     .replaceAll('{{.Nonce}}', 'fixture').replace('{{.Style}}', appearanceCSS + '\n' + inputCSS + '\n' + pointerCSS + '\n' + viewerCSS)
     .replace('{{.Config}}', JSON.stringify({base:window.location.origin+'/fixture',backend:'macos',copy}))
@@ -72,7 +73,9 @@ async function viewer(theme: string, locale = 'zh-CN', width = 420) {
 it.each(builtInShellThemePresets)('matches Env App colors and floating material in $name', async preset => {
   const {doc,view,toggle} = await viewer(preset.name);
   const reference = document.createElement('iframe');
-  reference.srcdoc = `<html class="${preset.mode}" data-floe-shell-theme="${preset.name}" data-floe-surface-style="soft-neumorphic"><style>${floeCSS}</style><body><div id="reference" data-floe-surface="floating" style="background:var(--background);color:var(--muted-foreground);border:1px solid var(--border)"></div><div id="active" style="background:var(--accent);color:var(--foreground)"></div></body></html>`;
+  const features = (preset.features ?? []).join(' ');
+  expect(doc.documentElement.dataset.floeThemeFeatures).toBe(features);
+  reference.srcdoc = `<html class="${preset.mode}" data-floe-shell-theme="${preset.name}" data-floe-theme-features="${features}" data-floe-surface-style="soft-neumorphic"><style>${floeCSS}</style><body><div id="reference" data-floe-surface="floating" style="background:var(--background);color:var(--muted-foreground);border:1px solid var(--border)"></div><div id="active" style="background:var(--accent);color:var(--foreground)"></div></body></html>`;
   document.body.append(reference);
   await new Promise(resolve => reference.onload = resolve);
   const canonical = reference.contentWindow!.getComputedStyle(reference.contentDocument!.querySelector('#reference')!);
@@ -93,6 +96,7 @@ it.each(builtInShellThemePresets)('matches Env App colors and floating material 
   toggle.focus();
   doc.documentElement.dataset.floeShellTheme = preset.mode === 'light' ? catalog.defaults.dark : catalog.defaults.light;
   await expect.poll(() => doc.documentElement.classList.contains(preset.mode!)).toBe(false);
+  expect(doc.documentElement.dataset.floeThemeFeatures).toBe('');
   expect(doc.activeElement).toBe(toggle);
   expect(doc.querySelector('.mac-app-controls-toggle')).toBe(toggle);
   expect((view as unknown as {socketCount:number}).socketCount).toBe(1);

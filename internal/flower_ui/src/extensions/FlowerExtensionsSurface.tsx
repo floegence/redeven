@@ -36,7 +36,7 @@ export function FlowerExtensionsSurface(props: { initialSection?: 'skills' | 'mc
           items={tabs()}
           activeId={tab()} onChange={value => { if (value === 'skills' || value === 'mcp' || value === 'plugins') select(value); }}
           slotClassNames={{ indicator: 'flower-extensions-tab-indicator' }}
-          features={{ indicator: { mode: 'slider', thicknessPx: 2, colorToken: 'primary' }, containerBorder: props.presentation !== 'dialog', scrollButtons: 'never' }} />
+          features={{ indicator: { mode: 'pill' }, scrollButtons: 'never' }} />
         <Show when={props.presentation === 'embedded' && props.headerTrailingActions}><div class="flower-extensions-header-actions">{props.headerTrailingActions}</div></Show>
       </div>
       <div class="flower-extensions-content">

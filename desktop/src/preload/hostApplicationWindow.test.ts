@@ -56,6 +56,26 @@ describe('host application presentation preload', () => {
     expect(document.documentElement.lang).toBe('de-DE');
     expect(Object.keys(mocks.expose.mock.calls[0][1]).sort()).toEqual(['request', 'subscribe']);
   });
+  it('replaces mode and capabilities together when native appearance changes', async () => {
+    await import('./hostApplicationWindow');
+    const receive = mocks.on.mock.calls[0][1];
+    const root = document.documentElement;
+    for (const mode of ['light', 'dark'] as const) {
+      for (const name of [`hc-${mode}`, DESKTOP_SHELL_THEME_DEFAULTS[mode]]) {
+        const theme = {
+          source: mode, resolvedTheme: mode, activeShellTheme: name,
+          shellThemes: { ...DESKTOP_SHELL_THEME_DEFAULTS, [mode]: name },
+          window: desktopWindowThemeSnapshotForShellTheme(name),
+        };
+        receive({}, { maximized: false, minimized: false, fullscreen: false, theme });
+        expect(root.dataset.floeShellTheme).toBe(name);
+        expect(root.dataset.floeThemeFeatures).toBe(name === `hc-${mode}` ? 'high-contrast' : '');
+        expect(root.classList.contains(mode)).toBe(true);
+        expect(root.classList.contains(mode === 'dark' ? 'light' : 'dark')).toBe(false);
+        expect(root.style.colorScheme).toBe(mode);
+      }
+    }
+  });
   it('does not expose controls to the Xpra document or any child frame', async () => {
     history.replaceState(null, '', '/pf/owned/index.html');
     await import('./hostApplicationWindow'); expect(mocks.expose).not.toHaveBeenCalled();

@@ -35,12 +35,21 @@ var shellPresetsJSON []byte
 var shellPresets = func() (catalog struct {
 	Defaults map[string]string
 	Themes   map[string]string
+	Features map[string][]string
 }) {
 	if err := json.Unmarshal(shellPresetsJSON, &catalog); err != nil {
 		panic(err)
 	}
 	return
 }()
+
+type viewerAppearance struct {
+	Theme, Mode, Features string
+}
+
+func publishedViewerAppearance(name string) viewerAppearance {
+	return viewerAppearance{Theme: name, Mode: shellPresets.Themes[name], Features: strings.Join(shellPresets.Features[name], " ")}
+}
 
 type shellChoice struct {
 	Field string `json:"field"`

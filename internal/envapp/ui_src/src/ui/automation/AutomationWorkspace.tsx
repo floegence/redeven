@@ -1435,7 +1435,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               onChange={id => setLibraryTab(id as ReturnType<typeof libraryTab>)}
               activationTiming="immediate"
               size="sm"
-              features={{ containerBorder: false, indicator: { mode: "slider", animated: true }, scrollButtons: "never" }}
+              features={{ indicator: { mode: "pill" }, scrollButtons: "never" }}
               slotClassNames={{ scrollContainer: "automation-home-tablist", tab: "automation-home-tab", indicator: "automation-home-indicator" }}
             />
           </header>

@@ -5,6 +5,7 @@ import { windowStatusDocumentStyleText } from './windowStatusDocument';
 import { buildDesktopWindowChromeStyleText } from '../shared/windowChromeContract';
 import { resolveDesktopWindowChromeSnapshot } from '../shared/windowChromePlatform';
 import type { DesktopThemeSnapshot } from '../shared/desktopTheme';
+import { installedFeatures } from '../shared/appearanceFields';
 import compactBrand from '../../../internal/runtimepresentation/compact-brand.txt?raw';
 import serviceReplyStyle from './webServiceReply.css?raw';
 
@@ -97,7 +98,7 @@ export function buildWebServiceUnavailableDocumentURL(
   const serviceReply = presentation === 'browser' && reason === 'upstream';
   const retryLink = `<a id="retry" class="retry floe-window-status__button" href="${WEB_SERVICE_RETRY_INTENT_URL}">${windowStatusRefreshSvg}<span>${htmlEscape(copy.retryLabel)}</span></a>`;
   const document = `<!doctype html>
-<html lang="${htmlEscape(copy.locale)}" data-floe-shell-theme="${htmlEscape(theme.activeShellTheme)}" data-theme-palette-version="${palette.version}">
+<html lang="${htmlEscape(copy.locale)}" data-floe-shell-theme="${htmlEscape(theme.activeShellTheme)}" data-floe-theme-features="${htmlEscape(installedFeatures(theme.activeShellTheme, theme.shellThemes.custom).join(' '))}" data-theme-palette-version="${palette.version}">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">

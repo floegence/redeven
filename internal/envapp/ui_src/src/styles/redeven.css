@@ -391,7 +391,7 @@
   --git-browser-hover-bg: color-mix(in srgb, var(--foreground) 1%, var(--redeven-surface-panel));
   --git-browser-selection-bg: var(--theme-part-git-browser-selection-bg, color-mix(in srgb, var(--git-browser-selection-source) 28%, var(--redeven-surface-panel)));
   --git-browser-selection-border: var(--theme-part-git-browser-selection-border, color-mix(in srgb, var(--git-browser-selection-source) 36%, var(--redeven-stroke-divider)));
-  --git-browser-selection-secondary-fg: color-mix(in srgb, var(--muted-foreground) 60%, var(--foreground) 40%);
+  --git-browser-selection-secondary-fg: color-mix(in srgb, var(--muted-foreground) 50%, var(--git-browser-selection-fg));
   --git-browser-selection-chip-bg: color-mix(in srgb, var(--git-browser-selection-source) 15%, var(--redeven-surface-panel));
   --git-browser-selection-chip-border: color-mix(in srgb, var(--git-browser-selection-source) 34%, var(--redeven-surface-panel));
   --git-browser-selection-chip-fg: color-mix(in srgb, var(--git-browser-selection-accent) 58%, var(--foreground) 42%);
@@ -405,7 +405,6 @@
 
 :root.dark[data-floe-theme-features~='quiet-stream-selection'] {
   --git-browser-selection-bg: var(--theme-part-git-browser-selection-bg, color-mix(in srgb, var(--git-browser-selection-source) 16%, var(--redeven-surface-panel)));
-  --redeven-runtime-monitor-download-line: var(--theme-part-redeven-runtime-monitor-download-line, color-mix(in srgb, var(--redeven-categorical-graph-2) 75%, var(--foreground) 25%));
 }
 
 :root[data-floe-theme-features~='strong-git-ink'] {
@@ -430,9 +429,6 @@
 :root[data-floe-theme-features~='neutral-light-links'] {
   /* Muted interaction hues need more fill separation from neutral hover. */
   --git-browser-selection-bg: var(--theme-part-git-browser-selection-bg, color-mix(in srgb, var(--git-browser-selection-source) 18%, var(--redeven-surface-panel)));
-  /* Graphical series remain separate from the shell's action palette. */
-  --redeven-categorical-graph-2: var(--theme-part-redeven-categorical-graph-2, color-mix(in srgb, var(--chart-4) 65%, var(--foreground) 35%));
-  --redeven-categorical-graph-5: var(--theme-part-redeven-categorical-graph-5, color-mix(in srgb, var(--chart-5) 65%, var(--foreground) 35%));
   --redeven-link-fg: var(--theme-part-redeven-link-fg, var(--color-blue-600));
   --redeven-link-hover-fg: var(--theme-part-redeven-link-hover-fg, var(--color-blue-700));
   --redeven-link-underline: var(--theme-part-redeven-link-underline, color-mix(in srgb, var(--redeven-link-fg) 42%, transparent));

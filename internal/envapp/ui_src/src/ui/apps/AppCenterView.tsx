@@ -1142,7 +1142,7 @@ function PluginCenterShell(props: {
             activeId={props.activeTab}
             onChange={id => props.onTabSelect(id as AppCenterTab)}
             size="sm"
-            features={{ containerBorder: false, scrollButtons: 'never' }}
+            features={{ scrollButtons: 'never' }}
             class="max-w-full shrink-0"
             slotClassNames={{ tab: 'min-h-11 sm:min-h-8' }}
           />

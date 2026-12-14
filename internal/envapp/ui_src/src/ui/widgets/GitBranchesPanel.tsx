@@ -31,7 +31,7 @@ import {
   Trash,
   X,
 } from "@floegence/floe-webapp-core/icons";
-import { Button, Dropdown, type DropdownItem } from "@floegence/floe-webapp-core/ui";
+import { Button, Dropdown, Tabs, type DropdownItem } from "@floegence/floe-webapp-core/ui";
 import { Dialog } from '../primitives/EnvAppModal';
 import { GitBranch } from '@floegence/floe-webapp-core/icons';
 import { FlowerIcon } from "../icons/FlowerIcon";
@@ -89,7 +89,6 @@ import {
   localizedGitHeadDisplay,
   localizedWorkspaceViewSectionLabel,
 } from '../utils/localizedGitWorkbench';
-import { resolveRovingTabTargetId } from "../utils/tabNavigation";
 import {
   redevenDividerRoleClass,
   redevenSegmentedItemClass,
@@ -1750,7 +1749,6 @@ export function GitBranchesPanel(props: GitBranchesPanelProps) {
   const rpc = useRedevenRpc();
   const notification = useNotification();
   const i18n = useI18n();
-  const branchSubviewTabRefs = new Map<GitBranchSubview, HTMLButtonElement>();
 
   const [statusWorkspace, setStatusWorkspace] =
     createSignal<GitListWorkspaceChangesResponse | null>(null);
@@ -2320,14 +2318,6 @@ export function GitBranchesPanel(props: GitBranchesPanelProps) {
     "cursor-pointer rounded-md px-3";
   const dangerActionButtonClass =
     "cursor-pointer rounded-md border border-destructive/20 bg-destructive/[0.06] px-3 text-destructive hover:bg-destructive/[0.12] hover:text-destructive";
-  const branchSubviewTabClass = (active: boolean) =>
-    cn(
-      "git-browser-segmented-tab cursor-pointer rounded-md px-3 py-1.5 text-center text-xs font-medium transition-colors duration-150",
-      redevenSegmentedItemClass(active),
-      active
-        ? "text-foreground"
-        : "text-muted-foreground hover:text-foreground",
-    );
   const branchActionButtonClass = (
     emphasis: BranchPrimaryActionPresentation["emphasis"],
   ) => {
@@ -2606,21 +2596,6 @@ export function GitBranchesPanel(props: GitBranchesPanelProps) {
       />
     </Show>
   );
-  const handleBranchSubviewKeyDown = (
-    event: KeyboardEvent,
-    currentView: GitBranchSubview,
-  ) => {
-    const nextView = resolveRovingTabTargetId(
-      GIT_BRANCH_SUBVIEW_IDS,
-      currentView,
-      event.key,
-      "horizontal",
-    );
-    if (!nextView || nextView === currentView) return;
-    event.preventDefault();
-    props.onSelectBranchSubview?.(nextView);
-    queueMicrotask(() => branchSubviewTabRefs.get(nextView)?.focus());
-  };
 
   const branchDetailStateTitle = () => {
     const state = branchDetailState();
@@ -3440,37 +3415,21 @@ export function GitBranchesPanel(props: GitBranchesPanelProps) {
                   </Show>
                 </div>
 
-                <div
-                  class="inline-flex max-w-full items-center gap-0.5 rounded-md bg-muted/[0.10] p-0.5"
-                  role="tablist"
-                  aria-label={i18n.t('git.overview.branchDetailTabs')}
-                  aria-orientation="horizontal"
-                >
-                  <For each={GIT_BRANCH_SUBVIEW_IDS}>
-                    {(view) => {
-                      const active = () => branchSubview() === view;
-                      const TabIcon = view === "status" ? FileText : History;
-                      return (
-                        <button
-                          ref={(el) => { branchSubviewTabRefs.set(view, el); }}
-                          type="button" role="tab"
-                          id={gitBranchSubviewTabId(view)}
-                          aria-selected={active()}
-                          aria-controls={gitBranchSubviewPanelId(view)}
-                          tabIndex={active() ? 0 : -1}
-                          class={branchSubviewTabClass(active())}
-                          onClick={() => props.onSelectBranchSubview?.(view)}
-                          onKeyDown={(event) => handleBranchSubviewKeyDown(event, view)}
-                        >
-                          <span class="inline-flex items-center justify-center gap-1.5">
-                            <TabIcon class="h-3.5 w-3.5" />
-                            <span>{localizedGitBranchSubviewLabel(view, i18n)}</span>
-                          </span>
-                        </button>
-                      );
-                    }}
-                  </For>
-                </div>
+                <Tabs
+                  class="inline-flex max-w-full" size="sm"
+                  ariaLabel={i18n.t('git.overview.branchDetailTabs')}
+                  activeId={branchSubview()} activationTiming="immediate"
+                  onChange={view => props.onSelectBranchSubview?.(view as GitBranchSubview)}
+                  features={{ indicator: { mode: 'pill' }, scrollButtons: 'never' }}
+                  items={GIT_BRANCH_SUBVIEW_IDS.map(view => {
+                    const TabIcon = view === 'status' ? FileText : History;
+                    return {
+                      id: view, label: localizedGitBranchSubviewLabel(view, i18n),
+                      domId: gitBranchSubviewTabId(view), panelId: gitBranchSubviewPanelId(view),
+                      icon: <TabIcon class="h-3.5 w-3.5" />,
+                    };
+                  })}
+                />
 
                 {/* Detached HEAD context */}
                 <Show when={repoHeadDisplay().detached}>

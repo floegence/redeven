@@ -35,7 +35,7 @@ describe('blockedPage', () => {
     expect(html).toContain('aria-label="Blocked page actions"');
     expect(html).toContain('env(titlebar-area-height, 32px)');
     expect(html).toContain('data-floe-shell-theme="classic-light"');
-    expect(html).toContain('--blocked-bg: #f6f4ef');
+    expect(html).toContain(`--blocked-bg: ${desktopSemanticPaletteForShellTheme('classic-light').background}`);
   });
 
   it('renders the selected preset semantic palette instead of fixed page colors', () => {
@@ -52,9 +52,10 @@ describe('blockedPage', () => {
     expect(html).toContain('data-floe-shell-theme="dracula"');
     expect(html).toContain('data-theme-palette-version="1"');
     expect(html).toContain('color-scheme: dark');
-    expect(html).toContain('--blocked-bg: #282A36');
-    expect(html).toContain('--blocked-panel: #303341');
-    expect(html).toContain('--blocked-accent: #BD93F9');
+    const palette = desktopSemanticPaletteForShellTheme('dracula');
+    expect(html).toContain(`--blocked-bg: ${palette.background}`);
+    expect(html).toContain(`--blocked-panel: ${palette.surface}`);
+    expect(html).toContain(`--blocked-accent: ${palette.primary}`);
     expect(html).not.toContain('#201917');
     expect(html).not.toContain('#f9efe8');
     expect(html).not.toContain('rgba(24, 19, 17');

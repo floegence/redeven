@@ -1,6 +1,7 @@
 import { windowStatusIllustrationSvg } from '@floegence/floe-webapp-core/window-status';
 import { createDesktopI18n, type RedevenLocale } from '../shared/i18n';
 import type { DesktopThemeSnapshot } from '../shared/desktopTheme';
+import { installedFeatures } from '../shared/appearanceFields';
 import { windowStatusDocumentStyleText } from './windowStatusDocument';
 
 const intentBase = 'https://redeven.invalid/window-status/';
@@ -29,7 +30,7 @@ export function buildWebServiceReservedPathDocumentURL(
   const i18n = createDesktopI18n(locale);
   const title = escapeHTML(i18n.t('webServiceBrowser.reservedPathTitle'));
   const document = `<!doctype html>
-<html lang="${locale}" data-floe-shell-theme="${escapeHTML(theme.activeShellTheme)}">
+<html lang="${locale}" data-floe-shell-theme="${escapeHTML(theme.activeShellTheme)}" data-floe-theme-features="${escapeHTML(installedFeatures(theme.activeShellTheme, theme.shellThemes.custom).join(' '))}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

@@ -12,7 +12,6 @@
   --redeven-settings-sidebar-bg: var(--redeven-settings-content-bg);
   background: var(--redeven-settings-content-bg);
 }
-.dark .redeven-unified-settings-dialog { --redeven-settings-content-bg: color-mix(in srgb, var(--foreground) 5%, var(--background)); }
 @media (max-width: 640px) {
   /* Use the published gap variables; Floe still owns safe-area/keyboard bounds. */
   [data-floe-dialog-overlay-root]:has(> div > .redeven-unified-settings-dialog) { --floe-dialog-gap-x: 0px; --floe-dialog-gap-y: 0px; }
@@ -204,14 +203,6 @@
 }
 @media (pointer: coarse) {
   .redeven-settings-shell .floe-setting-row__control input, .redeven-settings-shell .floe-setting-row__control select { font-size: 16px; min-height: 44px; }
-}
-
-.dark .redeven-settings-shell {
-  --redeven-settings-sidebar-hover-bg: color-mix(in srgb, var(--foreground) 4%, var(--redeven-settings-sidebar-bg));
-  --redeven-settings-sidebar-selection-bg: color-mix(in srgb, var(--foreground) 10%, var(--redeven-settings-sidebar-bg));
-  --redeven-settings-inset-bg: color-mix(in srgb, var(--foreground) 9%, var(--background));
-  --redeven-settings-inset-border: color-mix(in srgb, var(--foreground) 5%, transparent);
-  --redeven-settings-divider: color-mix(in srgb, var(--foreground) 4%, transparent);
 }
 
 /* Values, permissions and actions share the same right-hand column. Long

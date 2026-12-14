@@ -16,11 +16,11 @@ describe('desktop shell theme contract', () => {
 
   it('keeps the published unique presets for each mode', () => {
     expect(DESKTOP_SHELL_THEME_PRESETS.light).toHaveLength(13);
-    expect(DESKTOP_SHELL_THEME_PRESETS.dark).toHaveLength(15);
+    expect(DESKTOP_SHELL_THEME_PRESETS.dark).toHaveLength(16);
     expect(new Set([
       ...DESKTOP_SHELL_THEME_PRESETS.light,
       ...DESKTOP_SHELL_THEME_PRESETS.dark,
-    ]).size).toBe(28);
+    ]).size).toBe(29);
   });
 
   it('retains the new published presets in a version-one saved selection', () => {

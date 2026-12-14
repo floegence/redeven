@@ -34,9 +34,10 @@ func (g *Server) serveRemoteDesktop(w http.ResponseWriter, r *http.Request, s re
 		return
 	}
 	_ = page.Execute(w, struct {
-		Locale, Theme, Base, Nonce, TransportScript string
-		Configuration                               template.JS
-	}{s.Locale, s.Theme, base + remotedesktop.ViewerPath, nonce, base + windowTransportScript, template.JS(configuration)})
+		viewerAppearance
+		Locale, Base, Nonce, TransportScript string
+		Configuration                        template.JS
+	}{publishedViewerAppearance(s.Theme), s.Locale, base + remotedesktop.ViewerPath, nonce, base + windowTransportScript, template.JS(configuration)})
 }
 func serveRemoteDesktopAsset(w http.ResponseWriter, r *http.Request, name string) {
 	if strings.ContainsAny(name, "/\\") {

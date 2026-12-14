@@ -19,6 +19,7 @@ afterEach(() => {
   host?.remove();
   document.documentElement.classList.remove('dark', 'light');
   document.documentElement.removeAttribute('data-floe-shell-theme');
+  document.documentElement.removeAttribute('data-floe-theme-features');
   document.documentElement.removeAttribute('style');
 });
 
@@ -28,6 +29,7 @@ function applyTheme(preset: (typeof builtInShellThemePresets)[number]): void {
   root.classList.toggle('dark', preset.mode === 'dark');
   root.classList.toggle('light', preset.mode === 'light');
   root.dataset.floeShellTheme = preset.name;
+  root.dataset.floeThemeFeatures = (preset.features ?? []).join(' ');
   for (const [name, value] of Object.entries(preset.semanticTokens ?? {}))
     if (value) root.style.setProperty(name, value);
 }
@@ -161,7 +163,7 @@ it('previews the saved topology with groups and routed relationships under an in
   expect(host.querySelectorAll('button, [tabindex]')).toHaveLength(1);
   expect(request).toHaveBeenCalledWith('GET', '/canvases/commerce/versions/3');
   await page.screenshot({ element: host, path: '__screenshots__/tessiven-card-initial.png' });
-  expect(builtInShellThemePresets).toHaveLength(28);
+  expect(builtInShellThemePresets).toHaveLength(29);
   for (const preset of builtInShellThemePresets) {
     applyTheme(preset);
     expect(getComputedStyle(overlay).color, preset.name).toBe(resolvedThemeColor('--foreground'));

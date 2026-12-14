@@ -24,6 +24,7 @@ try {
         root.classList.toggle('dark', preset.mode === 'dark');
         root.classList.toggle('light', preset.mode === 'light');
         root.dataset.floeShellTheme = preset.name;
+        root.dataset.floeThemeFeatures = (preset.features ?? []).join(' ');
         root.dataset.floeSurfaceStyle = material;
       }, { preset, material });
       await page.waitForTimeout(350);
@@ -58,7 +59,7 @@ try {
         const minimum = preset.mode === 'light' ? 1.25 : 1.1;
         assert.ok(card.outerContrast >= minimum, `${label}: outer contour ${card.outerContrast}`);
         assert.ok(card.innerContrast >= minimum, `${label}: inner contour ${card.innerContrast}`);
-        if (preset.name !== 'hc-light') {
+        if (!preset.features?.includes('high-contrast')) {
           assert.ok(card.outerContrast < 2, `${label}: quiet grouping rather than an input-strength frame`);
           assert.equal(card.shadow.includes('inset'), false, `${label}: no second highlighted contour`);
         }
@@ -76,6 +77,7 @@ try {
       root.classList.toggle('dark', theme.endsWith('dark'));
       root.classList.toggle('light', theme.endsWith('light'));
       root.dataset.floeShellTheme = theme;
+      delete root.dataset.floeThemeFeatures;
     }, theme);
     const cards = await page.locator('[data-card-state]').evaluateAll(elements => elements.map(element => {
       const style = getComputedStyle(element);

@@ -1164,7 +1164,7 @@ export function AppCreationWorkspace(props: AppCreationWorkspaceProps): JSX.Elem
         slotClassNames={{ scrollContainer: 'grid grid-cols-2 w-full', tab: 'min-h-[44px] justify-center' }}
         ariaLabel={i18n.t('uiCopy.app.creationTitle')}
         size="sm"
-        features={{ scrollButtons: 'never', containerBorder: false, indicator: { mode: 'none' }, closeButton: { enabledByDefault: false } }}
+        features={{ scrollButtons: 'never' }}
         items={(['conversation', 'preview'] as const).map((id) => ({
           id,
           label: i18n.t(`uiCopy.app.creation.${id}`),

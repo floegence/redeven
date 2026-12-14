@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 
 import { contextBridge, ipcRenderer } from 'electron';
-import { installedFeatures } from '../shared/appearanceFields';
+import { applyDocumentThemeIdentity } from './documentTheme';
 import { desktopWindowThemeSnapshotForResolvedTheme } from '../main/desktopTheme';
 
 import {
@@ -85,18 +85,6 @@ function readDesktopWindowChromeSnapshot(): DesktopWindowChromeSnapshot {
   return snapshot ?? resolveDesktopWindowChromeSnapshot(process.platform);
 }
 
-function applyDesktopThemeToDocument(snapshot: DesktopRendererThemeSnapshot): void {
-  const root = document.documentElement;
-  if (!root) {
-    return;
-  }
-  root.classList.remove('light', 'dark');
-  root.classList.add(snapshot.resolvedTheme);
-  root.style.colorScheme = snapshot.resolvedTheme;
-  root.dataset.floeShellTheme = snapshot.activeShellTheme;
-  root.dataset.floeThemeFeatures = installedFeatures(snapshot.activeShellTheme, snapshot.shellThemes.custom).join(' ');
-}
-
 function applyDesktopDocumentFallbackColors(snapshot: DesktopRendererThemeSnapshot): void {
   const root = document.documentElement;
   if (!root) {
@@ -139,7 +127,7 @@ function ensureWindowChromeStyle(snapshot: DesktopWindowChromeSnapshot): void {
 }
 
 function syncCurrentDocument(snapshot: DesktopRendererThemeSnapshot, windowChromeSnapshot: DesktopWindowChromeSnapshot): void {
-  applyDesktopThemeToDocument(snapshot);
+  if (document.documentElement) applyDocumentThemeIdentity(document.documentElement, snapshot);
   applyDesktopDocumentFallbackColors(snapshot);
   applyDesktopWindowChromeToDocument(windowChromeSnapshot);
   ensureWindowChromeStyle(windowChromeSnapshot);

@@ -48,22 +48,19 @@ export function DesktopLauncherShell(props: DesktopLauncherShellProps) {
         {props.skipLinkLabel}
       </a>
 
-      <div class="relative shrink-0">
-        <TopBar
-          class="redeven-launcher-header"
-          ariaLabel={props.topBarLabel}
-          logo={props.logo}
-          actions={props.trailingActions}
-        />
-        <Show when={props.topBarCornerActions}>
-          <div
-            class="redeven-desktop-titlebar-corner-actions"
-            data-redeven-desktop-titlebar-no-drag="true"
-          >
-            {props.topBarCornerActions}
-          </div>
-        </Show>
-      </div>
+      <TopBar
+        class="redeven-launcher-header"
+        ariaLabel={props.topBarLabel}
+        logo={props.logo}
+        actions={<>
+          {props.trailingActions}
+          <Show when={props.topBarCornerActions}>
+            {actions => <div class="redeven-desktop-titlebar-corner-actions" data-redeven-desktop-titlebar-no-drag="true">
+              {actions()}
+            </div>}
+          </Show>
+        </>}
+      />
 
       <div class="relative min-h-0 min-w-0 flex-1 overflow-hidden">{props.children}</div>
     </div>

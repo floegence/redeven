@@ -46,6 +46,7 @@ describe('DesktopLauncherShell', () => {
     expect(html).toContain('class="redeven-desktop-titlebar-corner-actions"');
     expect(html).toContain('data-redeven-desktop-titlebar-no-drag="true"');
     expect(html).toContain('Check for Updates');
+    expect(html.indexOf('Check for Updates')).toBeLessThan(html.indexOf('</header>'));
     expect(html).not.toContain('data-redeven-desktop-titlebar-region="center"');
   });
 

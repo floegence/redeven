@@ -41,19 +41,9 @@
   cursor: pointer;
 }
 
-.workspace-header-modes button[aria-selected='true'] {
-  color: var(--foreground);
-  border-color: var(--floe-line);
-  background: var(--floe-plane-raised);
-}
-
 @container workspace-header (max-width: 47rem) {
   .workspace-header-navigation { gap: 0.75rem; }
   .workspace-header-modes button { width: var(--floe-control-height-md); padding-inline: 0; }
   .workspace-header-modes button span { display: none; }
   [data-flower-header-anchor] { width: clamp(5rem, 100cqi - 15rem, 16rem); }
-}
-
-@media (forced-colors: active) {
-  .workspace-header-modes button[aria-selected='true'] { border-color: Highlight; }
 }

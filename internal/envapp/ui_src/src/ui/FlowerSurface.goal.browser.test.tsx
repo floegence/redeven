@@ -130,7 +130,7 @@ it('shows the latest Goal first and requires reviewing each replacement version'
   await waitFor(() => f.surface.querySelector('.flower-goal-tag')?.getAttribute('title') === 'Updated remotely');
   await f.open(); await waitFor(() => f.input()?.value === 'Updated remotely');
   expect(f.input().readOnly).toBe(true);
-  await userEvent.click(f.surface.querySelector<HTMLButtonElement>('[role="tab"][data-goal-view="draft"]')!);
+  await userEvent.click(f.surface.querySelector<HTMLElement>('.flower-goal-popup [role="tab"][data-floe-tab-id="draft"]')!);
   expect(f.input().value).toBe('My retained draft');
   expect(f.input().readOnly).toBe(true);
   expect(f.coordinator.read('thread-1').value.goal_edit).toBe(editBaseline);
@@ -258,7 +258,7 @@ it('times out confirmation locally, preserves a recoverable draft and never disp
     await waitFor(() => Boolean(f.surface.querySelector('.flower-goal-popup [role="alert"]')));
   } finally { deadline.mockRestore(); }
   expect(composer(f.surface).disabled).toBe(false);
-  await userEvent.click(f.surface.querySelector<HTMLButtonElement>('[data-goal-view="draft"]')!);
+  await userEvent.click(f.surface.querySelector<HTMLElement>('.flower-goal-popup [data-floe-tab-id="draft"]')!);
   expect(f.input().value).toBe('Keep this through timeout'); expect(f.input().readOnly).toBe(true);
   pending.resolve(f.view());
   await new Promise(resolve => requestAnimationFrame(resolve));
@@ -387,7 +387,7 @@ it('automatically hides a completed Goal and closes its editor without losing a 
 it('supports keyboard draft tabs and returns focus without modifying the draft', async () => {
   const f = goalFixture(); await f.open(); await waitFor(() => Boolean(f.input())); edit(f.input(), 'Keyboard draft');
   await userEvent.keyboard('{Escape}'); await f.open(); await waitFor(() => Boolean(f.input()));
-  const tabs = f.surface.querySelectorAll<HTMLButtonElement>('[role="tab"]'); tabs[0]!.focus();
+  const tabs = f.surface.querySelectorAll<HTMLElement>('.flower-goal-popup [role="tab"]'); tabs[0]!.focus();
   await userEvent.keyboard('{ArrowRight}');
   expect(document.activeElement).toBe(tabs[1]); expect(f.input().value).toBe('Keyboard draft');
   await userEvent.keyboard('{Home}');

@@ -104,6 +104,8 @@ it.each([
   ['light', 'porcelain-light', 'rgb(255, 255, 255)', 'rgb(41, 41, 39)'],
   ['light', 'cloud-white', 'rgb(255, 255, 255)', 'rgb(48, 52, 59)'],
   ['dark', 'soft-black', 'rgb(9, 9, 11)', 'rgb(198, 197, 193)'],
+  ['light', 'hc-light', 'rgb(255, 255, 255)', 'rgb(0, 0, 0)'],
+  ['dark', 'hc-dark', 'rgb(0, 0, 0)', 'rgb(255, 255, 255)'],
 ] as const)('applies the published %s preset %s without replacing the draft', async (mode, name, background, foreground) => {
   await page.viewport(1100, 800);
   const host = document.createElement('div');

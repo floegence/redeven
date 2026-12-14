@@ -141,11 +141,6 @@ function deltaEOK(first: Rgb, second: Rgb): number {
 
 function graphPalette(profile: ThemeProfile): readonly Rgb[] {
   const officialOrder = [1, 3, 0, 2, 4].map((index) => parseColor(profile.charts[index]));
-  if (profile.name === 'classic-light' || profile.name === 'porcelain-light') {
-    const foreground = parseColor(profile.foreground);
-    officialOrder[1] = mix(officialOrder[1], foreground, 0.65);
-    officialOrder[4] = mix(officialOrder[4], foreground, 0.65);
-  }
   const supplemental = profile.mode === 'dark'
     ? [oklchToRgb(0.78, 0.15, 30), oklchToRgb(0.78, 0.13, 195), oklchToRgb(0.78, 0.15, 320)]
     : [oklchToRgb(0.48, 0.17, 30), oklchToRgb(0.46, 0.13, 195), oklchToRgb(0.48, 0.16, 320)];
@@ -154,37 +149,16 @@ function graphPalette(profile: ThemeProfile): readonly Rgb[] {
 
 function runtimeMonitorPalette(profile: ThemeProfile): readonly [Rgb, Rgb, Rgb] {
   const graph = graphPalette(profile);
-  if (profile.name === 'studio') {
-    return [
-      graph[0],
-      mix(graph[1], parseColor(profile.foreground), 0.75),
-      graph[4],
-    ];
-  }
-  if (profile.name === 'nord') {
-    return [
-      graph[0],
-      mix(graph[1], parseColor(profile.foreground), 0.75),
-      graph[2],
-    ];
-  }
-  if (profile.name === 'graphite') {
-    return [
-      graph[0],
-      graph[1],
-      mix(graph[4], parseColor(profile.foreground), 0.85),
-    ];
-  }
   return [graph[0], graph[1], graph[4]];
 }
 
-describe('Redeven 28-preset color quality', () => {
+describe('Redeven published palette quality', () => {
   const profiles = publishedThemeProfiles();
 
   it('keeps all published light and dark presets in the executable matrix', () => {
-    expect(profiles).toHaveLength(28);
+    expect(profiles).toHaveLength(29);
     expect(profiles.filter((profile) => profile.mode === 'light')).toHaveLength(13);
-    expect(profiles.filter((profile) => profile.mode === 'dark')).toHaveLength(15);
+    expect(profiles.filter((profile) => profile.mode === 'dark')).toHaveLength(16);
   });
 
   it('keeps graph roles visible, adjacent roles distinct, and text roles readable', () => {
@@ -226,20 +200,14 @@ describe('Redeven 28-preset color quality', () => {
 
   it('binds the verified model to the shipped semantic CSS contract', () => {
     const css = readRedevenCss();
-    expect(css).toContain('--redeven-categorical-graph-1: var(--chart-2,');
-    expect(css).toContain('--redeven-categorical-graph-2: var(--chart-4,');
-    expect(css).toContain('--redeven-categorical-graph-3: var(--chart-1,');
-    expect(css).toContain('--redeven-categorical-graph-4: var(--chart-3,');
-    expect(css).toContain('--redeven-categorical-graph-5: var(--chart-5,');
+    for (const [index, chart] of [2, 4, 1, 3, 5].entries()) {
+      const role = `redeven-categorical-graph-${index + 1}`;
+      expect(css).toContain(`--${role}: var(--theme-part-${role}, var(--chart-${chart},`);
+    }
     expect(css).toContain('--redeven-categorical-1: color-mix(in srgb, var(--redeven-categorical-graph-1) 70%, var(--foreground) 30%);');
     expect(css).toContain('--redeven-runtime-monitor-cpu-line: var(--redeven-categorical-graph-1);');
-    expect(css).toContain('--redeven-runtime-monitor-download-line: var(--redeven-categorical-graph-2);');
-    expect(css).toContain('--redeven-runtime-monitor-upload-line: var(--redeven-categorical-graph-5);');
-    expect(css).toContain(":root.dark[data-floe-shell-theme='studio']");
-    expect(css).toContain(":root.dark[data-floe-shell-theme='nord']");
-    expect(css).toContain('--redeven-runtime-monitor-download-line: color-mix(in srgb, var(--redeven-categorical-graph-2) 75%, var(--foreground) 25%);');
-    expect(css).toContain('--redeven-runtime-monitor-upload-line: var(--redeven-categorical-graph-3);');
-    expect(css).toContain(":root.dark[data-floe-shell-theme='graphite']");
-    expect(css).toContain('--redeven-runtime-monitor-upload-line: color-mix(in srgb, var(--redeven-categorical-graph-5) 85%, var(--foreground) 15%);');
+    expect(css).toContain('--redeven-runtime-monitor-download-line: var(--theme-part-redeven-runtime-monitor-download-line, var(--redeven-categorical-graph-2));');
+    expect(css).toContain('--redeven-runtime-monitor-upload-line: var(--theme-part-redeven-runtime-monitor-upload-line, var(--redeven-categorical-graph-5));');
+    expect(css).not.toMatch(/data-floe-shell-theme=['"](?:studio|nord|graphite)['"]/u);
   });
 });

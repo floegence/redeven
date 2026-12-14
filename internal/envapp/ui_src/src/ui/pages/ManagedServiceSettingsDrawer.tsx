@@ -810,13 +810,13 @@ export function ManagedServiceSettingsDrawer(props: {
               </nav>
 }><Tabs ariaLabel={settingText("sections")} class="managed-settings-tabs" activeId={section()}
                 items={sections.filter(sectionVisible).map(id => ({ id, label: sectionTitle(id), domId: `${sectionDOMID}-${id}`, panelId: `${sectionDOMID}-content` }))}
-                onChange={id => setSection(id as SectionID)} size="sm" features={{ indicator: { mode: 'slider' }, containerBorder: false, scrollButtons: 'auto' }} />
+                onChange={id => setSection(id as SectionID)} size="sm" features={{ indicator: { mode: 'pill' } }} />
               </Show>
               <div class="managed-settings-content" id={`${sectionDOMID}-content`} role={embedded() ? "tabpanel" : undefined} aria-labelledby={embedded() ? `${sectionDOMID}-${section()}` : undefined}>
                 <Show when={resolved().deployment === "compose"}>
                   <Tabs class="managed-settings-tabs mb-4" ariaLabel={settingText('composeServices')} size="sm" activeId={composeService()}
                     items={Object.keys(resolved().runtime.compose ?? {}).sort().map(name => ({ id: name, label: name }))}
-                    onChange={setComposeService} features={{ indicator: { mode: 'slider' }, containerBorder: false }} />
+                    onChange={setComposeService} features={{ indicator: { mode: 'pill' } }} />
                 </Show>
                 <Show when={error()}>
                   <div
@@ -1699,7 +1699,7 @@ export function ManagedServiceSettingsDrawer(props: {
                       </header>
                       <Tabs class="managed-settings-tabs mt-4" ariaLabel={settingText('section.lifecycle')} size="sm" activeId={scriptName()}
                         items={(['install_script', 'start_script', 'stop_script', 'uninstall_script'] as const).map(name => ({ id: name, label: settingText(name) }))}
-                        onChange={name => setScriptName(name as keyof HostSettings)} features={{ indicator: { mode: 'slider' }, containerBorder: false }} />
+                        onChange={name => setScriptName(name as keyof HostSettings)} features={{ indicator: { mode: 'pill' } }} />
                       {/* IMPORTANT: The published editor measures its host. A
                           minimum height cannot resolve its percentage height
                           inside the content-sized settings scroll owner. */}

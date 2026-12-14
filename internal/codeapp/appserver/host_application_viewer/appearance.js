@@ -21,7 +21,12 @@ const hostApplicationAppearance = (() => {
   }
   function apply() {
     const mode = hostApplicationCatalog.themes[root.dataset.floeShellTheme];
-    if (mode) { root.classList.toggle('dark', mode === 'dark'); root.classList.toggle('light', mode === 'light'); root.style.colorScheme = mode; }
+    if (mode && !root.dataset.redevenHostApplicationChrome) {
+      root.classList.toggle('dark', mode === 'dark');
+      root.classList.toggle('light', mode === 'light');
+      root.style.colorScheme = mode;
+      root.dataset.floeThemeFeatures = hostApplicationCatalog.features[root.dataset.floeShellTheme].join(' ');
+    }
     const messages = hostApplicationCatalog.locales[root.lang];
     if (messages && root.lang !== locale) {
       locale = root.lang;
@@ -39,7 +44,7 @@ const hostApplicationAppearance = (() => {
     for (const listener of listeners) listener();
   }
   const preferred = config.copy.shellTheme;
-  if (!hostApplicationCatalog.themes[root.dataset.floeShellTheme]) root.dataset.floeShellTheme = hostApplicationCatalog.themes[preferred] ? preferred
+  if (!root.dataset.redevenHostApplicationChrome && !hostApplicationCatalog.themes[root.dataset.floeShellTheme]) root.dataset.floeShellTheme = hostApplicationCatalog.themes[preferred] ? preferred
     : hostApplicationCatalog.defaults[matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'];
   root.dataset.floeSurfaceStyle = 'soft-neumorphic';
   if (!root.lang) root.lang = config.copy.locale;

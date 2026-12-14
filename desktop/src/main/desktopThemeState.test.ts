@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { appearanceCacheKey, DesktopThemeState, type AppearanceRequest, type Appearance } from './desktopThemeState';
 import { AppearanceError } from '../shared/appearanceChoice';
+import { desktopWindowThemeSnapshotForShellTheme } from './desktopTheme';
 import { DESKTOP_SHELL_THEME_SELECTION_STATE_KEY, DESKTOP_THEME_SOURCE_STATE_KEY } from '../shared/desktopTheme';
 import { DESKTOP_THEME_UPDATED_CHANNEL, desktopRendererThemeSnapshot } from '../shared/desktopThemeIPC';
 
@@ -43,7 +44,7 @@ describe('Desktop local Runtime appearance', () => {
     local.native.emit('updated');
     expect(state.getSnapshot().activeShellTheme).toBe('forest');
     for (const win of windows) {
-      expect(win.setBackgroundColor).toHaveBeenLastCalledWith('#0b1a17');
+      expect(win.setBackgroundColor).toHaveBeenLastCalledWith(desktopWindowThemeSnapshotForShellTheme('forest').backgroundColor);
       expect(win.webContents.send).toHaveBeenLastCalledWith(DESKTOP_THEME_UPDATED_CHANNEL,desktopRendererThemeSnapshot(state.getSnapshot()));
     }
     await state.setSource('light');

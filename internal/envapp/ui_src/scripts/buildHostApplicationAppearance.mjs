@@ -40,9 +40,14 @@ const inputStyle = readFileSync(require.resolve('@floegence/floe-webapp-core/rem
 const input = await build({ stdin: {contents: `export {createRemoteInput} from '@floegence/floe-webapp-core/remote-input'; export const style = ${JSON.stringify(inputStyle)};`, resolveDir: root}, bundle: true, write: false, minify: true, format: 'iife', globalName: 'hostApplicationInput', platform: 'browser' });
 const pointerStyle = readFileSync(require.resolve('@floegence/floe-webapp-core/remote-pointer.css'), 'utf8');
 const pointer = await build({ stdin: {contents: `export {createRemotePointer} from '@floegence/floe-webapp-core/remote-pointer'; export const style = ${JSON.stringify(pointerStyle)};`, resolveDir: root}, bundle: true, write: false, minify: true, format: 'iife', globalName: 'hostApplicationPointer', platform: 'browser' });
-const catalog = { defaults: BUILT_IN_SHELL_THEME_DEFAULTS, themes: Object.fromEntries(builtInShellThemePresets.map(p => [p.name, p.mode])), locales, consoleControl, launchFailures: hostApplicationLaunchFailures };
+const catalog = {
+  defaults: BUILT_IN_SHELL_THEME_DEFAULTS,
+  themes: Object.fromEntries(builtInShellThemePresets.map(preset => [preset.name, preset.mode])),
+  features: Object.fromEntries(builtInShellThemePresets.map(preset => [preset.name, preset.features ?? []])),
+  locales, consoleControl, launchFailures: hostApplicationLaunchFailures,
+};
 const artifacts = {
-  'shell-presets.generated.json': JSON.stringify({ defaults: catalog.defaults, themes: catalog.themes }, null, 2) + '\n',
+  'shell-presets.generated.json': JSON.stringify({ defaults: catalog.defaults, themes: catalog.themes, features: catalog.features }, null, 2) + '\n',
   'remote-input.generated.js': `// Generated from published Floe remote-input; run buildHostApplicationAppearance.mjs.\n${input.outputFiles[0].text}`,
   'remote-input.generated.css': `/* Generated from published Floe remote-input.css; run buildHostApplicationAppearance.mjs. */\n${inputStyle}`,
   'remote-pointer.generated.js': `// Generated from published Floe remote-pointer; run buildHostApplicationAppearance.mjs.\n${pointer.outputFiles[0].text}`,

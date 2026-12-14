@@ -44,6 +44,7 @@ const response = (input: RequestInfo | URL) => {
   if (path.endsWith('/latest-edit')) return json(null);
   if (path.endsWith('/schedule')) return json(null);
   if (path.endsWith('/schedule-history')) return json([]);
+  if (path.endsWith('/workflows/saved/extensions/tools')) return json([]);
   if (path.endsWith('/workflows/saved')) return json(workflow());
   throw new Error(`Unexpected request: ${path}`);
 };
@@ -221,7 +222,13 @@ it.each([
     const from = workflows.getBoundingClientRect();
     const to = runs.getBoundingClientRect();
     expect(pill.getBoundingClientRect().height).toBe(from.height);
-    expect(getComputedStyle(workflows).backgroundColor).toMatch(/^rgba\(.+, 0\)$/);
+    expect(pill.dataset.floeTabIndicator).toBe('pill');
+    if (forcedColors === 'active') {
+      expect(getComputedStyle(workflows).forcedColorAdjust).toBe('none');
+      expect(getComputedStyle(workflows).backgroundColor).toBe(getComputedStyle(pill).borderTopColor);
+    } else {
+      expect(getComputedStyle(workflows).backgroundColor).toMatch(/^rgba\(.+, 0\)$/);
+    }
     const runsPanel = document.getElementById(runs.getAttribute('aria-controls')!)!;
     runs.click();
     expect(runs.getAttribute('aria-selected')).toBe('true');

@@ -63,6 +63,7 @@ import { flowerDirectoryDesktopStatus } from './modelDirectory';
 import {
   Input,
   StableText,
+  Tabs,
   Button,
   ConfirmDialog,
   Dialog,
@@ -15822,24 +15823,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               </div>
             </div>
             <Show when={goalEditor()}>
-              <div class="flower-goal-tabs" role="tablist" aria-label={copy().chat.goalTitle}>
-                <For each={['current', 'draft'] as const}>{view => (
-                  <button type="button" role="tab" id={goalPopupID + '-' + view} data-goal-view={view} aria-controls={goalPopupID}
-                    aria-selected={goalPopupView() === view} tabIndex={goalPopupView() === view ? 0 : -1}
-                    disabled={goalComposing()} onClick={() => showGoalView(view)}
-                    onKeyDown={event => {
-                      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
-                        event.preventDefault();
-                        const next = event.key === 'Home' ? 'current' : event.key === 'End' ? 'draft' : view === 'current' ? 'draft' : 'current';
-                        showGoalView(next);
-                        event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[data-goal-view="' + next + '"]')?.focus();
-                      }
-                    }}>
-                    {view === 'current' ? copy().chat.goalCurrent : copy().chat.goalDraft}
-                    <Show when={view === 'draft'}><span class="flower-goal-unsaved">{copy().chat.goalUnsaved}</span></Show>
-                  </button>
-                )}</For>
-              </div>
+              <Tabs
+                size="sm" ariaLabel={copy().chat.goalTitle} activeId={goalPopupView()}
+                activationTiming="immediate" onChange={view => showGoalView(view as 'current' | 'draft')}
+                features={{ indicator: { mode: 'pill' }, scrollButtons: 'never' }}
+                items={(['current', 'draft'] as const).map(view => {
+                  const label = view === 'current' ? copy().chat.goalCurrent : `${copy().chat.goalDraft} · ${copy().chat.goalUnsaved}`;
+                  return { id: view, label, title: label, domId: `${goalPopupID}-${view}`, panelId: goalPopupID, disabled: goalComposing() };
+                })}
+              />
             </Show>
             <div id={goalPopupID} role={goalEditor() ? 'tabpanel' : undefined} aria-labelledby={goalEditor() ? goalPopupID + '-' + goalPopupView() : undefined} class="flower-goal-body" aria-busy={goalPopupLoad() === 'loading'}>
               <Show when={goalPopupLoad() === 'loading'}>

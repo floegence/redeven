@@ -76,7 +76,7 @@ export function EnvironmentSettingsDialog(props: {
         { id: 'connection', domId: tabID('connection'), panelId: panelID('connection'), label: props.i18n.t('settings.connectionTab') },
         { id: 'access', domId: tabID('access'), panelId: panelID('access'), label: props.i18n.t('settings.accessTab') },
       ]} activeId={props.tab} onChange={id => props.onTabChange(id as EnvironmentSettingsTab)}
-        features={{ indicator: { mode: 'slider', animated: true, thicknessPx: 2 } }}
+        features={{ indicator: { mode: 'pill' } }}
         slotClassNames={{ scrollContainer: 'environment-settings-tabs-scroll', tab: 'environment-settings-tab-trigger', indicator: 'environment-settings-indicator' }}
         ariaLabel={props.i18n.t('settings.settingsWindowTitle')} class="environment-settings-tabs" />
     </Show>

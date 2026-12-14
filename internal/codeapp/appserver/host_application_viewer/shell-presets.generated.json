@@ -31,6 +31,44 @@
     "dracula": "dark",
     "abyss": "dark",
     "studio": "dark",
-    "graphite": "dark"
+    "graphite": "dark",
+    "hc-dark": "dark"
+  },
+  "features": {
+    "porcelain-light": [
+      "opaque-muted-ink"
+    ],
+    "cloud-white": [],
+    "classic-light": [],
+    "paper": [],
+    "mist": [],
+    "meadow": [],
+    "citrus": [],
+    "lilac": [],
+    "light-plus": [],
+    "quiet-light": [],
+    "solarized-light": [],
+    "github-light": [],
+    "hc-light": [
+      "high-contrast"
+    ],
+    "porcelain-dark": [],
+    "soft-black": [],
+    "classic-dark": [],
+    "ink": [],
+    "slate": [],
+    "forest": [],
+    "ember": [],
+    "ocean": [],
+    "dark-plus": [],
+    "monokai": [],
+    "nord": [],
+    "dracula": [],
+    "abyss": [],
+    "studio": [],
+    "graphite": [],
+    "hc-dark": [
+      "high-contrast"
+    ]
   }
 }

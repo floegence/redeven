@@ -12,6 +12,20 @@ import (
 	"testing"
 )
 
+func TestRemoteDesktopProjectsPublishedThemeFeatures(t *testing.T) {
+	for _, mode := range []string{"light", "dark"} {
+		name := "hc-" + mode
+		if shellPresets.Themes[name] != mode {
+			t.Fatalf("missing published preset %q", name)
+		}
+		response := httptest.NewRecorder()
+		new(Server).serveRemoteDesktop(response, httptest.NewRequest(http.MethodGet, "/", nil), remotedesktop.Session{Theme: name}, "")
+		if !strings.Contains(response.Body.String(), `class="`+mode+`" data-floe-shell-theme="`+name+`" data-floe-theme-features="high-contrast"`) {
+			t.Errorf("missing high contrast on first paint for %q", name)
+		}
+	}
+}
+
 func TestRemoteDesktopSettingsPreserveRememberedDisplayAcrossRestart(t *testing.T) {
 	path := writeTestConfig(t)
 	cfg, err := config.Load(path)

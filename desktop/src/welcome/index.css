@@ -123,13 +123,9 @@ html:not(.dark) .redeven-welcome-surface {
 }
 
 .redeven-desktop-titlebar-corner-actions {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  z-index: 10;
   display: flex;
   align-items: center;
-  padding-inline-end: calc(0.75rem + var(--redeven-desktop-titlebar-end-inset, 0px));
+  flex-shrink: 0;
   app-region: no-drag;
   user-select: auto;
 }
@@ -137,8 +133,8 @@ html:not(.dark) .redeven-welcome-surface {
 .redeven-desktop-update-button {
   position: relative;
   display: inline-flex;
-  width: 26px;
-  height: 26px;
+  width: var(--floe-control-height-md);
+  height: var(--floe-control-height-md);
   flex: none;
   cursor: pointer;
   align-items: center;
@@ -3719,8 +3715,6 @@ pre,
   align-items: stretch;
 }
 .redeven-environment-owner-tab {
-  position: relative;
-  cursor: pointer;
   min-width: 0;
   height: 1.875rem;
   min-inline-size: 0;
@@ -3728,37 +3722,9 @@ pre,
   justify-content: center;
   gap: .1875rem;
   padding: .1875rem .125rem;
-  border: 1px solid transparent;
-  border-radius: .3125rem;
   white-space: nowrap;
   font-size: var(--floe-type-caption);
-  font-weight: 600;
   line-height: 1rem;
-  color: var(--muted-foreground);
-  background: transparent;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.redeven-environment-owner-tab[aria-selected="true"] {
-  border-color: color-mix(in srgb, var(--foreground) 6%, var(--border));
-  background: color-mix(in srgb, var(--foreground) 9%, var(--card));
-  color: var(--foreground);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--redeven-surface-shadow-source) 8%, transparent);
-}
-.redeven-environment-owner-tab[aria-selected="false"]:hover {
-  background: color-mix(in srgb, var(--foreground) 5%, var(--card));
-  color: var(--foreground);
-}
-.redeven-environment-owner-tab:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: -2px;
-}
-@media (forced-colors: active) {
-  .redeven-environment-owner-tab[aria-selected="true"] {
-    background: Highlight;
-    color: HighlightText;
-    forced-color-adjust: none;
-  }
 }
 @media (pointer: coarse) {
   .redeven-environment-owner-tab { min-height: 44px; }

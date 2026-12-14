@@ -76,6 +76,19 @@ func (s *hostAppsStub) Launch(_ context.Context, owner string, req hostapps.Laun
 	return hostapps.Session{}, nil
 }
 
+func TestHostApplicationProjectsPublishedThemeFeatures(t *testing.T) {
+	for _, mode := range []string{"light", "dark"} {
+		name := "hc-" + mode
+		response := httptest.NewRecorder()
+		new(Server).serveHostApplicationBoot(response, httptest.NewRequest(http.MethodGet, "/", nil), hostapps.Session{
+			Backend: "macos", Presentation: hostapps.Presentation{ShellTheme: name},
+		}, "")
+		if !strings.Contains(response.Body.String(), `class="`+mode+`" data-floe-shell-theme="`+name+`" data-floe-theme-features="high-contrast"`) {
+			t.Errorf("missing high contrast on first paint for %q", name)
+		}
+	}
+}
+
 func TestHostApplicationLaunchAcceptsEveryPublishedPresentationField(t *testing.T) {
 	// The generated catalog uses the same key mapping as the real Env App launch.
 	// Handwritten request fixtures missed new fields rejected by the strict decoder.

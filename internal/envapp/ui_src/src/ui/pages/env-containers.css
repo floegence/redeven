@@ -163,9 +163,6 @@
 
 .container-command-header { background: var(--redeven-surface-main); }
 .container-resource-tabs { padding-inline: 20px; border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent); }
-.container-resource-tabs__tab[role="tab"] { border: 0; box-shadow: none; background: transparent; border-radius: 7px 7px 0 0; }
-.container-resource-tabs__tab[aria-selected="true"] { color: var(--foreground); }
-.container-resource-tabs__tab[role="tab"]:hover { background: var(--redeven-surface-control-muted); }
 
 .redeven-containers[data-variant="workbench"] .container-header-main > :first-child {
   display: none;

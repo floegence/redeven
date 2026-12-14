@@ -303,12 +303,8 @@
 .git-workspace-top .git-repository-path { display: none; }
 .git-workspace-navigation { overflow-x: auto; scrollbar-width: thin; display: flex; align-items: center; gap: 16px; min-width: 0; min-height: 46px; flex-shrink: 0; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--redeven-surface-inset); }
 .git-workspace-view-nav { flex: 0 0 auto; max-width: 100%; }
-.git-workspace-views { gap: 24px; padding: 0; background: transparent; }
-.git-workspace-views .git-workspace-view-tab { position: relative; min-height: 46px; height: 46px; padding: 0 2px; gap: 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--muted-foreground); }
-.git-workspace-view-tab:hover { color: var(--foreground); }
-.git-workspace-views .git-workspace-view-tab[aria-selected='true'] { color: var(--foreground); }
-.git-workspace-view-indicator { background: var(--ring); border-radius: 2px; }
-.git-workspace-view-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; border-radius: 4px; }
+.git-workspace-views { gap: 4px; }
+.git-workspace-views .git-workspace-view-tab { padding-inline: 12px; gap: 8px; }
 .git-workspace-body { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .git-workspace-selector { width: var(--git-review-rail-width); flex-shrink: 0; padding: 12px; border-right: 1px solid var(--border); background: var(--redeven-surface-inset); overflow: hidden; }
 .git-workspace-review { border: 0; border-radius: 0; }

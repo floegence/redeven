@@ -447,7 +447,7 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
                 { id: 'saved', domId: savedTabID, panelId: savedPanelID, label: text('gatewayDiscovery.savedGateway') },
                 { id: 'new', domId: newTabID, panelId: newPanelID, label: text('gatewayDiscovery.enterAddress') },
               ]} activeId={addressMode()} onChange={id => changeAddressMode(id as AddressMode)}
-                features={{ indicator: { mode: 'slider', animated: true, thicknessPx: 2 } }}
+                features={{ indicator: { mode: 'pill' } }}
                 slotClassNames={{ tab: 'redeven-gateway-source-tab', indicator: 'redeven-gateway-source-indicator' }}
                 ariaLabel={text('gatewayJoin.address')} class="redeven-gateway-source-tabs" />
               <TabPanel id={savedPanelID} labelledBy={savedTabID} active={addressMode() === 'saved'} keepMounted class="redeven-gateway-source-panel">

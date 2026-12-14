@@ -1,7 +1,7 @@
 import '../index.css';
 import '../ui/pages/runtime-settings-compact.css';
 
-import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
+import { redevenShellPresets as builtInShellThemePresets } from '../../../../../desktop/src/shared/appearanceFields';
 import { page } from 'vitest/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -60,6 +60,7 @@ function applyTheme(preset: (typeof builtInShellThemePresets)[number]): void {
   document.documentElement.classList.toggle('dark', mode === 'dark');
   document.documentElement.classList.toggle('light', mode === 'light');
   document.documentElement.dataset.floeShellTheme = preset.name;
+  document.documentElement.dataset.floeThemeFeatures = (preset.features ?? []).join(' ');
   for (const [name, value] of Object.entries(preset.semanticTokens ?? {})) {
     if (value) document.documentElement.style.setProperty(name, value);
   }
@@ -207,6 +208,7 @@ afterEach(() => {
   document.body.replaceChildren();
   document.documentElement.classList.remove('dark', 'light');
   document.documentElement.removeAttribute('data-floe-shell-theme');
+  document.documentElement.removeAttribute('data-floe-theme-features');
   document.documentElement.removeAttribute('data-floe-surface-style');
   document.documentElement.removeAttribute('style');
 });
@@ -215,7 +217,7 @@ describe('Settings theme hierarchy', () => {
   it.each(['standard', 'soft-neumorphic'])('keeps structure quiet and selection clear in every built-in shell theme with %s material', async (material) => {
     await page.viewport(1280, 960);
     document.documentElement.dataset.floeSurfaceStyle = material;
-    expect(builtInShellThemePresets).toHaveLength(28);
+    expect(builtInShellThemePresets).toHaveLength(29);
 
     for (const preset of builtInShellThemePresets) {
       document.body.replaceChildren();
@@ -258,14 +260,11 @@ describe('Settings theme hierarchy', () => {
         contrastRatio(paintedColor(selectedStyle.color), selectedBackground),
         `${preset.name} selected text`,
       ).toBeGreaterThanOrEqual(4.5);
-      if (preset.name.startsWith('hc-')) {
-        expect(contrastRatio(paintedColor(indicatorStyle.backgroundColor), selectedBackground), `${preset.name} selected indicator`).toBeGreaterThanOrEqual(3);
-      } else {
-        expect(indicatorStyle.display, `${preset.name} quiet selection`).toBe('none');
-      }
+      expect(indicatorStyle.content, `${preset.name} no selection rail`).toBe('none');
       expect(secondSectionStyle.marginTop, `${preset.name} section spacing`).toBe('24px');
 
-      if (preset.name === 'hc-light') {
+      if (preset.features?.includes('high-contrast')) {
+        expect(contrastRatio(selectedBackground, sidebarBackground), `${preset.name} selected row`).toBeGreaterThanOrEqual(3);
         expect(sectionStyle.borderTopWidth, `${preset.name} section boundary`).toBe('1px');
         expect(sectionStyle.paddingTop, `${preset.name} section padding`).toBe('20px');
         expect(sectionBorderContrast, `${preset.name} section boundary`).toBeGreaterThanOrEqual(3);

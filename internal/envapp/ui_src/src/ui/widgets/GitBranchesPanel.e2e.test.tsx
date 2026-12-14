@@ -2593,7 +2593,7 @@ describe("GitBranchesPanel interactions", () => {
       const tablist = host.querySelector(
         '[aria-label="Branch detail tabs"]',
       ) as HTMLDivElement | null;
-      const tablistRow = tablist?.parentElement as HTMLDivElement | null;
+      const tabRoot = tablist?.parentElement;
       const branchHeaderTopRow = host.querySelector(
         "[data-git-branch-header-layout]",
       ) as HTMLDivElement | null;
@@ -2619,27 +2619,22 @@ describe("GitBranchesPanel interactions", () => {
       expect(moreButton).toBeTruthy();
       await clickDropdownMenuItem(moreButton, "Delete Branch");
       expect(deletedBranch).toBe("feature/mobile");
-      expect(tablistRow).toBe(branchHeaderTopRow);
-      expect(tablist?.className).toContain("inline-flex");
-      expect(tablist?.className).toContain("max-w-full");
-      expect(tablist?.className).not.toContain("grid-cols-2");
-      expect(tablist?.className).toContain("rounded-md");
-      expect(tablist?.className).not.toContain("w-[12rem]");
+      expect(tabRoot?.parentElement).toBe(branchHeaderTopRow);
+      expect(tabRoot?.className).toContain("inline-flex");
+      expect(tabRoot?.className).toContain("max-w-full");
+      expect(tablist?.dataset.floeSurfacePart).toBe("tab-rail");
+      expect(tablist?.querySelectorAll('[role="tab"]')).toHaveLength(2);
       const activeTab = host.querySelector(
         "#git-branch-subview-tab-status",
       ) as HTMLButtonElement | null;
       const historyTab = host.querySelector(
         "#git-branch-subview-tab-history",
       ) as HTMLButtonElement | null;
-      expect(activeTab?.className).toContain("cursor-pointer");
-      expect(activeTab?.className).toContain("redeven-surface-segmented__item");
-      expect(activeTab?.className).toContain("git-browser-segmented-tab");
-      expect(activeTab?.className).toContain(
-        "redeven-surface-segmented__item--active",
-      );
-      expect(activeTab?.className).toContain("text-foreground");
-      expect(activeTab?.className).not.toContain("git-browser-selection-chip");
-      expect(historyTab?.className).toContain("text-muted-foreground");
+      expect(activeTab?.dataset.floeSurfacePart).toBe("tab");
+      expect(activeTab?.getAttribute("aria-selected")).toBe("true");
+      expect(activeTab?.tabIndex).toBe(0);
+      expect(historyTab?.getAttribute("aria-selected")).toBe("false");
+      expect(historyTab?.tabIndex).toBe(-1);
     } finally {
       dispose();
     }
@@ -2707,21 +2702,21 @@ describe("GitBranchesPanel interactions", () => {
       await flush();
 
       expect(branchHeaderTopRow?.dataset.gitBranchHeaderLayout).toBe("compact");
-      expect(tablist?.className).toContain("inline-flex");
+      expect(tablist?.parentElement?.className).toContain("inline-flex");
 
       defineElementWidth(branchHeaderTopRow!, 720);
       triggerResizeObservers();
       await flush();
 
       expect(branchHeaderTopRow?.dataset.gitBranchHeaderLayout).toBe("compact");
-      expect(tablist?.className).toContain("inline-flex");
+      expect(tablist?.parentElement?.className).toContain("inline-flex");
 
       defineElementWidth(branchHeaderTopRow!, 420);
       triggerResizeObservers();
       await flush();
 
       expect(branchHeaderTopRow?.dataset.gitBranchHeaderLayout).toBe("compact");
-      expect(tablist?.className).toContain("inline-flex");
+      expect(tablist?.parentElement?.className).toContain("inline-flex");
     } finally {
       dispose();
     }

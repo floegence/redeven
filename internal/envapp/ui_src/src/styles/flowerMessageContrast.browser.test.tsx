@@ -22,6 +22,7 @@ afterEach(async () => {
   document.body.replaceChildren();
   document.documentElement.removeAttribute('style');
   document.documentElement.removeAttribute('data-floe-shell-theme');
+  document.documentElement.removeAttribute('data-floe-theme-features');
   document.documentElement.removeAttribute('data-floe-surface-style');
   document.documentElement.classList.remove('light', 'dark');
   window.getSelection()?.removeAllRanges();
@@ -33,6 +34,7 @@ function applyTheme(preset: typeof builtInShellThemePresets[number], material: s
   root.classList.toggle('dark', preset.mode === 'dark');
   root.classList.toggle('light', preset.mode === 'light');
   root.dataset.floeShellTheme = preset.name;
+  root.dataset.floeThemeFeatures = (preset.features ?? []).join(' ');
   root.dataset.floeSurfaceStyle = material;
   for (const [name, value] of Object.entries(preset.semanticTokens ?? {})) {
     if (value) root.style.setProperty(name, value);
@@ -175,7 +177,6 @@ it('keeps island conversation ink and both progress shimmer stops readable in ev
     for (const preset of builtInShellThemePresets) {
       applyTheme(preset, 'standard');
       document.documentElement.removeAttribute('style');
-      document.documentElement.dataset.floeThemeFeatures = (preset.features ?? []).join(' ');
       checkMessageSelection(shell, `${preset.name}/island`);
       for (const node of shell.querySelectorAll<HTMLElement>('[data-copy], .flower-chat-md-link, .flower-chat-md-inline-code, .flower-chat-md-blockquote p, th, td, pre code')) {
         const face = background(node);
@@ -326,7 +327,7 @@ it.each(['standard', 'soft-neumorphic'])('renders published reference ink with q
           expect(style.fontWeight, label + ': optical emphasis').toBe('500');
           const bodySize = parseFloat(getComputedStyle(node.closest('.flower-chat-md-block')!).fontSize);
           expect(parseFloat(style.fontSize) / bodySize, label + ': reference reading size').toBeCloseTo(0.96, 2);
-          expect(contrast(rgb(style.color), rgb(style.backgroundColor)), label).toBeGreaterThanOrEqual(preset.name === 'hc-light' ? 7 : 4.5);
+          expect(contrast(rgb(style.color), rgb(style.backgroundColor)), label).toBeGreaterThanOrEqual(preset.features?.includes('high-contrast') ? 7 : 4.5);
           const range = document.createRange(); range.selectNodeContents(node);
           const selection = window.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
           expect(selection.toString(), label).toBe(node.textContent);

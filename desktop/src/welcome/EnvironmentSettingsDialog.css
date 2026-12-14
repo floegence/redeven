@@ -46,11 +46,7 @@
 .environment-settings-tabs .environment-settings-tab-trigger {
   height: 2.5rem;
   font-size: var(--floe-type-control);
-  background: transparent;
 }
-.environment-settings-tab-trigger[aria-selected="true"] { color: var(--primary); }
-.environment-settings-tab-trigger:hover { background: color-mix(in srgb, var(--foreground) 4%, transparent); }
-.environment-settings-indicator { border-radius: 2px 2px 0 0; }
 .environment-settings-tab:not([aria-hidden="true"]) {
   flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
 .environment-settings-panel {

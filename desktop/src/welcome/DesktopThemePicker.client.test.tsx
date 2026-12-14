@@ -30,7 +30,7 @@ describe('Desktop appearance', () => {
     mount();
     expect(document.querySelector('.floe-theme-picker')).not.toBeNull();
     expect(document.querySelector('h2, [aria-haspopup="dialog"]')).toBeNull();
-    expect(document.querySelectorAll('[data-theme-preset]')).toHaveLength(15);
+    expect(document.querySelectorAll('[data-theme-preset]')).toHaveLength(16);
   });
   it('retains authoritative selection, serializes pending writes and surfaces failure for explicit retry', async () => {
     const view = mount(); preset('nord').click(); preset('soft-black').click();
