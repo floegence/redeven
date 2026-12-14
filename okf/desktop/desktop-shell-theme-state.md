@@ -3,7 +3,7 @@ type: Desktop Contract
 title: Desktop shell theme state
 tags: [desktop, themes, ui, electron]
 lifecycle: contract
-reviewed_at: "2026-12-13"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Shell appearance belongs to the viewing client. Desktop windows and native chrom
 # Contract
 
 Desktop and Env App use Floe's mode-filtered catalog and ThemePicker, localize published names, and keep user-defined names verbatim. Apply the preset's feature list with its colors, including in standalone viewers. Both high-contrast modes and installed copies use `high-contrast`, not a preset ID, for field edges, reading cues and stationary selection. Chart series use Floe chart roles unless explicitly customized.
+
+The Welcome title bar and environment page share the active theme's page background. The theme's divider marks the draggable area.
 
 Scope the record by namespace, endpoint, user and client ID. Store source, both mode selections and the complete library. GET requires read; PUT requires write and observed section revision. Validate changed selection against the installed/published mode under the write lock; validate full documents on library mutations. Commit selection and library atomically. On lost reply read the same owner, never repeat a mutation. Show confirmed choice only; failures retain focus and retry with accessible feedback. Health polling does not change owner; connection/credential replacement invalidates it.
 
@@ -31,5 +33,6 @@ Resolve public npm dependencies without sibling wiring/patches. Desktop renderer
 
 # Evidence
 
+- `redeven:desktop/scripts/check-welcome-toolbar.mjs` compares the rendered title bar and page backgrounds across published presets.
 - `redeven:internal/envapp/ui_src/scripts/checkThemeColorSources.mjs` - Source.
 - `redeven:internal/envapp/ui_src/src/styles/porcelainLightVisibility.browser.test.tsx` - Published CSS, visible control and Monaco bracket contrast; retained draft, selection, focus and scroll across theme switches.

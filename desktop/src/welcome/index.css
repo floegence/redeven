@@ -57,6 +57,12 @@ body {
   min-height: 100vh;
 }
 
+/* Floe's TopBar reads --activity-bar inline. Keep the Welcome title bar on
+ * the page background and let the theme's divider define the drag region. */
+.redeven-launcher-header {
+  --activity-bar: var(--redeven-welcome-page-bg);
+}
+
 .redeven-welcome-surface {
   scrollbar-gutter: stable;
   background: var(--redeven-welcome-page-bg);
@@ -64,7 +70,6 @@ body {
 
 html:not(.dark) .redeven-welcome-surface {
   --redeven-tile: var(--redeven-welcome-tile);
-  background: var(--redeven-welcome-page-bg);
 }
 
 .redeven-welcome-shell {

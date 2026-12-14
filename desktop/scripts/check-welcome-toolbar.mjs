@@ -11,12 +11,36 @@ const server = await createSSHSettingsPreviewServer(0);
 await server.watcher.close();
 const browser = await chromium.launch({ headless: true });
 const report = { commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-  pid: process.pid, url: server.resolvedUrls.local[0], state: server.config.cacheDir, output, cases: [], errors: [] };
+  pid: process.pid, url: server.resolvedUrls.local[0], state: server.config.cacheDir, output, themes: [], cases: [], errors: [] };
 try {
   const load = path => server.ssrLoadModule(fileURLToPath(new URL(path, import.meta.url)));
   const { mixedEnvironmentFixture } = await load('../src/testSupport/mixedEnvironmentFixture.ts');
   const { createDesktopI18n, REDEVEN_SUPPORTED_LOCALES } = await load('../src/shared/i18n/index.ts');
+  const { redevenShellPresets } = await load('../src/shared/appearanceFields.ts');
   const { snapshot } = mixedEnvironmentFixture();
+  const appearance = await browser.newPage({ reducedMotion: 'reduce' });
+  appearance.on('pageerror', error => report.errors.push(error.message));
+  await appearance.addInitScript(value => { window.settingsFixtureSnapshot = value; }, snapshot);
+  await appearance.goto(new URL('environment-settings.html', report.url).href);
+  await appearance.locator('.redeven-welcome-surface').waitFor();
+  for (const { name, mode, features } of redevenShellPresets) {
+    const colors = await appearance.evaluate(async ({ name, mode, features }) => {
+      const root = document.documentElement;
+      root.classList.toggle('dark', mode === 'dark');
+      root.classList.toggle('light', mode === 'light');
+      root.dataset.floeShellTheme = name;
+      root.dataset.floeThemeFeatures = features.join(' ');
+      const header = document.querySelector('.redeven-launcher-header');
+      const page = document.querySelector('.redeven-welcome-surface');
+      const transitions = [...header.getAnimations(), ...page.getAnimations()].filter(animation => animation instanceof CSSTransition);
+      await Promise.all(transitions.map(transition => transition.finished));
+      return { header: getComputedStyle(header).backgroundColor, page: getComputedStyle(page).backgroundColor };
+    }, { name, mode, features });
+    report.themes.push({ name, ...colors });
+  }
+  await appearance.close();
+  assert.deepEqual(report.themes.filter(theme => theme.header !== theme.page), [], 'Welcome title bar and page share one background');
+
   for (const locale of REDEVEN_SUPPORTED_LOCALES) {
     const i18n = createDesktopI18n(locale);
     const labels = ['environmentCenter.newEnvironmentTitle', 'environmentCenter.connectProvider', 'environmentCenter.addGateway'].map(key => i18n.t(key));
@@ -107,4 +131,4 @@ try {
   await writeFile(`${output}/report.json`, `${JSON.stringify(report, null, 2)}\n`);
   await browser.close(); await server.close();
 }
-console.log(JSON.stringify({ ...report, cases: report.cases.length }, null, 2));
+console.log(JSON.stringify({ ...report, themes: report.themes.length, cases: report.cases.length }, null, 2));
