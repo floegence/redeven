@@ -7,7 +7,7 @@ afterEach(() => { controllers.splice(0).forEach((controller) => controller.abort
 function harness() {
   vi.useFakeTimers();
   const signal = new AbortController(); controllers.push(signal);
-  const plugin = { plugin_instance_id: 'instance-1', version: '4.4.8', management_revision: 3, automatic_updates: true, enable_state: 'enabled', package_hash: 'sha256:' + 'd'.repeat(64), source_provenance: { kind: 'github_repository' } } as PlatformAppRecord;
+  const plugin = { plugin_instance_id: 'instance-1', version: '4.4.8', management_revision: 3, automatic_updates: true, action_state: { can_check_for_update: true }, enable_state: 'enabled', package_hash: 'sha256:' + 'd'.repeat(64), source_provenance: { kind: 'github_repository' } } as PlatformAppRecord;
   const inspection = exampleInspection({ update_eligibility: { state: 'automatic_eligible', reason_codes: [], assessed_at: '2026-11-05T00:00:00Z' } });
   inspection.source_provenance = { ...plugin.source_provenance, kind: 'github_repository', asset_id: '22' } as ExternalAppInspection['source_provenance'];
   const lifecycle = { listInstalledPlugins: vi.fn(async () => [plugin]), previewInstalledUpdate: vi.fn(async (): Promise<{ kind: 'github_repository'; version?: string; asset_id?: string }> => ({ kind: 'github_repository', version: inspection.version, asset_id: '22' })), inspectExternalPackage: vi.fn(async () => inspection), listInspectedInstalls: vi.fn(async (): Promise<import("@floegence/redevplugin-ui").PluginInspectedInstallOperation[]> => []) };
@@ -36,6 +36,13 @@ it('never retries an uncertain write on the next scheduled check', async () => {
   const h = harness(); h.commit.mockRejectedValue(new Error('unknown'));
   await vi.advanceTimersByTimeAsync(301);
   expect(h.commit).toHaveBeenCalledTimes(1); expect(h.onSettled).toHaveBeenCalledTimes(1);
+});
+it('never attempts a download when the Host cannot retrieve the installed source', async () => {
+  const current = harness();
+  current.plugin.action_state!.can_check_for_update = false;
+  await vi.advanceTimersByTimeAsync(201);
+  expect(current.lifecycle.previewInstalledUpdate).not.toHaveBeenCalled();
+  expect(current.lifecycle.inspectExternalPackage).not.toHaveBeenCalled();
 });
 it('honors disabled preference and owner cancellation', async () => {
   const h = harness(); h.plugin.automatic_updates = false;

@@ -232,7 +232,7 @@ describe('AppCenterView', () => {
         expect(sourceURL).not.toBeNull();
         return sourceURL!;
       });
-      input.value = 'https://example.com/plugin.redevplugin';
+      input.value = 'https://example.com/app.redevplugin';
       input.dispatchEvent(new InputEvent('input', { bubbles: true }));
     }
     expect(inspect).not.toHaveBeenCalled();
@@ -317,7 +317,7 @@ describe('AppCenterView', () => {
       appInstanceID: 'plugininst_metrics',
       version: '1.9.0',
       managementRevision: 23,
-      lifecycleState: 'disabled' as const,
+      lifecycleState: 'disabled' as const, canEnable: true,
     };
     dispose = render(() => (
       <AppCenterView
@@ -427,7 +427,7 @@ describe('AppCenterView', () => {
       appInstanceID: 'plugininst_metrics',
       version: '2.0.0',
       managementRevision: 23,
-      lifecycleState: 'disabled' as const,
+      lifecycleState: 'disabled' as const, canEnable: true,
       defaultLaunchTarget: {
         appID: metricsPlugin.appID,
         appInstanceID: 'plugininst_metrics',
@@ -506,7 +506,7 @@ describe('AppCenterView', () => {
           publisher: 'Installed Publisher',
           appInstanceID: 'plugininst_metrics',
           version: '2.0.0',
-          lifecycleState: 'disabled',
+          lifecycleState: 'disabled', canEnable: true,
         }] }}
         loading={false}
         onCommand={vi.fn()}
@@ -683,6 +683,24 @@ describe('AppCenterView', () => {
     expect(mount.querySelector('[data-app-center-loading]')?.parentElement).not.toBe(grid);
   });
 
+  it('continues editing the exact bound local project instead of requesting a download', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const onOpenDraft = vi.fn();
+    const local = { ...metricsPlugin, sourceKind: 'draft' as const, appInstanceID: 'plugininst_metrics',
+      lifecycleState: 'enabled' as const, draftID: 'draft-metrics', canCheckForUpdate: false };
+    dispose = render(() => (
+      <AppCenterView projection={{ items: [local] }} loading={false} onOpenDraft={onOpenDraft}
+        onCommand={vi.fn()} onRefresh={vi.fn()} canManagePlugins canOpenPluginSurfaces />
+    ), mount);
+    mount.querySelector<HTMLElement>('[data-app-center-card-menu="catalog:metrics"]')!.click();
+    const edit = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(entry => controlText(entry).includes('Continue editing'));
+    expect(edit).toBeDefined();
+    edit!.click();
+    await vi.waitFor(() => expect(onOpenDraft).toHaveBeenCalledExactlyOnceWith('draft-metrics'));
+    expect(document.querySelector('[data-app-update-inspect], [data-app-update-download]')).toBeNull();
+  });
+
   it('offers an update action directly in the Updates list', async () => {
     const mount = document.createElement('div');
     document.body.append(mount);
@@ -691,7 +709,7 @@ describe('AppCenterView', () => {
       appInstanceID: 'plugininst_metrics',
       version: '1.9.0',
       managementRevision: 13,
-      lifecycleState: 'update_available' as const,
+      lifecycleState: 'enabled' as const, hasUpdate: true, canCheckForUpdate: true,
     };
     dispose = render(() => (
       <AppCenterView
@@ -719,7 +737,7 @@ describe('AppCenterView', () => {
       appInstanceID: 'plugininst_metrics',
       version: '1.9.0',
       managementRevision: 13,
-      lifecycleState: 'update_available' as const,
+      lifecycleState: 'enabled' as const, hasUpdate: true, canCheckForUpdate: true,
       canDisable: true,
     };
     const mount = document.createElement('div');
@@ -753,7 +771,7 @@ describe('AppCenterView', () => {
       appInstanceID: 'plugininst_metrics',
       version: '1.9.0',
       managementRevision: 13,
-      lifecycleState: 'update_available' as const,
+      lifecycleState: 'enabled' as const, hasUpdate: true, canCheckForUpdate: true,
       canDisable: true,
       defaultLaunchTarget: target,
     };
@@ -1023,7 +1041,7 @@ describe('AppCenterView', () => {
       inventoryKey: 'instance:community-database',
       appInstanceID: 'community-database',
       managementRevision: 2,
-      lifecycleState: 'disabled',
+      lifecycleState: 'disabled', canEnable: true,
       sourceKind: 'community',
     } satisfies AppInventoryProjection['items'][number];
     const externalUnsigned = {
@@ -1120,7 +1138,7 @@ describe('AppCenterView', () => {
           appInstanceID: 'plugininst_metrics',
           version: '2.0.0',
           managementRevision: 7,
-          lifecycleState: 'disabled',
+          lifecycleState: 'disabled', canEnable: true,
           attentionReason: 'disabled',
         },
       ],
@@ -2022,7 +2040,7 @@ describe('AppCenterView', () => {
           appInstanceID: 'plugininst_metrics',
           version: '1.9.0',
           managementRevision: 19,
-          lifecycleState: 'update_available',
+          lifecycleState: 'enabled', hasUpdate: true, canCheckForUpdate: true,
         },
       ],
     };
@@ -2144,6 +2162,7 @@ describe('AppCenterView', () => {
         runtimeRecovery={{
           state: 'failed',
           error: 'Activation evidence is unavailable.',
+          action: 'retry',
         }}
         onRetryRuntimeRecovery={onRetryRuntimeRecovery}
         onRefresh={vi.fn()}
@@ -2198,15 +2217,11 @@ describe('AppCenterView', () => {
 
     dispose = render(() => (
       <AppCenterView
-        projection={{ items: [metrics, database] }}
+        projection={{ items: [metrics, { ...database, lifecycleState: 'needs_attention', defaultLaunchTarget: undefined, runtimeRecovery: { state: 'recovering' } }] }}
         loading={false}
         error={null}
         canManagePlugins
         canOpenPluginSurfaces
-        runtimeRecoveryByInstanceID={{
-          plugininst_metrics: { state: 'ready' },
-          plugininst_database: { state: 'recovering' },
-        }}
         onRetryRuntimeRecovery={vi.fn()}
         onRefresh={vi.fn()}
         onCommand={onCommand}
@@ -2223,14 +2238,10 @@ describe('AppCenterView', () => {
     readyOpen?.click();
     await Promise.resolve();
     recoveringOpen?.click();
-    expect(onCommand).toHaveBeenCalledTimes(2);
+    expect(onCommand).toHaveBeenCalledTimes(1);
     expect(onCommand.mock.calls[0]?.[0]).toMatchObject({
       type: 'open_surface',
       appInstanceID: 'plugininst_metrics',
-    });
-    expect(onCommand.mock.calls[1]?.[0]).toMatchObject({
-      type: 'open_surface',
-      appInstanceID: 'plugininst_database',
     });
   });
 
@@ -2383,7 +2394,7 @@ describe('AppCenterView', () => {
         appInstanceID: 'plugininst_metrics',
         version: '2.0.0',
         managementRevision: 23,
-        lifecycleState: 'disabled',
+        lifecycleState: 'disabled', canEnable: true,
       }],
     };
     const mount = document.createElement('div');
@@ -2429,7 +2440,7 @@ describe('AppCenterView', () => {
         appInstanceID: 'plugininst_metrics',
         version: '2.0.0',
         managementRevision: 23,
-        lifecycleState: 'disabled',
+        lifecycleState: 'disabled', canEnable: true,
       }],
     };
     const mount = document.createElement('div');
@@ -2571,7 +2582,7 @@ describe('AppCenterView', () => {
       publisher: 'Example Publisher',
       version: '1.0.0',
       managementRevision: 3,
-      lifecycleState: 'disabled',
+      lifecycleState: 'disabled', canEnable: true,
       sourceKind: 'community',
       officialCatalog: undefined,
     } satisfies AppInventoryProjection['items'][number];
@@ -2633,7 +2644,7 @@ describe('AppCenterView', () => {
       publisher: 'Example Publisher',
       version: '1.0.0',
       managementRevision: 3,
-      lifecycleState: 'disabled',
+      lifecycleState: 'disabled', canEnable: true,
       sourceKind: 'community',
       officialCatalog: undefined,
     } satisfies AppInventoryProjection['items'][number];
@@ -2705,7 +2716,7 @@ describe('AppCenterView', () => {
       appInstanceID: 'toolbox-alpha',
       displayName: 'Toolbox Alpha',
       managementRevision: 3,
-      lifecycleState: 'disabled',
+      lifecycleState: 'disabled', canEnable: true,
       officialCatalog: undefined,
     } satisfies AppInventoryProjection['items'][number];
     const beta = {

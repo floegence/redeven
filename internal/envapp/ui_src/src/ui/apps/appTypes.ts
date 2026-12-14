@@ -4,16 +4,14 @@ export type AppLifecycleState =
   | 'installed'
   | 'enabled'
   | 'disabled'
-  | 'update_available'
   | 'needs_attention';
 
-export type AppSourceBadge = 'official' | 'community';
+export type AppSourceBadge = 'official' | 'community' | 'file' | 'draft';
 
 export type AppAttentionReason =
   | 'permission_required'
   | 'policy_restricted'
   | 'runtime_missing'
-  | 'update_required'
   | 'disabled'
   | 'diagnostic_error'
   | 'catalog_revoked'
@@ -243,6 +241,11 @@ export type AppInventoryItem = {
     'plugin_instance_id' | 'active_fingerprint' | 'installed_at' |
     'management_revision' | 'enable_state' | 'deleted_at'>;
   canDisable?: boolean;
+  canEnable?: boolean;
+  hasUpdate?: boolean;
+  canCheckForUpdate?: boolean;
+  draftID?: string;
+  runtimeRecovery?: AppRuntimeRecoveryPresentation;
   lifecycleState: AppLifecycleState;
   sourceKind: AppSourceBadge;
   pinned: boolean;

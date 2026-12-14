@@ -4,6 +4,7 @@ import { OFFICIAL_PLUGIN_CATALOG_SEED } from './officialAppCatalog.test-fixture'
 import {
   buildAppCenterModel,
   buildAppPanelModel,
+  projectAppAvailability,
   projectAppInventory,
 } from './appInventoryProjection';
 import type { PlatformAppRecord } from './appTypes';
@@ -49,7 +50,7 @@ function installedRecord(overrides: Partial<PlatformAppRecord> = {}): PlatformAp
       can_open: true,
       can_enable: false,
       can_disable: true,
-      can_uninstall: true,
+      can_check_for_update: true, can_uninstall: true,
     },
     policy_revision: 3,
     management_revision: 7,
@@ -190,7 +191,7 @@ describe('plugin inventory projection', () => {
         can_open: false,
         can_enable: false,
         can_disable: true,
-        can_uninstall: true,
+        can_check_for_update: true, can_uninstall: true,
         blocked_reason: 'runtime_unavailable',
         recovery_action: 'retry',
       },
@@ -463,6 +464,7 @@ describe('plugin inventory projection', () => {
         },
         enable_state: 'disabled_by_user',
         enabled_at: undefined,
+        action_state: { can_open: false, can_enable: true, can_disable: false, can_check_for_update: true, can_uninstall: true },
       })],
     });
 
@@ -472,7 +474,7 @@ describe('plugin inventory projection', () => {
       appInstanceID,
       displayName: examplePlugin.displayName,
       sourceKind: 'official',
-      lifecycleState: 'disabled',
+      lifecycleState: 'disabled', canEnable: true,
       officialCatalog: { appID: examplePlugin.appID },
       authorization: {
         permissions: expect.arrayContaining([
@@ -578,7 +580,7 @@ describe('plugin inventory projection', () => {
           can_open: false,
           can_enable: true,
           can_disable: false,
-          can_uninstall: true,
+          can_check_for_update: true, can_uninstall: true,
         },
       })],
     });
@@ -599,6 +601,32 @@ describe('plugin inventory projection', () => {
     expect(buildAppPanelModel(disabledProjection, undefined, { canOpenSurfaces: true }).tiles).toHaveLength(1);
   });
 
+  it('links only one active draft by exact instance and removes every launch target during recovery', () => {
+    const record = installedRecord({ source_provenance: { kind: 'package_upload', upload_id: 'file-id', package_sha256: packageHash, resolved_at: githubProvenance.resolved_at } });
+    const inventory = projectAppInventory({ installedPlugins: [record], officialCatalog: [] });
+    const draft = { id: 'one', lifecycle: 'active' as const, installed_app_instance_id: record.plugin_instance_id };
+    const linked = projectAppAvailability(inventory, { [record.plugin_instance_id]: { state: 'failed', action: 'update' } }, [draft]);
+    expect(linked.items[0]).toMatchObject({ sourceKind: 'draft', draftID: 'one', lifecycleState: 'needs_attention', launchTargets: [] });
+    expect(linked.items[0].defaultLaunchTarget).toBeUndefined();
+    expect(buildAppPanelModel(linked).tiles).toHaveLength(1);
+    expect(projectAppAvailability(inventory, {}, [draft, { ...draft, id: 'two' }]).items[0].sourceKind).toBe('file');
+    expect(projectAppAvailability(inventory, {}, [{ ...draft, installed_app_instance_id: 'other' }]).items[0].draftID).toBeUndefined();
+    expect(projectAppAvailability(inventory, {}, [draft]).items[0].defaultLaunchTarget).toBeDefined();
+  });
+
+  it('keeps disabled apps in Updates without enabling launch', () => {
+    const projection = projectAppInventory({
+      officialCatalog: [examplePlugin],
+      installedPlugins: [installedRecord({ version: '1.9.0', enable_state: 'disabled_by_user', action_state: {
+        can_open: false, can_enable: true, can_disable: false, can_check_for_update: true, can_uninstall: true, blocked_reason: 'disabled',
+      } })],
+    });
+    const { updates } = buildAppCenterModel(projection, 'updates');
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ lifecycleState: 'disabled', canEnable: true, hasUpdate: true });
+    expect(updates[0].defaultLaunchTarget).toBeUndefined();
+  });
+
   it('keeps an enabled plugin launchable from the panel when an update is available', () => {
     const projection = projectAppInventory({
       officialCatalog: [examplePlugin],
@@ -607,8 +635,7 @@ describe('plugin inventory projection', () => {
     });
 
     expect(projection.items[0]).toMatchObject({
-      lifecycleState: 'update_available',
-      attentionReason: 'update_required',
+      lifecycleState: 'enabled', hasUpdate: true, canCheckForUpdate: true,
       defaultLaunchTarget: {
         expectedManagementRevision: 7,
       },
@@ -743,7 +770,7 @@ describe('plugin inventory projection', () => {
     const projection = projectAppInventory({
       officialCatalog: [examplePlugin],
       permissionRequirements: [installedRequirements()],
-      installedPlugins: [installedRecord({ action_state: { can_open: false, can_enable: false, can_disable: true, can_uninstall: true, blocked_reason: 'policy_restricted' } })],
+      installedPlugins: [installedRecord({ action_state: { can_open: false, can_enable: false, can_disable: true, can_check_for_update: true, can_uninstall: true, blocked_reason: 'policy_restricted' } })],
       permissionGrants: [readGrant],
       securityPolicies: [{
         plugin_instance_id: examplePlugin.appInstanceID,
@@ -824,7 +851,7 @@ describe('plugin inventory projection', () => {
           can_open: false,
           can_enable: false,
           can_disable: true,
-          can_uninstall: true,
+          can_check_for_update: true, can_uninstall: true,
           blocked_reason: 'runtime_unavailable',
           recovery_action: 'retry',
         },
@@ -854,7 +881,7 @@ describe('plugin inventory projection', () => {
     expect(center.discover).toHaveLength(0);
     expect(center.updates).toHaveLength(1);
     expect(center.updates[0]).toMatchObject({
-      lifecycleState: 'update_available',
+      lifecycleState: 'enabled', hasUpdate: true, canCheckForUpdate: true,
       managementRevision: 7,
     });
   });
@@ -865,7 +892,7 @@ describe('plugin inventory projection', () => {
       installedPlugins: [installedRecord({ version: '2.0.0-rc.1' })],
     });
 
-    expect(projection.items[0]).toMatchObject({ lifecycleState: 'update_available' });
+    expect(projection.items[0]).toMatchObject({ lifecycleState: 'enabled', hasUpdate: true, canCheckForUpdate: true });
     expect(buildAppCenterModel(projection, 'updates').updates).toHaveLength(1);
   });
 
@@ -923,7 +950,7 @@ it('never derives installed permissions from a newer market release', () => {
 it('selects only individually authorized surfaces from Host inventory', () => {
   const record = installedRecord();
   record.manifest.surfaces.push({ ...record.manifest.surfaces[0]!, surface_id: 'public', intent: 'secondary' });
-  record.action_state = { can_open: true, can_enable: false, can_disable: true, can_uninstall: true, surfaces: [{ surface_id: 'metrics.dashboard', can_open: false, blocked_reason: 'permission_required' }, { surface_id: 'public', can_open: true }] };
+  record.action_state = { can_open: true, can_enable: false, can_disable: true, can_check_for_update: true, can_uninstall: true, surfaces: [{ surface_id: 'metrics.dashboard', can_open: false, blocked_reason: 'permission_required' }, { surface_id: 'public', can_open: true }] };
   const item = projectAppInventory({ officialCatalog: [examplePlugin], installedPlugins: [record] }).items[0]!;
   expect(item.launchTargets?.map((target) => target.surfaceID)).toEqual(['public']);
   expect(item.defaultLaunchTarget?.surfaceID).toBe('public');

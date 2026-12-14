@@ -60,7 +60,7 @@ it('shows directory cards without stagger or fading on first inventory and tab e
   </I18nProvider></FloeConfigProvider>, host);
   const installed = Array.from({ length: 7 }, (_, index): AppInventoryItem => ({
     ...item(), inventoryKey: `instance:${index}`, appID: `plugin-${index}`, appInstanceID: `instance-${index}`,
-    displayName: `Plugin ${index}`, officialCatalog: undefined, lifecycleState: index === 0 ? 'update_available' : 'enabled',
+    displayName: `Plugin ${index}`, officialCatalog: undefined, lifecycleState: 'enabled', hasUpdate: index === 0, canCheckForUpdate: true,
   }));
   const expectReadyCards = (count: number) => {
     const cards = host.querySelectorAll('[data-app-directory-card]');
@@ -87,7 +87,7 @@ it('retains the card while actions use the latest immutable inventory revision',
   host.style.height = '850px';
   document.body.append(host);
   const original: AppInventoryItem = Object.freeze({ ...item(), officialCatalog: undefined,
-    inventoryKey: 'instance:metrics', appInstanceID: 'metrics', lifecycleState: 'disabled', managementRevision: 1 });
+    inventoryKey: 'instance:metrics', appInstanceID: 'metrics', lifecycleState: 'disabled', canEnable: true, managementRevision: 1 });
   const [items, setItems] = createSignal([original]);
   const onCommand = vi.fn();
   dispose = render(() => <FloeConfigProvider><I18nProvider><AppCenterView projection={{ items: items() }}

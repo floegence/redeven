@@ -38,9 +38,9 @@ function mount(reason = 'policy_restricted', canManage = true) {
       if (fixture.failRead) return Response.json({ error: { message: 'Read unavailable' } }, { status: 503 });
       const response = Response.json({ ok: true, data: { plugins: [{
         app_id: 'dev.example.board', plugin_instance_id: fixture.instance, management_revision: 1,
-        action_state: fixture.omitAccess ? undefined : { can_open: fixture.canOpen, can_enable: false, can_disable: true, can_uninstall: true,
+        action_state: fixture.omitAccess ? undefined : { can_open: fixture.canOpen, can_enable: false, can_disable: true, can_check_for_update: false, can_uninstall: true,
           ...(!fixture.canOpen ? { blocked_reason: fixture.reason, missing_permissions: fixture.reason === 'permission_required' ? ['agent.conversation.manage'] : [] } : {}) },
-        manifest: { plugin: { display_name: 'Board' }, surfaces: [{ kind: 'view', surface_id: 'board.view' }] },
+        manifest: { app: { display_name: 'Board' }, surfaces: [{ kind: 'view', surface_id: 'board.view' }] },
       }] } });
       const barrier = catalogBarrier; catalogBarrier = undefined;
       if (barrier) { barrier.arrived(); await barrier.released; }

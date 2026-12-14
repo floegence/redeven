@@ -11,6 +11,7 @@ import type {
   AppCenterTab,
   AppInventoryItem,
   AppInventoryProjection,
+  AppRuntimeRecoveryPresentation,
   AppPanelModel,
   AppPanelTile,
   PluginProcessStatus,
@@ -22,6 +23,37 @@ import type {
   PluginSecurityPolicy,
 } from '@floegence/redevplugin-ui';
 import { presentApp } from './appPresentation';
+import type { AppDraft } from './appCreationApi';
+
+export function projectAppAvailability(
+  inventory: AppInventoryProjection,
+  recovery: Readonly<Record<string, AppRuntimeRecoveryPresentation>>,
+  drafts: readonly Pick<AppDraft, 'id' | 'lifecycle' | 'installed_app_instance_id'>[],
+): AppInventoryProjection {
+  if (!drafts.length && !Object.keys(recovery).length) return inventory;
+  const linked = new Map<string, string | undefined>();
+  for (const draft of drafts) {
+    const instance = draft.installed_app_instance_id;
+    if (draft.lifecycle !== 'active' || !instance || !draft.id) continue;
+    linked.set(instance, linked.has(instance) ? undefined : draft.id);
+  }
+  return { items: inventory.items.map(item => {
+    if (!item.appInstanceID) return item;
+    const draftID = item.sourceKind === 'file' ? linked.get(item.appInstanceID) : undefined;
+    const observation = recovery[item.appInstanceID];
+    const blocked = observation && observation.state !== 'ready';
+    if (!observation && !draftID) return item;
+    return {
+      ...item,
+      ...(draftID ? { draftID, sourceKind: 'draft' as const } : {}),
+      runtimeRecovery: observation,
+      ...(blocked ? {
+        lifecycleState: 'needs_attention' as const,
+        launchTargets: [], defaultLaunchTarget: undefined,
+      } : {}),
+    };
+  }) };
+}
 
 export function projectAppInventory(input: {
   officialCatalog?: readonly OfficialAppCatalogItem[];
@@ -100,7 +132,7 @@ export function buildAppPanelModel(
 export function buildAppCenterModel(projection: AppInventoryProjection, activeTab: AppCenterTab = 'installed'): AppCenterModel {
   const installed = projection.items.filter((item) => Boolean(item.appInstanceID));
   const discover = projection.items.filter((item) => !item.appInstanceID && (item.sourceKind === 'official' || item.officialCatalog?.sourceKind === 'community') && item.lifecycleState === 'not_installed');
-  const updates = projection.items.filter((item) => item.lifecycleState === 'update_available');
+  const updates = projection.items.filter((item) => item.hasUpdate === true);
   return { activeTab, installed, discover, updates };
 }
 
@@ -131,75 +163,7 @@ function projectCatalogItem(
       presentation: undefined,
     };
   }
-
-  const authorization = projectGenericAuthorization(installed, grants, requirements, policy);
-  const lifecycleState = installedLifecycleState(installed, catalogItem);
-  const attentionReason = installedAttentionReason(installed, lifecycleState);
-  const externalPackage = externalPackageProjection(installed);
-  const installedIconURL = installedAppIconURL(installed);
-  const installedLocale = installed.presentation?.locales.find((locale) => (
-    locale.locale === installed.presentation?.default_locale
-  ));
-  const installedPublisher = String(installed.manifest.publisher.display_name ?? installed.publisher_id).trim();
-  const defaultViewSurface = installed.manifest.surfaces.find((surface) => (
-    surface.kind === 'view' && (surface.intent ?? 'primary') === 'primary' && surfaceCanOpen(installed, surface.surface_id)
-  )) ?? installed.manifest.surfaces.find((surface) => surface.kind === 'view' && surfaceCanOpen(installed, surface.surface_id));
-  return {
-    inventoryKey: installedInventoryKey(installed.plugin_instance_id),
-    appID: catalogItem.appID,
-    appInstanceID: installed.plugin_instance_id,
-    displayName: manifestDisplayName(installed) || installed.app_id,
-    description: installedLocale?.summary ?? installed.app_id,
-    iconURL: installedIconURL,
-    iconFallback: catalogItem.iconFallback,
-    category: resolveAppCategory(installed.manifest.presentation.category),
-    searchKeywords: installedLocale?.keywords ?? [],
-    publisher: installedPublisher || installed.publisher_id,
-    version: installed.version,
-    automaticUpdates: installed.automatic_updates,
-    managementRevision: installed.management_revision,
-    networkConnectors: projectNetworkConnectors(installed),
-    recoveryIdentity: {
-      plugin_instance_id: installed.plugin_instance_id,
-      active_fingerprint: installed.active_fingerprint,
-      installed_at: installed.installed_at,
-      management_revision: installed.management_revision,
-      enable_state: installed.enable_state,
-      deleted_at: installed.deleted_at,
-    },
-    installedPackage: {
-      packageHash: installed.package_hash,
-      manifestHash: installed.manifest_hash,
-      entriesHash: installed.entries_hash,
-    },
-    canDisable: installed.enable_state === 'enabled',
-    lifecycleState,
-    sourceKind: installedSourceKind(installed, catalogItem),
-    pinned: installed.metadata?.pinned === 'true',
-    lastOpenedAt: installed.metadata?.last_opened_at,
-    declaredSurfaceIDs: installed.manifest.surfaces.filter((surface) => surface.kind === 'view').map((surface) => surface.surface_id),
-    launchTargets: installed.manifest.surfaces.filter((surface) => surface.kind === 'view' && surfaceCanOpen(installed, surface.surface_id)).map((surface) => ({
-      appID: installed.app_id, appInstanceID: installed.plugin_instance_id,
-      surfaceID: surface.surface_id, displayName: manifestDisplayName(installed) || installed.app_id,
-      expectedManagementRevision: installed.management_revision,
-    })),
-    defaultLaunchTarget: installed.action_state?.can_open === true && defaultViewSurface
-      ? {
-          appID: installed.app_id,
-          appInstanceID: installed.plugin_instance_id,
-          surfaceID: defaultViewSurface.surface_id,
-          displayName: manifestDisplayName(installed) || installed.app_id,
-          expectedManagementRevision: installed.management_revision,
-        }
-      : undefined,
-    attentionReason,
-    authorization,
-    officialCatalog: catalogItem,
-    presentation: installed.presentation,
-    externalPackage,
-    ...(processStatus && !(installed.background_interval && processStatus.eventType === 'plugin.background.failed') ? { processStatus } : {}),
-    ...(installed.background_interval ? { backgroundInterval: installed.background_interval } : {}),
-  };
+  return projectInstalledItem(installed, grants, requirements, policy, processStatus, catalogItem);
 }
 
 function projectInstalledItem(
@@ -208,6 +172,7 @@ function projectInstalledItem(
   requirements?: PluginPermissionRequirements,
   policy?: PluginSecurityPolicy,
   processStatus?: PluginProcessStatus,
+  catalogItem?: OfficialAppCatalogItem,
 ): AppInventoryItem {
   const authorization = projectGenericAuthorization(installed, grants, requirements, policy);
   const lifecycleState = installedLifecycleState(installed);
@@ -217,17 +182,18 @@ function projectInstalledItem(
   const externalPackage = externalPackageProjection(installed);
   const publisher = String(installed.manifest.publisher.display_name ?? installed.publisher_id).trim();
   const displayName = manifestDisplayName(installed) || installed.app_id;
+  const locale = installed.presentation?.locales.find(entry => entry.locale === installed.presentation?.default_locale);
   return {
     inventoryKey: installedInventoryKey(installed.plugin_instance_id),
     appID: installed.app_id,
     appInstanceID: installed.plugin_instance_id,
     displayName,
-    description: installed.app_id,
+    description: locale?.summary ?? installed.app_id,
     iconURL: installedAppIconURL(installed),
-    iconFallback: 'generic',
+    iconFallback: catalogItem?.iconFallback ?? 'generic',
     category: resolveAppCategory(installed.manifest.presentation.category),
-    searchKeywords: [],
-    publisher,
+    searchKeywords: locale?.keywords ?? [],
+    publisher: publisher || installed.publisher_id,
     version: installed.version,
     automaticUpdates: installed.automatic_updates,
     managementRevision: installed.management_revision,
@@ -245,9 +211,12 @@ function projectInstalledItem(
       manifestHash: installed.manifest_hash,
       entriesHash: installed.entries_hash,
     },
-    canDisable: installed.enable_state === 'enabled',
+    canDisable: installed.action_state?.can_disable === true,
+    canEnable: installed.action_state?.can_enable === true,
+    canCheckForUpdate: installed.action_state?.can_check_for_update === true,
+    hasUpdate: Boolean(catalogItem && compareVersion(installed.version, catalogItem.stableVersion) < 0),
     lifecycleState,
-    sourceKind: installedSourceKindForRecord(installed),
+    sourceKind: catalogItem?.sourceKind ?? (installed.source_provenance?.kind === 'package_upload' ? 'file' : 'community'),
     pinned: installed.metadata?.pinned === 'true',
     lastOpenedAt: installed.metadata?.last_opened_at,
     declaredSurfaceIDs: installed.manifest.surfaces.filter((surface) => surface.kind === 'view').map((surface) => surface.surface_id),
@@ -269,6 +238,7 @@ function projectInstalledItem(
     authorization,
     presentation: installed.presentation,
     externalPackage,
+    ...(catalogItem ? { officialCatalog: catalogItem } : {}),
     ...(processStatus && !(installed.background_interval && processStatus.eventType === 'plugin.background.failed') ? { processStatus } : {}),
     ...(installed.background_interval ? { backgroundInterval: installed.background_interval } : {}),
   };
@@ -358,11 +328,9 @@ function installedInventoryKey(appInstanceID: string): string {
 
 function installedLifecycleState(
   installed: PlatformAppRecord,
-  catalogItem?: OfficialAppCatalogItem,
 ): AppInventoryItem['lifecycleState'] {
   if (!isExecutionApproved(installed) || (installed.action_state?.blocked_reason && installed.action_state.blocked_reason !== 'disabled')) return 'needs_attention';
   if (installed.enable_state !== 'enabled') return 'disabled';
-  if (catalogItem && compareVersion(installed.version, catalogItem.stableVersion) < 0) return 'update_available';
   return 'enabled';
 }
 
@@ -370,14 +338,6 @@ function surfaceCanOpen(installed: PlatformAppRecord, surfaceID: string): boolea
   const state = installed.action_state;
   if (!state?.can_open) return false;
   return state.surfaces ? state.surfaces.some((surface) => surface.surface_id === surfaceID && surface.can_open) : true;
-}
-
-function installedSourceKind(_installed: PlatformAppRecord, catalogItem: OfficialAppCatalogItem): AppInventoryItem['sourceKind'] {
-  return catalogItem.sourceKind;
-}
-
-function installedSourceKindForRecord(_installed: PlatformAppRecord): AppInventoryItem['sourceKind'] {
-  return 'community';
 }
 
 function installedAttentionReason(
@@ -390,7 +350,6 @@ function installedAttentionReason(
   if (installed.action_state?.blocked_reason === 'policy_restricted') return 'policy_restricted';
   if (installed.action_state?.blocked_reason && installed.action_state.blocked_reason !== 'disabled') return 'diagnostic_error';
   if (lifecycleState === 'disabled') return 'disabled';
-  if (lifecycleState === 'update_available') return 'update_required';
   return undefined;
 }
 

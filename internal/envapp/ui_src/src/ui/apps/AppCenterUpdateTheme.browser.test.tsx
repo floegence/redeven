@@ -17,7 +17,7 @@ const item: AppInventoryItem = {
   appInstanceID: 'weather', displayName: 'Weather',
   description: 'Local forecasts for your workspace.', publisher: 'Example Publisher',
   iconFallback: 'generic', category: 'development', searchKeywords: [],
-  version: '1.0.0', managementRevision: 1, lifecycleState: 'update_available',
+  version: '1.0.0', managementRevision: 1, lifecycleState: 'enabled', hasUpdate: true, canCheckForUpdate: true,
   sourceKind: 'community', pinned: false,
   defaultLaunchTarget: {
     appID: 'com.example.weather', appInstanceID: 'weather',
@@ -79,7 +79,7 @@ it.each(builtInShellThemePresets)('distinguishes update review with readable car
   const [canManage, setCanManage] = createSignal(true);
   const onCommand = vi.fn();
   dispose = render(() => <AppCenterView
-    projection={{ items: [item, { ...item, inventoryKey: 'instance:notes', appInstanceID: 'notes', displayName: 'Notes', lifecycleState: 'enabled' }] }}
+    projection={{ items: [item, { ...item, inventoryKey: 'instance:notes', appInstanceID: 'notes', displayName: 'Notes', hasUpdate: false }] }}
     loading={false} canManagePlugins={canManage()} canOpenPluginSurfaces
     onRefresh={() => undefined} onCommand={onCommand}
   />, host);

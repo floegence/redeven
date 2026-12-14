@@ -122,7 +122,7 @@ import type { FlowerWorkingDirectoryNavigation } from './flower/workingDirectory
 import { classifyFilePreviewError, getFilePreviewErrorMeta } from './widgets/filePreviewErrorUtils';
 import type { createFlowerLinkedContextNavigation } from './flower/linkedContextNavigation';
 import { createAIReadinessController } from './flower/aiReadiness';
-import { buildAppPanelModel } from './apps/appInventoryProjection';
+import { buildAppPanelModel, projectAppAvailability } from './apps/appInventoryProjection';
 import { presentApp } from './apps/appPresentation';
 import { createAppInventoryRefresh } from './apps/appInventoryRefresh';
 import { appInstalledSettingsResource } from './apps/appSettingsTarget';
@@ -159,13 +159,14 @@ import type {
   ExternalAppCommitResult,
   ExternalAppInspection,
   AppInventoryProjection,
+  AppRuntimeRecoveryPresentation,
   AppPanelModel,
   AppLifecycleCommand,
   AppSurfaceLaunchTarget,
 } from './apps/appTypes';
 import { AppIcon } from './apps/AppPresentationPrimitives';
 import { AppPinContextMenu } from './apps/AppPinContextMenu';
-import { appDraftForThread } from './apps/appCreationApi';
+import { appDraftForThread, listAppDrafts, type AppDraft } from './apps/appCreationApi';
 import { LocalApiError } from './services/localApi';
 import type { AppSurfaceResolution } from './apps/AppSurfaceContainer';
 import type { WorkbenchPluginSurfaceController } from './workbench/WorkbenchPluginSurfaceContext';
@@ -672,9 +673,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     previousClient: unknown;
   }>>();
   const [pluginRuntimeRecoveryComplete, setPluginRuntimeRecoveryComplete] = createSignal(false);
+  const [pluginRecoveryFailure, setPluginRecoveryFailure] = createSignal<AppRuntimeRecoveryPresentation>();
   type PluginRecoveryObservation = Readonly<{
     result: PluginRecoveryResult;
-    presentation: import('./apps/appTypes').AppRuntimeRecoveryPresentation;
+    presentation: AppRuntimeRecoveryPresentation;
   }>;
   const [pluginRuntimeRecoveryObservations, setPluginRuntimeRecoveryObservations] = createSignal<Record<string, PluginRecoveryObservation>>({});
   const [pluginSurfacePhases, setPluginSurfacePhases] = createSignal<Record<string, 'pending' | 'refreshing' | 'unknown'>>({});
@@ -1159,11 +1161,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       i18n.t('aiReadiness.readyNoticeDescription'),
     );
   });
-  const canOpenPluginSurfaces = () => Boolean(
+  const pluginSessionAvailable = () => Boolean(
       protocol.status() === 'connected'
       && (!isLocalMode() || pluginSessionReady())
       && env()?.permissions?.can_read
   );
+  const canOpenPluginSurfaces = () => pluginSessionAvailable() && !pluginRecoveryFailure();
   const controlplaneStatus = createMemo(() => String(env()?.status ?? '').trim());
   const canUseFlower = createMemo(() => !accessGateVisible());
   const [pendingAutoOpenAI, setPendingAutoOpenAI] = createSignal(false);
@@ -1672,6 +1675,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   type PluginInventorySessionState = Readonly<{
     owner: object;
     projection?: AppInventoryProjection;
+    drafts?: readonly AppDraft[];
   }>;
   const [pluginInventorySessionState, { refetch: refetchPluginInventorySession }] = createResource<PluginInventorySessionState, object>(
     pluginInventorySource,
@@ -1695,33 +1699,39 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           }
         }
         const projection = await pluginLifecycle.loadInventoryProjection({ signal: controller.signal });
+        const drafts = canAdmin() && projection.items.some(item => item.sourceKind === 'file')
+          ? await listAppDrafts(controller.signal).catch(() => []) : [];
         if (!controller.signal.aborted) setPluginInventoryFailure(null);
-        return { owner, projection };
+        return { owner, projection, drafts };
       } catch (error) {
         if (!controller.signal.aborted) setPluginInventoryFailure({ owner, error });
-        return { owner, ...(previous ? { projection: previous } : {}) };
+        return { owner, ...(previous ? { projection: previous, drafts: info.value?.drafts } : {}) };
       } finally {
         if (pluginInventoryAbort === controller) pluginInventoryAbort = undefined;
       }
     },
   );
-  const pluginInventoryProjection = () => {
+  const currentPluginInventory = () => {
     const owner = pluginInventorySource();
     // A background read must not detach live iframe documents through the
     // Workbench Suspense boundary. Authority still binds the current owner.
     const state = pluginInventorySessionState.latest;
-    return owner && state?.owner === owner ? state.projection : undefined;
+    return owner && state?.owner === owner ? state : undefined;
   };
   const pluginRuntimeRecoveryByInstanceID = createMemo(() => {
     const observations = pluginRuntimeRecoveryObservations();
-    const current: Record<string, import('./apps/appTypes').AppRuntimeRecoveryPresentation> = {};
-    for (const item of pluginInventoryProjection()?.items ?? []) {
+    const current: Record<string, AppRuntimeRecoveryPresentation> = {};
+    for (const item of currentPluginInventory()?.projection?.items ?? []) {
       const observation = item.appInstanceID ? observations[item.appInstanceID] : undefined;
       if (observation && item.recoveryIdentity && isPluginRecoveryCurrent(observation.result, item.recoveryIdentity)) {
         current[observation.result.plugin_instance_id] = observation.presentation;
       }
     }
     return current;
+  });
+  const pluginInventoryProjection = createMemo(() => {
+    const state = currentPluginInventory();
+    return state?.projection ? projectAppAvailability(state.projection, pluginRuntimeRecoveryByInstanceID(), state.drafts ?? []) : undefined;
   });
   const presentPluginRecovery = (result: PluginRecoveryResult): PluginRecoveryObservation => ({
     result,
@@ -1879,12 +1889,16 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       pluginRuntimeRecoveryClient = null;
       pluginRuntimeRecoveryAbort?.abort('Plugin runtime session disconnected');
       pluginRuntimeRecoveryAbort = undefined;
+      setPluginRecoveryFailure(undefined);
       setPluginRuntimeRecoveryComplete(false);
       setPluginRuntimeRecoveryObservations({});
       return;
     }
     if (!canAdmin()) {
       cancelPluginRuntimeRecoveryRetries('Plugin runtime recovery unavailable');
+      pluginRuntimeRecoveryClient = null;
+      pluginRuntimeRecoveryAbort?.abort('Plugin runtime recovery unavailable');
+      setPluginRecoveryFailure(undefined);
       setPluginRuntimeRecoveryComplete(true);
       setPluginRuntimeRecoveryObservations({});
       return;
@@ -1895,6 +1909,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     pluginRuntimeRecoveryAbort?.abort('Plugin runtime recovery superseded');
     const controller = new AbortController();
     pluginRuntimeRecoveryAbort = controller;
+    setPluginRecoveryFailure(undefined);
     setPluginRuntimeRecoveryComplete(false);
     setPluginRuntimeRecoveryObservations({});
     void pluginLifecycle.recoverEnabled({ signal: controller.signal }).then((result) => {
@@ -1903,28 +1918,20 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       for (const entry of result.results) recoveryByInstanceID[entry.plugin_instance_id] = presentPluginRecovery(entry);
       setPluginRuntimeRecoveryObservations(recoveryByInstanceID);
       setPluginRuntimeRecoveryComplete(true);
-      const failures = (pluginInventoryProjection()?.items ?? []).flatMap((item) => {
-        const entry = item.appInstanceID ? recoveryByInstanceID[item.appInstanceID] : undefined;
-        if (!entry || entry.presentation.state !== 'failed' || !item.recoveryIdentity
-          || !isPluginRecoveryCurrent(entry.result, item.recoveryIdentity)) return [];
-        return [item.displayName + ': ' + entry.presentation.error];
-      });
-      if (failures.length > 0) notify.error(i18n.t('uiCopy.app.needsAttention'), failures.join('\n'));
     }).catch((error: unknown) => {
       if (controller.signal.aborted || pluginRuntimeRecoveryClient !== connectedClient) return;
       setPluginRuntimeRecoveryComplete(true);
       setPluginRuntimeRecoveryObservations({});
-      // The inventory error stays visible in plugin surfaces without interrupting
-      // unrelated work during automatic startup recovery.
-      if (!(error instanceof PluginPlatformRequestError && error.errorCode === 'PLUGIN_RUNTIME_UNAVAILABLE')) {
-        notify.error(i18n.t('uiCopy.app.needsAttention'), getErrorMessage(error));
-      }
+      const unavailable = error instanceof PluginPlatformRequestError && error.errorCode === 'PLUGIN_RUNTIME_UNAVAILABLE';
+      setPluginRecoveryFailure(unavailable
+        ? { state: 'failed', reason: 'runtime_unavailable', action: 'retry' }
+        : { state: 'failed', reason: 'unknown' });
     });
   });
   const retryPluginRuntimeRecovery = (appInstanceID?: string) => {
     if (protocol.status() !== 'connected' || (isLocalMode() && !pluginSessionReady())) return;
     if (!appInstanceID) {
-      if (!pluginRuntimeRecoveryComplete()) return;
+      if (!pluginRuntimeRecoveryComplete() || pluginRecoveryFailure()?.action !== 'retry') return;
       cancelPluginRuntimeRecoveryRetries('Plugin runtime recovery superseded');
       pluginRuntimeRecoveryClient = null;
       setPluginRuntimeRecoveryComplete(false);
@@ -1936,7 +1943,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const observation = pluginRuntimeRecoveryObservations()[appInstanceID];
     const currentIdentity = () => pluginInventoryProjection()?.items.find((item) => item.appInstanceID === appInstanceID)?.recoveryIdentity;
     const identity = currentIdentity();
-    if (!observation || !identity || !isPluginRecoveryCurrent(observation.result, identity)) return;
+    if (observation?.presentation.action !== 'retry' || !identity || !isPluginRecoveryCurrent(observation.result, identity)) return;
     const previousRetry = pluginRuntimeRecoveryRetries.get(appInstanceID);
     previousRetry?.controller.abort('Plugin runtime recovery retry superseded');
     const controller = new AbortController();
@@ -1975,7 +1982,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       if (!isCurrentRetry()) return;
       setPluginRuntimeRecoveryObservations((current) => ({
         ...current,
-        [appInstanceID]: { result: observation.result, presentation: { state: 'failed', error: getErrorMessage(error) } },
+        [appInstanceID]: { result: observation.result, presentation: { ...observation.presentation, state: 'failed', error: getErrorMessage(error) } },
       }));
     }).finally(() => {
       if (pluginRuntimeRecoveryRetries.get(appInstanceID)?.requestID === requestID) {
@@ -2372,10 +2379,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       action: { label: 'reload', run: () => reloadCurrentPage(window) } };
     if (phase === 'unknown' || phase === 'refreshing') return { target: null, generation, status: phase === 'unknown' ? 'unknown' : 'loading',
       action: { label: 'retry', run: () => void pluginSurfaceReconciliations.get(id)?.().catch(reportPluginNavigationFailure) } };
+    if (pluginRecoveryFailure()) return { target: null, generation, status: 'runtimeFailed', action: details };
     if (!canOpenPluginSurfaces()) return { target: null, generation, status: 'loading' };
     if (phase === 'pending') return { target: currentTarget, generation, status: 'pending' };
-    if (!currentTarget && pluginRuntimeRecoveryByInstanceID()[id]?.state === 'failed') return { target: null, generation, status: 'runtimeFailed',
-      action: canAdmin() ? { label: 'retry', run: () => retryPluginRuntimeRecovery(id) } : details };
+    if (item?.runtimeRecovery?.state === 'recovering') return { target: null, generation, status: 'loading' };
+    if (item?.runtimeRecovery?.state === 'failed') return { target: null, generation, status: 'runtimeFailed',
+      action: canAdmin() && item.runtimeRecovery.action === 'retry' ? { label: 'retry', run: () => retryPluginRuntimeRecovery(id) } : details };
     if (item?.lifecycleState === 'disabled') return { target: null, generation, status: 'disabled', action: canAdmin()
       ? { label: 'enable', run: () => void enableCurrentPluginSurface(target).catch(reportPluginNavigationFailure) }
       : undefined };
@@ -4500,8 +4509,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           canManageConnections={Boolean(pluginInventorySource() && canAdmin() && env()?.permissions?.can_read && env()?.permissions?.can_write && env()?.permissions?.can_execute)}
           onOpenConnections={item => { if (item.appInstanceID) openSettings('apps', { resource: appInstalledSettingsResource(item.appInstanceID) }); }}
           canOpenPluginSurfaces={canOpenPluginSurfaces()}
-          runtimeRecovery={undefined}
-          runtimeRecoveryByInstanceID={pluginRuntimeRecoveryByInstanceID()}
+          runtimeRecovery={pluginInventoryError() ? undefined : pluginRecoveryFailure()}
           onRetryRuntimeRecovery={retryPluginRuntimeRecovery}
           installOperations={pluginInstallCoordinator?.projections() ?? []}
           onRetryInstall={(appInstanceID) => pluginInstallCoordinator?.retry(appInstanceID)}
@@ -4523,6 +4531,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           onLoadMarketDetail={pluginLifecycle.loadMarketDetail}
           onCreatePlugin={() => openPluginCreation()}
           onOpenDrafts={() => openPluginDraft('library')}
+          onOpenDraft={openPluginDraft}
           showTitle={false}
         />
   );
@@ -6013,7 +6022,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
                 </Show>
                 <Show when={pluginCreationOpen()}>
                   <div class="absolute inset-0" data-redeven-app-creation-page data-page-visible="true">
-                    <Show when={canOpenPluginSurfaces()} fallback={<ActivityPageLoading />}>
+                    <Show when={pluginSessionAvailable()} fallback={<ActivityPageLoading />}>
                       <Suspense fallback={<ActivityPageLoading />}>{renderPluginCreation()}</Suspense>
                     </Show>
                   </div>

@@ -147,7 +147,7 @@ const toolboxItem: AppInventoryItem = {
   publisher: 'Example Publisher',
   version: '1.2.3',
   managementRevision: 4,
-  lifecycleState: 'disabled',
+  lifecycleState: 'disabled', canEnable: true,
   sourceKind: 'community',
   pinned: false,
 };
@@ -166,7 +166,7 @@ const updateDialogItem: AppInventoryItem = {
   ...metricsItem,
   version: '4.0.0',
   managementRevision: 18,
-  lifecycleState: 'update_available',
+  lifecycleState: 'enabled', hasUpdate: true, canCheckForUpdate: true,
   sourceKind: 'community',
   installedPackage: {
     packageHash: 'sha256:previous-package',
@@ -436,7 +436,7 @@ async function mountUpdateReviewDialog(inspection: ExternalAppInspection = brows
   disposers.push(render(() => (
     <AppUpdateReviewDialog
       open
-      item={{ ...updateDialogItem, officialCatalog: undefined, externalPackage: undefined }}
+      item={{ ...updateDialogItem, canCheckForUpdate: false, officialCatalog: undefined, externalPackage: undefined }}
       canManage
       onOpenChange={() => undefined}
       onInspect={async () => inspection}
@@ -448,6 +448,10 @@ async function mountUpdateReviewDialog(inspection: ExternalAppInspection = brows
       onViewPermissions={() => undefined}
     />
   ), host));
+  await expect.poll(() => document.querySelector('[data-app-update-source-file]')).not.toBeNull();
+  expect(document.querySelector<HTMLButtonElement>('[data-app-update-inspect]')!.disabled).toBe(true);
+  expect(document.querySelector('[role="dialog"] input[type="checkbox"]')).toBeNull();
+  await page.getByRole('tab', { name: 'Package URL', exact: true }).click();
   await expect.poll(() => document.querySelector('[data-app-update-source-url]')).not.toBeNull();
   if (sourceOnly) return host;
   document.querySelector<HTMLInputElement>('[data-app-update-source-url]')!.value = 'https://plugins.example.com/package.redevplugin';
@@ -829,14 +833,24 @@ describe('plugin management browser geometry and interaction', () => {
       .toBe('Saved data may be upgraded. The previous data is retained.');
     expect(document.querySelector<HTMLButtonElement>('[data-app-update-submit]')!.disabled).toBe(true);
     const details = document.querySelector<HTMLElement>('[data-app-update-data-upgrade-details]')!;
-    expect(details.closest('details')!.open).toBe(false);
+    const report = details.closest<HTMLDetailsElement>('[data-external-plugin-report]')!;
+    expect(report.open).toBe(false);
     expect(details.textContent).toContain('method=data.convert');
     expect(details.textContent).toContain('max_runtime_ms=3000');
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(dialog.textContent).not.toContain('The publisher did not provide update notes');
     expect(dialog.textContent).not.toContain('See what will change before installing');
     expect(dialog.querySelector('details')!.textContent).toContain('Host package inspection is bound');
-    expect(dialog.querySelectorAll('h3')).toHaveLength(1);
+    const headings = [...dialog.querySelectorAll('h3')].filter(heading => !heading.closest('details:not([open])') && heading.checkVisibility());
+    expect(headings.map(heading => heading.textContent)).toEqual(['Access and update impact']);
+    report.querySelector('summary')!.click();
+    if (!details.hasAttribute('open')) details.querySelector('summary')!.click();
+    await settle();
+    expect(report.open).toBe(true);
+    expect(details.hasAttribute('open')).toBe(true);
+    expect(details.innerText).toContain('method=data.convert');
+    expect(details.innerText).toContain('max_runtime_ms=3000');
+    expectNoHorizontalOverflow(dialog);
   });
 
   it.each([

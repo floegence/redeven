@@ -552,8 +552,7 @@ describe('AppPanel', () => {
     const onOpenPluginDetails = vi.fn();
     const onOpenPluginSurface = vi.fn();
     const update = pluginItem({
-      lifecycleState: 'update_available',
-      attentionReason: 'update_required',
+      lifecycleState: 'enabled', hasUpdate: true, canCheckForUpdate: true,
     });
     mountPanel({
       model: buildAppPanelModel({ items: [update] }, undefined, { canOpenSurfaces: true }),
@@ -573,7 +572,7 @@ describe('AppPanel', () => {
     mountPanel({
       model: buildAppPanelModel({
         items: [pluginItem({
-          lifecycleState: 'disabled',
+          lifecycleState: 'disabled', canEnable: true,
           attentionReason: 'disabled',
           defaultLaunchTarget: undefined,
         })],

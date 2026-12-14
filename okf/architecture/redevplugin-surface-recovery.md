@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Plugin surface recovery and permissions
 tags: [architecture, plugins, ui, recovery]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -21,7 +21,7 @@ Author previews use the development Host's canonical startup availability before
 Activity/Workbench/Center share refresh preserving layout/effects/siblings and mounted DOM;iframe detach reloads consumed tickets. Retirement/navigation delivery faults use exact-slot first-error path,never Workbench boundary/sibling close.
 
 ## Installation and execution
-Startup observations bind instance/fingerprint/install timestamp/management revision;SDK displays matching enabled inventory only. Update/reinstall/disable/uninstall invalidates old observations,not inferred readiness/extra pass. Retry binds captured installation/session;late replies fenced. Localize reason codes,not IDs/unknown raw codes;only inventory action_state controls launch affordances; the Host rechecks admission on open.
+Startup observations bind instance, fingerprint, installation time and management revision. Only matching enabled inventory receives the result. A failed or recovering instance loses launch targets in Center, panel, pins and Workbench, not its declared surfaces or data. Successful recovery never adds a target outside Host `action_state`. Update, reinstall, disable or uninstall invalidates old observations without another recovery pass. Localize the reason and action; only an explicit retry action retries that installation. Fence late replies by installation and session. A failed whole-session read is reported once in Center. The Host rechecks admission on open.
 
 Worker budget/memory/deadline errors belong to app,revoke no Surface,drafts or replay. Host recovery handles terminal Surface errors only.
 

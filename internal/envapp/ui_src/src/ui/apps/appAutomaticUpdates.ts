@@ -27,7 +27,7 @@ export function startAppAutomaticUpdates(options: {
       for (const key of attempted) if (![...liveIDs].some((prefix) => key.startsWith(prefix))) attempted.delete(key);
       for (const plugin of plugins) {
         if (stopped || options.signal.aborted) return;
-        if (!plugin.automatic_updates || plugin.enable_state !== 'enabled' || plugin.source_provenance?.kind === 'package_upload') continue;
+        if (!plugin.automatic_updates || plugin.enable_state !== 'enabled' || !plugin.action_state?.can_check_for_update) continue;
         try {
           const prior = receipts.filter((receipt) => receipt.execution.plugin_instance_id === plugin.plugin_instance_id);
           if (prior.some((receipt) => receipt.mutation_outcome === 'unknown' || !['completed', 'failed', 'canceled', 'orphaned'].includes(receipt.execution.status))) {

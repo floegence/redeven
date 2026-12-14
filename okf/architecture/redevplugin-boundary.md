@@ -3,7 +3,7 @@ type: Architecture Boundary
 title: ReDevPlugin host integration boundary
 tags: [architecture, dependencies, plugins, release]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -17,7 +17,7 @@ ReDevPlugin owns package identity/inspection, registry, grants, confirmation, le
 
 Bound initialization to 10s. Cancel fences late results and closes integration; unwind failure without hiding cancellation. `RUNTIME_UNAVAILABLE` executes nothing; rejected writes report not_committed, unreadable inventory is not empty. Incompatible opaque stores stay unchanged. Plugin failure never blocks ordinary work.
 
-Use released transports with current proxy/PAC and OS DNS/VPN. Private address alone is not denial; enforce granted destinations, redirects, origins, bytes/hash, quota, revision and revoke. Preserve explicit address bindings. Web v9 mounts published origins/handlers; no package rewriting, ambient credentials or execution via download.
+Use released transports with current proxy/PAC and OS DNS/VPN. Private address alone is not denial; enforce granted destinations, redirects, origins, bytes/hash, quota, revision and revoke. Preserve explicit address bindings. Active and historical packages require manifest v10 and `app.app_id`. Inventory, recovery and execution share upstream runnable-record validation. Deleted records retain revocation and data ownership, never execution. Mount published origins/handlers without package rewriting, ambient credentials or execution via download.
 
 ## Runtime and authoring
 

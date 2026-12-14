@@ -1,5 +1,4 @@
-import compareSemVer from 'semver/functions/compare.js';
-import validSemVer from 'semver/functions/valid.js';
+import { validPackageSource } from './appPackageSource';
 import { backgroundScheduleLabel } from './AppBackgroundStatus';
 import { StableText, Button, Input, Tabs } from '@floegence/floe-webapp-core/ui';
 import { DownloadStatus, formatBytes } from './AppInstallStatus';
@@ -54,7 +53,7 @@ import {
 
 type ExternalPluginInstallDialogProps = {
   open: boolean;
-  updateItem?: AppInventoryItem;
+  catalogItem?: Pick<AppInventoryItem, 'displayName' | 'publisher'>;
   sourcePreset?: ExternalAppSourcePreset;
   onOpenChange: (open: boolean) => void;
   onInspect: (request: ExternalAppInspectionRequest, signal: AbortSignal, onProgress?: (progress: AppDownloadProgress) => void) => Promise<ExternalAppInspection>;
@@ -67,7 +66,6 @@ type ExternalPluginInstallDialogProps = {
 };
 
 type InstallStage = 'source' | 'review' | 'committing' | 'complete';
-type ExternalReviewOperation = 'install' | 'update';
 
 type PluginInstallError = {
   summary: string;
@@ -85,7 +83,6 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
   const [file, setFile] = createSignal<File | null>(null);
   const [repositoryPlugins, setRepositoryPlugins] = createSignal<readonly { slug: string; app_id: string }[]>([]);
   const [selectedPluginID, setSelectedPluginID] = createSignal('');
-  const [allowSourceChange, setAllowSourceChange] = createSignal(false);
   const [inspection, setInspection] = createSignal<ExternalAppInspection | null>(null);
   const [committed, setCommitted] = createSignal<ExternalAppCommitResult | null>(null);
   const [confirmed, setConfirmed] = createSignal(false);
@@ -106,36 +103,21 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
   let dialogContent: HTMLDivElement | undefined;
   let reviewHeading: HTMLElement | undefined;
 
-  const isUpdate = () => Boolean(props.updateItem?.appInstanceID);
   const marketPreview = () => props.sourcePreset?.sourceKind === 'github_repository' ? props.sourcePreset.expected : undefined;
-  const marketInstall = () => !isUpdate() && marketPreview();
   const marketOptions = () => props.sourcePreset?.sourceKind === 'github_repository' ? props.sourcePreset.permissionOptions ?? [] : [];
   const [marketSelection, setMarketSelection] = createSignal<string[]>([]);
-  const reviewOperation = createMemo<ExternalReviewOperation>(() => resolveReviewOperation(props.updateItem));
-  const dialogTitle = () => {
-    const plugin = props.updateItem?.displayName ?? '';
-    switch (reviewOperation()) {
-      case 'install': return i18n.t('uiCopy.app.external.installTitle');
-      case 'update': return i18n.t('uiCopy.app.external.updateTitle', { plugin });
-    }
-  };
-
   createEffect(() => {
     if (!props.open || props.retainDownload && initialized) return;
     initialized = true;
     operation?.abort('External plugin dialog reset');
-    const provenance = props.updateItem?.externalPackage?.sourceProvenance;
     const preset = props.sourcePreset;
     setStage('source');
-    setSourceKind(preset?.sourceKind ?? (provenance?.kind === 'github_repository' ? 'github_repository' : provenance?.kind === 'package_upload' ? 'package_upload' : 'package_url'));
-    // Package provenance intentionally omits query strings and credentials, so it
-    // cannot safely reconstruct the source URL for a later update.
-    setURL(preset?.url ?? (provenance?.kind === 'github_repository' ? provenance.repository_url : ''));
+    setSourceKind(preset?.sourceKind ?? 'package_url');
+    setURL(preset?.url ?? '');
     setTag(preset?.sourceKind === 'github_repository' ? preset.tag ?? '' : '');
     setFile(null);
     setRepositoryPlugins([]);
     setSelectedPluginID(preset?.sourceKind === 'github_repository' ? preset.appID ?? '' : '');
-    setAllowSourceChange(false);
     setInspection(null);
     setCommitted(null);
     setConfirmed(false);
@@ -151,12 +133,12 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
 
   const canInspect = createMemo(() => {
     if (pending()) return false;
-    return validateExternalSource(sourceKind(), url(), file()).valid;
+    return validPackageSource(sourceKind(), url(), file());
   });
 
   const inspect = async () => {
     if (!canInspect()) return;
-    const consent = marketInstall() ? { permissions: [...marketSelection()], options: marketOptions() } : undefined;
+    const consent = marketPreview() ? { permissions: [...marketSelection()], options: marketOptions() } : undefined;
     const controller = new AbortController();
     operation?.abort('External package inspection superseded');
     operation = controller;
@@ -175,14 +157,7 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
         appID = plugins[0]!.app_id;
         setSelectedPluginID(appID);
       }
-      const intent = isUpdate()
-        ? {
-            action: 'update' as const,
-            plugin_instance_id: props.updateItem!.appInstanceID!,
-            expected_management_revision: props.updateItem!.managementRevision!,
-            allow_source_change: allowSourceChange(),
-          }
-        : { action: 'install' as const };
+      const intent = { action: 'install' as const };
       const request: ExternalAppInspectionRequest = sourceKind() === 'package_upload'
         ? { sourceKind: 'package_upload', file: file()!, intent }
         : sourceKind() === 'github_repository'
@@ -192,8 +167,9 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
       if (trackDownload) report({ stage: 'connecting', received: 0 });
       const next = trackDownload ? await props.onInspect(request, controller.signal, (value) => { if (!controller.signal.aborted) report(value); }) : await props.onInspect(request, controller.signal);
       if (controller.signal.aborted) return;
+      if (next.intent.action !== 'install') throw new Error(i18n.t('uiCopy.app.external.inspectFailed'));
       setInspection(next);
-      access.review(next.grantable_permissions ?? [], isUpdate(), props.updateItem);
+      access.review(next.grantable_permissions ?? [], false);
       setConfirmed(false);
       setCommitNeedsReconciliation(false);
       if (consent && request.sourceKind === 'github_repository' && request.expected && !reviewBlocked()) {
@@ -246,7 +222,7 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
     } catch (error) {
       if (!controller.signal.aborted) {
         if (progress()) report({ stage: 'failed', received: progress()!.received });
-        setError({ summary: i18n.t(isUpdate() ? 'uiCopy.app.external.updateFailed' : 'uiCopy.app.external.commitFailed') });
+        setError({ summary: i18n.t('uiCopy.app.external.commitFailed') });
         if (error instanceof ExternalPackageInspectionTerminalError) {
           setInspection(null);
           setConfirmed(false);
@@ -257,7 +233,7 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
           setStage('review');
         } else {
           setCommitNeedsReconciliation(true);
-          setError({ summary: i18n.t(isUpdate() ? 'uiCopy.app.external.updateOutcomeUnknown' : 'uiCopy.app.external.commitOutcomeUnknown') });
+          setError({ summary: i18n.t('uiCopy.app.external.commitOutcomeUnknown') });
           setStage('review');
         }
       }
@@ -280,7 +256,7 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
     } catch {
       setRefreshFailed(true);
       if (progress()) report({ stage: 'failed', received: progress()!.received });
-      setError({ summary: i18n.t(isUpdate() ? 'uiCopy.app.external.updateRefreshFailed' : 'uiCopy.app.external.refreshFailed') });
+      setError({ summary: i18n.t('uiCopy.app.external.refreshFailed') });
     } finally {
       setRefreshPending(false);
     }
@@ -298,13 +274,7 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
 
   const reviewBlocked = createMemo(() => {
     const current = inspection();
-    if (!current) return false;
-    if (inspectionBlocked(current)) return true;
-    const installed = props.updateItem;
-    if (!installed?.appInstanceID) return false;
-    if (!installed.version || validSemVer(installed.version) !== installed.version || validSemVer(current.version) !== current.version) return true;
-    const comparison = compareSemVer(current.version, installed.version);
-    return comparison <= 0;
+    return Boolean(current && inspectionBlocked(current));
   });
 
   const returnToSource = () => {
@@ -321,7 +291,7 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
     <Dialog
       open={props.open}
       onOpenChange={(open) => { if (!open) close(); }}
-      title={dialogTitle()}
+      title={i18n.t('uiCopy.app.external.installTitle')}
       class={cn(
         PLUGIN_PACKAGE_DIALOG_HEIGHT, 'w-[min(40rem,calc(100%-1rem))] max-w-[40rem] bg-background text-foreground sm:w-[min(40rem,calc(100%-2rem))]',
         commitNeedsReconciliation() && '[&>div:first-child>button]:hidden',
@@ -337,7 +307,6 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
         >
           <Show when={stage() === 'review' && inspection() && !reviewBlocked() && !access.permissions().length}>
             <InspectionConfirmation
-              operation={reviewOperation()}
               checked={confirmed()}
               onChecked={setConfirmed}
             />
@@ -381,7 +350,7 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
             <Show when={stage() === 'source' && !downloading()}>
               <Button data-external-plugin-inspect type="button" variant="primary" class="min-h-[46px] sm:min-h-9" disabled={!canInspect()} onClick={() => void inspect()}>
                 <Show when={sourceKind() !== 'package_upload'} fallback={<StableText reserve={[i18n.t('uiCopy.app.external.inspecting'), i18n.t('uiCopy.app.external.inspect')]}>{pending() ? i18n.t('uiCopy.app.external.inspecting') : i18n.t('uiCopy.app.external.inspect')}</StableText>}>
-                  {i18n.t(pending() ? 'uiCopy.app.installOperation.stageStatus.download' : marketInstall()
+                  {i18n.t(pending() ? 'uiCopy.app.installOperation.stageStatus.download' : marketPreview()
                     ? marketSelection().length ? 'uiCopy.app.external.installAndAllow' : 'uiCopy.app.external.confirmInstall'
                     : 'uiCopy.app.installOperation.stage.download')}
                 </Show>
@@ -391,7 +360,7 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
               <Button type="button" variant="primary" class="min-h-[46px] sm:min-h-9" disabled={!confirmed() && !access.permissions().length || pending()} onClick={() => void commit()}>
                 {commitNeedsReconciliation()
                   ? i18n.t('common.actions.retry')
-                  : access.selected().length ? i18n.t(isUpdate() ? 'uiCopy.app.external.updateAndAllow' : 'uiCopy.app.external.installAndAllow') : reviewOperationActionLabel(reviewOperation(), i18n)}
+                  : access.selected().length ? i18n.t('uiCopy.app.external.installAndAllow') : i18n.t('uiCopy.app.external.confirmInstall')}
               </Button>
             </Show>
           </div>
@@ -399,7 +368,7 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
       )}
     >
       <div ref={dialogContent} data-external-plugin-dialog class="space-y-4 overflow-hidden">
-        <InstallProgress stage={stage()} operation={reviewOperation()} />
+        <InstallProgress stage={stage()} />
         <Show when={downloading() && progress()}>{(value) => <DownloadStatus progress={value()} />}</Show>
         <Show when={error()}>
           {(currentError) => (
@@ -433,7 +402,7 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
             tag={tag()}
             file={file()}
             pending={pending()}
-            onSourceKind={(value) => { setSourceKind(value); setRepositoryPlugins([]); setSelectedPluginID(''); setAllowSourceChange(false); }}
+            onSourceKind={(value) => { setSourceKind(value); setRepositoryPlugins([]); setSelectedPluginID(''); }}
             onURL={(value) => { setURL(value); setRepositoryPlugins([]); setSelectedPluginID(''); }}
             onTag={setTag}
             onFile={setFile}
@@ -441,11 +410,11 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
           }>{(preview) => (
             <section data-app-download-preview class="min-w-0 space-y-3 break-words">
               <div class="flex items-center gap-3"><Package class="h-5 w-5 shrink-0 text-muted-foreground" /><div class="min-w-0">
-                <h2 class="font-semibold">{props.updateItem?.displayName ?? preview().release.app_id}</h2>
-                <p class="text-sm text-muted-foreground">{props.updateItem?.publisher ?? preview().release.publisher_id} · v{preview().release.version} · {formatBytes(preview().release.asset.size, i18n.locale())}</p>
+                <h2 class="font-semibold">{props.catalogItem?.displayName ?? preview().release.app_id}</h2>
+                <p class="text-sm text-muted-foreground">{props.catalogItem?.publisher ?? preview().release.publisher_id} · v{preview().release.version} · {formatBytes(preview().release.asset.size, i18n.locale())}</p>
               </div></div>
-              <Show when={marketInstall()}><InstallPermissionChoices permissions={marketOptions()} selected={marketSelection()} onChange={setMarketSelection} disabled={pending()} /></Show>
-              <InspectionHighlights summary={preview().security_summary} declarations={securityDeclarations(preview().security_summary)} reviewedPermissions={marketInstall() ? marketOptions() : undefined} hasPreviousSummary={false} />
+              <InstallPermissionChoices permissions={marketOptions()} selected={marketSelection()} onChange={setMarketSelection} disabled={pending()} />
+              <InspectionHighlights summary={preview().security_summary} declarations={securityDeclarations(preview().security_summary)} reviewedPermissions={marketOptions()} hasPreviousSummary={false} />
               <Show when={preview().security_summary.data_upgrade}>{(upgrade) => (
                 <details data-app-preview-upgrade-details class="min-w-0 border-t pt-2">
                   <summary class="min-h-11 cursor-pointer py-3 text-sm font-medium">{i18n.t('uiCopy.app.technicalDetails')}</summary>
@@ -466,24 +435,19 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
               </select>
             </label>
           </Show>
-          <Show when={isUpdate()}><label class="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" checked={allowSourceChange()} onChange={(event) => setAllowSourceChange(event.currentTarget.checked)} /><span>{i18n.t('uiCopy.app.distribution.allowSourceChange')}</span></label></Show>
         </Show>
         <Show when={stage() === 'review' && inspection()}>
           {(current) => (
             <InspectionReview
               inspection={current()}
               access={access} disabled={pending() || commitNeedsReconciliation()}
-              displayName={props.updateItem?.displayName}
-              previousVersion={props.updateItem?.version}
-              previousHash={props.updateItem?.installedPackage?.packageHash ?? props.updateItem?.externalPackage?.sourceProvenance.package_sha256}
-              previousSummary={props.updateItem?.externalPackage?.securitySummary}
-              operation={reviewOperation()}
+              displayName={props.catalogItem?.displayName}
               focusTargetRef={(element) => { reviewHeading = element; }}
             />
           )}
         </Show>
         <Show when={stage() === 'committing'}>
-          <CommitProgress operation={reviewOperation()} />
+          <CommitProgress />
         </Show>
         <Show when={stage() === 'complete' && committed()}>
           {(result) => (
@@ -492,8 +456,8 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
                 <CheckCircle class="mt-0.5 h-5 w-5 shrink-0 text-[var(--redeven-status-success-foreground)]" />
                 <div>
                   <div class="font-semibold">{i18n.t(
-                    reviewOperationCompletionKey(reviewOperation()),
-                    { plugin: result().plugin?.manifest.app?.display_name ?? (inspection()!.presentation ? resolveAuthorPresentation(inspection()!.presentation!, i18n.locale()).app_name : props.updateItem?.displayName ?? inspection()!.app_id) },
+                    'uiCopy.app.external.complete',
+                    { plugin: result().plugin?.manifest.app?.display_name ?? (inspection()!.presentation ? resolveAuthorPresentation(inspection()!.presentation!, i18n.locale()).app_name : props.catalogItem?.displayName ?? inspection()!.app_id) },
                   )}</div>
                   <div class="mt-1 text-[length:var(--floe-type-body)] text-muted-foreground">{inspection()!.publisher_id} · v{result().operation.version}</div>
                 </div>
@@ -510,38 +474,12 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
   );
 }
 
-function InstallProgress(props: { stage: InstallStage; operation: ExternalReviewOperation }): JSX.Element {
+function InstallProgress(props: { stage: InstallStage }): JSX.Element {
   const i18n = useI18n();
   const activeIndex = () => ({ source: 0, review: 1, committing: 2, complete: 3 })[props.stage];
   return <div data-install-progress class="sr-only" role="status">
     {i18n.t('uiCopy.app.external.stepProgress', { current: activeIndex() + 1, total: 4 })}
   </div>;
-}
-
-type SourceValidation = { valid: boolean; error?: 'url' };
-
-function validateExternalSource(
-  sourceKind: ExternalAppSourceKind,
-  rawURL: string,
-  file: File | null,
-): SourceValidation {
-  if (sourceKind === 'package_upload') return { valid: Boolean(file) };
-  let parsed: URL;
-  try {
-    parsed = new URL(rawURL.trim());
-  } catch {
-    return { valid: false, error: 'url' };
-  }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-    return { valid: false, error: 'url' };
-  }
-  if (sourceKind === 'github_repository') {
-    const path = parsed.pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
-    if (parsed.hostname.toLowerCase() !== 'github.com' || path.length !== 2 || parsed.search || parsed.hash) {
-      return { valid: false, error: 'url' };
-    }
-  }
-  return { valid: true };
 }
 
 function inspectErrorFromUnknown(error: unknown, i18n: ReturnType<typeof useI18n>): PluginInstallError {
@@ -632,7 +570,7 @@ function SourceForm(props: {
   const i18n = useI18n();
   const [validationVisible, setValidationVisible] = createSignal(false);
   let fileInput: HTMLInputElement | undefined;
-  const validation = createMemo(() => validateExternalSource(props.sourceKind, props.url, props.file));
+  const sourceValid = createMemo(() => validPackageSource(props.sourceKind, props.url, props.file));
   const choices: readonly { kind: ExternalAppSourceKind; label: string; icon: typeof Link }[] = [
     { kind: 'package_url', label: i18n.t('uiCopy.app.external.packageURL'), icon: Link },
     { kind: 'github_repository', label: i18n.t('uiCopy.app.external.githubRepository'), icon: Link },
@@ -670,16 +608,16 @@ function SourceForm(props: {
             placeholder={props.sourceKind === 'github_repository'
               ? i18n.t('uiCopy.app.external.repositoryURLPlaceholder')
               : i18n.t('uiCopy.app.external.packageURLPlaceholder')}
-            aria-invalid={validationVisible() && !validation().valid ? 'true' : undefined}
-            aria-describedby={validationVisible() && !validation().valid ? 'external-plugin-source-error' : undefined}
+            aria-invalid={validationVisible() && !sourceValid() ? 'true' : undefined}
+            aria-describedby={validationVisible() && !sourceValid() ? 'external-plugin-source-error' : undefined}
             class={cn(
               'h-[46px] min-w-0 sm:h-10',
-              validationVisible() && !validation().valid && 'border-destructive',
+              validationVisible() && !sourceValid() && 'border-destructive',
             )}
             onInput={(event) => props.onURL(event.currentTarget.value)}
             onBlur={() => setValidationVisible(props.url.trim().length > 0)}
           />
-          <Show when={validationVisible() && !validation().valid}>
+          <Show when={validationVisible() && !sourceValid()}>
             <span id="external-plugin-source-error" role="alert" class="block text-xs font-normal text-destructive">
               {i18n.t('uiCopy.app.external.sourceInvalid')}
             </span>
@@ -760,23 +698,13 @@ export function InspectionReview(props: {
   access?: ReturnType<typeof createInstallPermissionChoices>;
   disabled?: boolean;
   displayName?: string;
-  previousVersion?: string;
-  previousHash?: string;
-  previousSummary?: AppExternalPackageSecuritySummary;
-  operation: ExternalReviewOperation;
   focusTargetRef?: (element: HTMLElement) => void;
 }): JSX.Element {
   const i18n = useI18n();
   const presentation = createMemo(() => props.inspection.presentation
     ? resolveAuthorPresentation(props.inspection.presentation, i18n.locale())
     : undefined);
-  const summary = () => props.inspection.security_summary;
   const blocked = () => inspectionBlocked(props.inspection);
-  const declarations = createMemo(() => securityDeclarations(summary(), props.previousSummary));
-  const changes = createMemo(() => declarations().filter((declaration) => Boolean(declaration.change)));
-  const reportCategories = createMemo(() => securityCategoryOrder.filter((category) => (
-    declarations().some((declaration) => declaration.category === category)
-  )));
   const tone = (): 'blocked' | 'positive' => blocked() ? 'blocked' : 'positive';
   const decisionTitle = () => inspectionDecisionTitle(props.inspection, i18n);
   const decisionGuidance = () => inspectionDecisionGuidance(props.inspection, i18n);
@@ -789,13 +717,7 @@ export function InspectionReview(props: {
           <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[length:var(--floe-type-body)] text-muted-foreground">
             <span>{presentation()?.publisher_name ?? props.inspection.publisher_id}</span>
             <span aria-hidden="true">·</span>
-            <VersionReview
-              operation={props.operation}
-              previousVersion={props.previousVersion}
-              inspectedVersion={props.inspection.version}
-              installedHash={props.previousHash}
-              inspectedHash={props.inspection.inspected_hashes.package_sha256}
-            />
+            <span>v{props.inspection.version}</span>
           </div>
         </div>
       </div>
@@ -834,21 +756,33 @@ export function InspectionReview(props: {
         </div>
       </section>
       <Show when={!blocked() && props.access}>{access => <InstallPermissionChoices permissions={access().permissions()} selected={access().selected()} onChange={access().setSelected} disabled={props.disabled} />}</Show>
-      <InspectionHighlights
-        reviewedPermissions={props.access?.permissions()}
-        summary={summary()}
-        declarations={declarations()}
-        hasPreviousSummary={Boolean(props.previousSummary)}
-      />
-      <InspectionReport
-        inspection={props.inspection}
-        operation={props.operation}
-        declarations={declarations()}
-        changes={changes()}
-        categories={reportCategories()}
-      />
+      <InspectionEvidence inspection={props.inspection} reviewedPermissions={props.access?.permissions()} />
     </div>
   );
+}
+
+export function InspectionEvidence(props: {
+  inspection: ExternalAppInspection;
+  previousSummary?: AppExternalPackageSecuritySummary;
+  reviewedPermissions?: readonly string[];
+}): JSX.Element {
+  const declarations = createMemo(() => securityDeclarations(props.inspection.security_summary, props.previousSummary));
+  const categories = createMemo(() => securityCategoryOrder.filter(category => declarations().some(row => row.category === category)));
+  return <>
+    <InspectionHighlights
+      reviewedPermissions={props.reviewedPermissions}
+      summary={props.inspection.security_summary}
+      declarations={declarations()}
+      hasPreviousSummary={Boolean(props.previousSummary)}
+      update={props.inspection.intent.action === 'update'}
+    />
+    <InspectionReport
+      inspection={props.inspection}
+      declarations={declarations()}
+      changes={declarations().filter(row => Boolean(row.change))}
+      categories={categories()}
+    />
+  </>;
 }
 
 function InspectionHighlights(props: {
@@ -856,6 +790,7 @@ function InspectionHighlights(props: {
   summary: AppExternalPackageSecuritySummary;
   declarations: readonly SecurityDeclaration[];
   hasPreviousSummary: boolean;
+  update?: boolean;
 }): JSX.Element {
   const i18n = useI18n();
   const changes = () => props.declarations.filter((row) => row.change);
@@ -878,7 +813,7 @@ function InspectionHighlights(props: {
     <Show when={showHighlights()}>
       <section data-external-plugin-review-highlights data-external-plugin-access-review class="space-y-2 border-t pt-4">
         <div class="flex items-center justify-between gap-3">
-          <h3 class="text-sm font-semibold">{i18n.t('uiCopy.app.external.requestedAccessTitle')}</h3>
+          <h3 class="text-sm font-semibold">{i18n.t(props.update ? 'uiCopy.app.updateReview.impactTitle' : 'uiCopy.app.external.requestedAccessTitle')}</h3>
           <Show when={changes().length > 0}>
             <span class="text-xs text-[var(--redeven-status-warning-foreground)]">{i18n.tn('uiCopy.app.external.reportChanges', changes().length)}</span>
           </Show>
@@ -916,7 +851,9 @@ function InspectionHighlights(props: {
           </Show>
           <Show when={props.summary.data_upgrade}>
             <div data-external-plugin-data-upgrade>
-              <AccessRow icon={<Package class="h-4 w-4" />} title={i18n.t('uiCopy.app.external.dataUpgrade')} change={changeFor('data_upgrade', 'saved-data')} />
+              <AccessRow icon={<Package class="h-4 w-4" />} title={i18n.t('uiCopy.app.external.dataUpgrade')} change={changeFor('data_upgrade', 'saved-data')}>
+                <Show when={props.update}><p data-app-update-data-upgrade class="text-xs leading-5">{i18n.t('uiCopy.app.external.dataUpgradeNotice')}</p></Show>
+              </AccessRow>
             </div>
           </Show>
           <Show when={props.summary.background}>
@@ -947,6 +884,9 @@ function InspectionHighlights(props: {
         </div>
         <Show when={props.declarations.length === 0}>
           <p class="text-xs text-muted-foreground">{i18n.t('uiCopy.app.external.noDeclaredAccess')}</p>
+        </Show>
+        <Show when={props.update && changes().length > 0}>
+          <p class="text-xs leading-5 text-muted-foreground">{i18n.t('uiCopy.app.updateReview.grantsRetained')}</p>
         </Show>
         <Show when={extraChanges().length > 0}>
           <div data-external-plugin-standard-changes class="space-y-2 text-xs">
@@ -984,7 +924,6 @@ function AccessRow(props: {
 
 function InspectionReport(props: {
   inspection: ExternalAppInspection;
-  operation: ExternalReviewOperation;
   declarations: readonly SecurityDeclaration[];
   changes: readonly SecurityDeclaration[];
   categories: readonly SecurityCategory[];
@@ -993,7 +932,7 @@ function InspectionReport(props: {
   return (
     <details data-external-plugin-report class="group border-t pt-1">
       <summary class="flex min-h-[44px] cursor-pointer list-none items-center gap-3 rounded-md px-1 text-[length:var(--floe-type-control)] font-semibold transition-colors duration-150 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none">
-        <span class="min-w-0 flex-1">{i18n.t('uiCopy.app.external.fullInspectionReport')}</span>
+        <span class="min-w-0 flex-1">{i18n.t(props.inspection.intent.action === 'update' ? 'uiCopy.app.updateReview.technicalEvidence' : 'uiCopy.app.external.fullInspectionReport')}</span>
         <Show when={props.changes.length > 0}>
           <span class="shrink-0 text-xs font-medium text-[var(--redeven-status-warning-foreground)]">
             {i18n.tn('uiCopy.app.external.reportChanges', props.changes.length)}
@@ -1002,6 +941,9 @@ function InspectionReport(props: {
         <ChevronDown class="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
       </summary>
       <div class="redeven-plugin-disclosure-content space-y-5 pb-1 pt-3">
+        <Show when={props.inspection.intent.action === 'update'}>
+          <p class="text-xs leading-5 text-muted-foreground">{i18n.t('uiCopy.app.updateReview.externalEvidence')}</p>
+        </Show>
         <section class="space-y-3" data-external-plugin-report-authorization>
           <h3 class="text-xs font-semibold uppercase text-muted-foreground">{i18n.t('uiCopy.app.external.declaredAccess')}</h3>
           <ReportFact
@@ -1043,7 +985,7 @@ function InspectionReport(props: {
           <div>
             <h3 class="text-xs font-semibold uppercase text-muted-foreground">{i18n.t('uiCopy.app.external.declaredAccess')}</h3>
             <p class="mt-1 text-[length:var(--floe-type-body)] leading-6 text-muted-foreground">
-              {i18n.t(props.operation === 'install'
+              {i18n.t(props.inspection.intent.action === 'install'
                 ? 'uiCopy.app.external.declaredAccessGuidance'
                 : 'uiCopy.app.external.declaredAccessUpdateGuidance')}
             </p>
@@ -1054,7 +996,7 @@ function InspectionReport(props: {
                 const rows = () => props.declarations.filter((declaration) => declaration.category === category);
                 const changed = () => rows().some((declaration) => declaration.change === 'added' || declaration.change === 'changed');
                 return (
-                  <details open={changed()} class="group/category border-b last:border-b-0">
+                  <details data-app-update-data-upgrade-details={category === 'data_upgrade' && props.inspection.intent.action === 'update' ? '' : undefined} open={changed()} class="group/category border-b last:border-b-0">
                     <summary class="flex min-h-[44px] cursor-pointer list-none items-center gap-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       <span class="min-w-0 flex-1">
                         <span class="block text-[length:var(--floe-type-control)] font-medium">{securityCategoryLabel(category, i18n)} · {rows().length}</span>
@@ -1110,7 +1052,6 @@ function InspectionReport(props: {
 }
 
 function InspectionConfirmation(props: {
-  operation: ExternalReviewOperation;
   checked: boolean;
   onChecked: (checked: boolean) => void;
 }): JSX.Element {
@@ -1131,29 +1072,10 @@ function InspectionConfirmation(props: {
           class="mt-0.5 h-4 w-4 shrink-0 rounded border"
           onChange={(event) => props.onChecked(event.currentTarget.checked)}
         />
-        <span class="min-w-0 flex-1 text-[length:var(--floe-type-control)]">{reviewOperationConfirmationTitle(props.operation, i18n)}</span>
+        <span class="min-w-0 flex-1 text-[length:var(--floe-type-control)]">{i18n.t('uiCopy.app.external.confirmInstallTitle')}</span>
       </label>
     </div>
   );
-}
-
-function VersionReview(props: {
-  operation: ExternalReviewOperation;
-  previousVersion?: string;
-  inspectedVersion: string;
-  installedHash?: string;
-  inspectedHash: string;
-}): JSX.Element {
-  const i18n = useI18n();
-  if (!props.previousVersion) return <>v{props.inspectedVersion}</>;
-  if (props.previousVersion !== props.inspectedVersion) return <>{i18n.t('uiCopy.app.external.versionChange', {
-    previous: props.previousVersion, next: props.inspectedVersion,
-  })}</>;
-  const same = () => props.installedHash === props.inspectedHash;
-  return <span class="text-xs font-medium">{i18n.t(same()
-    ? 'uiCopy.app.external.samePackageInstalled'
-    : props.installedHash ? 'uiCopy.app.external.sameVersionDifferentPackage'
-      : 'uiCopy.app.external.sameVersionUnknownPackage', { version: props.inspectedVersion })}</span>;
 }
 
 function ChangeBadge(props: { change: NonNullable<SecurityDeclaration['change']> }): JSX.Element {
@@ -1213,14 +1135,14 @@ function PostInstallFacts(props: {
   </div>;
 }
 
-function CommitProgress(props: { operation: ExternalReviewOperation }): JSX.Element {
+function CommitProgress(): JSX.Element {
   const i18n = useI18n();
   return (
     <div role="status" class="space-y-4 rounded-card bg-[var(--floe-well)] p-5 animate-in fade-in zoom-in-95 duration-200 motion-reduce:animate-none">
       <div class="flex items-center gap-3">
         <Loader2 class="h-5 w-5 shrink-0 animate-spin text-primary motion-reduce:animate-none" />
         <div>
-          <div class="font-semibold">{reviewOperationProgressLabel(props.operation, i18n)}</div>
+          <div class="font-semibold">{i18n.t('uiCopy.app.external.committing')}</div>
         </div>
       </div>
     </div>
@@ -1335,51 +1257,6 @@ function fields(value: object): string {
   return Object.entries(value).map(([key, field]) => (
     `${key}=${Array.isArray(field) ? list(field.map(String)) : String(field)}`
   )).join('; ');
-}
-
-function resolveReviewOperation(
-  updateItem?: AppInventoryItem,
-): ExternalReviewOperation {
-  return updateItem?.appInstanceID ? 'update' : 'install';
-}
-
-function reviewOperationActionLabel(
-  operation: ExternalReviewOperation,
-  i18n: ReturnType<typeof useI18n>,
-): string {
-  switch (operation) {
-    case 'install': return i18n.t('uiCopy.app.external.confirmInstall');
-    case 'update': return i18n.t('uiCopy.app.external.confirmUpdate');
-  }
-}
-
-function reviewOperationConfirmationTitle(
-  operation: ExternalReviewOperation,
-  i18n: ReturnType<typeof useI18n>,
-): string {
-  switch (operation) {
-    case 'install': return i18n.t('uiCopy.app.external.confirmInstallTitle');
-    case 'update': return i18n.t('uiCopy.app.external.confirmUpdateTitle');
-  }
-}
-
-function reviewOperationProgressLabel(
-  operation: ExternalReviewOperation,
-  i18n: ReturnType<typeof useI18n>,
-): string {
-  switch (operation) {
-    case 'install': return i18n.t('uiCopy.app.external.committing');
-    case 'update': return i18n.t('uiCopy.app.external.updating');
-  }
-}
-
-function reviewOperationCompletionKey(
-  operation: ExternalReviewOperation,
-): Parameters<ReturnType<typeof useI18n>['t']>[0] {
-  switch (operation) {
-    case 'install': return 'uiCopy.app.external.complete';
-    case 'update': return 'uiCopy.app.external.updateComplete';
-  }
 }
 
 function inspectionDecisionTitle(inspection: ExternalAppInspection, i18n: ReturnType<typeof useI18n>): string {

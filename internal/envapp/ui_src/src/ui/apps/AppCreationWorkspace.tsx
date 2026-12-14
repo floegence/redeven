@@ -1520,7 +1520,6 @@ export function AppCreationWorkspace(props: AppCreationWorkspaceProps): JSX.Elem
             <InspectionReview
               inspection={value()}
               access={installAccess} disabled={installationUnsettled()}
-              operation={value().intent.action === 'update' ? 'update' : 'install'}
             />
           )}
         </Show>

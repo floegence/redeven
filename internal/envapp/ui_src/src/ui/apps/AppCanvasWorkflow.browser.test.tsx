@@ -43,8 +43,8 @@ function mount(title = 'Focus Timer', pendingUpdate = false) {
     } });
     if (String(input).endsWith('/catalog/query')) return Response.json({ ok: true, data: { plugins: [{
       app_id: 'dev.example.focus', plugin_instance_id: 'preview-1', management_revision: 4,
-      action_state: { can_open: true, can_enable: false, can_disable: true, can_uninstall: true },
-      manifest: { plugin: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
+      action_state: { can_open: true, can_enable: false, can_disable: true, can_check_for_update: false, can_uninstall: true },
+      manifest: { app: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
     }] } });
     return Response.json({ data: { id, title, lifecycle: 'active', revision: 3, workspace_id: 'author-1', thread_id: 'thread-1' } });
   });
@@ -227,9 +227,21 @@ it('adjusts the attached screenshot only when opened and returns to the same com
   const original = (await firstCapture());
   await page.getByRole('button', { name: 'View or adjust screenshot' }).click();
   await expect.poll(() => document.querySelector('.plugin-comment-detail')?.closest('[data-floe-dialog-overlay-root]')?.getAttribute('data-floating-presence')).toBe('open');
+  const image = document.querySelector<SVGSVGElement>('.plugin-comment-detail [data-floe-image-annotation] svg')!;
+  await Promise.all(image.closest('[role="dialog"]')!.getAnimations({ subtree: true })
+    .filter(animation => animation.effect?.getComputedTiming().iterations === 1).map(animation => animation.finished));
+  let selected: { x: number; y: number; bounds: DOMRect } | undefined;
+  image.addEventListener('pointerdown', event => {
+    const bounds = image.getBoundingClientRect();
+    selected = { x: event.clientX - bounds.left, y: event.clientY - bounds.top, bounds };
+  }, { capture: true, once: true });
   await (commands as unknown as { selectPluginScreenshotPoint: (point: { x: number; y: number }) => Promise<void> }).selectPluginScreenshotPoint({ x: .65, y: .55 });
-  await expect.poll(async () => (await loadAppComment(id))?.comments[0].regions[0]?.annotation?.x).toBeCloseTo(original.width * .65, 0);
-  await expect.poll(async () => (await loadAppComment(id))?.comments[0].regions[0]?.annotation?.y).toBeCloseTo(original.height * .55, 0);
+  expect(selected).toBeDefined();
+  const bounds = selected!.bounds;
+  expect(Math.abs(selected!.x - bounds.width * .65)).toBeLessThan(1);
+  expect(Math.abs(selected!.y - bounds.height * .55)).toBeLessThan(1);
+  await expect.poll(async () => (await loadAppComment(id))?.comments[0].regions[0]?.annotation?.x).toBeCloseTo(original.width * selected!.x / bounds.width, 0);
+  await expect.poll(async () => (await loadAppComment(id))?.comments[0].regions[0]?.annotation?.y).toBeCloseTo(original.height * selected!.y / bounds.height, 0);
   await page.getByRole('dialog', { name: 'Screenshot', exact: true }).getByRole('button', { name: 'Close' }).click();
   await expect.element(page.getByRole('textbox', { name: 'What would you like Flower to change?' })).toHaveValue('Keep this comment');
   await expect.poll(() => document.querySelector('.plugin-comment-detail')).toBeNull();
@@ -441,7 +453,7 @@ it('keeps the live canvas and composer on package conflict and sends one explici
   expect(fixture.host.textContent).not.toContain('raw integrity error');
   await page.getByRole('button', { name: 'Ask Flower to fix', exact: true }).click();
   expect(fixture.submit).toHaveBeenCalledOnce();
-  expect(fixture.submit.mock.calls[0][0].prompt).toContain('Preserve plugin identity and data');
+  expect(fixture.submit.mock.calls[0][0].prompt).toContain('Preserve app identity and data');
   expect(fixture.submit.mock.calls[0][0].context).toBeUndefined();
   await expect.element(page.getByRole('textbox', { name: 'Ordinary draft' })).toHaveValue('Keep this unsent note');
 });

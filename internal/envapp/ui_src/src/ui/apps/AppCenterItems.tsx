@@ -7,7 +7,7 @@ import { CheckCircle, Download, MoreHorizontal, Play, Refresh, RefreshIcon } fro
 
 import { useI18n } from '../i18n';
 import type { AppCenterTab, AppInstallExecutionProjection, AppInventoryItem, AppPendingCommandType, AppRuntimeRecoveryPresentation } from './appTypes';
-import { appPendingActionLabels, appPendingCommandLabel, presentApp } from './appPresentation';
+import { appPendingActionLabels, appPendingCommandLabel, presentApp, updateEntryLabel } from './appPresentation';
 import { AppIcon, AppProcessStatusBadge, AppStatusBadge, AppSourceBadge } from './AppPresentationPrimitives';
 import { resolveAuthorPresentation, resolveAppPresentation } from './officialAppCatalog';
 import { AppPinButton } from './AppPinButton';
@@ -60,7 +60,7 @@ function PluginDirectoryCard(props: Parameters<typeof AppCenterItem>[0]): JSX.El
       : operation;
   };
   let menuTrigger: HTMLSpanElement | undefined;
-  const update = () => props.tab === 'updates' || props.item.lifecycleState === 'update_available';
+  const update = () => props.item.hasUpdate;
   const primaryAction = () => actions().primaryAction;
   const commandPending = () => props.commandPendingType !== undefined;
   const pendingLabel = () => props.commandPendingType
@@ -71,7 +71,7 @@ function PluginDirectoryCard(props: Parameters<typeof AppCenterItem>[0]): JSX.El
     switch (primaryAction()) {
       case 'install': return i18n.t('uiCopy.app.install');
       case 'enable': return i18n.t('uiCopy.app.enable');
-      case 'review_update': return i18n.t('uiCopy.app.reviewUpdate');
+      case 'review_update': return updateEntryLabel(props.item, i18n, true);
       case 'open': return i18n.t('common.actions.open');
       case 'view_permissions': return i18n.t('uiCopy.app.reviewPermissions');
       case 'view_policy': return i18n.t('uiCopy.app.viewPolicyRestriction');
@@ -99,7 +99,7 @@ function PluginDirectoryCard(props: Parameters<typeof AppCenterItem>[0]): JSX.El
     ] : []),
     ...(actions().primaryAction === 'enable' ? [{ id: 'enable', label: i18n.t('uiCopy.app.enable'), disabled: !props.canManage || props.managementDisabled }] : []),
     ...(actions().canDisable ? [{ id: 'disable', label: i18n.t('uiCopy.app.disable'), disabled: !props.canManage || props.managementDisabled }] : []),
-    ...(actions().canCheckForUpdate ? [{ id: 'update', label: i18n.t('uiCopy.app.checkForUpdate'), disabled: !props.canManage || props.managementDisabled }] : []),
+    ...(actions().updateEntry ? [{ id: 'update', label: updateEntryLabel(props.item, i18n), disabled: !props.canManage || props.managementDisabled }] : []),
     ...(actions().canUninstall ? [{ id: 'uninstall', label: i18n.t('uiCopy.app.uninstall'), disabled: !props.canManage || props.managementDisabled }] : []),
     { id: 'details', label: i18n.t('uiCopy.app.viewDetails') },
   ];
@@ -206,7 +206,7 @@ function PluginDirectoryCard(props: Parameters<typeof AppCenterItem>[0]): JSX.El
           )}
         </Show>
         </Show>
-        <Show when={!installSummary() && runtimeRecovery()?.state === 'failed' && props.onRetryRuntimeRecovery}>
+        <Show when={!installSummary() && runtimeRecovery()?.action === 'retry' && props.canManage && props.onRetryRuntimeRecovery}>
           <Button variant="ghost" size="icon" data-app-runtime-recovery-retry={props.item.appInstanceID} class="h-11 w-11 shrink-0 sm:h-8 sm:w-8" aria-label={i18n.t('common.actions.retry')} title={i18n.t('common.actions.retry')} onClick={() => void props.onRetryRuntimeRecovery?.()}>
             <RefreshIcon class="h-4 w-4" />
           </Button>

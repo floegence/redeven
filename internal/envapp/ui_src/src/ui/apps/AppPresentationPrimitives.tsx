@@ -104,7 +104,7 @@ export function AppIcon(props: {
 export function AppUpdateBadge(props: { item: AppInventoryItem; class?: string }): JSX.Element {
   const i18n = useI18n();
   return (
-    <Show when={props.item.lifecycleState === 'update_available'}>
+    <Show when={props.item.hasUpdate}>
       <span
         aria-hidden="true"
         data-app-update-badge
@@ -128,15 +128,13 @@ export function AppStatusBadge(props: { item: AppInventoryItem; class?: string }
     if (props.item.lifecycleState === 'needs_attention') {
       return 'warning';
     }
-    if (props.item.lifecycleState === 'update_available') {
-      return 'info';
-    }
     return 'neutral';
   };
   return (
-    <Tag variant={tone()} size="sm" class={props.class}>
-      {appLifecycleLabel(props.item, i18n)}
-    </Tag>
+    <>
+      <Tag variant={tone()} size="sm" class={props.class}>{appLifecycleLabel(props.item, i18n)}</Tag>
+      <Show when={props.item.hasUpdate}><Tag variant="info" size="sm" class={props.class}>{i18n.t('uiCopy.app.updateAvailable')}</Tag></Show>
+    </>
   );
 }
 

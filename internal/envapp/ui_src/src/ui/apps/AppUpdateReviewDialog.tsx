@@ -1,8 +1,8 @@
 import { Button, Input, Tabs } from '@floegence/floe-webapp-core/ui';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
+import { Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
-import { AlertTriangle, CheckCircle, ChevronDown, Loader2, Shield } from '@floegence/floe-webapp-core/icons';
-import { pluginMutationOutcome } from '@floegence/redevplugin-ui';
+import { AlertTriangle, CheckCircle, Loader2 } from '@floegence/floe-webapp-core/icons';
+import { PluginPlatformRequestError, PluginTransportError, pluginMutationOutcome } from '@floegence/redevplugin-ui';
 
 import { useI18n } from '../i18n';
 import { DownloadStatus, formatBytes } from './AppInstallStatus';
@@ -16,7 +16,9 @@ import {
   createExternalUpdateCandidate,
   samePackageIdentity,
 } from './appUpdateProjection';
-import { dataUpgradeFacts, securityDeclarations } from './externalAppSecurityProjection';
+import { InspectionEvidence } from './ExternalAppInstallDialog';
+import { displaySourceURL, validPackageSource } from './appPackageSource';
+import { securityDeclarations } from './externalAppSecurityProjection';
 import type {
   ExternalAppCommitResult,
   ExternalAppInspection,
@@ -61,32 +63,43 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
   const [refreshPending, setRefreshPending] = createSignal(false);
   const [confirmedRisk, setConfirmedRisk] = createSignal(false);
   const access = createInstallPermissionChoices();
-  const [sourceKind, setSourceKind] = createSignal<ExternalAppSourceKind>('package_url');
+  const [sourceKind, setSourceKind] = createSignal<ExternalAppSourceKind>('package_upload');
   const [url, setURL] = createSignal('');
   const [tag, setTag] = createSignal('');
   const [file, setFile] = createSignal<File>();
   const [allowSourceChange, setAllowSourceChange] = createSignal(false);
+  const [sourceChangeRequired, setSourceChangeRequired] = createSignal(false);
+  const resetSourceReview = () => {
+    setSourceChangeRequired(false);
+    setAllowSourceChange(false);
+    setCandidate(undefined);
+    setConfirmedRisk(false);
+    setError(undefined);
+    report(undefined);
+  };
+  const canInspect = () => props.canManage && (!sourceChangeRequired() || allowSourceChange())
+    && validPackageSource(sourceKind(), url(), file());
   let operation: AbortController | undefined;
   let initializedInventoryKey: string | undefined;
+  let initializedRevision: number | undefined;
   let completionReported = false;
 
   const closeBlocked = () => stage() === 'committing' || stage() === 'reconciling';
-  const hasInstalledSource = () => ['github_repository', 'package_url'].includes(props.item?.externalPackage?.sourceProvenance.kind ?? '');
+  const hasInstalledSource = () => props.item?.canCheckForUpdate === true;
+  const reviewable = createMemo(() => {
+    const current = candidate();
+    return current?.kind === 'version_update' && current.reviewEvidence.inspection.execution_approval.state !== 'policy_blocked';
+  });
   const needsRiskConfirmation = createMemo(() => {
     const current = candidate();
-    if (!current) return false;
+    if (!current || !reviewable()) return false;
     const inspection = current.reviewEvidence.inspection;
     if (!props.item?.externalPackage?.securitySummary) return true;
     const changes = securityDeclarations(inspection.security_summary, props.item?.externalPackage?.securitySummary);
     return changes.some((change) => change.change === 'added' || change.change === 'changed');
   });
-  const canSubmit = createMemo(() => Boolean(candidate()
-    && props.canManage
-    && stage() === 'review'
-    && candidate()!.kind !== 'noop'
-    && candidate()!.kind !== 'blocked'
-    && candidate()!.reviewEvidence.inspection.execution_approval.state !== 'policy_blocked'
-    && (!needsRiskConfirmation() || confirmedRisk())));
+  const canSubmit = createMemo(() => reviewable() && props.canManage && stage() === 'review'
+    && (!needsRiskConfirmation() || confirmedRisk()));
   const completedInventoryItem = createMemo(() => {
     const current = candidate();
     const item = props.item;
@@ -96,12 +109,13 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
   const completedLaunchTarget = createMemo(() => completedInventoryItem()?.defaultLaunchTarget);
   const previewSource = () => {
     const source = props.item?.externalPackage?.sourceProvenance;
-    return source?.kind === 'package_url' ? source.source_origin : url();
+    if (source?.kind === 'package_url') return source.source_origin + source.source_path;
+    return source?.kind === 'github_repository' ? source.repository_url : i18n.t('uiCopy.app.external.packageFile');
   };
 
   const downloadInstalledSource = () => {
     const item = props.item;
-    if (item?.appInstanceID && item.managementRevision !== undefined) {
+    if (hasInstalledSource() && item?.appInstanceID && item.managementRevision !== undefined) {
       void inspectRequest(item, { sourceKind: 'installed_source', appInstanceID: item.appInstanceID, expectedManagementRevision: item.managementRevision });
     }
   };
@@ -114,8 +128,13 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
       return;
     }
     const item = props.item;
-    if (!item || item.inventoryKey === initializedInventoryKey) return;
+    if (!item) return;
+    if (item.inventoryKey === initializedInventoryKey) {
+      if (initializedRevision === item.managementRevision || closeBlocked() || stage() === 'complete' || stage() === 'review') return;
+      report(undefined);
+    }
     initializedInventoryKey = item.inventoryKey;
+    initializedRevision = item.managementRevision;
     completionReported = false;
     operation?.abort('Update review target changed');
     setCandidate(undefined);
@@ -124,12 +143,13 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
     setRefreshFailed(false);
     setConfirmedRisk(false);
     const provenance = item.externalPackage?.sourceProvenance;
-    setSourceKind(provenance?.kind === 'github_repository' ? 'github_repository' : 'package_url');
-    setURL(provenance?.kind === 'github_repository' ? provenance.repository_url : '');
+    setSourceKind(hasInstalledSource() && provenance ? provenance.kind : 'package_upload');
+    setURL(hasInstalledSource() && provenance?.kind === 'github_repository' ? provenance.repository_url : '');
     setTag('');
     setFile(undefined);
     setAllowSourceChange(false);
-    if ((provenance?.kind === 'github_repository' || provenance?.kind === 'package_url') && item.appInstanceID && item.managementRevision !== undefined) {
+    setSourceChangeRequired(false);
+    if (hasInstalledSource() && item.appInstanceID && item.managementRevision !== undefined) {
       setStage('preview');
       if (props.onPreview) {
         const controller = new AbortController();
@@ -145,19 +165,13 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
 
   async function inspectSource() {
     const item = props.item;
-    if (!item) return;
-    let request: ExternalAppInspectionRequest | undefined;
-    if (sourceKind() === 'package_upload' && file()) {
-      request = { sourceKind: 'package_upload', file: file()!, intent: { ...updateIntent(item), allow_source_change: allowSourceChange() } };
-    } else if (sourceKind() === 'github_repository' && isHTTPSURL(url())) {
-      request = { sourceKind: 'github_repository', url: url().trim(), tag: tag().trim() || undefined, appID: item.appID, intent: { ...updateIntent(item), allow_source_change: allowSourceChange() } };
-    } else if (sourceKind() === 'package_url' && isHTTPSURL(url())) {
-      request = { sourceKind: 'package_url', url: url().trim(), intent: { ...updateIntent(item), allow_source_change: allowSourceChange() } };
-    }
-    if (!request) {
-      setError(i18n.t('uiCopy.app.external.sourceInvalid'));
-      return;
-    }
+    if (!item || !canInspect()) return;
+    const intent = { ...updateIntent(item), allow_source_change: allowSourceChange() };
+    const request: ExternalAppInspectionRequest = sourceKind() === 'package_upload'
+      ? { sourceKind: 'package_upload', file: file()!, intent }
+      : sourceKind() === 'github_repository'
+        ? { sourceKind: 'github_repository', url: url().trim(), tag: tag().trim() || undefined, appID: item.appID, intent }
+        : { sourceKind: 'package_url', url: url().trim(), intent };
     await inspectRequest(item, request);
   }
 
@@ -178,7 +192,10 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
         : await props.onInspect(request, controller.signal);
       if (controller.signal.aborted) return;
       const current = props.item;
-      if (current?.inventoryKey !== item.inventoryKey || current.managementRevision !== item.managementRevision) {
+      if (current?.inventoryKey !== item.inventoryKey || current.managementRevision !== item.managementRevision
+        || inspection.intent.action !== 'update' || inspection.app_id !== current.appID
+        || inspection.intent.plugin_instance_id !== current.appInstanceID
+        || inspection.intent.expected_management_revision !== current.managementRevision) {
         throw new Error(i18n.t('uiCopy.app.updateReview.stale'));
       }
       setCandidate(createExternalUpdateCandidate(item, inspection));
@@ -189,7 +206,12 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
     } catch (caught) {
       if (!controller.signal.aborted) {
         if (remote) report({ stage: 'failed', received: progress()?.received ?? 0 });
-        setError(messageFromUnknown(caught));
+        const failure = caught instanceof PluginTransportError ? caught.cause : caught;
+        const consent = request.sourceKind !== 'installed_source' && !allowSourceChange()
+          && failure instanceof PluginPlatformRequestError && failure.errorCode === 'PLUGIN_CONFIRMATION_REQUIRED';
+        setSourceChangeRequired(consent);
+        setAllowSourceChange(false);
+        setError(consent ? undefined : messageFromUnknown(caught));
         setStage(request.sourceKind === 'installed_source' ? 'review' : 'source_required');
       }
     } finally {
@@ -331,7 +353,7 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
               <Button data-app-update-hide type="button" variant="primary" class={actionButtonClass} onClick={close}>{i18n.t('common.actions.close')}</Button>
             </Show>
             <Show when={stage() === 'source_required'}>
-              <Button data-app-update-inspect type="button" variant="primary" class={actionButtonClass} onClick={() => void inspectSource()}>
+              <Button data-app-update-inspect type="button" variant="primary" class={actionButtonClass} disabled={!canInspect()} onClick={() => void inspectSource()}>
                 {i18n.t(sourceKind() === 'package_upload' ? 'uiCopy.app.updateReview.reviewPackage' : 'uiCopy.app.installOperation.stage.download')}
               </Button>
             </Show>
@@ -339,14 +361,14 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
               <Button type="button" data-app-update-download variant="primary" class={actionButtonClass} onClick={downloadInstalledSource}>{i18n.t('uiCopy.app.installOperation.stage.download')}</Button>
             </Show>
             <Show when={stage() === 'review' && props.canManage}>
-              <Button type="button" variant="secondary" class={actionButtonClass} onClick={() => { setCandidate(undefined); setConfirmedRisk(false); setError(undefined); setStage('source_required'); }}>{i18n.t('uiCopy.app.external.source')}</Button>
+              <Button type="button" variant="secondary" class={actionButtonClass} onClick={() => { resetSourceReview(); setFile(undefined); setStage('source_required'); }}>{i18n.t('uiCopy.app.external.source')}</Button>
             </Show>
             <Show when={stage() === 'review' && !candidate() && hasInstalledSource()}>
               <Button data-app-update-retry type="button" variant="primary" class={actionButtonClass} onClick={downloadInstalledSource}>
                 {i18n.t('common.actions.retry')}
               </Button>
             </Show>
-            <Show keyed when={stage() === 'review' && candidate()?.kind !== 'noop' && candidate()?.kind !== 'blocked' ? candidate() : undefined}>
+            <Show keyed when={stage() === 'review' && reviewable() ? candidate() : undefined}>
               {(current) => (
                 <Button data-app-update-submit type="button" variant="primary" class={actionButtonClass} disabled={!canSubmit()} onClick={() => void submit()}>
                   {access.selected().length ? i18n.t('uiCopy.app.external.updateAndAllow') : submitLabel(current, i18n.t)}
@@ -397,15 +419,26 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
           </div>
         </Show>
         <Show when={stage() === 'source_required'}>
-          <label class="flex items-start gap-2 text-sm"><input type="checkbox" checked={allowSourceChange()} onChange={(event) => setAllowSourceChange(event.currentTarget.checked)} /><span>{i18n.t('uiCopy.app.distribution.allowSourceChange')}</span></label><UpdateSourceForm kind={sourceKind()} url={url()} tag={tag()} onKind={setSourceKind} onURL={setURL} onTag={setTag} onFile={setFile} /></Show>
+          <UpdateSourceForm kind={sourceKind()} url={url()} tag={tag()} onKind={kind => {
+            if (kind === sourceKind()) return;
+            resetSourceReview(); setSourceKind(kind); setFile(undefined); setURL(''); setTag('');
+          }} onURL={value => { resetSourceReview(); setURL(value); }} onTag={value => { resetSourceReview(); setTag(value); }}
+            onFile={value => { resetSourceReview(); setFile(value); }} />
+          <Show when={sourceChangeRequired()}>
+            <div class="space-y-2 rounded-md border p-3 text-sm">
+              <div class="break-all text-muted-foreground">{previewSource()} → {sourceKind() === 'package_upload' ? file()?.name : displaySourceURL(url())}</div>
+              <label class="flex items-start gap-2"><input type="checkbox" checked={allowSourceChange()} onChange={(event) => setAllowSourceChange(event.currentTarget.checked)} /><span>{i18n.t('uiCopy.app.distribution.allowSourceChange')}</span></label>
+            </div>
+          </Show>
+        </Show>
         <Show when={stage() === 'preview'}>
           <div data-app-update-preview class="break-words text-sm text-muted-foreground">
             <Show when={preview()?.version} fallback={previewSource()}>{(version) => `v${version()}`}</Show>
             <Show when={preview()?.size}>{(size) => <> · {formatBytes(size(), i18n.locale())}</>}</Show>
           </div>
         </Show>
-        <Show when={stage() === 'review' && candidate()}>{(current) => <UpdateReview candidate={current()} item={props.item!} />}</Show>
-        <Show when={stage() === 'review' && candidate() && candidate()!.kind !== 'noop' && candidate()!.kind !== 'blocked' && candidate()!.reviewEvidence.inspection.execution_approval.state !== 'policy_blocked'}><InstallPermissionChoices permissions={access.permissions()} selected={access.selected()} onChange={access.setSelected} disabled={!props.canManage} /></Show>
+        <Show when={stage() === 'review' && candidate()}>{(current) => <UpdateReview candidate={current()} item={props.item!} reviewedPermissions={reviewable() ? access.permissions() : undefined} />}</Show>
+        <Show when={stage() === 'review' && reviewable()}><InstallPermissionChoices permissions={access.permissions()} selected={access.selected()} onChange={access.setSelected} disabled={!props.canManage} /></Show>
         <Show when={stage() === 'complete' && candidate()}>
           {(current) => <div role="status" data-app-update-complete class="space-y-3 border-t pt-4"><div class="flex items-start gap-3"><CheckCircle class="mt-0.5 h-4 w-4 shrink-0 text-[var(--redeven-status-success-foreground)]" /><div><h3 class="text-sm font-medium">{i18n.t('uiCopy.app.updateReview.completeTitle', { plugin: current().displayName })}</h3></div></div><Show when={refreshFailed()}><p class="text-xs text-[var(--redeven-status-warning-foreground)]">{i18n.t('uiCopy.app.updateReview.refreshFailed')}</p></Show></div>}
         </Show>
@@ -414,23 +447,22 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
   );
 }
 
-function UpdateReview(props: { candidate: AppUpdateCandidate; item: AppInventoryItem }): JSX.Element {
+function UpdateReview(props: { candidate: AppUpdateCandidate; item: AppInventoryItem; reviewedPermissions?: readonly string[] }): JSX.Element {
   const i18n = useI18n();
-  const securityChanges = () => props.candidate.reviewEvidence.kind === 'external_inspection'
-    ? securityDeclarations(
-      props.candidate.reviewEvidence.inspection.security_summary,
-      props.item.externalPackage?.securitySummary,
-    ).filter((change) => change.change === 'added' || change.change === 'changed')
-    : [];
-  const dataUpgrade = () => props.candidate.reviewEvidence.inspection.security_summary.data_upgrade;
-  return <div class="space-y-5">
-    <section class="pb-1"><div class="flex items-start gap-3"><Shield class="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /><div><h3 class="text-sm font-semibold">{i18n.t('uiCopy.app.updateReview.impactTitle')}</h3><Show when={securityChanges().length === 0}><p class="mt-1 text-xs leading-5 text-muted-foreground">{i18n.t('uiCopy.app.updateReview.noAccessChange')}</p></Show><Show when={securityChanges().length > 0}><p class="mt-1 text-xs leading-5 text-[var(--redeven-status-warning-foreground)]">{i18n.t('uiCopy.app.updateReview.securityChanges', { count: securityChanges().length })}</p></Show><Show when={dataUpgrade()}><p data-app-update-data-upgrade class="mt-2 text-[length:var(--floe-type-body)] leading-6">{i18n.t('uiCopy.app.external.dataUpgradeNotice')}</p></Show><Show when={securityChanges().length > 0}><p class="mt-1 text-xs leading-5 text-muted-foreground">{i18n.t('uiCopy.app.updateReview.grantsRetained')}</p></Show></div></div></section>
-    <Show when={props.candidate.kind === 'noop'}><p class="rounded-md border px-3 py-2 text-[length:var(--floe-type-body)]">{i18n.t('uiCopy.app.updateReview.noUpdate')}</p></Show><Show when={props.candidate.kind === 'blocked'}><p class="rounded-md border border-destructive px-3 py-2 text-[length:var(--floe-type-body)] text-destructive">{props.candidate.installedVersion === props.candidate.targetVersion ? i18n.t('uiCopy.app.external.sameVersionDifferentPackage', { version: props.candidate.targetVersion }) : i18n.t('uiCopy.app.updateReview.downgradeBlocked')}</p></Show>
-    <details class="group rounded-control bg-[var(--floe-well)]"><summary class="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-semibold"><span>{i18n.t('uiCopy.app.updateReview.technicalEvidence')}</span><ChevronDown class="h-4 w-4 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" /></summary><p class="border-t px-3 pt-3 text-xs leading-5 text-muted-foreground">{i18n.t('uiCopy.app.updateReview.externalEvidence')}</p><dl class="grid gap-3 px-3 py-3 text-xs sm:grid-cols-2"><HashFact label={i18n.t('uiCopy.app.updateReview.packageHash')} value={props.candidate.target.packageHash} /><HashFact label={i18n.t('uiCopy.app.updateReview.manifestHash')} value={props.candidate.target.manifestHash} /><HashFact label={i18n.t('uiCopy.app.updateReview.entriesHash')} value={props.candidate.target.entriesHash} /><Show when={dataUpgrade()}><div class="min-w-0 sm:col-span-2" data-app-update-data-upgrade-details><dt class="text-muted-foreground">{i18n.t('uiCopy.app.external.dataUpgrade')}</dt><dd class="mt-1 space-y-1 break-all font-mono"><For each={dataUpgradeFacts(dataUpgrade()!)}>{(fact) => <div>{fact}</div>}</For></dd></div></Show></dl></details>
+  const inspection = () => props.candidate.reviewEvidence.inspection;
+  const blockedReason = () => {
+    if (inspection().execution_approval.state === 'policy_blocked') return i18n.t('uiCopy.app.external.reviewPolicyBlocked');
+    if (props.candidate.kind !== 'blocked') return undefined;
+    if (props.candidate.installedVersion !== props.candidate.targetVersion) return i18n.t('uiCopy.app.updateReview.downgradeBlocked');
+    return i18n.t(props.item.installedPackage ? 'uiCopy.app.external.sameVersionDifferentPackage' : 'uiCopy.app.external.sameVersionUnknownPackage',
+      { version: props.candidate.targetVersion });
+  };
+  return <div class="space-y-4">
+    <Show when={props.candidate.kind === 'noop'}><p class="rounded-md border px-3 py-2 text-sm">{i18n.t('uiCopy.app.updateReview.noUpdate')}</p></Show>
+    <Show when={blockedReason()}>{reason => <p role="alert" class="rounded-md border border-destructive px-3 py-2 text-sm text-destructive">{reason()}</p>}</Show>
+    <InspectionEvidence inspection={inspection()} previousSummary={props.item.externalPackage?.securitySummary} reviewedPermissions={props.reviewedPermissions} />
   </div>;
 }
-
-function HashFact(props: { label: string; value: string }): JSX.Element { return <div class="min-w-0"><dt class="text-muted-foreground">{props.label}</dt><dd class="mt-1 truncate font-mono" title={props.value}>{props.value}</dd></div>; }
 
 function UpdateSourceForm(props: { kind: ExternalAppSourceKind; url: string; tag: string; onKind: (kind: ExternalAppSourceKind) => void; onURL: (value: string) => void; onTag: (value: string) => void; onFile: (file: File | undefined) => void }): JSX.Element {
   const i18n = useI18n();
@@ -478,6 +510,4 @@ function submitLabel(candidate: AppUpdateCandidate, t: ReturnType<typeof useI18n
   return t('uiCopy.app.updateReview.updateToVersion', { version: candidate.targetVersion });
 }
 function updateIntent(item: AppInventoryItem) { return { action: 'update' as const, plugin_instance_id: item.appInstanceID!, expected_management_revision: item.managementRevision! }; }
-function isHTTPSURL(value: string): boolean { try { const parsed = new URL(value.trim()); return parsed.protocol === 'https:' && !parsed.username && !parsed.password; } catch { return false; } }
-
 function messageFromUnknown(value: unknown): string { return value instanceof Error ? value.message : String(value); }

@@ -3,7 +3,7 @@ type: UI Contract
 title: App package review, installation and saved-data recovery
 tags: [ui, apps, review, lifecycle]
 lifecycle: contract
-reviewed_at: "2026-12-11"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ All App sources share the released package inspection and durable installation f
 # Contract
 
 ## Package review
+
+App Center has one installed-instance update review. The install dialog cannot submit updates. Both flows share source validation and the verified access, provenance and integrity report. An upload with no reusable source starts on the file tab. Disable inspection until there is a nonempty file or valid HTTPS source. Request source-change consent only after the Host challenges the update; show the change without credentials or query values. Editing the input, changing the target revision or closing review invalidates consent. Require a matching update intent, App ID, instance and revision before showing a candidate or committing it.
 
 Lead with verified localized identity, versions, access changes and saved-data impact. Select once for multi-App repositories. If the market preview declares a saved-data conversion, show the impact before confirmation; its source versions, method and limits are available on demand. Expanding those details does not download the package, install it or grant access. Keep technical contracts and hashes collapsed; no trust badge or official-only wizard. Source edits clear previous expectations. Updates inspect the installed original source; a source change needs consent. A changed identity or revision, or expired inspection, invalidates the review. Block same-version changed bytes and downgrades here; missing or changed security evidence requires explicit review.
 

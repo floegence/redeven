@@ -66,11 +66,11 @@ importers:
         specifier: https://github.com/floegence/redeven-service-templates/releases/download/v0.8.2/floegence-redeven-service-templates-0.8.2.tgz
         version: https://github.com/floegence/redeven-service-templates/releases/download/v0.8.2/floegence-redeven-service-templates-0.8.2.tgz
       '@floegence/redevplugin-contracts':
-        specifier: 3.47.1
-        version: 3.47.1
+        specifier: 3.48.0
+        version: 3.48.0
       '@floegence/redevplugin-ui':
-        specifier: 3.47.1
-        version: 3.47.1
+        specifier: 3.48.0
+        version: 3.48.0
       '@fontsource-variable/inter':
         specifier: 5.2.8
         version: 5.2.8
@@ -640,11 +640,11 @@ packages:
     version: 0.8.2
     engines: {node: '>=26.0.0 <27'}
 
-  '@floegence/redevplugin-contracts@3.47.1':
-    resolution: {integrity: sha512-+LYZJCVc1Jn0DgGtNMBY2m8vqfefI6Hsp01ul6flrikVEvguPnkm54SGVHQpluZveXiLePt/DSEGIX2G9yzUdw==}
+  '@floegence/redevplugin-contracts@3.48.0':
+    resolution: {integrity: sha512-aUM1d2M+OE9fS+XvQqVNogBcylSHsvqGgfTsMRkkKrx2UubFbWGsREGbQdAQWlE9L3OlJ48YA4yophSUq2qX9w==}
 
-  '@floegence/redevplugin-ui@3.47.1':
-    resolution: {integrity: sha512-fGSrjX+scC6SwUsLMHWG3l2WZttQuaTPPXzsHfc2o4k1N/FUYXk5447uiA2Ty+Umkh6MRUHcRakC0+Qv88cT2A==}
+  '@floegence/redevplugin-ui@3.48.0':
+    resolution: {integrity: sha512-cQBfXh/JuMiMS8spxUH+o93atBkJS9E9+b4pCxwjhDMYHRWfX1R693U4VtypTUek1wsH7g3EzTbBqCbj+ViNFQ==}
 
   '@fontsource-variable/inter@5.2.8':
     resolution: {integrity: sha512-kOfP2D+ykbcX/P3IFnokOhVRNoTozo5/JxhAIVYLpea/UBmCQ/YWPBfWIDuBImXX/15KH+eKh4xpEUyS2sQQGQ==}
@@ -2784,11 +2784,11 @@ snapshots:
 
   '@floegence/redeven-service-templates@https://github.com/floegence/redeven-service-templates/releases/download/v0.8.2/floegence-redeven-service-templates-0.8.2.tgz': {}
 
-  '@floegence/redevplugin-contracts@3.47.1': {}
+  '@floegence/redevplugin-contracts@3.48.0': {}
 
-  '@floegence/redevplugin-ui@3.47.1':
+  '@floegence/redevplugin-ui@3.48.0':
     dependencies:
-      '@floegence/redevplugin-contracts': 3.47.1
+      '@floegence/redevplugin-contracts': 3.48.0
       '@noble/hashes': 2.4.0
 
   '@fontsource-variable/inter@5.2.8': {}

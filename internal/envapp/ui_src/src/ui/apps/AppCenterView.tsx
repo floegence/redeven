@@ -37,7 +37,7 @@ import type {
 } from './appTypes';
 import { createUIPresentationEventRecorder } from '../services/uiPresentationTransactions';
 import { ExternalAppInstallDialog } from './ExternalAppInstallDialog';
-import { PLUGIN_ENTER_MOTION_CLASS, PLUGIN_MOBILE_TOUCH_TARGET_CLASS, PLUGIN_PRESS_MOTION_CLASS, appLifecycleLabel, appPendingActionLabels, appPendingCommandLabel, appSourceLabel, presentApp, type AppPrimaryAction } from './appPresentation';
+import { PLUGIN_ENTER_MOTION_CLASS, PLUGIN_MOBILE_TOUCH_TARGET_CLASS, PLUGIN_PRESS_MOTION_CLASS, appLifecycleLabel, appPendingActionLabels, appPendingCommandLabel, appSourceLabel, presentApp, updateEntryLabel, type AppPrimaryAction } from './appPresentation';
 import { AppPinButton } from './AppPinButton';
 import { AppCenterItem } from './AppCenterItems';
 import { AppAddCard } from './AppAddCard';
@@ -72,7 +72,6 @@ export type AppCenterViewProps = {
   canManageConnections?: boolean;
   canOpenPluginSurfaces: boolean;
   runtimeRecovery?: AppRuntimeRecoveryPresentation;
-  runtimeRecoveryByInstanceID?: Readonly<Record<string, AppRuntimeRecoveryPresentation>>;
   onRetryRuntimeRecovery?: (appInstanceID?: string) => Promise<unknown> | unknown;
   onClose?: () => void;
   returnLabel?: string;
@@ -89,9 +88,10 @@ export type AppCenterViewProps = {
   onLoadMarketDetail?: (appID: string, generation: number, signal?: AbortSignal) => Promise<AppMarketDetail>;
   onCreatePlugin?: () => void;
   onOpenDrafts?: () => void;
+  onOpenDraft?: (id: string) => void;
 };
 
-type PluginSourceFilter = 'all' | 'official' | 'community';
+type PluginSourceFilter = 'all' | AppInventoryItem['sourceKind'];
 type PluginLifecycleFilter = 'all' | Exclude<AppLifecycleState, 'installed'>;
 export function AppCenterView(props: AppCenterViewProps): JSX.Element {
   const i18n = useI18n();
@@ -479,6 +479,12 @@ export function AppCenterView(props: AppCenterViewProps): JSX.Element {
     setExternalDialogOpen(true);
   };
   const requestUpdate = (item: AppInventoryItem) => {
+    const entry = presentApp(item).updateEntry;
+    if (!canManage() || !entry) return;
+    if (entry === 'draft') {
+      if (item.draftID) props.onOpenDraft?.(item.draftID);
+      return;
+    }
     setUpdateSuccess(false);
     if (!updateSessions().includes(item.inventoryKey)) setUpdateSessions([...updateSessions(), item.inventoryKey]);
     setActiveUpdate(item.inventoryKey);
@@ -701,10 +707,6 @@ export function AppCenterView(props: AppCenterViewProps): JSX.Element {
             <For each={directory.items}>
               {(entry) => {
                 const item = () => entry.item();
-                const runtimeRecovery = () => {
-                  const id = item().appInstanceID;
-                  return id ? props.runtimeRecoveryByInstanceID?.[id] : undefined;
-                };
                 return (
                   <AppCenterItem
                     item={item()}
@@ -714,7 +716,7 @@ export function AppCenterView(props: AppCenterViewProps): JSX.Element {
                     selected={selectedItem()?.inventoryKey === item().inventoryKey}
                     canManage={canManage()}
                     canOpenSurfaces={canOpenSurfaces()}
-                    runtimeRecovery={runtimeRecovery()}
+                    runtimeRecovery={item().runtimeRecovery}
                     onRetryRuntimeRecovery={item().appInstanceID ? () => props.onRetryRuntimeRecovery?.(item().appInstanceID) : undefined}
                     managementDisabled={loading() || itemManagementPending(item())}
                     commandPendingType={pendingCommandTypeForItem(item())}
@@ -798,7 +800,7 @@ export function AppCenterView(props: AppCenterViewProps): JSX.Element {
               onBack={closeDetails}
               canManage={canManage()}
               canOpenSurfaces={canOpenSurfaces()}
-              runtimeRecovery={item.appInstanceID ? props.runtimeRecoveryByInstanceID?.[item.appInstanceID] : undefined}
+              runtimeRecovery={item.runtimeRecovery}
               managementPending={itemManagementPending(item)}
               commandPendingType={pendingCommandTypeForItem(item)}
               installOperation={installOperationForItem(item)}
@@ -848,7 +850,7 @@ export function AppCenterView(props: AppCenterViewProps): JSX.Element {
       <For each={downloadSessions()}>{(session) => <ExternalAppInstallDialog
         retainDownload
         open={externalDialogOpen() && currentDownload() === session}
-        updateItem={session.item}
+        catalogItem={session.item}
         sourcePreset={session.preset}
         onProgress={(value) => setDownloadProgress(session.key, value)}
         onDismiss={() => setExternalDialogOpen(false)}
@@ -1017,13 +1019,14 @@ function PluginCenterShell(props: {
                 { id: 'all', label: i18n.t('uiCopy.app.categoryAll') },
                 { id: 'official', label: i18n.t('uiCopy.app.officialSource') },
                 { id: 'community', label: i18n.t('uiCopy.app.community') },
+                { id: 'file', label: i18n.t('uiCopy.app.external.packageFile') },
+                { id: 'draft', label: i18n.t('uiCopy.app.localCreation') },
               ]; } },
 { id: 'lifecycle' as const, get dimension() { return i18n.t('uiCopy.app.lifecycle'); }, get value() { return props.lifecycleFilter; }, onSelect: (value: string) => props.onLifecycleFilter(value as PluginLifecycleFilter), get items() { return [
                 { id: 'all', label: i18n.t('uiCopy.app.categoryAll') },
                 { id: 'enabled', label: i18n.t('uiCopy.app.enabled') },
                 { id: 'disabled', label: i18n.t('uiCopy.app.disabled') },
                 { id: 'needs_attention', label: i18n.t('uiCopy.app.needsAttention') },
-                { id: 'update_available', label: i18n.t('uiCopy.app.updateAvailable') },
                 { id: 'not_installed', label: i18n.t('uiCopy.app.notInstalled') },
               ]; } }
   ];
@@ -1182,7 +1185,7 @@ function PluginCenterShell(props: {
                     : runtimeRecoveryGuidance()}
                 </div>
               </div>
-              <Show when={props.onRetryRuntimeRecovery && recovery().state === 'failed'}>
+              <Show when={props.onRetryRuntimeRecovery && recovery().action === 'retry'}>
                 <button
                   type="button"
                   data-app-runtime-recovery-retry
@@ -1298,6 +1301,9 @@ export function AppCenterDetails(props: {
                       {recovery().state === 'recovering'
                         ? i18n.t('uiCopy.app.runtimeRecoveryPluginInProgress')
                         : recovery().error ?? i18n.t('uiCopy.app.runtimeRecoveryPluginFailed')}
+                      <Show when={recovery().action}>
+                        {action => <div class="mt-1 text-muted-foreground">{i18n.t(`uiCopy.app.runtimeRecoveryAction.${action()}`)}</div>}
+                      </Show>
                     </div>
                   </Show>
                 )}
@@ -1332,7 +1338,7 @@ export function AppCenterDetails(props: {
                   onRetry={props.onRetryMarketDetail}
                 />
 
-                <Show when={item().appInstanceID && item().externalPackage?.sourceProvenance.kind !== 'package_upload' && props.onSetAutomaticUpdates}>
+                <Show when={item().appInstanceID && item().canCheckForUpdate && props.onSetAutomaticUpdates}>
                   <AutomaticUpdatePreference item={item()} disabled={!props.canManage || props.managementPending} onChange={(enabled) => props.onSetAutomaticUpdates!(item(), enabled)} />
                 </Show>
                 <AppPermissionInventory
@@ -1876,7 +1882,7 @@ function PluginActions(props: {
       case 'install': return i18n.t('uiCopy.app.install');
       case 'enable': return i18n.t('uiCopy.app.enable');
       case 'open': return i18n.t('common.actions.open');
-      case 'review_update': return i18n.t('uiCopy.app.reviewUpdate');
+      case 'review_update': return updateEntryLabel(item(), i18n, true);
       case 'view_permissions': return i18n.t('uiCopy.app.reviewPermissions');
       case 'view_policy': return i18n.t('uiCopy.app.viewPolicyRestriction');
       case 'view_runtime': return i18n.t('uiCopy.app.viewRuntimeRequirement');
@@ -1915,7 +1921,7 @@ function PluginActions(props: {
     ...(props.onConnections ? [{ id: 'connections', label: i18n.t('uiCopy.app.connections.title'), disabled: props.managementPending || commandPending() }] : []),
     ...(presentation().canOpenSurface ? [{ id: 'open', label: i18n.t('common.actions.open'), disabled: disabledOpen() }] : []),
     ...(presentation().canDisable ? [{ id: 'disable', label: i18n.t('uiCopy.app.disable'), disabled: disabledManagement() }] : []),
-    ...(presentation().canCheckForUpdate ? [{ id: 'update', label: i18n.t('uiCopy.app.checkForUpdate'), disabled: disabledManagement() }] : []),
+    ...(presentation().updateEntry ? [{ id: 'update', label: updateEntryLabel(item(), i18n), disabled: disabledManagement() }] : []),
     ...(item().appInstanceID && props.onRestoreData ? [{ id: 'restore-data', label: i18n.t('uiCopy.app.dataRecovery.title'), disabled: props.managementPending || commandPending() }] : []),
     ...(presentation().canUninstall ? [
       { id: 'danger-separator', label: '', separator: true },
@@ -2168,8 +2174,7 @@ function filterItems(
   const query = filters.query.normalize('NFKC').trim().toLocaleLowerCase(locale);
   return items.filter((item) => {
     if (filters.category !== 'all' && item.category !== filters.category) return false;
-    if (filters.source === 'official' && (!item.officialCatalog || item.officialCatalog.sourceKind === 'community')) return false;
-    if (filters.source === 'community' && item.officialCatalog && item.officialCatalog.sourceKind !== 'community') return false;
+    if (filters.source !== 'all' && item.sourceKind !== filters.source) return false;
     if (filters.lifecycle !== 'all' && item.lifecycleState !== filters.lifecycle) return false;
     if (!query) return true;
     const presentation = item.presentation
@@ -2200,7 +2205,7 @@ function initialTabForProjection(projection?: AppInventoryProjection): AppCenter
 }
 
 function tabForItem(item: AppInventoryItem): AppCenterTab {
-  if (item.lifecycleState === 'update_available') return 'updates';
+  if (item.hasUpdate) return 'updates';
   if (item.appInstanceID) return 'installed';
   return 'discover';
 }

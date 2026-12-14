@@ -41,8 +41,8 @@ it('keeps the live preview connected while a conversation resource is pending', 
     } });
     if (path.endsWith('/catalog/query')) return Response.json({ ok: true, data: { plugins: [{
       app_id: 'dev.example.focus', plugin_instance_id: 'preview-1', management_revision: 4,
-      action_state: { can_open: true, can_enable: false, can_disable: true, can_uninstall: true },
-      manifest: { plugin: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
+      action_state: { can_open: true, can_enable: false, can_disable: true, can_check_for_update: false, can_uninstall: true },
+      manifest: { app: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
     }] } });
     return Response.json({ data: { id: 'draft-1', title: 'Focus Timer', lifecycle: 'active', revision: 3, workspace_id: 'author-1' } });
   });
@@ -95,8 +95,8 @@ it.each(['accepted', 'cancelled', 'failed'])('closes the preview before %s draft
     } });
     if (path.endsWith('/catalog/query')) return Response.json({ ok: true, data: { plugins: [{
       app_id: 'dev.example.focus', plugin_instance_id: 'preview-1', management_revision: 4,
-      action_state: { can_open: true, can_enable: false, can_disable: true, can_uninstall: true },
-      manifest: { plugin: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
+      action_state: { can_open: true, can_enable: false, can_disable: true, can_check_for_update: false, can_uninstall: true },
+      manifest: { app: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
     }] } });
     return Response.json({ data: draft });
   });
@@ -137,8 +137,8 @@ it.each([1200, 390].flatMap(width => ['applied', 'rejected', 'cancelled', 'pendi
   ];
   const plugins = [{
     app_id: 'dev.example.focus', plugin_instance_id: 'instance-1', management_revision: 4,
-    action_state: { can_open: true, can_enable: false, can_disable: true, can_uninstall: true },
-      manifest: { plugin: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
+    action_state: { can_open: true, can_enable: false, can_disable: true, can_check_for_update: false, can_uninstall: true },
+      manifest: { app: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
   }];
   const snapshot = () => ({ artifacts: built ? artifacts : artifacts.slice(1), preview: {
     artifact_id: applied ? 'artifact-2' : 'artifact-1', plugin_instance_id: 'instance-1', generation: applied ? 2 : 1,
@@ -208,8 +208,8 @@ it.each(['accepted', 'failed', 'pending'])('preserves the author preview while o
     } });
     if (path.endsWith('/catalog/query')) return Response.json({ ok: true, data: { plugins: [{
       app_id: 'dev.example.focus', plugin_instance_id: 'preview-1', management_revision: 4,
-      action_state: { can_open: true, can_enable: false, can_disable: true, can_uninstall: true },
-      manifest: { plugin: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
+      action_state: { can_open: true, can_enable: false, can_disable: true, can_check_for_update: false, can_uninstall: true },
+      manifest: { app: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
     }] } });
     return Response.json({ data: draft });
   });
@@ -289,8 +289,8 @@ it.each([1200, 390].flatMap(width => ['completed', 'newer'].map(outcome => ({ wi
     }
     if (path.endsWith('/catalog/query')) return Response.json({ ok: true, data: { plugins: [{
       app_id: 'dev.example.focus', plugin_instance_id: 'preview-1', management_revision: 4,
-      action_state: { can_open: true, can_enable: false, can_disable: true, can_uninstall: true },
-      manifest: { plugin: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
+      action_state: { can_open: true, can_enable: false, can_disable: true, can_check_for_update: false, can_uninstall: true },
+      manifest: { app: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
     }] } });
     return Response.json({ data: draft });
   });
@@ -376,8 +376,8 @@ it.each([1200, 390])('follows new builds, pins history across reopen and resumes
     if (path.endsWith('/status')) { reading++; return Response.json({ data: snapshot() }); }
     if (path.endsWith('/catalog/query')) return Response.json({ ok: true, data: { plugins: [{
       app_id: 'dev.example.focus', plugin_instance_id: 'preview-1', management_revision: 4,
-      action_state: { can_open: true, can_enable: false, can_disable: true, can_uninstall: true },
-      manifest: { plugin: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
+      action_state: { can_open: true, can_enable: false, can_disable: true, can_check_for_update: false, can_uninstall: true },
+      manifest: { app: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
     }] } });
     return Response.json({ data: { id: 'draft-1', title: 'Focus Timer', lifecycle: 'active', revision: 3, workspace_id: 'author-1' } });
   });
@@ -442,8 +442,8 @@ it('reconciles a lost historical apply response without following latest or repe
     if (path.endsWith('/status')) return Response.json({ data: snapshot() });
     if (path.endsWith('/catalog/query')) return Response.json({ ok: true, data: { plugins: [{
       app_id: 'dev.example.focus', plugin_instance_id: 'preview-1', management_revision: 4,
-      action_state: { can_open: true, can_enable: false, can_disable: true, can_uninstall: true },
-      manifest: { plugin: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
+      action_state: { can_open: true, can_enable: false, can_disable: true, can_check_for_update: false, can_uninstall: true },
+      manifest: { app: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
     }] } });
     return Response.json({ data: { id: 'draft-1', title: 'Focus Timer', lifecycle: 'active', revision: 3, workspace_id: 'author-1' } });
   });

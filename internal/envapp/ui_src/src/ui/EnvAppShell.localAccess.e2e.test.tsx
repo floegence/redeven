@@ -237,6 +237,11 @@ const examplePluginCatalog = {
   },
 } as const;
 
+function centerItem(instanceID = examplePluginCatalog.appInstanceID as string) {
+  const projection: AppInventoryProjection | undefined = pluginCenterViewState.lastProps?.projection;
+  return projection?.items.find(item => item.appInstanceID === instanceID);
+}
+
 function exampleRecoveryIdentity(packageRevision = 'initial') {
   return {
     plugin_instance_id: examplePluginCatalog.appInstanceID,
@@ -275,11 +280,13 @@ function examplePluginProjection(
       category: examplePluginCatalog.category,
       searchKeywords: examplePluginCatalog.searchKeywords,
       publisher: examplePluginCatalog.publisher,
-      lifecycleState: state,
+      lifecycleState: state === 'update_available' ? 'enabled' : state,
+      canEnable: state === 'disabled',
+      canCheckForUpdate: installed,
+      hasUpdate: state === 'update_available',
       sourceKind: 'official',
       pinned: false,
       ...(state === 'disabled' ? { attentionReason: 'disabled' as const } : {}),
-      ...(state === 'update_available' ? { attentionReason: 'update_required' as const } : {}),
       ...(state === 'enabled' || state === 'update_available' ? {
         defaultLaunchTarget: {
           appID: examplePluginCatalog.appID,
@@ -1056,14 +1063,14 @@ vi.mock('./apps/AppPanel', async (importActual) => {
     });
     if (pluginPanelState.renderActual) return actual.AppPanel(props);
     return <Show when={props.open}>
-      <div>
+      <div data-app-panel-content>
         {props.model?.tiles?.map((tile: any) => {
           const tileID = tile.kind === 'open_center' ? tile.id : tile.item?.inventoryKey;
           return (
             <button
               type="button"
               data-app-panel-tile={tileID}
-              data-plugin-panel-action={tile.action ?? tile.kind}
+              data-app-panel-action={tile.action ?? tile.kind}
               onClick={() => {
                 if (tile.kind === 'open_center') {
                   props.onOpenCenter?.();
@@ -1413,7 +1420,7 @@ vi.mock('./pages/EnvSettingsPage', async () => {
           data-focus-section={settingsPageState.focusSection ?? ''}
           data-origin={origin?.kind ?? ''}
         >
-          <Show when={env?.settingsFocusSection() === 'apps'}><SettingsProvider value={{ env, canInteract: () => true, canAdmin: () => true, notify: { error: notificationErrorMock } } as any}>{props.panels?.plugins?.()}</SettingsProvider></Show>
+          <Show when={env?.settingsFocusSection() === 'apps'}><SettingsProvider value={{ env, canInteract: () => true, canAdmin: () => true, notify: { error: notificationErrorMock } } as any}>{props.panels?.apps?.()}</SettingsProvider></Show>
           {origin?.kind === 'flower' ? (
             <button type="button" data-testid="mock-back-to-flower" onClick={() => env?.returnFromSettingsOrigin?.()}>
               Back to Flower
@@ -1830,7 +1837,7 @@ describe('EnvAppShell environment entry affordances', () => {
       const { EnvAppShell } = await import('./EnvAppShell');
       let dispose = render(() => <EnvAppShell />, host);
       const pageSelector = destination === 'center' ? '[data-redeven-app-center-page]' : '[data-redeven-app-creation-page]';
-      const trigger = () => host.querySelector<HTMLButtonElement>(mode === 'activity' ? '[data-activity-id="plugins"]' : '[data-workbench-dock-action="apps"]')!;
+      const trigger = () => host.querySelector<HTMLButtonElement>(mode === 'activity' ? '[data-activity-id="apps"]' : '[data-workbench-dock-action="apps"]')!;
       try {
         await flushUntil(() => Boolean(trigger()), 80);
         expect(host.querySelector(pageSelector)).toBeNull();
@@ -2016,7 +2023,7 @@ describe('EnvAppShell environment entry affordances', () => {
       composer.value = 'Keep this unfinished plugin request';
       const launch = async () => {
         openPluginPanel(host.querySelector<HTMLButtonElement>(mode === 'activity'
-          ? '[data-activity-id="plugins"]' : '[data-workbench-dock-action="apps"]'));
+          ? '[data-activity-id="apps"]' : '[data-workbench-dock-action="apps"]'));
         await flushUntil(() => Boolean(document.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]')), 80);
         document.querySelector<HTMLButtonElement>('[data-app-panel-tile="instance:plugin_example_metrics"]')!.click();
         await flushAsync();
@@ -2264,7 +2271,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
       await flushAsync();
 
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')), 40);
 
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement | null)?.click();
@@ -2294,7 +2301,7 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushUntil(() => protocolSnapshot.state === 'connected');
       await flushAsync();
-      if (mode === 'activity') openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      if (mode === 'activity') openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       else openPluginPanel((host.querySelector('[data-workbench-dock-action="apps"]') as HTMLButtonElement));
       {
         await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')));
@@ -2324,7 +2331,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     try {
       await flushAsync(); await flushAsync();
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')));
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement).click();
       await flushUntil(() => Boolean(host.querySelector('[data-app-center-view]')));
@@ -2366,7 +2373,7 @@ describe('EnvAppShell environment entry affordances', () => {
 
     try {
       await flushAsync();
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')), 40);
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement | null)?.click();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps), 40);
@@ -2427,7 +2434,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     try {
       await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 2, 40);
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')), 40);
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement).click();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps), 40);
@@ -2462,7 +2469,7 @@ describe('EnvAppShell environment entry affordances', () => {
         }),
       );
 
-      const trigger = host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement;
+      const trigger = host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement;
       for (let index = 0; index < 5; index += 1) {
         openPluginPanel(trigger);
         await flushAsync();
@@ -2609,7 +2616,7 @@ describe('EnvAppShell environment entry affordances', () => {
 
     try {
       await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 1, 40);
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(document.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]')), 40);
       const tileBefore = document.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]');
 
@@ -2619,7 +2626,8 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 2, 40);
       expect(document.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]')).toBe(tileBefore);
       expect(document.body.textContent).not.toContain('Loading apps...');
-      expect(document.querySelector('[role="status"]')).toBeNull();
+      expect(pluginPanelState.lastProps.model.loading).toBe(false);
+      expect(document.querySelector('[data-app-panel-content] [role="status"]')).toBeNull();
 
       resolveRefresh(examplePluginProjection('enabled'));
       await flushAsync();
@@ -2692,8 +2700,8 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     try {
       await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 1, 40);
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')), 40);
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')), 40);
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushAsync();
       expect(pluginLifecycleMocks.loadInventoryProjection).toHaveBeenCalledTimes(1);
       const pluginTiles = pluginPanelState.lastProps.model.tiles.filter((tile: any) => tile.kind === 'app');
@@ -2872,7 +2880,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     try {
       await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 1, 40);
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(document.querySelector('[data-app-center-market-action]')), 40);
       (document.querySelector('[data-app-center-market-action]') as HTMLButtonElement).click();
       await vi.waitFor(() => expect(pluginCenterViewState.lastProps?.onRefresh).toEqual(expect.any(Function)));
@@ -2908,7 +2916,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     try {
       await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 1, 40);
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(document.querySelector('[data-app-center-market-action]')), 40);
       (document.querySelector('[data-app-center-market-action]') as HTMLButtonElement).click();
       await vi.waitFor(() => expect(pluginCenterViewState.lastProps?.onRefresh).toEqual(expect.any(Function)));
@@ -2943,7 +2951,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some(
         (tile: any) => tile.kind === 'app' && tile.item.lifecycleState === 'enabled',
       ), 40);
-      const trigger = host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement;
+      const trigger = host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement;
       expect(trigger.getAttribute('aria-expanded')).toBe('false');
       openPluginPanel(trigger);
       await flushAsync();
@@ -2954,7 +2962,7 @@ describe('EnvAppShell environment entry affordances', () => {
       (document.querySelector('[aria-label="Close apps"]') as HTMLButtonElement).click();
       await flushAsync();
       expect(pluginPanelState.lastProps.open).toBe(false);
-      expect(host.querySelector('[data-activity-id="plugins"]')?.getAttribute('aria-expanded')).toBe('false');
+      expect(host.querySelector('[data-activity-id="apps"]')?.getAttribute('aria-expanded')).toBe('false');
       expect(document.querySelector('[data-app-panel-motion-state="closing"]')).not.toBeNull();
       vi.advanceTimersByTime(160);
       expect(document.querySelector('[data-app-panel-motion-kind="activity-popover"]')).toBeNull();
@@ -2962,7 +2970,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
       expect(pluginPanelState.mounts).toBe(1);
       expect(pluginPanelState.activeInstances).toBe(1);
-      const refreshedTrigger = host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement;
+      const refreshedTrigger = host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement;
       openPluginPanel(refreshedTrigger);
       await flushAsync();
       expect(pluginPanelState.lastProps.open).toBe(true);
@@ -3012,7 +3020,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => pluginLifecycleMocks.recoverEnabled.mock.calls.length === 1, 40);
       await flushAsync();
       expect(notificationErrorMock).not.toHaveBeenCalled();
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(pluginPanelState.lastProps?.model?.errorMessage), 40);
       expect(pluginPanelState.lastProps.model.errorMessage).toBe('Apps are unavailable. Other features remain available.');
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement).click();
@@ -3022,6 +3030,35 @@ describe('EnvAppShell environment entry affordances', () => {
     } finally {
       dispose();
     }
+  }, 10000);
+
+  it.each([
+    { failure: new PluginPlatformRequestError('PLUGIN_RUNTIME_UNAVAILABLE', 'unavailable'), reason: 'runtime_unavailable', retry: true },
+    { failure: new Error('unclassified failure'), reason: 'unknown', retry: false },
+  ])('keeps management available on $reason and respects recovery retry eligibility', async ({ failure, reason, retry }) => {
+    getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(examplePluginProjection('enabled'));
+    pluginLifecycleMocks.recoverEnabled.mockRejectedValueOnce(failure);
+    window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
+    const host = document.createElement('div'); document.body.appendChild(host);
+    const { EnvAppShell } = await import('./EnvAppShell');
+    const dispose = render(() => <EnvAppShell />, host);
+    try {
+      await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
+      await pluginPanelState.lastProps.onOpenCenter();
+      await flushUntil(() => pluginCenterViewState.lastProps?.runtimeRecovery?.state === 'failed', 40);
+      expect(pluginCenterViewState.lastProps.canOpenPluginSurfaces).toBe(false);
+      expect(pluginCenterViewState.lastProps.runtimeRecovery.reason).toBe(reason);
+      expect(pluginCenterViewState.lastProps.runtimeRecovery.action).toBe(retry ? 'retry' : undefined);
+      expect(centerItem()?.runtimeRecovery).toBeUndefined();
+      expect(notificationErrorMock).not.toHaveBeenCalled();
+      pluginCenterViewState.lastProps.onRetryRuntimeRecovery();
+      pluginCenterViewState.lastProps.onRetryRuntimeRecovery();
+      if (retry) await flushUntil(() => pluginCenterViewState.lastProps.canOpenPluginSurfaces === true, 40);
+      else await flushAsync();
+      expect(pluginLifecycleMocks.recoverEnabled).toHaveBeenCalledTimes(retry ? 2 : 1);
+    } finally { dispose(); }
   }, 10000);
 
   it('removes a superseded installation failure while keeping a current sibling failure', async () => {
@@ -3044,17 +3081,17 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
       await pluginPanelState.lastProps.onOpenCenter();
-      await flushUntil(() => pluginCenterViewState.lastProps?.runtimeRecoveryByInstanceID?.[examplePluginCatalog.appInstanceID]?.state === 'failed', 40);
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[examplePluginCatalog.appInstanceID].error).toBe('App runtime recovery failed.');
+      await flushUntil(() => centerItem()?.runtimeRecovery?.state === 'failed', 40);
+      expect(centerItem()?.runtimeRecovery?.error).toBe('App runtime recovery failed.');
       currentProjection = { items: [sibling] };
       await pluginCenterViewState.lastProps.onRefresh(); await flushAsync();
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[examplePluginCatalog.appInstanceID]).toBeUndefined();
+      expect(centerItem()?.runtimeRecovery).toBeUndefined();
       const reinstalled = examplePluginProjection('enabled').items[0];
       reinstalled.recoveryIdentity = { ...reinstalled.recoveryIdentity!, installed_at: '2026-11-01T11:00:00Z' };
       currentProjection = { items: [reinstalled, sibling] };
       await pluginCenterViewState.lastProps.onRefresh(); await flushAsync();
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[examplePluginCatalog.appInstanceID]).toBeUndefined();
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[siblingID]).toMatchObject({ state: 'failed', reason: 'unknown' });
+      expect(centerItem()?.runtimeRecovery).toBeUndefined();
+      expect(centerItem(siblingID)?.runtimeRecovery).toMatchObject({ state: 'failed', reason: 'unknown' });
       expect(pluginLifecycleMocks.recoverEnabled).toHaveBeenCalledTimes(1);
       expect(pluginLifecycleMocks.retryRecovery).not.toHaveBeenCalled();
       expect(pluginCenterViewState.lastProps.canOpenPluginSurfaces).toBe(true);
@@ -3075,9 +3112,9 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
       await pluginPanelState.lastProps.onOpenCenter();
-      await flushUntil(() => pluginCenterViewState.lastProps?.runtimeRecoveryByInstanceID?.[examplePluginCatalog.appInstanceID]?.state === 'failed', 40);
+      await flushUntil(() => centerItem()?.runtimeRecovery?.state === 'failed', 40);
       pluginCenterViewState.lastProps.onRetryRuntimeRecovery(examplePluginCatalog.appInstanceID);
-      await flushUntil(() => pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[examplePluginCatalog.appInstanceID]?.state === 'ready', 40);
+      await flushUntil(() => centerItem()?.runtimeRecovery?.state === 'ready', 40);
       expect(pluginLifecycleMocks.retryRecovery).toHaveBeenCalledTimes(1);
       expect(pluginLifecycleMocks.recoverEnabled).toHaveBeenCalledTimes(1);
     } finally { dispose(); }
@@ -3103,7 +3140,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await pluginCenterViewState.lastProps.onRefresh(); await flushAsync();
       pending.resolve({ revision: 1, complete: false, results: [{ ...exampleRecoveryIdentity(), status: 'failed', reason: 'unknown', action: 'retry' }] });
       await flushAsync();
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[examplePluginCatalog.appInstanceID]).toBeUndefined();
+      expect(centerItem()?.runtimeRecovery).toBeUndefined();
       expect(notificationErrorMock).not.toHaveBeenCalled();
       expect(pluginLifecycleMocks.recoverEnabled).toHaveBeenCalledTimes(1);
     } finally { dispose(); }
@@ -3124,17 +3161,17 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
       await pluginPanelState.lastProps.onOpenCenter();
-      await flushUntil(() => pluginCenterViewState.lastProps?.runtimeRecoveryByInstanceID?.[examplePluginCatalog.appInstanceID]?.state === 'failed', 40);
+      await flushUntil(() => centerItem()?.runtimeRecovery?.state === 'failed', 40);
       pluginCenterViewState.lastProps.onRetryRuntimeRecovery(examplePluginCatalog.appInstanceID);
       await flushUntil(() => pluginLifecycleMocks.retryRecovery.mock.calls.length === 1, 40);
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[examplePluginCatalog.appInstanceID].state).toBe('recovering');
+      expect(centerItem()?.runtimeRecovery?.state).toBe('recovering');
       currentProjection = examplePluginProjection('enabled');
       currentProjection.items[0].recoveryIdentity = { ...currentProjection.items[0].recoveryIdentity!, installed_at: '2026-11-01T11:00:00Z' };
       await pluginCenterViewState.lastProps.onRefresh(); await flushAsync();
       if (outcome === 'rejected') pending.reject(new Error('Old installation retry failed'));
       else pending.resolve({ ...exampleRecoveryIdentity(), status: outcome, ...(outcome === 'failed' ? { reason: 'unknown' as const, action: 'retry' as const } : {}) });
       await flushAsync();
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[examplePluginCatalog.appInstanceID]).toBeUndefined();
+      expect(centerItem()?.runtimeRecovery).toBeUndefined();
       expect(pluginLifecycleMocks.recoverEnabled).toHaveBeenCalledTimes(1);
       expect(pluginLifecycleMocks.retryRecovery).toHaveBeenCalledTimes(1);
     } finally { dispose(); }
@@ -3158,7 +3195,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     try {
       await flushAsync();
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 40);
       const pluginTiles = pluginPanelState.lastProps.model.tiles.filter((tile: any) => tile.kind === 'app');
       expect(pluginTiles).toHaveLength(1);
@@ -3210,8 +3247,8 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(refreshSignals).toHaveLength(2);
       expect(refreshSignals[0]?.aborted).toBe(true);
       expect(String(refreshSignals[0]?.reason)).toContain('superseded');
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')), 40);
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')), 40);
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')), 40);
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement | null)?.click();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps), 40);
@@ -3237,9 +3274,9 @@ describe('EnvAppShell environment entry affordances', () => {
         }],
       } satisfies PluginRecoverySnapshot);
       await flushAsync();
-      await flushUntil(() => pluginCenterViewState.lastProps?.runtimeRecoveryByInstanceID?.[examplePluginCatalog.appInstanceID], 40);
+      await flushUntil(() => Boolean(centerItem()?.runtimeRecovery), 40);
 
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[examplePluginCatalog.appInstanceID]).toEqual({ state: 'ready' });
+      expect(centerItem()?.runtimeRecovery).toEqual({ state: 'ready' });
       expect(pluginCenterViewState.lastProps.runtimeRecovery).toBeUndefined();
     } finally {
       dispose();
@@ -3292,7 +3329,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => pluginLifecycleMocks.recoverEnabled.mock.calls.length === 1, 40);
       await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
       await pluginPanelState.lastProps.onOpenCenter();
-      await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.runtimeRecoveryByInstanceID?.[examplePluginCatalog.appInstanceID]), 40);
+      await flushUntil(() => Boolean(centerItem()?.runtimeRecovery), 40);
 
       pluginCenterViewState.lastProps.onRetryRuntimeRecovery(examplePluginCatalog.appInstanceID);
       await flushUntil(() => pluginLifecycleMocks.retryRecovery.mock.calls.length === 1, 40);
@@ -3314,8 +3351,8 @@ describe('EnvAppShell environment entry affordances', () => {
         reason: 'recovery_canceled',
       });
       await flushAsync();
-      await flushUntil(() => pluginCenterViewState.lastProps?.runtimeRecoveryByInstanceID?.[examplePluginCatalog.appInstanceID]?.state === 'ready', 40);
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[examplePluginCatalog.appInstanceID]).toEqual({ state: 'ready' });
+      await flushUntil(() => centerItem()?.runtimeRecovery?.state === 'ready', 40);
+      expect(centerItem()?.runtimeRecovery).toEqual({ state: 'ready' });
     } finally {
       dispose();
     }
@@ -3353,7 +3390,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps), 40);
       expect(pluginLifecycleMocks.recoverEnabled).toHaveBeenCalledTimes(1);
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID.plugin_example_metrics).toBeUndefined();
+      expect(centerItem()?.runtimeRecovery).toBeUndefined();
       expect(pluginCenterViewState.lastProps.canOpenPluginSurfaces).toBe(true);
     } finally {
       dispose();
@@ -3387,26 +3424,26 @@ describe('EnvAppShell environment entry affordances', () => {
       await vi.advanceTimersByTimeAsync(250);
       await flushUntil(() => pluginLifecycleMocks.recoverEnabled.mock.calls.length === 1, 40);
 
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')), 40);
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')), 40);
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')), 40);
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement | null)?.click();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps), 40);
       await flushUntil(() => (
-        pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID?.[examplePluginCatalog.appInstanceID]?.state === 'ready'
+        centerItem()?.runtimeRecovery?.state === 'ready'
       ), 40);
       const recoveryCallsBeforeUpdate = pluginLifecycleMocks.recoverEnabled.mock.calls.length;
       currentProjection = examplePluginProjection('enabled', 'v2');
       await pluginCenterViewState.lastProps.onRefresh();
       await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length >= 2, 40);
       expect(pluginLifecycleMocks.recoverEnabled).toHaveBeenCalledTimes(recoveryCallsBeforeUpdate);
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[examplePluginCatalog.appInstanceID]).toBeUndefined();
+      expect(centerItem()?.runtimeRecovery).toBeUndefined();
     } finally {
       dispose();
     }
   }, 10000);
 
-  it('keeps plugin surfaces closed, preserves typed recovery guidance, and retries only once', async () => {
+  it('keeps failed surfaces closed and rejects retry for a non-retryable result', async () => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(examplePluginProjection('enabled'));
@@ -3446,10 +3483,10 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps), 40);
-      await flushUntil(() => Boolean(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID?.plugin_example_metrics), 40);
+      await flushUntil(() => Boolean(centerItem()?.runtimeRecovery), 40);
 
       expect(pluginCenterViewState.lastProps.runtimeRecovery).toBeUndefined();
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID.plugin_example_metrics).toEqual({
+      expect(centerItem()?.runtimeRecovery).toEqual({
         state: 'failed',
         error: 'App runtime recovery failed.',
         reason: 'unknown',
@@ -3457,13 +3494,13 @@ describe('EnvAppShell environment entry affordances', () => {
       });
       expect(pluginCenterViewState.lastProps.canOpenPluginSurfaces).toBe(true);
 
+      expect(centerItem()?.defaultLaunchTarget).toBeUndefined();
+      expect(centerItem()?.launchTargets).toEqual([]);
+      pluginCenterViewState.lastProps.onRetryRuntimeRecovery(examplePluginCatalog.appInstanceID);
       pluginCenterViewState.lastProps.onRetryRuntimeRecovery();
-      expect(pluginCenterViewState.lastProps.canOpenPluginSurfaces).toBe(true);
-
       await flushAsync();
-      await flushUntil(() => pluginLifecycleMocks.recoverEnabled.mock.calls.length === 2, 40);
-
-      expect(pluginLifecycleMocks.recoverEnabled).toHaveBeenCalledTimes(2);
+      expect(pluginLifecycleMocks.retryRecovery).not.toHaveBeenCalled();
+      expect(pluginLifecycleMocks.recoverEnabled).toHaveBeenCalledTimes(1);
       expect(pluginCenterViewState.lastProps.runtimeRecovery).toBeUndefined();
       expect(pluginCenterViewState.lastProps.canOpenPluginSurfaces).toBe(true);
     } finally {
@@ -3505,7 +3542,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps), 40);
       await flushUntil(() => (
-        pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID?.[examplePluginCatalog.appInstanceID]?.state === 'failed'
+        centerItem()?.runtimeRecovery?.state === 'failed'
       ), 40);
 
       pluginCenterViewState.lastProps.onRetryRuntimeRecovery(examplePluginCatalog.appInstanceID);
@@ -3527,7 +3564,7 @@ describe('EnvAppShell environment entry affordances', () => {
         status: 'ready',
       });
       await flushAsync();
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID?.[examplePluginCatalog.appInstanceID]).toBeUndefined();
+      expect(centerItem()?.runtimeRecovery).toBeUndefined();
     } finally {
       dispose();
     }
@@ -3556,8 +3593,8 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushAsync();
       await flushAsync();
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')));
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')), 40);
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement | null)?.click();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommand), 40);
@@ -3652,8 +3689,8 @@ describe('EnvAppShell environment entry affordances', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')), 40);
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')), 40);
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')), 40);
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement).click();
       await flushUntil(() => pluginCenterViewState.lastProps?.installOperations?.length === 1, 40);
@@ -3686,8 +3723,8 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushAsync();
       await flushAsync();
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')));
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')));
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement).click();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommand));
@@ -3730,8 +3767,8 @@ describe('EnvAppShell environment entry affordances', () => {
 
     try {
       await flushAsync();
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')), 40);
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')), 40);
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommand));
@@ -3775,8 +3812,8 @@ describe('EnvAppShell environment entry affordances', () => {
 
     try {
       await flushAsync();
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')), 40);
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')), 40);
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommand));
@@ -3823,8 +3860,8 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushAsync();
       await flushAsync();
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')));
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]')));
       await pluginPanelState.lastProps.onOpenPluginSurface(examplePluginProjection('enabled').items[0].defaultLaunchTarget);
       await flushUntil(() => Boolean(document.querySelector('[data-app-surface-host]')));
@@ -3834,7 +3871,7 @@ describe('EnvAppShell environment entry affordances', () => {
       pluginPlatformMocks.coordinator.invalidatePlugin.mockImplementationOnce(() => new Promise<undefined>((resolve) => {
         finishCommittedCleanup = () => resolve(undefined);
       }));
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')));
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement | null)?.click();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommand));
@@ -3918,7 +3955,7 @@ describe('EnvAppShell environment entry affordances', () => {
       (host.querySelector('[data-activity-id="monitor"]') as HTMLButtonElement | null)?.click();
       await flushUntil(() => sidebarActiveTabValue === 'monitor');
 
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')));
 
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement | null)?.click();
@@ -3933,11 +3970,11 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => !host.querySelector('[data-redeven-app-center-page][data-page-visible="true"]'));
       expect(new URL(window.location.href).searchParams.has('settings')).toBe(false);
 
-      const reopenedPluginTrigger = host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null;
+      const reopenedPluginTrigger = host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null;
       openPluginPanel(reopenedPluginTrigger);
       await flushAsync();
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')));
-      expect(host.querySelector('[data-activity-id="plugins"]')?.getAttribute('aria-expanded')).toBe('true');
+      expect(host.querySelector('[data-activity-id="apps"]')?.getAttribute('aria-expanded')).toBe('true');
     } finally {
       dispose();
     }
@@ -3960,7 +3997,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
       await flushAsync();
 
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')));
       expect(host.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]')).toBeNull();
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement | null)?.click();
@@ -3998,9 +4035,9 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
       await new Promise((resolve) => setTimeout(resolve, 1500));
 
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushAsync();
-      await flushUntil(() => host.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]')?.getAttribute('data-plugin-panel-action') === 'open_surface', 40);
+      await flushUntil(() => host.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]')?.getAttribute('data-app-panel-action') === 'open_surface', 40);
       const tile = host.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]') as HTMLButtonElement;
       expect(tile.dataset.appPanelAction).toBe('open_surface');
       tile.click();
@@ -4009,7 +4046,7 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(host.querySelector('[data-app-center-view]')).toBeNull();
       expect(document.querySelector('[data-app-surface-host]')).toMatchObject({
         dataset: expect.objectContaining({
-          pluginInstanceId: examplePluginCatalog.appInstanceID,
+          appInstanceId: examplePluginCatalog.appInstanceID,
           surfaceId: 'metrics.dashboard',
         }),
       });
@@ -4305,7 +4342,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
       await flushAsync();
 
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]')));
       await pluginPanelState.lastProps.onOpenPluginSurface(examplePluginProjection('enabled').items[0].defaultLaunchTarget);
       await flushUntil(() => Boolean(document.querySelector('[data-app-surface-host]')));
@@ -4319,8 +4356,8 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(main?.contains(surfaceHost)).toBe(false);
       expect(surfaceHost).toMatchObject({
         dataset: expect.objectContaining({
-          pluginId: examplePluginCatalog.appID,
-          pluginInstanceId: examplePluginCatalog.appInstanceID,
+          appId: examplePluginCatalog.appID,
+          appInstanceId: examplePluginCatalog.appInstanceID,
           surfaceId: 'metrics.dashboard',
           managementRevision: '11',
           visible: 'true',
@@ -4957,7 +4994,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => window.sessionStorage.getItem('redeven_env_public_id') === 'env_local'
         && pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
       await flushAsync();
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(document.querySelector('[data-app-panel-tile]')));
       expect(document.querySelector('[data-app-quick-pin]')).toBeNull();
       document.querySelector('[data-app-panel-tile]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
@@ -4973,7 +5010,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await pluginCenterViewState.lastProps.onSetActivityPin(inventoryKey, false);
       await flushUntil(() => findActivityButton(host, activityID) === null);
       expect(personalNavigation.pins('activity')).toEqual([]);
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(document.querySelector('[data-app-panel-tile]')));
       document.querySelector('[data-app-panel-tile]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
       await flushUntil(() => Boolean(document.querySelector('[data-floating-menu-item-id="plugin-pin-toggle"]')));
@@ -5171,7 +5208,7 @@ describe('EnvAppShell environment entry affordances', () => {
         host.querySelector('#redeven-activity-flower-product')?.getAttribute('data-presentation') === 'expanded'
       ));
 
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]')));
       await pluginPanelState.lastProps.onOpenPluginSurface(
         examplePluginProjection('enabled').items[0].defaultLaunchTarget,
@@ -5207,8 +5244,8 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushAsync();
       await flushAsync();
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')));
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(pluginPanelState.lastProps));
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommand));
@@ -5255,8 +5292,8 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushAsync();
       await flushAsync();
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')));
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(pluginPanelState.lastProps));
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommand));
@@ -5304,13 +5341,13 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushAsync();
       await flushAsync();
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')));
       // Instantiate both placement owners before verifying ordered session cleanup.
       findButtonByText(host, 'Workbench')!.click();
       await flushUntil(() => Boolean(workbenchPluginSurfaceState.host), 60);
       findButtonByText(host, 'Activity')!.click();
       await flushAsync();
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]')));
       await pluginPanelState.lastProps.onOpenPluginSurface(examplePluginProjection('enabled').items[0].defaultLaunchTarget);
       await flushUntil(() => Boolean(pluginSurfaceFrameState.lastProps?.onEndPluginSession));
@@ -5408,12 +5445,12 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushAsync();
       await flushAsync();
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')));
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]')));
       await pluginPanelState.lastProps.onOpenPluginSurface(examplePluginProjection('enabled').items[0].defaultLaunchTarget);
       await flushUntil(() => Boolean(document.querySelector('[data-app-surface-host]')));
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="plugin-center"]')));
       (host.querySelector('[data-app-panel-tile="plugin-center"]') as HTMLButtonElement).click();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommitExternal));
@@ -5454,8 +5491,8 @@ describe('EnvAppShell environment entry affordances', () => {
 
     try {
       await flushAsync();
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')));
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(pluginPanelState.lastProps));
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommitExternal));
@@ -5513,8 +5550,8 @@ describe('EnvAppShell environment entry affordances', () => {
 
     try {
       await flushAsync();
-      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')), 40);
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="apps"]')), 40);
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommitExternal));
@@ -5578,7 +5615,7 @@ describe('EnvAppShell environment entry affordances', () => {
         'automation',
         'apps',
       ]);
-      openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
+      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(host.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]')));
       await pluginPanelState.lastProps.onOpenPluginSurface(examplePluginProjection('enabled').items[0].defaultLaunchTarget);
       await flushUntil(() => Boolean(document.querySelector('[data-app-surface-host]')));

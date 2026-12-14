@@ -9,7 +9,7 @@ const record: PlatformAppRecord = {
   plugin_instance_id: 'preview-a', publisher_id: 'example', app_id: 'tools', version: '1.0.0', active_fingerprint: 'a'.repeat(64),
   package_hash: 'a'.repeat(64), manifest_hash: 'b'.repeat(64), entries_hash: 'c'.repeat(64),
   automatic_updates: false, enable_state: 'enabled', policy_revision: 1, management_revision: 2, revoke_epoch: 0,
-  action_state: { can_open: true, can_enable: false, can_disable: true, can_uninstall: true },
+  action_state: { can_open: true, can_enable: false, can_disable: true, can_check_for_update: false, can_uninstall: true },
   installed_at: '2026-11-09T00:00:00Z', updated_at: '2026-11-09T00:00:00Z', package_entries: [],
   manifest: { schema_version: 'redevplugin.manifest.v10', publisher: { publisher_id: 'example', display_name: 'Example' },
     app: { app_id: 'tools', display_name: 'Tools', version: '1.0.0' }, api: { major: 1 }, permissions: [],

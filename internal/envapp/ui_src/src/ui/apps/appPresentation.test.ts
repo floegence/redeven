@@ -16,7 +16,7 @@ function plugin(overrides: Partial<AppInventoryItem> = {}): AppInventoryItem {
     publisher: 'Example',
     version: '1.0.0',
     managementRevision: 4,
-    lifecycleState: 'disabled',
+    lifecycleState: 'disabled', canEnable: true,
     sourceKind: 'community',
     pinned: false,
     ...overrides,
@@ -47,8 +47,8 @@ describe('presentApp', () => {
     ['enables a disabled plugin without granting permissions', plugin({ authorization: authorization({ missing: true }) }), 'enable'],
     ['enables a disabled plugin after required access is granted', plugin({ authorization: authorization() }), 'enable'],
     ['opens an enabled ready plugin in Activity', plugin({ lifecycleState: 'enabled', defaultLaunchTarget: { appID: 'com.example.plugin', appInstanceID: 'plugin-1', surfaceID: 'main', expectedManagementRevision: 4 } }), 'open'],
-    ['reviews an update before allowing open', plugin({ lifecycleState: 'update_available' }), 'review_update'],
-    ['shows a policy restriction before a lifecycle action', plugin({ lifecycleState: 'disabled', attentionReason: 'policy_restricted', authorization: authorization({ policyBlocked: true }) }), 'view_policy'],
+    ['reviews an update before allowing open', plugin({ lifecycleState: 'enabled', hasUpdate: true, canCheckForUpdate: true }), 'review_update'],
+    ['shows a policy restriction before a lifecycle action', plugin({ lifecycleState: 'disabled', canEnable: true, attentionReason: 'policy_restricted', authorization: authorization({ policyBlocked: true }) }), 'view_policy'],
     ['shows a missing runtime requirement', plugin({ lifecycleState: 'needs_attention', attentionReason: 'runtime_missing' }), 'view_runtime'],
     ['source classification never blocks an authorized surface', plugin({ lifecycleState: 'enabled', sourceKind: 'community', defaultLaunchTarget: { appID: 'com.example.plugin', appInstanceID: 'plugin-1', surfaceID: 'main', expectedManagementRevision: 4 } }), 'open'],
     ['fails closed for policy-blocked execution approval', plugin({ externalPackage: { executionApproval: { state: 'policy_blocked', reason_codes: ['blocked'], assessed_at: '2026-07-25T00:00:00Z' } } as AppInventoryItem['externalPackage'] }), 'view_attention'],
@@ -64,14 +64,14 @@ describe('presentApp', () => {
 
   it('exposes Open for runnable update states', () => {
     const target = { appID: 'com.example.plugin', appInstanceID: 'plugin-1', surfaceID: 'main', expectedManagementRevision: 4 };
-    const presentation = presentApp(plugin({ lifecycleState: 'update_available', defaultLaunchTarget: target }));
+    const presentation = presentApp(plugin({ lifecycleState: 'enabled', hasUpdate: true, canCheckForUpdate: true, defaultLaunchTarget: target }));
     expect(presentation.canOpenSurface).toBe(true);
     expect(presentation.primaryAction).toBe('review_update');
   });
 
   it('does not expose stale launch capabilities while disabled', () => {
     const target = { appID: 'com.example.plugin', appInstanceID: 'plugin-1', surfaceID: 'main', expectedManagementRevision: 4 };
-    const presentation = presentApp(plugin({ lifecycleState: 'disabled', defaultLaunchTarget: target }));
+    const presentation = presentApp(plugin({ lifecycleState: 'disabled', canEnable: true, defaultLaunchTarget: target }));
     expect(presentation.canOpenSurface).toBe(false);
   });
 });

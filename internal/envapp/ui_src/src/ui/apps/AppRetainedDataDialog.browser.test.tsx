@@ -14,7 +14,7 @@ const source: PluginDataBinding = { plugin_instance_id: 'plugin_saved_123456789a
 const target: PluginDataBinding = { ...source, plugin_instance_id: 'plugin_current', generation_id: 'generation_current', state: 'active', revision: 2, retained_at: undefined };
 const inspection: PluginRetainedRecoveryInspection = { plan: { source, target, target_management_revision: 7, target_active_fingerprint: 'b'.repeat(64), retained_at: '2026-10-30T10:30:00Z' }, plan_hash: 'c'.repeat(64) };
 const result: PluginRetainedRecoveryResult = { active: { ...target, generation_id: source.generation_id, revision: 3 }, retained: { ...source, generation_id: target.generation_id, revision: 5 }, management_revision: 8 };
-const item: AppInventoryItem = { inventoryKey: 'instance:current', appID: 'com.example.mindmap', appInstanceID: target.plugin_instance_id, displayName: 'Mind Map', description: 'A visual workspace', iconFallback: 'generic', category: 'productivity', searchKeywords: [], publisher: 'Example', version: '1.0.0', managementRevision: 7, lifecycleState: 'disabled', sourceKind: 'community', pinned: false, canDisable: false };
+const item: AppInventoryItem = { inventoryKey: 'instance:current', appID: 'com.example.mindmap', appInstanceID: target.plugin_instance_id, displayName: 'Mind Map', description: 'A visual workspace', iconFallback: 'generic', category: 'productivity', searchKeywords: [], publisher: 'Example', version: '1.0.0', managementRevision: 7, lifecycleState: 'disabled', canEnable: true, sourceKind: 'community', pinned: false, canDisable: false };
 const disposers: Array<() => void> = [];
 
 function mount(options: { enabled?: boolean; canDisable?: boolean; disable?: () => Promise<unknown>; api?: Partial<AppRetainedDataAPI>; refresh?: () => Promise<unknown>; locale?: boolean } = {}) {
@@ -131,7 +131,7 @@ describe('saved plugin data recovery', () => {
   it('keeps a successful restore complete when inventory refresh fails', async () => {
     const mounted = mount({ refresh: async () => { throw new Error('Offline'); } });
     await review(); await click('Restore'); await waitStage('complete');
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Refresh the plugin list'));
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Refresh the app list'));
     await click('Refresh');
     expect(stage()).toBe('complete');
     expect(mounted.api.commitRetainedRecovery).toHaveBeenCalledTimes(1);

@@ -3,7 +3,7 @@ type: UI Contract
 title: App Center interaction
 tags: [ui, apps, app-center, workbench, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-11"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Redeven owns retained App Center navigation, search, selection and authoring; Fl
 # Contract
 
 ## Management and navigation
+
+Show available updates independently of enabled, disabled and attention states. A single action model routes reusable sources to review, uploaded Apps with a unique active owner draft matching the exact installed instance to Continue editing, and other uploads to file selection. Never infer the project from a name, publisher label or App ID.
 
 App Center loads on demand. Center, history and authoring keep Apps selected without replacing the underlying workspace. One breadcrumb spans loading, failure and content. Root returns to workspace; linked ancestors open Center/history. Collapse middle ancestors below 768px into a keyboard/touch dropdown. No duplicate return row.
 

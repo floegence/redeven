@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Plugin package and runtime lifecycle
 tags: [architecture, plugins, release, runtime]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -20,6 +20,8 @@ Hide preserves same active transfer and Host byte count; show percent only with 
 Execution status is separate from mutation outcome: committed needs inventory reconciliation despite later failure; unknown remains read-only; definite failure needs fresh review.
 
 ## Updates
+
+Only Host `action_state.can_check_for_update` authorizes an original-source check. It requires a reusable HTTPS source or a verified GitHub repository identity. Upload provenance is not a download address. A newer catalog version does not enable the installation or change launch authority.
 
 Manual check reads original-source metadata only. GitHub identifies immutable repository/version/asset; direct URL alone proves neither size nor version. Download explicitly for exact inspection. New source needs consent; changed bytes at same version rejected, older versions use downgrade. Disappearance from market never revokes installed authority.
 

@@ -109,9 +109,9 @@ dependencies = [
 
 [[package]]
 name = "redevplugin-worker-sdk"
-version = "3.47.1"
+version = "3.48.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "981267fb998e158378fa118aede5f84e8bd490d50b332b54716b18e491972443"
+checksum = "d450749dbc1b05f2c9898f0d6c66d4b18f96ecb98b2d0b04b1c763cd32cea847"
 dependencies = [
  "base64",
  "serde",

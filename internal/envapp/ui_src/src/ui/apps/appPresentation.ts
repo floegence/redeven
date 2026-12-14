@@ -27,7 +27,7 @@ export type AppPresentation = Readonly<{
   tone: 'neutral' | 'success' | 'warning' | 'error' | 'info';
   canOpenSurface: boolean;
   canDisable: boolean;
-  canCheckForUpdate: boolean;
+  updateEntry?: 'remote' | 'draft' | 'file';
   canUninstall: boolean;
 }>;
 
@@ -35,8 +35,9 @@ export function presentApp(item: AppInventoryItem): AppPresentation {
   const installed = Boolean(item.appInstanceID);
   const executionBlocked = item.externalPackage?.executionApproval.state === 'policy_blocked'
     || item.externalPackage?.executionApproval.state === 'pending';
-  const lifecycleAllowsOpening = item.lifecycleState === 'enabled'
-    || item.lifecycleState === 'update_available';
+  const lifecycleAllowsOpening = item.lifecycleState === 'enabled' && (!item.runtimeRecovery || item.runtimeRecovery.state === 'ready');
+  const updateEntry = !installed || executionBlocked ? undefined : item.canCheckForUpdate ? 'remote'
+    : item.draftID ? 'draft' : item.externalPackage ? 'file' : undefined;
   const attentionBlocksOpening = item.attentionReason === 'catalog_revoked'
     || item.attentionReason === 'catalog_disabled'
     || item.attentionReason === 'policy_restricted'
@@ -61,9 +62,21 @@ export function presentApp(item: AppInventoryItem): AppPresentation {
   } else if (item.attentionReason === 'policy_restricted') {
     primaryAction = 'view_policy';
     tone = 'warning';
-  } else if (item.lifecycleState === 'update_available' || item.attentionReason === 'update_required') {
+  } else if (item.runtimeRecovery?.state === 'recovering') {
+    primaryAction = 'view_details';
+    tone = 'neutral';
+  } else if (item.runtimeRecovery?.action === 'review_permissions') {
+    primaryAction = 'view_permissions';
+    tone = 'warning';
+  } else if (item.runtimeRecovery?.action === 'contact_admin') {
+    primaryAction = 'view_attention';
+    tone = 'warning';
+  } else if (updateEntry && (item.hasUpdate || item.runtimeRecovery?.action === 'update')) {
     primaryAction = 'review_update';
     tone = 'info';
+  } else if (item.runtimeRecovery?.state === 'failed') {
+    primaryAction = 'view_runtime';
+    tone = 'warning';
   } else if (item.attentionReason === 'permission_required') {
     primaryAction = 'view_permissions';
     tone = 'warning';
@@ -74,7 +87,7 @@ export function presentApp(item: AppInventoryItem): AppPresentation {
     primaryAction = 'view_diagnostics';
     tone = 'warning';
   } else if (item.lifecycleState === 'disabled' || item.lifecycleState === 'installed') {
-    primaryAction = 'enable';
+    primaryAction = item.canEnable ? 'enable' : 'view_details';
     tone = 'neutral';
   } else if (item.lifecycleState === 'enabled' && item.defaultLaunchTarget) {
     primaryAction = 'open';
@@ -89,7 +102,7 @@ export function presentApp(item: AppInventoryItem): AppPresentation {
     tone,
     canOpenSurface: canOpen,
     canDisable: installed && Boolean(item.canDisable),
-    canCheckForUpdate: installed && !executionBlocked && Boolean(item.externalPackage || item.officialCatalog),
+    updateEntry,
     canUninstall: installed,
   });
 }
@@ -100,7 +113,6 @@ export function appLifecycleLabel(item: AppInventoryItem, i18n: I18nHelpers): st
     case 'installed': return i18n.t('uiCopy.app.installed');
     case 'enabled': return i18n.t('uiCopy.app.enabled');
     case 'disabled': return i18n.t('uiCopy.app.disabled');
-    case 'update_available': return i18n.t('uiCopy.app.updateAvailable');
     case 'needs_attention': return i18n.t('uiCopy.app.needsAttention');
     default: return i18n.t('uiCopy.app.unavailable');
   }
@@ -134,5 +146,14 @@ export function appPendingActionLabels(i18n: I18nHelpers): string[] {
 }
 
 export function appSourceLabel(item: AppInventoryItem, i18n: I18nHelpers): string {
+  if (item.sourceKind === 'file') return i18n.t('uiCopy.app.external.packageFile');
+  if (item.sourceKind === 'draft') return i18n.t('uiCopy.app.localCreation');
   return i18n.t(item.sourceKind === 'official' ? 'uiCopy.app.official' : 'uiCopy.app.community');
+}
+
+export function updateEntryLabel(item: AppInventoryItem, i18n: I18nHelpers, review = false): string {
+  const entry = presentApp(item).updateEntry;
+  if (entry === 'file') return i18n.t('uiCopy.app.updateFromFile');
+  if (entry === 'draft') return i18n.t('uiCopy.app.editDraft');
+  return i18n.t(review ? 'uiCopy.app.reviewUpdate' : 'uiCopy.app.checkForUpdate');
 }

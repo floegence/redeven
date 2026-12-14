@@ -297,7 +297,7 @@ func openLivePluginWorker(t *testing.T, packageVariable, surfaceID string, captu
 		Package: bytes.NewReader(packageBytes), DeclaredSize: int64(len(packageBytes)), Now: now,
 	})
 	if err != nil {
-		t.Fatalf("inspect v9 package: %v", err)
+		t.Fatalf("inspect v10 package: %v", err)
 	}
 	installed := installInspectedTestPackage(t, ctx, integration.host, inspection.InspectionID, inspection.InspectedHashes.PackageSHA256)
 	// Installation and execution grants are independent platform decisions.

@@ -19,7 +19,7 @@ const item: AppInventoryItem = {
   displayName: 'Metrics', publisher: 'Example Publisher', description: '', iconFallback: 'generic',
   category: 'development', searchKeywords: [], pinned: false, sourceKind: 'official',
   externalPackage: { sourceProvenance: { kind: 'package_url', source_origin: 'https://example.com', source_path: '/plugin.redevplugin', redirect_chain: [], package_sha256: 'sha256:' + 'c'.repeat(64), resolved_at: '2026-11-05T00:00:00Z' }, executionApproval: inspection.execution_approval, updateEligibility: inspection.update_eligibility, securitySummary: inspection.security_summary },
-  lifecycleState: 'update_available', version: '4.4.8', managementRevision: 3, officialCatalog: official,
+  lifecycleState: 'enabled', hasUpdate: true, canCheckForUpdate: true, version: '4.4.8', managementRevision: 3, officialCatalog: official,
 };
 const media = commands as unknown as { emulateMediaPreferences: (options: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
 let dispose: (() => void) | undefined;

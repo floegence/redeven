@@ -166,8 +166,8 @@ github.com/floegence/flowersec/flowersec-go/v8 v8.3.2 h1:SpHaNOrh+aR9JMvScv6VHgp
 github.com/floegence/flowersec/flowersec-go/v8 v8.3.2/go.mod h1:pK7dmkyPmPNQYvMcBHhdbrMPWGrp1jHuwnLJYSURQEI=
 github.com/floegence/redeven-service-templates v0.8.2 h1:/qvalMrSiMpEl4pTDwK9NXxsDnB2dnrBiq+40Obp4Oc=
 github.com/floegence/redeven-service-templates v0.8.2/go.mod h1:aEDVtML4eX6rTXe1DY5tsEUzl/vIw/qJcR6GWo1nK+c=
-github.com/floegence/redevplugin/v3 v3.47.1 h1:YNitUK4AcFHtIzDbpG8MXjU6N7Sg/l4mZhU+W1qKx/I=
-github.com/floegence/redevplugin/v3 v3.47.1/go.mod h1:WScuDTOnHYPUfutjYbNBkES/hLgxJex5Yd/1gjuQnck=
+github.com/floegence/redevplugin/v3 v3.48.0 h1:xLjM2UsA+RzZUvl/EsBR0ByOx1WaainSJQv3B9xoSYE=
+github.com/floegence/redevplugin/v3 v3.48.0/go.mod h1:WScuDTOnHYPUfutjYbNBkES/hLgxJex5Yd/1gjuQnck=
 github.com/flynn/noise v1.1.0 h1:KjPQoQCEFdZDiP03phOvGi11+SVVhBG2wOWAorLsstg=
 github.com/flynn/noise v1.1.0/go.mod h1:xbMo+0i6+IGbYdJhF31t2eR1BIU0CYc12+BNAKwUTag=
 github.com/fsnotify/fsnotify v1.4.7/go.mod h1:jwhsz4b93w/PPRr/qN1Yymfu8t87LnFCMoQvtojpjFo=

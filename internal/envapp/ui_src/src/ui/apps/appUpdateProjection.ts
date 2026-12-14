@@ -50,6 +50,7 @@ export function samePackageIdentity(a: AppPackageIdentity, b: AppPackageIdentity
 export function candidateMatchesInventory(candidate: AppUpdateCandidate, item: AppInventoryItem | undefined): boolean {
   return Boolean(item
     && item.inventoryKey === candidate.intent.inventoryKey
+    && item.appID === candidate.intent.appID
     && item.appInstanceID === candidate.intent.appInstanceID
     && item.managementRevision === candidate.intent.expectedManagementRevision);
 }
