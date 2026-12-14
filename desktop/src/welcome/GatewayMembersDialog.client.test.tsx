@@ -379,3 +379,82 @@ it('retains delivered invitation content but revokes copy consent across permiss
  setGateway({...gateway});await settle();expect(copy.disabled).toBe(true);
  button(i18n.t('gatewayMembers.createInvitation')).click();await settle();expect(copy.disabled).toBe(false);
 });
+
+it('preserves line breaks while typing, rejects duplicates and sends the reviewed destinations', async () => {
+  const perform = vi.fn().mockResolvedValue({ok:true});
+  mount(perform); await settle();
+  const field = document.querySelector('textarea')!;
+  field.value = '';
+  for (const char of 'one.example:443\ntwo.example:443') {
+    field.value += char;
+    field.dispatchEvent(new Event('input', {bubbles:true}));
+  }
+  expect(field.value).toBe('one.example:443\ntwo.example:443');
+  field.value += '\none.example:443'; field.dispatchEvent(new Event('input', {bubbles:true}));
+  button(i18n.t('common.save')).click(); await settle();
+  expect(field.getAttribute('aria-invalid')).toBe('true');
+  expect(perform).not.toHaveBeenCalled();
+  field.value = 'one.example:443\ntwo.example:443'; field.dispatchEvent(new Event('input', {bubbles:true}));
+  button(i18n.t('common.save')).click(); await settle();
+  button(i18n.t('gatewayMembers.confirmSave')).click(); await settle();
+  expect(perform.mock.calls[0][0].policy.destinations).toEqual(['one.example:443','two.example:443']);
+});
+
+it('binds member permission changes to the value observed when editing began', async () => {
+  const perform = vi.fn().mockResolvedValue({ok:true, gateway_member_results:[{attachment_id: memberFixture.attachment_id,error_code:'ATTACHMENT_VERSION_CONFLICT'}]});
+  const update = mount(perform); await settle();
+  await select(document.querySelector<HTMLElement>('li [data-floe-dropdown-trigger]')!, 'allow');
+  update({...gateway,environments:[{...memberFixture,egress_permission:'deny'}]}); await settle();
+  button(i18n.t('gatewayMembers.confirmSave')).click(); await settle();
+  expect(perform.mock.calls[0][0].items[0]).toMatchObject({expected_egress_permission:'inherit',egress_permission:'allow'});
+  button(i18n.t('common.cancel')).click(); await settle();
+  expect(document.querySelector('li [data-floe-dropdown-trigger]')?.textContent).toContain(i18n.t('gatewayMembers.deny'));
+});
+
+it('preserves a stale network draft until the user reloads the current version', async () => {
+  const perform = vi.fn();
+  const update = mount(perform, undefined, {...gateway,network_version:'a'.repeat(64)}, 'connection'); await settle();
+  const field = document.querySelector<HTMLInputElement>('#gateway-listen-addresses')!;
+  field.value = 'localhost:8000'; field.dispatchEvent(new Event('input', {bubbles:true}));
+  update({...gateway,network_version:'b'.repeat(64), listener_addresses:['localhost:9000']}); await settle();
+  expect(field.value).toBe('localhost:8000');
+  expect(button(i18n.t('gatewayNetwork.save')).disabled).toBe(true);
+  button(i18n.t('gatewayNetwork.reload')).click(); await settle();
+  expect(field.value).toBe('localhost:9000');
+  expect(perform).not.toHaveBeenCalled();
+});
+
+it('merges untouched network fields only after review and saves against the reviewed version', async () => {
+  const perform = vi.fn().mockResolvedValue({ ok: true });
+  const update = mount(perform, undefined, { ...gateway, network_version: 'a'.repeat(64) }, 'connection'); await settle();
+  const field = document.querySelector<HTMLInputElement>('#gateway-listen-addresses')!;
+  field.value = 'localhost:8000'; field.dispatchEvent(new Event('input', { bubbles: true }));
+  update({ ...gateway, network_version: 'b'.repeat(64), allowed_hosts: ['office.example'] }); await settle();
+  button(i18n.t('gatewayNetwork.merge')).click(); await settle();
+  expect(perform).not.toHaveBeenCalled();
+  button(i18n.t('gatewayNetwork.save')).click(); await settle();
+  expect(perform.mock.calls[0][0]).toMatchObject({ expected_network_version: 'b'.repeat(64),
+    settings: { listen_addresses: ['localhost:8000'], allowed_hosts: ['office.example'] } });
+});
+
+it('keeps the original member baseline while changing an unsaved selection again', async () => {
+  const perform = vi.fn().mockResolvedValue({ok:true, gateway_member_results:[]});
+  const update = mount(perform); await settle();
+  const picker = document.querySelector<HTMLElement>('li [data-floe-dropdown-trigger]')!;
+  await select(picker, 'allow');
+  update({...gateway,environments:[{...memberFixture,attachment_version:2,egress_permission:'deny'}]}); await settle();
+  await select(picker, 'inherit');
+  button(i18n.t('gatewayMembers.confirmSave')).click(); await settle();
+  expect(perform.mock.calls[0][0].items[0]).toMatchObject({expected_attachment_version:1,expected_egress_permission:'inherit'});
+});
+
+it('explains when a refreshed Gateway still cannot version network drafts', async () => {
+  const perform = vi.fn().mockResolvedValue({ok:false, gateway_error_code:'NETWORK_VERSION_CONFLICT'});
+  mount(perform, undefined, gateway, 'connection'); await settle();
+  const field = document.querySelector<HTMLInputElement>('#gateway-listen-addresses')!;
+  field.value = 'localhost:8000'; field.dispatchEvent(new Event('input', {bubbles:true}));
+  button(i18n.t('gatewayNetwork.save')).click(); await settle();
+  const message = i18n.t('environmentCenter.gatewayPanelUpdateRequiredTitle');
+  expect(openTargetFeedback(document, message).textContent).toContain(message);
+  expect(field.value).toBe('localhost:8000');
+});

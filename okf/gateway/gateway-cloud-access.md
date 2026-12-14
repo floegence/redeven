@@ -3,7 +3,7 @@ type: Gateway Contract
 title: Optional Runtime Cloud egress
 tags: [gateway, security, access]
 lifecycle: contract
-reviewed_at: "2026-11-02"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -20,6 +20,8 @@ A canceled committed operation remains committed.
 New Gateways deny egress with an empty destination list. Host administrators configure exact canonical host:port destinations and per-attachment inherit/allow/deny overrides. Wildcards, URLs, paths, duplicate or malformed authorities are rejected. Executable policy uses attachment.admit, access.open and egress.open; no Cloud approval is consulted.
 
 Admission requires the current Runtime attachment certificate, current local policy and unexpired credentials. The published Flowersec HTTPSProxy carries inner HTTPS without exporting Runtime Cloud keys. Public product policy rejects private resolved destinations; the isolated acceptance harness explicitly opts into its private fixture network. No unrestricted proxy or global proxy environment mutation is introduced.
+
+Each attachment edit compares its original permission and attachment version. CLI callers can supply `--expected-egress`. Bulk edits keep failed drafts and report conflicts per row. Desktop preserves raw destination text through review, then checks line numbers, duplicates and the 64-entry limit before confirmation.
 
 Disabled egress closes only egress reservations. Independent reverse application streams remain available. Removing an attachment closes all streams depending on that attachment. Credential expiry and stale timers cannot restore withdrawn policy. Policy snapshots copy destination lists so callers cannot widen authority by mutating them.
 

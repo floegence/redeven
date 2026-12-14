@@ -1,6 +1,7 @@
 package gatewaymembership
 
 import (
+	"encoding/json"
 	"maps"
 	"net"
 	"net/http"
@@ -98,19 +99,58 @@ func (s *Store) directIngressAliases(binding string) []string {
 func (s *Store) NetworkSettings() gp.GatewayNetworkSettings {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.networkSettingsLocked()
+}
+
+// NetworkVersion covers exactly the shared network draft. Member heartbeats
+// and unrelated policy edits must not invalidate a network form.
+func NetworkVersion(settings gp.GatewayNetworkSettings) string {
+	raw, _ := json.Marshal(settings)
+	return digest(raw)
+}
+
+func (s *Store) networkSettingsLocked() gp.GatewayNetworkSettings {
 	return gp.GatewayNetworkSettings{ListenAddresses: append([]string{}, s.state.Endpoint.ListenAddresses...), AllowedHosts: append([]string{}, s.state.Endpoint.AllowedHosts...), Endpoints: append([]gp.GatewayEndpoint{}, s.state.AdvertisedEndpoints...), ForwardedOrigins: maps.Clone(s.state.Endpoint.ForwardedOrigins)}
 }
 
 // UpdateNetworkSettings atomically saves bindings for the next start, request
 // Host admission and confirmed share endpoints without replacing member identity.
 func (s *Store) UpdateNetworkSettings(settings gp.GatewayNetworkSettings) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.updateNetworkSettingsLocked(settings)
+}
+
+func (s *Store) SaveNetworkSettings(expected string, settings gp.GatewayNetworkSettings) (gp.GatewayNetworkSettings, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if expected != NetworkVersion(s.networkSettingsLocked()) {
+		return gp.GatewayNetworkSettings{}, ErrConflict
+	}
+	if err := s.updateNetworkSettingsLocked(settings); err != nil {
+		return gp.GatewayNetworkSettings{}, err
+	}
+	return s.networkSettingsLocked(), nil
+}
+
+func (s *Store) SaveEndpoints(expected string, endpoints []gp.GatewayEndpoint) (gp.GatewayNetworkSettings, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if expected != NetworkVersion(s.networkSettingsLocked()) {
+		return gp.GatewayNetworkSettings{}, ErrConflict
+	}
+	if err := s.updateEndpointsLocked(endpoints); err != nil {
+		return gp.GatewayNetworkSettings{}, err
+	}
+	return s.networkSettingsLocked(), nil
+}
+
+func (s *Store) updateNetworkSettingsLocked(settings gp.GatewayNetworkSettings) error {
 	inheritForwarding := settings.ForwardedOrigins == nil
 	settings, err := normalizeNetworkSettings(settings)
 	if err != nil {
 		return err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	next := s.clone()
 	if inheritForwarding {
 		settings.ForwardedOrigins = retainedForwarding(next.Endpoint.ForwardedOrigins, settings.ListenAddresses, settings.Endpoints)

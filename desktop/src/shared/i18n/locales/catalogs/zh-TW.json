@@ -10,6 +10,7 @@
     "copyLink": "複製連結"
   },
   "gatewayWorkspace": {
+    "accessEmpty": "目前沒有可用環境。請重新整理或聯絡閘道管理員。",
     "addresses": "存取位址",
     "editAddress": "編輯",
     "connectionSaved": "連線已儲存",
@@ -87,8 +88,8 @@
     "noManagedEnvironments": "請先在 Welcome 中新增可管理的本機或遠端環境。",
     "connectExisting": "連接現有閘道",
     "connectExistingHelp": "使用服務位址與既有授權，或管理員提供的存取碼。",
-    "deployNew": "部署新閘道",
-    "deployNewHelp": "選擇本機或遠端主機，然後明確啟動服務。",
+    "deployNew": "管理主機上的閘道",
+    "deployNewHelp": "在本機、SSH 主機或容器上管理現有服務，或部署新服務。",
     "joined": "環境已連線",
     "waiting": "已加入，等待連線",
     "joinedHelp": "連線關係已儲存，檢查連線不會再次使用邀請碼。",
@@ -3052,7 +3053,7 @@
     "validationSshPasswordRequired": "使用密碼驗證時必須填寫 SSH 密碼。",
     "gatewayAccessCode": "存取碼",
     "gatewayAccessCodePlaceholder": "閘道管理員的一次性代碼",
-    "gatewayAccessCodeHelp": "請私下將 Gateway 位址和存取碼傳送給用戶端。存取碼在 10 分鐘內有效，只能使用一次；不授予 Gateway 管理權，也不取代執行階段登入。"
+    "gatewayAccessCodeHelp": "請向閘道管理員索取一次性存取碼。已授權的連線無需新存取碼。"
   },
   "confirm": {
     "reinstallTargetTitle": "重新安裝此環境？",
@@ -4068,7 +4069,10 @@
     "sshPassword": "SSH 密碼",
     "sshAuthenticationRequired": "請輸入 SSH 密碼以連線至此環境。",
     "sshAuthenticationFailed": "SSH 驗證失敗，請檢查密碼後重試。",
-    "sshPasswordHelp": "密碼僅用於本次連線，不會儲存。"
+    "sshPasswordHelp": "密碼僅用於本次連線，不會儲存。",
+    "cancelPending": "取消待處理的加入要求",
+    "newCodeHelp": "要求遭拒。請取消尚未完成的加入要求，使用新邀請碼。",
+    "pendingRemovals": "有 {count} 個舊連線待移除"
   },
   "gatewayMembership": {
     "not_joined": "未連線",
@@ -4148,7 +4152,9 @@
     "egressImpact": "出口變更只影響經過此代理的流量，獨立 Gateway 存取維持可用。",
     "egressAllowed": "連外策略允許存取",
     "egressDenied": "連外策略拒絕存取",
-    "egressPolicyHelp": "策略授權不代表已驗證目標位址的連通性。"
+    "egressPolicyHelp": "策略授權不代表已驗證目標位址的連通性。",
+    "invalidDestination": "請檢查第 {line} 行。每行輸入一組主機和連接埠，最多 64 筆，不可重複。",
+    "reissueWarning": "產生新邀請碼會使先前未使用的邀請碼失效。"
   },
   "gatewayClients": {
     "connectionSettings": "連線設定",
@@ -4171,7 +4177,8 @@
     "lastSeen": "最近存取",
     "codeHelpTitle": "如何使用存取碼",
     "currentDevice": "目前裝置",
-    "reauthorize": "重新授權此裝置"
+    "reauthorize": "重新授權此裝置",
+    "addressChanged": "此位址已移除，請重新選擇或輸入位址。"
   },
   "gatewayDiscovery": {
     "savedGateway": "已儲存的 Gateway",
@@ -4186,6 +4193,7 @@
     "invitationIntro": "選擇已儲存的 Gateway，或輸入收到的連線位址和邀請碼。"
   },
   "gatewayNetwork": {
+    "merge": "保留已編輯欄位並合併其他變更",
     "addressPlaceholder": "https://gateway.example.com:7443",
     "listenTitle": "本機監聽",
     "forwardTo": "{address} 的轉送目標",
@@ -4206,7 +4214,9 @@
     "saved": "網路設定已儲存。",
     "restartRequired": "請重新啟動 Gateway，使已儲存的綁定位址生效。",
     "listenAddressPlaceholder": "0.0.0.0:7443, [::]:7443",
-    "allowedHostsPlaceholder": "gateway.example, 192.168.1.10"
+    "allowedHostsPlaceholder": "gateway.example, 192.168.1.10",
+    "conflict": "網路設定已變更。請先核對下方的最新設定再儲存。",
+    "reload": "捨棄草稿並重新載入"
   },
   "gatewayConnections": {
     "unpairTitle": "取消 Gateway 配對",
@@ -4214,7 +4224,7 @@
     "select": "選擇 Gateway",
     "unpairImpact": "將停止透過此 Gateway 存取，其他連線不受影響。",
     "cloudImpact": "透過此 Gateway 的 Redeven Cloud 存取也將中斷。",
-    "cloudChanged": "Cloud 存取已變更，請重新開啟以確認影響。",
+    "cloudChanged": "Cloud 存取方式已變更。請核對目前路由並再次確認。",
     "empty": "尚未配對 Gateway。",
     "unavailable": "授權 Desktop 存取此閘道後，即可開啟環境視窗。",
     "tab": "Gateway"

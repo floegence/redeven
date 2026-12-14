@@ -5960,6 +5960,7 @@ async function syncGatewayRecord(
         active_listener_addresses: catalog.gateway.active_listener_addresses,
         listener_restart_required: catalog.gateway.listener_restart_required,
         allowed_hosts: catalog.gateway.allowed_hosts,
+        network_version: catalog.gateway.network_version,
         forwarded_origins: catalog.gateway.forwarded_origins,
         endpoint_last_used_at: catalog.gateway.endpoint_last_used_at,
         endpoints: catalog.gateway.endpoints, hook_status: catalog.hook_status,
@@ -6144,7 +6145,7 @@ async function manageRuntimeAttachmentFromLauncher(
     if (request.kind === 'list_gateway_clients') return { ...launcherActionSuccess('gateway_members_updated'), gateway_clients: await client.listClients(record) };
     if (request.kind === 'revoke_gateway_client') {
       await client.revokeClient(record, request.client_key_id);
-      return { ...launcherActionSuccess('gateway_members_updated'), gateway_clients: await client.listClients(record) };
+      return launcherActionSuccess('gateway_members_updated');
     }
     if (request.kind === 'invite_gateway_runtime') {
       return { ...launcherActionSuccess('gateway_invitation_created'), gateway_invitation_code: await client.invite(record) };
@@ -6152,8 +6153,8 @@ async function manageRuntimeAttachmentFromLauncher(
     let results: DesktopLauncherActionSuccess['gateway_member_results'];
     let network: DesktopLauncherActionSuccess['gateway_network_settings'];
     let endpoints: DesktopLauncherActionSuccess['gateway_endpoints'];
-    if (request.kind === 'update_gateway_network_settings') network = await client.updateNetworkSettings(record, request.settings);
-    else if (request.kind === 'update_gateway_endpoints') endpoints = await client.updateEndpoints(record, request.endpoints);
+    if (request.kind === 'update_gateway_network_settings') network = await client.updateNetworkSettings(record, request.settings, {expectedNetworkVersion: request.expected_network_version ?? ''});
+    else if (request.kind === 'update_gateway_endpoints') endpoints = await client.updateEndpoints(record, request.endpoints, {expectedNetworkVersion: request.expected_network_version ?? ''});
     else if (request.kind === 'remove_gateway_member') {
       await client.removeMember(record, request.attachment_id, request.attachment_version);
       for (const session of liveGatewayEnvironmentSessions(record.connection_id, request.attachment_id)) {
@@ -6164,7 +6165,11 @@ async function manageRuntimeAttachmentFromLauncher(
     else if (request.kind === 'update_gateway_members') results = await client.updateMembers(record, request.items);
     await syncGatewayRecord(record, { force: true, mode: 'refresh_catalog', startPolicy: 'require_ready' }).catch(() => undefined);
     return { ...launcherActionSuccess('gateway_members_updated'), gateway_member_results: results, gateway_network_settings: network, gateway_endpoints: endpoints };
-  } catch (error) { return { ...gatewayActionFailure(record, error), gateway_error_code: error instanceof GatewayClientError ? error.code : undefined, gateway_operation_id: error instanceof GatewayClientError ? error.operationID : undefined }; }
+  } catch (error) {
+    if (error instanceof GatewayClientError && error.code === 'NETWORK_VERSION_CONFLICT') {
+      await syncGatewayRecord(record, {force:true, mode:'refresh_catalog', startPolicy:'require_ready'}).catch(() => undefined);
+    }
+    return { ...gatewayActionFailure(record, error), gateway_error_code: error instanceof GatewayClientError ? error.code : undefined, gateway_operation_id: error instanceof GatewayClientError ? error.operationID : undefined }; }
 }
 
 function gatewayActionFailure(record: GatewayRecord, error: unknown, gatewayEnvironmentID?: string): DesktopLauncherActionFailure {
@@ -20794,7 +20799,7 @@ async function manageRuntimeGatewayFromLauncher(request: Extract<DesktopLauncher
     const leavingMember = request.operation === 'leave'
       ? (await manageRuntimeGateway(endpoint, 'status')).attachments.find(member => member.gateway_id === request.gateway_id)
       : undefined;
-    const result = await manageRuntimeGateway(endpoint, request.operation, request.preview_id, request.gateway_id, request.route_impact_acknowledged);
+    const result = await manageRuntimeGateway(endpoint, request.operation, request.preview_id, request.gateway_id, request.route_impact_acknowledged, request.attachment_id, request.pending_only);
     if (!runtimeManagementTargetIsCurrent(target)) return launcherActionFailure('gateway_attachment_failed', 'environment', 'The Runtime connection changed. Reconnect to inspect enrollment.');
     if (leavingMember) {
       for (const record of await gatewayStore().list()) {

@@ -20,19 +20,20 @@ const attachmentHelp = `Usage:
   redeven-gateway operations query --operation-id ID [--state-root PATH]
   redeven-gateway invite [--state-root PATH]
   redeven-gateway endpoints show [--state-root PATH]
-  redeven-gateway endpoints set --file PATH [--state-root PATH]
+  redeven-gateway endpoints set --file PATH [--network-version HASH] [--state-root PATH]
   redeven-gateway clients access-code [--state-root PATH]
   redeven-gateway clients list [--state-root PATH]
   redeven-gateway clients revoke --client ID [--state-root PATH]
   redeven-gateway attachments list [--state-root PATH]
   redeven-gateway attachments remove --attachment ID --version N [--state-root PATH]
   redeven-gateway attachments reevaluate --attachment ID --version N [--state-root PATH]
-  redeven-gateway attachments policy --attachment ID --version N --egress inherit|allow|deny [--state-root PATH]
+  redeven-gateway attachments policy --attachment ID --version N --egress inherit|allow|deny [--expected-egress inherit|allow|deny] [--state-root PATH]
   redeven-gateway policy show [--state-root PATH]
   redeven-gateway policy set [--default-egress allow|deny] [--destinations host:443,host:8443] [--apply] [--state-root PATH]
 
 Invitation codes expire after ten minutes and can be used by one Runtime. The command prints the administrator's address and code; it never writes a join file.
 The endpoints file is a JSON array of endpoint_id, address, scope and priority.
+For saved drafts, use gateway.network_version from policy show or the original egress permission from attachments list.
 Policy set previews affected attachments; --apply saves with a version check.
 Egress is local network policy; an empty destination list disables forwarding.
 Mutating commands accept --operation-id ID. Preserve the ID to query an uncertain result.
@@ -52,6 +53,8 @@ func (c *cli) attachmentCmd(args []string) int {
 	filePath := flags.String("file", "", "JSON file containing administrator-confirmed connection endpoints")
 	clientKeyID := flags.String("client", "", "Client key ID")
 	member := flags.String("attachment", "", "Runtime attachment ID")
+	networkVersion := flags.String("network-version", "", "Network version at the start of editing")
+	originalPermission := flags.String("expected-egress", "", "Egress permission at the start of editing")
 	version := flags.Int64("version", 0, "Expected attachment version")
 	cloud := flags.String("egress", "", "Runtime egress permission: inherit, allow, deny")
 	defaultCloud := flags.String("default-egress", "", "New attachment default: allow, deny")
@@ -88,6 +91,12 @@ func (c *cli) attachmentCmd(args []string) int {
 	default:
 		valid = false
 	}
+	if *networkVersion != "" {
+		valid = valid && command == "endpoints" && action == "set" && len(*networkVersion) == 64
+	}
+	if *originalPermission != "" {
+		valid = valid && command == "attachments" && action == "policy" && (*originalPermission == "inherit" || *originalPermission == "allow" || *originalPermission == "deny")
+	}
 	if !valid {
 		writeText(c.stderr, attachmentHelp)
 		return 2
@@ -105,6 +114,13 @@ func (c *cli) attachmentCmd(args []string) int {
 		client.operationID = rand.Text()
 	}
 	var result any
+	var baseline gp.CatalogResponse
+	if command == "endpoints" && action == "set" && *networkVersion == "" || command == "attachments" && action == "policy" && *originalPermission == "" {
+		if err := client.request(ctx, "/gateway/v6/catalog", gp.CatalogRequest{ProtocolVersion: gp.Version}, &baseline); err != nil {
+			writeError(c.stderr, err.Error())
+			return 1
+		}
+	}
 	switch command + "/" + action {
 	case "operations/query":
 		err = client.request(ctx, "/gateway/v6/operations/query", gp.CatalogRequest{ProtocolVersion: gp.Version}, &result)
@@ -128,8 +144,11 @@ func (c *cli) attachmentCmd(args []string) int {
 			writeError(c.stderr, "invalid connection endpoints file")
 			return 2
 		}
+		if *networkVersion == "" {
+			*networkVersion = baseline.Gateway.NetworkVersion
+		}
 		var updated gp.EndpointUpdateResponse
-		err = client.request(ctx, "/gateway/v6/endpoints", gp.EndpointUpdateRequest{ProtocolVersion: gp.Version, Endpoints: endpoints}, &updated)
+		err = client.request(ctx, "/gateway/v6/endpoints", gp.EndpointUpdateRequest{ExpectedNetworkVersion: *networkVersion, ProtocolVersion: gp.Version, Endpoints: endpoints}, &updated)
 		result = updated.Endpoints
 	case "invite/":
 		var delivery gp.InvitationCodeDelivery
@@ -140,8 +159,15 @@ func (c *cli) attachmentCmd(args []string) int {
 	case "attachments/reevaluate":
 		err = client.request(ctx, "/gateway/v6/attachments/reevaluate", gp.RemoveMemberRequest{ProtocolVersion: gp.Version, AttachmentID: *member, ExpectedAttachmentVersion: *version}, &result)
 	case "attachments/policy":
+		expected := gp.EgressPermission(*originalPermission)
+		for _, item := range baseline.Attachments {
+			if item.AttachmentID == *member {
+				expected = item.EgressPermission
+				break
+			}
+		}
 		var results []gp.MemberOperationResult
-		err = client.request(ctx, "/gateway/v6/attachments/policy", gp.UpdateMembersRequest{ProtocolVersion: gp.Version, Items: []gp.MemberPolicyUpdate{{AttachmentID: *member, ExpectedAttachmentVersion: *version, EgressPermission: gp.EgressPermission(*cloud)}}}, &results)
+		err = client.request(ctx, "/gateway/v6/attachments/policy", gp.UpdateMembersRequest{ProtocolVersion: gp.Version, Items: []gp.MemberPolicyUpdate{{ExpectedEgressPermission: expected, AttachmentID: *member, ExpectedAttachmentVersion: *version, EgressPermission: gp.EgressPermission(*cloud)}}}, &results)
 		result = results
 	default:
 		var catalog gp.CatalogResponse

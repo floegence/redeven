@@ -246,6 +246,11 @@ func (s *Server) Start(ctx context.Context) (*http.Server, []net.Listener, error
 		return nil, nil, err
 	}
 	socketPath := filepath.Join(socketDirectory, "host.sock")
+	// macOS sockaddr_un permits 103 path bytes plus the terminator. Desktop
+	// and CLI discover this private socket through the published address.
+	if len(socketPath) > 103 {
+		socketPath = filepath.Join(socketDirectory, "s")
+	}
 	admin, err := net.Listen("unix", socketPath)
 	if err != nil {
 		_ = os.RemoveAll(socketDirectory)
@@ -454,8 +459,8 @@ func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {
 		writeResult(w, nil, err)
 		return
 	}
-	endpoint := s.members.Endpoint()
-	metadata.ListenerAddress = endpoint.ListenAddress
+	endpoint := s.members.NetworkSettings()
+	metadata.ListenerAddress = endpoint.ListenAddresses[0]
 	metadata.ListenerAddresses = append([]string(nil), endpoint.ListenAddresses...)
 	s.listenerMu.Lock()
 	metadata.ListenerRunning = len(s.listenerAddresses) > 0
@@ -464,10 +469,11 @@ func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {
 	metadata.AllowedHosts = append([]string{}, endpoint.AllowedHosts...)
 	if client.Permissions.ManageNetwork {
 		metadata.ForwardedOrigins = endpoint.ForwardedOrigins
+		metadata.NetworkVersion = gatewaymembership.NetworkVersion(endpoint)
 	}
 	s.listenerMu.Unlock()
 	metadata.EndpointLastUsedAt = s.members.EndpointUsage()
-	metadata.Endpoints, metadata.TLSRootPEM, metadata.Permissions = s.members.Endpoints(), endpoint.RootPEM, client.Permissions
+	metadata.Endpoints, metadata.TLSRootPEM, metadata.Permissions = endpoint.Endpoints, s.members.Endpoint().RootPEM, client.Permissions
 	members := make([]gp.RuntimeAttachment, 0, len(records))
 	for _, record := range records {
 		if record.Member.State != "active" {
@@ -491,15 +497,19 @@ func (s *Server) handleNetworkSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "NETWORK_CONFIGURATION_REQUIRED")
 		return
 	}
-	if err := s.members.UpdateNetworkSettings(request.Settings); err != nil {
+	settings, err := s.members.SaveNetworkSettings(request.ExpectedNetworkVersion, request.Settings)
+	if errors.Is(err, gatewaymembership.ErrConflict) {
+		writeError(w, http.StatusConflict, "NETWORK_VERSION_CONFLICT")
+		return
+	}
+	if err != nil {
 		writeResult(w, nil, err)
 		return
 	}
-	settings := s.members.NetworkSettings()
 	s.listenerMu.Lock()
 	restart := len(s.listenerAddresses) > 0 && !slices.Equal(s.activeBindings, settings.ListenAddresses)
 	s.listenerMu.Unlock()
-	writeResult(w, gp.NetworkSettingsResponse{ProtocolVersion: gp.Version, Settings: settings, RestartRequired: restart}, nil)
+	writeResult(w, gp.NetworkSettingsResponse{NetworkVersion: gatewaymembership.NetworkVersion(settings), ProtocolVersion: gp.Version, Settings: settings, RestartRequired: restart}, nil)
 }
 
 func (s *Server) handleEndpoints(w http.ResponseWriter, r *http.Request) {
@@ -512,11 +522,16 @@ func (s *Server) handleEndpoints(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "NETWORK_CONFIGURATION_REQUIRED")
 		return
 	}
-	if err := s.members.UpdateEndpoints(request.Endpoints); err != nil {
+	settings, err := s.members.SaveEndpoints(request.ExpectedNetworkVersion, request.Endpoints)
+	if errors.Is(err, gatewaymembership.ErrConflict) {
+		writeError(w, http.StatusConflict, "NETWORK_VERSION_CONFLICT")
+		return
+	}
+	if err != nil {
 		writeResult(w, nil, err)
 		return
 	}
-	writeResult(w, gp.EndpointUpdateResponse{ProtocolVersion: gp.Version, Endpoints: s.members.Endpoints()}, nil)
+	writeResult(w, gp.EndpointUpdateResponse{NetworkVersion: gatewaymembership.NetworkVersion(settings), ProtocolVersion: gp.Version, Endpoints: settings.Endpoints}, nil)
 }
 
 func (s *Server) handleInvitation(w http.ResponseWriter, r *http.Request) {

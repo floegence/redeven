@@ -25,6 +25,20 @@ function mount(perform: ReturnType<typeof vi.fn>, currentClientKeyID?: string) {
 afterEach(() => { dispose?.(); document.body.replaceChildren(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('Gateway client enrollment', () => {
+  it('keeps a confirmed revocation when refreshing the list fails and retries only the read', async () => {
+    const client = { client_key_id: 'studio', client_name: 'Studio', paired_at_unix_ms: 1, revoked_at_unix_ms: 0 };
+    const perform = vi.fn().mockResolvedValueOnce({ok:true, gateway_clients:[client]})
+      .mockResolvedValueOnce({ok:true}).mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ok:true, gateway_clients:[{...client, revoked_at_unix_ms: 10}]});
+    mount(perform); await settle();
+    button('gatewayClients.revoke').click(); await settle();
+    button('gatewayClients.confirmRevoke').click(); await settle();
+    expect(document.body.textContent).toContain(i18n.t('gatewayClients.revoked'));
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(i18n.t('gatewayMembers.refreshFailed'));
+    button('common.refresh').click(); await settle();
+    expect(perform.mock.calls.map(([r]) => r.kind)).toEqual(['list_gateway_clients', 'revoke_gateway_client', 'list_gateway_clients', 'list_gateway_clients']);
+  });
+
   it('shows list failures on the clients page and recovers through refresh', async () => {
     const perform = vi.fn().mockResolvedValueOnce({ ok: false }).mockResolvedValue({ ok: true, gateway_clients: [] });
     mount(perform); await settle();
@@ -181,4 +195,21 @@ describe('Gateway client enrollment', () => {
     expect(document.body.textContent).not.toContain('old-secret');
     expect(perform.mock.calls[1]?.[0]).toEqual({ kind: 'list_gateway_clients', connection_id: 'gateway-two' });
   });
+});
+
+it('follows a new default address and retains a manually entered address', async () => {
+  const perform = vi.fn().mockResolvedValue({ok:true, gateway_clients:[]});
+  vi.stubGlobal('redevenDesktopLauncher', {performAction:perform});
+  const root = document.createElement('div'); document.body.append(root);
+  const [host, setHost] = createSignal('alpha');
+  dispose = render(() => <GatewayClientsPanel connectionID="one" enrolling onEnrollmentChange={() => {}} i18n={i18n}
+    endpoints={[{endpoint_id:'lan',address:`https://${host()}.example`,scope:'lan',priority:0}]} />, root);
+  await settle();
+  const field = document.querySelector<HTMLInputElement>('[data-gateway-client-enrollment] input')!;
+  setHost('beta'); await settle();
+  expect(field.value).toBe('https://beta.example');
+  field.value = 'https://custom.example'; field.dispatchEvent(new Event('input',{bubbles:true}));
+  setHost('gamma'); await settle();
+  expect(field.value).toBe('https://custom.example');
+  expect(perform).toHaveBeenCalledOnce();
 });

@@ -10,6 +10,7 @@
     "copyLink": "复制链接"
   },
   "gatewayWorkspace": {
+    "accessEmpty": "暂无可用环境。请刷新或联系网关管理员。",
     "addresses": "访问地址",
     "editAddress": "编辑",
     "connectionSaved": "连接已保存",
@@ -87,8 +88,8 @@
     "noManagedEnvironments": "请先在 Welcome 中添加可管理的本机或远程环境。",
     "connectExisting": "接入已有网关",
     "connectExistingHelp": "使用服务地址及已有授权，或管理员提供的访问码。",
-    "deployNew": "部署新网关",
-    "deployNewHelp": "选择本机或远程主机，然后明确启动服务。",
+    "deployNew": "管理主机上的网关",
+    "deployNewHelp": "在本机、SSH 主机或容器上管理已有服务，或部署新服务。",
     "joined": "环境已连通",
     "waiting": "已加入，等待连接",
     "joinedHelp": "连接关系已保存，检查连接不会再次消耗邀请码。",
@@ -3052,7 +3053,7 @@
     "validationSshPasswordRequired": "使用密码认证时必须填写 SSH 密码。",
     "gatewayAccessCode": "访问码",
     "gatewayAccessCodePlaceholder": "网关管理员提供的一次性代码",
-    "gatewayAccessCodeHelp": "请私下将 Gateway 地址和访问码发送给客户端。访问码 10 分钟内有效，只能使用一次；不授予 Gateway 管理权，也不替代运行时登录。"
+    "gatewayAccessCodeHelp": "请向网关管理员索取一次性访问码。已获授权的连接无需新访问码。"
   },
   "confirm": {
     "reinstallTargetTitle": "重装此环境？",
@@ -4068,7 +4069,10 @@
     "sshPassword": "SSH 密码",
     "sshAuthenticationRequired": "请输入 SSH 密码以连接此环境。",
     "sshAuthenticationFailed": "SSH 认证失败，请检查密码后重试。",
-    "sshPasswordHelp": "密码仅用于本次连接，不会保存。"
+    "sshPasswordHelp": "密码仅用于本次连接，不会保存。",
+    "cancelPending": "取消待处理的接入",
+    "newCodeHelp": "请求被拒绝。请取消未完成的接入，使用新邀请码。",
+    "pendingRemovals": "待移除的旧连接数为 {count}"
   },
   "gatewayMembership": {
     "not_joined": "未连接",
@@ -4148,7 +4152,9 @@
     "egressImpact": "出口变更只影响经过此代理的流量，独立 Gateway 访问保持可用。",
     "egressAllowed": "出站策略允许访问",
     "egressDenied": "出站策略拒绝访问",
-    "egressPolicyHelp": "策略授权不代表已验证目标地址的连通性。"
+    "egressPolicyHelp": "策略授权不代表已验证目标地址的连通性。",
+    "invalidDestination": "请检查第 {line} 行。每行填写一组主机和端口，最多 64 条，不能重复。",
+    "reissueWarning": "生成新邀请码会使之前未使用的邀请码失效。"
   },
   "gatewayClients": {
     "connectionSettings": "连接设置",
@@ -4171,7 +4177,8 @@
     "lastSeen": "最近访问",
     "codeHelpTitle": "如何使用访问码",
     "currentDevice": "当前设备",
-    "reauthorize": "重新授权此设备"
+    "reauthorize": "重新授权此设备",
+    "addressChanged": "该地址已移除，请重新选择或输入地址。"
   },
   "gatewayDiscovery": {
     "savedGateway": "已保存的 Gateway",
@@ -4186,6 +4193,7 @@
     "invitationIntro": "选择已保存的 Gateway，或输入收到的接入地址和邀请码。"
   },
   "gatewayNetwork": {
+    "merge": "保留已编辑字段，合并其他更改",
     "addressPlaceholder": "https://gateway.example.com:7443",
     "listenTitle": "本机监听",
     "forwardTo": "{address} 的转发目标",
@@ -4206,7 +4214,9 @@
     "saved": "网络设置已保存。",
     "restartRequired": "请重启 Gateway，使已保存的绑定地址生效。",
     "listenAddressPlaceholder": "0.0.0.0:7443, [::]:7443",
-    "allowedHostsPlaceholder": "gateway.example, 192.168.1.10"
+    "allowedHostsPlaceholder": "gateway.example, 192.168.1.10",
+    "conflict": "网络设置已更改。请核对下方的最新配置后再保存。",
+    "reload": "放弃草稿，载入最新配置"
   },
   "gatewayConnections": {
     "unpairTitle": "取消 Gateway 配对",
@@ -4214,7 +4224,7 @@
     "select": "选择 Gateway",
     "unpairImpact": "将停止通过此 Gateway 访问，其他连接不受影响。",
     "cloudImpact": "通过此 Gateway 的 Redeven Cloud 访问也将中断。",
-    "cloudChanged": "Cloud 访问已变更，请重新打开以确认影响。",
+    "cloudChanged": "Cloud 访问已变化。请核对当前路由并重新确认。",
     "empty": "尚未配对 Gateway。",
     "unavailable": "授权 Desktop 访问此网关后，即可打开环境窗口。",
     "tab": "Gateway"

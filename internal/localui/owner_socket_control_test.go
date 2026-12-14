@@ -19,12 +19,12 @@ import (
 func TestGatewayOnlyOwnerCanManageAttachmentshipWithoutTCP(t *testing.T) {
 	s := newTestServer(t, accessgate.New(accessgate.Options{}))
 	s.a = newRuntimeHealthTestAgent(t, s.configPath, s.accessGate)
-	socketDir, err := os.MkdirTemp("", "rdv-member-*")
+	socketDir, err := os.MkdirTemp("", "g")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer os.RemoveAll(socketDir)
-	s.runtimeControlSockPath = filepath.Join(socketDir, "control.sock")
+	s.runtimeControlSockPath = filepath.Join(socketDir, "c")
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	if err := s.StartGatewayOnly(ctx); err != nil {

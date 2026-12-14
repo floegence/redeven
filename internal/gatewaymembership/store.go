@@ -30,6 +30,8 @@ var (
 	ErrCapacity = errors.New("ATTACHMENT_CAPACITY")
 )
 
+const invitationRecoveryWindow = 24 * time.Hour
+
 type GatewayIdentity struct {
 	ID          string
 	DisplayName string
@@ -308,11 +310,14 @@ func (s *Store) EndpointOrigins() []string {
 // UpdateEndpoints replaces only the administrator-confirmed Runtime paths.
 // Listener binding, Gateway identity and member credentials remain unchanged.
 func (s *Store) UpdateEndpoints(endpoints []gp.GatewayEndpoint) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.updateEndpointsLocked(endpoints)
+}
+func (s *Store) updateEndpointsLocked(endpoints []gp.GatewayEndpoint) error {
 	if len(endpoints) > 0 && validateStoredEndpoints(endpoints) != nil {
 		return ErrState
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if len(endpoints) == 0 {
 		if len(s.state.AdvertisedEndpoints) == 0 {
 			return nil
@@ -495,7 +500,7 @@ func (s *Store) issueInvitation(createdBy, commandID string, deadline time.Time)
 		}
 	}
 	for key, record := range next.Invitations {
-		if (record.Response == nil && record.EndpointReceipt == nil && record.ExpiresAtUnixMS+int64(24*time.Hour/time.Millisecond) <= now.UnixMilli()) || (record.Response != nil && (record.Response.ClientExpiresAtUnixMS <= now.UnixMilli() || (record.ExpiresAtUnixMS <= now.UnixMilli() && next.Members[record.Response.AttachmentID].Member.State != "active"))) {
+		if (record.Response == nil && record.ExpiresAtUnixMS+invitationRecoveryWindow.Milliseconds() <= now.UnixMilli()) || (record.Response != nil && (record.Response.ClientExpiresAtUnixMS <= now.UnixMilli() || (record.ExpiresAtUnixMS <= now.UnixMilli() && next.Members[record.Response.AttachmentID].Member.State != "active"))) {
 			delete(next.Invitations, key)
 		}
 	}

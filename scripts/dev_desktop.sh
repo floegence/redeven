@@ -211,7 +211,7 @@ resolve_development_state_root() {
 	instance_checksum="$(printf '%s\0%s' "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" | cksum | awk '{print $1}')"
 	DEVELOPMENT_INSTANCE_ID="rdi-${instance_checksum}"
 	DEVELOPMENT_PORT_BASE=$((24000 + (instance_checksum % 6000) * 4))
-	DEVELOPMENT_PORT_LEASE_ROOT="$(resolve_absolute_path "${HOME:?HOME is required}/.redeven-dev/.port-leases")"
+	DEVELOPMENT_PORT_LEASE_ROOT="$(resolve_absolute_path "${FLOEGENCE_TEST_RUN_DIR:-${HOME:?HOME is required}/.redeven-dev}/.port-leases")"
 	DEVELOPMENT_DESKTOP_PID_FILE="$DEVELOPMENT_STATE_ROOT/desktop/dev-electron-v1.pid"
 
   user_state_root="$(resolve_absolute_path "${HOME:?HOME is required}/.redeven")"

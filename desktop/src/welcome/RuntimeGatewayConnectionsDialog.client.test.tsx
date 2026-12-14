@@ -47,7 +47,7 @@ it('requires an explicit Gateway target and warns only for the selected Cloud ow
  expect(document.body.textContent).toContain(i18n.t('gatewayConnections.cloudImpact'));
  f.refresh();await settle();expect(select.value).toBe('two');expect(f.perform).toHaveBeenCalledOnce();
  button(i18n.t('gatewayConnections.unpair')).click();await settle();
- expect(f.perform.mock.calls.at(-1)?.[0]).toEqual({kind:'manage_runtime_gateway',runtime_target_id:'ssh:runtime',operation:'leave',gateway_id:'two',route_impact_acknowledged:true});
+ expect(f.perform.mock.calls.at(-1)?.[0]).toEqual({kind:'manage_runtime_gateway',runtime_target_id:'ssh:runtime',operation:'leave',gateway_id:'two',attachment_id:two.attachment_id,route_impact_acknowledged:true});
  expect(f.changed).toHaveBeenCalledOnce();expect(f.close).toHaveBeenCalledOnce();
 });
 it('confirms a single pairing directly without a selector or Cloud migration choice',async()=>{
@@ -96,4 +96,16 @@ it('requires revalidation after membership identity changes without replacing th
  button(i18n.t('gatewayConnections.unpair')).click();expect(f.perform).toHaveBeenCalledOnce();
  openTargetFeedback(document); button(i18n.t('interactionContinuity.revalidate')).click();await settle();
  expect(button(i18n.t('gatewayConnections.unpair')).disabled).toBe(false);
+});
+
+it('requires a fresh confirmation after Cloud switches to the selected member', async () => {
+  const f = mount([one]); await settle();
+  f.perform.mockResolvedValueOnce({ok:false, gateway_error_code:'GATEWAY_ROUTE_IMPACT_REQUIRED'})
+    .mockResolvedValueOnce({ok:true, gateway_membership:gatewaySnapshot([{...one,route_selected:true}])});
+  button(i18n.t('gatewayConnections.unpair')).click(); await settle();
+  expect(f.perform.mock.calls.map(([request]) => request.operation)).toEqual(['status','leave','status']);
+  expect(document.body.textContent).toContain(i18n.t('gatewayConnections.cloudImpact'));
+  expect(f.close).not.toHaveBeenCalled();
+  button(i18n.t('gatewayConnections.unpair')).click(); await settle();
+  expect(f.perform.mock.calls.at(-1)?.[0]).toMatchObject({attachment_id:one.attachment_id,route_impact_acknowledged:true});
 });

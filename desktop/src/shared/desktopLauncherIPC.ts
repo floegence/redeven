@@ -675,7 +675,7 @@ export type DesktopLauncherActionRequest = Readonly<
   | ({kind: 'manage_runtime_cloud'; runtime_target_id: DesktopRuntimeTargetID} & RuntimeCloudOperation)
   | { kind: 'close_runtime_gateway'; runtime_target_id: DesktopRuntimeTargetID; connection_token: number }
   | { kind: 'manage_runtime_gateway'; runtime_target_id: DesktopRuntimeTargetID; connection_token?: number; operation: 'preview'; address: string; code: string; purpose: GatewayEnrollmentPurpose }
-  | { kind: 'manage_runtime_gateway'; runtime_target_id: DesktopRuntimeTargetID; connection_token?: number; ssh_password?: string; operation: GatewayAttachmentOperation; preview_id?: string; gateway_id?: string; route_impact_acknowledged?: boolean }
+  | { kind: 'manage_runtime_gateway'; runtime_target_id: DesktopRuntimeTargetID; connection_token?: number; ssh_password?: string; operation: GatewayAttachmentOperation; preview_id?: string; gateway_id?: string; attachment_id?: string; pending_only?: boolean; route_impact_acknowledged?: boolean }
   | {
       kind: 'open_local_environment';
       environment_id: string;
@@ -875,12 +875,12 @@ export type DesktopLauncherActionRequest = Readonly<
   | { kind: 'issue_gateway_access_code'; connection_id: string }
   | { kind: 'list_gateway_clients'; connection_id: string }
   | { kind: 'revoke_gateway_client'; connection_id: string; client_key_id: string }
-  | { kind: 'update_gateway_network_settings'; connection_id: string; settings: GatewayNetworkSettings }
-  | { kind: 'update_gateway_endpoints'; connection_id: string; endpoints: readonly GatewayEndpoint[] }
+  | { kind: 'update_gateway_network_settings'; connection_id: string; expected_network_version?: string; settings: GatewayNetworkSettings }
+  | { kind: 'update_gateway_endpoints'; connection_id: string; expected_network_version?: string; endpoints: readonly GatewayEndpoint[] }
   | { kind: 'remove_gateway_member'; connection_id: string; attachment_id: string; attachment_version: number }
   | { kind: 'reevaluate_gateway_egress'; connection_id: string; attachment_id: string; attachment_version: number }
   | { kind: 'update_gateway_policy'; connection_id: string; policy: GatewayPolicy }
-  | { kind: 'update_gateway_members'; connection_id: string; items: readonly { attachment_id: string; expected_attachment_version: number; egress_permission: GatewayEgressPermission }[] }
+  | { kind: 'update_gateway_members'; connection_id: string; items: readonly { attachment_id: string; expected_attachment_version: number; expected_egress_permission: GatewayEgressPermission; egress_permission: GatewayEgressPermission }[] }
   | { kind: 'set_environment_access_route'; environment_id: string; route_id: string }
   | {
       kind: 'delete_environment_registration';
@@ -921,7 +921,7 @@ export type DesktopLauncherActionSuccess = Readonly<{
   gateway_member_results?: readonly RuntimeAttachmentOperationResult[];
   gateway_membership?: GatewayAttachmentSnapshot;
   gateway_endpoints?: readonly GatewayEndpoint[];
-  gateway_network_settings?: Readonly<{ settings: GatewayNetworkSettings; restart_required: boolean }>;
+  gateway_network_settings?: Readonly<{ network_version?: string; settings: GatewayNetworkSettings; restart_required: boolean }>;
   ok: true;
   outcome: DesktopLauncherActionOutcome;
   environment_id?: string;
@@ -1209,10 +1209,14 @@ export function normalizeDesktopLauncherActionRequest(value: unknown): DesktopLa
     case 'update_gateway_network_settings': {
       const input = candidate as Record<string, unknown>, connection_id = compact(input.connection_id);
       const settings = normalizeGatewayNetworkSettings(input.settings);
-      return connection_id && settings ? {kind, connection_id, settings} : null;
+      const expected_network_version = compact(input.expected_network_version);
+      if (input.expected_network_version !== undefined && !/^[0-9a-f]{64}$/u.test(expected_network_version)) return null;
+      return connection_id && settings ? {kind, connection_id, settings, ...(expected_network_version ? {expected_network_version} : {})} : null;
     }
     case 'update_gateway_endpoints': {
       const input = candidate as Record<string, unknown>, connection_id = compact(input.connection_id);
+      const expected_network_version = compact(input.expected_network_version);
+      if (input.expected_network_version !== undefined && !/^[0-9a-f]{64}$/u.test(expected_network_version)) return null;
       if (!connection_id || !Array.isArray(input.endpoints) || input.endpoints.length > 16) return null;
       const endpoints: GatewayEndpoint[] = [];
       for (const raw of input.endpoints) {
@@ -1226,7 +1230,7 @@ export function normalizeDesktopLauncherActionRequest(value: unknown): DesktopLa
       }
       return new Set(endpoints.map(item => item.endpoint_id)).size === endpoints.length
         && new Set(endpoints.map(item => item.address)).size === endpoints.length
-        ? { kind, connection_id, endpoints } : null;
+        ? { kind, connection_id, endpoints, ...(expected_network_version ? {expected_network_version} : {}) } : null;
     }
     case 'remove_gateway_member':
     case 'reevaluate_gateway_egress': {
@@ -1246,13 +1250,14 @@ export function normalizeDesktopLauncherActionRequest(value: unknown): DesktopLa
     case 'update_gateway_members': {
       const input = candidate as Record<string, unknown>, connection_id = compact(input.connection_id);
       if (!connection_id || !Array.isArray(input.items) || !input.items.length || input.items.length > 1024) return null;
-      const items: { attachment_id: string; expected_attachment_version: number; egress_permission: GatewayEgressPermission }[] = [];
+      const items: { attachment_id: string; expected_attachment_version: number; expected_egress_permission: GatewayEgressPermission; egress_permission: GatewayEgressPermission }[] = [];
       for (const raw of input.items) {
         if (!raw || typeof raw !== 'object') return null;
         const item = raw as Record<string, unknown>, attachment_id = compact(item.attachment_id);
         if (!attachment_id || !Number.isSafeInteger(item.expected_attachment_version) || Number(item.expected_attachment_version) < 1
+          || !['inherit', 'allow', 'deny'].includes(String(item.expected_egress_permission))
           || !['inherit', 'allow', 'deny'].includes(String(item.egress_permission))) return null;
-        items.push({ attachment_id, expected_attachment_version: Number(item.expected_attachment_version), egress_permission: item.egress_permission as GatewayEgressPermission });
+        items.push({ attachment_id, expected_attachment_version: Number(item.expected_attachment_version), expected_egress_permission: item.expected_egress_permission as GatewayEgressPermission, egress_permission: item.egress_permission as GatewayEgressPermission });
       }
       return new Set(items.map(item => item.attachment_id)).size === items.length ? { kind, connection_id, items } : null;
     }
@@ -1622,14 +1627,16 @@ export function normalizeDesktopLauncherActionRequest(value: unknown): DesktopLa
         return { kind, runtime_target_id: runtimeTargetID as DesktopRuntimeTargetID, operation, ...connection, address: input.address, code: input.code, purpose: input.purpose as GatewayEnrollmentPurpose };
       }
       const confirming = operation === 'join' || operation === 'replace' || operation === 'update-endpoints';
-      if (Object.keys(input).some(key => !['kind','runtime_target_id','operation','preview_id','gateway_id','route_impact_acknowledged','connection_token','ssh_password'].includes(key))
-        || !['join','replace','update-endpoints','status','retry','leave'].includes(operation)
+      if (Object.keys(input).some(key => !['kind','runtime_target_id','operation','preview_id','gateway_id','attachment_id','pending_only','route_impact_acknowledged','connection_token','ssh_password'].includes(key))
+        || !['join','replace','update-endpoints','status','retry','retry-removals','leave'].includes(operation)
         || (confirming ? typeof input.preview_id !== 'string' || !/^[a-zA-Z0-9_-]{43}$/u.test(input.preview_id) : input.preview_id !== undefined)) return null;
       const gatewayID = compact(input.gateway_id);
       if (input.gateway_id !== undefined && (!['retry','leave'].includes(operation) || !gatewayID || gatewayID.length > 256)) return null;
+      if (input.attachment_id !== undefined && (operation !== 'leave' || !gatewayID || typeof input.attachment_id !== 'string' || !/^[A-Za-z0-9_-]{1,256}$/u.test(input.attachment_id))) return null;
+      if (input.pending_only !== undefined && (!input.attachment_id || input.pending_only !== true || input.route_impact_acknowledged)) return null;
       if (input.route_impact_acknowledged !== undefined && (operation !== 'leave' || typeof input.route_impact_acknowledged !== 'boolean')) return null;
       return { kind, runtime_target_id: runtimeTargetID as DesktopRuntimeTargetID, operation: operation as GatewayAttachmentOperation, ...connection,
-        ...(typeof input.ssh_password === 'string' ? { ssh_password: input.ssh_password } : {}), ...(gatewayID ? {gateway_id: gatewayID} : {}), ...(input.route_impact_acknowledged === true ? {route_impact_acknowledged: true} : {}), ...(confirming ? { preview_id: input.preview_id as string } : {}) };
+        ...(typeof input.ssh_password === 'string' ? { ssh_password: input.ssh_password } : {}), ...(gatewayID ? {gateway_id: gatewayID} : {}), ...(typeof input.attachment_id === 'string' ? {attachment_id:input.attachment_id} : {}), ...(input.pending_only ? {pending_only:true} : {}), ...(input.route_impact_acknowledged === true ? {route_impact_acknowledged: true} : {}), ...(confirming ? { preview_id: input.preview_id as string } : {}) };
     }
     case 'start_gateway':
     case 'stop_gateway':

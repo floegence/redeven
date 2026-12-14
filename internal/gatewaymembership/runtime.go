@@ -26,30 +26,32 @@ import (
 // RuntimeConfig owns one independent Gateway membership. Optional Cloud binding
 // state refers to a selected member instead of carrying a second Gateway route.
 type RuntimeConfig struct {
-	Revision              uint64                          `json:"revision"`
-	Leaving               bool                            `json:"leaving"`
-	ProtocolVersion       string                          `json:"protocol_version"`
-	GatewayID             string                          `json:"gateway_id"`
-	GatewayName           string                          `json:"gateway_name,omitempty"`
-	GatewayEndpoints      []gp.GatewayEndpoint            `json:"gateway_endpoints,omitempty"`
-	LastEndpointID        string                          `json:"last_endpoint_id,omitempty"`
-	GatewayPublicKey      string                          `json:"gateway_public_key"`
-	GatewayTLSRootPEM     string                          `json:"gateway_tls_root_pem"`
-	AttachmentID          string                          `json:"attachment_id"`
-	AttachmentVersion     int64                           `json:"attachment_version"`
-	RuntimePublicID       string                          `json:"runtime_public_id"`
-	PrivateKeyB64u        string                          `json:"private_key_b64u"`
-	ClientPrivateKeyPEM   string                          `json:"client_private_key_pem"`
-	ClientCertificatePEM  string                          `json:"client_certificate_pem"`
-	ClientExpiresAtUnixMS int64                           `json:"client_expires_at_unix_ms"`
-	Service               gp.MemberService                `json:"service"`
-	ServicePrivateKeyPEM  string                          `json:"service_private_key_pem"`
-	Delegation            gp.MemberDelegation             `json:"delegation"`
-	PendingJoin           *gp.MemberJoinRequest           `json:"pending_join,omitempty"`
-	PendingEndpointUpdate *gp.MemberEndpointUpdateRequest `json:"pending_endpoint_update,omitempty"`
-	PendingRotation       *RuntimeRotation                `json:"pending_rotation,omitempty"`
-	Spends                SpendHistory                    `json:"credential_spends,omitzero"`
-	retiredSpend          bool
+	Revision                      uint64                          `json:"revision"`
+	Leaving                       bool                            `json:"leaving"`
+	ProtocolVersion               string                          `json:"protocol_version"`
+	GatewayID                     string                          `json:"gateway_id"`
+	GatewayName                   string                          `json:"gateway_name,omitempty"`
+	GatewayEndpoints              []gp.GatewayEndpoint            `json:"gateway_endpoints,omitempty"`
+	LastEndpointID                string                          `json:"last_endpoint_id,omitempty"`
+	GatewayPublicKey              string                          `json:"gateway_public_key"`
+	GatewayTLSRootPEM             string                          `json:"gateway_tls_root_pem"`
+	AttachmentID                  string                          `json:"attachment_id"`
+	AttachmentVersion             int64                           `json:"attachment_version"`
+	RuntimePublicID               string                          `json:"runtime_public_id"`
+	PrivateKeyB64u                string                          `json:"private_key_b64u"`
+	ClientPrivateKeyPEM           string                          `json:"client_private_key_pem"`
+	ClientCertificatePEM          string                          `json:"client_certificate_pem"`
+	ClientExpiresAtUnixMS         int64                           `json:"client_expires_at_unix_ms"`
+	Service                       gp.MemberService                `json:"service"`
+	ServicePrivateKeyPEM          string                          `json:"service_private_key_pem"`
+	Delegation                    gp.MemberDelegation             `json:"delegation"`
+	PendingJoin                   *gp.MemberJoinRequest           `json:"pending_join,omitempty"`
+	EnrollmentRejected            bool                            `json:"enrollment_rejected,omitempty"`
+	ConfirmedEndpointInvitationID string                          `json:"confirmed_endpoint_invitation_id,omitempty"`
+	PendingEndpointUpdate         *gp.MemberEndpointUpdateRequest `json:"pending_endpoint_update,omitempty"`
+	PendingRotation               *RuntimeRotation                `json:"pending_rotation,omitempty"`
+	Spends                        SpendHistory                    `json:"credential_spends,omitzero"`
+	retiredSpend                  bool
 }
 
 func (r *RuntimeConfig) UnmarshalJSON(raw []byte) error {
@@ -347,6 +349,20 @@ func (r *RuntimeConfig) Enroll(ctx context.Context, persist func(*RuntimeConfig)
 	if r == nil || persist == nil {
 		return ErrState
 	}
+	err := r.deliverEnrollment(ctx, persist)
+	if (r.PendingJoin == nil && r.PendingEndpointUpdate == nil) || r.EnrollmentRejected || (!errors.Is(err, ErrDenied) && !errors.Is(err, ErrInvalidProof)) {
+		return err
+	}
+	rejected := r.Clone()
+	rejected.EnrollmentRejected = true
+	if saveErr := persist(rejected); saveErr != nil {
+		return saveErr
+	}
+	*r = *rejected
+	return err
+}
+
+func (r *RuntimeConfig) deliverEnrollment(ctx context.Context, persist func(*RuntimeConfig) error) error {
 	if r.PendingEndpointUpdate != nil {
 		return r.DeliverPendingEndpointUpdate(ctx, persist)
 	}
@@ -366,6 +382,7 @@ func (r *RuntimeConfig) Enroll(ctx context.Context, persist func(*RuntimeConfig)
 	if err := next.validateClient(); err != nil {
 		return err
 	}
+	next.EnrollmentRejected = false
 	next.PendingJoin = nil
 	if err := persist(next); err != nil {
 		return err

@@ -10,6 +10,7 @@
     "copyLink": "링크 복사"
   },
   "gatewayWorkspace": {
+    "accessEmpty": "사용 가능한 환경이 없습니다. 새로 고치거나 게이트웨이 관리자에게 문의하세요.",
     "addresses": "접속 주소",
     "editAddress": "편집",
     "connectionSaved": "연결 저장됨",
@@ -87,8 +88,8 @@
     "noManagedEnvironments": "먼저 Welcome에 관리 가능한 로컬 또는 원격 환경을 추가하세요.",
     "connectExisting": "기존 Gateway 연결",
     "connectExistingHelp": "서비스 주소와 기존 인증 정보 또는 관리자가 제공한 액세스 코드를 사용합니다.",
-    "deployNew": "새 Gateway 배포",
-    "deployNewHelp": "이 컴퓨터 또는 원격 호스트를 선택한 후 서비스를 명시적으로 시작합니다.",
+    "deployNew": "호스트의 게이트웨이 관리",
+    "deployNewHelp": "이 컴퓨터, SSH 호스트 또는 컨테이너에서 서비스를 관리하거나 설치합니다.",
     "joined": "환경 연결됨",
     "waiting": "등록됨, 연결 대기 중",
     "joinedHelp": "연결이 저장되었습니다. 연결을 확인해도 초대 코드가 다시 사용되지 않습니다.",
@@ -3052,7 +3053,7 @@
     "validationSshPasswordRequired": "SSH 비밀번호가 필요합니다.",
     "gatewayAccessCode": "접근 코드",
     "gatewayAccessCodePlaceholder": "게이트웨이 관리자의 일회성 코드",
-    "gatewayAccessCodeHelp": "Gateway 주소와 코드를 클라이언트에게 비공개로 전달하세요. 코드는 10분 동안 유효하며 한 번만 사용할 수 있습니다. Gateway 관리 권한을 부여하지 않으며 런타임 로그인은 별도로 필요합니다."
+    "gatewayAccessCodeHelp": "관리자에게 일회용 코드를 요청하세요. 승인된 연결에는 필요 없습니다."
   },
   "confirm": {
     "reinstallTargetTitle": "이 환경을 재설치할까요?",
@@ -4068,7 +4069,10 @@
     "sshPassword": "SSH 비밀번호",
     "sshAuthenticationRequired": "이 환경에 연결하려면 SSH 비밀번호를 입력하세요.",
     "sshAuthenticationFailed": "SSH 인증에 실패했습니다. 비밀번호를 확인한 후 다시 시도하세요.",
-    "sshPasswordHelp": "비밀번호는 이번 연결에만 사용되며 저장되지 않습니다."
+    "sshPasswordHelp": "비밀번호는 이번 연결에만 사용되며 저장되지 않습니다.",
+    "cancelPending": "대기 중인 등록 취소",
+    "newCodeHelp": "요청이 거부되었습니다. 등록을 취소하고 새 초대 코드를 사용하세요.",
+    "pendingRemovals": "삭제 대기 중인 이전 연결 수: {count}"
   },
   "gatewayMembership": {
     "not_joined": "연결되지 않음",
@@ -4148,7 +4152,9 @@
     "egressImpact": "변경은 이 프록시의 트래픽에만 적용됩니다. 독립 Gateway 접근은 계속 사용할 수 있습니다.",
     "egressAllowed": "아웃바운드 정책이 접근을 허용함",
     "egressDenied": "아웃바운드 정책이 접근을 거부함",
-    "egressPolicyHelp": "정책 권한은 대상에 연결할 수 있는지 확인한 결과가 아닙니다."
+    "egressPolicyHelp": "정책 권한은 대상에 연결할 수 있는지 확인한 결과가 아닙니다.",
+    "invalidDestination": "{line}행을 확인하세요. 고유한 호스트:포트를 한 줄에 하나씩 최대 64개 입력하세요.",
+    "reissueWarning": "새 초대를 만들면 사용하지 않은 이전 코드가 무효화됩니다."
   },
   "gatewayClients": {
     "connectionSettings": "연결 설정",
@@ -4171,7 +4177,8 @@
     "lastSeen": "최근 접근",
     "codeHelpTitle": "접근 코드 사용 방법",
     "currentDevice": "현재 기기",
-    "reauthorize": "이 기기 다시 승인"
+    "reauthorize": "이 기기 다시 승인",
+    "addressChanged": "삭제된 주소입니다. 다른 주소를 선택하거나 입력하세요."
   },
   "gatewayDiscovery": {
     "savedGateway": "저장된 Gateway",
@@ -4186,6 +4193,7 @@
     "invitationIntro": "저장된 Gateway를 선택하거나 공유받은 주소와 초대 코드를 입력하세요."
   },
   "gatewayNetwork": {
+    "merge": "수정한 항목을 유지하고 다른 변경 사항 가져오기",
     "addressPlaceholder": "https://gateway.example.com:7443",
     "listenTitle": "로컬 리스너",
     "forwardTo": "{address} 전달 대상",
@@ -4206,7 +4214,9 @@
     "saved": "네트워크 설정을 저장했습니다.",
     "restartRequired": "저장된 바인딩 주소를 적용하려면 Gateway를 재시작하세요.",
     "listenAddressPlaceholder": "0.0.0.0:7443, [::]:7443",
-    "allowedHostsPlaceholder": "gateway.example, 192.168.1.10"
+    "allowedHostsPlaceholder": "gateway.example, 192.168.1.10",
+    "conflict": "네트워크 설정이 변경되었습니다. 저장하기 전에 아래의 최신 값을 확인하세요.",
+    "reload": "초안 버리고 다시 로드"
   },
   "gatewayConnections": {
     "unpairTitle": "Gateway 페어링 해제",
@@ -4214,7 +4224,7 @@
     "select": "Gateway 선택",
     "unpairImpact": "이 Gateway를 통한 접근이 종료됩니다. 다른 연결은 유지됩니다.",
     "cloudImpact": "이 Gateway를 통한 Redeven Cloud 접근도 중단됩니다.",
-    "cloudChanged": "Cloud 접근이 변경되었습니다. 다시 열어 영향을 확인하세요.",
+    "cloudChanged": "Cloud 액세스가 변경되었습니다. 현재 경로를 검토하고 다시 확인하세요.",
     "empty": "페어링된 Gateway가 없습니다.",
     "unavailable": "환경 창을 열려면 이 게이트웨이에서 Desktop을 승인하세요.",
     "tab": "Gateway"

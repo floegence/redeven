@@ -275,11 +275,35 @@ describe('Gateway product navigation', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it('refreshes permissions from the selected Gateway', async () => {
+    const source = compactEnvironmentPreviewFixture().coverage.gateway_sources[0];
+    const perform = await mount({...source, connection_kind:'local_host', local_enabled:true, permissions:{access:true, manage_attachments:false, manage_network:false}});
+    await openGatewayAccess('Network');
+    document.querySelector<HTMLButtonElement>('.redeven-gateway-access-notice button')!.click(); await settle();
+    expect(perform.mock.calls.some(([request]) => request.kind === 'refresh_gateway' && request.connection_id === source.connection_id)).toBe(true);
+  });
+
+  it('offers start confirmation for a stopped host instead of an ineffective permission refresh', async () => {
+    const source = compactEnvironmentPreviewFixture().coverage.gateway_sources[0];
+    const perform = await mount({ ...source, connection_kind: 'local_host', local_enabled: true,
+      service_state: { status: 'not_started', can_start: true, can_stop: false, can_restart: false, can_update: false, can_pair_after_start: true },
+      permissions: { access: true, manage_attachments: false, manage_network: false } });
+    await openGatewayAccess('Network');
+    const action = document.querySelector<HTMLButtonElement>('.redeven-gateway-access-notice button')!;
+    expect(action.textContent).toContain('Start Gateway');
+    expect(perform).not.toHaveBeenCalled();
+    action.click(); await settle();
+    expect(perform).toHaveBeenCalledExactlyOnceWith({ kind: 'start_gateway', connection_id: source.connection_id });
+  });
+
   it('never grants host management to a URL connection with stale host permissions', async () => {
     const source = compactEnvironmentPreviewFixture().coverage.gateway_sources[0];
     const perform = await mount({ ...source, connection_kind: 'url', permissions: { access: true, manage_attachments: true, manage_network: true } });
-    await openGatewayAccess('Clients');
-    expect(document.querySelector('[data-gateway-management-page]')?.textContent).toContain('cannot change Gateway settings');
+    await openGatewayAccess('Overview');
+    const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-gateway-management-nav] button')];
+    expect(tabs.map(tab => tab.getAttribute('aria-controls'))).toEqual(['gateway-management-overview','gateway-management-runtimes']);
+    tabs[1].click(); await settle();
+    expect(selectedSection('runtimes')).toBe('page');
     expect(document.querySelector('.redeven-gateway-clients-panel')).toBeNull();
     expect(document.querySelector('[data-gateway-add-environment]')).toBeNull();
     expect(perform).not.toHaveBeenCalled();

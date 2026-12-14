@@ -22,6 +22,7 @@ import (
 // callbacks are bound to one locally approved member; a Gateway change creates
 // a new owner only after the old owner has been closed.
 type RuntimeConnection struct {
+	terminal   atomic.Pointer[flowersec.ConnectionSnapshot]
 	controller *flowersec.ConnectionController
 	source     *runtimeSource
 }
@@ -218,8 +219,13 @@ func NewRuntimeConnection(current func() *RuntimeConfig, persist func(*RuntimeCo
 	return &RuntimeConnection{controller: controller, source: source}, nil
 }
 
-func (r *RuntimeConnection) Snapshot() flowersec.ConnectionSnapshot { return r.controller.Snapshot() }
-func (r *RuntimeConnection) RetryNow() bool                         { return r.controller.RetryNow() }
+func (r *RuntimeConnection) Snapshot() flowersec.ConnectionSnapshot {
+	if failed := r.terminal.Load(); failed != nil {
+		return *failed
+	}
+	return r.controller.Snapshot()
+}
+func (r *RuntimeConnection) RetryNow() bool { return r.controller.RetryNow() }
 
 func (r *RuntimeConfig) memberDirectEndpoint(now time.Time) (string, error) {
 	if r == nil || r.Delegation.AttachmentID != r.AttachmentID || r.Delegation.GatewayID != r.GatewayID || r.Delegation.RuntimePublicID != r.RuntimePublicID {
@@ -287,6 +293,12 @@ func (r *RuntimeConnection) Run(ctx context.Context, application func(string) Ru
 			}
 		}
 		if snapshot.State == flowersec.ConnectionClosed || snapshot.State == flowersec.ConnectionFailed {
+			if snapshot.State == flowersec.ConnectionFailed {
+				// Controller.Close changes the snapshot to closed. Keep the final
+				// failure visible until the owner explicitly starts a new attempt.
+				failed := snapshot
+				r.terminal.Store(&failed)
+			}
 			if snapshot.Failure != nil {
 				return errors.Join(ErrDenied, snapshot.Failure.Error)
 			}

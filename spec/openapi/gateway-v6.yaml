@@ -1521,11 +1521,15 @@
             "items": {
               "$ref": "#/components/schemas/GatewayEndpoint"
             }
+          },
+          "expected_network_version": {
+            "type": "string"
           }
         },
         "required": [
           "protocol_version",
-          "endpoints"
+          "endpoints",
+          "expected_network_version"
         ]
       },
       "EndpointUpdateResponse": {
@@ -1542,11 +1546,15 @@
             "items": {
               "$ref": "#/components/schemas/GatewayEndpoint"
             }
+          },
+          "network_version": {
+            "type": "string"
           }
         },
         "required": [
           "protocol_version",
-          "endpoints"
+          "endpoints",
+          "network_version"
         ]
       },
       "GatewayMetadata": {
@@ -1614,6 +1622,9 @@
               "type": "string"
             },
             "description": "Maps advertised endpoint origins to their configured listen addresses."
+          },
+          "network_version": {
+            "type": "string"
           }
         },
         "required": [
@@ -2530,12 +2541,16 @@
           },
           "egress_permission": {
             "$ref": "#/components/schemas/EgressPermission"
+          },
+          "expected_egress_permission": {
+            "$ref": "#/components/schemas/EgressPermission"
           }
         },
         "required": [
           "attachment_id",
           "expected_attachment_version",
-          "egress_permission"
+          "egress_permission",
+          "expected_egress_permission"
         ]
       },
       "MemberOperationResult": {
@@ -2984,7 +2999,8 @@
         "additionalProperties": false,
         "required": [
           "protocol_version",
-          "settings"
+          "settings",
+          "expected_network_version"
         ],
         "properties": {
           "protocol_version": {
@@ -2992,6 +3008,9 @@
           },
           "settings": {
             "$ref": "#/components/schemas/GatewayNetworkSettings"
+          },
+          "expected_network_version": {
+            "type": "string"
           }
         }
       },
@@ -3000,7 +3019,8 @@
         "required": [
           "protocol_version",
           "settings",
-          "restart_required"
+          "restart_required",
+          "network_version"
         ],
         "properties": {
           "protocol_version": {
@@ -3011,6 +3031,9 @@
           },
           "restart_required": {
             "type": "boolean"
+          },
+          "network_version": {
+            "type": "string"
           }
         }
       },

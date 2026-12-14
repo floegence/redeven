@@ -42,6 +42,7 @@ export function RuntimeGatewayConnectionsDialog(props: Readonly<{
   onCleanup(() => { generation++; });
 
   const [invalidated, setInvalidated] = createSignal(false);
+  let changedRouteAttachment: string | undefined;
   async function revalidate(requestedGateway = selected()) {
     if (unavailable() || !mode() || busy()) return;
     const current = ++generation;
@@ -56,7 +57,13 @@ export function RuntimeGatewayConnectionsDialog(props: Readonly<{
       const available = result.gateway_membership.attachments ?? [];
       if (requestedGateway) setSelected(requestedGateway);
       else if (available.length === 1) setSelected(available[0]!.gateway_id!);
-      setInvalidated(false);
+      if (changedRouteAttachment) {
+        const refreshed = available.find(item => item.gateway_id === requestedGateway);
+        const sameTarget = refreshed?.attachment_id === changedRouteAttachment && refreshed.route_selected;
+        setInvalidated(!sameTarget);
+        setError(text('gatewayConnections.cloudChanged'));
+        if (sameTarget) changedRouteAttachment = undefined;
+      } else setInvalidated(false);
     } catch { if (current === generation) setError(text('gatewayJoin.failed')); }
     finally { if (current === generation) setBusy(false); }
   }
@@ -70,6 +77,7 @@ export function RuntimeGatewayConnectionsDialog(props: Readonly<{
       generation++; setBusy(false);
       if (!operation) return;
       if (opening) {
+        changedRouteAttachment = undefined;
         setStatus(undefined); setSelected(requested ?? ''); setInvalidated(false);
         void revalidate(requested);
       } else if (!status() && previous?.[2] === undefined && requested && available !== false) {
@@ -88,12 +96,16 @@ export function RuntimeGatewayConnectionsDialog(props: Readonly<{
       const result = await window.redevenDesktopLauncher?.performAction({
         kind: 'manage_runtime_gateway', runtime_target_id: targetID(), operation,
         gateway_id: target.gateway_id,
-        ...(operation === 'leave' ? { route_impact_acknowledged: target.route_selected === true } : {}),
+        ...(operation === 'leave' ? { attachment_id: target.attachment_id, route_impact_acknowledged: target.route_selected === true } : {}),
       });
       if (current !== generation) return;
       if (!result?.ok) {
-        setError(text(result?.gateway_error_code === 'GATEWAY_ROUTE_IMPACT_REQUIRED'
-          ? 'gatewayConnections.cloudChanged' : 'gatewayJoin.failed'));
+        if (result?.gateway_error_code === 'GATEWAY_ROUTE_IMPACT_REQUIRED') {
+          changedRouteAttachment = target.attachment_id;
+          setInvalidated(true);
+          setBusy(false);
+          await revalidate(target.gateway_id);
+        } else setError(text('gatewayJoin.failed'));
         return;
       }
       props.onChanged();
@@ -105,8 +117,7 @@ export function RuntimeGatewayConnectionsDialog(props: Readonly<{
     }
   }
 
-  const submitDisabled = () => invalidated() || unavailable() || !mode() || busy() || !member() || member()?.phase === 'removal_pending'
-;
+  const submitDisabled = () => invalidated() || unavailable() || !mode() || busy() || !member() || member()?.phase === 'removal_pending';
 
   return (
     <Dialog open={!!mode()} onOpenChange={value => { if (!value) close(); }}

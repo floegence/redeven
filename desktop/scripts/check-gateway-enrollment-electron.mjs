@@ -18,7 +18,7 @@ const { defaultDesktopPreferences, defaultDesktopPreferencesPaths, saveDesktopPr
 const bundle = process.env.REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT;
 assert.ok(bundle, 'Set REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT to a real development bundle');
 const manifest = JSON.parse(await readFile(path.join(bundle, 'desktop-bundle-manifest.json'), 'utf8'));
-const output = path.join(desktop, 'dist/gateway-enrollment-acceptance');
+const output = path.join(process.env.FLOEGENCE_TEST_REPORTS || path.join(desktop, 'dist'), 'gateway-enrollment-acceptance');
 await mkdir(output, { recursive: true });
 const session = await createDesktopTestSession(import.meta.url, { timeoutMs: 360000 });
 await session.run(async () => {

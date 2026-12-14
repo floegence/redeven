@@ -14,7 +14,7 @@ const {RuntimeLifecycleCoordinator}=require('../dist/main/runtimeLifecycleCoordi
 const {DefaultDesktopSSHTransportManager}=require('../dist/main/sshTransportManager.js');
 const trust=require('../dist/main/gatewayTrust.js');
 const state=await mkdtemp(path.join(os.tmpdir(),'redeven-gateway-network-'));
-const output=path.join(desktop,'dist/gateway-network-host-acceptance');
+const output=path.join(process.env.FLOEGENCE_TEST_REPORTS || path.join(desktop,'dist'),'gateway-network-host-acceptance');
 await mkdir(output,{recursive:true});
 const marker=randomUUID(),commit=execFileSync('git',['rev-parse','--short=12','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const secrets=new Map(),ssh=new DefaultDesktopSSHTransportManager();
@@ -40,9 +40,14 @@ try {
  const before=await lifecycle.catalog(record);
  const endpoint={endpoint_id:'local',address:`https://${before.gateway.active_listener_addresses[0]}`,scope:'lan',priority:0};
  const settings={listen_addresses:['127.0.0.1:0','[::1]:0'],allowed_hosts:['127.0.0.1','::1'],endpoints:[endpoint]};
- const saved=await session.client.updateNetworkSettings(record,settings);
+ const saved=await session.client.updateNetworkSettings(record, settings, { expectedNetworkVersion: before.gateway.network_version });
  assert.equal(saved.restart_required,true);
+ assert.notEqual(saved.network_version,before.gateway.network_version);
+ await assert.rejects(session.client.updateEndpoints(record, [], { expectedNetworkVersion: before.gateway.network_version }), {code:'NETWORK_VERSION_CONFLICT'});
  const staged=await lifecycle.catalog(record);
+ assert.equal(staged.gateway.network_version,saved.network_version);
+ assert.deepEqual(staged.gateway.endpoints,settings.endpoints);
+ report.cases.push('A stale address edit cannot overwrite newer network settings');
  assert.equal(staged.gateway.listener_restart_required,true);
  assert.deepEqual(staged.gateway.active_listener_addresses,before.gateway.active_listener_addresses);
  assert.deepEqual(staged.gateway.listener_addresses,settings.listen_addresses);

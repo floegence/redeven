@@ -78,7 +78,8 @@ func (s *runtimeControlServer) handleGatewayRetry(w http.ResponseWriter, r *http
 		return
 	}
 	var body struct {
-		GatewayID string `json:"gateway_id"`
+		GatewayID    string `json:"gateway_id"`
+		RemovalsOnly bool   `json:"removals_only"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048))
@@ -88,7 +89,13 @@ func (s *runtimeControlServer) handleGatewayRetry(w http.ResponseWriter, r *http
 			return
 		}
 	}
-	if err := s.agent.RetryGatewayAttachment(body.GatewayID); err != nil {
+	if body.RemovalsOnly {
+		if body.GatewayID != "" {
+			writeRuntimeControlError(w, http.StatusBadRequest, "GATEWAY_RETRY_INVALID", "Choose pending removals or a Gateway connection.")
+			return
+		}
+		s.agent.RetryGatewayRemovals()
+	} else if err := s.agent.RetryGatewayAttachment(body.GatewayID); err != nil {
 		writeRuntimeControlError(w, http.StatusConflict, "GATEWAY_RETRY_FAILED", "Gateway reconnection could not start.")
 		return
 	}
@@ -109,6 +116,8 @@ func (s *runtimeControlServer) handleGatewayLeave(w http.ResponseWriter, r *http
 	}
 	var body struct {
 		GatewayID               string `json:"gateway_id"`
+		AttachmentID            string `json:"attachment_id"`
+		PendingOnly             bool   `json:"pending_only"`
 		RouteImpactAcknowledged bool   `json:"route_impact_acknowledged"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
@@ -119,7 +128,13 @@ func (s *runtimeControlServer) handleGatewayLeave(w http.ResponseWriter, r *http
 			return
 		}
 	}
-	if err := s.agent.UnpairGateway(body.GatewayID, body.RouteImpactAcknowledged); err != nil {
+	var err error
+	if body.AttachmentID != "" || body.PendingOnly {
+		err = s.agent.UnpairSelectedGateway(body.GatewayID, body.AttachmentID, body.RouteImpactAcknowledged, body.PendingOnly)
+	} else {
+		err = s.agent.UnpairGateway(body.GatewayID, body.RouteImpactAcknowledged)
+	}
+	if err != nil {
 		code := "GATEWAY_LEAVE_FAILED"
 		if errors.Is(err, agent.ErrGatewayRouteImpactRequired) {
 			code = "GATEWAY_ROUTE_IMPACT_REQUIRED"

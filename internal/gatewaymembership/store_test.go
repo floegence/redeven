@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -357,5 +358,61 @@ func TestServiceCertificateCannotBeSubstitutedByGateway(t *testing.T) {
 	}
 	if err := VerifyMemberService(forged, request.Delegation, time.Now()); err != nil {
 		t.Fatal("Runtime-owned certificate rotation rejected", err)
+	}
+}
+
+func TestEndpointReceiptRetentionReleasesInvitationCapacity(t *testing.T) {
+	store, _ := membershipStore(t)
+	for i := range 2048 {
+		store.state.Invitations[fmt.Sprint(i)] = invitationRecord{EndpointReceipt: &gp.MemberEndpointUpdateResponse{}, ExpiresAtUnixMS: time.Now().Add(-25 * time.Hour).UnixMilli()}
+	}
+	recent := store.state.Invitations["0"]
+	recent.ExpiresAtUnixMS = time.Now().Add(-time.Hour).UnixMilli()
+	store.state.Invitations["0"] = recent
+	if _, err := store.Invite("admin"); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.state.Invitations) != 2 || store.state.Invitations["0"].EndpointReceipt == nil {
+		t.Fatal("incorrect receipt retention")
+	}
+}
+
+func TestNetworkAndMemberDraftsRejectConcurrentChanges(t *testing.T) {
+	store, _ := membershipStore(t)
+	settings := store.NetworkSettings()
+	version := NetworkVersion(settings)
+	stale := store.NetworkSettings()
+	settings.AllowedHosts = []string{"new.example"}
+	saved, err := store.SaveNetworkSettings(version, settings)
+	if err != nil || NetworkVersion(saved) == version {
+		t.Fatal("network version did not advance", err)
+	}
+	stale.Endpoints[0].Address = "https://other.example"
+	stale.ForwardedOrigins = map[string]string{}
+	if _, err := store.SaveNetworkSettings(version, stale); !errors.Is(err, ErrConflict) {
+		t.Fatal("stale draft", err)
+	}
+	if _, err := store.SaveEndpoints(version, stale.Endpoints); !errors.Is(err, ErrConflict) {
+		t.Fatal("stale endpoints", err)
+	}
+	if !reflect.DeepEqual(store.NetworkSettings(), saved) {
+		t.Fatal("saved settings lost")
+	}
+	invitation, err := store.Invite("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, _ := memberRequest(t, invitation, "runtime_a")
+	member, err := store.Join(t.Context(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	update := gp.MemberPolicyUpdate{AttachmentID: member.AttachmentID, ExpectedAttachmentVersion: 1, ExpectedEgressPermission: gp.EgressInherit, EgressPermission: gp.EgressDeny}
+	if err := store.UpdateMemberPolicy(t.Context(), update); err != nil {
+		t.Fatal(err)
+	}
+	update.EgressPermission = gp.EgressAllow
+	if err := store.UpdateMemberPolicy(t.Context(), update); !errors.Is(err, ErrConflict) {
+		t.Fatal("stale permission", err)
 	}
 }

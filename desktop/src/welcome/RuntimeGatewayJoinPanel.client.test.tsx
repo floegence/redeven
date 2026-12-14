@@ -15,7 +15,7 @@ import type { DesktopGatewaySource } from '../shared/desktopGateway';
 let dispose: (() => void) | undefined;
 const settle = () => new Promise(resolve => setTimeout(resolve,40));
 const i18n = createDesktopI18n('en-US');
-const preview: GatewayJoinPreview = { preview_id:'a'.repeat(43),purpose:'join',gateway_id:'gateway',gateway_name:'Office Gateway',target_runtime_id:'runtime',expires_at_unix_ms:1900000600000 };
+const preview: GatewayJoinPreview = { invitation_id:'invitation',preview_id:'a'.repeat(43),purpose:'join',gateway_id:'gateway',gateway_name:'Office Gateway',target_runtime_id:'runtime',expires_at_unix_ms:1900000600000 };
 function button(label: string) {
  const found = [...document.querySelectorAll('button')].reverse().find(el => controlText(el) === label && !el.closest('[hidden], [aria-hidden="true"]'));
  if (!found) throw new Error(`Missing button: ${label}`); return found;
@@ -27,11 +27,11 @@ function addressTab(label: string) {
 function activeAddressPanel() { return document.querySelector<HTMLElement>('[role="tabpanel"]:not([aria-hidden="true"])'); }
 function status(value: GatewayAttachmentSnapshot): DesktopLauncherActionResult { return {ok:true,outcome:'gateway_membership_updated',gateway_membership:value}; }
 function verified(value=preview): DesktopLauncherActionResult { return {ok:true,outcome:'gateway_membership_updated',gateway_preview:value}; }
-function mount(perform: ReturnType<typeof vi.fn>, gateways: readonly DesktopGatewaySource[] = [], initialAddress = "https://gateway.internal:7443") {
+function mount(perform: ReturnType<typeof vi.fn>, gateways: readonly DesktopGatewaySource[] = [], initialAddress = "https://gateway.internal:7443", purpose: GatewayJoinPreview["purpose"] = "join") {
  vi.stubGlobal('redevenDesktopLauncher',{performAction:perform});
  const root=document.createElement('div');document.body.append(root);
  const [snapshot,setSnapshot]=createSignal({target:'ssh:chosen' as DesktopRuntimeTargetID,gateways,address:initialAddress,code:'123456789ABCDEFGHJKMNPQRSTV'});
- dispose=render(()=><RuntimeGatewayJoinPanel targetID={snapshot().target} targetLabel="Build Runtime" gateways={snapshot().gateways} address={snapshot().address} code={snapshot().code} i18n={i18n}/>,root);
+ dispose=render(()=><RuntimeGatewayJoinPanel targetID={snapshot().target} targetLabel="Build Runtime" purpose={purpose} gateways={snapshot().gateways} address={snapshot().address} code={snapshot().code} i18n={i18n}/>,root);
  const trigger=button(i18n.t('gatewayJoin.title'));trigger.focus();trigger.click();return {trigger,
   setTarget:(target:DesktopRuntimeTargetID)=>setSnapshot(current=>({...current,target})),
   setGateways:(gateways:readonly DesktopGatewaySource[])=>setSnapshot(current=>({...current,gateways})),
@@ -440,4 +440,66 @@ describe('saved Gateway address completion',()=>{
   expect(document.body.textContent).toContain(i18n.t('gatewayDiscovery.cannotManage'));
   expect(document.querySelector('[data-gateway-endpoint-draft]')).toBeNull();
  });
+});
+
+it.each(['joined', 'removal_pending'] as const)('requires the matching endpoint receipt after response loss for %s', async attachment_state => {
+  const consent = {...preview, purpose:'update-endpoints' as const, attachment_id:'attachment', invitation_id:'update'};
+  let item = gatewayAttachment();
+  const perform = vi.fn(async request => {
+    if (request.operation === 'preview') return verified(consent);
+    if (request.operation === 'update-endpoints') throw new Error('response lost');
+    return status(gatewaySnapshot([item]));
+  });
+  mount(perform, [], undefined, 'update-endpoints'); await settle();
+  button(i18n.t('gatewayJoin.verify')).click(); await settle();
+  button(i18n.t('gatewayJoin.confirmEnable')).click(); await settle();
+  for (const state of [gatewayAttachment(), gatewayAttachment({pending_endpoint_invitation_id:'update'})]) {
+    item = state;
+    button(i18n.t('common.refresh')).click(); await settle();
+    expect(document.querySelector('[data-gateway-enrollment-result]')?.textContent).toContain(i18n.t('gatewayExperience.confirming'));
+    expect(document.body.textContent).not.toContain(i18n.t('gatewayExperience.done'));
+  }
+  item = gatewayAttachment({attachment_state, phase:attachment_state, confirmed_endpoint_invitation_id:'update'});
+  button(i18n.t('common.refresh')).click(); await settle();
+  if (attachment_state === 'joined') expect(button(i18n.t('gatewayExperience.done')).disabled).toBe(false);
+  else expect(document.body.textContent).not.toContain(i18n.t('gatewayExperience.done'));
+  expect(perform.mock.calls.filter(([r])=>r.operation==='update-endpoints')).toHaveLength(1);
+});
+
+it('cancels only the rejected pending attachment and returns to the code input', async () => {
+  const failed = gatewayAttachment({attachment_state:'joining',phase:'reauthorization_required',connection_state:'failed'});
+  const perform = vi.fn(async request => request.operation === 'preview' ? verified() : status(gatewaySnapshot(request.operation === 'join' ? [failed] : [])));
+  mount(perform); await settle();
+  button(i18n.t('gatewayJoin.verify')).click(); await settle();
+  button(i18n.t('gatewayJoin.confirmEnable')).click(); await settle();
+  button(i18n.t('gatewayJoin.cancelPending')).click(); await settle();
+  expect(perform.mock.calls.at(-1)?.[0]).toMatchObject({operation:'leave',gateway_id:'gateway',attachment_id:'attachment',pending_only:true});
+  expect(document.querySelector('[data-gateway-enrollment-result]')).toBeNull();
+  expect(button(i18n.t('gatewayJoin.verify')).disabled).toBe(true);
+});
+
+it('retries only pending removals without repeating an enrollment', async () => {
+  const perform = vi.fn(async request => status({ ...gatewaySnapshot(), pending_removals: request.operation === 'status' ? 1 : 0 }));
+  mount(perform); await settle();
+  expect(document.body.textContent).toContain(i18n.t('gatewayJoin.pendingRemovals', { count: '1' }));
+  button(i18n.t('common.retry')).click(); await settle();
+  expect(perform.mock.calls.map(([request]) => request.operation)).toEqual(['status', 'retry-removals']);
+  expect(document.body.textContent).not.toContain(i18n.t('gatewayJoin.pendingRemovals', { count: '1' }));
+});
+
+it('does not carry a rejected confirmation into the next invitation during status polling', async () => {
+  vi.useFakeTimers();
+  const tick = () => vi.advanceTimersByTimeAsync(50);
+  const perform = vi.fn(async request => {
+    if (request.operation === 'preview') return verified();
+    if (request.operation === 'join') return {ok:false, gateway_error_code:'GATEWAY_PREVIEW_CHANGED'};
+    return status(gatewaySnapshot());
+  });
+  mount(perform); await tick();
+  button(i18n.t('gatewayJoin.verify')).click(); await tick();
+  button(i18n.t('gatewayJoin.confirmEnable')).click(); await tick();
+  edit(1, 'NEW-CODE');
+  button(i18n.t('gatewayJoin.verify')).click(); await tick();
+  await vi.advanceTimersByTimeAsync(3100);
+  expect(button(i18n.t('gatewayJoin.confirmEnable')).disabled).toBe(false);
 });

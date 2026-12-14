@@ -102,7 +102,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssh-server 
     assert.deepEqual(catalog.gateway.endpoints, []);
     await assert.rejects(session.client.invite(record));
     const endpoints = [{ endpoint_id: 'lan', address: 'https://localhost:7443', scope: 'lan', priority: 0 }];
-    await session.client.updateEndpoints(record, endpoints);
+    await session.client.updateEndpoints(record, endpoints, { expectedNetworkVersion: catalog.gateway.network_version });
     const invitation = await session.client.invite(record);
     assert.equal(invitation.protocol_version, 'redeven-gateway-v6');
     assert.equal(invitation.gateway_id, catalog.gateway.gateway_id);
@@ -116,7 +116,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssh-server 
     assert.equal(restored.policy.default_egress_allowed, true);
     assert.equal(restored.gateway.gateway_id, invitation.gateway_id);
     assert.deepEqual(restored.gateway.endpoints, endpoints);
-    await (await lifecycle.client(record, { startPolicy: 'require_ready' })).updateEndpoints(record, []);
+    await (await lifecycle.client(record, { startPolicy: 'require_ready' })).updateEndpoints(record, [], { expectedNetworkVersion: restored.gateway.network_version });
     await lifecycle.restartGateway(record);
     assert.deepEqual((await lifecycle.catalog(record)).gateway.endpoints, []);
     await lifecycle.stopGateway(record);

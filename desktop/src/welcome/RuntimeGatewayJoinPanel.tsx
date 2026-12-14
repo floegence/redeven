@@ -37,9 +37,14 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
   const [code, setCode] = createSignal(props.code ?? '');
   const [joined, setJoined] = createSignal<GatewayAttachmentStatus>();
   const [uncertainGateway, setUncertainGateway] = createSignal<string>();
+  const [pendingMember, setPendingMember] = createSignal<GatewayAttachmentStatus>();
+  const [canceling, setCanceling] = createSignal(false);
+  const [pendingRemovals, setPendingRemovals] = createSignal(0);
+  let submitted: GatewayJoinPreview | undefined;
+  let latestStatus: GatewayAttachmentSnapshot | undefined;
   const [preview, setPreview] = createSignal<GatewayJoinPreview>();
   const [previewInvalidated, setPreviewInvalidated] = createSignal(false);
-  const [pending, setPending] = createSignal<'preparing' | 'connecting' | 'verifying' | 'joining' | 'saving-address' | 'creating-invitation' | 'starting-gateway' | null>(null);
+  const [pending, setPending] = createSignal<'preparing' | 'connecting' | 'verifying' | 'joining' | 'saving-address' | 'retrying-removals' | 'creating-invitation' | 'starting-gateway' | null>(null);
   const busy = () => pending() !== null;
   const [error, setError] = createSignal('');
   const [statusError, setStatusError] = createSignal('');
@@ -173,9 +178,16 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
     });
     setPending('saving-address');
     try {
-      const result = await window.redevenDesktopLauncher?.performAction({ kind: 'update_gateway_endpoints', connection_id: gateway.connection_id, endpoints });
+      const result = await window.redevenDesktopLauncher?.performAction({ kind: 'update_gateway_endpoints', connection_id: gateway.connection_id, expected_network_version: gateway.network_version, endpoints });
       if (current !== generation) return;
-      if (!result?.ok || !result.gateway_endpoints?.some(endpoint => endpoint.address === origin)) { setError(text('gatewayMembers.failed')); return; }
+      if (!result?.ok || !result.gateway_endpoints?.some(endpoint => endpoint.address === origin)) {
+        if (result && !result.ok && result.gateway_error_code === 'NETWORK_VERSION_CONFLICT') {
+          setError(text(gateway.network_version ? 'gatewayJoin.changed' : 'environmentCenter.gatewayPanelUpdateRequiredTitle'));
+        } else {
+          setError(text('gatewayMembers.failed'));
+        }
+        return;
+      }
       setEndpointDelivery({ gatewayID: gateway.connection_id, baseline, endpoints: result.gateway_endpoints });
       setSavedAddress(origin); setCode('');
       queueMicrotask(() => codeInput?.focus());
@@ -214,9 +226,11 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
   createEffect(on([targetID, managementCoordinates, authorityKey], () => {
     releaseConnection();
     generation++; statusGeneration++; clearTimeout(timer); setPending(null);
+    latestStatus = undefined;
+    setPendingRemovals(0);
     if (open()) { setPreviewInvalidated(true); setError(text('gatewayJoin.changed')); }
   }, { defer: true }));
-  const close = () => { if (pending() === 'joining') return; setUncertainGateway(undefined); invalidate(); statusGeneration++; clearTimeout(timer); releaseConnection(); setCode(''); setJoined(undefined); setStep(0); setOpen(false); props.onClose?.();
+  const close = () => { if (pending() === 'joining') return; submitted = undefined; latestStatus = undefined; setPendingMember(undefined); setCanceling(false); setUncertainGateway(undefined); invalidate(); statusGeneration++; clearTimeout(timer); releaseConnection(); setCode(''); setJoined(undefined); setStep(0); setOpen(false); props.onClose?.();
     queueMicrotask(() => trigger?.isConnected ? trigger.focus() : props.focusOwner?.()); };
   onCleanup(() => { generation++; statusGeneration++; clearTimeout(timer); clearInterval(expiryTimer); releaseConnection(); });
   const focusConnection = () => authenticationRequired() ? passwordInput?.focus() : connectionHeading?.focus({ preventScroll: true });
@@ -311,8 +325,10 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
       setPassword(''); setAuthenticationRequired(false); setConnectionLost(false);
       if (!props.wizard && open()) { clearTimeout(timer); timer = setTimeout(() => void refresh(), 3000); }
       if (preview() && preview()!.expires_at_unix_ms <= Date.now()) { setPreview(undefined); setError(text('gatewayJoin.expired')); }
-      if (joined() || uncertainGateway()) { reconcileMembership(result.gateway_membership); }
-      else setStep(preview() ? 2 : 1);
+      latestStatus = result.gateway_membership;
+      setPendingRemovals(result.gateway_membership.pending_removals ?? 0);
+      if (joined() || uncertainGateway()) { reconcileMembership(result.gateway_membership); scheduleStatus(); }
+      else { setStep(preview() ? 2 : 1); scheduleStatus(); }
       queueMicrotask(() => preview() ? focusConfirmation() : focusAddress());
     } catch { if (current === statusGeneration) connectionFailure('RUNTIME_CONTROL_UNREACHABLE'); }
     finally { if (current === statusGeneration) { setPending(null); setPassword(''); } }
@@ -321,15 +337,86 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
     const request = props.connectionRequest ?? 0;
     if (canConnect() && !blocked() && !busy() && request > lastConnectionRequest) { lastConnectionRequest = request; void connect(); }
   });
-  function reconcileMembership(status: GatewayAttachmentSnapshot) {
-    const id = joined()?.gateway_id ?? uncertainGateway();
+  function scheduleStatus() {
+    clearTimeout(timer);
+    if (open() && !connectionLost() && (!props.wizard || pendingRemovals() > 0 || uncertainGateway() || joined() && joined()?.phase !== 'joined')) {
+      timer = setTimeout(() => void refresh(), 3000);
+    }
+  }
+  function resetEnrollment() {
+    submitted = undefined;
+    setJoined(undefined); setPendingMember(undefined); setCanceling(false); setUncertainGateway(undefined);
+    setPreview(undefined); setPreviewInvalidated(false); setError(''); setStep(1);
+    queueMicrotask(() => codeInput?.focus());
+  }
+  function reconcileMembership(status: GatewayAttachmentSnapshot, initial = false) {
+    latestStatus = status;
+    setPendingRemovals(status.pending_removals ?? 0);
+    const id = submitted?.gateway_id ?? uncertainGateway();
     if (!id) return;
     const member = status.attachments.find(value => value.gateway_id === id);
-    if (member) { setJoined(member); setUncertainGateway(undefined); setPreview(undefined); setCode(''); }
-    else {
-      setJoined(undefined); setUncertainGateway(undefined); setPreview(undefined); setCode(''); setStep(1);
-      setError(text('gatewayJoin.failed'));
+    if (!member) {
+      if (!initial) {
+        const canceled = canceling();
+        resetEnrollment();
+        if (!canceled) setError(text('gatewayJoin.failed'));
+      }
+      return;
     }
+    const pending = pendingMember();
+    if (pending && (member.attachment_id !== pending.attachment_id
+      || pending.attachment_state === 'removal_pending' && member.attachment_state !== 'removal_pending'
+      || !submitted && member.attachment_state === 'joined')) {
+      resetEnrollment();
+      setError(text('gatewayJoin.changed'));
+      return;
+    }
+    if (canceling() && member.attachment_state !== 'removal_pending') setCanceling(false);
+    const invitation = submitted?.invitation_id;
+    const update = submitted?.purpose === 'update-endpoints';
+    const exact = !!invitation && (update
+      ? submitted?.attachment_id === member.attachment_id && member.confirmed_endpoint_invitation_id === invitation && !member.pending_endpoint_invitation_id
+      : member.invitation_id === invitation);
+    if (!canceling() && exact && member.attachment_state === 'joined') {
+      setJoined(member); setPendingMember(undefined); setUncertainGateway(undefined); setPreview(undefined); setError(''); setStep(3);
+      if (initial && !props.wizard && !pendingRemovals()) { setPending(null); close(); }
+      return;
+    }
+    setJoined(undefined); setUncertainGateway(id);
+    const waitingForUpdate = update && member.attachment_id === submitted?.attachment_id
+      && member.pending_endpoint_invitation_id === invitation;
+    const waitingForJoin = !update && member.attachment_state === 'joining';
+    setPendingMember(waitingForJoin || waitingForUpdate || member.attachment_state === 'removal_pending' ? member : undefined);
+  }
+  async function cancelPendingJoin() {
+    const target = pendingMember();
+    if (!target || target.attachment_state !== 'joining' || busy() || blocked() || connectionLost()) return;
+    const current = ++statusGeneration;
+    clearTimeout(timer); setPending('joining'); setError(''); setCanceling(true);
+    try {
+      const result = await window.redevenDesktopLauncher?.performAction({kind:'manage_runtime_gateway', ...connectionScope(), operation:'leave',
+        gateway_id:target.gateway_id, attachment_id:target.attachment_id, pending_only:true});
+      if (current !== statusGeneration) return;
+      if (result?.ok && result.gateway_membership) reconcileMembership(result.gateway_membership);
+      else { setCanceling(false); setError(text('gatewayJoin.changed')); }
+    } catch { if (current === statusGeneration) setError(text('gatewayJoin.failed')); }
+    finally { if (current === statusGeneration) { setPending(null); scheduleStatus(); } }
+  }
+  async function retryRemovals() {
+    if (!pendingRemovals() || busy() || blocked() || connectionLost()) return;
+    const current = ++statusGeneration;
+    clearTimeout(timer);
+    setPending('retrying-removals');
+    try {
+      const result = await window.redevenDesktopLauncher?.performAction({
+        kind: 'manage_runtime_gateway', ...connectionScope(), operation: 'retry-removals',
+      });
+      if (current !== statusGeneration) return;
+      if (!result?.ok || !result.gateway_membership) { setStatusError(text('gatewayJoin.failed')); return; }
+      setStatusError('');
+      reconcileMembership(result.gateway_membership);
+    } catch { if (current === statusGeneration) setStatusError(text('gatewayJoin.failed')); }
+    finally { if (current === statusGeneration) { setPending(null); scheduleStatus(); } }
   }
   async function refresh() {
     if (blocked() || busy() || connectionLost()) return;
@@ -341,7 +428,7 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
       if (result?.ok && result.gateway_membership) { setStatusError(''); reconcileMembership(result.gateway_membership); }
       else if (!connectionFailure(result && !result.ok ? result.gateway_error_code ?? result.code : undefined)) setStatusError(text('gatewayJoin.failed'));
     } catch { if (current === statusGeneration) setStatusError(text('gatewayJoin.failed')); }
-    finally { if (current === statusGeneration && open() && !connectionLost()) timer = setTimeout(() => void refresh(),3000); }
+    finally { if (current === statusGeneration) scheduleStatus(); }
   }
   async function verify() {
     if (blocked() || busy() || connectionLost()) return;
@@ -355,6 +442,14 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
         if (!connectionFailure(failure)) setError(errorText(failure));
         return;
       }
+      if (!result.gateway_preview.invitation_id || purpose() === 'update-endpoints' && !result.gateway_preview.attachment_id) {
+        setError(text('gatewayJoin.updateHelp'));
+        return;
+      }
+      const previous = latestStatus?.attachments.find(item => item.gateway_id === result.gateway_preview?.gateway_id);
+      if (purpose() === 'join' && previous?.attachment_state === 'joining' && previous.invitation_id !== result.gateway_preview.invitation_id) {
+        setUncertainGateway(previous.gateway_id); setPendingMember(previous); scheduleStatus(); return;
+      }
       setPreview(result.gateway_preview); setPreviewInvalidated(false); setNow(Date.now()); if (props.wizard) setStep(2);
       queueMicrotask(focusConfirmation);
     } catch { if (current === generation) setError(text('gatewayJoin.unreachable')); }
@@ -363,7 +458,7 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
   async function act(operation: GatewayAttachmentOperation) {
     const consent = preview();
     if (uncertainGateway() || joined() || blocked() || connectionLost() || busy() || !consent || previewInvalidated() || consent.expires_at_unix_ms <= Date.now() || consent.purpose !== purpose() || operation !== purpose()) return;
-    const current = generation; setPending('joining'); setError('');
+    const current = generation; statusGeneration++; clearTimeout(timer); submitted = consent; setPending('joining'); setError('');
     try {
       const result = await window.redevenDesktopLauncher?.performAction({kind:'manage_runtime_gateway',...connectionScope(),operation,
         ...(['join','replace','update-endpoints'].includes(operation) ? {preview_id:preview()?.preview_id} : {})});
@@ -373,23 +468,21 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
         if (!connectionFailure(code)) setError(errorText(code));
         if (!code || ['RUNTIME_CONTROL_UNREACHABLE', 'RUNTIME_CONTROL_TIMEOUT', 'GATEWAY_CONNECTION_CLOSED'].includes(code)) {
           setUncertainGateway(consent.gateway_id); setPreviewInvalidated(true); setCode('');
+        } else {
+          submitted = undefined;
         }
         if (code === 'GATEWAY_PREVIEW_CHANGED' || code === 'GATEWAY_PREVIEW_EXPIRED') {
           setPreviewInvalidated(true);
         }
         return;
       }
-      const member = result.gateway_membership.attachments.find(item => item.gateway_id === consent.gateway_id);
-      if (!member || member.attachment_state === 'removal_pending') {
-        setUncertainGateway(consent.gateway_id); setPreviewInvalidated(true); setCode(''); setError(text('gatewayJoin.failed'));
-        return;
-      }
-      setPreview(undefined); setCode('');
-      if (props.wizard) { setJoined(member); setStep(3); } else { setPending(null); close(); }
+      setUncertainGateway(consent.gateway_id); setPreviewInvalidated(true); setCode('');
+      reconcileMembership(result.gateway_membership, true);
     } catch { if (current === generation) { setUncertainGateway(consent.gateway_id); setPreviewInvalidated(true); setCode(''); setError(text('gatewayJoin.failed')); } }
     finally {
       if (current === generation) {
         setPending(null);
+        scheduleStatus();
         if (props.wizard && !joined() && step() === 2 && !preview()) setStep(1);
       }
     }
@@ -403,7 +496,14 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
     errorActions={stalePreview() && <Button variant="outline" size="sm" disabled={busy() || blocked() || connectionLost()} onClick={() => void verify()}>{text('gatewayJoin.verify')}</Button>}
     entries={props.preparationError && props.preparationError !== error() && props.preparationError !== statusError() && !(props.targetUnavailable && props.preparationError === text('interactionContinuity.unavailable'))
       ? [{ id: 'preparation', severity: 'error', summary: props.preparationError }] : []} />;
+  const removalNotice = () => <Show when={pendingRemovals() > 0}>
+    <div class="flex flex-wrap items-center gap-2 text-sm text-warning" role="status">
+      {text('gatewayJoin.pendingRemovals', { count: String(pendingRemovals()) })}
+      <Button variant="outline" size="sm" disabled={busy() || blocked() || connectionLost()} onClick={() => void retryRemovals()}>{text('common.retry')}</Button>
+    </div>
+  </Show>;
   const formBody = () => <div class="redeven-gateway-join-layout" data-gateway-step={props.wizard ? currentStep() : undefined}>
+    <Show when={currentStep() === 1}>{removalNotice()}</Show>
     <Show when={props.wizard}><div class="redeven-gateway-wizard-steps" aria-label={text('gatewayJoin.title')}>
       <Stepper orientation="horizontal" variant="minimal" size="sm" currentStep={currentStep()} allowClickCompleted={false}
         steps={[{ id: 'environment', label: text('gatewayJoin.connectEnvironment') },
@@ -492,7 +592,7 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
             </TabPanel>
           </div>
           <Show when={addressMode() === 'saved' && canManageGateway() && selectedSavedAddress()}>
-            <div class="redeven-gateway-invitation-create" aria-busy={pending() === 'creating-invitation'}><p class="text-sm text-muted-foreground">{text('gatewayDiscovery.invitationHelp')}</p>
+            <div class="redeven-gateway-invitation-create" aria-busy={pending() === 'creating-invitation'}><p class="text-sm text-muted-foreground">{text('gatewayDiscovery.invitationHelp')} {text('gatewayMembers.reissueWarning')}</p>
               <Button class="shrink-0 cursor-pointer" variant="outline" disabled={busy() || blocked()} onClick={() => void createGatewayInvitation()}>{text('gatewayMembers.createInvitation')}</Button>
             </div>
           </Show>
@@ -529,11 +629,21 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
       <Button ref={el => { feedbackOwner = el; }} class="cursor-pointer whitespace-nowrap" variant="ghost" onClick={close}>{text('common.cancel')}</Button>
     </div>
   </div>;
+  function resultHelp() {
+    if (pendingMember()?.attachment_state === 'removal_pending') return text('gatewayMembership.removal_pending');
+    if (pendingMember()?.phase === 'reauthorization_required') {
+      return text(purpose() === 'update-endpoints' ? 'gatewayJoin.codeHelp' : 'gatewayJoin.newCodeHelp');
+    }
+    if (uncertainGateway()) return text('gatewayExperience.confirmingHelp');
+    if (purpose() === 'update-endpoints') return text(`gatewayMembership.${joined()?.phase ?? 'unknown'}`);
+    return text('gatewayExperience.joinedHelp');
+  }
   const body = () => <Show when={joined() || uncertainGateway()} fallback={formBody()}>
     <div class="redeven-gateway-settings-section" data-gateway-enrollment-result>
-      <h3 ref={el => { feedbackOwner = el; }} tabindex="-1" role="status">{text(uncertainGateway() ? 'gatewayExperience.confirming' : joined()?.phase === 'joined' ? 'gatewayExperience.joined' : `gatewayMembership.${joined()?.phase ?? 'unknown'}`)}</h3>
-      <p class="redeven-gateway-help">{text(uncertainGateway() ? 'gatewayExperience.confirmingHelp' : 'gatewayExperience.joinedHelp')}</p>
-      <p class="font-medium">{joined()?.gateway_name ?? preview()?.gateway_name ?? props.targetLabel}</p>
+      <h3 ref={el => { feedbackOwner = el; }} tabindex="-1" role="status">{text(pendingMember()?.phase === 'reauthorization_required' ? 'gatewayMembership.reauthorization_required' : uncertainGateway() ? 'gatewayExperience.confirming' : purpose() === 'update-endpoints' ? 'gatewayNetwork.saved' : joined()?.phase === 'joined' ? 'gatewayExperience.joined' : `gatewayMembership.${joined()?.phase ?? 'unknown'}`)}</h3>
+      <p class="redeven-gateway-help">{resultHelp()}</p>
+      {removalNotice()}
+      <p class="font-medium">{pendingMember()?.gateway_name ?? joined()?.gateway_name ?? preview()?.gateway_name ?? props.targetLabel}</p>
       {passwordField()}
       <Show when={!canConnect() || blocked()}>{props.preparation}</Show>
       <Show when={!canConnect()}>
@@ -545,7 +655,14 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
       <div class="redeven-gateway-dialog-actions">
         {feedback()}
         <Show when={joined()?.phase !== 'joined' || connectionLost()}><Button variant="outline" disabled={busy() || blocked() || authenticationRequired() && !password()} onClick={() => void (connectionLost() ? connect() : refresh())}>{text('common.refresh')}</Button></Show>
-        <Button disabled={!!uncertainGateway()} onClick={close}>{text('gatewayExperience.done')}</Button>
+        <Show when={pendingMember()?.attachment_state === 'joining' && !canceling()}>
+          <Button variant="outline" disabled={busy() || blocked() || connectionLost()} onClick={() => void cancelPendingJoin()}>{text('gatewayJoin.cancelPending')}</Button>
+        </Show>
+        <Show when={uncertainGateway() && !canceling() && (!pendingMember() || pendingMember()?.attachment_state === 'joined' && pendingMember()?.phase === 'reauthorization_required')}>
+          <Button variant="outline" disabled={busy()} onClick={resetEnrollment}>{text('gatewayJoin.back')}</Button>
+        </Show>
+        <Show when={uncertainGateway()}><Button variant="ghost" disabled={busy()} onClick={close}>{text('common.close')}</Button></Show>
+        <Show when={!uncertainGateway()}><Button onClick={close}>{text('gatewayExperience.done')}</Button></Show>
       </div>
     </div>
   </Show>;

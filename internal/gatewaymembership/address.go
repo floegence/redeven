@@ -84,7 +84,7 @@ func endpointsEqual(left, right []gp.GatewayEndpoint) bool {
 // PrepareConnectionEndpoints preserves member identity and durably stages one
 // signed redemption. Enroll completes that same delivery after response loss.
 func (r *RuntimeConfig) PrepareConnectionEndpoints(invitation gp.EnrollmentDescriptor) (*RuntimeConfig, error) {
-	if r == nil || r.Leaving || r.PendingJoin != nil || r.PendingRotation != nil || r.PendingEndpointUpdate != nil || VerifyEnrollmentDescriptor(invitation, time.Now()) != nil {
+	if r == nil || r.Leaving || r.PendingJoin != nil || r.PendingRotation != nil || (r.PendingEndpointUpdate != nil && !r.EnrollmentRejected) || VerifyEnrollmentDescriptor(invitation, time.Now()) != nil {
 		return nil, ErrState
 	}
 	if invitation.GatewayID != r.GatewayID || invitation.GatewayPublicKey != r.GatewayPublicKey || invitation.GatewayTLSRootPEM != r.GatewayTLSRootPEM {
@@ -111,6 +111,7 @@ func (r *RuntimeConfig) PrepareConnectionEndpoints(invitation gp.EnrollmentDescr
 	if err != nil {
 		return nil, err
 	}
+	next.EnrollmentRejected = false
 	next.PendingEndpointUpdate = &request
 	return next, nil
 }
@@ -137,7 +138,7 @@ func (s *Store) RedeemEndpointUpdate(leaf *x509.Certificate, request gp.MemberEn
 		return gp.MemberEndpointUpdateResponse{}, ErrDenied
 	}
 	if receipt := record.EndpointReceipt; receipt != nil {
-		if record.RequestSHA256 != hash || receipt.AttachmentID != request.AttachmentID || receipt.AttachmentVersion != request.AttachmentVersion {
+		if record.ExpiresAtUnixMS+invitationRecoveryWindow.Milliseconds() <= time.Now().UnixMilli() || record.RequestSHA256 != hash || receipt.AttachmentID != request.AttachmentID || receipt.AttachmentVersion != request.AttachmentVersion {
 			return gp.MemberEndpointUpdateResponse{}, ErrDenied
 		}
 		return *receipt, nil
@@ -168,6 +169,8 @@ func (r *RuntimeConfig) DeliverPendingEndpointUpdate(ctx context.Context, persis
 		return ErrInvalidProof
 	}
 	next := r.Clone()
+	next.ConfirmedEndpointInvitationID = request.InvitationID
+	next.EnrollmentRejected = false
 	next.PendingEndpointUpdate = nil
 	if err := persist(next); err != nil {
 		return err

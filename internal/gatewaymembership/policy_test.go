@@ -25,7 +25,7 @@ func TestPolicyUpdatePreservesOverridesWithoutTransientRevocation(t *testing.T) 
 			t.Fatal(err)
 		}
 		ids[permission] = response.AttachmentID
-		if err := store.UpdateMemberPolicy(ctx, gp.MemberPolicyUpdate{AttachmentID: response.AttachmentID, ExpectedAttachmentVersion: 1, EgressPermission: permission}); err != nil {
+		if err := store.UpdateMemberPolicy(ctx, gp.MemberPolicyUpdate{AttachmentID: response.AttachmentID, ExpectedAttachmentVersion: 1, ExpectedEgressPermission: gp.EgressInherit, EgressPermission: permission}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -59,7 +59,7 @@ func TestPolicyUpdatePreservesOverridesWithoutTransientRevocation(t *testing.T) 
 		t.Fatal(err)
 	}
 	// Choosing the same effective override must not revoke a live member either.
-	if err := store.UpdateMemberPolicy(ctx, gp.MemberPolicyUpdate{AttachmentID: ids[gp.EgressAllow], ExpectedAttachmentVersion: 1, EgressPermission: gp.EgressInherit}); err != nil {
+	if err := store.UpdateMemberPolicy(ctx, gp.MemberPolicyUpdate{AttachmentID: ids[gp.EgressAllow], ExpectedAttachmentVersion: 1, ExpectedEgressPermission: gp.EgressAllow, EgressPermission: gp.EgressInherit}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -140,7 +140,7 @@ func TestHookRefreshStorageFailureClosesOldCloudGrants(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := store.UpdateMemberPolicy(t.Context(), gp.MemberPolicyUpdate{AttachmentID: response.AttachmentID, ExpectedAttachmentVersion: 1, EgressPermission: gp.EgressAllow}); err != nil {
+			if err := store.UpdateMemberPolicy(t.Context(), gp.MemberPolicyUpdate{AttachmentID: response.AttachmentID, ExpectedAttachmentVersion: 1, ExpectedEgressPermission: gp.EgressInherit, EgressPermission: gp.EgressAllow}); err != nil {
 				t.Fatal(err)
 			}
 			var applied []MemberRecord

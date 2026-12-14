@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
+	"github.com/floegence/redeven/internal/gatewaymembership"
 	gp "github.com/floegence/redeven/internal/runtimegateway/protocol"
 )
 
@@ -34,7 +35,7 @@ func TestNetworkSettingsSaveKeepsLiveListenerAndAppliesOnRestart(t *testing.T) {
 	settings.ListenAddresses = []string{"[::1]:0"}
 	settings.ForwardedOrigins = map[string]string{settings.Endpoints[0].Address: settings.ListenAddresses[0]}
 	settings.AllowedHosts = []string{"gateway.internal"}
-	raw, _ := json.Marshal(gp.NetworkSettingsRequest{ProtocolVersion: gp.Version, Settings: settings})
+	raw, _ := json.Marshal(gp.NetworkSettingsRequest{ExpectedNetworkVersion: gatewaymembership.NetworkVersion(server.members.NetworkSettings()), ProtocolVersion: gp.Version, Settings: settings})
 	request := httptest.NewRequest("POST", "http://127.0.0.1/gateway/v6/network-settings", bytes.NewReader(raw))
 	request.RemoteAddr = "127.0.0.1:5000"
 	denied := httptest.NewRecorder()

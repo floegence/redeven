@@ -312,12 +312,13 @@ export async function requestTessivenTarget(endpoint: DesktopRuntimeControlEndpo
   return (await requestRuntimeControl(endpoint, 'v2/tessiven/resources', { method: 'POST', body: payload, signal, timeoutMs: 30000 })).data;
 }
 
-export async function manageRuntimeGateway(endpoint: DesktopRuntimeControlEndpoint, operation: GatewayAttachmentOperation, previewID?: string, gatewayID?: string, routeImpactAcknowledged?: boolean): Promise<GatewayAttachmentSnapshot> {
+export async function manageRuntimeGateway(endpoint: DesktopRuntimeControlEndpoint, operation: GatewayAttachmentOperation, previewID?: string, gatewayID?: string, routeImpactAcknowledged?: boolean, attachmentID?: string, pendingOnly?: boolean): Promise<GatewayAttachmentSnapshot> {
   const confirming = ['join','replace','update-endpoints'].includes(operation);
   if (confirming !== Boolean(previewID)) throw new RuntimeControlError('GATEWAY_JOIN_INVALID', 'Confirmation requires a verified preview.');
-  const result = (await requestRuntimeControl(endpoint, `v2/gateway/${operation}`, {
+  const route = operation === 'retry-removals' ? 'retry' : operation;
+  const result = (await requestRuntimeControl(endpoint, `v2/gateway/${route}`, {
     method: operation === 'status' ? 'GET' : 'POST',
-    ...(operation === 'status' ? {} : {body: { ...(confirming ? {preview_id: previewID} : {}), ...(gatewayID ? {gateway_id: gatewayID} : {}), ...(routeImpactAcknowledged ? {route_impact_acknowledged: true} : {}) }}), timeoutMs: 30_000,
+    ...(operation === 'status' ? {} : {body: { ...(operation === 'retry-removals' ? {removals_only:true} : {}), ...(confirming ? {preview_id: previewID} : {}), ...(gatewayID ? {gateway_id: gatewayID} : {}), ...(attachmentID ? {attachment_id: attachmentID} : {}), ...(pendingOnly ? {pending_only:true} : {}), ...(routeImpactAcknowledged ? {route_impact_acknowledged: true} : {}) }}), timeoutMs: 30_000,
   })).data;
   const data = result as Record<string, unknown> | undefined;
   const invalid = (): never => { throw new RuntimeControlError('GATEWAY_JOIN_INVALID_RESPONSE', 'The Runtime did not return a current Gateway attachment snapshot.'); };
@@ -327,6 +328,7 @@ export async function manageRuntimeGateway(endpoint: DesktopRuntimeControlEndpoi
   const attachments = data.attachments.map((value: unknown): GatewayAttachmentStatus => {
     if (!value || typeof value !== 'object') return invalid();
     const item = value as Record<string, unknown>;
+    if (['invitation_id','pending_endpoint_invitation_id','confirmed_endpoint_invitation_id'].some(key => item[key] !== undefined && (typeof item[key] !== 'string' || !/^[A-Za-z0-9_-]{1,256}$/u.test(String(item[key]))))) return invalid();
     if (typeof item.gateway_id !== 'string' || !item.gateway_id || ids.has(item.gateway_id)
       || typeof item.attachment_id !== 'string' || !item.attachment_id || typeof item.gateway_name !== 'string'
       || typeof item.route_selected !== 'boolean' || !Array.isArray(item.endpoints) || item.endpoints.length > 16
@@ -337,7 +339,7 @@ export async function manageRuntimeGateway(endpoint: DesktopRuntimeControlEndpoi
     if (data.runtime_running && item.connection_state === 'stopped') return invalid();
     const expectedPhase = item.attachment_state !== 'joined' ? item.attachment_state
       : ({unknown:'unknown',stopped:'runtime_stopped',connecting:'connecting',connected:'joined',disconnected:'disconnected',failed:'connection_failed'} as Record<string,string>)[String(item.connection_state)];
-    if (item.phase !== expectedPhase && !(item.attachment_state === 'joined' && item.connection_state === 'failed' && item.phase === 'reauthorization_required')) return invalid();
+    if (item.phase !== expectedPhase && !(item.attachment_state !== 'removal_pending' && item.connection_state === 'failed' && ['connection_failed','reauthorization_required'].includes(String(item.phase)))) return invalid();
     const endpointIDs = new Set<string>(), addresses = new Set<string>();
     for (const endpoint of item.endpoints) {
       if (!endpoint || typeof endpoint !== 'object' || typeof endpoint.endpoint_id !== 'string' || !endpoint.endpoint_id
@@ -354,7 +356,8 @@ export async function manageRuntimeGateway(endpoint: DesktopRuntimeControlEndpoi
     connected: attachments.filter(item => item.attachment_state === 'joined' && item.connection_state === 'connected').length,
     joining: attachments.filter(item => item.attachment_state === 'joining').length, removing: attachments.filter(item => item.attachment_state === 'removal_pending').length };
   for (const [key, count] of Object.entries(counts)) if ((data.counts as Record<string, unknown>)[key] !== count) return invalid();
-  return { attachments, counts, runtime_running: data.runtime_running, observed_at_unix_ms: Number(data.observed_at_unix_ms) };
+  if (data.pending_removals !== undefined && (!Number.isSafeInteger(data.pending_removals) || Number(data.pending_removals) < 0 || Number(data.pending_removals) > 16)) return invalid();
+  return { ...(data.pending_removals ? {pending_removals:Number(data.pending_removals)} : {}), attachments, counts, runtime_running: data.runtime_running, observed_at_unix_ms: Number(data.observed_at_unix_ms) };
 }
 
 export async function previewRuntimeGateway(endpoint: DesktopRuntimeControlEndpoint, input: GatewayPreviewInput): Promise<GatewayJoinPreview> {

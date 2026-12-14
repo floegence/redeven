@@ -54,7 +54,12 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
   const expiryTimer = setInterval(() => setNow(Date.now()),1000);
   onCleanup(() => clearInterval(expiryTimer));
   const [draftPolicy, setDraftPolicy] = createSignal<GatewayPolicy>();
-  const [overrides, setOverrides] = createSignal<Record<string, GatewayEgressPermission>>({});
+  const [overrides, setOverrides] = createSignal<Record<string, { expected_attachment_version: number; expected_egress_permission: GatewayEgressPermission; egress_permission: GatewayEgressPermission }>>({});
+  const [networkVersion, setNetworkVersion] = createSignal<string>();
+  const [networkConflict, setNetworkConflict] = createSignal(false);
+  const [destinationText, setDestinationText] = createSignal<string>();
+  const [invalidLine, setInvalidLine] = createSignal<number>();
+  let destinationField: HTMLTextAreaElement | undefined;
   const [results, setResults] = createSignal<DesktopLauncherActionSuccess['gateway_member_results']>();
   const [removing, setRemoving] = createSignal('');
   const [savingPolicy, setSavingPolicy] = createSignal(false);
@@ -62,7 +67,7 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
   const [listenDraft, setListenDraft] = createSignal('');
   const [hostsDraft, setHostsDraft] = createSignal('');
   const [forwardingDraft, setForwardingDraft] = createSignal<Readonly<Record<string,string>>>({});
-  const [savedNetwork, setSavedNetwork] = createSignal('');
+  const [savedNetwork, setSavedNetwork] = createSignal<ReturnType<typeof networkSnapshot>>();
   const [networkFieldError, setNetworkFieldError] = createSignal<'listen' | 'hosts'>();
   let listenInput: HTMLInputElement | undefined, hostsInput: HTMLInputElement | undefined, networkAdvanced: HTMLDetailsElement | undefined;
   const [networkSaved, setNetworkSaved] = createSignal(false);
@@ -77,6 +82,7 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
     if (removalTimer !== undefined) window.clearTimeout(removalTimer);
     removalTimer = undefined;
     gatewayID = next; generation++; setBusy(false); setError(''); setInvitation(undefined);
+    setDestinationText(undefined); setInvalidLine(undefined); setNetworkVersion(props.gateway?.network_version); setNetworkConflict(false);
     setDraftPolicy(undefined); setOverrides({}); setResults(undefined); setRemoving(''); setSavingPolicy(false); setRemovingEndpointID(''); setEndpointDraft([...(props.gateway?.endpoints ?? [])]);
     setSavedEndpoints(props.gateway?.endpoints ?? []);
     const listen = props.gateway?.listener_addresses?.length ? props.gateway.listener_addresses : [props.gateway?.listener_address || ':7443'];
@@ -102,6 +108,27 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
   const authority = createMemo(() => JSON.stringify([props.gateway && gatewayInteractionIdentity(props.gateway), props.gateway?.permissions]));
   createEffect(on(authority, () => { generation++; setUncertainOperation(''); setBusy(false); setInvitationInvalidated(true); setRemoving(''); setSavingPolicy(false); }, { defer: true }));
   const policy = () => draftPolicy() ?? props.gateway?.policy;
+  function reviewPolicy() {
+    const draft = draftPolicy();
+    if (!draft) return;
+    const raw = destinationText() ?? draft.destinations.join('\n');
+    const destinations = new Set<string>();
+    for (const [i, line] of raw.split(/\r?\n/u).entries()) {
+      const address = line.trim();
+      if (!address) continue;
+      const canonical = gatewayListenAddress(address);
+      if (!canonical || canonical !== address || address.startsWith(':') || address.endsWith(':0') || destinations.has(address) || destinations.size >= 64) {
+        setInvalidLine(i + 1);
+        destinationField?.focus();
+        const start = raw.split('\n').slice(0,i).reduce((offset,value) => offset + value.length + 1, 0);
+        destinationField?.setSelectionRange(start, start + line.length);
+        return;
+      }
+      destinations.add(address);
+    }
+    setDraftPolicy({...draft, destinations: [...destinations]});
+    setSavingPolicy(true);
+  }
   const normalizedEndpoints = () => endpointDraft().map(endpoint => ({
     ...endpoint, address: gatewayConnectionOrigin(endpoint.address) ?? endpoint.address.trim(),
   }));
@@ -122,7 +149,8 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
     const before = props.gateway?.policy, after = policy();
     if (!before || !after || member.state !== 'active' || member.egress_permission === 'deny') return false;
     const defaultChanged = member.egress_permission === 'inherit' && before.default_egress_allowed !== after.default_egress_allowed;
-    const destinationsChanged = JSON.stringify([...before.destinations].sort()) !== JSON.stringify([...after.destinations].sort());
+    const proposed = destinationText()?.split(/\r?\n/u).map(line => line.trim()).filter(Boolean) ?? after.destinations;
+    const destinationsChanged = JSON.stringify([...before.destinations].sort()) !== JSON.stringify([...proposed].sort());
     return defaultChanged || (destinationsChanged && (member.egress_permission === 'allow' || before.default_egress_allowed || after.default_egress_allowed));
   });
   async function acknowledgeOperation() {
@@ -147,6 +175,18 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
       const result = await window.redevenDesktopLauncher?.performAction(request);
       if (current !== generation) return;
       if (!result?.ok) {
+        if (result?.gateway_error_code === 'NETWORK_VERSION_CONFLICT') {
+          await props.refresh();
+          if (current !== generation) return;
+          if (!props.gateway?.network_version) {
+            setError(props.i18n.t('environmentCenter.gatewayPanelUpdateRequiredTitle'));
+          } else if (props.gateway.network_version === networkVersion()) {
+            setError(props.i18n.t('gatewayMembers.memberChanged'));
+          } else {
+            setNetworkConflict(true);
+          }
+          return;
+        }
         if (result?.gateway_error_code === 'OPERATION_RESULT_UNKNOWN') { setUncertainOperation(result.gateway_operation_id ?? ''); setError(props.i18n.t('gatewayMembers.operationUnknown', { id: result.gateway_operation_id ?? '' })); return; }
         throw new Error();
       }
@@ -170,8 +210,8 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
   }
   async function saveMembers() {
     if (!props.gateway) return;
-    const items = currentMembers().flatMap(member => overrides()[member.attachment_id] === undefined ? [] : [{ attachment_id: member.attachment_id,
-      expected_attachment_version: member.attachment_version, egress_permission: overrides()[member.attachment_id]! }]);
+    const items = Object.entries(overrides()).flatMap(([attachment_id, change]) => currentMember(attachment_id) ? [{attachment_id, ...change}] : []);
+    if (!items.length) return;
     const result = await perform({ kind: 'update_gateway_members', connection_id: props.gateway.connection_id, items });
     if (!result) return;
     setResults(result.gateway_member_results);
@@ -180,7 +220,7 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
   async function savePolicy() {
     if (!props.gateway || !policy()) return;
     const result = await perform({ kind: 'update_gateway_policy', connection_id: props.gateway.connection_id, policy: policy()! });
-    if (result) { setDraftPolicy(undefined); setSavingPolicy(false); }
+    if (result) { setDestinationText(undefined); setDraftPolicy(undefined); setSavingPolicy(false); }
   }
   const entries = (value: string) => value.split(/[,\n]/u).map(item => item.trim()).filter(Boolean);
   const forwardingBindings = () => entries(listenDraft()).map(gatewayListenAddress).filter((value): value is string => value !== null);
@@ -188,10 +228,36 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
     const binding = forwardingDraft()[address];
     return binding && forwardingBindings().includes(binding) ? [[address,binding]] : [];
   }));
-  function networkSnapshot() { return JSON.stringify({listen:listenDraft(),hosts:hostsDraft(),endpoints:normalizedEndpoints(),forwarding:forwarding()}); }
-  const networkDirty = () => networkSnapshot() !== savedNetwork();
+  function networkSnapshot() {
+    return { listen: listenDraft(), hosts: hostsDraft(), endpoints: normalizedEndpoints(), forwarding: forwarding() };
+  }
+  const networkDirty = () => JSON.stringify(networkSnapshot()) !== JSON.stringify(savedNetwork());
   createEffect(on(() => props.gateway, source => untrack(() => {
-    if (!source || source.connection_id !== gatewayID || busy() || networkDirty()) return;
+    if (!source || source.connection_id !== gatewayID || busy()) return;
+    if (networkDirty()) {
+      if (source.network_version && source.network_version !== networkVersion()) setNetworkConflict(true);
+      return;
+    }
+    loadNetwork(source);
+  })));
+  function mergeNetwork(source: DesktopGatewaySource) {
+    const baseline = savedNetwork();
+    if (!baseline || !source.network_version || source.network_version === networkVersion()) return;
+    const draft = networkSnapshot();
+    const endpoints = endpointDraft();
+    const mappings = forwardingDraft();
+    loadNetwork(source);
+    if (draft.listen !== baseline.listen) setListenDraft(draft.listen);
+    if (draft.hosts !== baseline.hosts) setHostsDraft(draft.hosts);
+    if (JSON.stringify(draft.endpoints) !== JSON.stringify(baseline.endpoints)) setEndpointDraft(endpoints);
+    if (JSON.stringify(draft.forwarding) !== JSON.stringify(baseline.forwarding)) setForwardingDraft(mappings);
+  }
+  function loadNetwork(source: DesktopGatewaySource) {
+    setNetworkVersion(source.network_version);
+    setNetworkConflict(false);
+    setNetworkSaved(false);
+    setNetworkFieldError(undefined);
+    setError('');
     const endpoints = source.endpoints ?? [];
     if (JSON.stringify(endpoints) !== JSON.stringify(savedEndpoints())) setInvitationInvalidated(true);
     const listen = source.listener_addresses?.length ? source.listener_addresses : [source.listener_address || ':7443'];
@@ -199,7 +265,7 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
     setListenDraft(listen.join(', ')); setHostsDraft((source.allowed_hosts ?? []).join(', '));
     setForwardingDraft(source.forwarded_origins ?? {});
     setSavedNetwork(networkSnapshot());
-  })));
+  }
   function invalidNetworkField(field: 'listen' | 'hosts') {
     setNetworkFieldError(field); setError(props.i18n.t(field === 'listen' ? 'gatewayNetwork.invalidListen' : 'gatewayNetwork.invalidHosts'));
     if (field === 'hosts' && networkAdvanced) networkAdvanced.open = true;
@@ -219,9 +285,11 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
     const mappings = forwarding();
     const requested = {listen_addresses:listen as string[],allowed_hosts:hosts as string[],endpoints,
       ...(Object.keys(mappings).length || Object.keys(props.gateway.forwarded_origins ?? {}).length ? {forwarded_origins:mappings} : {})};
-    const result = await perform({ kind: 'update_gateway_network_settings', connection_id: props.gateway.connection_id, settings:requested });
+    const result = await perform({ kind: 'update_gateway_network_settings', connection_id: props.gateway.connection_id, expected_network_version: networkVersion(), settings:requested });
     if (result) {
       const settings = result.gateway_network_settings?.settings ?? requested;
+      setNetworkVersion(result.gateway_network_settings?.network_version ?? props.gateway.network_version);
+      setNetworkConflict(false);
       setSavedEndpoints(settings.endpoints); setEndpointDraft([...settings.endpoints]); setInvitation(undefined);
       setListenDraft(settings.listen_addresses.join(', ')); setHostsDraft(settings.allowed_hosts.join(', '));
       setForwardingDraft(settings.forwarded_origins ?? {});
@@ -307,7 +375,23 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
           <Input ref={hostsInput} aria-invalid={networkFieldError() === 'hosts' || undefined} id="gateway-allowed-hosts" class="redeven-gateway-network-input" value={hostsDraft()} placeholder={props.i18n.t('gatewayNetwork.allowedHostsPlaceholder')} size="sm" spellcheck={false} disabled={props.available === false || busy() || !props.gateway?.permissions?.manage_network} onInput={event => { setHostsDraft(event.currentTarget.value); setNetworkSaved(false); setNetworkFieldError(undefined); setError(''); }} />
         </div>
       </details>
-      <div class="redeven-gateway-network-actions">{feedback()}<Button class="ml-auto cursor-pointer whitespace-nowrap" size="sm" icon={Save} aria-label={props.i18n.t('gatewayNetwork.save')} disabled={props.available === false || busy() || Boolean(removingEndpointID()) || !props.gateway?.permissions?.manage_network || !networkDirty()} onClick={() => void saveEndpoints()}><StableText reserve={[props.i18n.t('common.save'),props.i18n.t('gatewayNetwork.saving')]}>{props.i18n.t(busy() ? 'gatewayNetwork.saving' : 'common.save')}</StableText></Button></div>
+      <Show when={networkConflict()}>
+        <div class="space-y-2 text-sm" role="alert">
+          <p>{props.i18n.t('gatewayNetwork.conflict')}</p>
+          <dl class="space-y-1 break-all text-xs text-muted-foreground">
+            <dt>{props.i18n.t('gatewayNetwork.listenTitle')}</dt><dd>{props.gateway?.listener_addresses?.join(', ') || '—'}</dd>
+            <dt>{props.i18n.t('gatewayNetwork.allowedHosts')}</dt><dd>{props.gateway?.allowed_hosts?.join(', ') || '—'}</dd>
+            <dt>{props.i18n.t('gatewayJoin.address')}</dt>
+            <For each={props.gateway?.endpoints} fallback={<dd>—</dd>}>{item => <dd>{item.address}
+              <Show when={props.gateway?.forwarded_origins?.[item.address]}>{binding => <> → {binding()}</>}</Show>
+            </dd>}</For>
+          </dl>
+          <Button variant="outline" size="sm" disabled={busy() || !props.gateway?.network_version || props.gateway.network_version === networkVersion()}
+            onClick={() => props.gateway && mergeNetwork(props.gateway)}>{props.i18n.t('gatewayNetwork.merge')}</Button>
+          <Button variant="outline" size="sm" disabled={busy()} onClick={() => props.gateway && loadNetwork(props.gateway)}>{props.i18n.t('gatewayNetwork.reload')}</Button>
+        </div>
+      </Show>
+      <div class="redeven-gateway-network-actions">{feedback()}<Button class="ml-auto cursor-pointer whitespace-nowrap" size="sm" icon={Save} aria-label={props.i18n.t('gatewayNetwork.save')} disabled={props.available === false || busy() || Boolean(removingEndpointID()) || !props.gateway?.permissions?.manage_network || networkConflict() || !networkDirty()} onClick={() => void saveEndpoints()}><StableText reserve={[props.i18n.t('common.save'),props.i18n.t('gatewayNetwork.saving')]}>{props.i18n.t(busy() ? 'gatewayNetwork.saving' : 'common.save')}</StableText></Button></div>
       </Show>
       <Show when={props.section === 'runtimes'}>
       <Dialog open={enrolling() && !props.suspended} onOpenChange={open => props.onEnrollmentChange?.(open)} onPresenceChange={present => { props.onPresenceChange?.(present); if (present) requestAnimationFrame(() => (enrollmentStep() === 'invite' ? invitationHeading : ownedRuntimeChoice)?.focus()); }} title={props.i18n.t('gatewayExperience.connectRuntime')} closeLabel={props.i18n.t('common.close')} class="redeven-gateway-dialog redeven-gateway-task-dialog"><div data-gateway-runtime-enrollment>
@@ -322,7 +406,7 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
         <div class="redeven-gateway-section-heading">
           <div class="min-w-0">
             <h3 ref={invitationHeading} tabIndex={-1}>{props.i18n.t('gatewayMembers.invite')}</h3>
-            <p>{props.i18n.t('gatewayMembers.inviteHelp')}</p>
+            <p>{props.i18n.t('gatewayMembers.inviteHelp')} {props.i18n.t('gatewayMembers.reissueWarning')}</p>
           </div>
           <Button class="cursor-pointer" size="sm" disabled={props.available === false || busy() || !props.gateway?.permissions?.manage_attachments || savedEndpoints().length === 0 || endpointsDirty() || !endpointsValid()} onClick={() => void invite()}>{props.i18n.t('gatewayMembers.createInvitation')}</Button>
         </div>
@@ -356,9 +440,24 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
             <p class="text-xs text-muted-foreground" title={props.i18n.t('gatewayMembers.egressPolicyHelp')}>{props.i18n.t(member().effective_egress_allowed ? 'gatewayMembers.egressAllowed' : 'gatewayMembers.egressDenied')}</p>
             <GatewayPicker label={props.i18n.t('gatewayMembers.egressPermission')} placeholder=""
               disabled={props.available === false || busy() || !currentMember(member().attachment_id) || !props.gateway?.permissions?.manage_network}
-              value={overrides()[member().attachment_id] ?? member().egress_permission}
+              value={overrides()[member().attachment_id]?.egress_permission ?? member().egress_permission}
               options={(['inherit', 'allow', 'deny'] as const).map(value => ({ value, label: props.i18n.t('gatewayMembers.' + value as 'gatewayMembers.inherit') }))}
-              onChange={value => setOverrides(current => ({ ...current, [member().attachment_id]: value as GatewayEgressPermission }))} />
+              onChange={value => {
+                const {attachment_id, attachment_version, egress_permission} = member();
+                setResults(current => current?.filter(item => item.attachment_id !== attachment_id));
+                setOverrides(current => ({...current, [attachment_id]: {
+                  expected_attachment_version: current[attachment_id]?.expected_attachment_version ?? attachment_version,
+                  expected_egress_permission: current[attachment_id]?.expected_egress_permission ?? egress_permission,
+                  egress_permission: value as GatewayEgressPermission,
+                }}));
+              }} />
+            <Show when={overrides()[member().attachment_id]}>
+              <Button variant="ghost" size="xs" disabled={busy()} onClick={() => {
+                const id = member().attachment_id;
+                setOverrides(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== id)));
+                setResults(current => current?.filter(item => item.attachment_id !== id));
+              }}>{props.i18n.t('common.cancel')}</Button>
+            </Show>
             <Button class="cursor-pointer" size="xs" variant="outline" disabled={props.available === false || busy() || !currentMember(member().attachment_id) || !props.gateway?.permissions?.manage_network}
               onClick={() => props.gateway && void perform({ kind: 'reevaluate_gateway_egress', connection_id: props.gateway.connection_id,
                 attachment_id: member().attachment_id, attachment_version: member().attachment_version })}>{props.i18n.t('gatewayMembers.reevaluate')}</Button>
@@ -390,8 +489,15 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
           <textarea class="w-full rounded-md border border-border bg-background p-2 font-mono text-sm" rows={3}
             aria-label={props.i18n.t('gatewayMembers.destinations')}
             disabled={props.available === false || busy() || !props.gateway?.permissions?.manage_network}
-            value={current().destinations.join('\n')}
-            onInput={event => { setDraftPolicy({ ...current(), destinations: event.currentTarget.value.split(/\r?\n/u).map(value => value.trim()).filter(Boolean) }); setSavingPolicy(false); }} />
+            ref={destinationField} aria-invalid={!!invalidLine()}
+            value={destinationText() ?? current().destinations.join('\n')}
+            onInput={event => {
+              setDestinationText(event.currentTarget.value);
+              setDraftPolicy({...current()});
+              setInvalidLine(undefined);
+              setSavingPolicy(false);
+            }} />
+          <Show when={invalidLine()}>{line => <span role="alert" class="text-xs text-destructive">{props.i18n.t('gatewayMembers.invalidDestination', {line: String(line())})}</span>}</Show>
         </label>
         <details class="redeven-gateway-disclosure"><summary class="cursor-pointer text-xs text-muted-foreground">{props.i18n.t('gatewayJoin.technicalDetails')}</summary><p class="py-2 text-xs text-muted-foreground">{props.i18n.t('gatewayMembers.automaticHelp')}</p>
         <div class="space-y-1 text-xs text-muted-foreground"><For each={['attachment.admit', 'access.open', 'egress.open'] as const}>{action =>
@@ -400,8 +506,8 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
         <Show when={draftPolicy()}>
           <div class="redeven-gateway-content-enter space-y-2">
             <p class="text-xs">{props.i18n.t('gatewayMembers.affected')}: {affected().map(member => member.display_name).join(', ') || props.i18n.t('gatewayMembers.none')}</p>
-            <Show when={savingPolicy()}><p role="alert" class="redeven-gateway-content-enter text-xs text-warning">{props.i18n.t('gatewayMembers.egressImpact')}</p></Show>
-            <Button class="cursor-pointer" size="sm" disabled={props.available === false || busy()} onClick={() => savingPolicy() ? void savePolicy() : setSavingPolicy(true)}>{props.i18n.t(savingPolicy() ? 'gatewayMembers.confirmSave' : 'common.save')}</Button>
+            <Show when={savingPolicy()}><p class="text-xs">{props.i18n.t('gatewayMembers.destinations')} · {policy()?.destinations.length}</p><p role="alert" class="redeven-gateway-content-enter text-xs text-warning">{props.i18n.t('gatewayMembers.egressImpact')}</p></Show>
+            <Button class="cursor-pointer" size="sm" disabled={props.available === false || busy()} onClick={() => savingPolicy() ? void savePolicy() : reviewPolicy()}>{props.i18n.t(savingPolicy() ? 'gatewayMembers.confirmSave' : 'common.save')}</Button>
           </div>
         </Show>
         </div>

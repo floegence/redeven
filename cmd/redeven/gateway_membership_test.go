@@ -106,12 +106,12 @@ func TestStoppedGatewayUnpairPreservesOtherCloudOwner(t *testing.T) {
 }
 
 func TestRunningGatewayUnpairAcknowledgesOnlyObservedCloudImpact(t *testing.T) {
-	root, err := os.MkdirTemp("/tmp", "gateway-cli-")
+	root, err := os.MkdirTemp("", "g")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer os.RemoveAll(root)
-	socket := filepath.Join(root, "control.sock")
+	socket := filepath.Join(root, "c")
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)

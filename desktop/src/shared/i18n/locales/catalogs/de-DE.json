@@ -10,6 +10,7 @@
     "copyLink": "Link kopieren"
   },
   "gatewayWorkspace": {
+    "accessEmpty": "Keine Umgebungen verfügbar. Aktualisieren oder Gateway-Administration kontaktieren.",
     "addresses": "Zugriffsadressen",
     "editAddress": "Bearbeiten",
     "connectionSaved": "Verbindung gespeichert",
@@ -87,8 +88,8 @@
     "noManagedEnvironments": "Fügen Sie zunächst eine verwaltbare lokale oder entfernte Umgebung zu Welcome hinzu.",
     "connectExisting": "Vorhandenes Gateway verbinden",
     "connectExistingHelp": "Verwenden Sie die Dienstadresse und Ihre vorhandene Berechtigung oder einen Zugangscode der Administration.",
-    "deployNew": "Neues Gateway bereitstellen",
-    "deployNewHelp": "Wählen Sie diesen Computer oder einen entfernten Host und starten Sie den Dienst ausdrücklich.",
+    "deployNew": "Gateway auf einem Host verwalten",
+    "deployNewHelp": "Einen Dienst lokal, auf einem SSH-Host oder in einem Container verwalten oder einrichten.",
     "joined": "Umgebung verbunden",
     "waiting": "Registriert; Verbindung ausstehend",
     "joinedHelp": "Die Verbindung ist gespeichert. Eine Prüfung verbraucht keine weitere Einladung.",
@@ -3052,7 +3053,7 @@
     "validationSshPasswordRequired": "Für Passwortauthentifizierung ist ein SSH-Passwort erforderlich.",
     "gatewayAccessCode": "Zugriffscode",
     "gatewayAccessCodePlaceholder": "Einmaliger Code vom Netzwerk-Gateway-Administrator",
-    "gatewayAccessCodeHelp": "Gateway-Adresse und Code vertraulich an den Client senden. Der Code gilt 10 Minuten und kann einmal verwendet werden. Er gewährt keine Gateway-Verwaltung und ersetzt nicht die Anmeldung an der Laufzeitumgebung."
+    "gatewayAccessCodeHelp": "Fordern Sie beim Administrator einen Einmalcode für neue Verbindungen an."
   },
   "confirm": {
     "reinstallTargetTitle": "Diese Umgebung neu installieren?",
@@ -4074,7 +4075,10 @@
     "sshPassword": "SSH-Passwort",
     "sshAuthenticationRequired": "Geben Sie das SSH-Passwort ein, um eine Verbindung zu dieser Umgebung herzustellen.",
     "sshAuthenticationFailed": "SSH-Authentifizierung fehlgeschlagen. Prüfen Sie das Passwort und versuchen Sie es erneut.",
-    "sshPasswordHelp": "Das Passwort wird nur für diese Verbindung verwendet und nicht gespeichert."
+    "sshPasswordHelp": "Das Passwort wird nur für diese Verbindung verwendet und nicht gespeichert.",
+    "cancelPending": "Ausstehende Anmeldung abbrechen",
+    "newCodeHelp": "Anfrage abgelehnt. Anmeldung abbrechen und eine neue Einladung verwenden.",
+    "pendingRemovals": "Ausstehende Trennungen: {count}"
   },
   "gatewayMembership": {
     "not_joined": "Nicht verbunden",
@@ -4154,7 +4158,9 @@
     "egressImpact": "Änderungen betreffen den Datenverkehr über diesen Proxy. Der unabhängige Gateway-Zugriff bleibt verfügbar.",
     "egressAllowed": "Ausgangsrichtlinie erlaubt Zugriff",
     "egressDenied": "Ausgangsrichtlinie verweigert Zugriff",
-    "egressPolicyHelp": "Die Berechtigung bestätigt nicht die Erreichbarkeit des Ziels."
+    "egressPolicyHelp": "Die Berechtigung bestätigt nicht die Erreichbarkeit des Ziels.",
+    "invalidDestination": "Zeile {line} prüfen. Bis zu 64 eindeutige Host:Port-Paare, eines pro Zeile.",
+    "reissueWarning": "Eine neue Einladung macht ungenutzte Codes ungültig."
   },
   "gatewayClients": {
     "connectionSettings": "Verbindungseinstellungen",
@@ -4177,7 +4183,8 @@
     "lastSeen": "Letzter Zugriff",
     "codeHelpTitle": "So verwenden Sie diesen Code",
     "currentDevice": "Dieses Gerät",
-    "reauthorize": "Dieses Gerät erneut autorisieren"
+    "reauthorize": "Dieses Gerät erneut autorisieren",
+    "addressChanged": "Adresse entfernt. Bitte eine andere wählen oder eingeben."
   },
   "gatewayDiscovery": {
     "savedGateway": "Gespeichertes Gateway",
@@ -4192,6 +4199,7 @@
     "invitationIntro": "Wählen Sie ein gespeichertes Gateway oder geben Sie eine erhaltene Adresse und einen Einladungscode ein."
   },
   "gatewayNetwork": {
+    "merge": "Bearbeitete Felder behalten und weitere Änderungen laden",
     "addressPlaceholder": "https://gateway.example.com:7443",
     "listenTitle": "Lokaler Listener",
     "forwardTo": "{address} weiterleiten an",
@@ -4212,7 +4220,9 @@
     "saved": "Netzwerkeinstellungen gespeichert.",
     "restartRequired": "Gateway neu starten, um die gespeicherten Bind-Adressen anzuwenden.",
     "listenAddressPlaceholder": "0.0.0.0:7443, [::]:7443",
-    "allowedHostsPlaceholder": "gateway.example, 192.168.1.10"
+    "allowedHostsPlaceholder": "gateway.example, 192.168.1.10",
+    "conflict": "Netzwerkeinstellungen geändert. Prüfen Sie vor dem Speichern die aktuellen Werte unten.",
+    "reload": "Entwurf verwerfen und neu laden"
   },
   "gatewayConnections": {
     "unpairTitle": "Gateway-Kopplung aufheben",
@@ -4220,7 +4230,7 @@
     "select": "Gateway auswählen",
     "unpairImpact": "Der Zugriff über dieses Gateway endet. Andere Verbindungen bleiben verfügbar.",
     "cloudImpact": "Auch der Redeven Cloud-Zugriff über dieses Gateway wird unterbrochen.",
-    "cloudChanged": "Der Cloud-Zugriff hat sich geändert. Öffnen Sie den Dialog erneut, um die Auswirkungen zu prüfen.",
+    "cloudChanged": "Cloud-Zugriff geändert. Prüfen Sie die aktuelle Route und bestätigen Sie erneut.",
     "empty": "Kein Gateway gekoppelt.",
     "unavailable": "Autorisiere Desktop an diesem Gateway, um das Umgebungsfenster zu öffnen.",
     "tab": "Gateway"

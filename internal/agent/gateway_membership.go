@@ -24,6 +24,7 @@ type gatewayMemberOwner struct {
 	ctx         context.Context
 	application func(string) gatewaymembership.RuntimeApplication
 	connections map[string]*gatewayMemberConnection
+	removals    *gatewayRemovalWorker
 }
 
 func (a *Agent) GatewayAttachment(ids ...string) *gatewaymembership.RuntimeConfig {
@@ -104,6 +105,9 @@ func (a *Agent) startRuntimeAttachmentLocked() error {
 	cfg := a.remoteConfigSnapshot()
 	if cfg == nil {
 		return gatewaymembership.ErrState
+	}
+	if len(cfg.GatewayRemovalOutbox) > 0 {
+		a.startGatewayRemovalsLocked()
 	}
 	application := a.gatewayMember.application
 	for _, member := range cfg.Gateways {
@@ -215,7 +219,9 @@ func (a *Agent) GatewayAttachmentStatus() gatewaymembership.AttachmentSnapshot {
 	if cfg.CloudRoute != nil && cfg.CloudRoute.Kind == config.CloudRouteGateway {
 		selected = cfg.CloudRoute.AttachmentID
 	}
-	return gatewaymembership.ObserveAttachments(cfg.Gateways, selected, true, connections, time.Now())
+	status := gatewaymembership.ObserveAttachments(cfg.Gateways, selected, true, connections, time.Now())
+	status.PendingRemovals = len(cfg.GatewayRemovalOutbox)
+	return status
 }
 
 func (a *Agent) RetryGatewayAttachment(ids ...string) error {
@@ -239,6 +245,12 @@ func (a *Agent) CloseGatewayAttachment() {
 	a.gatewayMember.mu.Lock()
 	defer a.gatewayMember.mu.Unlock()
 	a.stopRuntimeAttachmentLocked()
+	if worker := a.gatewayMember.removals; worker != nil {
+		worker.cancel()
+		<-worker.done
+		a.gatewayMember.removals = nil
+	}
+	a.gatewayMember.ctx = nil
 }
 
 var ErrGatewayRouteImpactRequired = errors.New("GATEWAY_ROUTE_IMPACT_REQUIRED")
@@ -248,12 +260,18 @@ func (a *Agent) LeaveGateway(ids ...string) error {
 	if len(ids) > 0 {
 		id = ids[0]
 	}
-	return a.leaveGateway(id, true)
+	return a.leaveGateway(id, true, "", false)
 }
 func (a *Agent) UnpairGateway(id string, routeImpactAcknowledged bool) error {
-	return a.leaveGateway(id, routeImpactAcknowledged)
+	return a.leaveGateway(id, routeImpactAcknowledged, "", false)
 }
-func (a *Agent) leaveGateway(id string, routeImpactAcknowledged bool) error {
+func (a *Agent) UnpairSelectedGateway(id, attachmentID string, acknowledged, pendingOnly bool) error {
+	if id == "" || attachmentID == "" {
+		return gatewaymembership.ErrConflict
+	}
+	return a.leaveGateway(id, acknowledged, attachmentID, pendingOnly)
+}
+func (a *Agent) leaveGateway(id string, routeImpactAcknowledged bool, attachmentID string, pendingOnly bool) error {
 	a.cloudLinkMu.Lock()
 	defer a.cloudLinkMu.Unlock()
 	a.gatewayMember.mu.Lock()
@@ -263,6 +281,9 @@ func (a *Agent) leaveGateway(id string, routeImpactAcknowledged bool) error {
 		if len(a.remoteConfigSnapshot().Gateways) == 0 {
 			return nil
 		}
+		return gatewaymembership.ErrConflict
+	}
+	if attachmentID != "" && attachmentID != member.AttachmentID || pendingOnly && member.PendingJoin == nil {
 		return gatewaymembership.ErrConflict
 	}
 	cfg := a.remoteConfigSnapshot()

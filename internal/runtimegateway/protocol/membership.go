@@ -178,6 +178,7 @@ type GatewayPolicy struct {
 }
 
 type MemberPolicyUpdate struct {
+	ExpectedEgressPermission  EgressPermission `json:"expected_egress_permission"`
 	AttachmentID              string           `json:"attachment_id"`
 	ExpectedAttachmentVersion int64            `json:"expected_attachment_version"`
 	EgressPermission          EgressPermission `json:"egress_permission"`

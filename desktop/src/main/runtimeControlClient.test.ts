@@ -135,6 +135,23 @@ describe('runtimeControlClient', () => {
     await expect(manageRuntimeGateway(control, 'join')).rejects.toMatchObject({ code: 'GATEWAY_JOIN_INVALID' });
     expect(server.requests).toHaveLength(4);
   });
+  it('retains rejected enrollment evidence and scopes cancellation and removal retries', async () => {
+    const rejected = gatewayAttachment({ gateway_id: 'one', attachment_id: 'member-one', invitation_id: 'old',
+      attachment_state: 'joining', connection_state: 'failed', phase: 'reauthorization_required' });
+    const status = { ...gatewaySnapshot([rejected]), pending_removals: 1 };
+    const server = await startServer((_request, _body, response) => {
+      response.setHeader('Content-Type', 'application/json');
+      response.end(JSON.stringify({ ok: true, data: status }));
+    });
+    const control = endpoint(server.origin);
+    expect(await manageRuntimeGateway(control, 'status')).toEqual(status);
+    await manageRuntimeGateway(control, 'leave', undefined, 'one', false, 'member-one', true);
+    await manageRuntimeGateway(control, 'retry-removals');
+    expect(server.requests.map(request => request.url)).toEqual(['/v2/gateway/status', '/v2/gateway/leave', '/v2/gateway/retry']);
+    expect(server.bodies.slice(1).map(body => JSON.parse(body))).toEqual([
+      { gateway_id: 'one', attachment_id: 'member-one', pending_only: true }, { removals_only: true },
+    ]);
+  });
   it('rejects legacy aggregates and contradictory observations before rendering', async () => {
     const current = gatewaySnapshot([gatewayAttachment()]);
     const malformed = [

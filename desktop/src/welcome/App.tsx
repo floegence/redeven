@@ -6543,6 +6543,13 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
         serviceContent={embeddedGatewayService() ? gatewayServiceSurfaces()[embeddedGatewayService()]?.content : undefined}
         closeService={closeManagedGatewayService}
         onService={openManagedGatewayService}
+        onRefreshGateway={async id => {
+          const result = await runGatewayLauncherAction({kind:'refresh_gateway', connection_id:id});
+          if (!result.ok) showActionToast(i18n().t('gatewayMembers.failed'), 'error');
+        }}
+        environments={gatewayEntries().filter(entry => entry.connection_id === gatewaySetupDialogState()?.connection_id)}
+        openEnvironment={entry => void openGatewayEnvironment(entry)}
+        progress={activeActionProgress()}
         onEnroll={() => { const gatewayID = gatewaySetupDialogState()?.connection_id; const trigger = document.activeElement as HTMLElement; if (gatewayID) openGatewayEnrollment(gatewayID, '', () => requestAnimationFrame(() => trigger?.focus())); }}
         onDelete={() => { const source = snapshot().gateway_sources.find(source => source.connection_id === gatewaySetupDialogState()?.connection_id); if (source) setDeleteGatewayTarget(source); }}
         available={gatewaySetupOwnerAvailable()}
@@ -13318,6 +13325,10 @@ function GatewayWorkspace(props: Readonly<{
   serviceContent?: () => JSX.Element;
   closeService: () => void;
   onService: (action: GatewaySourceActionModel) => void;
+  onRefreshGateway: (id: string) => Promise<void>;
+  environments: readonly DesktopEnvironmentEntry[];
+  openEnvironment: (entry: DesktopEnvironmentEntry) => void;
+  progress: readonly DesktopLauncherActionProgress[];
   onEnroll: () => void;
   available: boolean;
   canRevalidate: boolean;
@@ -13356,7 +13367,20 @@ function GatewayWorkspace(props: Readonly<{
   const sectionIcons = { overview: LayoutDashboard, clients: Monitor, runtimes: Terminal, network: Globe, maintenance: Settings };
   const choosingIntent = () => props.state?.mode === 'create' && !props.state.onboarding_intent;
   const tabs = ['overview', 'clients', 'runtimes', 'network', 'maintenance'] as const;
-  const activeTab = () => props.state?.settings_tab ?? 'overview';
+  const visibleTabs = createMemo(() => hostManaged() ? tabs : ['overview', 'runtimes'] as const);
+  const activeTab = () => {
+    const selected = props.state?.settings_tab ?? 'overview';
+    return hostManaged() || selected === 'runtimes' ? selected : 'overview';
+  };
+  const [refreshing, setRefreshing] = createSignal(false);
+  const [returnToClient, setReturnToClient] = createSignal(false);
+  createEffect(on(() => props.state?.opening_id, () => setReturnToClient(false)));
+  async function refreshGateway() {
+    const id = props.gateway?.connection_id;
+    if (!id || refreshing()) return;
+    setRefreshing(true);
+    try { await props.onRefreshGateway(id); } finally { setRefreshing(false); }
+  }
   const sectionLabel = (tab: typeof tabs[number]) => props.i18n.t(tab === 'runtimes' ? 'gatewayClients.runtimes' : ('gatewayExperience.' + tab) as DesktopTranslationKey);
   const [presentDialogs, setPresentDialogs] = createSignal<ReadonlySet<string>>(new Set());
   const dialogPresence = (id: string, present: boolean) => setPresentDialogs(current => { const next = new Set(current); if (present) next.add(id); else next.delete(id); return next; });
@@ -13401,20 +13425,43 @@ function GatewayWorkspace(props: Readonly<{
         </header>
         <div class="redeven-gateway-workspace-layout">
           <nav data-gateway-management-nav class="redeven-gateway-workspace-nav" aria-label={props.i18n.t('environmentCenter.gatewayActionOpenSettings')}>
-            <For each={tabs}>{tab => <button type="button" aria-current={activeTab() === tab ? 'page' : undefined} aria-controls={'gateway-management-' + tab} aria-label={sectionLabel(tab)} onClick={() => selectTab(tab)}><Dynamic component={sectionIcons[tab]} aria-hidden="true" /><span>{tab === 'maintenance' ? props.i18n.t('gatewayWorkspace.maintenanceNav') : sectionLabel(tab)}</span></button>}</For>
+            <For each={visibleTabs()}>{tab => <button type="button" aria-current={activeTab() === tab ? 'page' : undefined} aria-controls={'gateway-management-' + tab} aria-label={sectionLabel(tab)} onClick={() => selectTab(tab)}><Dynamic component={sectionIcons[tab]} aria-hidden="true" /><span>{tab === 'maintenance' ? props.i18n.t('gatewayWorkspace.maintenanceNav') : sectionLabel(tab)}</span></button>}</For>
           </nav>
           <div class="redeven-gateway-workspace-content">
-            <Show when={props.available && hostManaged() && ['clients', 'runtimes', 'network'].includes(activeTab()) && !(activeTab() === 'network' ? canManageNetwork() : canManage())}><div role="status" class="redeven-gateway-access-notice"><Shield aria-hidden="true" /><span>{props.i18n.t('gatewayWorkspace.hostRequired')}</span><Button size="sm" variant="ghost" icon={Refresh} onClick={() => void props.refresh()}>{props.i18n.t('common.refresh')}</Button></div></Show>
-            <For each={tabs}>{tab => <section id={'gateway-management-' + tab} aria-label={sectionLabel(tab)} hidden={activeTab() !== tab} inert={activeTab() !== tab} class="redeven-gateway-workspace-section">
+            <Show when={props.available && hostManaged() && ['clients', 'runtimes', 'network'].includes(activeTab()) && !(activeTab() === 'network' ? canManageNetwork() : canManage())}>
+              <div role="status" class="redeven-gateway-access-notice">
+                <Shield aria-hidden="true" />
+                <Show when={props.gateway?.service_state?.status === 'not_started' && props.gateway.service_state.can_start} fallback={<>
+                  <span>{props.i18n.t('gatewayWorkspace.hostRequired')}
+                    <Show when={props.gateway?.last_sync_attempt_at_ms}>{time => <small class="block">{props.i18n.t('gatewayAccess.lastCheck')} · {new Date(time()).toLocaleTimeString(props.i18n.locale)}</small>}</Show>
+                  </span>
+                  <Button size="sm" variant="ghost" icon={Refresh} loading={refreshing()} onClick={() => void refreshGateway()}>{props.i18n.t('common.refresh')}</Button>
+                </>}>
+                  <span>{props.i18n.t('environmentCenter.gatewayGuidanceStoppedTitle')}</span>
+                  <Button size="sm" variant="outline" disabled={props.busyState.action !== IDLE_LAUNCHER_BUSY_STATE.action}
+                    onClick={() => props.onService(serviceAction('start'))}>{props.i18n.t('environmentCenter.gatewayActionStart')}</Button>
+                </Show>
+              </div>
+            </Show>
+            <For each={visibleTabs()}>{tab => <section id={'gateway-management-' + tab} aria-label={sectionLabel(tab)} hidden={activeTab() !== tab} inert={activeTab() !== tab} class="redeven-gateway-workspace-section">
               <Show when={tab === 'overview'}>
                 <GatewayOverviewPanel gateway={props.gateway} i18n={props.i18n} available={props.available} hostManaged={hostManaged()} canManage={canManage()}
                   saved={props.state?.onboarding_complete === true} action={<Show when={row()?.primary_action}>{action => <Button variant="ghost" size={action().intent === 'refresh_gateway' ? 'icon' : 'sm'} icon={() => <GatewaySourceActionIcon intent={action().intent} />} aria-label={localizedGatewaySourceActionLabel(props.i18n, action())} title={localizedGatewaySourceActionLabel(props.i18n, action())} disabled={!props.available || !action().enabled} onClick={() => props.onService(action())}><Show when={action().intent !== 'refresh_gateway'}>{localizedGatewaySourceActionLabel(props.i18n, action())}</Show></Button>}</Show>} onNetwork={() => selectTab('network')} onClients={connectClient} onRuntimes={() => selectTab('runtimes')} onConnectRuntime={connectRuntime} />
               </Show>
-              <Show when={tab !== 'overview' && !hostManaged()}><p class="redeven-gateway-help">{props.i18n.t('gatewayClients.clientOnly')}</p></Show>
+              <Show when={tab === 'runtimes' && !hostManaged()}>
+                <section class="redeven-gateway-settings-section">
+                  <div class="redeven-gateway-section-heading"><h3>{sectionLabel('runtimes')}</h3>
+                    <Button variant="ghost" size="icon" icon={Refresh} aria-label={props.i18n.t('common.refresh')} loading={refreshing()} disabled={!props.available} onClick={() => void refreshGateway()} />
+                  </div>
+                  <Show when={props.environments.length} fallback={<p class="redeven-gateway-empty-state">{props.i18n.t('gatewayWorkspace.accessEmpty')}</p>}>
+                    <GatewayEnvironmentList i18n={props.i18n} environments={props.environments} progress={props.progress} disabled={!props.available || props.gateway?.local_enabled === false} open={props.openEnvironment} />
+                  </Show>
+                </section>
+              </Show>
               <Show when={hostManaged() && sectionSession()?.visited.has(tab)}>
-                <Show when={tab === 'clients'}><GatewayClientsPanel showAvailabilityNotice={false} suspended={props.hidden} onPresenceChange={present => dialogPresence('clients', present)} available={canManage()} connectionID={props.state?.connection_id ?? ''} currentClientKeyID={props.gateway?.client_key_id} endpoints={props.gateway?.endpoints} enrolling={props.state?.client_enrollment ?? false} onEnrollmentChange={value => props.updateField('client_enrollment', value)} i18n={props.i18n} /></Show>
+                <Show when={tab === 'clients'}><GatewayClientsPanel onNetwork={canManageNetwork() ? () => {props.updateField('client_enrollment', false); setReturnToClient(true); selectTab('network');} : undefined} showAvailabilityNotice={false} suspended={props.hidden} onPresenceChange={present => dialogPresence('clients', present)} available={canManage()} connectionID={props.state?.connection_id ?? ''} currentClientKeyID={props.gateway?.client_key_id} endpoints={props.gateway?.endpoints} enrolling={props.state?.client_enrollment ?? false} onEnrollmentChange={value => props.updateField('client_enrollment', value)} i18n={props.i18n} /></Show>
                 <Show when={tab === 'runtimes'}><RuntimeAttachmentsPanel showAvailabilityNotice={false} suspended={props.hidden} onPresenceChange={present => dialogPresence('runtimes', present)} available={props.available} gateway={props.gateway} i18n={props.i18n} refresh={props.refresh} onEnroll={props.onEnroll} enrolling={props.state?.runtime_enrollment} onEnrollmentChange={value => props.updateField('runtime_enrollment', value)} onNetwork={() => selectTab('network')} section="runtimes" /></Show>
-                <Show when={tab === 'network'}><RuntimeAttachmentsPanel showAvailabilityNotice={false} available={canManageNetwork()} gateway={props.gateway} i18n={props.i18n} refresh={props.refresh} onRestart={() => props.onService(serviceAction('restart'))} section="connection" /><RuntimeAttachmentsPanel showAvailabilityNotice={false} available={canManageNetwork()} gateway={props.gateway} i18n={props.i18n} refresh={props.refresh} section="policy" /></Show>
+                <Show when={tab === 'network'}><Show when={returnToClient()}><Button variant="ghost" size="sm" icon={ArrowLeft} onClick={() => {setReturnToClient(false); connectClient();}}>{props.i18n.t('gatewayExperience.connectClient')}</Button></Show><RuntimeAttachmentsPanel showAvailabilityNotice={false} available={canManageNetwork()} gateway={props.gateway} i18n={props.i18n} refresh={props.refresh} onRestart={() => props.onService(serviceAction('restart'))} section="connection" /><RuntimeAttachmentsPanel showAvailabilityNotice={false} available={canManageNetwork()} gateway={props.gateway} i18n={props.i18n} refresh={props.refresh} section="policy" /></Show>
                 <Show when={tab === 'maintenance' && props.gateway}>{gateway => <GatewayMaintenancePanel gateway={gateway()} i18n={props.i18n} available={props.available} busy={props.busyState.action !== IDLE_LAUNCHER_BUSY_STATE.action} onAction={props.onService} />}</Show>
               </Show>
             </section>}</For>

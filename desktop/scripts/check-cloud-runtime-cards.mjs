@@ -340,6 +340,7 @@ app.whenReady().then(async()=>{
         (
           await action({
             kind: 'update_gateway_network_settings',
+            expected_network_version: paired.network_version,
             connection_id: source.connection_id,
             settings: {
               listen_addresses: paired.listener_addresses,

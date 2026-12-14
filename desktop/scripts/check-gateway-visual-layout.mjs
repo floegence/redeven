@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
+import { chromium, webkit } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
 import { createSSHSettingsPreviewServer } from './ssh-settings-preview.mjs';
 
-const output = fileURLToPath(new URL('../dist/gateway-visual-layout/', import.meta.url));
+const output = process.env.FLOEGENCE_TEST_REPORTS || fileURLToPath(new URL('../dist/gateway-visual-layout/', import.meta.url));
 await mkdir(output, { recursive: true });
 const server = await createSSHSettingsPreviewServer(0, ['environment-settings.html']);
 await server.watcher.close();
-const browser = await chromium.launch({ headless: true });
+const browser = process.env.REDEVEN_GATEWAY_QA_BROWSER === 'webkit'
+  ? await webkit.launch({ headless: true })
+  : await chromium.launch({ headless: true });
 const report = { cases: [], errors: [] };
 async function settleVisuals(page) {
   await page.evaluate(async () => {
@@ -26,6 +28,7 @@ try {
   const gateway = { ...source.gateway_sources[0], display_name: 'Office Gateway', connection_kind: 'local_host', management_capability: 'managed_local_host',
     status: 'online', trust_state: 'paired', sync_state: 'ready', local_enabled: true,
     identity_fingerprint: 'SHA256:6d9f27c4e8093a1bdf6857eac23094f17ce932bd781c054a6f8b20195d4e7ac3',
+    policy: { default_egress_allowed: false, destinations: [], policy_version: 1 },
     endpoints: [{ address: 'https://gateway.example.invalid:8443' }],
     permissions: { access: true, manage_attachments: true, manage_network: true },
     service_state: { status: 'ready', can_start: false, can_stop: true, can_restart: true, can_update: true, can_pair_after_start: false } };
@@ -38,6 +41,7 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: touch, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' });
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
+    page.setDefaultNavigationTimeout(45000);
     page.on('pageerror', error => report.errors.push(error.message));
     const i18n = createDesktopI18n(locale);
     try {
@@ -113,10 +117,35 @@ try {
       if (back.x + back.width > title.x + 1 || Math.abs(back.y + back.height / 2 - title.y - title.height / 2) > 1) layoutIssues.push('Back control shares the Gateway title row');
       if (touch) assert.ok(back.width >= 44 && back.height >= 44, 'Back navigation has a full touch target');
       assert.deepEqual(layoutIssues, [], JSON.stringify({ locale, width, layoutIssues }));
+      const tab = name => workspace.locator(`[aria-controls="gateway-management-${name}"]`).click();
+      const publishAddress = address => page.evaluate(value => window.settingsFixture.publish(value), {
+        ...snapshot, gateway_sources: [{ ...gateway, endpoints: [{ address }] }],
+      });
+      await tab('clients');
+      await tab('network');
+      await workspace.locator('.redeven-gateway-policy > summary').click();
+      const destinations = workspace.locator('.redeven-gateway-policy textarea');
+      await destinations.pressSequentially('one.example:443');
+      await destinations.press('Enter');
+      await destinations.pressSequentially('two.example:443');
+      assert.equal(await destinations.inputValue(), 'one.example:443\ntwo.example:443');
+      await publishAddress('https://beta.example');
+      await tab('overview');
+      await button(workspace, 'gatewayExperience.connectClient').click();
+      const enrollment = page.locator('[data-gateway-client-enrollment]');
+      const address = enrollment.locator('input');
+      assert.equal(await address.inputValue(), 'https://beta.example');
+      await address.fill('https://manual.example');
+      await publishAddress('https://gamma.example');
+      assert.equal(await address.inputValue(), 'https://manual.example');
+      await settleVisuals(page);
+      assert.ok(await enrollment.evaluate(element => element.scrollWidth - element.clientWidth <= 1), 'Enrollment fits its dialog');
+      await page.screenshot({ path: output + '/' + caseID + '-client.png' });
+      await page.keyboard.press('Escape');
       await button(workspace, 'gatewayExperience.allGateways').click();
       for (const variant of [
         { ...gateway, display_name: 'Office Gateway / International engineering and operations', connection_kind: 'ssh_host', endpoint_label: 'gateway-administration.example.invalid:2222' },
-        { ...gateway, display_name: 'Office Gateway / Access only', connection_kind: 'url', management_capability: 'access_only', endpoint_label: 'https://gateway.example.invalid:8443', permissions: { access: true, manage_attachments: false, manage_network: false } },
+        { ...gateway, connection_id: gateway.connection_id + '-url', display_name: 'Office Gateway / Access only', connection_kind: 'url', management_capability: 'access_only', endpoint_label: 'https://gateway.example.invalid:8443', permissions: { access: true, manage_attachments: false, manage_network: false } },
         { ...gateway, local_enabled: false, status: 'offline' },
       ]) {
         await page.evaluate(snapshot => window.settingsFixture.publish(snapshot), { ...snapshot, gateway_sources: [variant] });
@@ -125,6 +154,13 @@ try {
         assert.equal(await card.evaluate(element => element.scrollWidth > element.clientWidth + 1), false, 'Long names and connection states fit');
         const enrollments = card.locator('.redeven-gateway-enrollment-actions');
         assert.equal(await enrollments.count(), variant.connection_kind === 'url' ? 0 : 1, 'Access-only connections expose no administration actions');
+        if (variant.connection_kind === 'url') {
+          await card.locator('.redeven-gateway-card__name button').click();
+          await tab('runtimes');
+          assert.equal(await workspace.locator('[data-gateway-management-nav] button').count(), 2);
+          assert.ok(await workspace.evaluate(element => element.scrollWidth - element.clientWidth <= 1));
+          await button(workspace, 'gatewayExperience.allGateways').click();
+        }
         if (variant.local_enabled === false) assert.equal(await enrollments.locator('button:disabled').count(), 2, 'Disabled connections cannot enroll');
       }
       report.cases.push({ locale, width, dark, touch, largeText, manage, menu, client, runtime, firstCard, secondCard, back, title, connectionStates: 3 });

@@ -63,7 +63,8 @@ try {
   trust.assertGatewayPairingCompleteResponse(material, challenge, completion);
   record = { ...record, trust_profile: await trust.completeGatewayPairing({ record, material, challenge, trust_accepted: true, secret_store: secretStore }) };
   const endpoints = [{ endpoint_id: 'lan', address: 'https://localhost:7443', scope: 'lan', priority: 0 }];
-  await session.client.updateEndpoints(record, endpoints);
+  const original = await lifecycle.catalog(record);
+  await session.client.updateEndpoints(record, endpoints, { expectedNetworkVersion: original.gateway.network_version });
   const catalog = await lifecycle.catalog(record);
   const before = await probe();
   assert.equal(before.service_status, 'running');
@@ -159,7 +160,7 @@ try {
   assert.deepEqual(restored.gateway.endpoints, []);
   assert.deepEqual(restored.gateway.listener_addresses, ['127.0.0.1:0', '[::1]:0']);
   assert.deepEqual(restored.attachments, []);
-  await (await lifecycle.client(record)).updateEndpoints(record, endpoints);
+  await (await lifecycle.client(record)).updateEndpoints(record, endpoints, { expectedNetworkVersion: restored.gateway.network_version });
   assert.deepEqual((await lifecycle.catalog(record)).gateway.endpoints, endpoints, 'Recovered Gateway remains manageable');
   report.cases.push({ incompatibleStartPreservesState: true, explicitRecoveryPassed: true, occupiedPortRecoveryPassed: true, archivedConfigurationExact: true, clientTrustPreserved: true, managementRestored: true, phases: recoveryPhases });
   report.status = 'passed';

@@ -20,7 +20,7 @@ import {
   type RuntimeAttachmentOperationResult, type GatewayEgressPermission, type GatewayHookStatuses, type GatewayHookStatus, type GatewayClientAccessCode, type GatewayAuthorizedClient,
 } from '../shared/gatewayMembership';
 
-export type GatewayRequestOptions = Readonly<{ timeoutMs?: number; signal?: AbortSignal; tlsRootPEM?: string; operationID?: string }>;
+export type GatewayRequestOptions = Readonly<{ timeoutMs?: number; signal?: AbortSignal; tlsRootPEM?: string; operationID?: string; expectedNetworkVersion?: string }>;
 export type GatewayCatalogResponse = Readonly<{
   protocol_version: typeof GATEWAY_PROTOCOL_VERSION;
   gateway: Readonly<{
@@ -31,6 +31,7 @@ export type GatewayCatalogResponse = Readonly<{
     active_listener_addresses?: readonly string[];
     listener_restart_required?: boolean;
     allowed_hosts?: readonly string[];
+    network_version?: string;
     forwarded_origins?: Readonly<Record<string,string>>;
     endpoint_last_used_at?: Readonly<Record<string, number>>;
     endpoints: readonly GatewayEndpoint[]; tls_root_pem: string; permissions: GatewayPermissions;
@@ -41,7 +42,7 @@ export type GatewayCatalogResponse = Readonly<{
   hook_status: GatewayHookStatuses;
 }>;
 export type RuntimeAttachmentPolicyUpdate = Readonly<{
-  attachment_id: string; expected_attachment_version: number; egress_permission: GatewayEgressPermission;
+  attachment_id: string; expected_attachment_version: number; expected_egress_permission: GatewayEgressPermission; egress_permission: GatewayEgressPermission;
 }>;
 
 export class GatewayClientError extends Error {
@@ -140,6 +141,7 @@ export function normalizeGatewayCatalogResponse(value: unknown): GatewayCatalogR
       active_listener_addresses: Array.isArray(gateway.active_listener_addresses) ? gateway.active_listener_addresses.map(value => text(value)) : [],
       listener_restart_required: gateway.listener_restart_required === true,
       allowed_hosts: Array.isArray(gateway.allowed_hosts) ? gateway.allowed_hosts.map(value => text(value)) : [],
+      network_version: gateway.network_version === undefined ? undefined : text(gateway.network_version, 64),
       forwarded_origins: gateway.forwarded_origins === undefined ? undefined : Object.fromEntries(Object.entries(object(gateway.forwarded_origins)).map(([origin,binding]) => [gatewayShareOrigin(origin),text(binding)])),
       endpoint_last_used_at: Object.fromEntries(Object.entries(object(gateway.endpoint_last_used_at ?? {})).map(([key, value]) => [id(key), integer(value, 0)])),
       tls_root_pem: text(gateway.tls_root_pem, 16_384), permissions: permissions(gateway.permissions),
@@ -316,15 +318,19 @@ export class GatewayClient {
     return { protocol_version: version(item.protocol_version), invitation_id: id(item.invitation_id), gateway_id: id(item.gateway_id), gateway_name: text(item.gateway_name,256), gateway_public_key: text(item.gateway_public_key), share_address: address, share_addresses: addresses, code, issued_at_unix_ms: integer(item.issued_at_unix_ms,1), expires_at_unix_ms: integer(item.expires_at_unix_ms,1), signature: text(item.signature) };
   }
 
-  async updateNetworkSettings(record: GatewayRecord, settings: GatewayNetworkSettings, options: GatewayRequestOptions = {}): Promise<{settings:GatewayNetworkSettings; restart_required:boolean}> {
-    const value = object(await this.request(record, 'network-settings', {protocol_version:GATEWAY_PROTOCOL_VERSION, settings}, options));
+  async updateNetworkSettings(record: GatewayRecord, settings: GatewayNetworkSettings, options: GatewayRequestOptions = {}): Promise<{settings:GatewayNetworkSettings; restart_required:boolean; network_version:string}> {
+    const expected_network_version = options.expectedNetworkVersion;
+    if (!expected_network_version) throw new GatewayClientError('NETWORK_VERSION_CONFLICT', 'Refresh Gateway settings before saving.');
+    const value = object(await this.request(record, 'network-settings', { protocol_version: GATEWAY_PROTOCOL_VERSION, expected_network_version, settings }, options));
     version(value.protocol_version);
     const normalized = normalizeGatewayNetworkSettings(value.settings);
     if (!normalized) return invalid();
-    return {settings:normalized, restart_required:boolean(value.restart_required)};
+    return {settings:normalized, network_version:text(value.network_version,64), restart_required:boolean(value.restart_required)};
   }
   async updateEndpoints(record: GatewayRecord, endpoints: readonly GatewayEndpoint[], options: GatewayRequestOptions = {}): Promise<readonly GatewayEndpoint[]> {
-    const value = object(await this.request(record, 'endpoints', { protocol_version: GATEWAY_PROTOCOL_VERSION, endpoints }, options));
+    const expected_network_version = options.expectedNetworkVersion;
+    if (!expected_network_version) throw new GatewayClientError('NETWORK_VERSION_CONFLICT', 'Refresh Gateway settings before saving.');
+    const value = object(await this.request(record, 'endpoints', { protocol_version: GATEWAY_PROTOCOL_VERSION, expected_network_version, endpoints }, options));
     version(value.protocol_version);
     return endpointList(value.endpoints, false);
   }

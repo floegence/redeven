@@ -171,11 +171,28 @@ func (c *cli) gatewayCmd(args []string) int {
 	if member != nil {
 		*gatewayID = member.GatewayID
 	}
-	if action != "status" && member == nil {
+	if action != "status" && member == nil && !(action == "retry" && id == "" && len(cfg.Gateways) == 0) {
 		fmt.Fprintln(c.stderr, "Select --gateway-id when multiple Gateways are paired.")
 		return 1
 	}
 
+	if action == "replace" || action == "retry" {
+		for _, item := range cfg.GatewayRemovalOutbox {
+			attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
+			err := item.Deliver(attempt)
+			cancel()
+			if err != nil {
+				continue
+			}
+			if next := cfg.AcknowledgeGatewayRemoval(item); next != nil {
+				if err := config.Save(layout.ConfigPath, next); err != nil {
+					fmt.Fprintln(c.stderr, "Cannot save Gateway removal receipt.")
+					return 1
+				}
+				cfg = next
+			}
+		}
+	}
 	if action == "leave" && member != nil {
 		impact := "Cancel pairing with " + member.GatewayID + "?"
 		if cfg.CloudGateway() != nil && cfg.CloudGateway().AttachmentID == member.AttachmentID {
@@ -199,6 +216,14 @@ func (c *cli) gatewayCmd(args []string) int {
 		} else {
 			err = member.Enroll(ctx, persist)
 		}
+		if err != nil && member.EnrollmentRejected && !member.Leaving {
+			if member.PendingJoin != nil {
+				fmt.Fprintln(c.stderr, "Enrollment rejected. Cancel this pending membership with gateway leave, then join with a new invitation.")
+			} else {
+				fmt.Fprintln(c.stderr, "Address update rejected. Use a new invitation from this Gateway to update endpoints.")
+			}
+			return 1
+		}
 		if err != nil {
 			fmt.Fprintln(c.stderr, "Gateway delivery is pending. The saved configuration is retained; use gateway retry or start the Runtime.")
 			return 1
@@ -209,6 +234,7 @@ func (c *cli) gatewayCmd(args []string) int {
 		selected = cfg.CloudRoute.AttachmentID
 	}
 	result := gatewaymembership.ObserveAttachments(cfg.Gateways, selected, false, nil, time.Now())
+	result.PendingRemovals = len(cfg.GatewayRemovalOutbox)
 	_ = json.NewEncoder(c.stdout).Encode(result)
 	return 0
 }
@@ -283,22 +309,26 @@ func (c *cli) gatewayRunningCommand(ctx context.Context, socketPath, action, add
 				target = &status.Attachments[i]
 			}
 		}
-		if target == nil {
+		queueOnly := action == "retry" && gatewayID == "" && len(status.Attachments) == 0
+		if target == nil && !queueOnly {
 			fmt.Fprintln(c.stderr, "Select --gateway-id from gateway status.")
 			return 1
 		}
-		if action != "retry" && !yes {
-			impact := "Confirm " + action + " for " + target.GatewayID + "?"
-			if action == "leave" && target.RouteSelected {
-				impact += " Cloud access through this Gateway will be interrupted."
+		if target != nil {
+			if action != "retry" && !yes {
+				impact := "Confirm " + action + " for " + target.GatewayID + "?"
+				if action == "leave" && target.RouteSelected {
+					impact += " Cloud access through this Gateway will be interrupted."
+				}
+				if !c.confirmGatewayAction(impact) {
+					return 1
+				}
 			}
-			if !c.confirmGatewayAction(impact) {
-				return 1
+			body = map[string]any{"gateway_id": target.GatewayID}
+			if action == "leave" {
+				body.(map[string]any)["attachment_id"] = target.AttachmentID
+				body.(map[string]any)["route_impact_acknowledged"] = target.RouteSelected
 			}
-		}
-		body = map[string]any{"gateway_id": target.GatewayID}
-		if action == "leave" {
-			body.(map[string]any)["route_impact_acknowledged"] = target.RouteSelected
 		}
 	}
 	if address != "" {

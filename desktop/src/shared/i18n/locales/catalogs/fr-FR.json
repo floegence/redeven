@@ -10,6 +10,7 @@
     "copyLink": "Copier le lien"
   },
   "gatewayWorkspace": {
+    "accessEmpty": "Aucun environnement disponible. Actualisez la liste ou contactez l’administrateur de la passerelle.",
     "addresses": "Adresses d’accès",
     "editAddress": "Modifier",
     "connectionSaved": "Connexion enregistrée",
@@ -87,8 +88,8 @@
     "noManagedEnvironments": "Ajoutez d’abord un environnement local ou distant administrable à Welcome.",
     "connectExisting": "Connecter un Gateway existant",
     "connectExistingHelp": "Utilisez l’adresse du service et votre autorisation existante ou un code d’accès fourni par l’administrateur.",
-    "deployNew": "Déployer un nouveau Gateway",
-    "deployNewHelp": "Choisissez cet ordinateur ou un hôte distant, puis démarrez explicitement le service.",
+    "deployNew": "Gérer une passerelle sur un hôte",
+    "deployNewHelp": "Gérez ou installez un service sur cet ordinateur, un hôte SSH ou un conteneur.",
     "joined": "Environnement connecté",
     "waiting": "Inscrit ; connexion en attente",
     "joinedHelp": "La connexion est enregistrée. La vérifier ne consomme pas d’autre invitation.",
@@ -3052,7 +3053,7 @@
     "validationSshPasswordRequired": "Le mot de passe SSH est requis pour l’authentification par mot de passe.",
     "gatewayAccessCode": "Code d’accès",
     "gatewayAccessCodePlaceholder": "Code à usage unique de l'administrateur de la passerelle",
-    "gatewayAccessCodeHelp": "Envoyez l’adresse de Gateway et ce code au client en privé. Le code est valable 10 minutes et utilisable une seule fois. Il ne permet pas de gérer Gateway et ne remplace pas la connexion à l’environnement d’exécution."
+    "gatewayAccessCodeHelp": "Demandez un code à usage unique à l’administrateur pour la première connexion."
   },
   "confirm": {
     "reinstallTargetTitle": "Réinstaller cet environnement ?",
@@ -4076,7 +4077,10 @@
     "sshPassword": "Mot de passe SSH",
     "sshAuthenticationRequired": "Saisissez le mot de passe SSH pour vous connecter à cet environnement.",
     "sshAuthenticationFailed": "Échec de l’authentification SSH. Vérifiez le mot de passe et réessayez.",
-    "sshPasswordHelp": "Le mot de passe est utilisé uniquement pour cette connexion et n’est pas enregistré."
+    "sshPasswordHelp": "Le mot de passe est utilisé uniquement pour cette connexion et n’est pas enregistré.",
+    "cancelPending": "Annuler l’inscription en attente",
+    "newCodeHelp": "Demande refusée. Annulez l’inscription en attente et utilisez une nouvelle invitation.",
+    "pendingRemovals": "Anciennes connexions à supprimer : {count}"
   },
   "gatewayMembership": {
     "not_joined": "Non connecté",
@@ -4156,7 +4160,9 @@
     "egressImpact": "Les modifications affectent le trafic de ce proxy. L’accès indépendant au Gateway reste disponible.",
     "egressAllowed": "Accès autorisé par la politique de sortie",
     "egressDenied": "Accès refusé par la politique de sortie",
-    "egressPolicyHelp": "L’autorisation ne confirme pas que la destination est joignable."
+    "egressPolicyHelp": "L’autorisation ne confirme pas que la destination est joignable.",
+    "invalidDestination": "Vérifiez la ligne {line}. Maximum 64 paires hôte:port distinctes, une par ligne.",
+    "reissueWarning": "Une nouvelle invitation invalide les codes inutilisés."
   },
   "gatewayClients": {
     "connectionSettings": "Paramètres de connexion",
@@ -4179,7 +4185,8 @@
     "lastSeen": "Dernier accès",
     "codeHelpTitle": "Utiliser ce code",
     "currentDevice": "Cet appareil",
-    "reauthorize": "Autoriser à nouveau cet appareil"
+    "reauthorize": "Autoriser à nouveau cet appareil",
+    "addressChanged": "Adresse supprimée. Choisissez ou saisissez une autre adresse."
   },
   "gatewayDiscovery": {
     "savedGateway": "Gateway enregistré",
@@ -4194,6 +4201,7 @@
     "invitationIntro": "Choisissez un Gateway enregistré ou saisissez l’adresse et le code d’invitation qui vous ont été communiqués."
   },
   "gatewayNetwork": {
+    "merge": "Conserver les champs modifiés et charger les autres changements",
     "addressPlaceholder": "https://gateway.example.com:7443",
     "listenTitle": "Écoute locale",
     "forwardTo": "Rediriger {address} vers",
@@ -4214,7 +4222,9 @@
     "saved": "Paramètres réseau enregistrés.",
     "restartRequired": "Redémarrez Gateway pour appliquer les adresses d’écoute enregistrées.",
     "listenAddressPlaceholder": "0.0.0.0:7443, [::]:7443",
-    "allowedHostsPlaceholder": "gateway.example, 192.168.1.10"
+    "allowedHostsPlaceholder": "gateway.example, 192.168.1.10",
+    "conflict": "Les paramètres réseau ont changé. Vérifiez les valeurs actuelles ci-dessous avant d’enregistrer.",
+    "reload": "Supprimer le brouillon et recharger"
   },
   "gatewayConnections": {
     "unpairTitle": "Dissocier le Gateway",
@@ -4222,7 +4232,7 @@
     "select": "Sélectionner un Gateway",
     "unpairImpact": "L’accès via ce Gateway prendra fin. Les autres connexions resteront disponibles.",
     "cloudImpact": "L’accès à Redeven Cloud via ce Gateway sera également interrompu.",
-    "cloudChanged": "L’accès Cloud a changé. Rouvrez cette fenêtre pour vérifier les conséquences.",
+    "cloudChanged": "L’accès Cloud a changé. Vérifiez la route actuelle et confirmez à nouveau.",
     "empty": "Aucun Gateway associé.",
     "unavailable": "Autorisez Desktop sur cette passerelle pour ouvrir la fenêtre de l’environnement.",
     "tab": "Gateway"

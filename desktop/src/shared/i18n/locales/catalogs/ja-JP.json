@@ -10,6 +10,7 @@
     "copyLink": "リンクをコピー"
   },
   "gatewayWorkspace": {
+    "accessEmpty": "利用できる環境がありません。更新するか、ゲートウェイ管理者にお問い合わせください。",
     "addresses": "アクセスアドレス",
     "editAddress": "編集",
     "connectionSaved": "接続を保存しました",
@@ -87,8 +88,8 @@
     "noManagedEnvironments": "まず Welcome に管理可能なローカル環境またはリモート環境を追加してください。",
     "connectExisting": "既存の Gateway に接続",
     "connectExistingHelp": "サービスアドレスと既存の認証情報、または管理者からのアクセスコードを使用します。",
-    "deployNew": "新しい Gateway を配置",
-    "deployNewHelp": "このコンピューターまたはリモートホストを選択し、明示的にサービスを起動します。",
+    "deployNew": "ホスト上のゲートウェイを管理",
+    "deployNewHelp": "このコンピューター、SSH ホスト、コンテナで既存のサービスを管理するか、新しく設定します。",
     "joined": "環境が接続されました",
     "waiting": "登録済み・接続待機中",
     "joinedHelp": "接続は保存されています。接続の確認で招待コードが再度使用されることはありません。",
@@ -3052,7 +3053,7 @@
     "validationSshPasswordRequired": "SSH パスワード認証にはパスワードが必要です。",
     "gatewayAccessCode": "アクセスコード",
     "gatewayAccessCodePlaceholder": "ゲートウェイ管理者からのワンタイム コード",
-    "gatewayAccessCodeHelp": "Gateway のアドレスとコードをクライアントへ個別に送信してください。コードは 10 分間有効で、1 回のみ使用できます。Gateway の管理権限は付与せず、ランタイムへのログインも別途必要です。"
+    "gatewayAccessCodeHelp": "管理者からワンタイムアクセスコードを取得してください。承認済みの接続では不要です。"
   },
   "confirm": {
     "reinstallTargetTitle": "この環境を再インストールしますか？",
@@ -4068,7 +4069,10 @@
     "sshPassword": "SSH パスワード",
     "sshAuthenticationRequired": "この環境に接続するには、SSH パスワードを入力してください。",
     "sshAuthenticationFailed": "SSH 認証に失敗しました。パスワードを確認して再試行してください。",
-    "sshPasswordHelp": "パスワードは今回の接続にのみ使用され、保存されません。"
+    "sshPasswordHelp": "パスワードは今回の接続にのみ使用され、保存されません。",
+    "cancelPending": "保留中の登録を取り消す",
+    "newCodeHelp": "要求が拒否されました。保留中の登録を取り消し、新しい招待コードを使用してください。",
+    "pendingRemovals": "削除待ちの以前の接続数：{count}"
   },
   "gatewayMembership": {
     "not_joined": "未接続",
@@ -4148,7 +4152,9 @@
     "egressImpact": "変更はこのプロキシ経由の通信にのみ適用されます。独立した Gateway アクセスは引き続き利用できます。",
     "egressAllowed": "送信ポリシーでアクセスを許可",
     "egressDenied": "送信ポリシーでアクセスを拒否",
-    "egressPolicyHelp": "ポリシーによる許可は、宛先への到達確認を意味しません。"
+    "egressPolicyHelp": "ポリシーによる許可は、宛先への到達確認を意味しません。",
+    "invalidDestination": "{line} 行目を確認してください。重複のないホスト:ポートを 1 行に 1 件、最大 64 件入力できます。",
+    "reissueWarning": "新しい招待を作成すると未使用の招待コードは無効になります。"
   },
   "gatewayClients": {
     "connectionSettings": "接続設定",
@@ -4171,7 +4177,8 @@
     "lastSeen": "最終アクセス",
     "codeHelpTitle": "アクセスコードの使い方",
     "currentDevice": "このデバイス",
-    "reauthorize": "このデバイスを再承認"
+    "reauthorize": "このデバイスを再承認",
+    "addressChanged": "アドレスが削除されました。別のアドレスを選択または入力してください。"
   },
   "gatewayDiscovery": {
     "savedGateway": "保存済み Gateway",
@@ -4186,6 +4193,7 @@
     "invitationIntro": "保存済みの Gateway を選択するか、共有されたアドレスと招待コードを入力してください。"
   },
   "gatewayNetwork": {
+    "merge": "編集した項目を残して他の変更を取り込む",
     "addressPlaceholder": "https://gateway.example.com:7443",
     "listenTitle": "ローカルリスナー",
     "forwardTo": "{address} の転送先",
@@ -4206,7 +4214,9 @@
     "saved": "ネットワーク設定を保存しました。",
     "restartRequired": "保存したバインドアドレスを適用するには Gateway を再起動してください。",
     "listenAddressPlaceholder": "0.0.0.0:7443, [::]:7443",
-    "allowedHostsPlaceholder": "gateway.example, 192.168.1.10"
+    "allowedHostsPlaceholder": "gateway.example, 192.168.1.10",
+    "conflict": "ネットワーク設定が変更されました。保存する前に以下の最新の値を確認してください。",
+    "reload": "下書きを破棄して再読み込み"
   },
   "gatewayConnections": {
     "unpairTitle": "Gateway のペアリングを解除",
@@ -4214,7 +4224,7 @@
     "select": "Gateway を選択",
     "unpairImpact": "この Gateway 経由のアクセスを終了します。他の接続は維持されます。",
     "cloudImpact": "この Gateway 経由の Redeven Cloud アクセスも中断されます。",
-    "cloudChanged": "Cloud アクセスが変更されました。開き直して影響を確認してください。",
+    "cloudChanged": "Cloud アクセスが変更されました。現在の経路を確認し、再度確定してください。",
     "empty": "ペアリング済みの Gateway はありません。",
     "unavailable": "環境ウィンドウを開くには、このゲートウェイで Desktop を認可してください。",
     "tab": "Gateway"

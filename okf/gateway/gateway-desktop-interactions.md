@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Gateway Desktop interactions
 tags: [gateway, desktop, interaction, validation]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -21,11 +21,11 @@ Try saved management/SSH credentials first. Only a typed current auth failure en
 
 Saved/manual tabs retain nodes and drafts and select enabled IDs. Use confirmed canonical HTTPS, not SSH/listener; guide missing endpoints and reject changed trust, rejected origins and remote loopback without hiding records. Removed addresses revoke verification. `manage_network`/`update_gateway_endpoints` edits inventory, not listener/policy; IPC persists through catalog update. Admission needs explicit `invite_gateway_runtime` or pasted code plus Runtime verification/consent. Access-only guides administrators. Close/suspend fences replies; success consumes code; reopen clears code/consent.
 
-Project attachments/counts, `runtime_running` and observation time; durable attachment, observed connection and presentation are separate. Connected requires controller evidence, not counts; epoch 71 rejects contradictory legacy aggregates. Success needs the exact admitted nonremoving attachment. Unknown queries original membership; authoritative absence returns to verification. Checks consume no code; Done restores focus. Replace only the sole attachment; otherwise add, verify, explicitly change Cloud route, then remove old. No Cloud-choice/existing-environment DTO.
+Project attachments/counts, `runtime_running` and observation time; durable attachment, observed connection and presentation are separate. Connected requires controller evidence, not counts; epoch 71 rejects contradictory legacy aggregates. Join success requires a joined attachment for the submitted invitation. Updating addresses requires the original attachment, matching confirmed endpoint invitation and no pending update. A rejected enrollment offers exact pending-only cancellation before another invitation can be submitted. Reissuing invalidates unused codes. A changed Cloud impact invalidates leave consent and requires a fresh review of the same attachment. Unknown queries original membership; authoritative absence returns to verification. Checks consume no code; Done restores focus. Replace only the sole attachment; otherwise add, verify, explicitly change Cloud route, then remove old. No Cloud-choice/existing-environment DTO.
 
 ## Management presentation
 
-Keep Welcome navigation and bottom bar. All Gateways restores query/scroll/focus; detail and five management sections retain drafts across suspension, not authority. Distinguish deployment, registration and pairing. Save is not connection proof. Access-only omits enrollment. Catalog failure outranks ready; URLs never grant admin. Filtering preserves action owners and keyboard focus.
+Keep Welcome navigation and bottom bar. All Gateways restores query/scroll/focus; detail and five management sections retain drafts across suspension, not authority. Distinguish deployment, registration and pairing. Save is not connection proof. URL access shows Overview and Runtimes scoped to the selected registration. Host management exposes service setup and maintenance. Permission refresh contacts that Gateway. A stopped service offers explicit start confirmation. Catalog failure outranks ready; URLs never grant admin. Filtering preserves action owners and keyboard focus.
 
 Include unopened/stopped Runtimes, reuse issuer for another administrator and route missing endpoints to Network. Renew authority on return without duplicating issuer. Runtimes owns attachments/egress/removal; [Network](gateway-network-settings.md) owns destinations/default/restart; Clients owns HTTPS invitations, expiry, current/fresh keys and revoke. Self-revoke preserves management. Unknown operations retain ID and fence writes until explicit review. Settings/import grants no Runtime/Namespace rights.
 

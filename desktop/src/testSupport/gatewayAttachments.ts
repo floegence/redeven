@@ -1,7 +1,7 @@
 import type { GatewayAttachmentSnapshot, GatewayAttachmentStatus } from '../shared/gatewayJoin';
 
 export function gatewayAttachment(overrides: Partial<GatewayAttachmentStatus> = {}): GatewayAttachmentStatus {
-  return { gateway_id: 'gateway', gateway_name: 'Office Gateway', attachment_id: 'attachment',
+  return { invitation_id: 'invitation', gateway_id: 'gateway', gateway_name: 'Office Gateway', attachment_id: 'attachment',
     attachment_state: 'joined', connection_state: 'connected', phase: 'joined', route_selected: false, endpoints: [], ...overrides };
 }
 

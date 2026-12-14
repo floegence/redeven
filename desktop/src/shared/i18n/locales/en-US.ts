@@ -68,6 +68,7 @@ export const enUS = {
     "today": "Today"
   },
   gatewayWorkspace: {
+    accessEmpty: "No environments are available. Refresh or contact the Gateway administrator.",
     "addresses": "Access addresses",
     "editAddress": "Edit",
     "connectionSaved": "Connection saved",
@@ -114,8 +115,8 @@ export const enUS = {
     "noManagedEnvironments": "Add a managed local or remote environment to Welcome first.",
     "connectExisting": "Connect an existing Gateway",
     "connectExistingHelp": "Use a service address and your existing authorization or an administrator-provided access code.",
-    "deployNew": "Deploy a new Gateway",
-    "deployNewHelp": "Choose this computer or a remote host, then explicitly start the service.",
+    "deployNew": "Manage a Gateway on a host",
+    "deployNewHelp": "Manage an existing service or set one up on this computer, an SSH host or a container.",
     "joined": "Environment connected",
     "waiting": "Joined; waiting for connection",
     "joinedHelp": "The connection is saved. Checking it does not consume another invitation.",
@@ -187,7 +188,7 @@ export const enUS = {
     "select": "Select Gateway",
     "unpairImpact": "Access through this Gateway will end. Other connections stay available.",
     "cloudImpact": "Redeven Cloud access through this Gateway will also be interrupted.",
-    "cloudChanged": "Cloud access changed. Close and reopen to review the impact.",
+    "cloudChanged": "Cloud access changed. Review the current route and confirm again.",
     "empty": "No Gateway is paired.",
     "unavailable": "Authorize Desktop on this Gateway to open the environment window.",
     "tab": "Gateway"
@@ -206,6 +207,9 @@ export const enUS = {
     enterAddress: "Enter an address",
   },
   gatewayNetwork: {
+    merge: "Keep edited fields and load other changes",
+    reload: "Discard draft and reload",
+    conflict: "Network settings changed. Review the latest values below before saving.",
     listenAddressPlaceholder: '0.0.0.0:7443, [::]:7443',
     allowedHostsPlaceholder: 'gateway.example, 192.168.1.10',
     addressPlaceholder: 'https://gateway.example.com:7443',
@@ -229,6 +233,7 @@ export const enUS = {
     "restartRequired": "Restart Gateway to apply the saved bind addresses."
 },
   gatewayClients: {
+    addressChanged: "Address removed. Choose or enter another address.",
     currentDevice: "This device",
     reauthorize: "Authorize this device again",
     "connectionSettings": "Connection settings",
@@ -252,6 +257,9 @@ export const enUS = {
     "lastSeen": "Last access"
   },
   gatewayJoin: {
+    pendingRemovals: "Previous connections pending removal: {count}",
+    newCodeHelp: "Request rejected. Cancel pending enrollment and use a new invitation.",
+    cancelPending: "Cancel pending enrollment",
     sshPassword: "SSH password",
     sshAuthenticationRequired: "Enter the SSH password to connect to this environment.",
     sshAuthenticationFailed: "SSH authentication failed. Check the password and try again.",
@@ -351,6 +359,8 @@ export const enUS = {
     "removal_pending": "Leaving · Revocation pending"
 },
   gatewayMembers: {
+    reissueWarning: "A new invitation invalidates earlier unused codes.",
+    invalidDestination: "Check line {line}. Up to 64 unique host:port pairs, one per line.",
     operationReviewed: "I reviewed the current state; allow a new operation",
     operationUnknown: "The result is uncertain. Refresh to inspect the Gateway state. Retrying queries the original result without repeating the change. Operation: {id}",
     "destinations": "Allowed destinations (host:port, one per line)",

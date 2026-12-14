@@ -37,7 +37,7 @@ const refresh = async () => true;
 it('authenticates inside the wizard and keeps one connection through verification and consent', async () => {
   const perform = vi.fn(async (request) => {
     if (request.operation === 'status' && !request.ssh_password) return { ok: false, gateway_error_code: 'SSH_AUTHENTICATION_REQUIRED' };
-    if (request.operation === 'preview') return { ok: true, gateway_preview: { preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 600000 } };
+    if (request.operation === 'preview') return { ok: true, gateway_preview: { invitation_id:'invitation', preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 600000 } };
     return { ok: true, gateway_membership: gatewaySnapshot(request.operation==='join'?[gatewayAttachment({gateway_id:'office'})]:[]) };
   });
   vi.stubGlobal('redevenDesktopLauncher', { performAction: perform });
@@ -301,7 +301,7 @@ it.each(['status', 'preview'] as const)('rejects late %s results after settings 
   setSuspended(true); await settle();
   setCurrent({ ...readyEnvironment, managed_runtime_placement: { ...readyEnvironment.managed_runtime_placement!, runtime_root: '/changed' } });
   complete(operation === 'status' ? { ok: true, gateway_membership: gatewaySnapshot() }
-    : { ok: true, gateway_preview: { preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 300000 } });
+    : { ok: true, gateway_preview: { invitation_id:'invitation', preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 300000 } });
   await settle(); setSuspended(false); await settle();
   expect(document.querySelector('[data-gateway-step]')?.getAttribute('data-gateway-step')).toBe(operation === 'status' ? '0' : '1');
   expect(document.querySelector('.redeven-gateway-join-summary')).toBeNull();
@@ -362,7 +362,7 @@ it('keeps connection failure in the first step with Retry and settings, then con
 
 it('separates invitation entry from consent and preserves the draft when navigating back', async () => {
   const perform = vi.fn(async (request: { operation: string }) => request.operation === 'preview'
-    ? { ok: true, gateway_preview: { preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 600000 } }
+    ? { ok: true, gateway_preview: { invitation_id:'invitation', preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 600000 } }
     : { ok: true, gateway_membership: gatewaySnapshot() });
   vi.stubGlobal('redevenDesktopLauncher', { performAction: perform });
   const root = document.createElement('div'); document.body.append(root);
@@ -405,7 +405,7 @@ it('explains unsupported Runtime versions and requires an explicit update', asyn
 
 it('starts the selected Runtime, verifies an administrator code, then requires local consent', async () => {
   const perform = vi.fn().mockResolvedValue({ ok: true }).mockResolvedValueOnce({ ok: true, gateway_membership: gatewaySnapshot() })
-    .mockResolvedValueOnce({ ok: true, gateway_preview: { preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'gateway', gateway_name: invitationFixture.gateway_name, target_runtime_id: 'runtime', expires_at_unix_ms: invitationFixture.expires_at_unix_ms } })
+    .mockResolvedValueOnce({ ok: true, gateway_preview: { invitation_id:'invitation', preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'gateway', gateway_name: invitationFixture.gateway_name, target_runtime_id: 'runtime', expires_at_unix_ms: invitationFixture.expires_at_unix_ms } })
  .mockResolvedValueOnce({ ok: true, gateway_membership: gatewaySnapshot([gatewayAttachment({attachment_state:'joining',connection_state:'connecting',phase:'joining'})]) });
   vi.stubGlobal('redevenDesktopLauncher', { performAction: perform });
   const [current, setCurrent] = createSignal<DesktopEnvironmentEntry | undefined>(environment);
@@ -486,7 +486,7 @@ it.each(['local', 'ssh', 'wsl', 'local_container', 'ssh_container'] as const)('s
 it('keeps drafts and verified consent across a failed management retry', async () => {
   const [current, setCurrent] = createSignal<DesktopEnvironmentEntry | undefined>(readyEnvironment);
   const perform = vi.fn(async (request: { operation: string }) => request.operation === 'preview' ? { ok: true,
-    gateway_preview: { preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 600000 },
+    gateway_preview: { invitation_id:'invitation', preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 600000 },
   } : { ok: true, gateway_membership: gatewaySnapshot() });
   vi.stubGlobal('redevenDesktopLauncher', { performAction: perform });
   const refresh = vi.fn().mockResolvedValueOnce(false).mockImplementationOnce(async () => { setCurrent(readyEnvironment); return true; });
@@ -514,7 +514,7 @@ it('keeps drafts and verified consent across a failed management retry', async (
 });
 
 it.each(['restart', 'update'] as const)('retains the enrollment session across failed and successful %s recovery', async operation => {
-  const preview = { preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 600000 };
+  const preview = { invitation_id: 'invitation', preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 600000 };
   const perform = vi.fn(async (request: { operation: string }) => request.operation === 'preview'
     ? { ok: true, gateway_preview: preview } : { ok: true, gateway_membership: gatewaySnapshot() });
   vi.stubGlobal('redevenDesktopLauncher', { performAction: perform });
@@ -585,7 +585,7 @@ it.each(['preview', 'join', 'join_rejection'] as const)('invalidates replaced Ru
   const [current, setCurrent] = createSignal(source);
   let complete!: (value: object) => void, reject!: (error: Error) => void;
   const requestedOperation = operation === 'join_rejection' ? 'join' : operation;
-  const preview = { preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 300000 };
+  const preview = { invitation_id: 'invitation', preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 300000 };
   const perform = vi.fn(async (request: { operation: string }) => request.operation === requestedOperation
     ? new Promise<object>((done, failed) => { complete = done; reject = failed; }) : request.operation === 'preview'
       ? { ok: true, gateway_preview: preview } : { ok: true, gateway_membership: gatewaySnapshot() });
@@ -617,7 +617,7 @@ it.each(['preview', 'join', 'join_rejection'] as const)('invalidates replaced Ru
 it('returns expired consent to invitation verification after explicit reconnection', async () => {
   const [current, setCurrent] = createSignal(readyEnvironment);
   const perform = vi.fn(async (request: { operation: string }) => request.operation === 'preview'
-    ? { ok: true, gateway_preview: { preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 30000 } }
+    ? { ok: true, gateway_preview: { invitation_id:'invitation', preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 30000 } }
     : { ok: true, gateway_membership: gatewaySnapshot() });
   vi.stubGlobal('redevenDesktopLauncher', { performAction: perform });
   const root = document.createElement('div'); document.body.append(root);

@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/floegence/redeven/internal/gatewaymembership"
@@ -16,6 +15,8 @@ var ErrGatewayPreviewExpired = errors.New("GATEWAY_PREVIEW_EXPIRED")
 var ErrGatewayPreviewChanged = errors.New("GATEWAY_PREVIEW_CHANGED")
 
 type GatewayPreview struct {
+	InvitationID    string `json:"invitation_id"`
+	AttachmentID    string `json:"attachment_id,omitempty"`
 	PreviewID       string `json:"preview_id"`
 	Purpose         string `json:"purpose"`
 	GatewayID       string `json:"gateway_id"`
@@ -65,8 +66,11 @@ func (a *Agent) PreviewGateway(ctx context.Context, address, code, purpose strin
 		return GatewayPreview{}, err
 	}
 	expires := min(descriptor.ExpiresAtUnixMS, time.Now().Add(5*time.Minute).UnixMilli())
-	preview := gatewayPreview{GatewayPreview: GatewayPreview{PreviewID: base64.RawURLEncoding.EncodeToString(raw), Purpose: purpose, GatewayID: descriptor.GatewayID, GatewayName: descriptor.GatewayName, TargetRuntimeID: runtimeID, ExpiresAtUnixMS: expires}, descriptor: descriptor}
+	preview := gatewayPreview{GatewayPreview: GatewayPreview{InvitationID: descriptor.InvitationID, PreviewID: base64.RawURLEncoding.EncodeToString(raw), Purpose: purpose, GatewayID: descriptor.GatewayID, GatewayName: descriptor.GatewayName, TargetRuntimeID: runtimeID, ExpiresAtUnixMS: expires}, descriptor: descriptor}
 	if current != nil {
+		if purpose == "update-endpoints" {
+			preview.AttachmentID = current.AttachmentID
+		}
 		preview.memberID, preview.revision, preview.previousGatewayID = current.AttachmentID, current.Revision, current.GatewayID
 	}
 	a.gatewayMember.mu.Lock()
@@ -110,18 +114,18 @@ func (a *Agent) ConfirmGatewayPreview(previewID, purpose string) error {
 			a.mu.Unlock()
 			return ErrGatewayPreviewChanged
 		}
-		if committed := a.cfg.RuntimeAttachment(preview.GatewayID); committed != nil && committed.Delegation.InvitationID == preview.descriptor.InvitationID {
+		if committed := a.cfg.RuntimeAttachment(preview.GatewayID); committed != nil && !committed.Leaving && committed.Delegation.InvitationID == preview.descriptor.InvitationID {
 			a.mu.Unlock()
 			return nil
 		}
 	}
 	current := a.cfg.RuntimeAttachment(id).Clone()
 	a.mu.Unlock()
-	if purpose != "update-endpoints" && current != nil && current.Delegation.InvitationID == preview.descriptor.InvitationID {
+	if purpose != "update-endpoints" && current != nil && !current.Leaving && current.Delegation.InvitationID == preview.descriptor.InvitationID {
 		return nil
 	}
 	if purpose == "update-endpoints" && preview.confirmed {
-		if current != nil && !current.Leaving && current.AttachmentID == preview.memberID && slices.Equal(current.GatewayEndpoints, preview.descriptor.Endpoints) {
+		if current != nil && !current.Leaving && current.AttachmentID == preview.memberID && (current.ConfirmedEndpointInvitationID == preview.InvitationID || current.PendingEndpointUpdate != nil && current.PendingEndpointUpdate.InvitationID == preview.InvitationID) {
 			return nil
 		}
 		return ErrGatewayPreviewChanged

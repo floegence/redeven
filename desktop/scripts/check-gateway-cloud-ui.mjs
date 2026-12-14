@@ -79,7 +79,7 @@ try {
       window.redevenDesktopLauncher = { performAction: async request => {
         window.gatewayRequests.push(request);
         if (request.operation === 'preview') return { ok: true, outcome: 'gateway_previewed', gateway_preview: {
-          preview_id: 'p'.repeat(43), purpose: request.purpose, gateway_id: 'gateway-qualification', gateway_name: 'Office Gateway',
+          invitation_id: 'invitation', preview_id: 'p'.repeat(43), purpose: request.purpose, gateway_id: 'gateway-qualification', gateway_name: 'Office Gateway',
           target_runtime_id: 'ssh:qualification', expires_at_unix_ms: Date.now() + 300_000,
         } };
         return { ok: true, outcome: 'runtime_gateway_status', gateway_membership: {attachments:[],counts:{total:0,joined:0,connected:0,joining:0,removing:0},runtime_running:true,observed_at_unix_ms:Date.now()} };

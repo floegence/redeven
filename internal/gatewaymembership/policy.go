@@ -97,7 +97,7 @@ func (s *Store) UpdateMemberPolicy(ctx context.Context, update gp.MemberPolicyUp
 		s.mu.Unlock()
 		return ErrDenied
 	}
-	if member.Member.AttachmentVersion != update.ExpectedAttachmentVersion {
+	if member.Member.AttachmentVersion != update.ExpectedAttachmentVersion || member.Member.EgressPermission != update.ExpectedEgressPermission {
 		s.mu.Unlock()
 		return ErrConflict
 	}

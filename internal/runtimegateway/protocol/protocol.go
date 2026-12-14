@@ -40,16 +40,19 @@ type GatewayNetworkSettings struct {
 	Endpoints        []GatewayEndpoint `json:"endpoints"`
 }
 type NetworkSettingsRequest struct {
-	ProtocolVersion string                 `json:"protocol_version"`
-	Settings        GatewayNetworkSettings `json:"settings"`
+	ExpectedNetworkVersion string                 `json:"expected_network_version"`
+	ProtocolVersion        string                 `json:"protocol_version"`
+	Settings               GatewayNetworkSettings `json:"settings"`
 }
 type NetworkSettingsResponse struct {
+	NetworkVersion  string                 `json:"network_version"`
 	ProtocolVersion string                 `json:"protocol_version"`
 	Settings        GatewayNetworkSettings `json:"settings"`
 	RestartRequired bool                   `json:"restart_required"`
 }
 
 type GatewayMetadata struct {
+	NetworkVersion              string             `json:"network_version,omitempty"`
 	ForwardedOrigins            map[string]string  `json:"forwarded_origins,omitempty"`
 	GatewayID                   string             `json:"gateway_id"`
 	DisplayName                 string             `json:"display_name"`
@@ -103,11 +106,13 @@ type InvitationRequest struct {
 }
 
 type EndpointUpdateRequest struct {
-	ProtocolVersion string            `json:"protocol_version"`
-	Endpoints       []GatewayEndpoint `json:"endpoints"`
+	ExpectedNetworkVersion string            `json:"expected_network_version"`
+	ProtocolVersion        string            `json:"protocol_version"`
+	Endpoints              []GatewayEndpoint `json:"endpoints"`
 }
 
 type EndpointUpdateResponse struct {
+	NetworkVersion  string            `json:"network_version"`
 	ProtocolVersion string            `json:"protocol_version"`
 	Endpoints       []GatewayEndpoint `json:"endpoints"`
 }

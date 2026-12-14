@@ -3,7 +3,7 @@ type: Gateway Contract
 title: Gateway v6 independent device protocol
 tags: [gateway, protocol, identity]
 lifecycle: contract
-reviewed_at: "2026-11-02"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -20,6 +20,8 @@ The public listener mounts no host-only invitation, code, device, network, attac
 
 ## Freshness and state
 Runtime metadata versions do not gate attachment admission. Wire/authority mismatches fail explicitly; no old protocol translator or Cloud fallback is installed. Schema 6 attachment state rejects unsupported input unchanged. Expected attachment and policy versions fence relevant mutations; operation IDs recover known results and preserve uncertainty.
+
+Private endpoint and settings writes require `expected_network_version` from the management catalog. A stale or missing value returns `NETWORK_VERSION_CONFLICT`. Member overrides compare `expected_egress_permission` and `expected_attachment_version`. Endpoint redemption recovers only the identical signed request until 24 hours after invitation expiry. Issuance reclaims expired receipts before checking capacity.
 
 # Boundaries
 

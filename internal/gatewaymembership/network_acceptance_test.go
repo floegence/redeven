@@ -227,6 +227,9 @@ func TestRuntimeNetworkEndpointAcceptance(t *testing.T) {
 	waitGatewayCondition(t, ctx, func() bool {
 		return runtime.Snapshot().State == flowersec.ConnectionConnected && current().LastEndpointID == "public_new" && store.EndpointUsage()["public_new"] > 0
 	})
+	if active := current(); active.PendingEndpointUpdate != nil || active.ConfirmedEndpointInvitationID != updatedInvitation.InvitationID {
+		t.Fatal("endpoint receipt did not commit the exact invitation")
+	}
 	if len(current().ConnectionEndpoints()) != 1 || current().ConnectionEndpoints()[0] != newEndpoint {
 		t.Fatal("deleted endpoint was automatically restored")
 	}

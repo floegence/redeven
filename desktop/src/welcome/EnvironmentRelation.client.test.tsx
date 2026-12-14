@@ -144,7 +144,7 @@ it.each(['local', 'ssh', 'wsl', 'local_container', 'ssh_container'] as const)('k
   const f = await runtimeGatewayBackgroundProbeFixture(kind);
   const h = await mount(f.snapshot());
   const perform = vi.fn(async (request: DesktopLauncherActionRequest) => request.kind === 'manage_runtime_gateway' && request.operation === 'preview'
-    ? { ok: true, gateway_preview: { preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 300000 } }
+    ? { ok: true, gateway_preview: { invitation_id: 'invitation', preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 300000 } }
     : { ok: true, gateway_membership: gatewaySnapshot() });
   vi.stubGlobal('redevenDesktopLauncher', { performAction: perform });
   const card = document.querySelector(`[data-environment-group="${f.environment.id}"]`)!;
@@ -220,7 +220,7 @@ it.each([['status', false, false], ['preview', false, false], ['join', false, fa
   const f = await runtimeGatewayBackgroundProbeFixture('ssh');
   const h = await mount(f.snapshot());
   let complete!: (value: object) => void;
-  const preview = { preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 300000 };
+  const preview = { invitation_id: 'invitation', preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 300000 };
   const resultFor = (operation: string) => operation === 'preview' ? { ok: true, gateway_preview: preview } : { ok: true, gateway_membership: gatewaySnapshot(operation==='join'?[gatewayAttachment({gateway_id:preview.gateway_id})]:[]) };
   const perform = vi.fn(async (request: DesktopLauncherActionRequest) => request.kind === 'manage_runtime_gateway'
     ? request.operation === operation ? new Promise<object>(done => { complete = done; }) : resultFor(request.operation) : { ok: false });
@@ -244,7 +244,8 @@ it.each([['status', false, false], ['preview', false, false], ['join', false, fa
     expect(dialog.textContent).toContain('Could not connect to this environment. Retry or check its connection settings.');
     expect(dialog.querySelector('[data-gateway-enrollment-result]')?.textContent).toContain('Confirming enrollment');
     expect([...dialog.querySelectorAll('button')].some(control => controlText(control) === 'Confirm and enable')).toBe(false);
-    expect(button(dialog, 'Done').disabled).toBe(true);
+    expect([...dialog.querySelectorAll('button')].some(control => controlText(control) === 'Done')).toBe(false);
+    expect(button(dialog.querySelector('[data-gateway-enrollment-result]')!, 'Close').disabled).toBe(false);
     h.performAction.mockImplementationOnce(async request => {
       expect(request.kind).toBe('refresh_environment_runtime');
       const recovery = f.beginProbe(); h.publish(await recovery.finish());
@@ -264,7 +265,7 @@ it.each(['stopped', 'management_unavailable', 'update_required', 'failed'] as co
   const f = await runtimeGatewayBackgroundProbeFixture('ssh');
   const h = await mount(f.snapshot());
   vi.stubGlobal('redevenDesktopLauncher', { performAction: vi.fn(async (request: { operation: string }) => request.operation === 'preview'
-    ? { ok: true, gateway_preview: { preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 300000 } }
+    ? { ok: true, gateway_preview: { invitation_id: 'invitation', preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 300000 } }
     : { ok: true, gateway_membership: gatewaySnapshot() }) });
   const card = document.querySelector(`[data-environment-group="${f.environment.id}"]`)!;
   button(card, 'Actions').click(); await settle(); button(document.querySelector('[role="menu"]')!, 'Add Gateway access').click(); await settle();
@@ -464,7 +465,7 @@ describe('linked environment owner interactions', () => {
     const f = runtimeGatewayAccessFixture('ssh');
     await mount(f.snapshot);
     const perform = vi.fn(async (request: DesktopLauncherActionRequest) => request.kind === 'manage_runtime_gateway' && request.operation === 'preview'
-      ? { ok: true, gateway_preview: { preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 300000 } }
+      ? { ok: true, gateway_preview: { invitation_id: 'invitation', preview_id: 'a'.repeat(43), purpose: 'join', gateway_id: 'office', gateway_name: 'Office', target_runtime_id: 'runtime', expires_at_unix_ms: Date.now() + 300000 } }
       : { ok: true, gateway_membership: gatewaySnapshot() });
     vi.stubGlobal('redevenDesktopLauncher', { performAction: perform });
     button(document.querySelector(`[data-environment-group="${f.environment.id}"]`)!, 'Actions').click(); await settle();

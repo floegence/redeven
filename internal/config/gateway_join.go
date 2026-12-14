@@ -48,3 +48,16 @@ func (c *Config) PrepareGatewayReplacement(invitation gp.EnrollmentDescriptor, m
 	next.Gateways = nil
 	return next.PrepareGatewayJoin(invitation, metadata)
 }
+
+// AcknowledgeGatewayRemoval removes only the delivered generation, retaining
+// unrelated configuration changes committed while the request was in flight.
+func (c *Config) AcknowledgeGatewayRemoval(delivered gatewaymembership.RemovalDelivery) *Config {
+	for i, item := range c.GatewayRemovalOutbox {
+		if item.AttachmentID == delivered.AttachmentID && item.AttachmentVersion == delivered.AttachmentVersion {
+			next := *c
+			next.GatewayRemovalOutbox = append(append([]gatewaymembership.RemovalDelivery(nil), c.GatewayRemovalOutbox[:i]...), c.GatewayRemovalOutbox[i+1:]...)
+			return &next
+		}
+	}
+	return nil
+}

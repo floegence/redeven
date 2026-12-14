@@ -22,7 +22,7 @@ await session.run(async () => {
   const manifest = JSON.parse(await readFile(path.join(bundle, 'desktop-bundle-manifest.json'), 'utf8'));
   const state = await mkdtemp(path.join(tmpdir(), 'redeven-gateway-setup-'));
   await session.directory(state);
-  const output = path.join(root, 'dist/gateway-setup-acceptance');
+  const output = path.join(process.env.FLOEGENCE_TEST_REPORTS || path.join(root, 'dist'), 'gateway-setup-acceptance');
   await mkdir(output, { recursive: true });
   const marker = randomUUID();
   await session.target(path.join(bundle, process.platform === 'win32' ? 'redeven.exe' : 'redeven'), state);
@@ -81,7 +81,7 @@ await session.run(async () => {
     const action = (request) => page.evaluate((request) => window.redevenDesktopLauncher.performAction(request), request);
     await page.getByRole('button', { name: 'Gateways', exact: true }).click();
     await page.getByRole('button', { name: 'Add Gateway', exact: true }).first().click();
-    await page.getByRole('button', { name: /^Deploy a new Gateway/ }).click();
+    await page.getByRole('button', { name: /^Manage a Gateway on a host/ }).click();
     await page.getByRole('button', { name: 'Local host', exact: true }).click();
     const dataRoot = path.join(state, 'gateway-data');
     await page.locator('#gateway-name').fill('Local qualification');
@@ -195,6 +195,7 @@ await session.run(async () => {
         await action({
           kind: 'update_gateway_endpoints',
           connection_id: id,
+          expected_network_version: reauthorized.network_version,
           endpoints,
         })
       ).ok,
@@ -230,6 +231,7 @@ await session.run(async () => {
         await action({
           kind: 'update_gateway_endpoints',
           connection_id: id,
+          expected_network_version: restored.network_version,
           endpoints: [],
         })
       ).ok,

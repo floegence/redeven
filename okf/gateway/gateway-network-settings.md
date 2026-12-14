@@ -3,7 +3,7 @@ type: Gateway Contract
 title: Gateway network settings
 tags: [gateway, network, security, desktop, migration]
 lifecycle: contract
-reviewed_at: "2026-11-02"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -14,7 +14,7 @@ Verified host admin atomically saves share endpoints/listeners/Host restrictions
 ## Configuration ownership
 `POST /gateway/v6/network-settings` requires current verified host management proof and saves one bounded settings object.
 
-Saving never restarts the service.
+The private catalog derives `network_version` from saved bindings, allowed hosts, endpoints and forwarding mappings in one snapshot. Both settings and endpoint-only writes compare that version under the store lock. A conflict retains the draft for explicit reload or field-level merge against the reviewed catalog. Merge keeps edited fields and takes other fields from the catalog. Saving requires another explicit action and never restarts the service. CLI endpoint files can specify their original `--network-version`.
 
 For TCP port forwarding with end-to-end TLS, map each forwarded HTTPS origin to its local listener binding. A new Gateway with a single explicit public URL and one binding registers that pair. Network settings can add, move or revoke mappings without restarting an unchanged listener. The share-address inventory cannot grant forwarding: removing an address drops its mapping. Membership invitations carry public addresses, not listener topology. TLS, original HTTP authority and one-time session authorization still apply.
 

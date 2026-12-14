@@ -94,8 +94,13 @@ export function stageComputerResources(destination, platform = process.platform,
   }
   if (platform === 'darwin') {
     const nativePackage = path.join(repo, 'desktop/native/computer-host');
-    execFileSync('/usr/bin/swift', ['build', '-c', 'release', '--package-path', nativePackage], { stdio: 'inherit' });
-    copy(path.join(nativePackage, '.build/release/redeven-computer-host'), 'redeven-computer-host');
+    const scratch = process.env.FLOEGENCE_TEST_RUN_DIR
+      ? path.join(process.env.FLOEGENCE_TEST_RUN_DIR, 'computer-host-build')
+      : path.join(nativePackage, '.build');
+    const args = ['build', '-c', 'release', '--package-path', nativePackage, '--scratch-path', scratch];
+    if (process.env.SWIFTPM_CACHE_PATH) args.push('--cache-path', process.env.SWIFTPM_CACHE_PATH);
+    execFileSync('/usr/bin/swift', args, { stdio: 'inherit' });
+    copy(path.join(scratch, 'release/redeven-computer-host'), 'redeven-computer-host');
     stageDesktopAccess({ binary: path.join(destination, 'redeven-computer-host'),
       destination: path.join(destination, `${desktopAccessIdentity(development).name}.app`),
       icon: path.join(repo, 'desktop/build/desktop-access.icns'), development, identity: signingIdentity });
