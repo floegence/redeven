@@ -89,6 +89,10 @@ await session.run(async () => {
     await session.closeElectron(app);
     return;
   }
+  // Keep physical pointer motion on a shared desktop from displacing Playwright's
+  // hover between selection and paint. Chromium still handles every test input.
+  const nativeWindow = await app.browserWindow(page);
+  await nativeWindow.evaluate(window => window.setIgnoreMouseEvents(true));
   const selections = [];
   const rapidOnly = process.argv.includes('--pin-rapid-only');
   const pinsOnly = rapidOnly || process.argv.includes('--pins-only');
@@ -101,7 +105,7 @@ await session.run(async () => {
     assert.equal(result.synchronous.rows, result.beforeRows);
     assert.equal(result.synchronous.parses, 0);
     const committing = result.events.find(event => event.phase === 'commit_started');
-    assert.ok(committing?.hovered, 'Selection qualification must include actual pointer hover');
+    assert.ok(committing?.hovered, `Selection ${index} of ${id} must include actual pointer hover`);
     assert.equal(committing.background, result.background, 'Selection highlight must reach its final color before content work starts');
     selections.push(result);
   }
