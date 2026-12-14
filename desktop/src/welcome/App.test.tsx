@@ -1546,7 +1546,7 @@ describe('DesktopWelcomeShell', () => {
     expect(sshComboboxSrc).toContain("props.i18n.t('connectionDialog.sshConfigNoMatches')");
     expect(appSrc).toContain('inputID="environment-ssh-destination"');
     expect(appSrc).toContain('inputID="gateway-ssh-destination"');
-    expect(appSrc).toContain('sm:grid-cols-[minmax(0,1fr)_7.5rem]');
+    expect(appSrc).toContain('id="gateway-ssh-port"');
     expect(appSrc).toContain("props.updateField('ssh_destination', host.alias);");
     expect(appSrc).toContain("props.updateField('ssh_port', host.port == null ? '' : String(host.port));");
     expect(appSrc).toContain('getSSHConfigHosts');

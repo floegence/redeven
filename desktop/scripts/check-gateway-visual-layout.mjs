@@ -90,6 +90,13 @@ try {
         await choices.last().click();
         assert.equal(await dialog.locator('.redeven-gateway-transport-options [aria-pressed=true]').count(), 1);
         await settleVisuals(page);
+        const target = await dialog.locator('#gateway-ssh-destination').boundingBox();
+        const port = await dialog.locator('#gateway-ssh-port').boundingBox();
+        if (width >= 360) {
+          assert.ok(Math.abs(target.y - port.y) <= 1 && target.x + target.width < port.x,
+            'SSH host and port share one row without overlapping');
+        }
+        assert.ok(port.x + port.width <= width, 'SSH port stays inside the window');
         await page.screenshot({ path: output + '/' + caseID + '-host.png' });
         await button(dialog, 'common.cancel').click();
         await dialog.waitFor({ state: 'detached' });
