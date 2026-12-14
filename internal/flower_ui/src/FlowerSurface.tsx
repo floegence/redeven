@@ -330,6 +330,7 @@ import {
 import {
   type FlowerComposerAutosizeController,
 } from './composer/createFlowerComposerAutosizeController';
+import { createFlowerComposerPrediction } from './composer/createFlowerComposerPrediction';
 import { composerQueueShortcut, FlowerComposerTextarea, submitComposerOnEnter } from './composer/FlowerComposerTextarea';
 import {
   createFlowerComposerReferenceIndex,
@@ -9610,6 +9611,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         }
       }
     }
+    if (composerPrediction.preview() && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey
+      && (event.key === 'Tab' || event.key === 'Escape')) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Escape') composerPrediction.dismiss();
+      else if (!event.repeat) acceptPrediction();
+      return;
+    }
     if (threadLoadError() && selectedThreadID() && !composerPrimaryActionIsStop() && shouldSubmitOnEnterKeydown(event)) {
       event.preventDefault();
       return;
@@ -10997,6 +11006,44 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const composerTextareaReadOnly = createMemo(() => (
     composerTakingBackQueuedTurn() || composerReferenceMutationCount() > 0
   ));
+
+  const predictionID = createUniqueId();
+  const composerPrediction = createFlowerComposerPrediction(() => {
+    const adapter = props.adapter;
+    if (!adapter.predictComposer || adapter.canMutate === false || !snapshot()?.conversation_preferences?.composer_predictions
+      || !livePresentationConfirmed() || !readPresentationVisible() || pendingThreadSelection() || sideChats.active()
+      || props.embeddedConversation || activeSubagentID() || selectedThreadReadOnly()) return;
+    const thread = selectedThread();
+    const execution = thread?.current_execution;
+    if (!thread || !execution || thread.parent_thread_id || thread.tessiven_canvas_id || execution.turn_kind
+      || thread.thread_id !== currentComposerSessionKey() || !thread.model_id || !thread.settings_revision
+      || execution.status !== 'running' && execution.status !== 'success') return;
+    const complete = execution.status === 'success';
+    const draft = reactiveDraftSnapshotFor(thread.thread_id);
+    if (complete && (!composerHistoryEnabled() || !settingsReady() || selectedThreadTerminalSyncing()
+      || selectedThreadSettings()?.settings_revision !== thread.settings_revision || modelPatchPending() || permissionPatchPending()
+      || thread.queued_turn_count || selectedQueuedTurns().length || selectedInputRequest() || selectedComposerApprovalDisplayAction()
+      || selectedGoal()?.status === 'active' || currentMessageEdit() || goalCommand() || goalEditor() || isComposing()
+      || composerTextValue() || composerHasAttachments() || composerHasReferences() || composerTextareaReadOnly()
+      || draftSubmissionActive(draft.value) || composerSendPreparing() || longTextPreparing() || composerHistoryBrowsing()
+      || transportOutbox().forThread(thread.thread_id).some(entry => entry.delivery !== 'accepted')
+      || pathPickerMenu.visible() || composerReferenceMenuVisible() || composerCommandMenuVisible()
+      || modelMenuOpen() || permissionMenuOpen() || composerMoreOpen() || threadSwitcherOpen())) return;
+    return {
+      adapter, epoch: liveTransport.connectionEpoch(), thread: thread.thread_id,
+      turn: execution.turn_id, run: execution.run_id, model: thread.model_id, settings: thread.settings_revision,
+      complete, draft: draft.revision,
+    };
+  });
+  const acceptPrediction = () => {
+    const text = composerPrediction.preview();
+    if (!text || !composerRef || composerRef.value || isComposing()) return;
+    composerPrediction.dismiss();
+    composerHistory.reset();
+    updateComposerText(text);
+    composerRef.focus({ preventScroll: true });
+    scheduleComposerSelection(text.length, text.length, currentComposerSessionKey(), text);
+  };
 
   const handleComposerBlankClick = (event: MouseEvent & { currentTarget: HTMLDivElement }) => {
     if (event.button !== 0 || event.defaultPrevented) return;
@@ -15989,72 +16036,82 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     <Show
       when={activeInputQuestionIsSecret()}
       fallback={(
-        <FlowerComposerTextarea
-          bindEditor={(el, autosize) => {
-            composerRef = el;
-            composerAutosizeController?.dispose();
-            composerAutosizeController = autosize;
-            if (companionCollapsed()) autosize.suspend();
-          }}
-          placeholder={composerPlaceholder()}
-          data-flower-shortcut-hint={composerContextPlaceholder() === undefined ? '' : undefined}
-          value={composerTextValue()}
-          disabled={composerTextareaDisabled()}
-          readOnly={composerTextareaReadOnly()}
-          aria-label={copy().chat.placeholder}
-          data-flower-input-custom-answer={bottomActionMode() === 'input_request' && selectedInputRequest() && questionMode(activeInputQuestion()!) === 'select_or_write' ? 'true' : undefined}
-          aria-autocomplete={composerReferenceEditingAllowed() || props.embeddedConversation?.pathReferencePicker || composerCommandMenuVisible() ? 'list' : undefined}
-          aria-haspopup="listbox"
-          aria-expanded={pathPickerMenu.visible() || composerReferenceMenuVisible() || composerCommandMenuVisible() ? 'true' : undefined}
-          aria-controls={pathPickerMenu.visible() ? pathPickerMenu.id : composerReferenceMenuVisible()
-            ? FLOWER_COMPOSER_REFERENCE_MENU_ID
-            : composerCommandMenuVisible()
-              ? FLOWER_COMPOSER_COMMAND_MENU_ID
-              : companionCollapsed()
-                ? props.companionRegionID
+        <>
+          <FlowerComposerTextarea
+            bindEditor={(el, autosize) => {
+              composerRef = el;
+              composerAutosizeController?.dispose();
+              composerAutosizeController = autosize;
+              if (companionCollapsed()) autosize.suspend();
+            }}
+            placeholder={composerPrediction.preview() ? '' : composerPlaceholder()}
+            data-flower-shortcut-hint={composerContextPlaceholder() === undefined ? '' : undefined}
+            value={composerTextValue()}
+            disabled={composerTextareaDisabled()}
+            readOnly={composerTextareaReadOnly()}
+            aria-label={copy().chat.placeholder}
+            data-flower-input-custom-answer={bottomActionMode() === 'input_request' && selectedInputRequest() && questionMode(activeInputQuestion()!) === 'select_or_write' ? 'true' : undefined}
+            aria-autocomplete={composerReferenceEditingAllowed() || props.embeddedConversation?.pathReferencePicker || composerCommandMenuVisible() ? 'list' : undefined}
+            aria-haspopup="listbox"
+            aria-expanded={pathPickerMenu.visible() || composerReferenceMenuVisible() || composerCommandMenuVisible() ? 'true' : undefined}
+            aria-controls={pathPickerMenu.visible() ? pathPickerMenu.id : composerReferenceMenuVisible()
+              ? FLOWER_COMPOSER_REFERENCE_MENU_ID
+              : composerCommandMenuVisible()
+                ? FLOWER_COMPOSER_COMMAND_MENU_ID
+                : companionCollapsed()
+                  ? props.companionRegionID
+                  : undefined}
+            aria-activedescendant={pathPickerMenu.visible() ? pathPickerMenu.activeID() : composerReferenceMenuVisible()
+              ? composerReferenceActiveOptionID()
+              : composerCommandMenuVisible()
+                ? flowerComposerCommandOptionID(composerCommandSuggested())
                 : undefined}
-          aria-activedescendant={pathPickerMenu.visible() ? pathPickerMenu.activeID() : composerReferenceMenuVisible()
-            ? composerReferenceActiveOptionID()
-            : composerCommandMenuVisible()
-              ? flowerComposerCommandOptionID(composerCommandSuggested())
-              : undefined}
-          aria-describedby={companionCollapsed() ? companionDescriptionID() : undefined}
-          onFocus={(event) => {
-            setComposerFocused(true);
-            const target = event.currentTarget;
-            syncComposerSelection(target);
-            if (!restoringCompanionFocus) requestCompanionForEditing();
-          }}
-          onBlur={() => {
-            pathPickerMenu.dismissMenu();
-            composerHistory.reset();
-            setComposerFocused(false);
-          }}
-          onPointerDown={() => composerHistory.reset()}
-          onClick={requestCompanionForEditing}
-          onInput={handleComposerTextInput}
-          onSelect={(event) => syncComposerSelection(event.currentTarget)}
-          onKeyUp={(event) => syncComposerSelection(event.currentTarget)}
-          onPaste={handleComposerPaste}
-          onCompositionStart={() => {
-            composerHistory.reset();
-            setIsComposing(true);
-            composerReferenceIndex?.softAbort();
-            requestCompanionForEditing();
-          }}
-          onCompositionEnd={(event) => {
-            setIsComposing(false);
-            if (composerReferenceMutationActive()) {
-              event.currentTarget.value = composerTextValue();
-              return;
-            }
-            updateComposerText(event.currentTarget.value);
-            syncComposerSelection(event.currentTarget);
-            setComposerReferenceDismissedSignature('');
-            composerAutosizeController?.schedule();
-          }}
-          onEditorKeyDown={handleComposerKeyDown}
-        />
+            aria-describedby={composerPrediction.preview() ? predictionID : companionCollapsed() ? companionDescriptionID() : undefined}
+            onFocus={(event) => {
+              setComposerFocused(true);
+              const target = event.currentTarget;
+              syncComposerSelection(target);
+              if (!restoringCompanionFocus) requestCompanionForEditing();
+            }}
+            onBlur={() => {
+              pathPickerMenu.dismissMenu();
+              composerHistory.reset();
+              setComposerFocused(false);
+            }}
+            onPointerDown={() => composerHistory.reset()}
+            onClick={requestCompanionForEditing}
+            onInput={handleComposerTextInput}
+            onSelect={(event) => syncComposerSelection(event.currentTarget)}
+            onKeyUp={(event) => syncComposerSelection(event.currentTarget)}
+            onPaste={handleComposerPaste}
+            onCompositionStart={() => {
+              composerHistory.reset();
+              setIsComposing(true);
+              composerReferenceIndex?.softAbort();
+              requestCompanionForEditing();
+            }}
+            onCompositionEnd={(event) => {
+              setIsComposing(false);
+              if (composerReferenceMutationActive()) {
+                event.currentTarget.value = composerTextValue();
+                return;
+              }
+              updateComposerText(event.currentTarget.value);
+              syncComposerSelection(event.currentTarget);
+              setComposerReferenceDismissedSignature('');
+              composerAutosizeController?.schedule();
+            }}
+            onEditorKeyDown={handleComposerKeyDown}
+          />
+          <Show when={composerPrediction.preview()}>{text => (
+            <button type="button" class="flower-composer-prediction" id={predictionID} tabindex={-1}
+              title={text()} aria-keyshortcuts="Tab" onMouseDown={event => event.preventDefault()} onClick={acceptPrediction}>
+              <span class="truncate" dir="auto">{text()}</span>
+              <kbd aria-hidden="true">Tab</kbd>
+              <span class="sr-only">{copy().chat.composerPredictionHint}</span>
+            </button>
+          )}</Show>
+        </>
       )}
     >
       <input
@@ -17199,6 +17256,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             }}
             copy={copy().settings}
             onSaveDefaultPermission={saveDefaultPermission}
+            onSaveComposerPredictions={props.adapter.predictComposer && props.adapter.saveConversationPreferences ? async enabled => {
+              await rememberConversationPreference(props.adapter, { composer_predictions: enabled });
+            } : undefined}
             onSaveAutoUpdateModelCatalog={props.adapter.saveAutoUpdateModelCatalog ? saveAutoUpdateModelCatalog : undefined}
             onSaveModelProfile={saveModelProfile}
             saveError={saveError()}

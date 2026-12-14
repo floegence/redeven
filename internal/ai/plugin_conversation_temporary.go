@@ -86,18 +86,9 @@ func temporaryReply(ctx context.Context, c pluginClientScope, in temporaryChatIn
 	if err != nil {
 		return empty, err
 	}
-	var provider resolvedProviderAdapter
-	if model.Provider.Type == platformGatewayProviderType {
-		resolved, err := resolver.resolveModelGatewayForModel(model.ID, model.ProviderID, true)
-		if err != nil {
-			return empty, err
-		}
-		provider = resolvedProviderAdapter{Adapter: resolved.adapterOverride, ModelName: resolved.modelName, ProviderType: resolved.providerType}
-	} else {
-		provider, err = s.initResolvedProviderAdapter(model)
-		if err != nil {
-			return empty, err
-		}
+	provider, err := s.auxiliaryProvider(ctx, resolver, model)
+	if err != nil {
+		return empty, err
 	}
 	reasoning, defaultSelection := modelReasoningDefaultsFromCapability(model.Capability)
 	selection, err := resolveEffectiveReasoning(reasoning, config.AIReasoningSelection{}, prefs.ReasoningByModel[model.ID], defaultSelection)

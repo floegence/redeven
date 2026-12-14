@@ -604,6 +604,10 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
           yield frame;
         }
       },
+      predictComposer: (threadID, input, signal) => fetchFlowerJSON(
+        `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/composer-prediction`,
+        { method: 'POST', body: JSON.stringify(input), signal },
+      ),
       readParentEvents: (threadID, query, signal) => fetchFlowerJSON(
         '/_redeven_proxy/api/ai/threads/' + encodeURIComponent(threadID) + '/subagent-events',
         { method: 'POST', body: JSON.stringify(query), signal },

@@ -50,8 +50,8 @@ it.each(['history', 'history-page', 'history-item', 'history-body', 'history-rel
   for (const extra of ['?source=other', '/child']) expect(() => runtimeFlowerPath(path + extra)).toThrow();
 });
 
-it('admits resume only as an exact POST on a single thread', () => {
-  const path = '/_redeven_proxy/api/ai/threads/thread-1/resume';
+it.each(['resume', 'composer-prediction'])('admits %s only as an exact POST on a single thread', action => {
+  const path = `/_redeven_proxy/api/ai/threads/thread-1/${action}`;
   expect(runtimeFlowerPath(path)).toBe(path);
   for (const method of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'] as const) expect(runtimeFlowerMethodAllowed(path, method)).toBe(method === 'POST');
   for (const suffix of ['?force=true', '/child']) expect(() => runtimeFlowerPath(path + suffix)).toThrow();

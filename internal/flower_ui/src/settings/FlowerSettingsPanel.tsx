@@ -1,5 +1,6 @@
 import { Show, createMemo, createResource, createSignal, createEffect, on, onCleanup, type Accessor, type JSX } from 'solid-js';
 import { withFlowerModelDirectory } from '../modelDirectory';
+import { FlowerPredictionSetting } from './FlowerPredictionSetting';
 import { FlowerSettingsSurface } from './FlowerSettingsSurface';
 import { FlowerGlobalRules } from './FlowerGlobalRules';
 import { FlowerSettingsNotice } from './FlowerSettingsPrimitives';
@@ -61,6 +62,17 @@ export function FlowerSettingsPanel(props: {
     <Show when={snapshot.error}><FlowerSettingsNotice message={snapshotData() ? props.copy.settings.read.stale : props.copy.settings.read.failed} retryLabel={props.copy.settings.read.retry} busy={snapshot.loading} onRetry={() => void refetch()} /></Show>
     <Show when={!snapshotData() && !snapshot.error}><p role="status">{props.copy.chat.loadingSettings}</p></Show>
     <Show when={snapshotData()}>{data => props.personalDefaults?.(data, acceptPreferences, () => void refetch())}</Show>
+    <Show when={props.adapter.predictComposer && props.adapter.saveConversationPreferences && snapshotData()?.conversation_preferences}>
+      <FlowerPredictionSetting copy={props.copy.settings} enabled={snapshotData()?.conversation_preferences?.composer_predictions === true}
+        disabled={props.active === false || props.adapter.canMutate === false || !!snapshot.error}
+        save={async enabled => {
+          lifetime.signal.throwIfAborted();
+          const adapter = props.adapter;
+          if (!adapter.saveConversationPreferences || adapter.canMutate === false) return;
+          const saved = await adapter.saveConversationPreferences({ composer_predictions: enabled });
+          if (!lifetime.signal.aborted && props.adapter === adapter) acceptPreferences(saved);
+        }} />
+    </Show>
     <Show when={props.adapter.globalRules} keyed>{store => <FlowerGlobalRules store={store} copy={props.copy.settings} editable={props.active !== false && props.adapter.canMutate !== false} />}</Show>
     <Show when={snapshotData()}>
       <div inert={!props.canEdit || props.adapter.canMutate === false || !!snapshot.error}>

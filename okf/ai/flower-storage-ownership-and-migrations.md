@@ -21,6 +21,8 @@ Stop freezes displayed `turn_id`, `run_id`, `client_request_id` across both host
 
 [Agent Plugins](flower-agent-plugins.md) own product schema-1 registry/snapshots/installs and schema-4 SecretsStore refs, not history.
 
+Product schema 22→23 adds a checked `composer_predictions` flag to [personal preferences](../ui/flower-conversation-preferences.md). Existing owners keep their model, directory, reasoning and revision with predictions off. The generated suggestion and attempt history stay transient.
+
 ## Thread directories
 
 17→18 records ownership roots; 18→19 adds singleton workspace owner without rekeying threads/uploads. Before durable readiness, transactionally bind settings partition to configured persistent Runtime identity; reopen verifies tuple. Foreign Runtime/partition fails closed. Binding neither grants Cloud access nor claims old namespaces. Ephemeral storage is separate and in memory. [Side membership migrations](flower-thread-fork-coordination.md#parent-scoped-membership)

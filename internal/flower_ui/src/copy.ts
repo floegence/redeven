@@ -219,6 +219,9 @@ export type FlowerSettingsCopy = Readonly<{
   defaultPermissionBadge: string;
   computerUseTitle: string;
 	computerUseLabel: string;
+  composerPredictionsTitle: string;
+  composerPredictionsLabel: string;
+  composerPredictionsDisclosure: string;
   modelCatalogAutoUpdateTitle: string;
   modelCatalogAutoUpdateDescription: string;
   modelCatalogAutoUpdateLabel: string;
@@ -565,6 +568,7 @@ export type FlowerSurfaceCopy = Readonly<{
     needsProviderNotice: string;
     openSettings: string;
     placeholder: string;
+    composerPredictionHint: string;
     composerPlaceholder: (queueShortcut: string) => string;
     inputHistoryPosition: (position: number, total: number) => string;
     inputHistoryCleared: string;
@@ -1113,6 +1117,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     needsProviderNotice: 'Choose a provider, model, and API key once. Flower uses the same Local AI Profile from Welcome and Local Environment.',
     openSettings: 'Open Settings',
     placeholder: 'Ask Flower...',
+    composerPredictionHint: "Press Tab to insert the suggestion or Esc to dismiss it.",
     composerPlaceholder: (queueShortcut) => `Enter to send, ${queueShortcut} to queue`,
     inputHistoryPosition: (position, total) => `Previous input ${position} of ${total}. Use Up or Down to browse, or Escape to clear.`,
     inputHistoryCleared: 'Returned to empty input.',
@@ -1929,6 +1934,9 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     defaultPermissionBadge: 'Default',
     computerUseTitle: 'Computer and browser use',
 	computerUseLabel: 'Enable computer use',
+    composerPredictionsTitle: "Message suggestions",
+    composerPredictionsLabel: "Suggest my next message after a reply",
+    composerPredictionsDisclosure: "Uses the current model for an extra request that may incur charges. Press Tab or tap a suggestion to edit it before sending.",
     modelCatalogAutoUpdateTitle: "Model list updates",
     globalRules: globalRulesCopy('en-US'),
     read: settingsReadCopy('en-US'),

@@ -17,6 +17,21 @@ type resolvedProviderAdapter struct {
 }
 
 func (s *Service) initResolvedProviderAdapter(resolved resolvedRunModel) (resolvedProviderAdapter, error) {
+	return s.resolvedProviderAdapterContext(context.Background(), resolved)
+}
+
+func (s *Service) auxiliaryProvider(ctx context.Context, resolver *run, model resolvedRunModel) (resolvedProviderAdapter, error) {
+	if model.Provider.Type != platformGatewayProviderType {
+		return s.resolvedProviderAdapterContext(ctx, model)
+	}
+	resolved, err := resolver.resolveModelGatewayForModel(model.ID, model.ProviderID, true)
+	if err != nil {
+		return resolvedProviderAdapter{}, err
+	}
+	return resolvedProviderAdapter{Adapter: resolved.adapterOverride, ModelName: resolved.modelName, ProviderType: resolved.providerType}, nil
+}
+
+func (s *Service) resolvedProviderAdapterContext(ctx context.Context, resolved resolvedRunModel) (resolvedProviderAdapter, error) {
 	if s == nil {
 		return resolvedProviderAdapter{}, errors.New("nil service")
 	}
@@ -50,7 +65,7 @@ func (s *Service) initResolvedProviderAdapter(resolved resolvedRunModel) (resolv
 		return resolvedProviderAdapter{}, fmt.Errorf("unsupported provider type %q", strings.TrimSpace(resolved.Provider.Type))
 	}
 
-	apiKey, available, err := resolveProviderCredential(context.Background(), resolved.Provider, s.resolveProviderKey, s.chatGPT)
+	apiKey, available, err := resolveProviderCredential(ctx, resolved.Provider, s.resolveProviderKey, s.chatGPT)
 	if err != nil {
 		return resolvedProviderAdapter{}, fmt.Errorf("resolve provider key failed: %w", err)
 	}

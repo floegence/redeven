@@ -12,19 +12,21 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
-// ConversationPreferences are personal defaults for new root threads, not thread settings.
+// ConversationPreferences are personal defaults and composer choices scoped to an environment.
 type ConversationPreferences struct {
-	ModelID          string                                 `json:"model_id,omitempty"`
-	WorkingDir       string                                 `json:"working_dir,omitempty"`
-	ReasoningByModel map[string]config.AIReasoningSelection `json:"reasoning_by_model"`
-	Revision         int64                                  `json:"revision"`
+	ComposerPredictions bool                                   `json:"composer_predictions"`
+	ModelID             string                                 `json:"model_id,omitempty"`
+	WorkingDir          string                                 `json:"working_dir,omitempty"`
+	ReasoningByModel    map[string]config.AIReasoningSelection `json:"reasoning_by_model"`
+	Revision            int64                                  `json:"revision"`
 }
 
 type ConversationPreferencePatch struct {
-	ExpectedRevision *int64                           `json:"expected_revision"`
-	ModelID          *string                          `json:"model_id,omitempty"`
-	WorkingDir       *string                          `json:"working_dir,omitempty"`
-	Reasoning        *ConversationReasoningPreference `json:"reasoning,omitempty"`
+	ComposerPredictions *bool                            `json:"composer_predictions,omitempty"`
+	ExpectedRevision    *int64                           `json:"expected_revision"`
+	ModelID             *string                          `json:"model_id,omitempty"`
+	WorkingDir          *string                          `json:"working_dir,omitempty"`
+	Reasoning           *ConversationReasoningPreference `json:"reasoning,omitempty"`
 }
 
 type ConversationReasoningPreference struct {
@@ -38,7 +40,7 @@ func conversationPreferenceScope(meta *session.Meta) threadstore.ConversationPre
 }
 
 func conversationPreferencesView(stored threadstore.ConversationPreferences) (ConversationPreferences, error) {
-	view := ConversationPreferences{ModelID: stored.ModelID, WorkingDir: stored.WorkingDir, Revision: stored.Revision, ReasoningByModel: map[string]config.AIReasoningSelection{}}
+	view := ConversationPreferences{ComposerPredictions: stored.ComposerPredictions, ModelID: stored.ModelID, WorkingDir: stored.WorkingDir, Revision: stored.Revision, ReasoningByModel: map[string]config.AIReasoningSelection{}}
 	for modelID, body := range stored.ReasoningByModel {
 		var selection config.AIReasoningSelection
 		if err := json.Unmarshal([]byte(body), &selection); err != nil {
@@ -128,6 +130,12 @@ func (s *Service) validateConversationPreferencePatch(ctx context.Context, meta 
 		return threadstore.ConversationPreferencePatch{}, errors.New("missing expected_revision")
 	}
 	update := threadstore.ConversationPreferencePatch{ExpectedRevision: *patch.ExpectedRevision}
+	if patch.ComposerPredictions != nil {
+		if _, scoped := pluginScope(ctx); scoped {
+			return update, errors.New("invalid plugin preference")
+		}
+		update.ComposerPredictions = patch.ComposerPredictions
+	}
 	if patch.ModelID != nil {
 		modelID := strings.TrimSpace(*patch.ModelID)
 		if err := s.validateConversationPreferenceModel(ctx, meta, modelID); err != nil {

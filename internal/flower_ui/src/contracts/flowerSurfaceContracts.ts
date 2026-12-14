@@ -223,6 +223,7 @@ export type FlowerModelSourceRecovery = Readonly<{
 }>;
 
 export type FlowerConversationPreferences = Readonly<{
+  composer_predictions?: boolean;
   model_id?: string;
   working_dir?: string;
   reasoning_by_model: Readonly<Record<string, FlowerReasoningSelection>>;
@@ -230,6 +231,7 @@ export type FlowerConversationPreferences = Readonly<{
 }>;
 
 export type FlowerConversationPreferencePatch = Readonly<{
+  composer_predictions?: boolean;
   model_id?: string;
   working_dir?: string;
   reasoning?: Readonly<{ model_id: string; selection: FlowerReasoningSelection }>;
@@ -1876,6 +1878,15 @@ export type FlowerSurfaceAdapter = Readonly<{
   deleteQueuedTurn?: (threadID: string, queueID: string) => Promise<void>;
   prepareQueuedTurnDraft?: (threadID: string, queueID: string, input: FlowerQueuedDraftInput) => Promise<FlowerQueuedDraft>;
   takeBackQueuedTurn?: (threadID: string, queueID: string, fingerprint: string) => Promise<FlowerRuntimeCurrentView>;
+  predictComposer?: (threadID: string, input: Readonly<{
+    expected_turn_id: string;
+    expected_run_id: string;
+    expected_settings_revision: number;
+  }>, signal: AbortSignal) => Promise<Readonly<{
+    source_turn_id: string;
+    source_run_id: string;
+    suggestion: string | null;
+  }>>;
   prepareMessageEdit?: (threadID: string, signal?: AbortSignal) => Promise<FlowerMessageEditDraft>;
   editLastMessage?: (threadID: string, input: FlowerMessageEditInput) => Promise<void>;
   loadMessageEditHistory?: (threadID: string, revisionKey: string, signal?: AbortSignal) => Promise<FlowerMessageEditHistory>;

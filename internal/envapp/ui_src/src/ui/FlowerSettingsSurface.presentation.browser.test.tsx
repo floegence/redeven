@@ -74,6 +74,10 @@ async function mount(locale: RedevenLocale = 'en-US', width = 1000, dark = false
     const next = { ...snapshot(), defaults: { ...snapshot().defaults, permission_type } };
     setSnapshot(next); return next;
   });
+  const savePredictions = vi.fn(async (enabled: boolean) => {
+    const prefs = snapshot().conversation_preferences!;
+    setSnapshot({ ...snapshot(), conversation_preferences: { ...prefs, composer_predictions: enabled, revision: prefs.revision + 1 } });
+  });
   const saveModelUpdates = vi.fn(async (auto_update_model_catalog: boolean) => {
     const next = { ...snapshot(), defaults: { ...snapshot().defaults, auto_update_model_catalog } };
     setSnapshot(next); return next;
@@ -90,11 +94,12 @@ async function mount(locale: RedevenLocale = 'en-US', width = 1000, dark = false
     return null;
   }
   dispose = render(() => <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets } }}><SettingsTheme /><FlowerSettingsSurface snapshot={snapshot()} chatGPTAuth={auth} loadChatGPTAccounts={loadAccounts} copy={copy.settings}
+    onSaveComposerPredictions={savePredictions}
     onSaveDefaultPermission={savePermission}
     onSaveAutoUpdateModelCatalog={saveModelUpdates}
     onSaveModelProfile={saveModel}
   /></FloeProvider>, host);
-  return { copy, savePermission, saveModel, setSnapshot, saveModelUpdates };
+  return { copy, savePermission, saveModel, setSnapshot, saveModelUpdates, savePredictions };
 }
 
 for (const dark of [false, true]) {
@@ -614,4 +619,22 @@ it('ignores a saved-account response when the trusted binding changes while the 
   first({ accounts: {}, saved_accounts: [{ account_id: 'old', email: 'stale@example.com', state: 'ready', welcome_acknowledged: true }] });
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(host.textContent).not.toContain('stale@example.com');
+});
+
+it('saves suggestions as a personal opt-in and rolls back a rejected toggle', async () => {
+  const { savePredictions, saveModel, copy } = await mount('zh-CN', 390, false, {
+    ...settings(), conversation_preferences: { revision: 0, reasoning_by_model: {} },
+  });
+  const toggle = [...host.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(button => button.textContent === copy.settings.composerPredictionsLabel)!;
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  expect(document.getElementById(toggle.getAttribute('aria-describedby')!)?.textContent).toBe(copy.settings.composerPredictionsDisclosure);
+  savePredictions.mockRejectedValueOnce(new Error('Conflict'));
+  await userEvent.click(toggle);
+  await expect.poll(() => host.querySelector('[role="alert"]')?.textContent).toBe('Conflict');
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  await userEvent.click(toggle);
+  await expect.poll(() => toggle.getAttribute('aria-checked')).toBe('true');
+  await userEvent.click(toggle);
+  await expect.poll(() => toggle.getAttribute('aria-checked')).toBe('false');
+  expect(saveModel).not.toHaveBeenCalled();
 });

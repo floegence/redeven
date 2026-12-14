@@ -201,7 +201,9 @@ type Service struct {
 	targetResolver        TargetResolver
 	interactionSafetyGate InteractionSafetyGate
 
-	mu sync.Mutex
+	mu                 sync.Mutex
+	predictionAttempts composerPredictionAttempts
+
 	// Each thread serializes settings changes with its own admission boundary.
 	threadSettingsLocksMu sync.Mutex
 	threadSettingsLocks   map[threadSettingsLockKey]*threadSettingsLock

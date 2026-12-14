@@ -6530,6 +6530,26 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: data})
 			return
 
+		case action == "composer-prediction" && len(parts) == 2 && r.Method == http.MethodPost:
+			meta, ok := g.requirePermission(w, r, requiredPermissionFull)
+			if !ok || !g.requireAIService(w, aiSvc) {
+				return
+			}
+			var body ai.ComposerPredictionRequest
+			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+			dec.DisallowUnknownFields()
+			if r.URL.RawQuery != "" || dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF {
+				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid prediction request"})
+				return
+			}
+			data, err := aiSvc.PredictComposer(r.Context(), meta, threadID, body)
+			if err != nil {
+				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: "composer prediction unavailable"})
+				return
+			}
+			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: data})
+			return
+
 		case action == "message-edit" && len(parts) == 2 && (r.Method == http.MethodGet || r.Method == http.MethodPost):
 			query, parseErr := url.ParseQuery(r.URL.RawQuery)
 			if parseErr != nil {

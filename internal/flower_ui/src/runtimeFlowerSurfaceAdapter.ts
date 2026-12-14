@@ -160,6 +160,7 @@ export type FlowerRuntimeTransport = Readonly<{
   deleteQueuedTurn?(threadID: string, queueID: string): Promise<unknown>;
   prepareQueuedTurnDraft?(threadID: string, queueID: string, input: FlowerQueuedDraftInput): Promise<FlowerQueuedDraft>;
   takeBackQueuedTurn?(threadID: string, queueID: string, fingerprint: string): Promise<FlowerRuntimeCurrentView>;
+  predictComposer?: FlowerSurfaceAdapter['predictComposer'];
   prepareMessageEdit?(threadID: string, signal?: AbortSignal): Promise<FlowerMessageEditDraft>;
   editLastMessage?(threadID: string, input: FlowerMessageEditInput): Promise<unknown>;
   loadMessageEditHistory?(threadID: string, revisionKey: string, signal?: AbortSignal): Promise<FlowerMessageEditHistory>;
@@ -769,6 +770,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
         }
       },
     } : {}),
+    predictComposer: options.transport.predictComposer,
     ...(options.transport.prepareMessageEdit && options.transport.editLastMessage ? {
       prepareMessageEdit: (threadID: string, signal?: AbortSignal) => options.transport.prepareMessageEdit!(trim(threadID), signal),
       editLastMessage: async (threadID: string, input: FlowerMessageEditInput) => {
@@ -935,7 +937,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
   const mutations = new Set<keyof FlowerSurfaceAdapter>([
     'operateSubagentInput', 'renameThread', 'setThreadPinned', 'movePinnedThread', 'workspaceAccess', 'setThreadPermissionType',
     'setThreadModel', 'setThreadReasoningSelection', 'reorderQueuedTurns', 'deleteQueuedTurn', 'prepareQueuedTurnDraft',
-    'prepareMessageEdit', 'editLastMessage', 'loadMessageEditHistory', 'takeBackQueuedTurn', 'editQueuedTurn', 'sendQueuedTurnNow', 'forkThread', 'deleteThread',
+    'predictComposer', 'prepareMessageEdit', 'editLastMessage', 'loadMessageEditHistory', 'takeBackQueuedTurn', 'editQueuedTurn', 'sendQueuedTurnNow', 'forkThread', 'deleteThread',
     'loadAttachmentCapability', 'createAttachmentStagingScope', 'bindAttachmentStagingScope', 'releaseAttachmentStagingScope',
     'uploadAttachment', 'deleteStagedAttachment', 'readStagedLongText', 'loadStagedAttachmentPreview',
     'previewStagedAttachment', 'inputComputerControl', 'manageGoal', 'compactThreadContext', 'resumeThread',

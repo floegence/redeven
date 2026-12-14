@@ -2211,3 +2211,17 @@ it.each(['draft', 'history'])('cancels message-edit %s through Desktop read owne
  controller.abort(); await rejected;
  expect(bridge.cancelRuntimeFlowerRead).toHaveBeenCalledWith(request.read_id);
 });
+
+it('cancels a pending prediction on its original runtime and thread', async () => {
+  const bridge = bridgeFor(() => new Promise(() => {}));
+  const adapter = createLocalEnvironmentFlowerSurfaceAdapter(bridge, { runtimeEnvironmentID: 'env-selected' });
+  const controller = new AbortController();
+  const body = { expected_turn_id: 'turn', expected_run_id: 'run', expected_settings_revision: 4 };
+  const pending = adapter.predictComposer!('thread/id', body, controller.signal);
+  const request = vi.mocked(bridge.requestRuntimeFlower).mock.calls[0]![0];
+  expect(request).toEqual({ method: 'POST', path: '/_redeven_proxy/api/ai/threads/thread%2Fid/composer-prediction',
+    environment_id: 'env-selected', body, read_id: expect.any(String) });
+  controller.abort();
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  expect(bridge.cancelRuntimeFlowerRead).toHaveBeenCalledExactlyOnceWith(request.read_id);
+});

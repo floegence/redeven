@@ -8284,15 +8284,15 @@
         "title": "Flower storage ownership and migrations",
         "type": "Storage Contract"
       },
-      "body_length": 6135,
+      "body_length": 6420,
       "summary": "Floret owns canonical Agent formats; Redeven owns product facts and uploads. Unknown, future, drifted or invalid state blocks Flower without resetting data or disabling the core Runtime. Floret owns bounded startup recognition and background per-thread migration.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Storage owners\n\nPin published Floret via `go.mod`, `GOWORK=off`. v7.112.0 owns segmented bodies, hashes, indexes, refs and quotas (64 MiB/source, 1 GiB/backend logical text). On quota failure keep committed prefix marked incomplete; no unrelated eviction, implicit TTL or deletion by folding/compaction. Fork shares immutable watermark; last owner reclaims. Preserve inline readers and released schema-38/logical-13 fingerprint across 38→39/logical 13→14. No Redeven body DB, index or lifecycle ledger.\n\nPublish verified dependency closures atomically before retiring sources. v2–v5 reserve historical IDs by resumable scan before create; segmented stores admit immediately. Use public preparation/status/media only. v7.87.0 retains metadata, avoids hidden startup Activity preparation, batches locator writes, skips same-value upserts and bounds manifest cache. First disclosure may prepare the whole selected Activity.\n\nStop freezes displayed `turn_id`, `run_id`, `client_request_id` across both hosts, HTTP and RPC. After unknown outcome resync and retry exact target/key only. Stale conflicts; legacy may omit all targets together. Use `CancelAck`, not full conversation. ACK is not settlement. Floret owns cancel/shutdown, partial output and next context; never infer from processes or history. Stop preserves queue. [Send now](../ui/flower-turn-launcher.md#submission) is separate. Read-state failure neither blocks Runtime construction nor invents a row.\n\n[Agent Plugins](flower-agent-plugins.md) own product schema-1 registry/snapshots/installs and schema-4 SecretsStore refs, not history.\n\n## Thread directories\n\n17→18 records ownership roots; 18→19 adds singleton workspace owner without rekeying threads/uploads. Before durable readiness, transactionally bind settings partition to configured persistent Runtime identity; reopen verifies tuple. Foreign Runtime/partition fails closed. Binding neither grants Cloud access nor claims old namespaces. Ephemeral storage is separate and in memory. [Side membership migrations](flower-thread-fork-coordination.md#parent-scoped-membership)\n\n14→15 removes per-command directory mode. 15→16 binds selected cwd for new ordinary threads only. Preserve existing directory/options. [Working files](flower-task-files.md) owns scratch; no Floret change.\n\n## Execution configuration\n\n11→12 records bounded provider/model/RunOptions for continuation authority. No invented historical config. Floret owns host work, results, notices and unknown recovery. Shared-workspace terminals retain the originating Cloud session lifetime: close stops and settles its process group, not other local sessions' processes.\n\n## Readonly checks and owner transactions\n\nOn stopped Runtime, `redeven env flower-scopes --state-root PATH` locks and verifies supported v17+ settings without upgrade. Report configured persistent Runtime and per-original-endpoint/namespace counts of settings and root candidates (including dedicated threads). Missing/unsupported stores fail.\n\nOrdinary workspace roots belong to Runtime, independent of direct/Gateway/current approved Cloud route. Check effective read; creation/continuation also need write and execute. Verify live channel, generation, issuer and identity key. Retain historical Cloud, automation, plugin and canvas scopes. No personal identity linking. Writable lists/details/live summaries retain stored and effective directories. Read-only projections omit paths, pending inputs, approvals and live tool previews.\n\nUse local catalog partition for workspace settings/files. Preserve submitting user, endpoint and channel per turn. Restore only with matching live channel and current authority. Check authority at each model/tool admission; cancel in-flight admission with exact Cloud session, caller or host run. No serialized lease or revival by replacement channel. Bind cursors/observers to viewing channel. For committed attachments require canonical membership plus retained thread ref; staging/capabilities stay private. Fork retains authenticated refs before settings publication.\n\n`sqliteutil` owns WAL-aware readonly preflight, integrity and complete product/read-state snapshots. No creation/migration on inspection or full snapshot on ordinary migration. [Recovery](flower-backup-and-recovery.md) owns replacement/retired backups.\n\n## Frozen historical queue conversion\n\nMigration-only `pendinginputlegacy` decodes session/options/context/defaults/resources and limits. 4→5 imports pending input idempotently via public API, records product authority and drops old tables transactionally. Track owner versions/canonical records, not a build journal.\n\n## Resource and authorization retention\n\nRetain claims for canonical refs including nested Fork/restored input. After activation page settings with complete descriptors; promote eligible admitted input. Failed recovery gates cleanup, not other threads. Media collection requires global inventory/write gate and idle. Bounded keyset maintenance/compaction drain with generation. Execution-authority cleanup reads only canonical scheduling facts (current turn, activity, last outcome, queued keys), never activates cold threads or loads bodies. Unavailable read cannot authorize deletion.",
-          "char_count": 5226
+          "body": "## Storage owners\n\nPin published Floret via `go.mod`, `GOWORK=off`. v7.112.0 owns segmented bodies, hashes, indexes, refs and quotas (64 MiB/source, 1 GiB/backend logical text). On quota failure keep committed prefix marked incomplete; no unrelated eviction, implicit TTL or deletion by folding/compaction. Fork shares immutable watermark; last owner reclaims. Preserve inline readers and released schema-38/logical-13 fingerprint across 38→39/logical 13→14. No Redeven body DB, index or lifecycle ledger.\n\nPublish verified dependency closures atomically before retiring sources. v2–v5 reserve historical IDs by resumable scan before create; segmented stores admit immediately. Use public preparation/status/media only. v7.87.0 retains metadata, avoids hidden startup Activity preparation, batches locator writes, skips same-value upserts and bounds manifest cache. First disclosure may prepare the whole selected Activity.\n\nStop freezes displayed `turn_id`, `run_id`, `client_request_id` across both hosts, HTTP and RPC. After unknown outcome resync and retry exact target/key only. Stale conflicts; legacy may omit all targets together. Use `CancelAck`, not full conversation. ACK is not settlement. Floret owns cancel/shutdown, partial output and next context; never infer from processes or history. Stop preserves queue. [Send now](../ui/flower-turn-launcher.md#submission) is separate. Read-state failure neither blocks Runtime construction nor invents a row.\n\n[Agent Plugins](flower-agent-plugins.md) own product schema-1 registry/snapshots/installs and schema-4 SecretsStore refs, not history.\n\nProduct schema 22→23 adds a checked `composer_predictions` flag to [personal preferences](../ui/flower-conversation-preferences.md). Existing owners keep their model, directory, reasoning and revision with predictions off. The generated suggestion and attempt history stay transient.\n\n## Thread directories\n\n17→18 records ownership roots; 18→19 adds singleton workspace owner without rekeying threads/uploads. Before durable readiness, transactionally bind settings partition to configured persistent Runtime identity; reopen verifies tuple. Foreign Runtime/partition fails closed. Binding neither grants Cloud access nor claims old namespaces. Ephemeral storage is separate and in memory. [Side membership migrations](flower-thread-fork-coordination.md#parent-scoped-membership)\n\n14→15 removes per-command directory mode. 15→16 binds selected cwd for new ordinary threads only. Preserve existing directory/options. [Working files](flower-task-files.md) owns scratch; no Floret change.\n\n## Execution configuration\n\n11→12 records bounded provider/model/RunOptions for continuation authority. No invented historical config. Floret owns host work, results, notices and unknown recovery. Shared-workspace terminals retain the originating Cloud session lifetime: close stops and settles its process group, not other local sessions' processes.\n\n## Readonly checks and owner transactions\n\nOn stopped Runtime, `redeven env flower-scopes --state-root PATH` locks and verifies supported v17+ settings without upgrade. Report configured persistent Runtime and per-original-endpoint/namespace counts of settings and root candidates (including dedicated threads). Missing/unsupported stores fail.\n\nOrdinary workspace roots belong to Runtime, independent of direct/Gateway/current approved Cloud route. Check effective read; creation/continuation also need write and execute. Verify live channel, generation, issuer and identity key. Retain historical Cloud, automation, plugin and canvas scopes. No personal identity linking. Writable lists/details/live summaries retain stored and effective directories. Read-only projections omit paths, pending inputs, approvals and live tool previews.\n\nUse local catalog partition for workspace settings/files. Preserve submitting user, endpoint and channel per turn. Restore only with matching live channel and current authority. Check authority at each model/tool admission; cancel in-flight admission with exact Cloud session, caller or host run. No serialized lease or revival by replacement channel. Bind cursors/observers to viewing channel. For committed attachments require canonical membership plus retained thread ref; staging/capabilities stay private. Fork retains authenticated refs before settings publication.\n\n`sqliteutil` owns WAL-aware readonly preflight, integrity and complete product/read-state snapshots. No creation/migration on inspection or full snapshot on ordinary migration. [Recovery](flower-backup-and-recovery.md) owns replacement/retired backups.\n\n## Frozen historical queue conversion\n\nMigration-only `pendinginputlegacy` decodes session/options/context/defaults/resources and limits. 4→5 imports pending input idempotently via public API, records product authority and drops old tables transactionally. Track owner versions/canonical records, not a build journal.\n\n## Resource and authorization retention\n\nRetain claims for canonical refs including nested Fork/restored input. After activation page settings with complete descriptors; promote eligible admitted input. Failed recovery gates cleanup, not other threads. Media collection requires global inventory/write gate and idle. Bounded keyset maintenance/compaction drain with generation. Execution-authority cleanup reads only canonical scheduling facts (current turn, activity, last outcome, queued keys), never activates cold threads or loads bodies. Unavailable read cannot authorize deletion.",
+          "char_count": 5511
         },
         {
           "id": "boundaries",
@@ -8356,6 +8356,12 @@
           "path": "ai/flower-thread-fork-coordination.md",
           "concept_id": "ai.flower-thread-fork-coordination",
           "title": "Flower thread Fork and deletion coordination"
+        },
+        {
+          "label": "personal preferences",
+          "path": "ui/flower-conversation-preferences.md",
+          "concept_id": "ui.flower-conversation-preferences",
+          "title": "Flower personal conversation preferences"
         },
         {
           "label": "Send now",
@@ -22582,7 +22588,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-08",
+        "reviewed_at": "2026-12-14",
         "tags": [
           "ai",
           "composer",
@@ -22593,15 +22599,15 @@
         "title": "Flower personal conversation preferences",
         "type": "UI Contract"
       },
-      "body_length": 2610,
+      "body_length": 3981,
       "summary": "Explicit model, directory and model-owned reasoning choices are remembered per authenticated namespace, endpoint and user. The originating surface consumes its authoritative response/settings revision without reloading shared model resources; other surfaces refresh persisted preferences.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Ownership and persistence\n`ai_conversation_preferences` belongs to product schema v11. Transactional v10→v11 validates source/target shapes, preserves data and never infers preferences from old threads. Missing stable scope cannot read another user's defaults.\n\n## Global settings\nEnv App Settings → Flower exposes personal defaults separately from the runtime model profile. It reuses the composer adapter and CAS endpoint, model directory, reasoning control and scoped directory picker. Opening never writes effective fallbacks; each explicit selection patches only its chosen field. Scope, connection generation and current permissions fence late completions. Composer choices remain direct shortcuts to this same memory.\n\n## Selection events\nPatch only the chosen field. Existing-thread edits must succeed before saving memory; memory failure cannot roll back confirmed thread state. Explicit Default differs from absent memory; Default/budget and Off/budget semantics remain.\n\n## Drafts and admission\nDraft overrides remain distinct from effective model/directory admission values; old selection cannot seed a new draft. Without explicit/remembered reasoning, root launch freezes explicit Default so retries cannot acquire later memory. Server [canonicalization](../ai/model-reasoning-runtime.md#runtime-capability) owns model capability. Existing busy/queued/unresolved-input edit restrictions apply.\n\n## Concurrency and failure\nAdapters serialize captured patches and load latest revision; the store atomically merges with compare-and-set. Stale writes return 409 without auto-retry. Captured target/model identity fences late responses against navigation or retargeting.\n\nCatalog refresh is reserved for configuration changes, preventing model/reasoning selection from replacing the composer with loading UI.",
-          "char_count": 1819
+          "body": "## Ownership and persistence\n`ai_conversation_preferences` belongs to product schema v11. Transactional v10→v11 validates source/target shapes, preserves data and never infers preferences from old threads. Missing stable scope cannot read another user's defaults.\n\n## Global settings\nEnv App Settings → Flower exposes personal defaults separately from the runtime model profile. It reuses the composer adapter and CAS endpoint, model directory, reasoning control and scoped directory picker. Opening never writes effective fallbacks; each explicit selection patches only its chosen field. Scope, connection generation and current permissions fence late completions. Composer choices remain direct shortcuts to this same memory.\n\n## Message suggestions\n\nPersonal `composer_predictions` defaults to false. Enabling it permits an additional billable request to the current model after a visible ordinary root Turn completes. An empty, editable composer waits 300 ms. An existing draft, attachments, references, menu, active Goal, queue or pending interaction suppresses it. Historical opens never initiate sampling. Typing, composition, navigation and settings changes invalidate late results.\n\n`POST /_redeven_proxy/api/ai/threads/{thread}/composer-prediction` requires full session access, the expected TurnID, RunID and settings revision. The service verifies the owner preference and current execution around a tool-free Floret v7.162.0 `ThreadSampler` call, with an eight-second deadline and up to 256 output tokens. The latest 256 attempt identities are held in memory. The response echoes both IDs and carries one plain line or null. Suggestions never enter history or drafts automatically. Tab or a tap inserts editable text, Escape dismisses it, and Send remains explicit.\n\n## Selection events\nPatch only the chosen field. Existing-thread edits must succeed before saving memory; memory failure cannot roll back confirmed thread state. Explicit Default differs from absent memory; Default/budget and Off/budget semantics remain.\n\n## Drafts and admission\nDraft overrides remain distinct from effective model/directory admission values; old selection cannot seed a new draft. Without explicit/remembered reasoning, root launch freezes explicit Default so retries cannot acquire later memory. Server [canonicalization](../ai/model-reasoning-runtime.md#runtime-capability) owns model capability. Existing busy/queued/unresolved-input edit restrictions apply.\n\n## Concurrency and failure\nAdapters serialize captured patches and load latest revision; the store atomically merges with compare-and-set. Stale writes return 409 without auto-retry. Captured target/model identity fences late responses against navigation or retargeting.\n\nCatalog refresh is reserved for configuration changes, preventing model/reasoning selection from replacing the composer with loading UI.",
+          "char_count": 2870
         },
         {
           "id": "boundaries",
@@ -22614,15 +22620,30 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/ai/conversation_preferences.go` - Source.",
-          "char_count": 61
+          "body": "- `redeven:internal/ai/conversation_preferences.go` - Personal settings.\n- `redeven:internal/ai/composer_prediction.go` - Sampling and output validation.\n- `redeven:internal/ai/composer_prediction_test.go` - Provider isolation and live qualification.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerPrediction.browser.test.tsx` - Editor interaction and cancellation.",
+          "char_count": 381
         }
       ],
       "evidence": [
         {
-          "id": "redeven:internal/ai/conversation_preferences.go:0:source.",
+          "id": "redeven:internal/ai/conversation_preferences.go:0:personal settings.",
           "source": "redeven:internal/ai/conversation_preferences.go",
-          "description": "Source."
+          "description": "Personal settings."
+        },
+        {
+          "id": "redeven:internal/ai/composer_prediction.go:0:sampling and output validation.",
+          "source": "redeven:internal/ai/composer_prediction.go",
+          "description": "Sampling and output validation."
+        },
+        {
+          "id": "redeven:internal/ai/composer_prediction_test.go:0:provider isolation and live qualification.",
+          "source": "redeven:internal/ai/composer_prediction_test.go",
+          "description": "Provider isolation and live qualification."
+        },
+        {
+          "id": "redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerPrediction.browser.test.tsx:0:editor interaction and cancellation.",
+          "source": "redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerPrediction.browser.test.tsx",
+          "description": "Editor interaction and cancellation."
         }
       ],
       "snippet": "Explicit model, directory and model-owned reasoning choices are remembered per authenticated namespace, endpoint and user. The originating surface consumes its authoritative response/settings revision without reloading shared model resource",
@@ -22635,6 +22656,12 @@
         }
       ],
       "backlinks": [
+        {
+          "label": "Flower storage ownership and migrations",
+          "path": "ai/flower-storage-ownership-and-migrations.md",
+          "concept_id": "ai.flower-storage-ownership-and-migrations",
+          "title": "Flower storage ownership and migrations"
+        },
         {
           "label": "Model reasoning capability, selection and transport",
           "path": "ai/model-reasoning-runtime.md",
@@ -26743,5 +26770,5 @@
       ]
     }
   ],
-  "source_sha256": "441330334e445bef36bb3cc7d7759bb049cb5805f98a55cae04a919716514d3b"
+  "source_sha256": "44a7787e191af9eaf44ff3349f97f90af02ddbe983524d8b8579d02556375deb"
 }

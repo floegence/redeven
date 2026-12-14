@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-14: Document opt-in [message suggestions](ui/flower-conversation-preferences.md#message-suggestions), read-only sampling and the personal preference migration.
+
 - 2026-12-13: Verify public history through its reading controls and canonical reasoning at its privacy boundary.
 
 - 2026-12-13: Clarify single-command host approval, on-demand access details, copy controls and bounded history scroll continuity.

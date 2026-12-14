@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -42,7 +43,7 @@ func TestServer_ConversationPreferencesPermissionsStrictJSONAndConflict(t *testi
 		data, _ := envelope["data"].(map[string]any)
 		return data
 	}
-	if data := request(http.MethodGet, "", http.StatusOK); data["revision"] != float64(0) {
+	if data := request(http.MethodGet, "", http.StatusOK); data["revision"] != float64(0) || data["composer_predictions"] != false {
 		t.Fatalf("initial=%v", data)
 	}
 	for _, body := range []string{`{"expected_revision":0,"unknown":true}`, `{"expected_revision":0} {}`, `{"model_id":"deepseek/deepseek-v4-flash"}`, `{"expected_revision":null,"model_id":"deepseek/deepseek-v4-flash"}`, `{"expected_revision":0}`} {
@@ -53,11 +54,45 @@ func TestServer_ConversationPreferencesPermissionsStrictJSONAndConflict(t *testi
 		t.Fatalf("saved=%v", data)
 	}
 	request(http.MethodPatch, `{"expected_revision":0,"model_id":"deepseek/deepseek-v4-flash"}`, http.StatusConflict)
+	data = request(http.MethodPatch, `{"expected_revision":1,"composer_predictions":true}`, http.StatusOK)
+	if data["composer_predictions"] != true || data["model_id"] != "deepseek/deepseek-v4-flash" || data["revision"] != float64(2) {
+		t.Fatalf("enable=%v", data)
+	}
+	request(http.MethodPatch, `{"expected_revision":1,"composer_predictions":false}`, http.StatusConflict)
+	preferencesPath := path
+	path = "/_redeven_proxy/api/ai/threads/test/composer-prediction"
+	for _, body := range []string{`{"instruction":"injected"}`, `{} {}`, `{"expected_turn_id":"` + strings.Repeat("t", 4100) + `"}`} {
+		request(http.MethodPost, body, http.StatusBadRequest)
+	}
+	th, err := svc.CreateThread(t.Context(), &meta, "Empty conversation", "deepseek/deepseek-v4-flash", config.AIPermissionReadonly, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path = "/_redeven_proxy/api/ai/threads/" + th.ThreadID + "/composer-prediction"
+	// Workspace preparation advances the settings revision after creation.
+	th, err = svc.GetThread(t.Context(), &meta, th.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := json.Marshal(ai.ComposerPredictionRequest{ExpectedTurnID: "absent", ExpectedRunID: "absent", ExpectedSettingsRevision: th.SettingsRevision})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request(http.MethodPost, string(req), http.StatusConflict)
+	path = preferencesPath
+	request(http.MethodPatch, `{"expected_revision":2,"composer_predictions":false}`, http.StatusOK)
+	path = "/_redeven_proxy/api/ai/threads/" + th.ThreadID + "/composer-prediction"
+	data = request(http.MethodPost, string(req), http.StatusOK)
+	if v, ok := data["suggestion"]; !ok || v != nil || data["source_run_id"] != "absent" {
+		t.Fatal("expected nullable response for opt-out")
+	}
 	meta.CanWrite = false
+	request(http.MethodPost, `{}`, http.StatusForbidden)
+	path = preferencesPath
 	request(http.MethodGet, "", http.StatusOK)
 	request(http.MethodPatch, `{"expected_revision":1,"model_id":"deepseek/deepseek-v4-flash"}`, http.StatusForbidden)
 	meta.UserPublicID = "bob"
-	if data := request(http.MethodGet, "", http.StatusOK); data["revision"] != float64(0) || data["model_id"] != nil {
+	if data := request(http.MethodGet, "", http.StatusOK); data["revision"] != float64(0) || data["model_id"] != nil || data["composer_predictions"] != false {
 		t.Fatalf("cross-user preference=%v", data)
 	}
 	meta.CanRead = false

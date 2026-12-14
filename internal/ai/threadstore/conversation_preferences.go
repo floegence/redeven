@@ -17,10 +17,11 @@ type ConversationPreferenceScope struct {
 }
 
 type ConversationPreferences struct {
-	ModelID          string
-	WorkingDir       string
-	ReasoningByModel map[string]string
-	Revision         int64
+	ComposerPredictions bool
+	ModelID             string
+	WorkingDir          string
+	ReasoningByModel    map[string]string
+	Revision            int64
 }
 
 type ModelReasoningPreference struct {
@@ -29,10 +30,11 @@ type ModelReasoningPreference struct {
 }
 
 type ConversationPreferencePatch struct {
-	ExpectedRevision int64
-	ModelID          *string
-	WorkingDir       *string
-	Reasoning        *ModelReasoningPreference
+	ComposerPredictions *bool
+	ExpectedRevision    int64
+	ModelID             *string
+	WorkingDir          *string
+	Reasoning           *ModelReasoningPreference
 }
 
 var ErrConversationPreferenceConflict = errors.New("conversation preferences changed; reload and select again")
@@ -49,7 +51,7 @@ func readConversationPreferences(ctx context.Context, q interface {
 }, scope ConversationPreferenceScope) (ConversationPreferences, error) {
 	p := ConversationPreferences{ReasoningByModel: map[string]string{}}
 	var reasoningJSON string
-	err := q.QueryRowContext(ctx, `SELECT model_id, working_dir, reasoning_by_model_json, revision FROM ai_conversation_preferences WHERE namespace_public_id = ? AND endpoint_id = ? AND user_public_id = ?`, scope.NamespacePublicID, scope.EndpointID, scope.UserPublicID).Scan(&p.ModelID, &p.WorkingDir, &reasoningJSON, &p.Revision)
+	err := q.QueryRowContext(ctx, `SELECT model_id, working_dir, reasoning_by_model_json, revision, composer_predictions FROM ai_conversation_preferences WHERE namespace_public_id = ? AND endpoint_id = ? AND user_public_id = ?`, scope.NamespacePublicID, scope.EndpointID, scope.UserPublicID).Scan(&p.ModelID, &p.WorkingDir, &reasoningJSON, &p.Revision, &p.ComposerPredictions)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, nil
 	}
@@ -78,7 +80,7 @@ func (s *Store) PatchConversationPreferences(ctx context.Context, scope Conversa
 	if err := scope.validate(); err != nil {
 		return ConversationPreferences{}, err
 	}
-	if patch.ExpectedRevision < 0 || (patch.ModelID == nil && patch.WorkingDir == nil && patch.Reasoning == nil) {
+	if patch.ExpectedRevision < 0 || (patch.ModelID == nil && patch.WorkingDir == nil && patch.Reasoning == nil && patch.ComposerPredictions == nil) {
 		return ConversationPreferences{}, errors.New("invalid conversation preference patch")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -92,6 +94,9 @@ func (s *Store) PatchConversationPreferences(ctx context.Context, scope Conversa
 	}
 	if current.Revision != patch.ExpectedRevision {
 		return current, ErrConversationPreferenceConflict
+	}
+	if patch.ComposerPredictions != nil {
+		current.ComposerPredictions = *patch.ComposerPredictions
 	}
 	if patch.ModelID != nil {
 		current.ModelID = *patch.ModelID
@@ -107,9 +112,9 @@ func (s *Store) PatchConversationPreferences(ctx context.Context, scope Conversa
 		return current, err
 	}
 	current.Revision++
-	result, err := tx.ExecContext(ctx, `INSERT INTO ai_conversation_preferences(namespace_public_id, endpoint_id, user_public_id, model_id, working_dir, reasoning_by_model_json, revision)
-VALUES (?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(namespace_public_id, endpoint_id, user_public_id) DO UPDATE SET model_id = excluded.model_id, working_dir = excluded.working_dir, reasoning_by_model_json = excluded.reasoning_by_model_json, revision = excluded.revision WHERE ai_conversation_preferences.revision = ?`, scope.NamespacePublicID, scope.EndpointID, scope.UserPublicID, current.ModelID, current.WorkingDir, string(body), current.Revision, patch.ExpectedRevision)
+	result, err := tx.ExecContext(ctx, `INSERT INTO ai_conversation_preferences(namespace_public_id, endpoint_id, user_public_id, model_id, working_dir, reasoning_by_model_json, revision, composer_predictions)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(namespace_public_id, endpoint_id, user_public_id) DO UPDATE SET composer_predictions = excluded.composer_predictions, model_id = excluded.model_id, working_dir = excluded.working_dir, reasoning_by_model_json = excluded.reasoning_by_model_json, revision = excluded.revision WHERE ai_conversation_preferences.revision = ?`, scope.NamespacePublicID, scope.EndpointID, scope.UserPublicID, current.ModelID, current.WorkingDir, string(body), current.Revision, current.ComposerPredictions, patch.ExpectedRevision)
 	if err != nil {
 		return current, err
 	}
@@ -148,4 +153,19 @@ func migrateThreadstoreV10ToV11(tx *sql.Tx) error {
 		return err
 	}
 	return verifyProductSchemaVersion(tx, 11)
+}
+
+func addComposerPredictionPreference(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE ai_conversation_preferences ADD COLUMN composer_predictions INTEGER NOT NULL DEFAULT 0 CHECK(composer_predictions IN (0,1))`)
+	return err
+}
+
+func migrateComposerPredictionPreference(tx *sql.Tx) error {
+	if err := verifyProductSchemaVersion(tx, 22); err != nil {
+		return err
+	}
+	if err := addComposerPredictionPreference(tx); err != nil {
+		return err
+	}
+	return verifyProductSchemaVersion(tx, 23)
 }

@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower personal conversation preferences
 tags: [ai, flower, preferences, composer, persistence]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -16,6 +16,12 @@ Explicit model, directory and model-owned reasoning choices are remembered per a
 
 ## Global settings
 Env App Settings → Flower exposes personal defaults separately from the runtime model profile. It reuses the composer adapter and CAS endpoint, model directory, reasoning control and scoped directory picker. Opening never writes effective fallbacks; each explicit selection patches only its chosen field. Scope, connection generation and current permissions fence late completions. Composer choices remain direct shortcuts to this same memory.
+
+## Message suggestions
+
+Personal `composer_predictions` defaults to false. Enabling it permits an additional billable request to the current model after a visible ordinary root Turn completes. An empty, editable composer waits 300 ms. An existing draft, attachments, references, menu, active Goal, queue or pending interaction suppresses it. Historical opens never initiate sampling. Typing, composition, navigation and settings changes invalidate late results.
+
+`POST /_redeven_proxy/api/ai/threads/{thread}/composer-prediction` requires full session access, the expected TurnID, RunID and settings revision. The service verifies the owner preference and current execution around a tool-free Floret v7.162.0 `ThreadSampler` call, with an eight-second deadline and up to 256 output tokens. The latest 256 attempt identities are held in memory. The response echoes both IDs and carries one plain line or null. Suggestions never enter history or drafts automatically. Tab or a tap inserts editable text, Escape dismisses it, and Send remains explicit.
 
 ## Selection events
 Patch only the chosen field. Existing-thread edits must succeed before saving memory; memory failure cannot roll back confirmed thread state. Explicit Default differs from absent memory; Default/budget and Off/budget semantics remain.
@@ -34,4 +40,7 @@ This is Redeven product preference policy using already published Floret capabil
 
 # Evidence
 
-- `redeven:internal/ai/conversation_preferences.go` - Source.
+- `redeven:internal/ai/conversation_preferences.go` - Personal settings.
+- `redeven:internal/ai/composer_prediction.go` - Sampling and output validation.
+- `redeven:internal/ai/composer_prediction_test.go` - Provider isolation and live qualification.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerPrediction.browser.test.tsx` - Editor interaction and cancellation.

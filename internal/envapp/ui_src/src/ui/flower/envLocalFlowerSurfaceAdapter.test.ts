@@ -2663,3 +2663,18 @@ it('transports frozen message edits and immutable history through scoped HTTP',a
  expect(JSON.parse(String(init.body))).toMatchObject({client_request_id:'key',storage_generation:'generation',item_id:'user:old',stop_active:true,restore_revision_key:'edit-message:previous',content:{text:'new',expected_input_fingerprint:draft.input_fingerprint,retained_attachment_ids:['old-image'],retained_reference_ids:['ref'],attachments:[{attachment_id:'new-image'}]}});
  expect(new Headers(init.headers).get('Upload-Staging-Capability')).toBe('secret_thread/one');expect(String(init.body)).not.toContain('secret_thread/one');
 });
+
+it('posts a pinned prediction with the composer cancellation signal', async () => {
+  const signal = new AbortController().signal;
+  const input = { expected_turn_id: 'turn', expected_run_id: 'run', expected_settings_revision: 4 };
+  const output = { source_turn_id: 'turn', source_run_id: 'run', suggestion: null };
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    expect(url).toBe('/_redeven_proxy/api/ai/threads/thread%2Fid/composer-prediction');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toEqual(input);
+    expect(init?.signal).toBe(signal);
+    return jsonResponse(output);
+  });
+  const adapter = createEnvLocalFlowerSurfaceAdapter({ envPublicID: 'env', envLabel: 'Environment', rpc: { ai: {} } as never });
+  await expect(adapter.predictComposer!('thread/id', input, signal)).resolves.toEqual(output);
+});

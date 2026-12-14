@@ -32,6 +32,7 @@ import { applyFlowerModelDiscovery, defaultFlowerProviderModels, resolveFlowerPr
 import { FlowerModelSettings } from './FlowerModelSettings';
 import { FlowerModelFiles } from './FlowerModelFiles';
 import { FlowerProviderDialog, type FlowerProviderDialogMode } from './FlowerProviderDialog';
+import { FlowerPredictionSetting } from './FlowerPredictionSetting';
 import { FlowerAutoSaveIndicator, FlowerSubSectionHeader } from './FlowerSettingsPrimitives';
 import type { FlowerProviderTypeLabels } from './providerTypeLabels';
 
@@ -146,6 +147,7 @@ export type FlowerSettingsSurfaceProps = Readonly<{
   providerFocusRequest?: Readonly<{ providerID: string; modelName: string; sequence: number }>;
   onProviderRecoveryFinished?: () => void;
   onSaveDefaultPermission: (permissionType: FlowerPermissionType) => Promise<FlowerSettingsSnapshot>;
+  onSaveComposerPredictions?: (enabled: boolean) => Promise<void>;
   onSaveAutoUpdateModelCatalog?: (enabled: boolean) => Promise<FlowerSettingsSnapshot>;
   onSaveModelProfile: (draft: FlowerSettingsDraft) => Promise<FlowerSettingsSnapshot>;
   saveError?: string;
@@ -681,6 +683,11 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
               <Show when={permissionError()}><p role="alert" class="mt-3 text-xs text-destructive">{permissionError()}</p></Show>
             </div>
           </section>
+
+          <Show when={props.onSaveComposerPredictions && props.snapshot?.conversation_preferences}>
+            <FlowerPredictionSetting copy={copy()} enabled={props.snapshot?.conversation_preferences?.composer_predictions === true}
+              disabled={props.active === false} save={enabled => props.onSaveComposerPredictions!(enabled)} />
+          </Show>
 
           <Show when={props.onSaveAutoUpdateModelCatalog}>
             <section class="flower-settings-section flower-settings-model-catalog-update-section" aria-label={copy().modelCatalogAutoUpdateTitle}>

@@ -13513,7 +13513,31 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-goal-current, .flower-goal-history p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .flower-goal-current, .flower-goal-error { font-size: 0.75rem; line-height: 1.5; }
 .flower-goal-error { color: var(--destructive); }
-.flower-composer-entry { display: flex; align-items: flex-start; gap: 0.625rem; min-width: 0; }
+.flower-composer-prediction {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  min-height: 1lh;
+  padding-inline-start: 2px;
+  color: var(--muted-foreground);
+  text-align: start;
+  cursor: pointer;
+}
+.flower-composer-prediction kbd {
+  flex-shrink: 0;
+  padding: 0 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.flower-composer-prediction:hover { color: var(--foreground); }
+.flower-composer-entry { position: relative; display: flex; align-items: flex-start; gap: 0.625rem; min-width: 0; }
 .flower-composer-entry > textarea, .flower-composer-entry > input { flex: 1; min-width: 0; }
 /* Share the editor's first line box so entering/exiting Goal never grows the row. */
 .flower-goal-command-chip { display: inline-flex; align-items: center; gap: 0.375rem; flex-shrink: 0; padding-inline: 0.4rem; border-radius: 0.375rem; background: var(--muted); color: var(--foreground); font-size: inherit; line-height: inherit; }

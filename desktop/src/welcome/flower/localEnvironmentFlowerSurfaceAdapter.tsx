@@ -866,6 +866,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
         try { yield* fetchServerSentEvents(path, {method:'GET', signal:lifetime, fetch:runtimeFlowerStreamFetch(bridge, streamID, sideTarget)}); }
         finally { bridge.cancelRuntimeFlowerStream(streamID); }
       },
+      predictComposer: (threadID, input, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/composer-prediction`, input, undefined, options.runtimeEnvironmentID, signal),
       readParentEvents: (threadID, query, signal) => runtimeJSON(bridge, 'POST', '/_redeven_proxy/api/ai/threads/' + encodeURIComponent(threadID) + '/subagent-events', query, undefined, options.runtimeEnvironmentID, signal),
       listThreads: input => runtimeJSON(bridge, 'GET', '/_redeven_proxy/api/ai/threads?' + new URLSearchParams({ limit: String(input?.limit ?? 25), ...(input?.cursor ? { cursor: input.cursor } : {}) }), undefined, undefined, options.runtimeEnvironmentID, input?.signal),
 		loadThread: (threadID, signal) => runtimeJSON(bridge, 'GET', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}`, undefined, undefined, options.runtimeEnvironmentID, signal),
