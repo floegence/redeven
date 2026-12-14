@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import electron from 'electron';
 import { _electron } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
 import { createBuiltFlowerPreview } from './flower-preview.mjs';
+import { mediaReadingView } from './fixtures/flower-media-reading.mjs';
 import {
   createBuiltDistServer,
   createBuiltDistTLS,
@@ -44,6 +45,12 @@ await session.run(async () => {
   let browser;
   let page;
   let envServer;
+  async function revealWorkspaceImage() {
+    // Long answers open at the tail. Scroll the placeholder into the lazy-load
+    // region before waiting for its image to exist and decode.
+    await page.locator('[data-media-kind="image"]').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelector('.chat-media-image')?.naturalWidth === 960);
+  }
   const sample = '<input value="35" oninput="document.querySelector(\'output\').textContent=Number(922000*this.value/100).toLocaleString(\'en-US\')"><output>322,700</output>';
   const fileHTML = process.env.REDEVEN_TEST_MODEL_EDITOR_HTML
     ? await readFile(process.env.REDEVEN_TEST_MODEL_EDITOR_HTML, 'utf8') : sample.padEnd(1_209_145, ' ');
@@ -367,8 +374,7 @@ await session.run(async () => {
     await page.getByRole('button', { name: 'Flower', exact: true }).click();
     await page.evaluate(() => window.navigationFixture.releaseRuntime());
     await page.locator('[data-thread-id="navigation-thread"] button').first().click();
-    await page.waitForFunction(() => document.querySelector('.chat-media-image')?.naturalWidth > 0);
-    await page.locator('.chat-media-image').scrollIntoViewIfNeeded();
+    await revealWorkspaceImage();
     report.generation = await qualifyHtmlGeneration('welcome', (text, generating) =>
       page.evaluate(({ text, generating }) => window.navigationFixture.publishHTML(text, generating), { text, generating }),
     );
@@ -437,7 +443,7 @@ await session.run(async () => {
     await page.evaluate(() => window.navigationFixture.dispose());
     assert.ok(await page.evaluate(() => window.navigationFixture.cancellations > 0), 'Disposal releases the workspace stream');
     // Open an already completed answer from the reading page, including its file link.
-    await page.goto(new URL('flower-navigation.html?media=1&density=1', report.url).href);
+    await page.goto(new URL('flower-navigation.html?media=1', report.url).href);
     await page.getByRole('button', { name: 'Flower', exact: true }).click();
     const diagram = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2030">
       <style>text{font-size:30px;fill:#264fb9}</style><text x="40" y="60">Service map</text></svg>`;
@@ -456,12 +462,14 @@ await session.run(async () => {
     await page.waitForFunction(() => document.querySelector('img[alt="Sequence"]')?.naturalWidth === 960);
     assert.equal(await page.locator('[data-media-kind="image"]').count(), 1);
     assert.equal(await page.evaluate(() => window.navigationFixture.requests.filter(request => request === 'GET fs/file').length), priorReads + 1);
-    await page.getByRole('link', { name: 'SVG original' }).click();
+    const originalLink = page.getByRole('link', { name: 'SVG original' });
+    await originalLink.click();
     await page.waitForFunction(() => document.querySelector('.flower-attachment-preview-image')?.naturalHeight === 2030);
     assert.equal(await page.locator('.flower-attachment-preview-image').evaluate(image => image.naturalWidth), 1200);
     report.svgOriginal = { inlinePictures: 1, width: 1200, height: 2030 };
     await page.keyboard.press('Escape');
     await page.locator('.flower-attachment-preview-window').waitFor({ state: 'detached' });
+    assert.equal(await originalLink.evaluate(link => link === document.activeElement), true);
     await page.evaluate(() => window.navigationFixture.dispose());
     // The session closes Electron before reclaiming both servers.
     await page.goto('about:blank');
@@ -520,7 +528,7 @@ await session.run(async () => {
         }
         if (route.endsWith('/ai/threads')) value = { threads: [thread] };
         else if (route.endsWith('/ai/conversation_preferences')) value = { revision: 0, reasoning_by_model: {} };
-        else if (route.endsWith(`/ai/threads/${thread.thread_id}`) || route.endsWith(`/ai/threads/${thread.thread_id}/history`)) value = { thread, current };
+        else if (route.endsWith(`/ai/threads/${thread.thread_id}`) || route.endsWith(`/ai/threads/${thread.thread_id}/history`)) value = { thread, current: mediaReadingView(current) };
         else if (route.endsWith(`/ai/threads/${thread.thread_id}/read`)) {
           let body = '';
           for await (const chunk of request) body += chunk;
@@ -586,12 +594,11 @@ await session.run(async () => {
     });
     await page.goto(new URL('_redeven_proxy/env/', envServer.baseURL).href);
     await page.locator(`[data-thread-id="${thread.thread_id}"] button`).first().click();
-    await page.waitForFunction(() => document.querySelector('.chat-media-image')?.naturalWidth > 0);
     await liveReady;
     await page.waitForFunction(() => document.querySelector('[data-flower-selected-thread-loading="false"]')
       && !document.querySelector('[data-flower-sync-state]'));
-    await page.locator('.chat-media-image').scrollIntoViewIfNeeded();
     report.envFencedPreviews = await qualifyFencedPreviews('env');
+    await revealWorkspaceImage();
     await page.screenshot({ path: path.join(output, 'env-before.png') });
     const requestCount = requests.length;
     const heartbeat = setInterval(() => {
@@ -650,7 +657,7 @@ await session.run(async () => {
           base_version: previous.view_version, view_version: current.view_version,
           facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } },
           items: [{ kind: 'append', item_id: 'env-reply', append: { offset_bytes: Buffer.byteLength(previousText), text: text.slice(previousText.length) } }] } }
-        : { current };
+        : { current: mediaReadingView(current) };
       const payload = Buffer.from(
         JSON.stringify({
           schema_version: 3,

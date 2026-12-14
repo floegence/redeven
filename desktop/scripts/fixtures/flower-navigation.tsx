@@ -6,6 +6,7 @@ import type { DesktopWelcomeSnapshot } from '../../src/shared/desktopLauncherIPC
 import type { RuntimeFlowerStreamEvent } from '../../src/shared/runtimeFlowerIPC';
 import type { FlowerGoal, FlowerGoalInput, FlowerHistoryRequest, FlowerRuntimeCurrentView } from '../../../internal/flower_ui/src/contracts/flowerSurfaceContracts';
 import { flowerLiveWireFixture } from '../../../internal/flower_ui/src/test/flowerLiveWireFixture';
+import { mediaReadingView } from './flower-media-reading.mjs';
 import '../../src/welcome/index.css';
 import { INTERFACE_DENSITY_MARKDOWN } from '../../../internal/envapp/ui_src/src/ui/FlowerSurface.interfaceDensity.fixture';
 
@@ -116,7 +117,7 @@ const fixture = window.navigationFixture = {
         base_version: previous.view_version, view_version: current.view_version,
         facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } },
         items: [{ kind: 'append', item_id: 'density-reading', append: { offset_bytes: new TextEncoder().encode(previousText).length, text: text.slice(previousText.length) } }] } }
-      : { current };
+      : { current: mediaReadingView(current) };
     for (const frame of flowerLiveWireFixture({ schema_version: 3, kind: 'thread.batch', thread_id: thread.thread_id, ...content }, 'html-'+current.view_version)) {
       receiveStream?.({ stream_id: receiveStreamID, kind: 'chunk', chunk: new TextEncoder().encode('data: '+frame.data+'\n\n') });
     }
@@ -231,15 +232,8 @@ const settings: DesktopWelcomeRuntime['settings'] = {
       return { ok: true, data: { client_request_id: input.client_request_id, thread_id: thread.thread_id, goal, current, conflict } };
     }
     if (route === `ai/threads/${thread.thread_id}` || route === `ai/threads/${thread.thread_id}/history`) {
-      if (densityMode && (request.body as FlowerHistoryRequest | undefined)?.reading_tail) {
-        const nodes = (current.items ?? []).map(row => ({
-          key: { kind: 'item' as const, id: row.id }, revision: 1, turn_id: row.turn_id, run_id: row.run_id,
-          created_at: '2026-10-23T12:00:00Z', item: { canonical_ordinal: row.ordinal, kind: row.kind, text: row.text, final: row.kind === 'assistant' },
-        }));
-        const leaf = nodes.at(-1)!.key.id;
-        const window: FlowerRuntimeCurrentView['window'] = { has_before: false, has_after: false, leaf_id: leaf, reading_generation: 1,
-          reading_page: { parent: { kind: '', id: '' }, thread_id: thread.thread_id, generation: 1, leaf_id: leaf, nodes } };
-        return { ok: true, data: { thread, current: { ...current, items: [], window } } };
+      if ((mediaMode || densityMode) && (request.body as FlowerHistoryRequest | undefined)?.reading_tail) {
+        return { ok: true, data: { thread, current: mediaReadingView(current) } };
       }
       if (sendLatest || summaryIsolation) {
         const input = request.body as FlowerHistoryRequest ?? {};
