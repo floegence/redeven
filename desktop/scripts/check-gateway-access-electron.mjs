@@ -35,7 +35,14 @@ await session.run(async () => {
     globalName: 'GatewayAcceptance',
     nodePaths: browserNodePaths,
   });
-  await buildDesktopMain({entryPoint: 'scripts/fixtures/gateway-access-electron.ts', outfile: runner, report: false});
+  await buildDesktopMain({
+    entryPoint: 'scripts/fixtures/gateway-access-electron.ts',
+    outfile: runner,
+    report: false,
+    banner: {
+      js: `var require = require('node:module').createRequire(${JSON.stringify(path.join(root, 'package.json'))});`,
+    },
+  });
   await session.evidence(path.join(output, 'report.json'));
   const child = await session.spawn(
     electron,
@@ -47,7 +54,6 @@ await session.run(async () => {
       env: {
         ...process.env,
         ELECTRON_RUN_AS_NODE: undefined,
-        NODE_PATH: path.join(root, 'node_modules'),
         REDEVEN_GATEWAY_FIXTURE: configPath,
         REDEVEN_GATEWAY_OUTPUT: output,
       },
