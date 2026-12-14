@@ -100,7 +100,7 @@ describe('FlowerSurface markdown rendering boundary', () => {
     expect(src).not.toContain('setInterval(() => void poll(), 350)');
   });
 
-  it('renders context usage in standard actions and compact companion More outside timeline entries', () => {
+  it('renders context usage before the shared composer actions and outside timeline entries', () => {
     const src = surfaceSource();
     const timelineListIndex = src.indexOf('{readingTimeline(false)}');
     const headerIndex = src.indexOf('class="flower-chat-header ');
@@ -113,7 +113,8 @@ describe('FlowerSurface markdown rendering boundary', () => {
     const compactContextIndicatorIndex = src.indexOf('<FlowerComposerContextIndicator', composerActionsIndex);
     const contextIndicatorIndex = src.indexOf('<FlowerComposerContextIndicator', compactContextIndicatorIndex + 1);
     const childContextIndex = src.indexOf('contextIndicator={<Show when={subagentDetailThread()?.context_usage ?? subagentDetailThread()?.model_context}>');
-    const submitIndex = src.indexOf('flower-composer-submit');
+    const submitIndex = src.indexOf('<FlowerComposerActions action={composerPrimaryActionKind()}');
+    const actions = fs.readFileSync(path.join(path.dirname(surfacePath), 'composer', 'FlowerComposerActions.tsx'), 'utf8');
 
     expect(headerIndex).toBeGreaterThanOrEqual(0);
     expect(headerRowIndex).toBeGreaterThan(headerIndex);
@@ -134,6 +135,9 @@ describe('FlowerSurface markdown rendering boundary', () => {
     expect(childTimelineIndex).toBeGreaterThan(childContextIndex);
     expect(src.indexOf('{readingTimeline(true)}', childTimelineIndex)).toBeGreaterThan(childTimelineIndex);
     expect(submitIndex).toBeGreaterThan(compactContextIndicatorIndex);
+    expect(submitIndex).toBeLessThan(src.indexOf('</FlowerComposerFooter>', composerActionsIndex));
+    expect(actions).toContain('flower-composer-submit');
+    expect(actions).toContain('data-flower-primary-action={props.action}');
     expect(src).toContain('!livePresentationConfirmed() || selectedThreadTerminalSyncing() ? null : flowerRunProgress(selectedThread())');
     expect(src).not.toContain('projectFlowerLiveProgress');
     expect(src).toContain('const selectedThreadHasLiveProgress = createMemo(() => selectedRunProgress() != null)');
@@ -145,7 +149,10 @@ describe('FlowerSurface markdown rendering boundary', () => {
     expect(src).toContain('<Show when={selectedContextUsage() ?? (selectedThread()?.model_context ? {} : undefined)}>');
     expect(src).toContain('usage={contextUsage()}');
     expect(src).toContain('copy().chat.modelStatus');
-    expect(src).toContain('DEFAULT_FLOWER_SURFACE_COPY.chat.modelStatus');
+    const progress = fs.readFileSync(path.join(path.dirname(surfacePath), 'flowerLiveProgressLabel.ts'), 'utf8');
+    expect(src).toContain('flowerLiveProgressLabel(copy(),');
+    expect(progress).toContain('DEFAULT_FLOWER_SURFACE_COPY.chat.modelStatus');
+    expect(progress).toContain('trimString(modelStatus.streaming) || fallback.streaming');
     expect(src).toContain('const thinking = createMemo(() => block().block_type === \'thinking\')');
     expect(src).toContain('<FlowerThinkingDisclosure');
     expect(src).toContain('expandLabel={() => copy().chat.expandThinking}');
@@ -233,17 +240,24 @@ describe('FlowerSurface markdown rendering boundary', () => {
 
   it('adds copy actions and user message time metadata to chat messages', () => {
     const src = surfaceSource();
-
-    expect(src).toContain('MESSAGE_COPY_RESET_MS');
-    expect(src).toContain('copiedMessageAction()');
-    expect(src).toContain('writeTextToClipboard(value)');
-    expect(src).toContain('copy().chat.copyMessage');
-    expect(src).toContain('copy().chat.messageCopied');
-    expect(src).toContain('flower-message-copy-button');
-    expect(src).toContain('flower-message-copy-icon-idle');
-    expect(src).toContain('flower-message-copy-icon-copied');
-    expect(src).toContain('formatMessageTime(message().created_at_ms)');
-    expect(src).toContain('flower-message-time');
-    expect(src).toContain("block.type === 'content' && block.block_type !== 'thinking'");
+    const user = fs.readFileSync(path.join(path.dirname(surfacePath), 'chat', 'FlowerUserMessageActions.tsx'), 'utf8');
+    const answer = fs.readFileSync(path.join(path.dirname(surfacePath), 'FlowerFinalAnswerFooter.tsx'), 'utf8');
+    expect(src).toContain('<FlowerUserMessageActions id={message().id} createdAt={message().created_at_ms}');
+    expect(src).toContain('<FlowerFinalAnswerFooter answer={finalAnswer?.()} message={message()}');
+    expect(user).toContain('formatMessageTime(props.createdAt)');
+    expect(user).toContain('flower-message-time');
+    expect(user).toContain('props.labels.copyOriginal');
+    expect(user).toContain('writeTextToClipboard(text)');
+    expect(answer).toContain('props.copy.chat.copyMessage');
+    expect(answer).toContain('writeTextToClipboard(answer.content)');
+    expect(answer).toContain("block.type === 'content' && block.block_type !== 'thinking'");
+    for (const actions of [user, answer]) {
+      expect(actions).toContain('data-copied={copied()}');
+      expect(actions).toContain('messageCopied');
+      expect(actions).toContain('window.setTimeout(() => setCopied(false), 1600)');
+      expect(actions).toContain('flower-message-copy-button');
+      expect(actions).toContain('flower-message-copy-icon-idle');
+      expect(actions).toContain('flower-message-copy-icon-copied');
+    }
   });
 });

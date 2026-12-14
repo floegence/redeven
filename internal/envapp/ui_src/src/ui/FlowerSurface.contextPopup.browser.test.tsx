@@ -42,6 +42,10 @@ it('keeps popup clicks out of composer blank-space focus handling', async () => 
   await userEvent.keyboard('{Escape}');
   expect(panel.getAttribute('aria-hidden')).toBe('true');
   expect(document.activeElement).toBe(trigger);
-  await userEvent.click(surface.querySelector<HTMLElement>('.flower-composer')!, { position: { x: 4, y: 4 } });
+  const composer = surface.querySelector<HTMLElement>('.flower-composer')!;
+  const bounds = composer.getBoundingClientRect();
+  const position = { x: Math.floor(composer.clientWidth / 2), y: Math.floor(parseFloat(getComputedStyle(composer).paddingTop) / 2) };
+  expect(document.elementFromPoint(bounds.left + composer.clientLeft + position.x, bounds.top + composer.clientTop + position.y)).toBe(composer);
+  await userEvent.click(composer, { position });
   expect(document.activeElement).toBe(editor);
 });
