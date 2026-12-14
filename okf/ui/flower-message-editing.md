@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower latest user message editing
 tags: [flower, composer, revisions, history]
 lifecycle: contract
-reviewed_at: "2026-12-11"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -24,6 +24,8 @@ Published `runtime.ThreadMessageEditor` (Floret v7.111.3+) takes thread/source/e
 `GET /_redeven_proxy/api/ai/threads/:id/message-edit` returns complete draft/fingerprint/generation; `revision_request_key` selects history. Strict POST binds source/generation/stop/restored key and edited content. Env HTTP/Desktop IPC recheck interactive RWX; allowlist exact Desktop method/query. Retain only original/restored resource IDs; stage new via headers/IPC, never body credentials. Preserve exact text, exclude runtime facts/locators/secrets/context. Lookup before replay resource preparation. Exact repeat ACKs; changed payload/source/generation conflicts. Refresh never gates admission.
 
 ## Reads and failures
+
+While the same transcript catches up after completion, keep the eligible Edit and Previous version buttons mounted, at full contrast and in place beside the timestamp. Mark them busy and unavailable without losing keyboard focus. Neither hover nor activation may read or open an edit during synchronization. This does not grant access: read-only, unsent or unsupported rows still omit the actions. `FlowerSurface.replyLoading.browser.test.tsx` checks both rapid and delayed refreshes.
 
 Use the same inline actions in root and private conversations. The latest displayed user input offers a direct Edit read; a replacement can also offer Previous version. Focus, pointer interaction and activation share one canonical draft request per transcript. Open only for the returned item, synchronously when prepared; never edit another row or infer revision authority from an ID. Mount, scroll and thread selection do not request drafts. Changes of host, selection, eligibility or access invalidate prepared input and cancel pending reads. Private reads, version inspection and submission use the creator-bound parent/child route; never fall back to the root editor.
 

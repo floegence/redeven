@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-11"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -41,7 +41,9 @@ Only explicit opening completes boundaries. If the first node changes, transfer 
 
 ## Geometry and input
 
-Space adjacent visible turn blocks 0.75 rem apart in main and private conversations, including the final reply. An interaction still separates tool groups, but occupies a row only when it shows a receipt or a details control. Turn/reading rows own the gap; parent events and private messages add no outer margins. Keep members compact inside an expanded sequence. In main and child timelines, a new live disclosure makes room over 220 ms, including its gap. Replacing an existing heading, including publishing a group in place of its live tool, preserves the existing space. Show the complete new label immediately; soften its arrival over 180 ms without typing over it, painting a second copy, or restarting on clock ticks. Preserve the button, focus and final hit target. Opening history, paging, manual reopening and reduced motion do not replay arrival.
+Space adjacent visible turn blocks 0.75 rem apart in main and private conversations, including the final reply. An interaction still separates tool groups, but occupies a row only when it shows a receipt or a details control. Turn/reading rows own the gap; parent events and private messages add no outer margins. Keep members compact inside an expanded sequence.
+
+In main and child timelines, a new live disclosure makes room over 220 ms, including its gap. When a folded heading changes or a published group replaces a live tool, retain its baseline and row height. Show the complete new label immediately, easing opacity from 0.82 to 1 over 180 ms. Do not translate the text, type over it, paint another copy or restart on clock ticks. Preserve the button, focus and final hit target. History, paging, manual reopening and reduced motion do not replay arrival. [Turn completion](flower-turn-process-disclosure.md#placement-and-motion)
 
 Align the full-width keyboard button with thinking, tool and Goal rows. Use a transparent resting surface and regular secondary text for settled work. Place the chevron beside the count, timing or description. On open emphasize the total, indent once, fade the body and rotate the chevron at final geometry. Draw the guide from the summary icon center to the last elbow. Keep its 1.5 rem hit area (2.75 rem touch) clear of controls. Deep fold restores the button to view. Reduced motion is immediate.
 

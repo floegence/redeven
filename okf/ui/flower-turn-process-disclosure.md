@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn status and process disclosure
 tags: [ui, flower, turns, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-09"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -27,6 +27,8 @@ Position anchors within real content extent, retaining preceding rows near the e
 
 An automatically opened process with no work to inspect takes no space during a direct reply. The composer conveys generation status. Real work, waiting actions, failures and manual disclosure choices remain visible. Use a quiet 13 px label and a small chevron without a horizontal rule. The target is at least 32 px high on desktop and 44 px for coarse pointers.
 
+The live preview and published process share one disclosure viewport. When automatic activity-only work folds, make it inert, retain its last visible heading and fade it before clipping the text. Contract the row and gap together from the displayed height, even mid-entrance. Limit each running close step to 1/30 s of animation time after missed frames. Follow the actual shrinking edge without a second scroll animation. Publication must not restart the fold or fetch sequence members. Reopening reverses the motion; reduced motion settles immediately. A direct reply with no activity never starts a fold.
+
 Keep the question and live answer in place as a direct reply becomes final, including while the final reading page is in flight. While following the tail, completion must not move the text down or leave a large blank area below it. For mixed work, keep the header edge, paragraph position and tool gap within 1 CSS px on every painted publication frame. Replacing one search with concurrent fetches preserves spacing. A folded turn's current activity preview and its expanded first activity row each keep the same group gap below the turn header. Show recorded tool labels/descriptions and cancellation reason for that run, identifying missing sources. Goal review shows recorded disposition before fetching goal text and evidence on expansion.
 
 Latest follows new process pages only for the current turn/run. Paused readers retain their page. Manually opening historical work starts at the first page. Upward scroll or text selection pauses following. Use the published inset for live reasoning. A trailing folded group shows current thought in its heading, expanded beside its calls. Stop resolves and submits one frozen authorized execution, retiring the click on target change.
@@ -46,5 +48,7 @@ Use quiet 13 px/20 px labels. Wrap status, recovery actions and details together
 Disclosure and selection are client-local. Process, group and tool each fetch their own children or details. Pending controls retain their action surface.
 
 # Evidence
+
+`FlowerSurface.readingSequence.browser.test.tsx` checks the transition at fixed animation times and during playback, including missed frames, early completion, reopening and delayed publication in main and private conversations.
 
 flower_current_projection_test.go verifies facts. FlowerSurface.turnProcess.browser.test.tsx covers pre-output/waits/reconnect/offscreen clock,320/390/1280px timing, real-tail/final visibility, folds/motion/growth/paging/focus/choices/continuations and header identity. Historical-copy checks retain one opening read, no idle traversal and complete explicit expansion. FlowerTurnHeader.tsx, flowerTurnClock.test.ts and FlowerTurnHeader.browser.test.tsx verify bounded geometry/subscriptions, the prior blank-text restart, one readable fast-completion node, cleanup and static history.
