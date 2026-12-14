@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-13: Verify public history through its reading controls and canonical reasoning at its privacy boundary.
+
 - 2026-12-13: Clarify single-command host approval, on-demand access details, copy controls and bounded history scroll continuity.
 
 - 2026-12-13: Distinguish GitHub API cooldowns, connectivity and source errors in App Center. Retry only the failed check, never the installation.

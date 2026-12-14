@@ -64,23 +64,30 @@ export async function verifyFlowerRendered({ page, visible, ui, output, threadID
       const direct = list.locator(':scope > [data-flower-reading-node]');
       const keys = await direct.evaluateAll(nodes => nodes.map(node => JSON.parse(node.dataset.flowerReadingNode)));
       const known = keys.map(([kind, id]) => ({kind, id, start: positionOf(kind, id)})).filter(key => key.start !== undefined);
-      const turn = known.find(key => key.kind === 'process' && key.id === item.turn_id);
-      const owner = turn ?? known.findLast(key => key.start <= position);
-      if (owner?.kind === 'item' && owner.id === item.id) {
-        await direct.evaluateAll((nodes, id) => nodes.find(node => JSON.parse(node.dataset.flowerReadingNode)[1] === id)?.scrollIntoView({ block: 'nearest', behavior: 'instant' }), item.id);
+      const target = known.find(key => key.kind === 'item' && key.id === item.id);
+      if (target) {
+        // A retained offscreen slot has its identity before the message remounts.
+        await direct.evaluateAll((nodes, id) => nodes.find(node => JSON.parse(node.dataset.flowerReadingNode)[1] === id)
+          ?.scrollIntoView({ block: 'center', behavior: 'instant' }), item.id);
         await page.waitForFunction(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))));
         continue;
       }
+      const turn = known.find(key => key.kind === 'process' && key.id === item.turn_id);
+      const owner = turn ?? known.findLast(key => key.start <= position);
       if (turn || owner?.kind === 'sequence' && (owner.start === position || known.some(key => key.start > position) || !await list.locator(':scope > [data-flower-reading-boundary="after"]').count())) {
         const identity = JSON.stringify([owner.kind, owner.id]);
         const selector = await page.evaluate(value => `[data-flower-reading-node="${CSS.escape(value)}"]`, identity);
         const group = list.locator(':scope > ' + selector);
         await group.evaluateAll(nodes => { if (nodes[0]?.getAttribute('aria-hidden') === 'true') nodes[0].scrollIntoView({block: 'nearest', behavior: 'instant'}); });
         const toggle = group.locator(':scope > .flower-reading-fold button[data-flower-disclosure-trigger]');
-        if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
-        const controls = await toggle.getAttribute('aria-controls');
-        if (!controls) throw new Error(`Missing reading controls for ${identity}`);
-        list = group.locator(':scope > [id=' + JSON.stringify(controls) + '][data-motion="open"] > :is(.flower-reading-process-body, .flower-reading-sequence-content)');
+        let panel = ':scope > div[id]';
+        if (await toggle.count()) {
+          if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+          const controls = await toggle.getAttribute('aria-controls');
+          if (!controls) throw new Error(`Missing reading controls for ${identity}`);
+          panel = ':scope > [id=' + JSON.stringify(controls) + ']';
+        }
+        list = group.locator(panel + '[data-motion="open"] > :is(.flower-reading-process-body, .flower-reading-sequence-content)');
         await list.waitFor({ state: 'attached', timeout: 15000 });
         continue;
       }
@@ -144,12 +151,10 @@ export async function verifyFlowerRendered({ page, visible, ui, output, threadID
         await settleDisclosures();
       }
     }
-    return locate(bodySelector + (item.kind === 'thinking'
-      ? '[data-flower-thinking-id=' + JSON.stringify(`${item.id}:block:0`) + ']'
-      : '[data-flower-message-id=' + JSON.stringify(item.id) + ']')).first();
+    return locate(bodySelector + '[data-flower-message-id=' + JSON.stringify(item.id) + ']').first();
   };
   for (const item of visible.items.filter(item => item.kind === 'assistant' || item.kind === 'thinking')) {
-    if (item.kind === 'thinking' && indexed) {
+    if (item.kind === 'thinking') {
       const address = new URL('/fixture', page.url());
       address.search = new URLSearchParams({ op: 'history_item', id: threadID });
       const response = await fetch(address, { method: 'POST', body: JSON.stringify({ item_id: item.id }), redirect: 'error', signal: AbortSignal.timeout(15000) });
@@ -172,24 +177,8 @@ export async function verifyFlowerRendered({ page, visible, ui, output, threadID
       if (await sequence.count() && await sequence.getAttribute('aria-expanded') === 'false') await sequence.click();
     }
     await row.waitFor({ timeout: 15000 });
-    const toggle = row.locator('.flower-thinking-toggle');
-    if (await toggle.count() && await toggle.getAttribute('aria-expanded') === 'false') {
-      await revealSection(toggle);
-      const input = await toggle.evaluateHandle(button => {
-        const events = [];
-        for (const type of ['pointerdown', 'pointerup', 'click']) document.addEventListener(type, event => {
-          events.push({ type, trusted: event.isTrusted, intended: event.composedPath().includes(button), connected: button.isConnected,
-            row: event.target.closest?.('[data-flower-row-message-id]')?.dataset.flowerRowMessageId });
-        }, { capture: true, once: true });
-        return events;
-      });
-      try {
-        await toggle.click();
-        if (await toggle.getAttribute('aria-expanded') !== 'true') throw new Error(`Thinking disclosure did not open: ${item.id}; input=${JSON.stringify(await input.jsonValue())}`);
-      } finally { await input.dispose(); }
-    }
-    const contentSelector = item.kind === 'thinking' ? '.flower-message-plain-text' : '.flower-chat-md-block';
-    if (indexed && item.kind === 'assistant') {
+    const contentSelector = '.flower-chat-md-block';
+    if (indexed) {
       const deadline = Date.now() + 60000;
       while (!await row.locator(contentSelector).count()) {
         if (Date.now() >= deadline) throw new Error(`Unformatted published prose ${item.id}`);
@@ -206,15 +195,12 @@ export async function verifyFlowerRendered({ page, visible, ui, output, threadID
       }).join(''),
       actualCode: nodes.flatMap(node => Array.from(node.querySelectorAll('pre > code'), code => code.textContent)),
     }));
-    let expected = item.text ?? '';
-    if (item.kind !== 'thinking') {
-      const dom = new JSDOM(String(markdown.parse(expected)));
-      expected = dom.window.document.body.textContent ?? '';
-      dom.window.close();
-    }
-    const normalize = value => item.kind === 'thinking' ? value : value.replace(/\s+/gu, ' ').trim();
+    const dom = new JSDOM(String(markdown.parse(item.text ?? '')));
+    const expected = dom.window.document.body.textContent ?? '';
+    dom.window.close();
+    const normalize = value => value.replace(/\s+/gu, ' ').trim();
     const expectedCode = [];
-    if (item.kind !== 'thinking') markdown.walkTokens(markdown.lexer(item.text ?? ''), token => { if (token.type === 'code') expectedCode.push(token.text); });
+    markdown.walkTokens(markdown.lexer(item.text ?? ''), token => { if (token.type === 'code') expectedCode.push(token.text); });
     rendered.push({ id: item.id, kind: item.kind, actual: hash(normalize(actual)), expected: hash(normalize(expected)), exact: normalize(actual) === normalize(expected) && JSON.stringify(actualCode) === JSON.stringify(expectedCode), codeBlocks: actualCode.length });
     if (rendered.length % 50 === 0) console.log('Verified generated content items: ' + rendered.length);
   }

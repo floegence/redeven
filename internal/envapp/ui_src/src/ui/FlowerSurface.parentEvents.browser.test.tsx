@@ -513,7 +513,9 @@ it.each(['mouse', 'keyboard'] as const)('keeps the report start visible on %s ex
   await waitFor(() => viewport.getAttribute('data-flower-tail-preparing') !== 'true');
   const settle = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   await settle();
-  row.scrollIntoView({ block: 'nearest' });
+  // Enter reading mode before positioning the historical report.
+  viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, bubbles: true }));
+  row.scrollIntoView({ block: 'center', behavior: 'instant' });
   await settle();
   expect(content.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top);
   expect(content.getBoundingClientRect().top).toBeLessThan(viewport.getBoundingClientRect().bottom);

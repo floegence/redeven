@@ -75,7 +75,7 @@ test('long-thread and sidebar gates isolate native input before showing their vi
 function valid() {
   const tools = Math.ceil(workload.hz * (workload.warmupSeconds + 30) / workload.toolEvery);
   return { source: 'a'.repeat(40), sourceDirty: false, setup: { history_verified: true, history_turns: 500, history_messages: 1000, history_completed_activities: 1000 },
-    canonical: { outcome: 'completed', failure: null, exact_text: true, exact_reasoning: true, tools, exact_tools: true, renderedIDs: Array.from({ length: tools * 2 }, (_, i) => String(i)) }, rendered: Array.from({ length: tools * 2 }, (_, i) => ({ id: String(i), exact: true })), errors: [],
+    canonical: { outcome: 'completed', failure: null, exact_text: true, exact_reasoning: true, tools, exact_tools: true, renderedIDs: Array.from({ length: tools * 2 }, (_, i) => String(i)) }, rendered: Array.from({ length: tools * 2 }, (_, i) => ({ id: String(i), kind: i % 2 ? 'assistant' : 'thinking', source: i % 2 ? 'transcript' : 'history_item', exposed: i % 2 === 1, exact: true })), errors: [],
     samples: ['idle', 'early', 'long', 'repeat'].map(name => ({ name, seconds: 12, visible: true, active: 'drag', draftPreserved: true, focusPreserved: true, selectionPreserved: true,
       sent: 720, commits: 680, readConfirmations: 1, presented: { count: 650, p95: name === 'idle' ? 40 : 55 }, frames: { count: 700, p95: 18 }, longTasks: { count: 0, max: null },
       output: { count: 650, coverage: .99, p95: 100 }, queue: { count: 150, p95: 8, max: 20 }, updates: 960, inputErrors: [], interruptions: [], generationSeconds: workload.warmupSeconds + 5, producedBefore: workload.hz * workload.warmupSeconds })) };
@@ -89,6 +89,7 @@ test('acceptance rejects missing evidence, short workloads and every correctness
     r => r.samples.filter(sample => sample.name !== 'idle').forEach(sample => { sample.readConfirmations = 0; }),
     r => r.samples.find(sample => sample.name === 'long').readConfirmations = 0,
     r => r.canonical.exact_tools = false, r => r.rendered[1].id = r.rendered[0].id, r => r.canonical.exact_text = false, r => r.canonical.exact_reasoning = false, r => r.canonical.tools = 3,
+    r => r.rendered[0].exposed = true, r => r.rendered[0].source = 'transcript', r => r.rendered.forEach(item => { item.kind = 'assistant'; }),
     r => r.rendered.pop() && (r.rendered[0].exact = false), r => r.rendered = [], r => r.errors.push('renderer error'),
     ...['visible','draftPreserved','focusPreserved','selectionPreserved'].map(key => r => r.samples[2][key] = false),
     r => r.samples[2].active = 'true', r => r.samples[2].sent = 300, r => r.samples[2].commits = 250,

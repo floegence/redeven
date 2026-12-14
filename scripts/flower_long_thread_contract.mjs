@@ -78,7 +78,14 @@ export function evaluateLongThread(report) {
   check(report.canonical?.outcome === 'completed' && report.canonical.failure === null, 'successful canonical terminal outcome');
   check(report.canonical?.exact_text === true && report.canonical.exact_reasoning === true && report.canonical.tools >= minimumTools && report.canonical.exact_tools === true, 'complete canonical text, reasoning and tool workload');
   const ids = report.canonical?.renderedIDs;
-  check(Array.isArray(ids) && ids.length >= minimumTools * 2 && new Set(ids).size === ids.length && report.rendered?.length === ids.length && new Set(report.rendered.map(item => item.id)).size === ids.length && report.rendered.every(item => ids.includes(item.id) && item.exact === true), 'every generated prose/reasoning item remains accessible and exact');
+  const verified = report.rendered ?? [];
+  check(Array.isArray(ids) && ids.length >= minimumTools * 2 && new Set(ids).size === ids.length
+    && verified.length === ids.length && new Set(verified.map(item => item.id)).size === ids.length
+    && verified.filter(item => item.kind === 'thinking').length >= minimumTools
+    && verified.filter(item => item.kind === 'assistant').length >= minimumTools
+    && verified.every(item => ids.includes(item.id) && item.exact === true
+      && (item.kind === 'assistant' || item.kind === 'thinking' && item.source === 'history_item' && item.exposed === false)),
+  'every generated item is accounted for, with complete public prose and private reasoning');
   check(Array.isArray(report.errors) && report.errors.length === 0, 'no renderer or synchronization errors');
   const names = ['idle', 'early', 'long', 'repeat'];
   check(report.samples?.length === names.length && names.every(name => report.samples.filter(item => item.name === name).length === 1), 'complete unique idle/early/long/repeat samples');
