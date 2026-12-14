@@ -170,8 +170,8 @@ function FilePreviewWorkspaceWindow(props: { workspace: FilePreviewWorkspace }) 
   const i18n = useI18n();
   const layout = useLayout();
   const [actionsHost, setActionsHost] = createSignal<HTMLDivElement>();
-  const [surface, setSurface] = createSignal<HTMLElement | null>(null);
   const workspace = props.workspace;
+  const { surface, setSurface } = workspace;
   const tabPrefix = createUniqueId();
   const tabId = (id: string) => tabPrefix + '-tab-' + encodeURIComponent(id);
   const panelId = (id: string) => tabPrefix + '-panel-' + encodeURIComponent(id);

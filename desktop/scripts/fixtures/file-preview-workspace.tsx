@@ -20,11 +20,16 @@ render(() => {
     await workspace.openPreview({ id: path, path, name, type: 'file' });
   };
   window.filePreviewAcceptance.close = () => workspace.requestClose();
+  const openDiagram = () => {
+    const bytes = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2030"><text y="40">Diagram</text></svg>');
+    void window.filePreviewAcceptance.open('diagram.svg', [...bytes]);
+  };
   return <FloeConfigProvider config={{ storage: { enabled: false }, theme: { defaultTheme: 'light', defaultSurfaceStyle: 'soft-neumorphic', shellPresets: builtInShellThemePresets, defaultShellPreset: { light: 'porcelain-light', dark: 'classic-dark' } } }}>
     <ThemeProvider><LayoutProvider><NotificationProvider>
       <EnvContext.Provider value={{ openFlowerTurnLauncher: () => undefined, openFileBrowserAtPath: () => undefined } as unknown as EnvContextValue}>
         <DownloadContext.Provider value={{ enqueue: () => undefined } as unknown as DownloadManager}>
           <FilePreviewContext.Provider value={{ workspace, get controller() { return workspace.activeController(); }, openPreview: workspace.openPreview, closePreview: workspace.requestClose }}>
+            <button type="button" onClick={openDiagram}>Open diagram</button>
             <FilePreviewHost />
           </FilePreviewContext.Provider>
         </DownloadContext.Provider>

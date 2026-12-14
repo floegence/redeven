@@ -17,7 +17,8 @@ await session.run(async () => {
   const root = fileURLToPath(new URL('../../', import.meta.url));
   execFileSync(path.join(root, 'scripts/check_desktop_electron_test_runtime.sh'), [path.join(root, 'desktop')], { stdio: 'inherit' });
   const state = await session.directory(await mkdtemp(path.join(tmpdir(), 'redeven-html-workspace-')));
-  const output = path.join(root, 'desktop/dist/file-preview-continuity'); await mkdir(output, { recursive: true });
+  const output = path.join(process.env.FLOEGENCE_TEST_ARTIFACTS ?? path.join(root, 'desktop/dist'), 'file-preview-continuity');
+  await mkdir(output, { recursive: true });
   const dist = path.join(state, 'renderer');
   const transport = { name: 'acceptance-file-transport', enforce: 'pre',
     resolveId(source, importer) { if (source.endsWith('/utils/fileStreamReader') && importer?.endsWith('/createFilePreviewController.ts')) return '\0acceptance-file-transport'; },
@@ -30,16 +31,35 @@ await session.run(async () => {
   await writeFile(entry, "const {app,BrowserWindow}=require('electron');app.whenReady().then(()=>{const win=new BrowserWindow({width:1280,height:900,useContentSize:true,webPreferences:{contextIsolation:true,sandbox:true}});win.loadURL('about:blank');});");
   const app = await session.launchElectron(_electron, { executablePath: electron, args: [entry, '--user-data-dir='+path.join(state,'profile')], cwd: state, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined } });
   const page = await app.firstWindow(); page.setDefaultTimeout(15000);
-  const report = { status: 'running', checks: [], errors: [], commit: execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim() };
+  const report = {
+    status: 'running', checks: [], errors: [],
+    commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
+    sourceDiff: execFileSync('git', ['diff', '--stat', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
+  };
   page.on('pageerror', error => report.errors.push(error.message));
   try {
     await page.goto(pathToFileURL(path.join(dist,'file-preview-workspace.html')).href);
     await page.waitForFunction(()=>window.filePreviewAcceptance);
+    const opener = page.getByRole('button', { name: 'Open diagram' });
+    const preview = page.getByRole('dialog', { name: 'diagram.svg' });
+    for (const dismiss of ['Escape', 'Close']) {
+      if (dismiss === 'Escape') await opener.click();
+      else await page.keyboard.press('Enter');
+      await preview.locator('img[alt="diagram.svg"]').evaluate(image => image.decode());
+      assert.ok(await preview.evaluate(element => element === document.activeElement));
+      if (dismiss === 'Escape') await page.keyboard.press('Escape');
+      else await preview.getByRole('button', { name: 'Close', exact: true }).click();
+      await preview.waitFor({ state: 'detached' });
+      assert.ok(await opener.evaluate(element => element === document.activeElement));
+      report.checks.push({ file: 'diagram.svg', dismiss, focusReturned: true });
+    }
+    const priorReads = await page.evaluate(() => window.filePreviewAcceptance.reads);
+    assert.equal(priorReads, 2);
     const open = (name, bytes) => page.evaluate(({name,bytes})=>window.filePreviewAcceptance.open(name,bytes),{name,bytes:[...bytes]});
     const html = new TextEncoder().encode('<style>html,body{margin:0;background:#0a1018;color:#eee}main{height:2400px;padding:24px}</style><main><input aria-label="Frame draft"></main><script>window.previewBoots=(window.previewBoots||0)+1</script>');
     await open('one.html',html); await open('two.html',html);
     report.checks.push(await inspectPreviewContinuity(page,page,'[data-preview-document]',['one.html','two.html']));
-    assert.equal(await page.evaluate(()=>window.filePreviewAcceptance.reads),2);
+    assert.equal(await page.evaluate(()=>window.filePreviewAcceptance.reads), priorReads + 2);
     await page.getByRole('button',{name:'Close two.html',exact:true}).click();
     await page.waitForFunction(() => document.querySelectorAll('iframe').length === 1);
     await page.screenshot({path:path.join(output,'retained-html.png')});
@@ -226,5 +246,5 @@ await session.run(async () => {
     await page.evaluate(()=>window.filePreviewAcceptance.close()); await page.waitForSelector('iframe',{state:'detached'});
     report.status='passed'; console.log(JSON.stringify(report));
   } catch (error) { report.status = 'failed'; report.failure = error.stack ?? String(error); await page.screenshot({path:path.join(output,'failure.png')}); report.dom = await page.locator('[data-preview-document]:not([aria-hidden])').evaluate(el=>el.innerHTML.slice(0,5000)).catch(()=> ''); throw error; }
-  finally { await writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2)); await session.closeElectron(app); }
+  finally { await session.writeEvidence(path.join(output, 'report.json'), report); await session.closeElectron(app); }
 });

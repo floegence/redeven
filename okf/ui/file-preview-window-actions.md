@@ -3,7 +3,7 @@ type: UI Contract
 title: File preview actions and dismissal
 tags: [ui, files, preview, floating-windows, selection]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Redeven owns preview actions,drafts and immediate cancellation; Floe owns tabs/t
 # Contract
 
 ## Window actions
+
+Activity opens and reactivates the floating file preview with focus unless `focus: false`. Floe handles Escape within the focused window after nested controls. An accepted window close restores the latest available opener without scrolling or overriding a new focus destination. Tab switches and canceled closes keep focus inside. Mobile Dialog manages its own focus.
 
 Use published titleContent/WindowTabs/headerActions. Tabs are closeable and sortable, not drag/maximize grips. Keep focus/full-name tooltip; Alt+Shift+Left/Right sorts, Escape cancels; Arrow/Home/End/Delete remain tab-local. Preserve document/iframe/selection through sorting. Header owns Ask/More/window controls; More owns file actions.
 

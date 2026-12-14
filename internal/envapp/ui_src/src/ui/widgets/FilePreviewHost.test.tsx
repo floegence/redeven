@@ -142,7 +142,7 @@ describe('FilePreviewHost', () => {
     try {
       const button = host.querySelector<HTMLButtonElement>('[data-testid="popout"]')!;
       button.click(); button.click(); expect(openFilePreviewWindow).toHaveBeenCalledOnce();
-      expect(openFilePreviewWindow).toHaveBeenCalledWith('/workspace/demo.txt', expect.any(Object));
+      expect(openFilePreviewWindow).toHaveBeenCalledWith('/workspace/demo.txt', expect.any(Object), undefined);
       expect(filePreviewController.handleOpenChange).not.toHaveBeenCalled(); resolve(); await Promise.resolve();
     } finally { dispose(); }
   });

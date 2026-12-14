@@ -30,7 +30,11 @@ const file = (name: string, directory = '/workspace') => ({ id: directory + '/' 
 function mount(mode: 'light' | 'dark' = 'light') {
   let workspace!: FilePreviewWorkspace;
   transport.read.mockImplementation(async ({ path }: { path: string }) => {
-    const bytes = new TextEncoder().encode(path.endsWith('.csv') ? 'Name,Status\nPreview,Ready\nReport,Reviewed' : path.endsWith('.html') ? '<h1>Persistent document</h1><input aria-label="Frame draft" />' : '# ' + path + '\n\nOriginal content');
+    let text = '# ' + path + '\n\nOriginal content';
+    if (path.endsWith('.csv')) text = 'Name,Status\nPreview,Ready\nReport,Reviewed';
+    if (path.endsWith('.html')) text = '<h1>Persistent document</h1><input aria-label="Frame draft" />';
+    if (path.endsWith('.svg')) text = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2030"><text y="40">Diagram</text></svg>';
+    const bytes = new TextEncoder().encode(text);
     return { meta: { content_len: bytes.length }, channel: { reader: { readExactly: async () => bytes }, close: vi.fn(), stream: { reset: vi.fn() } } };
   });
   const host = document.createElement('div'); document.body.append(host);
@@ -50,6 +54,88 @@ async function openFind() {
   await expect.element(item).toBeEnabled();
   await userEvent.click(item);
 }
+
+it('hands focus from a Flower link to the preview and back on Escape and Close', async () => {
+  await page.viewport(1440, 900);
+  const workspace = mount();
+  const adapter = createFlowerLinkedContextNavigation({
+    openFilePreview: workspace.openPreview, checkFileReadable: async () => {},
+    openFileBrowserAtPath: vi.fn(), notifyInvalidFilePath: vi.fn(), notifyInvalidDirectoryPath: vi.fn(),
+  });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const release = render(() => <FlowerMarkdownBlock content="[Original](/workspace/diagram.svg)" mediaEnabled
+    copyCodeLabel="Copy" codeCopiedLabel="Copied"
+    onOpenMediaLink={(_source, href, signal) => openHtmlPreviewLink(href, '', signal, { adapter, copy: markdownMediaEnUS })} />, host);
+  const link = page.getByRole('link', { name: 'Original' });
+  const preview = page.getByRole('dialog', { name: 'diagram.svg' });
+  try {
+    await userEvent.click(link);
+    await expect.element(preview).toHaveFocus();
+    await expect.poll(() => document.querySelector<HTMLImageElement>('.image-preview-viewport img')?.naturalHeight).toBe(2030);
+    await userEvent.keyboard('{Escape}');
+    await expect.element(link).toHaveFocus();
+    expect(workspace.open()).toBe(false);
+    await userEvent.keyboard('{Enter}');
+    await expect.element(preview).toHaveFocus();
+    await userEvent.click(page.getByRole('button', { name: 'Close', exact: true }));
+    await expect.element(preview).not.toBeInTheDocument();
+    await expect.element(link).toHaveFocus();
+  } finally { release(); }
+});
+
+it('reactivates a retained file from its latest opener without stealing outside focus', async () => {
+  await page.viewport(1440, 900);
+  const workspace = mount();
+  const first = document.createElement('button');
+  const second = document.createElement('button');
+  document.body.append(first, second);
+  first.focus();
+  await workspace.openPreview(file('same.md'), { focus: false });
+  const preview = page.getByRole('dialog', { name: 'same.md' });
+  await expect.element(preview).toBeVisible();
+  expect(document.activeElement).toBe(first);
+  await userEvent.keyboard('{Escape}');
+  expect(workspace.open()).toBe(true);
+  await workspace.openPreview(file('same.md'));
+  await expect.element(preview).toHaveFocus();
+  second.focus();
+  await workspace.openPreview(file('same.md'));
+  await expect.element(preview).toHaveFocus();
+  expect(transport.read).toHaveBeenCalledTimes(1);
+  await userEvent.keyboard('{Escape}');
+  await expect.element(second).toHaveFocus();
+  await workspace.openPreview(file('another.md'));
+  await expect.element(page.getByRole('dialog', { name: 'another.md' })).toHaveFocus();
+  first.focus();
+  workspace.requestClose();
+  await expect.poll(() => workspace.entries().length).toBe(0);
+  expect(document.activeElement).toBe(first);
+});
+
+it('keeps focus in the preview until a dirty window close is accepted', async () => {
+  await page.viewport(1440, 900);
+  const workspace = mount();
+  const opener = document.createElement('button');
+  document.body.append(opener);
+  opener.focus();
+  await workspace.openPreview(file('draft.md'));
+  const preview = page.getByRole('dialog', { name: 'draft.md' });
+  await expect.element(preview).toHaveFocus();
+  const controller = workspace.activeController();
+  controller.beginEditing();
+  controller.updateDraft('Keep this edit');
+  await userEvent.click(page.getByRole('button', { name: 'Close', exact: true }));
+  await expect.element(page.getByRole('button', { name: 'Cancel', exact: true })).toHaveFocus();
+  await userEvent.keyboard('{Escape}');
+  expect(workspace.pendingClose()).toBeNull();
+  expect(controller.draftText()).toBe('Keep this edit');
+  await expect.element(page.getByRole('button', { name: 'Close', exact: true })).toHaveFocus();
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(page.getByRole('button', { name: 'Discard changes', exact: true }));
+  await expect.element(opener).toHaveFocus();
+  expect(workspace.open()).toBe(false);
+});
 
 it('opens the historical source citation at line 2232 and reuses the document for a second location', async () => {
   const workspace = mount();

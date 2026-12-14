@@ -1,4 +1,4 @@
-import { batch, createRoot, createSignal, getOwner, onCleanup, runWithOwner } from 'solid-js';
+import { batch, createEffect, createMemo, createRoot, createSignal, getOwner, onCleanup, runWithOwner } from 'solid-js';
 import type { FileItem } from '@floegence/floe-webapp-core/file-browser';
 import { createFilePreviewController, type FilePreviewController } from './createFilePreviewController';
 
@@ -13,7 +13,10 @@ export function createFilePreviewWorkspace(params: Parameters<typeof createFileP
   const owner = getOwner();
   const [entries, setEntries] = createSignal<FilePreviewEntry[]>([]);
   const [activeId, setActiveId] = createSignal('');
-  const [open, setOpen] = createSignal(false);
+  // An explicit open can reactivate the same file. Tab selection alone must not move focus.
+  const [openRequest, setOpenRequest] = createSignal<{ focus: boolean }>();
+  const open = createMemo(() => openRequest() !== undefined);
+  const [surface, setSurface] = createSignal<HTMLElement | null>(null);
   const [pendingClose, setPendingClose] = createSignal<'all' | FilePreviewEntry | null>(null);
   const disposers = new Map<FilePreviewEntry, () => void>();
   const presentations = new Map<FilePreviewEntry, number>();
@@ -23,6 +26,35 @@ export function createFilePreviewWorkspace(params: Parameters<typeof createFileP
   const pendingEntries = () => pendingClose() === 'all' ? entries() : pendingClose() ? [pendingClose() as FilePreviewEntry] : [];
   const pendingDirty = () => pendingEntries().filter(entry => entry.controller.dirty());
   const pendingSaving = () => pendingEntries().some(entry => entry.controller.saving());
+
+  // Only the floating window binds a surface. Floe routes Escape from inside it.
+  let returnFocusTo: HTMLElement | null = null;
+  createEffect(() => {
+    const request = openRequest();
+    const root = surface();
+    if (!request?.focus || !root) return;
+    const opener = document.activeElement;
+    if (root.contains(opener)) return;
+    // On rapid reopen Floe clears the retained window's inert state in this update.
+    queueMicrotask(() => {
+      if (openRequest() !== request || surface() !== root || document.activeElement !== opener) return;
+      if (opener instanceof HTMLElement && opener !== document.body) returnFocusTo = opener;
+      root.focus({ preventScroll: true });
+    });
+  });
+
+  const closeWindow = () => {
+    const root = surface();
+    const opener = returnFocusTo;
+    returnFocusTo = null;
+    setOpenRequest(undefined);
+    if (!root || !opener) return;
+    queueMicrotask(() => {
+      if (open() || !opener.isConnected || opener.closest('[inert], [hidden], [aria-hidden="true"]')) return;
+      const active = document.activeElement;
+      if (active === document.body || root.contains(active)) opener.focus({ preventScroll: true });
+    });
+  };
 
   const disposeEntry = (entry: FilePreviewEntry) => {
     disposers.get(entry)?.();
@@ -56,7 +88,7 @@ export function createFilePreviewWorkspace(params: Parameters<typeof createFileP
     const previousIndex = current.findIndex(entry => entry.id === activeId());
     batch(() => {
       setPendingClose(null);
-      if (!remaining.length) setOpen(false);
+      if (!remaining.length) closeWindow();
       else if (!remaining.some(entry => entry.id === activeId())) setActiveId(remaining[Math.min(Math.max(previousIndex, 0), remaining.length - 1)].id);
       for (const entry of targets) {
         entry.controller.closePreview();
@@ -93,19 +125,24 @@ export function createFilePreviewWorkspace(params: Parameters<typeof createFileP
     // A new explicit open cancels a pending dismissal; it never discards drafts.
     setPendingClose(null);
     const existing = entries().find(entry => entry.id === item.path && entry.controller.open());
-    if (existing) { batch(() => { if (location) existing.controller.navigate(item.path, location); setActiveId(existing.id); setOpen(true); }); return; }
-    for (const retired of entries().filter(entry => !entry.controller.open())) retire(retired);
-    let entry!: FilePreviewEntry;
-    runWithOwner(owner, () => createRoot(dispose => {
-      entry = { id: item.path, item, controller: createFilePreviewController(params) };
-      disposers.set(entry, dispose);
-    }));
-    const loading = entry.controller.openPreview(item);
-    if (location) entry.controller.navigate(item.path, location);
-    batch(() => { setEntries(current => [...current, entry]); setActiveId(entry.id); setOpen(true); });
+    const entry = existing ?? runWithOwner(owner, () => createRoot(dispose => {
+      const created = { id: item.path, item, controller: createFilePreviewController(params) };
+      disposers.set(created, dispose);
+      return created;
+    }))!;
+    const loading = existing ? undefined : entry.controller.openPreview(item);
+    batch(() => {
+      if (!existing) {
+        for (const retired of entries().filter(entry => !entry.controller.open())) retire(retired);
+        setEntries(current => [...current, entry]);
+      }
+      if (location) entry.controller.navigate(item.path, location);
+      setActiveId(entry.id);
+      setOpenRequest({ focus: options?.focus ?? true });
+    });
     await loading;
   };
   onCleanup(() => { for (const dispose of disposers.values()) dispose(); disposers.clear(); presentations.clear(); });
-  return { entries, activeId, active, activeController, open, openPreview, select, reorder, requestClose, pendingClose, pendingDirty, pendingSaving, confirmClose, cancelClose: () => setPendingClose(null), retainEntry };
+  return { entries, activeId, active, activeController, open, surface, setSurface, openPreview, select, reorder, requestClose, pendingClose, pendingDirty, pendingSaving, confirmClose, cancelClose: () => setPendingClose(null), retainEntry };
 }
 export type FilePreviewWorkspace = ReturnType<typeof createFilePreviewWorkspace>;
