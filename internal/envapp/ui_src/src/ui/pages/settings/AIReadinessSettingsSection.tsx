@@ -287,6 +287,7 @@ export function AIReadinessSettingsSection(props: AIReadinessSettingsSectionProp
                           <select class={fieldClass} aria-label={i18n.t('aiReadiness.settings.permission')} value={draft().permission_type} onChange={(event) => updateDraft(item.thread_id, 'permission_type', event.currentTarget.value)}>
                             <option value="readonly">{i18n.t('flowerSettings.permissionReadonlyTitle')}</option>
                             <option value="approval_required">{i18n.t('flowerSettings.permissionApprovalRequiredTitle')}</option>
+                            <option value="workspace">{i18n.t('flowerSurface.settings.permissionWorkspaceLabel')}</option>
                             <option value="full_access">{i18n.t('flowerSettings.permissionFullAccessTitle')}</option>
                           </select>
                           <input class={`${fieldClass} col-span-2 max-[520px]:col-span-1`} aria-label={i18n.t('aiReadiness.settings.workingDirectory')} value={draft().working_dir} onInput={(event) => updateDraft(item.thread_id, 'working_dir', event.currentTarget.value)} />

@@ -23,6 +23,7 @@ func (s *Service) terminalProcessManager() *terminalProcessManager {
 }
 
 type FlowerRunningCommand struct {
+	AccessMode      string `json:"access_mode,omitempty"`
 	ProcessID       string `json:"process_id"`
 	RunID           string `json:"run_id"`
 	Command         string `json:"command"`
@@ -73,7 +74,8 @@ func (m *terminalProcessManager) runningCommands(endpoint, catalog, threadID str
 				latest = proc.capturedSeq
 			}
 			commands = append(commands, FlowerRunningCommand{
-				ProcessID: proc.id, RunID: proc.runID, Command: command, CommandComplete: !truncated,
+				AccessMode: proc.accessMode(),
+				ProcessID:  proc.id, RunID: proc.runID, Command: command, CommandComplete: !truncated,
 				StartedAtMS: proc.startedAt.UnixMilli(), LatestSeq: latest,
 			})
 		}
@@ -174,6 +176,14 @@ func (s *Service) WriteTerminalProcess(ctx context.Context, meta *session.Meta, 
 	}
 	if err := s.threadsDB.RequireThreadSettingsWritable(ctxOrBackground(ctx), before.EndpointID, before.ThreadID); err != nil {
 		return nil, err
+	}
+	settings, err := s.threadsDB.GetThreadSettings(ctxOrBackground(ctx), before.EndpointID, before.ThreadID)
+	if err != nil {
+		return nil, err
+	}
+	owner := workspaceOwner{endpoint: meta.EndpointID, thread: before.ThreadID, namespace: meta.NamespacePublicID, user: meta.UserPublicID, channel: meta.ChannelID, cwd: proc.owner.cwd}
+	if settings == nil || !proc.permitsInput(FlowerPermissionType(settings.PermissionType), owner, &s.workspaceGrants) {
+		return nil, errors.New("terminal input unavailable for a different access scope")
 	}
 	snapshot, err := proc.Write(input)
 	s.logTerminalOutputEncodingRepair(snapshot, "write")

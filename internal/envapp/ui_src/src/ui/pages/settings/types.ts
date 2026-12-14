@@ -42,7 +42,7 @@ export type AIProvider = Readonly<{
   model_selection?: FlowerModelSelection;
 }>;
 
-export type AIPermissionType = 'readonly' | 'approval_required' | 'full_access';
+export type AIPermissionType = 'readonly' | 'approval_required' | 'workspace' | 'full_access';
 
 export type AIConfig = Readonly<{
   current_model_id?: string;

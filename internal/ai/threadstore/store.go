@@ -726,6 +726,8 @@ func canonicalPermissionType(permissionType string) (string, error) {
 		return "readonly", nil
 	case "full_access":
 		return "full_access", nil
+	case "workspace":
+		return "workspace", nil
 	case "approval_required":
 		return "approval_required", nil
 	default:

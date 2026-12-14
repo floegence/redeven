@@ -4,10 +4,11 @@
     "release_version": "v0.13.16",
     "previous_release": "v0.13.12",
     "reviewed_at": "2026-12-07",
-    "review_id": "v0.13.16-placement-bridge-admission-epoch-76",
-    "summary": "Desktop and Runtime advance from the released epoch 34 to 76. Cloud binding uses RCPP v5. Desktop attests its browser endpoint and Runtime binds it to its private receiving listener.",
+    "review_id": "v0.13.16-placement-bridge-admission-epoch-77",
+    "summary": "Desktop and Runtime advance from the released epoch 34 to 77. Cloud binding uses RCPP v5. Desktop attests its browser endpoint and Runtime binds it to its private receiving listener.",
     "same_window_rationale": "Both endpoints must support the binding to open an Environment through a placement bridge. Older runtimes can upgrade through the existing management protocol.",
     "checked_surfaces": [
+      "Epoch 77: Flower workspace permission, constrained command execution and explicit resource approvals require paired Runtime and clients. Product threadstore schema 22 preserves historical execution attribution.",
       "Epoch 76: Desktop strips untrusted bridge authority headers and supplies its own on the placement WebSocket. Runtime verifies the private bridge credential and binds both endpoints using Flowersec Go. A terminal initial admission failure reaches the opening window.",
       "Epoch 75: Desktop and Runtime use Flowersec with Transport v5 for public sessions and the dedicated local profiles. Local UI startup and key rotation share the v8 authorization store. Request handlers cannot be invoked by notifications.",
       "Epoch 73: Welcome and Desktop Env Apps apply the same confirmed local Runtime shell appearance. Browser clients address separate shell records under the authenticated owner. Shared terminal and navigation sections and legacy theme libraries remain available.",
@@ -123,7 +124,7 @@
     ]
   },
   "runtime_protocol_version": "redeven-runtime-v2",
-  "compatibility_epoch": 76,
+  "compatibility_epoch": 77,
   "upgrade_from_runtime_epochs": [
     9,
     10,
@@ -191,7 +192,8 @@
     72,
     73,
     74,
-    75
+    75,
+    76
   ],
   "minimum_desktop_version": "v0.13.0",
   "minimum_runtime_version": "v0.13.0"

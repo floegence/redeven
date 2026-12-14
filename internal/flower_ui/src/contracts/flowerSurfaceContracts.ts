@@ -103,7 +103,15 @@ export type FlowerProviderDraft = FlowerProvider & Readonly<{
   web_search_api_key?: string | null;
 }>;
 
-export type FlowerPermissionType = 'readonly' | 'approval_required' | 'full_access';
+export type FlowerWorkspaceGrant = Readonly<{ kind: 'read' | 'write' | 'connect'; value: string }>;
+export type FlowerWorkspaceAccess = (threadID: string, change?: Readonly<{ action: 'add' | 'remove'; grant: FlowerWorkspaceGrant }>) => Promise<Readonly<{
+  directory: string;
+  scratch: string;
+  backend: string;
+  available: boolean;
+  grants: readonly FlowerWorkspaceGrant[];
+}>>;
+export type FlowerPermissionType = 'readonly' | 'approval_required' | 'workspace' | 'full_access';
 
 export type FlowerModelProfile = Readonly<{
   schema_version: 1;
@@ -1644,7 +1652,7 @@ export type FlowerTerminalProcessReadRequest = Readonly<{
   after_seq: number;
 }>;
 
-export type FlowerRunningCommand = Readonly<{ process_id: string; run_id: string; command: string; command_complete?: boolean; started_at_ms: number; latest_seq: number }>;
+export type FlowerRunningCommand = Readonly<{ access_mode?: 'host_once' | 'workspace' | 'workspace_once'; process_id: string; run_id: string; command: string; command_complete?: boolean; started_at_ms: number; latest_seq: number }>;
 
 export type FlowerTerminalProcessSnapshot = Readonly<{
   output_ref?: string;
@@ -1857,6 +1865,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   renameThread?: (threadID: string, title: string) => Promise<FlowerThreadView>;
   setThreadPinned?: (threadID: string, pinned: boolean) => Promise<readonly FlowerThreadPinMetadata[]>;
   movePinnedThread?: (threadID: string, input: FlowerThreadPinPosition) => Promise<readonly FlowerThreadPinMetadata[]>;
+  workspaceAccess?: FlowerWorkspaceAccess;
   setThreadPermissionType?: (threadID: string, permissionType: FlowerPermissionType) => Promise<FlowerThreadView>;
   persistDefaultModel: (modelID: string) => Promise<FlowerSettingsSnapshot>;
   saveConversationPreferences?: (patch: FlowerConversationPreferencePatch) => Promise<FlowerConversationPreferences>;

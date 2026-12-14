@@ -14,7 +14,6 @@ import (
 	_ "image/jpeg"
 	"image/png"
 	"io"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -218,23 +217,24 @@ func (r *run) toolImageRead(ctx context.Context, meta *session.Meta, toolID stri
 		}
 		name = attachment.Name
 	} else {
-		path, err := r.resolveStructuredToolPath(anyToString(args["file_path"]), true)
+		scope, err := r.runPathScope()
+		if err != nil {
+			return nil, mapToolCwdError(err)
+		}
+		raw := strings.TrimSpace(anyToString(args["file_path"]))
+		if raw == "" {
+			return nil, errInvalidToolPath
+		}
+		path, err := scope.ResolveExistingPath(raw)
 		if err != nil {
 			return nil, mapToolFilePathError(err)
 		}
-		info, err := os.Stat(path)
-		if err != nil {
-			return nil, err
-		}
-		if !info.Mode().IsRegular() {
-			return nil, errors.New("file_path must reference a regular image file")
-		}
-		file, err := os.Open(path)
+		file, err := scope.Registry.OpenRead(path)
 		if err != nil {
 			return nil, err
 		}
 		defer file.Close()
-		info, err = file.Stat()
+		info, err := file.Stat()
 		if err != nil {
 			return nil, err
 		}

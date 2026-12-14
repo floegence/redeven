@@ -16,6 +16,7 @@ const VersionCurrent = 2
 type PermissionType string
 
 const (
+	PermissionWorkspace        PermissionType = "workspace"
 	PermissionReadonly         PermissionType = "readonly"
 	PermissionApprovalRequired PermissionType = "approval_required"
 	PermissionFullAccess       PermissionType = "full_access"
@@ -137,7 +138,7 @@ func Validate(snapshot Snapshot) error {
 			if policy.Visibility == VisibilityStandard {
 				return fmt.Errorf("readonly permission snapshot exposes standard tool %q", name)
 			}
-		case PermissionApprovalRequired, PermissionFullAccess:
+		case PermissionWorkspace, PermissionApprovalRequired, PermissionFullAccess:
 			if policy.Visibility == VisibilityReadonlyExclusive {
 				return fmt.Errorf("%s permission snapshot exposes readonly-exclusive tool %q", snapshot.PermissionType, name)
 			}
@@ -258,7 +259,7 @@ func ValidateStored(raw string, metadata StoredMetadata) error {
 
 func validPermissionType(value PermissionType) bool {
 	switch value {
-	case PermissionReadonly, PermissionApprovalRequired, PermissionFullAccess:
+	case PermissionReadonly, PermissionWorkspace, PermissionApprovalRequired, PermissionFullAccess:
 		return true
 	default:
 		return false

@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Flower MCP runtime
 tags: [ai, flower, mcp, permissions]
 lifecycle: contract
-reviewed_at: "2026-11-26"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -23,7 +23,7 @@ Create random `mcp_` ID independent of address/name; duplicates conflict. Edit e
 
 Ordinary stdio uses one resolver for Save/Check/invocation/content. Default `<StateDir>/ai/mcp/servers/<MCPID>/work`; explicit absolute path freezes canonical target and reauthorizes each launch, never retargets through replacement alias. Managed real ancestors and `.mcp-owner` must match. Save or one-time migration prepares; Check/execute/restart cannot repair missing ready workspace. Deletion/disconnect retain files.
 
-Migrate schema 1–4 once, preparing a private workspace for ordinary stdio without one before publishing. Preserve explicit paths/credentials/revisions/enablement/discovery, no inference or moves. Missing current workspace invalid. Package uses manifest cwd, native upstream, HTTP none. Settings shows managed/explicit and actual path, localizes recovery and retains selection on toggles. Placement is not confinement.
+Migrate schema 1–4 once, preparing a private workspace for ordinary stdio without one before publishing. Preserve explicit paths/credentials/revisions/enablement/discovery, no inference or moves. Missing current workspace invalid. Package uses manifest cwd, native upstream, HTTP none. Settings shows managed/explicit and actual path, localizes recovery and retains selection on toggles. The optional `workspace.sandbox` flag selects OS isolation for ordinary stdio during discovery, checks and calls. The server uses only its own writable directory as HOME and scratch, read-only system tools and no outbound network. Explicit environment values enter the server inside the sandbox. Only these isolated ordinary stdio tools can join the [workspace permission](tool-permission-runtime.md#workspace-access) surface, with approval. Other modes keep ordinary stdio and HTTP behavior when the flag is absent.
 
 ## Credentials and content
 

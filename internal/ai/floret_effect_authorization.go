@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -221,6 +222,13 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 			}
 		}
 	}
+	if currentSnapshot.PermissionType == FlowerPermissionWorkspace && req.ToolName == "terminal_exec" {
+		for _, resource := range req.Resources {
+			if resource.Kind == "working_directory" {
+				executionContext = context.WithValue(executionContext, workspaceCommandKey{}, resource.Value)
+			}
+		}
+	}
 	if req.ToolName == "file_apply_patch" && !r.shouldRouteTargetTool(req.ToolName) {
 		executionContext = context.WithValue(executionContext, authorizedPatchResourcesKey{}, append([]fltools.ResourceRef(nil), req.Resources...))
 	}
@@ -270,7 +278,17 @@ func validateFloretEffectRequestAgainstSnapshot(req flruntime.EffectAuthorizatio
 	if !ok || !stringSliceContains(snapshot.FloretToolNames, req.ToolName) {
 		return errors.New("floret effect tool is absent from its invocation permission snapshot")
 	}
-	if req.Permission.Mode != floretPermissionMode(policy.ApprovalDecision) {
+	decision := policy.ApprovalDecision
+	if snapshot.PermissionType == FlowerPermissionWorkspace && req.ToolName == "terminal_exec" {
+		var args map[string]any
+		if err := json.Unmarshal([]byte(req.Arguments), &args); err != nil {
+			return err
+		}
+		if grants, host := terminalAccess(args); host || len(grants) > 0 {
+			decision = ApprovalDecisionAsk
+		}
+	}
+	if req.Permission.Mode != floretPermissionMode(decision) {
 		return errors.New("floret effect permission mode differs from its invocation permission snapshot")
 	}
 	return nil

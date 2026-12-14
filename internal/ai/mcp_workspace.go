@@ -17,8 +17,9 @@ import (
 
 // Ordinary stdio servers persist an explicit managed or external workspace.
 type MCPWorkspace struct {
-	Mode string `json:"mode"`
-	Path string `json:"path,omitempty"`
+	Sandbox bool   `json:"sandbox,omitempty"`
+	Mode    string `json:"mode"`
+	Path    string `json:"path,omitempty"`
 }
 
 var errMCPWorkspaceUnavailable = errors.New("MCP_WORKSPACE_UNAVAILABLE")
@@ -159,6 +160,9 @@ func (m *mcpManager) connect(ctx context.Context, input MCPServerInput, options 
 			if err != nil || resolved != filepath.Clean(path) {
 				return nil, errMCPWorkspaceUnavailable
 			}
+			if input.Workspace.Sandbox && !m.sandboxDirectoryAllowed(resolved) {
+				return nil, errMCPWorkspaceUnavailable
+			}
 			path = resolved
 		}
 		input.cwd = path
@@ -194,4 +198,17 @@ func (m *mcpManager) canonicalExternalMCPDirectory(path string) (string, error) 
 	}
 	root.Close()
 	return canonical, nil
+}
+
+func (m *mcpManager) sandboxDirectoryAllowed(path string) bool {
+	if m.sandboxDirectory != nil {
+		return m.sandboxDirectory(path)
+	}
+	state, err := filepath.EvalSymlinks(filepath.Dir(filepath.Dir(m.path)))
+	home, _ := os.UserHomeDir()
+	return err == nil && safeWorkspaceDirectory(path, state, home)
+}
+
+func (server mcpServerRecord) sandboxed() bool {
+	return server.Transport == "stdio" && server.Workspace != nil && server.Workspace.Sandbox && server.pluginID == "" && server.nativeConnect == nil
 }

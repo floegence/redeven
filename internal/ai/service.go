@@ -124,6 +124,7 @@ type Options struct {
 }
 
 type Service struct {
+	workspaceGrants               workspaceGrants
 	canReadLocalFlowerHistory     func(*session.Meta) bool
 	workspaceRuntimeID            string
 	canWriteSharedFlowerWorkspace func(*session.Meta) bool
@@ -609,6 +610,22 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		svc.modelCatalogs = parent.modelCatalogs
 	} else {
 		svc.mcpManager.oauth = mcpauth.New(lifecycleCtx)
+		extensions.sandboxDirectory = func(path string) bool {
+			svc.mu.Lock()
+			scope, state, home := svc.scope, svc.stateDir, svc.agentHomeDir
+			svc.mu.Unlock()
+			if !safeWorkspaceDirectory(path, state, home) {
+				return false
+			}
+			// A stdio server has just one writable root. Refuse any directory that
+			// would conceal a more restrictive configured child policy.
+			for _, root := range scope.PathContext().Roots {
+				if taskPathWithin(root.PathReal, path) && (!root.Permissions.Read || !root.Permissions.Write) {
+					return false
+				}
+			}
+			return true
+		}
 		extensions.resolveWorkspace = func(path string) (string, error) {
 			svc.mu.Lock()
 			scope := svc.scope
@@ -969,7 +986,7 @@ func (s *Service) SetDefaultPermissionType(permissionType string, persist func(n
 
 	permissionType = strings.ToLower(strings.TrimSpace(permissionType))
 	switch permissionType {
-	case config.AIPermissionReadonly, config.AIPermissionApprovalRequired, config.AIPermissionFullAccess:
+	case config.AIPermissionReadonly, config.AIPermissionWorkspace, config.AIPermissionApprovalRequired, config.AIPermissionFullAccess:
 	default:
 		return fmt.Errorf("invalid ai permission_type %q", permissionType)
 	}

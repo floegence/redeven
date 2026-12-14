@@ -51,12 +51,12 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	if err := registerBuiltInTools(registry, r, bindings); err != nil {
 		return runToolSurface{}, err
 	}
-	for _, def := range r.mcpManager.Tools() {
+	for _, def := range r.mcpManager.toolsForPermission(permissionType) {
 		if err := registry.Register(def); err != nil {
 			return runToolSurface{}, err
 		}
 	}
-	if r.pluginFlower != nil {
+	if r.pluginFlower != nil && permissionType != FlowerPermissionWorkspace {
 		for _, def := range mcpToolsForServers(r.pluginFlower.nativeMCP) {
 			if err := registry.Register(def); err != nil {
 				return runToolSurface{}, err
@@ -82,6 +82,9 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 			}
 		}
 		available = scoped
+	}
+	if permissionType == FlowerPermissionWorkspace {
+		available = r.workspaceTools(available)
 	}
 	activeTools := permissionFilter.FilterTools(permissionType, available)
 	activeTools = compactComputerToolSurface(activeTools, r.toolAllowlist, cfg.InitialProviderSurface, r.retainedComputerTools)
@@ -119,6 +122,9 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		// permission policy, including when an interaction resumes after restart.
 		hosted = cfg.InitialProviderSurface.HostedToolDefinitions
 	}
+	if permissionType == FlowerPermissionWorkspace {
+		hosted = nil
+	}
 	capabilityContract := resolveRunCapabilityContract(r, activeTools, activeSignals, cfg.SupportsAskUserQuestionBatches, hosted...)
 	floretToolItems, err := buildFloretTools(r, activeTools, bindings)
 	if err != nil {
@@ -131,13 +137,17 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	hostContext[floretToolHostContextPermissionSnapshotIDKey] = strings.TrimSpace(permissionSnapshot.SnapshotID)
 	hostContext[floretToolHostContextPermissionEpochKey] = permissionSurfaceEpoch(permissionSnapshot)
 	hostContext[floretToolHostContextAuthorityThreadIDKey] = strings.TrimSpace(r.threadID)
+	prompt := buildFlowerSystemPrompt() + r.pluginFlower.prompt()
+	if permissionType == FlowerPermissionWorkspace {
+		prompt += "\nWorkspace mode: use only the listed roots. Commands run with private HOME and temporary storage, offline except for approved HTTPS CONNECT destinations. Request the narrowest extra access with access_reason. A host command needs separate one-time approval. Do not repeat a command with unconfirmed effects."
+	}
 	return runToolSurface{
 		PermissionType:     permissionType,
 		PermissionSnapshot: permissionSnapshot,
 		CapabilityContract: capabilityContract,
 		FloretToolItems:    floretToolItems,
 		HostedTools:        hosted,
-		SystemPrompt:       buildFlowerSystemPrompt() + r.pluginFlower.prompt(),
+		SystemPrompt:       prompt,
 		HostContext:        hostContext,
 	}, nil
 }

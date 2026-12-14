@@ -89,25 +89,6 @@ func mapToolFilePathError(err error) error {
 	}
 }
 
-func (r *run) resolveStructuredToolPath(filePath string, mustExist bool) (string, error) {
-	scope, err := r.runPathScope()
-	if err != nil {
-		return "", mapToolCwdError(err)
-	}
-	filePath = strings.TrimSpace(filePath)
-	if filePath == "" {
-		return "", errInvalidToolPath
-	}
-	if mustExist {
-		resolved, err := scope.ResolveExistingPath(filePath)
-		if err != nil {
-			return "", err
-		}
-		return resolved, nil
-	}
-	return scope.ResolveTargetPath(filePath)
-}
-
 func splitFileReadLines(content string) []string {
 	if content == "" {
 		return nil
@@ -521,21 +502,19 @@ func (r *run) toolFileWrite(ctx context.Context, args FileWriteArgs) (FileMutati
 	if err := ctx.Err(); err != nil {
 		return FileMutationResult{}, err
 	}
-	path, err := r.resolveStructuredToolPath(args.FilePath, false)
-	if err != nil {
-		return FileMutationResult{}, mapToolFilePathError(err)
+	if strings.TrimSpace(args.FilePath) == "" {
+		return FileMutationResult{}, errInvalidToolPath
 	}
 	scope, err := r.runPathScope()
 	if err != nil {
-		return FileMutationResult{}, err
+		return FileMutationResult{}, mapToolCwdError(err)
 	}
-	if _, err = scope.Registry.ResolveTarget(path, filesystemscope.ResolveOptions{ForWrite: true}); err != nil {
-		return FileMutationResult{}, err
+	resolved, err := scope.Registry.ResolveTarget(scope.resolveInput(args.FilePath), filesystemscope.ResolveOptions{ForWrite: true})
+	if err != nil {
+		return FileMutationResult{}, mapToolFilePathError(err)
 	}
+	path := resolved.RealAbs
 	if err := r.checkWriteRules(ctx, filepath.Dir(path)); err != nil {
-		return FileMutationResult{}, err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return FileMutationResult{}, err
 	}
 	original := ""
@@ -547,7 +526,7 @@ func (r *run) toolFileWrite(ctx context.Context, args FileWriteArgs) (FileMutati
 		}
 		mode = info.Mode().Perm()
 		changeType = "update"
-		current, readErr := os.ReadFile(path)
+		current, readErr := scope.Registry.ReadFile(path)
 		if readErr != nil {
 			return FileMutationResult{}, readErr
 		}
@@ -558,7 +537,13 @@ func (r *run) toolFileWrite(ctx context.Context, args FileWriteArgs) (FileMutati
 	} else if !errors.Is(statErr, os.ErrNotExist) {
 		return FileMutationResult{}, statErr
 	}
-	if err := os.WriteFile(path, []byte(args.Content), mode); err != nil {
+	if scope.Sandbox != nil {
+		err = scope.Registry.ReplaceFile(path, []byte(args.Content), mode)
+	} else if err = os.MkdirAll(filepath.Dir(path), 0755); err == nil {
+		// Keep existing in-place write semantics for ordinary files and hard links.
+		err = os.WriteFile(path, []byte(args.Content), mode)
+	}
+	if err != nil {
 		return FileMutationResult{}, err
 	}
 	return newFileMutationResult(path, changeType, original, args.Content), nil

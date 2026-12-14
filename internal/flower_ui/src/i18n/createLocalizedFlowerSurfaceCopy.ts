@@ -1220,7 +1220,23 @@ function createLocalizedFlowerSettingsCopy(i18n: FlowerSurfaceTranslator): Flowe
     connectingBrowser: t(i18n, k('connectingBrowser')),
     connectBrowserEmpty: t(i18n, k('connectBrowserEmpty')),
     connectBrowserFailed: t(i18n, k('connectBrowserFailed')),
+    workspaceManage: t(i18n, k('workspaceManage')),
+    workspaceRead: t(i18n, k('workspaceRead')),
+    workspaceWrite: t(i18n, k('workspaceWrite')),
+    workspaceConnect: t(i18n, k('workspaceConnect')),
+    workspaceOnce: t(i18n, k('workspaceOnce')),
+    workspaceHost: t(i18n, k('workspaceHost')),
+    workspaceUnavailable: t(i18n, k('workspaceUnavailable')),
+    workspaceLifetime: t(i18n, k('workspaceLifetime')),
+    workspaceAdd: t(i18n, k('workspaceAdd')),
+    workspaceRemove: t(i18n, k('workspaceRemove')),
+    workspaceError: t(i18n, k('workspaceError')),
+    workspaceScratch: t(i18n, k('workspaceScratch')),
     permissionTypes: {
+      workspace: {
+        label: t(i18n, k('permissionWorkspaceLabel')),
+        description: t(i18n, k('permissionWorkspaceDescription')),
+      },
       readonly: {
         label: t(i18n, k('permissionReadonlyLabel')),
         description: t(i18n, k('permissionReadonlyDescription')),

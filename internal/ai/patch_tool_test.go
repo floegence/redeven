@@ -137,7 +137,7 @@ func TestPatchCommitFailureRetainsCompletedFacts(t *testing.T) {
 		if writes == 2 {
 			return errors.New("injected write failure")
 		}
-		return atomicWriteFile(path, data, mode)
+		return patchTestScope(t, dir).Registry.ReplaceFile(path, data, mode)
 	}, os.Remove)
 	var failure *patchApplyError
 	if !errors.As(err, &failure) || !failure.attempted || len(failure.completed) != 1 || writes != 2 {
@@ -301,7 +301,7 @@ func TestPatchRenameDeleteFailureRemainsUncertain(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			mutations, err := commitPatchPlans(t.Context(), patchTestScope(t, dir), []patchFilePlan{plan}, atomicWriteFile, func(string) error { return errors.New("injected remove failure") })
+			mutations, err := commitPatchPlans(t.Context(), patchTestScope(t, dir), []patchFilePlan{plan}, patchTestScope(t, dir).Registry.ReplaceFile, func(string) error { return errors.New("injected remove failure") })
 			var failure *patchApplyError
 			if !errors.As(err, &failure) || !failure.attempted {
 				t.Fatalf("failure=%v", err)

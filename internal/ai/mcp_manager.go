@@ -30,6 +30,7 @@ import (
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/mcpauth"
 	"github.com/floegence/redeven/internal/pluginflower"
+	"github.com/floegence/redeven/internal/sandbox"
 	"github.com/floegence/redeven/internal/settings"
 	"github.com/floegence/redevplugin/v3/pkg/mutation"
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -111,6 +112,7 @@ type mcpStore struct {
 	Servers       []mcpServerRecord `json:"servers"`
 }
 type mcpManager struct {
+	sandboxDirectory func(string) bool
 	resolveWorkspace func(string) (string, error)
 	oauth            *mcpauth.Client
 	oauthLocks       sync.Map
@@ -666,31 +668,45 @@ func connectMCP(ctx context.Context, input MCPServerInput, options ...*mcp.Clien
 		}
 		defer workspace.Close()
 		command := exec.CommandContext(ctx, input.Command, input.Args...)
-		// Credentials from the parent process are not inherited by external tools.
-		command.Dir = input.cwd
-		environment := map[string]string{}
-		keyFor := func(key string) string {
-			if runtime.GOOS == "windows" {
-				return strings.ToUpper(key)
+		if input.Workspace != nil && input.Workspace.Sandbox {
+			if command.Err != nil {
+				return nil, command.Err
 			}
-			return key
-		}
-		for _, key := range []string{"PATH", "HOME", "USERPROFILE", "SystemRoot", "TMPDIR", "TEMP", "LANG"} {
-			if value, ok := os.LookupEnv(key); ok {
+			policy := sandbox.Policy{Roots: []sandbox.Root{{Path: input.cwd, Write: true}}, Scratch: input.cwd}
+			launch, err := policy.PrepareWithEnv(input.cwd, append([]string{command.Path}, input.Args...), input.Env)
+			if err != nil {
+				return nil, err
+			}
+			defer launch.Close()
+			command = exec.CommandContext(ctx, launch.Cmd.Path, launch.Cmd.Args[1:]...)
+			command.Dir, command.Env, command.ExtraFiles = launch.Cmd.Dir, launch.Cmd.Env, launch.Cmd.ExtraFiles
+		} else {
+			// Credentials from the parent process are not inherited by external tools.
+			command.Dir = input.cwd
+			environment := map[string]string{}
+			keyFor := func(key string) string {
+				if runtime.GOOS == "windows" {
+					return strings.ToUpper(key)
+				}
+				return key
+			}
+			for _, key := range []string{"PATH", "HOME", "USERPROFILE", "SystemRoot", "TMPDIR", "TEMP", "LANG"} {
+				if value, ok := os.LookupEnv(key); ok {
+					environment[keyFor(key)] = value
+				}
+			}
+			for key, value := range input.Env {
 				environment[keyFor(key)] = value
 			}
-		}
-		for key, value := range input.Env {
-			environment[keyFor(key)] = value
-		}
-		keys := make([]string, 0, len(environment))
-		for key := range environment {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		command.Env = []string{}
-		for _, key := range keys {
-			command.Env = append(command.Env, key+"="+environment[key])
+			keys := make([]string, 0, len(environment))
+			for key := range environment {
+				keys = append(keys, key)
+			}
+			sort.Strings(keys)
+			command.Env = []string{}
+			for _, key := range keys {
+				command.Env = append(command.Env, key+"="+environment[key])
+			}
 		}
 		transport = &mcp.CommandTransport{Command: command, TerminateDuration: time.Second}
 	} else {
@@ -722,12 +738,22 @@ func mcpToolName(server mcpServerRecord, tool mcpToolRecord) string {
 	return toolnames.MCP("mcp_" + id + "_" + hex.EncodeToString(hash[:8]))
 }
 
-func (m *mcpManager) Tools() []ToolDef {
+func (m *mcpManager) Tools() []ToolDef { return m.toolsForPermission("") }
+func (m *mcpManager) toolsForPermission(mode FlowerPermissionType) []ToolDef {
 	if m == nil {
 		return nil
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	if mode == FlowerPermissionWorkspace {
+		var servers []mcpServerRecord
+		for _, server := range m.servers {
+			if server.sandboxed() {
+				servers = append(servers, server)
+			}
+		}
+		return mcpToolsForServers(servers)
+	}
 	return mcpToolsForServers(m.allServersLocked())
 }
 
@@ -775,6 +801,9 @@ func (m *mcpManager) call(ctx context.Context, name string, args map[string]any,
 		}
 	}
 	m.mu.RUnlock()
+	if snapshot, ok := toolAuthorizationSnapshotFromContext(ctx); ok && snapshot.PermissionType == FlowerPermissionWorkspace && !selected.sandboxed() {
+		return nil, errMCPWorkspaceUnavailable
+	}
 	if config == nil {
 		return nil, errors.New("MCP tool configuration changed or is disabled")
 	}

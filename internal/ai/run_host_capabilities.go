@@ -16,6 +16,7 @@ import (
 // exact root-thread runtime. It intentionally contains no Service, Floret
 // bootstrap, lifecycle coordinator, or capability binder.
 type runHostCapabilities struct {
+	workspaceGrants          *workspaceGrants
 	extensionCall            func(context.Context, *session.Meta, string, map[string]any) (map[string]any, error)
 	resolveExtensionSession  func(string) (*session.Meta, bool)
 	computerUseEnabled       func() bool
@@ -123,6 +124,7 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 		computerStore = s.snapshotThreadStore()
 	}
 	return runHostCapabilities{
+		workspaceGrants:        &s.workspaceGrants,
 		computerStore:          computerStore,
 		computerUseEnabled:     s.computerUseEnabled,
 		beginComputerOperation: s.beginComputerOperation,

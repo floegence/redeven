@@ -14,6 +14,7 @@ import (
 type FlowerPermissionType = permissionsnapshot.PermissionType
 
 const (
+	FlowerPermissionWorkspace        = permissionsnapshot.PermissionWorkspace
 	FlowerPermissionReadonly         = permissionsnapshot.PermissionReadonly
 	FlowerPermissionApprovalRequired = permissionsnapshot.PermissionApprovalRequired
 	FlowerPermissionFullAccess       = permissionsnapshot.PermissionFullAccess
@@ -64,6 +65,8 @@ func parsePermissionType(raw string) (FlowerPermissionType, error) {
 		return "", fmt.Errorf("flower permission type is empty")
 	case string(FlowerPermissionReadonly):
 		return FlowerPermissionReadonly, nil
+	case string(FlowerPermissionWorkspace):
+		return FlowerPermissionWorkspace, nil
 	case string(FlowerPermissionApprovalRequired):
 		return FlowerPermissionApprovalRequired, nil
 	case string(FlowerPermissionFullAccess):
@@ -187,6 +190,11 @@ func permissionDecisionForToolPolicy(permissionType FlowerPermissionType, def To
 		default:
 			return ApprovalDecisionDeny
 		}
+	case FlowerPermissionWorkspace:
+		if def.Source == "builtin" && workspaceTool(def.Name) {
+			return ApprovalDecisionAllow
+		}
+		fallthrough
 	case FlowerPermissionApprovalRequired:
 		if def.Visibility == ToolVisibilityReadonlyExclusive {
 			return ApprovalDecisionDeny

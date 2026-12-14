@@ -125,7 +125,7 @@ func toolVisibleForPermission(permissionType FlowerPermissionType, tool ToolDef)
 		default:
 			return false
 		}
-	case FlowerPermissionApprovalRequired, FlowerPermissionFullAccess:
+	case FlowerPermissionWorkspace, FlowerPermissionApprovalRequired, FlowerPermissionFullAccess:
 		switch tool.Visibility {
 		case ToolVisibilityReadonlyExclusive:
 			return false

@@ -162,7 +162,7 @@ func TestFlowerAuthorizedWorktreeUsesExplicitPaths(t *testing.T) {
 	worktree := filepath.Join(filepath.Dir(repo), "sibling-worktree")
 	runPromptWorkspaceGit(t, repo, "worktree", "add", "-b", "task-worktree", worktree)
 	r := newRun(runOptions{AgentHomeDir: repo, WorkingDir: repo, FilesystemScope: flowerTestFilesystemScope(t, filepath.Dir(repo))})
-	cwd, err := r.resolveToolPath(worktree, repo)
+	_, cwd, err := r.commandScope(r.currentPermissionType(), map[string]any{"cwd": worktree})
 	realWorktree, resolveErr := filepath.EvalSymlinks(worktree)
 	if err != nil || resolveErr != nil || cwd != realWorktree {
 		t.Fatalf("authorized worktree cwd=%q: %v", cwd, err)
@@ -183,7 +183,7 @@ func TestFlowerAuthorizedWorktreeUsesExplicitPaths(t *testing.T) {
 	}
 	outside := filepath.Join(t.TempDir(), "outside.txt")
 	denied := newRun(runOptions{AgentHomeDir: repo, WorkingDir: repo, FilesystemScope: flowerTestFilesystemScope(t, repo)})
-	if _, err := denied.resolveToolPath(worktree, repo); err == nil {
+	if _, _, err := denied.commandScope(denied.currentPermissionType(), map[string]any{"cwd": worktree}); err == nil {
 		t.Fatal("unauthorized worktree cwd accepted")
 	}
 	if _, err := denied.toolFileWrite(t.Context(), FileWriteArgs{FilePath: outside, Content: "denied"}); err == nil {

@@ -38,7 +38,7 @@ import { serializeFlowerReasoningSelection } from '../../../../../../../flower_u
 
 function normalizePermissionType(raw: unknown): AIPermissionType | undefined {
   const value = String(raw ?? '').trim().toLowerCase();
-  if (value === 'readonly' || value === 'approval_required' || value === 'full_access') return value;
+  if (value === 'workspace' || value === 'readonly' || value === 'approval_required' || value === 'full_access') return value;
   return undefined;
 }
 

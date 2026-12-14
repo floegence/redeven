@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: AI tool permissions and dispatch
 tags: [ai, tools, permissions, dispatch]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -12,6 +12,14 @@ Product owns visibility/policy/prompts/approval; Floret owns neutral invocation 
 # Contract
 
 Validate conditional inputs/media MIME,size,digest without tool-state bytes;no raw/status/name-only affordances. Projector failures remain contract errors,typed correction uses published paired feedback/[child validation](subagent-runtime.md).
+
+## Workspace access
+
+`workspace` is an explicit thread permission. The default remains `approval_required`. Schema 22 adds the new value to execution authority while preserving prior admissions and frozen configuration. Floret retains the existing interaction and effect lifecycle. Redeven owns filesystem and process policy.
+
+The effective directory is the bound working directory or thread scratch. Narrow the current filesystem registry to this scope, thread scratch and explicitly granted directories. Apply configured read-only roots and protect root-level private files and repository metadata. Reject aliases, runtime state, home and broad system directories as grants. File operations resolve logical and physical targets and pin parent directories during access. Model facts disclose active roots and network scope. Tool exposure excludes unconfined host integrations and provider-hosted tools. [Terminal](terminal-tool-runtime.md) and [MCP](mcp-runtime.md) describe execution boundaries.
+
+Desktop and Env App expose `GET` and `PATCH` on `threads/{id}/workspace-access` for an interactive parent with full session permission. Add, remove or clear scoped read, write and exact DNS host/port grants. Runtime memory binds grants to endpoint, namespace, user, channel, thread and working directory. Changing mode, deleting the conversation or restarting discards grants. History, fork and retry never confer access. A command keeps its launch scope. Changed authority blocks further input. Users can inspect and terminate a running command.
 
 ## Model-visible guidance
 
@@ -29,7 +37,7 @@ file_read/many/path_find read-only across modes with session/filesystem policy;f
 
 ## File editing
 
-Product resolves cwd,registry enforces logical/canonical write including authorized external/scratch. Reject readonly/sibling/ancestor/symlink independently;resolve existing/new ancestors before approval. Preserve submitted paths,ordered canonical resources/snapshots recheck preflight/every commit/Move-delete;not OS sandbox/TOCTOU elimination. Only file_write full content/file_apply_patch add/change/delete/move,no literal-replace/input_format/freeform alias;history/navigation readable.
+Product resolves cwd,registry enforces logical/canonical write including authorized external/scratch. Reject readonly/sibling/ancestor/symlink independently;resolve existing/new ancestors before approval. Preserve submitted paths,ordered canonical resources/snapshots recheck preflight/every commit/Move-delete. Process confinement is a separate control. Only file_write full content/file_apply_patch add/change/delete/move,no literal-replace/input_format/freeform alias;history/navigation readable.
 
 Forward anchors/EOF/ranges;only order failures may reorder unique exact nonoverlapping chunks without anchors/ranges/EOF/pure-add through same matcher. Ambiguity requires context,providers request source order,pure add appends. Preserve untouched endings,insert first ending(emptyLF),nonempty update retains final newline. Match exact→whitespace→supportedUnicode at first allowed,no literal reindent. Add/Move may replace regular files,one op/path. Diagnostics retain order/overlap/anchor/EOF/context/duplicate,chunk/body/source/search bounds/remedy,never choose writes. Validate all before write,check snapshot per commit;validation no effects,failure retains completed operations/uncertainty. Actual Activity diff/path/counts,model may inspect but omits diff. Destination success/source-delete failure=create/update,not rename. Atomic per-file,not patch/Move. Upstream resources/EffectOutcome/PatchActivity own settlement/history.
 
@@ -40,3 +48,5 @@ OKF is project knowledge,not current internet;external facts need authoritative 
 # Evidence
 
 File-window/Service/patch/scope/naming/history tests cover final provider wire,correction,partial writes,restart/Fork/Retry;proposal fixtures never write. November8 smaller37-toolJSON candidate8/9 vs baseline9/9 retained cancellation error;child compression withdrawn,no quality/token/latency claim. Tessiven reads24→27 increased bytes.680-thread schema12→13 public-API copy retained334configs;source not upgraded and original timeout admitted execution before repair,so readability not byte-preservation evidence. Git retains counts/identities;qualification profile override grants no production behavior.
+
+[Workspace policy](../../internal/ai/workspace_sandbox.go), [conversation and input checks](../../internal/ai/workspace_sandbox_test.go) and [HTTP boundary](../../internal/codeapp/appserver/server_ai_workspace_test.go) cover scope, approval, expiry and identity.

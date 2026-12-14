@@ -21,6 +21,7 @@ import (
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/processenv"
 	"github.com/floegence/redeven/internal/runtimeservice"
+	"github.com/floegence/redeven/internal/sandbox"
 )
 
 const (
@@ -56,6 +57,10 @@ type terminalProcessManager struct {
 }
 
 type terminalProcessStartRequest struct {
+	Owner             workspaceOwner
+	Grants            []WorkspaceGrant
+	Sandbox           *sandbox.Policy
+	OneShot           bool
 	WorkspaceLifetime context.Context
 	ReadOverview      func(context.Context, int) (string, *threadquery.ContentRange, error)
 	CaptureOutput     func(string) (flruntime.ToolOutputRetention, error)
@@ -91,6 +96,7 @@ type terminalProcessOutputChunk struct {
 }
 
 type terminalProcessSnapshot struct {
+	AccessMode          string                         `json:"access_mode,omitempty"`
 	Read                *threadquery.ContentRange      `json:"read,omitempty"`
 	OutputPreview       string                         `json:"output_preview,omitempty"`
 	PreviewOmitted      bool                           `json:"preview_omitted,omitempty"`
@@ -129,6 +135,10 @@ type terminalProcessSnapshot struct {
 }
 
 type terminalProcess struct {
+	owner                workspaceOwner
+	grants               []WorkspaceGrant
+	sandboxed, oneShot   bool
+	launch               *sandbox.Launch
 	readOverview         func(context.Context, int) (string, *threadquery.ContentRange, error)
 	captureOutput        func(string) (flruntime.ToolOutputRetention, error)
 	readOutput           func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error)
@@ -236,11 +246,21 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 			release = func() {}
 		}
 	}
+	var launch *sandbox.Launch
+	if req.Sandbox != nil {
+		var err error
+		launch, err = req.Sandbox.Prepare(cwd, []string{shell, "-c", command})
+		if err != nil {
+			release()
+			return nil, err
+		}
+	}
 	m.mu.Lock()
 	var workspaceDone <-chan struct{}
 	if lifetime := req.WorkspaceLifetime; lifetime != nil {
 		if err := lifetime.Err(); err != nil {
 			m.mu.Unlock()
+			launch.Close()
 			release()
 			return nil, err
 		}
@@ -248,6 +268,7 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 	}
 	if m.closing || m.active >= terminalProcessMaxActive {
 		m.mu.Unlock()
+		launch.Close()
 		release()
 		return nil, fmt.Errorf("terminal process admission unavailable")
 	}
@@ -256,15 +277,25 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 	cmd := exec.Command(shell, "-lc", command)
 	cmd.Dir = cwd
 	cmd.Env = processenv.Filter(req.Env)
+	if launch != nil {
+		cmd = launch.Cmd
+	} else if req.OneShot {
+		// The approved command gets host access, without login scripts or runtime secrets.
+		cmd.Args = []string{shell, "-c", command}
+	}
 	configureTerminalExecProcessGroup(cmd)
 	tty, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: 100, Rows: 30})
 	if err != nil {
 		m.active--
 		m.mu.Unlock()
+		launch.Close()
 		release()
 		return nil, err
 	}
+	launch.Started()
 	proc := &terminalProcess{
+		launch: launch, sandboxed: req.Sandbox != nil, oneShot: req.OneShot,
+		owner: req.Owner, grants: req.Grants,
 		workspaceDone: workspaceDone,
 		captureOutput: req.CaptureOutput, readOutput: req.ReadOutput, readOverview: req.ReadOverview, outputRef: req.OutputRef,
 		complete: req.Complete, initialResultReady: make(chan struct{}), completionDone: make(chan struct{}),
@@ -782,6 +813,7 @@ func (p *terminalProcess) waitLoop() {
 	// A successful Wait does not imply that the PTY reader has consumed the
 	// final buffered bytes. Drain before closing the master, including slow
 	// durable appends (four chunks per read, each bounded by ten seconds).
+	p.launch.Close()
 	drainErr := p.waitForOutputDrain()
 	_ = p.tty.Close()
 	status := terminalProcessStatusSuccess
@@ -1156,6 +1188,7 @@ func (p *terminalProcess) snapshotWithOutputLocked(output string, firstSeq int64
 		EndedAtUnixMs:       endedAtUnixMs,
 		DurationMS:          duration,
 		ExitCode:            p.exitCode,
+		AccessMode:          p.accessMode(),
 		ExecutionLocation:   ToolTargetModeLocalRuntime,
 		Error:               err,
 		InvalidUTF8Replaced: outputUTF8Repaired || p.outputInvalid,
@@ -1182,6 +1215,9 @@ func terminalProcessResultPayload(snapshot terminalProcessSnapshot) map[string]a
 		"truncated":          snapshot.Truncated,
 		"started_at_ms":      snapshot.StartedAtUnixMs,
 		"duration_ms":        snapshot.DurationMS,
+	}
+	if snapshot.AccessMode != "" {
+		out["access_mode"] = snapshot.AccessMode
 	}
 	if snapshot.EndedAtUnixMs > 0 {
 		out["ended_at_ms"] = snapshot.EndedAtUnixMs
@@ -1267,4 +1303,17 @@ func applyTerminalOutputPage(snapshot terminalProcessSnapshot, page flruntime.Ho
 	snapshot.Retention = &retention
 	snapshot.OutputAvailability = "retained"
 	return snapshot
+}
+
+func (p *terminalProcess) accessMode() string {
+	if p.sandboxed {
+		if p.oneShot {
+			return "workspace_once"
+		}
+		return "workspace"
+	}
+	if p.oneShot {
+		return "host_once"
+	}
+	return ""
 }

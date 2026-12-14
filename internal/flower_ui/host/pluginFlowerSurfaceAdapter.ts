@@ -74,11 +74,12 @@ export async function createPluginFlowerSurfaceAdapter(options: {
   const reviewNewPermission = async (permission?: FlowerPermissionType) => {
     if (!permission) return;
     const current = await request<BindingDescription>('read', 'binding.describe', {});
+    if (permission === 'workspace' || current.permission_type === 'workspace') throw flowerTurnAdmissionError('rejected', new Error('Workspace access is unavailable to plugins.'));
     const rank = { readonly: 1, approval_required: 2, full_access: 3 };
     if (rank[permission] <= rank[current.permission_type]) return;
     await bridge.configure('permissions', undefined, { permission_type: permission });
     const reviewed = await request<BindingDescription>('read', 'binding.describe', {});
-    if (rank[permission] > rank[reviewed.permission_type]) throw flowerTurnAdmissionError('rejected', new Error('The selected conversation permission was not approved.'));
+    if (reviewed.permission_type === 'workspace' || rank[permission] > rank[reviewed.permission_type]) throw flowerTurnAdmissionError('rejected', new Error('The selected conversation permission was not approved.'));
   };
   const transport: FlowerRuntimeTransport = {
     listThreads: input => request('read', 'threads.list', { ...(input?.cursor ? { cursor: input.cursor } : {}), ...(input?.limit ? { limit: input.limit } : {}) }, input?.signal),

@@ -163,6 +163,10 @@ function CommandWindow(props: StatusProps & { command: FlowerRunningCommand; liv
         onClick={cancelStop}>{props.copy.taskFiles.cancel}</button>
       <button type="button" class="flower-command-stop" aria-label={props.copy.chat.stop} title={props.copy.chat.stop} onClick={() => void stop()}><Check/></button>
     </div></StatusDisclosure>
+    <Show when={props.command.access_mode}>{mode => <div class="flower-command-notice">
+      {mode() === 'host_once' ? props.copy.settings.workspaceHost : props.copy.settings.permissionTypes.workspace.label}
+      {mode() === 'workspace_once' ? ` · ${props.copy.settings.workspaceOnce}` : ''}
+    </div>}</Show>
     <div class="flower-command-input">
       <span class="flower-command-prompt" aria-hidden="true">$</span>
       <pre tabindex="0" role="group" aria-label={props.copy.chat.toolApprovalCommand} dir="ltr">

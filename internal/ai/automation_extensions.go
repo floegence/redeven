@@ -51,6 +51,7 @@ func (s *Service) workflowCatalog(ctx context.Context, meta *session.Meta, workf
 	skills.userHome = "" // Never discover or write shared ~/.agents skills from a workflow.
 	skills.mcpManager = mcp
 	mcp.resolveWorkspace = s.mcpManager.resolveWorkspace
+	mcp.sandboxDirectory = s.mcpManager.sandboxDirectory
 	ext := &Service{stateDir: root, scope: s.scope, skillManager: skills, mcpManager: mcp}
 	if !manage {
 		// Viewing a canvas or sending a first turn must not allocate an empty

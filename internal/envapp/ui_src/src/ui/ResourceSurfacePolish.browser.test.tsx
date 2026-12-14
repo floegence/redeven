@@ -77,6 +77,7 @@ it.each([{ width: 320, viewport: 320 }, { width: 544, viewport: 544 }, { width: 
   const types = baseCopy.settings.permissionTypes;
   const copy = { ...baseCopy, settings: { ...baseCopy.settings, permissionTypes: {
     readonly: { ...types.readonly, description: longDescription },
+    workspace: { ...types.workspace, description: longDescription },
     approval_required: { ...types.approval_required, description: longDescription },
     full_access: { ...types.full_access, description: longDescription },
   } } };

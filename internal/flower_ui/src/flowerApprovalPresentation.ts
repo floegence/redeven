@@ -5,6 +5,7 @@ export type FlowerApprovalPresentationCopy = Readonly<{
   editFile: string;
   runCommand: string;
   accessNetwork: string;
+  workspace?: Readonly<{ workspaceRead: string; workspaceWrite: string; workspaceConnect: string; workspaceOnce: string; workspaceHost: string }>;
   outsideWorkspaceRisk: string;
   writesFilesRisk: string;
   executeRequestedAction: string;
@@ -63,7 +64,11 @@ export function presentFlowerApproval(
     operationLabel = copy.accessNetwork;
     displayTargets = networkTargets.map((target) => target.label);
   }
-  const risk = action.summary.risk?.trim() || [
+  const access = copy.workspace;
+  const grants = targetsOfKind(targets, 'workspace_read', 'workspace_write', 'workspace_connect');
+  const host = targetsOfKind(targets, 'host_execution').length > 0;
+  const accessRisk = host ? access?.workspaceHost : grants.length ? access?.workspaceOnce : '';
+  const risk = accessRisk || action.summary.risk?.trim() || [
     action.summary.flags?.includes('open_world') ? copy.outsideWorkspaceRisk : '',
     operationKind === 'file' && action.summary.effects?.includes('write') ? copy.writesFilesRisk : '',
   ].filter(Boolean).join(' ');
@@ -78,7 +83,11 @@ export function presentFlowerApproval(
     ...(risk ? { risk } : {}),
     targets: displayTargets,
     ...(command ? { command } : {}),
-    details: workingDirectories.map((target) => copy.workingDirectory(target.label)),
+    details: [
+      ...workingDirectories.map((target) => copy.workingDirectory(target.label)),
+      ...grants.map(target => `${target.kind === 'workspace_connect' ? access?.workspaceConnect : target.kind === 'workspace_write' ? access?.workspaceWrite : access?.workspaceRead} · ${target.label}`),
+      ...targetsOfKind(targets, 'access_reason').map(target => target.label),
+    ],
     ...(description && description !== operationLabel ? { description } : {}),
   };
 }

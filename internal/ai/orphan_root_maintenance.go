@@ -209,7 +209,7 @@ func (service *Service) AdoptOrphanCanonicalRoot(ctx context.Context, req AdoptO
 		return 0, errors.New("orphan adoption model is not configured")
 	}
 	switch req.PermissionType {
-	case config.AIPermissionReadonly, config.AIPermissionApprovalRequired, config.AIPermissionFullAccess:
+	case config.AIPermissionReadonly, config.AIPermissionWorkspace, config.AIPermissionApprovalRequired, config.AIPermissionFullAccess:
 	default:
 		return 0, errors.New("orphan adoption permission is invalid")
 	}

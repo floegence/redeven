@@ -13,7 +13,7 @@ import (
 const (
 	threadstoreSchemaKind           = "ai_threadstore_product_v1"
 	threadstoreMinimumSchemaVersion = 1
-	threadstoreCurrentSchemaVersion = 21
+	threadstoreCurrentSchemaVersion = 22
 )
 
 // CurrentSchemaVersion returns the product-only threadstore schema version.
@@ -56,6 +56,7 @@ func threadstoreSchemaSpecWithPendingInputMigration(ctx context.Context, migrate
 			{FromVersion: 18, ToVersion: 19, Apply: migrateWorkspaceOwner},
 			{FromVersion: 19, ToVersion: 20, Apply: migrateThreadstoreV19ToV20},
 			{FromVersion: 20, ToVersion: 21, Apply: migrateSidePrincipal},
+			{FromVersion: 21, ToVersion: 22, Apply: migrateWorkspacePermission},
 		},
 		Verify: verifyThreadstoreSchema,
 	}
@@ -138,6 +139,7 @@ CREATE INDEX idx_ai_thread_settings_endpoint_pinned_created ON ai_thread_setting
 		addWorkspaceOwner,
 		addSideThreadOwnership,
 		addSidePrincipal,
+		addWorkspacePermission,
 	}
 	for _, build := range builders {
 		if err := build(tx); err != nil {
@@ -645,4 +647,38 @@ func migrateThreadstoreV11ToV12(tx *sql.Tx) error {
 		return err
 	}
 	return verifyProductSchemaVersion(tx, 12)
+}
+
+func migrateWorkspacePermission(tx *sql.Tx) error {
+	if err := verifyProductSchemaVersion(tx, 21); err != nil {
+		return err
+	}
+	if err := addWorkspacePermission(tx); err != nil {
+		return err
+	}
+	return verifyProductSchemaVersion(tx, 22)
+}
+
+// SQLite cannot extend a CHECK in place. Keep historical admissions and their
+// frozen configuration byte-for-byte, including legacy empty configurations.
+func addWorkspacePermission(tx *sql.Tx) error {
+	_, err := tx.Exec(`
+ALTER TABLE ai_flower_execution_authority RENAME TO ai_flower_execution_authority_v21;
+CREATE TABLE ai_flower_execution_authority (
+  request_key TEXT PRIMARY KEY,
+  thread_id TEXT NOT NULL,
+  turn_id TEXT NOT NULL DEFAULT '',
+  endpoint_id TEXT NOT NULL,
+  namespace_public_id TEXT NOT NULL DEFAULT '',
+  channel_id TEXT NOT NULL DEFAULT '',
+  user_public_id TEXT NOT NULL,
+  user_email TEXT NOT NULL DEFAULT '',
+  permission_type TEXT NOT NULL CHECK(permission_type IN ('readonly', 'approval_required', 'full_access', 'workspace')),
+  created_at_unix_ms INTEGER NOT NULL,
+  execution_config_json TEXT NOT NULL DEFAULT '');
+INSERT INTO ai_flower_execution_authority SELECT * FROM ai_flower_execution_authority_v21;
+DROP TABLE ai_flower_execution_authority_v21;
+CREATE INDEX idx_ai_flower_execution_authority_thread_turn ON ai_flower_execution_authority(thread_id, turn_id, created_at_unix_ms DESC);
+CREATE INDEX idx_ai_flower_execution_authority_endpoint_thread ON ai_flower_execution_authority(endpoint_id, thread_id, created_at_unix_ms DESC);`)
+	return err
 }

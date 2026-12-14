@@ -144,7 +144,7 @@ export type FlowerExtensionsAdapter = Readonly<{
 }>;
 export type SkillImportInput = Readonly<{ scope: string; url: string; repo: string; ref: string; paths: string[]; overwrite: boolean }>;
 export type MCPServerIdentity = Readonly<{ id: string; revision: number }>;
-export type MCPWorkspace = Readonly<{ mode: 'managed' | 'directory'; path?: string }>;
+export type MCPWorkspace = Readonly<{ mode: 'managed' | 'directory'; path?: string; sandbox?: boolean }>;
 export type MCPServerInput = Readonly<{
   workspace?: MCPWorkspace;
   auth_method?: 'headers' | 'oauth';

@@ -77,6 +77,7 @@ import {
 import { ActivityFieldRows } from './ActivityFieldRows';
 import { ActivityFieldText } from './ActivityFieldText';
 import { createActivityFieldPresentation } from './activityFieldPresentation';
+import { FlowerWorkspaceAccessDialog } from './FlowerWorkspaceAccess';
 import { FlowerActivityRows } from './FlowerActivityRows';
 import { useSettingsPanelHost } from '../../settings_ui/src/SettingsPanelHost';
 import { FlowerComputerConnections, type FlowerRequestedComputerAccess } from './FlowerComputerConnections';
@@ -507,8 +508,8 @@ type PendingAdmissionHandoff = Readonly<{
 
 const SIDEBAR_STABLE_LIVE_STATUSES = new Set<FlowerThreadStatus>(['running']);
 const PENDING_NEW_THREAD_ID = '__new_thread__';
-const FLOWER_PERMISSION_TYPES: readonly FlowerPermissionType[] = ['readonly', 'approval_required', 'full_access'];
-const FLOWER_PERMISSION_ICONS = { readonly: Eye, approval_required: ShieldCheck, full_access: Unlock } satisfies Record<FlowerPermissionType, typeof Eye>;
+const FLOWER_PERMISSION_TYPES: readonly FlowerPermissionType[] = ['readonly', 'approval_required', 'workspace', 'full_access'];
+const FLOWER_PERMISSION_ICONS = { readonly: Eye, approval_required: ShieldCheck, workspace: Shield, full_access: Unlock } satisfies Record<FlowerPermissionType, typeof Eye>;
 const FLOWER_COMPOSER_COMMAND_MENU_ID = 'flower-composer-command-menu';
 const flowerComposerCommandOptionID = (command: string) => `flower-composer-command-${command.slice(1)}`;
 const FLOWER_COMPOSER_CONTROL_ORDER: readonly FlowerComposerControlID[] = ['permission', 'model_reasoning', 'read_only'];
@@ -1258,6 +1259,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [transcriptLayoutRevision, setTranscriptLayoutRevision] = createSignal(0);
   const [subagentDropdownOpen, setSubagentDropdownOpen] = createSignal(false);
   const [settledSubagentsExpanded, setSettledSubagentsExpanded] = createSignal(false);
+  const [workspaceAccessThread, setWorkspaceAccessThread] = createSignal<string>();
   const [permissionMenuOpen, setPermissionMenuOpen] = createSignal(false);
   const [permissionMenuActiveIndex, setPermissionMenuActiveIndex] = createSignal(0);
   const [pendingPermissionPatch, setPendingPermissionPatch] = createSignal<PendingPermissionPatch | null>(null);
@@ -3023,13 +3025,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   createEffect(() => {
     if (!canPickWorkingDirectory() || props.engaged === false) setWorkingDirectoryPickerOpen(false);
   });
+  const permissionOptions = createMemo<readonly FlowerPermissionType[]>(() => props.adapter.workspaceAccess ? FLOWER_PERMISSION_TYPES : FLOWER_PERMISSION_TYPES.filter(value => value !== 'workspace'));
+  createEffect(() => {
+    if (workspaceAccessThread() !== selectedThreadID() || composerPermissionType() !== 'workspace') setWorkspaceAccessThread(undefined);
+  });
   const permissionOptionID = (permissionType: FlowerPermissionType) => `flower-composer-permission-${permissionType}`;
   const clampPermissionMenuIndex = (index: number): number => {
-    const count = FLOWER_PERMISSION_TYPES.length;
+    const count = permissionOptions().length;
     return ((index % count) + count) % count;
   };
   const setPermissionMenuIndexForType = (permissionType: FlowerPermissionType) => {
-    const index = FLOWER_PERMISSION_TYPES.indexOf(permissionType);
+    const index = permissionOptions().indexOf(permissionType);
     setPermissionMenuActiveIndex(index >= 0 ? index : 0);
   };
   const permissionMenuItems = () => Array.from(permissionMenuRef?.querySelectorAll<HTMLButtonElement>('.flower-permission-menu-item:not(:disabled)') ?? []);
@@ -3037,7 +3043,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const nextIndex = clampPermissionMenuIndex(index);
     setPermissionMenuActiveIndex(nextIndex);
     queueMicrotask(() => {
-      const item = permissionMenuItems().find((button) => button.dataset.permissionType === FLOWER_PERMISSION_TYPES[nextIndex]);
+      const item = permissionMenuItems().find((button) => button.dataset.permissionType === permissionOptions()[nextIndex]);
       item?.focus();
     });
   };
@@ -3287,7 +3293,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       event.preventDefault();
       openPermissionMenu();
       if (event.key === 'ArrowUp') {
-        queueMicrotask(() => focusPermissionMenuItem(FLOWER_PERMISSION_TYPES.length - 1));
+        queueMicrotask(() => focusPermissionMenuItem(permissionOptions().length - 1));
       }
     }
   };
@@ -3314,7 +3320,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     if (event.key === 'End') {
       event.preventDefault();
-      focusPermissionMenuItem(FLOWER_PERMISSION_TYPES.length - 1);
+      focusPermissionMenuItem(permissionOptions().length - 1);
     }
   };
   const requestComposerFocus = (
@@ -9790,6 +9796,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             {permissionContents()}
           </button>
         </Show>
+        <Show when={interactive() && composerPermissionType() === 'workspace' && selectedThreadID() && props.adapter.workspaceAccess}>
+          <button type="button" class="flower-workspace-settings" title={copy().settings.workspaceManage}
+            aria-label={copy().settings.workspaceManage} aria-haspopup="dialog" onClick={() => setWorkspaceAccessThread(selectedThreadID())}>
+            <Settings class="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </Show>
       </div>
     );
   };
@@ -11894,6 +11906,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       editFile: copy().chat.toolApprovalEditFile,
       runCommand: copy().chat.toolApprovalRunCommand,
       accessNetwork: copy().chat.toolApprovalAccessNetwork,
+      workspace: copy().settings,
       outsideWorkspaceRisk: copy().chat.toolApprovalOutsideWorkspaceRisk,
       writesFilesRisk: copy().chat.toolApprovalWritesFilesRisk,
       executeRequestedAction: copy().chat.toolApprovalExecuteRequestedAction,
@@ -15218,11 +15231,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           data-floe-local-interaction-surface="true"
           role="listbox"
           aria-label={copy().chat.permissionSelectorLabel}
-          aria-activedescendant={permissionOptionID(FLOWER_PERMISSION_TYPES[permissionMenuActiveIndex()] ?? composerPermissionType() ?? 'readonly')}
+          aria-activedescendant={permissionOptionID(permissionOptions()[permissionMenuActiveIndex()] ?? composerPermissionType() ?? 'readonly')}
           onKeyDown={handlePermissionMenuKeyDown}
         >
           <div class="flower-permission-menu-caption" aria-hidden="true">{copy().chat.permissionSelectorLabel}</div>
-          <For each={FLOWER_PERMISSION_TYPES}>
+          <For each={permissionOptions()}>
             {(permissionType, index) => {
               const itemCopy = createMemo(() => copy().settings.permissionTypes[permissionType]);
               const selected = createMemo(() => composerPermissionType() === permissionType);
@@ -16924,6 +16937,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         <Suspense fallback={<div class="flower-settings-skeleton flower-loading-rows" aria-hidden="true"><span /><span /><span /><span /></div>}>
           <div inert={!settingsReady() || surfaceReadOnly()} aria-busy={settingsLoading()}>
           <FlowerSettingsSurface
+            permissionOptions={permissionOptions()}
             modelFile={props.adapter.modelFile ? async command => { const result = await props.adapter.modelFile!(command); if (command.action === 'apply') await refreshSettingsForRevision(true); return result; } : undefined}
             onDiscoverModels={props.adapter.discoverProviderModels}
             chatGPTAuth={props.adapter.chatGPTAuth ? accountAction : undefined}
@@ -17193,6 +17207,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </div>
       </ConfirmDialog>
       <DialogPlacementProvider mode="global">
+        <Show keyed when={workspaceAccessThread() === selectedThreadID() && composerPermissionType() === 'workspace' && props.adapter.workspaceAccess && workspaceAccessThread()}>
+          {threadID => <FlowerWorkspaceAccessDialog threadID={threadID} copy={copy()} access={props.adapter.workspaceAccess!}
+            renderPicker={workingDirectoryPickerAvailable() ? (select, close) => <FlowerWorkingDirPickerDialog
+              open onOpenChange={open => { if (!open) close(); }} scopeKey={filesystemScopeKey()}
+              scrollViewportProps={props.filesystemScrollViewportProps}
+              directoryFavorites={props.adapter.directoryFavorites?.(() => copy().filesystemPicker.favoritesLoadFailed)}
+              loadPathContext={async () => mapFilesystemPickerContext(await props.adapter.getWorkingDirectoryPathContext!(), () => copy().filesystemPicker)}
+              loadDirectory={async (path, options) => mapFilesystemPickerEntries(await props.adapter.listWorkingDirectoryEntries!({ path, showHidden: options.showHidden }))}
+              copy={copy().filesystemPicker} formatError={error => formatFilesystemPickerError(error, copy().filesystemPicker)}
+              title={copy().settings.workspaceManage} confirmText={copy().chat.workingDirPickerConfirm} onSelect={select}
+            /> : undefined}
+            close={() => { setWorkspaceAccessThread(undefined); permissionTrigger()?.focus(); }} />}
+        </Show>
         {rootMessageEdit.dialog()}
         {privateMessageEdit.dialog()}
       </DialogPlacementProvider>

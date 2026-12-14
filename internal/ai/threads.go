@@ -1739,6 +1739,7 @@ func (s *Service) setThreadPermissionType(ctx context.Context, meta *session.Met
 	if err := db.UpdateThreadPermissionType(ctx, endpointID, threadID, permissionTypeString(normalizedPermissionType)); err != nil {
 		return err
 	}
+	s.workspaceGrants.clear(threadID)
 	s.requestCanonicalThreadSummary(endpointID, threadID)
 	return nil
 }
@@ -2017,6 +2018,7 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 	s.mu.Unlock()
 	releaseCtx, releaseCancel := context.WithTimeout(ctxOrBackground(ctx), time.Second)
 	for _, deletedID := range transportThreadIDs {
+		s.workspaceGrants.clear(deletedID.String())
 		s.forgetFlowerRuntimeThread(deletedID.String())
 		pool.releaseThread(deletedID.String())
 		desktop.releaseThreadTransport(releaseCtx, deletedID.String())

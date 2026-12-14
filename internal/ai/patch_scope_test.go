@@ -220,7 +220,7 @@ func TestPatchCommitRechecksLogicalPaths(t *testing.T) {
 			writes := 0
 			mutations, err := commitPatchPlans(t.Context(), scope, plans, func(path string, data []byte, mode fs.FileMode) error {
 				writes++
-				if err := atomicWriteFile(path, data, mode); err != nil {
+				if err := scope.Registry.ReplaceFile(path, data, mode); err != nil {
 					return err
 				}
 				swap()
@@ -312,7 +312,7 @@ func TestPatchCancellationRetainsConfirmedPrefix(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	mutations, err := commitPatchPlans(ctx, scope, plans, func(path string, data []byte, mode fs.FileMode) error {
-		if err := atomicWriteFile(path, data, mode); err != nil {
+		if err := scope.Registry.ReplaceFile(path, data, mode); err != nil {
 			return err
 		}
 		cancel()

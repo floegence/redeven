@@ -1,7 +1,7 @@
 import { fetchLocalApiJSON } from './localApi';
 import type { AIPermissionType, AgentSettingsResponse, SettingsUpdateResponse } from '../pages/settings/types';
 
-const PERMISSION_TYPES: readonly AIPermissionType[] = ['readonly', 'approval_required', 'full_access'];
+const PERMISSION_TYPES: readonly AIPermissionType[] = ['readonly', 'approval_required', 'workspace', 'full_access'];
 
 function isPermissionType(value: unknown): value is AIPermissionType {
   return typeof value === 'string' && PERMISSION_TYPES.includes(value as AIPermissionType);

@@ -229,6 +229,18 @@ export type FlowerSettingsCopy = Readonly<{
   connectingBrowser: string;
   connectBrowserEmpty: string;
   connectBrowserFailed: string;
+  workspaceManage: string;
+  workspaceRead: string;
+  workspaceWrite: string;
+  workspaceConnect: string;
+  workspaceOnce: string;
+  workspaceHost: string;
+  workspaceUnavailable: string;
+  workspaceLifetime: string;
+  workspaceAdd: string;
+  workspaceRemove: string;
+  workspaceError: string;
+  workspaceScratch: string;
   permissionTypes: Readonly<Record<FlowerPermissionType, Readonly<{
     label: string;
     description: string;
@@ -1915,7 +1927,23 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     connectingBrowser: 'Connecting…',
     connectBrowserEmpty: 'Enter a browser connection address.',
     connectBrowserFailed: 'Could not connect the browser.',
+    workspaceManage: 'Workspace access',
+    workspaceRead: 'Read only',
+    workspaceWrite: 'Read and write',
+    workspaceConnect: 'Network',
+    workspaceOnce: 'Allow once',
+    workspaceHost: 'Run once on the host outside the sandbox',
+    workspaceUnavailable: 'Command isolation is unavailable. Check the project path and runtime sandbox support.',
+    workspaceLifetime: 'Extra access ends on mode change or restart. Running commands keep their original access.',
+    workspaceAdd: 'Add access',
+    workspaceRemove: 'Revoke',
+    workspaceError: 'Check the directory or host and port, then try again.',
+    workspaceScratch: 'Private scratch',
     permissionTypes: {
+      workspace: {
+        label: 'Workspace',
+        description: 'Edit project files and run isolated commands. Offline by default.',
+      },
       readonly: {
         label: 'Read only',
         description: 'Read and search only. No shell, file edits, or write tools.',

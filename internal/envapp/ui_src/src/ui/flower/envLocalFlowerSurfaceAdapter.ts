@@ -318,7 +318,7 @@ function positiveInteger(raw: unknown): number | undefined {
 
 function normalizePermissionType(raw: unknown): FlowerPermissionType {
   const value = trim(raw).toLowerCase();
-  if (value === 'readonly' || value === 'full_access') return value;
+  if (value === 'workspace' || value === 'readonly' || value === 'full_access') return value;
   return 'approval_required';
 }
 
@@ -650,6 +650,10 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
         method: 'PATCH',
         body: JSON.stringify(body),
       }),
+      workspaceAccess: (threadID, change) => fetchFlowerJSON(
+        `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/workspace-access`,
+        change ? { method: 'PATCH', body: JSON.stringify(change) } : { method: 'GET' },
+      ),
       movePinnedThread: (threadID, input) => fetchFlowerJSON(
         `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/pin-position`,
         { method: 'PATCH', body: JSON.stringify(input) },

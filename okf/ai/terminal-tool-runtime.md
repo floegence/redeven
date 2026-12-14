@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: AI terminal tool runtime
 tags: [ai, terminal, tools, runtime]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -58,6 +58,14 @@ identities immediately and remain shutdown errors, never trigger replay.
 
 All terminal outcomes settle passively via `CompleteHostWork` with `Notify: false`. Update the original tool and retained output without a turn/provider call. Later ordinary preparation includes unobserved completion once; explicit observation suppresses it. Observe the existing process when completion matters. Historical continuation turns remain readable.
 
+## Workspace launches
+
+[Workspace access](tool-permission-runtime.md#workspace-access) uses a non-login shell, a minimal environment, private scratch for HOME and temporary files, and read-only platform tools. macOS uses Seatbelt via `sandbox-exec`. Linux amd64 and arm64 require `/usr/bin/bwrap` with user namespaces, descriptor binds and seccomp support. A fixed probe tests the policy before command admission. Missing isolation blocks launch. The runtime never retries the command outside isolation.
+
+Default networking is offline. An authorized `host:port` enables an HTTPS CONNECT proxy with exact targets and public-address checks. Linux relays over a private namespace bridge. Direct outbound access stays blocked. The proxy closes when its command ends. A destination grant covers the TCP tunnel, including data sent to that destination.
+
+Interactive parent commands can request `read_dirs`, `write_dirs` or `connect` with `access_reason`. `host_execution` requests separate one-command host access with no initial input or other grant. Both use Floret approval and disable subsequent input to that command. The approval shows reason, command, resolved cwd and requested access. Running command metadata distinguishes `workspace`, `workspace_once` and `host_once`.
+
 # Boundaries
 
 Published Floret binds output atomically before dispatch. Repair UTF-8 and append chunks up to 4,000 bytes before cache eviction, without holding process state during I/O. Stop capture on uncertain append, never resend. Drain before master close. Floret owns byte counts, repaired-byte SHA-256, seal/completeness and quota/failure; none proves command success.
@@ -98,3 +106,5 @@ status or provider dispatch.
 - [Cleanup](../../internal/ai/terminal_process_cleanup_unix_test.go): ignored-HUP
   children, exit codes, Stop/Close/cancellation/timeouts/input failures, pinned
   identity, failure admission and unrelated-process isolation.
+
+[Native process and proxy checks](../../internal/sandbox/policy_test.go) require an isolated test host with `FLOWER_NATIVE_SANDBOX_TEST=1`. Optional `FLOWER_PUBLIC_CONNECT_TEST=1` additionally requires public DNS and reachability for `example.com:443`.

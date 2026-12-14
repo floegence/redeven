@@ -30,6 +30,7 @@ import (
 	"github.com/floegence/redeven/internal/logsafe"
 	"github.com/floegence/redeven/internal/okf"
 	"github.com/floegence/redeven/internal/processenv"
+	"github.com/floegence/redeven/internal/sandbox"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/tessiven"
 )
@@ -2566,6 +2567,14 @@ func (r *run) toolReadonlyFind(ctx context.Context, root string, namePattern str
 			return filepath.SkipAll
 		}
 		if path != resolvedRoot {
+			if scope.Sandbox != nil {
+				if _, e := scope.Registry.Resolve(path, filesystemscope.ResolveOptions{}); e != nil {
+					if entry.IsDir() {
+						return filepath.SkipDir
+					}
+					return nil
+				}
+			}
 			name := entry.Name()
 			if !includeHidden && strings.HasPrefix(name, ".") {
 				if entry.IsDir() {
@@ -2786,7 +2795,7 @@ func (r *run) grepReadonlyFile(ctx context.Context, scope runPathScope, path str
 		out.Truncated = true
 		return err
 	}
-	content, err := os.ReadFile(path)
+	content, err := scope.Registry.ReadFile(path)
 	if err != nil {
 		return nil
 	}
@@ -3417,14 +3426,6 @@ var (
 	errToolPathMustAbsolute = &aitools.ToolError{Code: aitools.ErrorCodeInvalidPath, Message: "path must be absolute"}
 )
 
-func (r *run) workingDirAbs() (string, error) {
-	scope, err := r.runPathScope()
-	if err != nil {
-		return "", err
-	}
-	return scope.WorkingDirAbs, nil
-}
-
 func (r *run) selectedDirectoryAvailable() bool {
 	if r.scope == nil {
 		return false
@@ -3434,6 +3435,8 @@ func (r *run) selectedDirectoryAvailable() bool {
 }
 
 type runPathScope struct {
+	Grants        []WorkspaceGrant
+	Sandbox       *sandbox.Policy
 	Registry      *filesystemscope.Registry
 	WorkingDirAbs string
 }
@@ -3474,7 +3477,7 @@ func (s runPathScope) ResolveTargetPath(path string) (string, error) {
 	return resolved.RealAbs, nil
 }
 
-func (r *run) runPathScope() (runPathScope, error) {
+func (r *run) basePathScope() (runPathScope, error) {
 	workingDir := strings.TrimSpace(r.workingDir)
 	if workingDir == "" {
 		return runPathScope{}, errEmptyWorkingDir
@@ -3537,25 +3540,6 @@ func (r *run) runPathScope() (runPathScope, error) {
 	return runPathScope{Registry: registry, WorkingDirAbs: resolved.RealAbs}, nil
 }
 
-func (r *run) resolveToolPath(raw string, workingDirAbs string) (string, error) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return "", errInvalidToolPath
-	}
-	scope, err := r.runPathScope()
-	if err != nil {
-		return "", errInvalidWorkingDir
-	}
-	if strings.TrimSpace(workingDirAbs) != "" {
-		scope.WorkingDirAbs = strings.TrimSpace(workingDirAbs)
-	}
-	resolved, err := scope.ResolveTargetPath(raw)
-	if err != nil {
-		return "", errInvalidToolPath
-	}
-	return resolved, nil
-}
-
 func mapToolCwdError(err error) error {
 	switch {
 	case err == nil:
@@ -3606,7 +3590,7 @@ func (r *run) toolApplyPatch(ctx context.Context, patchText string) (any, error)
 	}, nil
 }
 
-func (r *run) normalizeTerminalExecCwd(cwd string, workdir string) (string, error) {
+func (scope runPathScope) terminalCwd(cwd string, workdir string) (string, error) {
 	cwd = strings.TrimSpace(cwd)
 	workdir = strings.TrimSpace(workdir)
 	if cwd == "" {
@@ -3615,15 +3599,11 @@ func (r *run) normalizeTerminalExecCwd(cwd string, workdir string) (string, erro
 	if workdir == "" {
 		return cwd, nil
 	}
-	workingDirAbs, err := r.workingDirAbs()
-	if err != nil {
-		return "", mapToolCwdError(err)
-	}
-	resolvedCwd, err := r.resolveToolPath(cwd, workingDirAbs)
+	resolvedCwd, err := scope.ResolveTargetPath(cwd)
 	if err != nil {
 		return "", &aitools.ToolError{Code: aitools.ErrorCodeInvalidPath, Message: "invalid cwd"}
 	}
-	resolvedWorkdir, err := r.resolveToolPath(workdir, workingDirAbs)
+	resolvedWorkdir, err := scope.ResolveTargetPath(workdir)
 	if err != nil {
 		return "", &aitools.ToolError{Code: aitools.ErrorCodeInvalidPath, Message: "invalid cwd"}
 	}
@@ -3668,7 +3648,7 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		ToolName: "terminal_exec",
 		Args:     cloneAnyMap(args),
 	}
-	_, _, err := r.authorizeToolExecutionFromSnapshot(ctx, toolID, "terminal_exec")
+	auth, _, err := r.authorizeToolExecutionFromSnapshot(ctx, toolID, "terminal_exec")
 	if err != nil {
 		return outcome, aitools.ClassifyError(err)
 	}
@@ -3686,20 +3666,17 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 	if len(parsed.Stdin) > 200_000 {
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeInvalidArguments, Message: "stdin too large", Retryable: false}
 	}
-	cwd, err := r.normalizeTerminalExecCwd(parsed.Cwd, parsed.Workdir)
+	scope, cwdAbs, err := r.commandScope(auth.PermissionType, args)
 	if err != nil {
 		return outcome, aitools.ClassifyError(err)
 	}
-	workingDirAbs, err := r.workingDirAbs()
-	if err != nil {
-		return outcome, aitools.ClassifyError(mapToolCwdError(err))
-	}
-	if strings.TrimSpace(cwd) == "" {
-		cwd = workingDirAbs
-	}
-	cwdAbs, err := r.resolveToolPath(cwd, workingDirAbs)
-	if err != nil {
-		return outcome, aitools.ClassifyError(mapToolCwdError(err))
+	extra, host := terminalAccess(args)
+	oneShot := auth.PermissionType == FlowerPermissionWorkspace && (host || len(extra) > 0)
+	if auth.PermissionType == FlowerPermissionWorkspace {
+		authorized, ok := ctx.Value(workspaceCommandKey{}).(string)
+		if !ok || authorized != cwdAbs || !host && scope.Sandbox == nil {
+			return outcome, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "Workspace authorization changed. No command was started."}
+		}
 	}
 	terminalHost := r.host.terminal
 	if terminalHost == nil {
@@ -3720,11 +3697,20 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 	if canonicalRunID == "" || canonicalThreadID == "" || canonicalTurnID == "" {
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: "Terminal execution identity is unavailable", Retryable: false}
 	}
-	taskEnv, err := r.taskEnvironment(prependRedevenBinToEnv(processenv.Current()))
+	var env []string
+	if auth.PermissionType == FlowerPermissionWorkspace {
+		env = []string{"PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME=" + r.agentHomeDir, "LANG=en_US.UTF-8", "TERM=xterm-256color"}
+	} else {
+		env = prependRedevenBinToEnv(processenv.Current())
+	}
+	taskEnv, err := r.taskEnvironment(env)
 	if err != nil {
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: err.Error()}
 	}
 	startRequest := terminalProcessStartRequest{
+		Owner: r.workspaceOwner(), Grants: scope.Grants,
+		Sandbox:           scope.Sandbox,
+		OneShot:           oneShot,
 		WorkspaceLifetime: r.product.workspaceLifetime,
 		CatalogEndpointID: r.host.catalogEndpointID,
 		ProcessID:         processID,
@@ -3859,6 +3845,9 @@ func (r *run) toolTerminalWrite(processID string, input string) (any, error) {
 	proc, err := r.terminalProcessForTool(processID)
 	if err != nil {
 		return r.unavailableTerminalControl(context.Background(), processID, "write")
+	}
+	if !proc.permitsInput(r.currentPermissionType(), r.workspaceOwner(), r.host.workspaceGrants) {
+		return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "This process has different access. No input was sent."}
 	}
 	snapshot, err := proc.Write(input)
 	r.observeTerminalOutputEncodingRepair(snapshot, "write")

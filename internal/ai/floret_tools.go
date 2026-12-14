@@ -90,6 +90,9 @@ func buildFloretTools(r *run, activeTools []ToolDef, webBindings ...map[string]w
 			toolDef,
 			decode,
 			func(inv fltools.Invocation[map[string]any]) ([]fltools.ResourceRef, error) {
+				if authorizationSnapshot.PermissionType == FlowerPermissionWorkspace && inv.Name == "terminal_exec" {
+					return r.workspaceTerminalResources(inv)
+				}
 				if isExtensionTool(inv.Name) {
 					return r.extensionResources(context.Background(), inv.Name, inv.Args)
 				}
@@ -579,6 +582,11 @@ func floretPermissionForInvocation(permissionType FlowerPermissionType, def Tool
 	toolName := strings.TrimSpace(def.Name)
 	resourceKinds := floretToolResourceKinds(toolName)
 	decision := permissionDecisionForTool(permissionType, def)
+	if permissionType == FlowerPermissionWorkspace && toolName == "terminal_exec" {
+		if grants, host := terminalAccess(args); host || len(grants) > 0 {
+			decision = ApprovalDecisionAsk
+		}
+	}
 	return fltools.PermissionSpec{Mode: floretPermissionMode(decision), ResourceKinds: resourceKinds}
 }
 

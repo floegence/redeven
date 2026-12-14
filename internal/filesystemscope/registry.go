@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -72,13 +73,14 @@ type privateRoot struct {
 }
 
 type Registry struct {
-	privateRoots  []privateRoot
-	mu            sync.RWMutex
-	revision      uint64
-	homeAbs       string
-	defaultRootID string
-	roots         []Root
-	byID          map[string]Root
+	hiddenPaths, readOnlyPaths []string
+	privateRoots               []privateRoot
+	mu                         sync.RWMutex
+	revision                   uint64
+	homeAbs                    string
+	defaultRootID              string
+	roots                      []Root
+	byID                       map[string]Root
 }
 
 func NewRegistry(cfg *config.Config) (*Registry, error) {
@@ -279,6 +281,26 @@ func (r *Registry) Resolve(path string, opts ResolveOptions) (ResolvedPath, erro
 		}
 		if !info.IsDir() {
 			return ResolvedPath{}, ErrPathNotDirectory
+		}
+	}
+	if r.hiddenPaths != nil {
+		// Both sides of a link must be inside the authorized tree. An alias in
+		// a read-only directory cannot confer access to a writable target.
+		if logicalAbs != realAbs {
+			logical, err := r.resolveRealLocked(input, logicalAbs, logicalAbs)
+			if err != nil {
+				return ResolvedPath{}, err
+			}
+			resolved.Permissions.Write = resolved.Permissions.Write && logical.Permissions.Write
+			resolved.Permissions.Read = resolved.Permissions.Read && logical.Permissions.Read
+		}
+		physical, logical := strings.ToLower(realAbs), strings.ToLower(logicalAbs)
+		matches := func(path string) bool { return pathWithin(physical, path) || pathWithin(logical, path) }
+		if slices.ContainsFunc(r.hiddenPaths, matches) {
+			return ResolvedPath{}, ErrPathOutsideScope
+		}
+		if slices.ContainsFunc(r.readOnlyPaths, matches) {
+			resolved.Permissions.Write = false
 		}
 	}
 	if opts.ForWrite {
@@ -536,4 +558,21 @@ func (r *Registry) WithPrivateRoot(parent, own string) (*Registry, error) {
 	}
 	sort.SliceStable(out.roots, func(i, j int) bool { return len(out.roots[i].PathReal) > len(out.roots[j].PathReal) })
 	return out, nil
+}
+
+// NewRestrictedRegistry adds immutable exclusions, including future paths, to
+// an isolated registry. Logical and resolved paths must both satisfy them.
+func NewRestrictedRegistry(cwd string, roots []Root, hidden, readonly []string) (*Registry, error) {
+	r, err := NewIsolatedRegistry(cwd, roots)
+	if err != nil {
+		return nil, err
+	}
+	r.hiddenPaths = make([]string, len(hidden))
+	for i, path := range hidden {
+		r.hiddenPaths[i] = strings.ToLower(path)
+	}
+	for _, path := range readonly {
+		r.readOnlyPaths = append(r.readOnlyPaths, strings.ToLower(path))
+	}
+	return r, nil
 }

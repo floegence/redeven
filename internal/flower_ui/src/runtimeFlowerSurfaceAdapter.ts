@@ -43,7 +43,7 @@ import type {
   FlowerThreadSnapshot, FlowerThreadSummary,
   FlowerThreadView,
   FlowerThreadPinMetadata,
-  FlowerThreadPinPosition,
+  FlowerThreadPinPosition, FlowerWorkspaceAccess,
   FlowerLiveStreamConnectInput,
   FlowerLiveStreamEnvelope,
   FlowerHistoryRequest, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerRuntimeUpdate, FlowerParentEventQuery, FlowerParentEventPage,
@@ -154,6 +154,7 @@ export type FlowerRuntimeTransport = Readonly<{
   stopRunningCommand?: FlowerSurfaceAdapter['stopRunningCommand'];
   markThreadRead(threadID: string, input: MarkThreadReadInput): Promise<MarkThreadReadResponse>;
   patchThread(threadID: string, input: ThreadPatchInput): Promise<RuntimeThreadPatchResponse>;
+  workspaceAccess?: FlowerWorkspaceAccess;
   movePinnedThread?(threadID: string, input: FlowerThreadPinPosition): Promise<{ pins: readonly RuntimeThreadPinMetadata[] }>;
   reorderQueuedTurns?(threadID: string, orderedQueueIDs: readonly string[]): Promise<unknown>;
   deleteQueuedTurn?(threadID: string, queueID: string): Promise<unknown>;
@@ -690,6 +691,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
         return result.pins.map(mapThreadPinMetadata);
       },
     } : {}),
+    workspaceAccess: options.transport.workspaceAccess,
     setThreadPermissionType: async (threadID: string, permissionType: FlowerPermissionType) => {
       const tid = trim(threadID);
       if (!tid) throw new Error(missingThreadIDMessage(options));
@@ -926,7 +928,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
   };
   // Read-only affordances and captured commands observe the same current authority.
   const mutations = new Set<keyof FlowerSurfaceAdapter>([
-    'operateSubagentInput', 'renameThread', 'setThreadPinned', 'movePinnedThread', 'setThreadPermissionType',
+    'operateSubagentInput', 'renameThread', 'setThreadPinned', 'movePinnedThread', 'workspaceAccess', 'setThreadPermissionType',
     'setThreadModel', 'setThreadReasoningSelection', 'reorderQueuedTurns', 'deleteQueuedTurn', 'prepareQueuedTurnDraft',
     'prepareMessageEdit', 'editLastMessage', 'loadMessageEditHistory', 'takeBackQueuedTurn', 'editQueuedTurn', 'sendQueuedTurnNow', 'forkThread', 'deleteThread',
     'loadAttachmentCapability', 'createAttachmentStagingScope', 'bindAttachmentStagingScope', 'releaseAttachmentStagingScope',

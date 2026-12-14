@@ -31,6 +31,7 @@ type promptWorkspaceContext struct {
 }
 
 type promptEnvironmentFacts struct {
+	WorkspaceNetwork   []string
 	WorkingDir         string
 	AgentHomeDir       string
 	FilesystemRoots    []promptFilesystemRootFact
@@ -83,7 +84,11 @@ func collectPromptWorkspaceContext(ctx context.Context, r *run, permission Flowe
 			return workspace
 		}
 		if taskPathWithin(ruleDirectory, space.Root) {
-			ruleDirectory = r.projectDir
+			if permission == FlowerPermissionWorkspace {
+				ruleDirectory = ""
+			} else {
+				ruleDirectory = r.projectDir
+			}
 		}
 	}
 	if ruleDirectory != "" {
@@ -103,8 +108,18 @@ func collectPromptEnvironmentFacts(r *run, permission FlowerPermissionType) prom
 	}
 	out.WorkingDir = promptWorkingDirForRun(r)
 	out.AgentHomeDir = strings.TrimSpace(r.agentHomeDir)
-	if r.scope != nil {
-		ctx := r.scope.PathContext()
+	registry := r.scope
+	if permission == FlowerPermissionWorkspace {
+		registry = nil
+		out.AgentHomeDir = ""
+		if scope, err := r.workspaceScope(r.host.workspaceGrants.list(r.workspaceOwner())); err == nil {
+			registry = scope.Registry
+			out.AgentHomeDir = scope.Sandbox.Scratch
+			out.WorkspaceNetwork = scope.Sandbox.Connect
+		}
+	}
+	if registry != nil {
+		ctx := registry.PathContext()
 		out.FilesystemRoots = make([]promptFilesystemRootFact, 0, len(ctx.Roots))
 		for _, root := range ctx.Roots {
 			out.FilesystemRoots = append(out.FilesystemRoots, promptFilesystemRootFact{
@@ -134,13 +149,23 @@ func (r *run) collectPromptRepoRuleFiles(ctx context.Context, workingDir string)
 	if err != nil {
 		return discovery, errors.New("repository rule discovery requires an authorized working directory")
 	}
-	// Git root discovery bounds applicable rule sources; workspace status is
-	// queried only through tools when the model needs it.
-	probeCtx, cancel := context.WithTimeout(ctx, promptRuleRootProbeTimeout)
-	repoRoot, probeErr := gitutil.ResolveTopLevel(probeCtx, workingDir)
-	cancel()
-	if probeErr != nil && !errors.Is(probeErr, gitutil.ErrNotRepository) {
-		return discovery, fmt.Errorf("cannot determine repository rule scope: %w", probeErr)
+	// A workspace already has an explicit rule boundary. Avoid invoking a host
+	// git process or traversing parent repositories outside that boundary.
+	repoRoot := ""
+	if scope.Sandbox != nil {
+		for _, root := range scope.Sandbox.Roots {
+			if taskPathWithin(workingDir, root.Path) && len(root.Path) > len(repoRoot) {
+				repoRoot = root.Path
+			}
+		}
+	} else {
+		probeCtx, cancel := context.WithTimeout(ctx, promptRuleRootProbeTimeout)
+		var probeErr error
+		repoRoot, probeErr = gitutil.ResolveTopLevel(probeCtx, workingDir)
+		cancel()
+		if probeErr != nil && !errors.Is(probeErr, gitutil.ErrNotRepository) {
+			return discovery, fmt.Errorf("cannot determine repository rule scope: %w", probeErr)
+		}
 	}
 	dirs, err := promptRuleSearchDirs(workingDir, repoRoot)
 	if err != nil {
@@ -252,7 +277,7 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 	if workspace.WorkingDirUnavailable {
 		runtimeLines = append(runtimeLines, "- The selected directory is unavailable. Do not substitute another directory for relative paths. Restore access or select an available directory in a new conversation.")
 	}
-	if r.projectDir != "" && r.projectDir != workspace.Environment.WorkingDir {
+	if permission != FlowerPermissionWorkspace && r.projectDir != "" && r.projectDir != workspace.Environment.WorkingDir {
 		runtimeLines = append(runtimeLines, "- Project directory: "+r.projectDir+". This is an explicit task target, not the default working directory or a permission grant. Use explicit paths or a command's cwd when working in this project.")
 	}
 	if threadID := strings.TrimSpace(r.threadID); threadID != "" {
@@ -276,25 +301,29 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 		}
 	}
 	runtimeLines = append(runtimeLines, renderPromptEnvironmentFactsLines(workspace.Environment)...)
-	manager := r.ensureSkillManager()
-	if manager == nil {
-		return nil, fmt.Errorf("%w: skill catalog unavailable", flruntime.ErrModelContextUnavailable)
-	}
-	catalog, err := manager.modelContextCatalog(ctx, permissionTypeString(permission))
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
+	var catalog []SkillMeta
+	if permission != FlowerPermissionWorkspace {
+		manager := r.ensureSkillManager()
+		if manager == nil {
+			return nil, fmt.Errorf("%w: skill catalog unavailable", flruntime.ErrModelContextUnavailable)
 		}
-		return nil, fmt.Errorf("%w: %v", flruntime.ErrModelContextUnavailable, err)
-	}
-	if r.pluginFlower != nil {
-		selected := make([]SkillMeta, 0, len(catalog))
-		for _, skill := range catalog {
-			if slices.Contains(r.pluginFlower.grants.Skills, skill.Name) && r.pluginFlower.skillDependencies(ctx, r.mcpManager, skill.Dependencies) == nil {
-				selected = append(selected, skill)
+		var err error
+		catalog, err = manager.modelContextCatalog(ctx, permissionTypeString(permission))
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
 			}
+			return nil, fmt.Errorf("%w: %v", flruntime.ErrModelContextUnavailable, err)
 		}
-		catalog = selected
+		if r.pluginFlower != nil {
+			selected := make([]SkillMeta, 0, len(catalog))
+			for _, skill := range catalog {
+				if slices.Contains(r.pluginFlower.grants.Skills, skill.Name) && r.pluginFlower.skillDependencies(ctx, r.mcpManager, skill.Dependencies) == nil {
+					selected = append(selected, skill)
+				}
+			}
+			catalog = selected
+		}
 	}
 	work, err := r.resolveFlowerWork(ctx)
 	if err != nil {
@@ -357,6 +386,13 @@ func renderPromptEnvironmentFactsLines(env promptEnvironmentFacts) []string {
 		if len(rootParts) > 0 {
 			lines = append(lines, fmt.Sprintf("- Filesystem roots: %s", strings.Join(rootParts, "; ")))
 		}
+	}
+	if env.PermissionType == FlowerPermissionWorkspace {
+		network := "offline"
+		if len(env.WorkspaceNetwork) > 0 {
+			network = "HTTPS CONNECT only: " + strings.Join(env.WorkspaceNetwork, ", ")
+		}
+		lines = append(lines, "- Workspace network: "+network)
 	}
 	permissionType := env.PermissionType
 	lines = append(lines, fmt.Sprintf("- Permission type: %s", permissionTypeString(permissionType)))

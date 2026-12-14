@@ -34,7 +34,7 @@ function normalizeRuntimeServiceSnapshot(value: unknown) {
 
 describe('runtimeService', () => {
   it('requires authenticated placement bridge admission', () => {
-    expect(RUNTIME_SERVICE_COMPATIBILITY_EPOCH).toBe(76);
+    expect(RUNTIME_SERVICE_COMPATIBILITY_EPOCH).toBe(77);
     expect(RUNTIME_SERVICE_MINIMUM_DESKTOP_VERSION).toBe('v0.13.0');
     expect(RUNTIME_SERVICE_MINIMUM_RUNTIME_VERSION).toBe('v0.13.0');
   });

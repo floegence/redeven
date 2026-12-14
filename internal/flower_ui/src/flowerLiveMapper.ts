@@ -73,7 +73,7 @@ function trim(value: unknown): string {
 
 function normalizePermissionType(value: unknown): FlowerPermissionType | undefined {
   const raw = trim(value).toLowerCase();
-  if (raw === 'readonly' || raw === 'approval_required' || raw === 'full_access') return raw;
+  if (raw === 'workspace' || raw === 'readonly' || raw === 'approval_required' || raw === 'full_access') return raw;
   return undefined;
 }
 

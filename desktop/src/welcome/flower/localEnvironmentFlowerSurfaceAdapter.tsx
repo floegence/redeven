@@ -400,7 +400,7 @@ function positiveInteger(raw: unknown): number | undefined {
 
 function normalizePermissionType(raw: unknown): FlowerPermissionType {
   const value = trim(raw).toLowerCase();
-  if (value === 'readonly' || value === 'full_access') return value;
+  if (value === 'workspace' || value === 'readonly' || value === 'full_access') return value;
   return 'approval_required';
 }
 
@@ -974,6 +974,9 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
         'PATCH',
         `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}`,
         body,
+      ),
+      workspaceAccess: (threadID, change) => runtimeJSON(
+        bridge, change ? 'PATCH' : 'GET', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/workspace-access`, change,
       ),
       movePinnedThread: (threadID, input) => runtimeJSON(
         bridge, 'PATCH', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/pin-position`, input,

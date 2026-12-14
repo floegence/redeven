@@ -40,7 +40,7 @@ type FlowerSettingsDraftBuildResult =
   | Readonly<{ ok: false; error: string }>;
 
 const AUTO_SAVE_DELAY_MS = 700;
-const PERMISSION_TYPE_ORDER: readonly FlowerPermissionType[] = ['readonly', 'approval_required', 'full_access'];
+const PERMISSION_TYPE_ORDER: readonly FlowerPermissionType[] = ['readonly', 'approval_required', 'workspace', 'full_access'];
 
 function trim(value: unknown): string {
   return String(value ?? '').trim();
@@ -136,6 +136,7 @@ function normalizeProviderForSave(provider: FlowerProviderDraft): FlowerProvider
 }
 
 export type FlowerSettingsSurfaceProps = Readonly<{
+  permissionOptions?: readonly FlowerPermissionType[];
   modelFile?: import('../contracts/flowerSurfaceContracts').FlowerSurfaceAdapter['modelFile'];
   active?: boolean;
   chatGPTAuth?: import('../contracts/flowerSurfaceContracts').FlowerChatGPTAuth;
@@ -161,6 +162,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const [providers, setProviders] = createSignal<readonly FlowerProviderDraft[]>([]);
   const [currentModelID, setCurrentModelID] = createSignal('');
   const [providerToggleSaving, setProviderToggleSaving] = createSignal(false);
+  const permissionOptions = () => props.permissionOptions ?? PERMISSION_TYPE_ORDER;
   const [permissionType, setPermissionType] = createSignal<FlowerPermissionType>('approval_required');
   const [confirmedPermissionType, setConfirmedPermissionType] = createSignal<FlowerPermissionType>('approval_required');
   const [permissionDirty, setPermissionDirty] = createSignal(false);
@@ -235,9 +237,9 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
     }
   };
   const movePermissionType = (delta: number) => {
-    const currentIndex = Math.max(0, PERMISSION_TYPE_ORDER.indexOf(permissionType()));
-    const nextIndex = (currentIndex + delta + PERMISSION_TYPE_ORDER.length) % PERMISSION_TYPE_ORDER.length;
-    choosePermissionType(PERMISSION_TYPE_ORDER[nextIndex], true);
+    const currentIndex = Math.max(0, permissionOptions().indexOf(permissionType()));
+    const nextIndex = (currentIndex + delta + permissionOptions().length) % permissionOptions().length;
+    choosePermissionType(permissionOptions()[nextIndex], true);
   };
   const onPermissionTypeKeyDown = (event: KeyboardEvent) => {
     switch (event.key) {
@@ -650,7 +652,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
             />
             <div class="flower-settings-section-content">
               <div class="flower-settings-permission-grid" role="radiogroup" aria-label={copy().defaultPermissionTitle} aria-orientation="vertical">
-                <For each={PERMISSION_TYPE_ORDER}>
+                <For each={permissionOptions()}>
                   {kind => {
                     const item = () => copy().permissionTypes[kind];
                     const active = () => permissionType() === kind;

@@ -1014,7 +1014,7 @@ func skillMatchesPermission(hints []string, permission string) bool {
 
 func isKnownPermissionTypeString(value string) bool {
 	switch strings.TrimSpace(strings.ToLower(value)) {
-	case string(FlowerPermissionReadonly), string(FlowerPermissionApprovalRequired), string(FlowerPermissionFullAccess):
+	case string(FlowerPermissionWorkspace), string(FlowerPermissionReadonly), string(FlowerPermissionApprovalRequired), string(FlowerPermissionFullAccess):
 		return true
 	default:
 		return false

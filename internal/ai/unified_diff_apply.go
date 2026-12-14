@@ -652,7 +652,7 @@ func applyParsedPatch(ctx context.Context, scope runPathScope, parsed parsedPatc
 	}
 	// Complete planning before the first effect. A single-file atomic replacement
 	// does not make a multi-file patch atomic; retain confirmed operations on error.
-	mutations, err := commitPatchPlans(ctx, scope, plans, atomicWriteFile, os.Remove)
+	mutations, err := commitPatchPlans(ctx, scope, plans, scope.Registry.ReplaceFile, scope.Registry.RemoveFile)
 	parsed.mutations = mutations
 	return parsed, err
 }
@@ -686,9 +686,6 @@ func commitPatchPlans(ctx context.Context, scope runPathScope, plans []patchFile
 				return failure(err)
 			}
 		} else if plan.write {
-			if err := os.MkdirAll(filepath.Dir(plan.newAbs), 0755); err != nil {
-				return failure(err)
-			}
 			if err := write(plan.newAbs, plan.contents, plan.perm); err != nil {
 				return failure(err)
 			}
@@ -743,7 +740,7 @@ func validatePatchSource(scope runPathScope, plan patchFilePlan) error {
 	if err := validatePatchTarget(scope, plan.oldInput, plan.oldAbs); err != nil {
 		return err
 	}
-	current, err := os.ReadFile(plan.oldAbs)
+	current, err := scope.Registry.ReadFile(plan.oldAbs)
 	if err != nil {
 		return err
 	}
@@ -761,7 +758,7 @@ func validatePatchPlan(scope runPathScope, plan patchFilePlan) error {
 		return err
 	}
 	if plan.newAbs != "" && plan.newAbs != plan.oldAbs {
-		current, err := os.ReadFile(plan.newAbs)
+		current, err := scope.Registry.ReadFile(plan.newAbs)
 		if plan.destinationExisted {
 			if err != nil {
 				return err
@@ -796,7 +793,7 @@ func buildPatchFilePlan(scope runPathScope, fd unifiedDiffFile) (patchFilePlan, 
 		if oldPath == "/dev/null" {
 			return patchFilePlan{}, errors.New("invalid delete diff: old path is /dev/null")
 		}
-		originalBytes, err := os.ReadFile(oldAbs)
+		originalBytes, err := scope.Registry.ReadFile(oldAbs)
 		if err != nil {
 			return patchFilePlan{}, err
 		}
@@ -819,7 +816,7 @@ func buildPatchFilePlan(scope runPathScope, fd unifiedDiffFile) (patchFilePlan, 
 	perm := fs.FileMode(0o644)
 	var fileBytes []byte
 	if oldPath != "/dev/null" {
-		b, err := os.ReadFile(baselineAbs)
+		b, err := scope.Registry.ReadFile(baselineAbs)
 		if err != nil {
 			return patchFilePlan{}, err
 		}
@@ -846,7 +843,7 @@ func buildPatchFilePlan(scope runPathScope, fd unifiedDiffFile) (patchFilePlan, 
 	var destinationBaseline []byte
 	destinationExisted := false
 	if newAbs != oldAbs {
-		destinationBaseline, err = os.ReadFile(newAbs)
+		destinationBaseline, err = scope.Registry.ReadFile(newAbs)
 		if err == nil {
 			destinationExisted = true
 		} else if !errors.Is(err, os.ErrNotExist) {
@@ -947,34 +944,4 @@ func normalizePatchLineUnicode(s string) string {
 		"\u00a0", " ",
 	)
 	return replacer.Replace(s)
-}
-
-func atomicWriteFile(path string, data []byte, perm fs.FileMode) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".redeven-apply-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	cleanup := func() {
-		_ = tmp.Close()
-		_ = os.Remove(tmpName)
-	}
-	if _, err := tmp.Write(data); err != nil {
-		cleanup()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		cleanup()
-		return err
-	}
-	if err := os.Chmod(tmpName, perm&0777); err != nil {
-		_ = os.Remove(tmpName)
-		return err
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		_ = os.Remove(tmpName)
-		return err
-	}
-	return nil
 }

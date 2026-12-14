@@ -493,3 +493,24 @@ it('bounds reply choices in the published companion and preserves them through c
   expect(resolveWorkbenchWheelRouting({ target: scroll, disablePanZoom: false, selectedWidgetId: 'reply-widget' }).kind).toBe('local_surface');
   expect(resolveWorkbenchWheelRouting({ target: scroll, disablePanZoom: false, selectedWidgetId: null }).kind).toBe('canvas_zoom');
 });
+
+
+it('shows the exact one-command scope and separates host execution from workspace grants', async () => {
+  const fixture = mountApprovals(2, { full: true, transformAction: (action, index) => ({
+    ...action,
+    summary: { ...action.summary, targets: [
+      { kind: 'working_directory', label: '/projects/app' },
+      { kind: 'access_reason', label: 'Verify the release' },
+      ...(index ? [{ kind: 'host_execution', label: 'once' }] : [
+        { kind: 'workspace_read', label: '/projects/docs' },
+        { kind: 'workspace_write', label: '/projects/reports' },
+        { kind: 'workspace_connect', label: 'registry.npmjs.org:443' },
+      ]),
+    ] },
+  }) });
+  await waitFor(() => fixture.mount.querySelectorAll('.flower-approval-risk').length === 2);
+  for (const label of ['/projects/app', 'Verify the release', 'Read only · /projects/docs', 'Read and write · /projects/reports',
+    'Network · registry.npmjs.org:443', 'Run once on the host outside the sandbox']) {
+    expect(fixture.mount.textContent).toContain(label);
+  }
+});

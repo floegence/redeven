@@ -1,5 +1,6 @@
 export const extensionMessages = {
   "en-US": {
+    "workspaceSandbox": "Isolate this server in its working directory without network access",
     "workspaceTitle": "Working directory",
     "workspaceManaged": "Managed by Redeven",
     "workspaceDirectory": "Choose a directory",
@@ -67,6 +68,7 @@ export const extensionMessages = {
     "oauthLocalOnly": "Sign in on the device hosting this connection."
   },
   "zh-CN": {
+    "workspaceSandbox": "在工作目录中隔离此服务器并禁止联网",
     "workspaceTitle": "工作目录",
     "workspaceManaged": "由 Redeven 管理",
     "workspaceDirectory": "指定目录",
@@ -131,6 +133,7 @@ export const extensionMessages = {
     "oauthLocalOnly": "请在托管此连接的设备上登录。"
   },
   "zh-TW": {
+    "workspaceSandbox": "將此伺服器隔離在工作目錄中並禁止連網",
     "workspaceTitle": "工作目錄",
     "workspaceManaged": "由 Redeven 管理",
     "workspaceDirectory": "指定目錄",
@@ -195,6 +198,7 @@ export const extensionMessages = {
     "oauthLocalOnly": "請在託管此連線的裝置上登入。"
   },
   "de-DE": {
+    "workspaceSandbox": "Server im Arbeitsverzeichnis ohne Netzwerkzugriff isolieren",
     "workspaceTitle": "Arbeitsverzeichnis",
     "workspaceManaged": "Von Redeven verwaltet",
     "workspaceDirectory": "Verzeichnis angeben",
@@ -262,6 +266,7 @@ export const extensionMessages = {
     "oauthLocalOnly": "Melden Sie sich auf dem Gerät an, das diese Verbindung hostet."
   },
   "es-ES": {
+    "workspaceSandbox": "Aislar el servidor en su directorio de trabajo sin acceso a la red",
     "workspaceTitle": "Directorio de trabajo",
     "workspaceManaged": "Gestionado por Redeven",
     "workspaceDirectory": "Elegir un directorio",
@@ -330,6 +335,7 @@ export const extensionMessages = {
     "oauthLocalOnly": "Inicia sesión en el dispositivo que aloja esta conexión."
   },
   "fr-FR": {
+    "workspaceSandbox": "Isoler le serveur dans son dossier de travail sans accès au réseau",
     "workspaceTitle": "Répertoire de travail",
     "workspaceManaged": "Géré par Redeven",
     "workspaceDirectory": "Choisir un répertoire",
@@ -398,6 +404,7 @@ export const extensionMessages = {
     "oauthLocalOnly": "Connectez-vous sur l’appareil qui héberge cette connexion."
   },
   "ja-JP": {
+    "workspaceSandbox": "作業ディレクトリ内でサーバーを隔離し、ネットワークを遮断",
     "workspaceTitle": "作業ディレクトリ",
     "workspaceManaged": "Redeven が管理",
     "workspaceDirectory": "ディレクトリを指定",
@@ -462,6 +469,7 @@ export const extensionMessages = {
     "oauthLocalOnly": "この接続をホストするデバイスでログインしてください。"
   },
   "ko-KR": {
+    "workspaceSandbox": "작업 디렉터리에서 서버를 격리하고 네트워크 차단",
     "workspaceTitle": "작업 디렉터리",
     "workspaceManaged": "Redeven에서 관리",
     "workspaceDirectory": "디렉터리 지정",
@@ -526,6 +534,7 @@ export const extensionMessages = {
     "oauthLocalOnly": "이 연결을 호스팅하는 기기에서 로그인하세요."
   },
   "pt-BR": {
+    "workspaceSandbox": "Isolar o servidor na pasta de trabalho sem acesso à rede",
     "workspaceTitle": "Diretório de trabalho",
     "workspaceManaged": "Gerenciado pelo Redeven",
     "workspaceDirectory": "Escolher um diretório",
@@ -594,6 +603,7 @@ export const extensionMessages = {
     "oauthLocalOnly": "Entre no dispositivo que hospeda esta conexão."
   },
   "ru-RU": {
+    "workspaceSandbox": "Изолировать сервер в рабочем каталоге без доступа к сети",
     "workspaceTitle": "Рабочая папка",
     "workspaceManaged": "Управляется Redeven",
     "workspaceDirectory": "Указать папку",

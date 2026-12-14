@@ -5854,6 +5854,30 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"detail": resp}})
 			return
 
+		case action == "workspace-access" && len(parts) == 2 && (r.Method == http.MethodGet || r.Method == http.MethodPatch):
+			meta, ok := g.requirePermission(w, r, requiredPermissionFull)
+			if !ok || !g.requireAIService(w, aiSvc) {
+				return
+			}
+			var change *ai.WorkspaceAccessChange
+			if r.Method == http.MethodPatch {
+				dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+				dec.DisallowUnknownFields()
+				if dec.Decode(&change) != nil || change == nil || dec.Decode(&struct{}{}) != io.EOF {
+					writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid workspace change"})
+					return
+				}
+			}
+			view, err := aiSvc.WorkspaceAccess(r.Context(), meta, threadID, change)
+			if err != nil {
+				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
+				return
+			}
+			if change != nil {
+				g.appendAudit(meta, "ai_workspace_access", "success", map[string]any{"thread_id": threadID, "action": change.Action, "kind": change.Grant.Kind}, nil)
+			}
+			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: view})
+			return
 		case action == "pin-position" && len(parts) == 2 && r.Method == http.MethodPatch:
 			meta, ok := g.requirePermission(w, r, requiredPermissionFull)
 			if !ok || !g.requireAIService(w, aiSvc) {

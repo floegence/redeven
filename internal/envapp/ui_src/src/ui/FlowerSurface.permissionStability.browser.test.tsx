@@ -24,6 +24,7 @@ async function mount(width = 1280) {
   let revision = 1;
   const client: ReturnType<typeof adapter> = {
     ...adapter(),
+    workspaceAccess: async () => ({ directory: '/project', scratch: '/scratch', backend: 'Seatbelt', available: true, grants: [] }),
     loadSettings: vi.fn(async () => ({ ...settingsSnapshot(), defaults: { permission_type: 'full_access' as const } })),
     loadAttachmentCapability: async () => ({ model_id: 'openai/gpt-5.2', revision: 'toolbar-test', enabled: true, supports_long_text: true,
       max_attachments: 10, max_file_size_bytes: 1_000_000, max_total_size_bytes: 2_000_000,
@@ -150,7 +151,7 @@ it('keeps the page stationary through repeated permission opens and gives each m
     const menu = document.querySelector<HTMLElement>('.flower-permission-menu')!;
     expect(menu.contains(document.activeElement)).toBe(true);
     const icons = [...menu.querySelectorAll('.flower-permission-menu-icon')].map(icon => icon.innerHTML);
-    expect(new Set(icons).size).toBe(3);
+    expect(new Set(icons).size).toBe(4);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => !menu.isConnected);
   }
@@ -242,7 +243,7 @@ it.each([1280, 390])('keeps mode icons synchronized through keyboard selection a
   const more = host.querySelector<HTMLButtonElement>('.flower-composer-more-button');
   if (width < 768) await userEvent.click(more!);
   const trigger = document.querySelector<HTMLButtonElement>('button.flower-permission-trigger')!;
-  for (const [key, mode] of [['Home', 'readonly'], ['ArrowDown', 'approval_required'], ['End', 'full_access']] as const) {
+  for (const [key, mode] of [['Home', 'readonly'], ['ArrowDown', 'approval_required'], ['ArrowDown', 'workspace'], ['End', 'full_access']] as const) {
     await userEvent.click(trigger);
     await waitFor(() => document.querySelector('.flower-permission-menu')?.contains(document.activeElement) === true);
     await userEvent.keyboard(`{${key}}`);
@@ -255,4 +256,34 @@ it.each([1280, 390])('keeps mode icons synchronized through keyboard selection a
     expect(host.querySelector('.flower-composer textarea')).toBe(editor);
     expect(editor.value).toBe('Retain draft and permission context 中文');
   }
+});
+
+it.each([390, 1280])('manages scoped workspace access without changing threads at %ipx', async width => {
+  await page.viewport(width, 850);
+  const current = thread({ permission_type: 'workspace', messages: [] });
+  const client: ReturnType<typeof adapter> = {
+    ...adapter(true), listThreads: async () => [current], loadThread: async () => liveBootstrap(current),
+    setThreadPermissionType: async () => liveBootstrap(current),
+    workspaceAccess: async (id, change) => {
+      expect(id).toBe(current.thread_id);
+      return { directory: '/projects/demo', scratch: '/private/scratch', backend: 'Seatbelt', available: true,
+        grants: change?.action === 'add' ? [change.grant] : [] };
+    },
+  };
+  renderSurfaceWithAdapterProps(client, { focusThreadRequest: { request_id: 'access', thread_id: current.thread_id } });
+  await waitFor(() => Boolean(document.querySelector('.flower-workspace-settings, .flower-composer-more-button')));
+  if (!document.querySelector('.flower-workspace-settings')) await userEvent.click(document.querySelector('.flower-composer-more-button')!);
+  await waitFor(() => Boolean(document.querySelector('.flower-workspace-settings')));
+  await userEvent.click(document.querySelector('.flower-workspace-settings')!);
+  await waitFor(() => Boolean(document.querySelector('.flower-workspace-body input')));
+  const body = document.querySelector<HTMLElement>('.flower-workspace-body')!;
+  expect(body.textContent).toContain('/projects/demo');
+  await userEvent.fill(body.querySelector('input')!, '/projects/library');
+  await userEvent.click(body.querySelector('button[type=submit]')!);
+  await expect.poll(() => body.querySelector('.flower-workspace-grant')?.textContent).toContain('/projects/library');
+  expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
+  await userEvent.click(body.querySelector('.flower-workspace-grant button')!);
+  await expect.poll(() => body.querySelector('.flower-workspace-grant')).toBeNull();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => !document.querySelector('.flower-workspace-body'));
 });

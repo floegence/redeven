@@ -131,7 +131,7 @@ func TestThreadWorkspacePackagedExecution(t *testing.T) {
 	if _, err := r.toolFileWrite(t.Context(), FileWriteArgs{FilePath: "evidence.txt", Content: "owned"}); err != nil {
 		t.Fatal(err)
 	}
-	cwd, err := r.workingDirAbs()
+	_, cwd, err := r.commandScope(r.currentPermissionType(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
