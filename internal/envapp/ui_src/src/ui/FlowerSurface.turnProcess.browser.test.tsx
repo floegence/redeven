@@ -60,7 +60,8 @@ it('shows the current tool heading on a folded published sequence until the turn
   const concurrent = [...current.querySelectorAll<HTMLElement>('[data-flower-sequence-preview]')];
   expect(concurrent.map(tool => tool.innerText.trim())).toEqual(['Run command: Inspect build 2', 'Run command: Inspect build 1']);
   expect(Math.abs(concurrent[0].getBoundingClientRect().top - concurrent[1].getBoundingClientRect().top)).toBeLessThanOrEqual(1);
-  expect(typewriter(concurrent[0])).toBeDefined();
+  expect(typewriter(concurrent[0])).toBeUndefined();
+  expect(current.querySelector('.flower-tool-sequence-summary')?.getAnimations().some(animation => animation.id === 'flower-fold-label')).toBe(true);
   expect(typewriter(concurrent[1])).toBeUndefined();
   expect(typewriter(single())).toBeDefined();
   expect(read.mock.calls.every(([, request]) => request.parent.kind !== 'sequence')).toBe(true);

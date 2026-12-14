@@ -139,7 +139,11 @@ it.each(['tool', 'tool body', 'completed', 'body', 'long body', 'partial tool bo
     await read.promise;
     await paint(); await paint();
     gate.resolve();
-    if (deferredBody) { await bodyRead.promise; await paint(); await paint(); bodyGate.resolve(); }
+    if (deferredBody) {
+      await bodyRead.promise; await paint(); await paint();
+      if (boundary !== 'partial tool body') expect([...root.querySelectorAll('[data-flower-reading-item="answer"] p')].at(-1)?.textContent).toBe(sentinel);
+      bodyGate.resolve();
+    }
     if (boundary === 'partial tool body') {
       await expect.poll(() => Boolean(root.querySelector('[data-flower-reading-item="answer"] .flower-history-body-control'))).toBe(true);
       await expect.poll(() => root.querySelector('[data-flower-reading-item="answer"] [data-flower-passage-text]')?.textContent === text).toBe(true);

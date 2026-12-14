@@ -6,7 +6,7 @@ import { deepActiveElement, composedEventTarget } from '@floegence/floe-webapp-c
 import { applyFlowerChildChange, type FlowerChildChange } from './flowerChildDirectory';
 import { createMessageEditAvailability } from './composer/createMessageEditAvailability';
 import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
-import { FlowerReadingMessage, FlowerReadingRangeBody, useReadingMessageOwner, type ReadingMessageOwner } from './FlowerReadingMessage';
+import { FlowerReadingBody, FlowerReadingMessage, useReadingMessageOwner, type ReadingMessageOwner } from './FlowerReadingMessage';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
@@ -2260,10 +2260,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       }
     };
     const actions = (entry: MessageEntry, latest: boolean) => {
-      if (scope.readOnly() || scope.waiting() || entry.message.status === 'sending' || !scope.api()?.prepareMessageEdit || !scope.api()?.editLastMessage) return;
+      if (scope.readOnly() || entry.message.status === 'sending' || !scope.api()?.prepareMessageEdit || !scope.api()?.editLastMessage) return;
       const draft = editableMessage();
       const eligible = draft?.item_id === entry.message.id;
       const useConfirmed = (run: (target: FlowerMessageEditDraft) => void) => {
+        if (scope.waiting()) return;
         if (draft && eligible) { run(draft); return; }
         const selection = messageEditSelectionController;
         void availability.request(true).then(confirmed => {
@@ -2277,12 +2278,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       // history key (like its editable source) always comes from Floret.
       const hasVersion = draft ? Boolean(draft.revision_request_key) : entry.message.id.startsWith('user:edit-message:');
       return {
-        request: () => { if (!draft) void availability.request().catch(() => {}); },
+        request: () => { if (!draft && !scope.waiting()) void availability.request().catch(() => {}); },
         edit: candidate ? () => useConfirmed(() => openMessageEdit(entry)) : undefined,
         version: candidate && hasVersion && scope.api()?.loadMessageEditHistory ? () => useConfirmed(target => {
           if (target.revision_request_key) void openMessageVersion(entry, target.revision_request_key);
         }) : undefined,
-        busy: messageVersionLoading() || Boolean(currentMessageEdit()), reading: availability.pending(),
+        busy: messageVersionLoading() || Boolean(currentMessageEdit()), reading: availability.pending(), syncing: scope.waiting(),
       };
     };
     return { currentMessageEdit, input: () => messageEditInput, actions,
@@ -13626,15 +13627,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       />
     </Show>;
     const assistantCopyLayout = createMemo(() => message().role === 'assistant' && block().block_type !== 'thinking');
-    const RangeBody: Component = () => {
-      const boundary = (direction: 'before' | 'after') => historyProseBoundary(() => reading!.threadID, viewportScope, reading!.node.key.id, direction,
-        signal => requestReadingText(reading!, direction, signal, 'visible', reading!.presentedText?.()),
-        () => documentVisible() && surfaceEngaged() && !companionCollapsed() && reading!.presentedText?.() !== undefined);
-      return <FlowerReadingRangeBody markdown={message().role !== 'user' && markdown()} formatLabel={copy().chat.history.expand}
-        boundary={boundary} footer={<Show when={assistantCopyLayout()}><AnswerFooter /></Show>} />;
-    };
+    const boundary = (direction: 'before' | 'after') => historyProseBoundary(() => reading!.threadID, viewportScope, reading!.node.key.id, direction,
+      signal => requestReadingText(reading!, direction, signal, 'visible', reading!.presentedText?.()),
+      () => documentVisible() && surfaceEngaged() && !companionCollapsed() && reading!.presentedText?.() !== undefined);
     const ContentBody: Component = () => (
-      <Show when={reading?.node.textRange || reading?.presentedText?.() !== undefined} fallback={<CompleteContentBody />}><RangeBody /></Show>
+      <FlowerReadingBody markdown={message().role !== 'user' && markdown()} formatLabel={copy().chat.history.expand}
+        boundary={boundary} footer={<Show when={assistantCopyLayout()}><AnswerFooter /></Show>}>
+        <CompleteContentBody />
+      </FlowerReadingBody>
     );
     const CompleteContentBody: Component = () => (
       <Show when={thinking() && message().body_pending?.kind === 'text' && !message().live && !message().body_pending?.retained}
@@ -13645,16 +13645,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const MarkdownBody: Component = () => (
       <Show
         when={markdown() && (message().role !== 'user' || formattedUser?.())}
-        fallback={<><span class="flower-message-plain-text">{block().content}</span><AnswerFooter /></>}
+        fallback={<><span class="flower-message-plain-text">{reading?.presentedText?.() ?? block().content}</span><AnswerFooter /></>}
       >
         <FlowerMarkdownBlock diagramLabels={copy().chat.diagram}
-          content={block().content}
+          content={reading?.presentedText?.() ?? block().content}
           userLineBreaks={message().role === 'user'}
           textSource={message().text_source}
           footer={assistantCopyLayout() ? <AnswerFooter /> : undefined}
           sources={message().role === 'assistant' ? block().sources : undefined}
           citationLabels={message().role === 'assistant' ? { sources: copy().chat.citationSources, unavailable: copy().chat.citationUnavailable } : undefined}
-          streaming={streaming()}
+          streaming={streaming() || reading?.presentedText?.() !== undefined}
           mediaLabels={message().role === 'assistant' ? copy().chat.media : undefined}
           mediaEnabled={message().role === 'assistant'}
           linkDirectory={thread()?.working_dir}

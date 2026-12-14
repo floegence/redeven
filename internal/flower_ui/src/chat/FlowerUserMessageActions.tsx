@@ -10,6 +10,7 @@ export type UserEditActions = {
   version?: () => void;
   busy?: boolean;
   reading?: boolean;
+  syncing?: boolean;
 };
 
 export type UserMessageEditScope = {
@@ -54,9 +55,9 @@ export function FlowerUserMessageActions(props: {
       aria-label={formatLabel()} title={formatLabel()} onClick={() => props.toggle?.()}>
       <Show when={props.formatted} fallback={<Eye class="h-3.5 w-3.5" aria-hidden="true"/>}><FileText class="h-3.5 w-3.5" aria-hidden="true"/></Show>
     </button></Show>
-    <Show when={props.editing?.edit}><button type="button" class="flower-message-action" data-flower-message-edit={props.id} aria-busy={Boolean(props.editing?.reading)} disabled={props.editing?.busy}
+    <Show when={props.editing?.edit}><button type="button" class="flower-message-action" data-flower-message-edit={props.id} aria-busy={Boolean(props.editing?.reading || props.editing?.syncing)} aria-disabled={props.editing?.syncing || undefined} disabled={props.editing?.busy}
       aria-label={props.labels.messageEditTitle} title={props.labels.messageEditTitle} onClick={() => props.editing?.edit?.()}><Pencil class="h-3.5 w-3.5" aria-hidden="true"/></button></Show>
-    <Show when={props.editing?.version}><button type="button" class="flower-message-action" disabled={props.editing?.busy}
+    <Show when={props.editing?.version}><button type="button" class="flower-message-action" aria-busy={props.editing?.syncing || undefined} aria-disabled={props.editing?.syncing || undefined} disabled={props.editing?.busy}
       aria-label={props.labels.messageEditPrevious} title={props.labels.messageEditPrevious} onClick={() => props.editing?.version?.()}><Clock class="h-3.5 w-3.5" aria-hidden="true"/></button></Show>
     {props.children}
   </div>;

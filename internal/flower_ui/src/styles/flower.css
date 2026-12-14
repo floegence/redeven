@@ -4476,6 +4476,11 @@
   opacity: 0.4;
 }
 
+.flower-message-action-row-user .flower-message-action[aria-disabled='true'][aria-busy='true']:not(:disabled) {
+  cursor: progress;
+  opacity: 1;
+}
+
 .flower-message-copy-button[data-copied='true'] {
   color: color-mix(in srgb, var(--primary) 72%, var(--foreground) 18%);
   opacity: 1;
@@ -12949,7 +12954,6 @@ button.flower-attachment-preview-trigger:disabled {
   font-size: 0.8125rem;
   line-height: 1.125rem;
 }
-.flower-reading-timeline .flower-turn-activity-preview { margin-block-start: var(--flower-transcript-row-gap); }
 .flower-turn-summary-label { padding-right: 1.25rem; }
 .flower-turn-header-label { display: flex; align-items: center; min-width: 0; overflow: hidden; }
 .flower-turn-header-text { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }

@@ -3,7 +3,7 @@ import { createEffect, createMemo, onCleanup, onMount, type Accessor } from 'sol
 const ease = 'cubic-bezier(0.22, 0.61, 0.36, 1)';
 
 export function animateFlowerFoldLabel(node: HTMLElement) {
-  return node.animate([{ opacity: 0.82, translate: '0 2px' }, { opacity: 1, translate: '0 0' }], { id: 'flower-fold-label', duration: 180, easing: ease });
+  return node.animate([{ opacity: 0.82 }, { opacity: 1 }], { id: 'flower-fold-label', duration: 180, easing: ease });
 }
 
 export function bindFlowerFoldLabel(node: HTMLElement, identity: Accessor<string>, enabled: Accessor<boolean>, expanded: Accessor<boolean>, arriving = false) {

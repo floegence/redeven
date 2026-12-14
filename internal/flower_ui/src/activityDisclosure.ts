@@ -55,6 +55,7 @@ export type FlowerActivityDisclosureMotionPlatform = Readonly<{
     node: HTMLElement,
     keyframes: Keyframe[],
     options: KeyframeAnimationOptions,
+    maxFrameMs?: number,
   ) => FlowerActivityDisclosureAnimation;
 }>;
 
@@ -73,6 +74,8 @@ export type FlowerActivityDisclosureMotionOptions = Readonly<{
   openDurationMs?: number;
   closeDurationMs?: number | ((height: number) => number);
   closeEasing?: string;
+  closeFadeOffset?: number;
+  closeMaxFrameMs?: number;
   collapsedHeight?: Accessor<number>;
   closePresentation?: (current: FlowerActivityDisclosurePresentation) => FlowerActivityDisclosurePresentation;
   onBeforeClose?: () => void;
@@ -108,7 +111,23 @@ function browserMotionPlatform(): FlowerActivityDisclosureMotionPlatform {
         transform: style.transform === 'none' ? OPEN_TRANSFORM : style.transform,
       };
     },
-    animate: (node, keyframes, animationOptions) => node.animate(keyframes, animationOptions),
+    animate: (node, keyframes, animationOptions, maxFrameMs) => {
+      const animation = node.animate(keyframes, animationOptions);
+      if (maxFrameMs && maxFrameMs > 0) {
+        let previous = 0;
+        const pace = () => {
+          const current = animation.currentTime;
+          if (document.hidden || animation.playState !== 'running' || typeof current !== 'number') return;
+          previous = Math.min(current, previous + maxFrameMs);
+          if (current > previous) animation.currentTime = previous;
+          frame = requestAnimationFrame(pace);
+        };
+        let frame = requestAnimationFrame(pace);
+        const stop = () => cancelAnimationFrame(frame);
+        void animation.finished.then(stop, stop);
+      }
+      return animation;
+    },
   };
 }
 
@@ -189,10 +208,12 @@ export function createFlowerActivityDisclosureMotion(
       if (closing) finishClose(); else finishOpen();
       return;
     }
+    const fadeOffset = closing && options.closeFadeOffset;
     const owner = platform.animate(viewport, [
       { height: `${start.height}px`, opacity: String(start.opacity), transform: start.transform },
+      ...(fadeOffset ? [{ offset: fadeOffset, opacity: '0' }] : []),
       { height: `${target}px`, opacity: closing ? '0' : '1', transform: closing ? CLOSED_TRANSFORM : OPEN_TRANSFORM },
-    ], { duration, easing: closing ? options.closeEasing ?? CLOSE_EASING : OPEN_EASING });
+    ], { duration, easing: closing ? options.closeEasing ?? CLOSE_EASING : OPEN_EASING }, closing ? options.closeMaxFrameMs : undefined);
     animation = owner;
     setHeight(`${target}px`);
     options.onLayoutFrame?.();
@@ -248,7 +269,7 @@ export function createFlowerActivityDisclosureMotion(
       stopMeasuring();
       // Immediate closure has no interpolated start or target. Measuring them
       // would force style/layout during every semantic arrival in a drag.
-      if (reduced || options.animateClose?.() === false) {
+      if (reduced || options.animateClose?.() === false || typeof options.closeDurationMs === 'number' && options.closeDurationMs <= 0) {
         cancelAnimation();
         finishClose();
         return;

@@ -179,10 +179,13 @@ it.each([['turn', 'main'], ['sequence', 'main'], ['turn', 'private'], ['sequence
     return effect.target?.contains(heading().querySelector('.flower-activity-inline-title')) && effect.getKeyframes().some(frame => 'opacity' in frame);
   });
   expect(transition()).toBeUndefined();
+  const baseline = () => heading().querySelector('.flower-activity-inline-title')!.getBoundingClientRect().top;
+  const top = baseline();
   await publish([occurrence('second-longer-label', 4)]);
   const active = transition();
   expect(active, 'a content handoff, not a cut between two labels').toBeDefined();
   active!.pause(); active!.currentTime = 0;
+  expect(baseline()).toBeCloseTo(top, 1);
   expect(heading().textContent).toContain('Inspect second-longer-label');
   expect(heading().textContent).not.toContain('Inspect first');
   expect(Number(getComputedStyle((active!.effect as KeyframeEffect).target!).opacity)).toBeGreaterThan(0.65);
@@ -204,13 +207,13 @@ it.each(['turn', 'sequence'])('introduces the new live %s disclosure progressive
   expect(get()).toBeFalsy();
   await publish([occurrence('first', 2), occurrence('second', 3)]);
   const button = get(), row = button.closest<HTMLElement>('[data-flower-reading-node]')!;
-  const growth = motionWith(row, 'height');
-  expect(growth).toBeDefined();
-  growth!.pause(); growth!.currentTime = 0;
+  const growth = row.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'height' in frame));
+  expect(growth).toHaveLength(kind === 'turn' ? 2 : 1);
+  for (const animation of growth) { animation.pause(); animation.currentTime = 0; }
   expect(row.getBoundingClientRect().height).toBeLessThan(1);
-  growth!.currentTime = 75;
+  for (const animation of growth) animation.currentTime = 75;
   const between = row.getBoundingClientRect().height;
-  growth!.finish();
+  for (const animation of growth) animation.finish();
   expect(between).toBeGreaterThan(1);
   expect(between).toBeLessThan(row.getBoundingClientRect().height);
   await userEvent.click(button);
@@ -249,6 +252,150 @@ it('settles the exact occurrence without a second timer during the final answer'
   children.set('first', [tool(id, 'running')]);
   await userEvent.click(heading);
   await expect.poll(() => root.querySelector(`[data-flower-activity-item-id="${id}"]`)?.getAttribute('data-flower-activity-status')).toBe('success');
+});
+
+it.each([
+  { width: 1200, mode: 'play' }, { width: 390, mode: 'play' }, { width: 1200, mode: 'sample' }, { width: 390, mode: 'reduce' },
+  { width: 1200, mode: 'reopen' }, { width: 390, mode: 'preview' }, { width: 1200, mode: 'fast' },
+  { width: 390, mode: 'dropped-frame' },
+])('settles the weather tools without a jump at $width px ($mode)', async ({ width, mode }) => {
+  await page.viewport(width, 850);
+  const media = commands as unknown as { emulateMediaPreferences(preference: { reducedMotion: 'reduce' | 'no-preference' }): Promise<void> };
+  const withAnswer = mode !== 'preview' && mode !== 'fast';
+  const seed = thread({ thread_id: 'forecast', title: 'Weather today', updated_at_ms: Date.parse(process.created_at), messages: [] });
+  const prior: ReadingNode = { ...process, turn_id: 'prior', run_id: 'prior-run', key: { kind: 'item', id: 'previous' }, item: { kind: 'assistant', text: 'Which day should I check?', canonical_ordinal: 1, final: true } };
+  const question: ReadingNode = { ...process, key: { kind: 'item', id: 'question' }, item: { kind: 'user', text: 'Weather today?', canonical_ordinal: 2 } };
+  const reply = { ...thought, kind: 'assistant' as const, id: 'answer', ordinal: 4, text: '**Today’s forecast**\n\nCloudy with light rain.' };
+  const answer: ReadingNode = { ...text(reply.id, reply.text, 4), item: { kind: 'assistant', text: reply.text, canonical_ordinal: 4, final: true } };
+  const first = tool('search'), last = tool('fetch');
+  const target = 'https://example.com/forecast';
+  const preview = { name: 'web_fetch', renderer: 'web_fetch', target_url: target, status: 'success', item_id: 'fetch', started_at_unix_ms: 1000, ended_at_unix_ms: 3000 };
+  const turn = { ...process, tool_count: 2 };
+  let done = false, streaming = false, revision: number | undefined;
+  const history = () => publishedTranscript(seed, done && withAnswer ? [prior, question, turn, answer] : [prior, question, turn], 0, {
+    leaf: done ? 'complete' : mode === 'fast' && !streaming ? 'starting' : 'working', current: { turn_id: 'turn', run_id: 'run', view_version: done ? 3 : streaming ? 2 : 1,
+      ...(done ? { activity: 'idle', last_outcome: 'completed' } : { activity: 'active', run_progress: { phase: 'streaming' }, items: streaming && withAnswer ? [reply] : [] }) },
+    turns: { prior: { run_id: 'prior-run', outcome: 'completed', started_at: process.created_at, ended_at: process.created_at, elapsed_ms: 0, work_duration_ms: 0, waiting_ms: 0, final_boundary_complete: true },
+      turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 5000, work_duration_ms: 5000, waiting_ms: 0,
+      ...(done && { outcome: 'completed', ended_at: '2026-12-06T09:00:05Z', final_boundary_complete: true }) } },
+    children: new Map<string, ReadingNode[]>([['turn', [{ ...sequence('search', 2), sequence_previews: done || mode === 'fast' && !streaming ? [] : [preview] }]], ['search', [first, last]]]),
+  });
+  const snapshot = async () => (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
+  const live = liveStream(await snapshot());
+  live.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: [seed] });
+  const read = vi.fn<FlowerReadingTransport['page']>((...args) => history().reading.page(...args));
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], connectLiveStream: live.connect, prepareMessageEdit: vi.fn(), editLastMessage: vi.fn(),
+    loadHistory: (id, request, signal) => { if (request.observer_id) revision = request.reading_revision; return history().loadHistory(id, request, signal); },
+    reading: { ...history().reading, page: read } }, { focusThreadRequest: { request_id: 'weather', thread_id: seed.thread_id } });
+  root.style.height = '800px';
+  const title = () => root.querySelector<HTMLElement>('.flower-activity-inline-title');
+  await expect.poll(() => root.querySelector('.flower-turn-summary-button')).toBeTruthy();
+  if (mode !== 'fast') await expect.poll(() => title()?.innerText).toContain(target);
+  await document.fonts.ready;
+  const publish = async () => {
+    const current = await snapshot();
+    live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: revision });
+  };
+  const baseline = title()?.getBoundingClientRect().top;
+  streaming = true;
+  await publish();
+  if (withAnswer) await expect.poll(() => root.querySelector('[data-flower-message-id="answer"] strong')).toBeTruthy();
+  await expect.poll(() => title()?.innerText).toContain(target);
+  if (baseline !== undefined) expect(title()!.getBoundingClientRect().top).toBeCloseTo(baseline, 0);
+  const button = root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+  const row = button.closest<HTMLElement>('.flower-turn-row')!;
+  const questionTop = () => root.querySelector('[data-flower-message-id="question"]')!.getBoundingClientRect().top;
+  const position = () => withAnswer ? root.querySelector('[data-flower-message-id="answer"] strong')?.getBoundingClientRect().top : row.getBoundingClientRect().bottom;
+  if (mode === 'fast') {
+    const growth = motionWith(row, 'height')!;
+    growth.pause(); growth.currentTime = 50;
+  } else await Promise.all(row.getAnimations({ subtree: true }).filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => {})));
+  await paint();
+  const anchor = questionTop(), top = position()!;
+  const capture = async (phase: string) => {
+    if (mode === 'sample' && import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: root, path: `__screenshots__/flower-weather-${phase}.png` });
+  };
+  await capture('before');
+  const travel = mode === 'fast' ? top - button.getBoundingClientRect().bottom : 44;
+  if (mode === 'fast') {
+    expect(travel).toBeGreaterThan(1);
+    expect(travel).toBeLessThan(43);
+  }
+  const positions = [top], violations: string[] = [];
+  const bounds = new ResizeObserver(() => {
+    const current = position();
+    if (current) positions.push(current);
+  });
+  bounds.observe(row);
+  let frame = requestAnimationFrame(function tick() {
+    const current = position();
+    if (!current || Math.abs(questionTop() - anchor) > 1 || !button.isConnected) violations.push('lost answer or question anchor');
+    if (current && current > top - travel / 3 && !title()?.textContent?.includes(target)) violations.push('tool title removed before fade');
+    frame = requestAnimationFrame(tick);
+  });
+  try {
+    if (mode === 'reduce') await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+    done = true;
+    await publish();
+    await expect.poll(() => button.innerText).toContain('Completed');
+    expect(read.mock.calls.some(([, request]) => request.parent.kind === 'sequence')).toBe(false);
+    if (mode === 'dropped-frame') {
+      const fold = motionWith(row, 'height')!;
+      await fold.ready;
+      fold.currentTime = Number(fold.currentTime) + 130;
+    }
+    if (mode === 'sample') {
+      const fold = motionWith(row, 'height')!;
+      fold.pause();
+      const duration = Number(fold.effect!.getTiming().duration);
+      const intervals = Math.ceil(duration / (1000 / 60));
+      const samples: number[] = [];
+      for (let index = 0; index <= intervals; index++) {
+        fold.currentTime = duration * index / intervals;
+        samples.push(position()!);
+        const opacity = Number(getComputedStyle((fold.effect as KeyframeEffect).target!).opacity);
+        if (index === 0) expect(opacity).toBe(1);
+        if (index < intervals && top - samples[index] > travel / 3) expect(opacity).toBe(0);
+        if (index === Math.floor(intervals / 4)) await capture('during');
+      }
+      const deltas = samples.slice(1).map((next, index) => samples[index] - next);
+      expect(samples[0]).toBeCloseTo(top, 0);
+      expect(samples.at(-1)).toBeCloseTo(top - travel, 0);
+      expect(Math.max(...deltas)).toBeLessThan(8);
+      expect(Math.min(...deltas)).toBeGreaterThanOrEqual(0);
+      fold.finish();
+    }
+    if (mode === 'reopen') {
+      const fold = motionWith(row, 'height')!;
+      expect(fold).toBeDefined();
+      button.focus(); button.click();
+      await expect.poll(() => row.querySelectorAll('[data-flower-activity-item-id]').length).toBe(2);
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(button);
+      expect(fold.playState).toBe('idle');
+      return;
+    }
+    await expect.poll(() => row.querySelector<HTMLElement>('.flower-reading-process-viewport')?.hidden, { timeout: 2000 }).toBe(true);
+    await paint();
+    const end = position()!;
+    positions.push(end);
+    expect(top - end).toBeCloseTo(travel, 0);
+    if (mode === 'sample') { await capture('after'); return; }
+    expect(violations).toEqual([]);
+    const steps = positions.slice(1).map((value, index) => positions[index] - value);
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(-1);
+    if (mode === 'reduce') expect(steps.filter(step => step > 1)).toHaveLength(1);
+    else {
+      expect(Math.max(...steps), positions.join(', ')).toBeLessThan(travel / 2);
+      expect(new Set(positions).size).toBeGreaterThan(3);
+    }
+    expect(title()).toBeNull();
+    console.info('Weather fold', { width, mode, frames: steps.length, maximumStep: Math.max(...steps), travel: top - end });
+  } finally {
+    bounds.disconnect();
+    cancelAnimationFrame(frame);
+    if (mode === 'reduce') await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
+  }
 });
 
 it.each([
@@ -327,15 +474,44 @@ it.each([
     }
   };
   const summary = () => root.querySelector<HTMLElement>('[data-flower-turn-header]')?.innerText;
-  let frame = requestAnimationFrame(function tick() { sample(); frame = requestAnimationFrame(tick); });
+  const header = root.querySelector<HTMLElement>('[data-flower-turn-header]')!;
+  const offset = () => {
+    const range = document.createRange();
+    range.selectNodeContents(answer()!);
+    return range.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
+  };
+  const start = offset();
+  const offsets = [start];
+  const processBody = header.closest('.flower-turn-row')!.querySelector<HTMLElement>('.flower-reading-process-viewport')!;
+  const lastHeading = processBody.querySelector<HTMLElement>('.flower-tool-sequence-toggle')!;
+  expect(lastHeading.innerText).toContain('Inspect command-8');
+  let frame = requestAnimationFrame(function tick() { sample(); if (answer()) offsets.push(offset()); frame = requestAnimationFrame(tick); });
   try {
     leaf = 'complete'; done = true;
     delta([last, draft].map(item => ({ kind: 'remove' as const, item_id: item.id })));
-    await readStarted.promise; await paint(); blocked.resolve();
+    await readStarted.promise; await paint();
+    const fold = motionWith(processBody, 'height')!;
+    expect(fold).toBeDefined();
+    fold.pause();
+    fold.currentTime = Number(fold.effect!.getTiming().duration) / 3;
+    expect(processBody.inert).toBe(true);
+    expect(lastHeading.innerText).toContain('Inspect command-8');
+    blocked.resolve();
     await expect.poll(summary).toContain('Completed'); await paint(); sample();
     await expect.poll(() => loadHistoryBody.mock.calls.length).toBeGreaterThan(0);
     expect(answer()?.closest('[data-flower-reading-item="answer"]')).toBeTruthy();
+    expect(answer()?.tagName).toBe('P');
     bodyBlocked.resolve(); await expect.poll(() => answer()?.tagName).toBe('P'); await paint(); sample();
+    expect(motionWith(processBody, 'height')).toBe(fold);
+    expect(lastHeading.innerText).toContain('Inspect command-8');
+    fold.play();
+    await fold.finished;
+    await expect.poll(() => processBody.hidden).toBe(true);
+    await paint();
+    const end = offset();
+    expect(start - end).toBeCloseTo(44, 0);
+    expect(offsets.filter(value => value < start - 1 && value > end + 1).length, offsets.join(', ')).toBeGreaterThan(1);
+    expect(offsets.every((value, index) => !index || value <= offsets[index - 1] + 1), offsets.join(', ')).toBe(true);
     expect(violations).toEqual([]);
   } finally { cancelAnimationFrame(frame); blocked.resolve(); bodyBlocked.resolve(); }
   const before = summary();

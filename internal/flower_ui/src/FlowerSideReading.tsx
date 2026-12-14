@@ -2,7 +2,7 @@ import { flowerLatestUserMessageID } from './composer/flowerInputHistory';
 import { createFlowerToolHeadings } from './flowerToolHeadings';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type Accessor } from 'solid-js';
 import { FileText } from '@floegence/floe-webapp-core/icons';
-import { FlowerReadingMessage, FlowerReadingRangeBody, useReadingMessageOwner } from './FlowerReadingMessage';
+import { FlowerReadingBody, FlowerReadingMessage, useReadingMessageOwner } from './FlowerReadingMessage';
 import { FlowerFinalAnswerFooter, resolveFinalAnswer } from './FlowerFinalAnswerFooter';
 import { createFlowerFinalAnswerActionSubscriptions, createFlowerTurnEndSubscriptions } from './flowerPresentationSubscriptions';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
@@ -141,11 +141,11 @@ export function FlowerSideReading(props: {
       <Show when={message().blocks?.some(block => block.type === 'file')}>
         <ul class="flower-side-files" aria-label={props.copy.attachments.listLabel}><For each={message().blocks}>{block => block.type === 'file' && <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/>{block.name}</li>}</For></ul>
       </Show>
-      <Show when={range() || presented() !== undefined} fallback={<Show when={message().role === 'user' && !formatted()} fallback={<FlowerMarkdownBlock userLineBreaks={message().role === 'user'} content={message().content} streaming={message().live}
-        footer={<Footer/>} codePreviews mediaLabels={props.copy.chat.media} mediaEnabled={false} diagramLabels={props.copy.chat.diagram}
-        copyCodeLabel={props.copy.chat.copyCode} codeCopiedLabel={props.copy.chat.codeCopied}/>}><span class="flower-message-plain-text">{message().content}</span></Show>}>
-        <FlowerReadingRangeBody markdown={message().role !== 'user'} formatLabel={props.copy.chat.history.expand} boundary={edge} footer={<Footer/>} />
-      </Show>
+      <FlowerReadingBody markdown={message().role !== 'user'} formatLabel={props.copy.chat.history.expand} boundary={edge} footer={<Footer/>}>
+        <Show when={message().role === 'user' && !formatted()} fallback={<FlowerMarkdownBlock userLineBreaks={message().role === 'user'} content={presented() ?? message().content} streaming={message().live || presented() !== undefined}
+          footer={<Footer/>} codePreviews mediaLabels={props.copy.chat.media} mediaEnabled={false} diagramLabels={props.copy.chat.diagram}
+          copyCodeLabel={props.copy.chat.copyCode} codeCopiedLabel={props.copy.chat.codeCopied}/>}><span class="flower-message-plain-text">{message().content}</span></Show>
+      </FlowerReadingBody>
       <For each={message().references}>{ref => ref.kind === 'text' && ref.text && <blockquote>{ref.text}</blockquote>}</For>
       </FlowerMessageBubble>
       <Show when={message().role === 'user'}>

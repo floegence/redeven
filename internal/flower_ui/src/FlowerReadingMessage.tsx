@@ -13,24 +13,26 @@ export type ReadingMessageOwner = Readonly<{
 const ReadingOwner = createContext<ReadingMessageOwner>();
 export const useReadingMessageOwner = () => useContext(ReadingOwner);
 
-export function FlowerReadingRangeBody(props: {
-  markdown: boolean; formatLabel: string; boundary: (direction: 'before' | 'after') => JSX.Element; footer?: JSX.Element;
+export function FlowerReadingBody(props: {
+  markdown: boolean; formatLabel: string; boundary: (direction: 'before' | 'after') => JSX.Element; footer?: JSX.Element; children: JSX.Element;
 }) {
-  const reading = useReadingMessageOwner()!;
+  const reading = useReadingMessageOwner();
+  if (!reading) return props.children;
   const range = () => reading.node.textRange;
   const presentedText = () => reading.presentedText?.();
-  const hasAfterBoundary = () => range() ? range()!.end < range()!.extent : Boolean(reading.node.item?.body && presentedText() !== undefined);
-  return <div class="flower-reading-text-range">
-    <Show when={range()?.start} keyed>{_offset => props.boundary('before')}</Show>
-    <span data-flower-passage-text="">{presentedText() !== undefined
-      ? <span class="flower-message-plain-text" data-flower-text-offset="0">{presentedText()}</span>
-      : <For each={range()?.parts}>{part => <span class="flower-message-plain-text" data-flower-text-offset={part.start}>{part.text}</span>}</For>}</span>
-    <Show when={hasAfterBoundary()}>{props.boundary('after')}</Show>
-    <Show when={props.markdown && range()?.start === 0 && range()?.end === range()?.extent}>
-      <button type="button" class="flower-history-body-control" onClick={() => reading.document.formatText(reading.parent, reading.node)}>{props.formatLabel}</button>
-    </Show>
-    {props.footer}
-  </div>;
+  return <Show when={range()} fallback={<>{props.children}<Show when={presentedText() !== undefined}>{props.boundary('after')}</Show></>}>
+    {passage => <div class="flower-reading-text-range">
+      <Show when={passage().start} keyed>{_offset => props.boundary('before')}</Show>
+      <span data-flower-passage-text="">{presentedText() !== undefined
+        ? <span class="flower-message-plain-text" data-flower-text-offset="0">{presentedText()}</span>
+        : <For each={passage().parts}>{part => <span class="flower-message-plain-text" data-flower-text-offset={part.start}>{part.text}</span>}</For>}</span>
+      <Show when={passage().end < passage().extent}>{props.boundary('after')}</Show>
+      <Show when={props.markdown && passage().start === 0 && passage().end === passage().extent}>
+        <button type="button" class="flower-history-body-control" onClick={() => reading.document.formatText(reading.parent, reading.node)}>{props.formatLabel}</button>
+      </Show>
+      {props.footer}
+    </div>}
+  </Show>;
 }
 
 export function FlowerReadingMessage(props: {
