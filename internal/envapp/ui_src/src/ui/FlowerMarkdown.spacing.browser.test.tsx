@@ -60,7 +60,7 @@ it.each([
   ['list', '- First item\n- Second item', 'ul'],
   ['quote', '> Quoted text', 'blockquote'],
   ['code', '```text\ncode\n```', '.flower-chat-md-code-frame'],
-  ['table', '| Name | Value |\n| --- | --- |\n| One | Two |', 'table'],
+  ['table', '| Name | Value |\n| --- | --- |\n| One | Two |', '.flower-chat-md-table-scroll:has(> table)'],
 ])('removes only the first %s block top margin', async (_name, content, selector) => {
   const { firstBlock } = mount(content);
   await expect.poll(() => firstBlock()?.matches(selector)).toBe(true);

@@ -5352,6 +5352,7 @@
       "viewOriginal": "Afficher l’original",
       "previewMarkdown": "Aperçu Markdown",
       "copyOriginal": "Copier le texte original",
+      "copyMarkdown": "Copier le Markdown",
       "titleFallback": "Demander à Flower",
       "ready": "Prêt",
       "setupNeeded": "Configurer Flower",

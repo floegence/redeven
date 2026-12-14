@@ -91,15 +91,17 @@ it.each([
   } finally { publish.resolve(); cancelAnimationFrame(frame); }
 });
 
-it.each(['tool', 'tool body', 'completed', 'body', 'long body', 'partial tool body', 'withdrawn', 'new run', 'retry'] as const)('keeps assistant prose continuous through a %s delta', async boundary => {
+it.each(['tool', 'tool body', 'completed', 'body', 'long body', 'short draft', 'corrected draft', 'partial tool body', 'withdrawn', 'new run', 'retry'] as const)('keeps assistant prose continuous through a %s delta', async boundary => {
   await page.viewport(1000, 800);
   const seed = thread({ thread_id: 'publication', messages: [] });
   const sentinel = 'Checking the query plan.';
-  const text = boundary === 'long body' || boundary === 'tool body' || boundary === 'partial tool body' ? 'Prior paragraph. '.repeat(3000) + '\n\n' + sentinel : sentinel;
+  const changedDraft = boundary === 'short draft' || boundary === 'corrected draft';
+  const text = changedDraft || boundary === 'long body' || boundary === 'tool body' || boundary === 'partial tool body' ? 'Prior paragraph. '.repeat(3000) + '\n\n' + sentinel + (boundary === 'short draft' ? '\n\nFinal addition.' : '') : sentinel;
   const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-12-06T18:00:00Z' };
-  const draft = { id: 'answer', kind: 'assistant' as const, ordinal: 1, live: true, text, turn_id: 'turn', run_id: 'run' };
-  const deferredBody = boundary === 'body' || boundary === 'long body' || boundary === 'tool body' || boundary === 'partial tool body';
-  const finished = boundary === 'completed' || boundary === 'body' || boundary === 'long body';
+  const draftText = boundary === 'short draft' ? text.slice(0, text.indexOf('\n\nFinal addition.')) : boundary === 'corrected draft' ? text.replace('Prior', 'Draft') : text;
+  const draft = { id: 'answer', kind: 'assistant' as const, ordinal: 1, live: true, text: draftText, turn_id: 'turn', run_id: 'run' };
+  const deferredBody = changedDraft || boundary === 'body' || boundary === 'long body' || boundary === 'tool body' || boundary === 'partial tool body';
+  const finished = changedDraft || boundary === 'completed' || boundary === 'body' || boundary === 'long body';
   const published = publishedItem({ ...draft, canonical_ordinal: 2, body: deferredBody ? { field: 'content', bytes: text.length, preview_bytes: 0, source_id: draft.id } : undefined }, finished);
   const partial = boundary === 'partial tool body' ? { ...published, textRange: { start: 0, end: 16 * 1024, extent: text.length, parts: [{ start: 0, text: text.slice(0, 16 * 1024) }] } } : published;
   const gate = deferred<void>(), read = deferred<void>(), bodyGate = deferred<void>(), bodyRead = deferred<void>();
@@ -114,9 +116,10 @@ it.each(['tool', 'tool body', 'completed', 'body', 'long body', 'partial tool bo
   const baseline = (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
   const live = liveStream(baseline);
   live.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: [seed] });
+  const offsets: number[] = [];
   const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], connectLiveStream: live.connect,
     loadHistory: (id, request, signal) => { if (request.observer_id) subscription = request.reading_revision; return history().loadHistory(id, request, signal); },
-    loadHistoryBody: async (id, request) => { bodyRead.resolve(); await bodyGate.promise; return fixtureChunk(id, request, text); },
+    loadHistoryBody: async (id, request) => { offsets.push(request.offset_bytes); bodyRead.resolve(); await bodyGate.promise; return fixtureChunk(id, request, text); },
     reading: { ...history().reading, page: (...args) => history().reading.page(...args) } }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
   root.style.height = '740px';
   const count = () => [...root.querySelectorAll<HTMLElement>('[data-flower-message-id="answer"] p')].filter(element => {
@@ -141,17 +144,17 @@ it.each(['tool', 'tool body', 'completed', 'body', 'long body', 'partial tool bo
     gate.resolve();
     if (deferredBody) {
       await bodyRead.promise; await paint(); await paint();
-      if (boundary !== 'partial tool body') expect([...root.querySelectorAll('[data-flower-reading-item="answer"] p')].at(-1)?.textContent).toBe(sentinel);
+      expect([...root.querySelectorAll('[data-flower-reading-item="answer"] p')].at(-1)?.textContent).toBe(sentinel);
       bodyGate.resolve();
     }
-    if (boundary === 'partial tool body') {
-      await expect.poll(() => Boolean(root.querySelector('[data-flower-reading-item="answer"] .flower-history-body-control'))).toBe(true);
-      await expect.poll(() => root.querySelector('[data-flower-reading-item="answer"] [data-flower-passage-text]')?.textContent === text).toBe(true);
-      expect(root.querySelector('[data-flower-reading-item="answer"] [data-flower-passage-text]')?.textContent).toBe(text);
-    } else {
-      await expect.poll(() => Boolean(root.querySelector('[data-flower-reading-item="answer"] p:last-of-type')) && count() === 1).toBe(true);
-      expect([...root.querySelectorAll('[data-flower-reading-item="answer"] p')].at(-1)?.textContent).toBe(sentinel);
+    await expect.poll(() => Boolean(root.querySelector('[data-flower-reading-item="answer"] p:last-of-type')) && count() === 1).toBe(true);
+    if (deferredBody) {
+      await expect.poll(() => root.querySelector('[data-flower-reading-item="answer"] [data-flower-prose-boundary]')).toBeNull();
+      expect(offsets).toEqual(Array.from({ length: Math.ceil(text.length / 16384) }, (_, i) => i * 16384).slice(boundary === 'partial tool body' ? 1 : 0));
     }
+    const paragraphs = [...root.querySelectorAll('[data-flower-reading-item="answer"] p')];
+    expect(paragraphs.at(-1)?.textContent).toBe(boundary === 'short draft' ? 'Final addition.' : sentinel);
+    if (changedDraft) expect(paragraphs[0].textContent).toBe(text.split('\n\n')[0]);
     await paint(); await paint();
     expect(new Set(frames)).toEqual(new Set([1]));
   } finally { gate.resolve(); bodyGate.resolve(); cancelAnimationFrame(frame); }

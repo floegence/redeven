@@ -395,6 +395,7 @@
       "viewOriginal": "檢視原文",
       "previewMarkdown": "預覽 Markdown",
       "copyOriginal": "複製原文",
+      "copyMarkdown": "複製 Markdown",
       "titleFallback": "詢問 Flower",
       "ready": "就緒",
       "setupNeeded": "設定 Flower",

@@ -1,6 +1,6 @@
 import '../index.css';
 import './flower-feature.css';
-import { commands, page } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { expect, it, vi } from 'vitest';
 import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { fixtureChunk, publishedItem, publishedTranscript, liveStream } from './FlowerSurface.publishedTranscript.testFixture';
@@ -29,6 +29,179 @@ it('places historical multi-item answer actions only on the last final item', as
   expect(root.querySelector('[data-flower-message-id="answer-a"] .flower-answer-actions')).toBeNull();
   expect(root.querySelectorAll('.flower-answer-actions')).toHaveLength(1);
   expect(root.querySelector('[data-flower-message-id="answer-b"] time')?.getAttribute('datetime')).toBe(new Date(time).toISOString());
+});
+
+it.each([390, 1280])('publishes long Markdown only after every UTF-8 chunk arrives at %i px', async width => {
+  await page.viewport(width, 850);
+  const seed = thread({ thread_id: 'long-diagrams', messages: [] });
+  const diagram = '```html preview\n<div><svg viewBox="0 0 120 60"><text x="4" y="20">Diagram</text></svg></div>\n```';
+  const encoder = new TextEncoder();
+  const section = (i: number) => `## Step ${i}\n\n${diagram}\n\n`;
+  const fill = (bytes: number) => '中文🌸 '.repeat(Math.floor(bytes / 11)) + 'x'.repeat(bytes % 11);
+  const first = '# Overview 🌸\n\n' + [1, 2, 3].map(section).join('');
+  const last = [5, 6].map(section).join('') + '![First](/project/one.png)\n\n![Second](/project/two.png)\n\n'
+    + '| Stage | Status |\n| --- | --- |\n| Last | **Complete** |\n\nEnd of reply.';
+  // The first reverse read begins inside the fourth SVG. The next splits Chinese prose.
+  const fourth = '\n\n' + section(4);
+  const cut = fourth.indexOf('viewBox');
+  const text = first + fill(38212 - 16384 - encoder.encode(first).length - cut) + fourth
+    + fill(16384 - (fourth.length - cut) - 2 - encoder.encode(last).length) + '\n\n' + last;
+  const bytes = encoder.encode(text).length;
+  expect(bytes).toBe(38212);
+  const node = publishedItem({ id: 'answer', kind: 'assistant', ordinal: 1, canonical_ordinal: 1, run_id: 'run', turn_id: 'turn',
+    body: { field: 'content', source_id: 'answer', bytes, preview_bytes: 0 } }, true);
+  const history = publishedTranscript(seed, [node], 0, { turns: {
+    turn: { run_id: 'run', started_at: node.created_at, outcome: 'completed', final_boundary_complete: true, elapsed_ms: 1, waiting_ms: 0, work_duration_ms: 1 },
+  } });
+  const held = deferred<void>();
+  const offsets: number[] = [];
+  const loadHistoryBody: NonNullable<FlowerSurfaceAdapter['loadHistoryBody']> = async (id, input) => {
+    offsets.push(input.offset_bytes);
+    if (offsets.length === 2) await held.promise;
+    return fixtureChunk(id, input, text);
+  };
+  const live = liveStream({ thread_id: seed.thread_id, view_version: 1, activity: 'idle', items: [] });
+  live.envelope({ schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'diagrams', summaries: [seed] });
+  const loadMessageFile = vi.fn(async () => new Promise<Blob>(resolve => {
+    document.createElement('canvas').toBlob(blob => resolve(blob!), 'image/png');
+  }));
+  let exported = '';
+  const exportFile = async (file: Blob) => { exported = await file.text(); };
+  const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), ...history, loadHistoryBody, loadMessageFile, exportFile, listThreads: async () => [seed], connectLiveStream: live.connect },
+    { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  root.style.height = '810px';
+  const row = () => root.querySelector<HTMLElement>('[data-flower-reading-item="answer"]');
+  try {
+    await expect.poll(() => offsets.length).toBe(2);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(row()?.querySelector('.flower-message-plain-text, .flower-chat-md-content') ?? null).toBeNull();
+    held.resolve();
+    await expect.poll(() => row()?.querySelector('table strong')?.textContent).toBe('Complete');
+    expect(row()?.querySelector('h1')?.textContent).toBe('Overview 🌸');
+    expect(row()?.querySelectorAll('h2')).toHaveLength(6);
+    expect(row()?.querySelectorAll('.chat-html-canvas')).toHaveLength(6);
+    expect(row()?.querySelector('.flower-history-body-control, .flower-message-plain-text')).toBeNull();
+    expect(row()?.querySelectorAll('.flower-answer-actions')).toHaveLength(1);
+    expect(row()?.innerText).toContain('End of reply.');
+    expect(row()?.innerText).not.toContain('<svg');
+    expect(offsets[1]).toBe(bytes - 16384);
+    expect(offsets).toHaveLength(3);
+    expect(new Set(offsets).size).toBe(offsets.length);
+    const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight * 2);
+    await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
+    await expect.poll(() => row()?.querySelectorAll('img[data-flower-media-loaded]').length).toBe(2);
+    expect(loadMessageFile).toHaveBeenCalledTimes(2);
+    const preview = row()!.querySelectorAll('.chat-html-canvas')[3];
+    expect(preview.querySelector('iframe')).toBeNull();
+    preview.scrollIntoView({ block: 'center' });
+    await expect.poll(() => preview.querySelector('iframe')?.getAttribute('sandbox')).toBe('allow-scripts allow-pointer-lock');
+    expect(row()!.scrollWidth).toBeLessThanOrEqual(row()!.clientWidth + 1);
+    const toolbar = row()!.querySelector<HTMLElement>('.flower-answer-actions')!;
+    await userEvent.click(toolbar.querySelector('[aria-label="View original"]')!);
+    const original = () => document.querySelector<HTMLElement>('pre.flower-answer-original');
+    await expect.poll(() => original()?.textContent).toBe(text);
+    expect(original()!.querySelector('svg, iframe, img')).toBeNull();
+    expect(original()!.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+    const copy = [...document.querySelectorAll('[role="dialog"] button')].find(button => button.textContent === 'Copy Markdown')!;
+    await userEvent.click(copy);
+    await expect.poll(() => clipboard.mock.calls.at(-1)?.[0]).toBe(text);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(toolbar.querySelector('[aria-label="Export HTML"]')!);
+    await expect.poll(() => exported.includes('End of reply.')).toBe(true);
+    const html = new DOMParser().parseFromString(exported, 'text/html');
+    expect(html.querySelectorAll('h2')).toHaveLength(6);
+    expect(html.querySelector('table strong')?.textContent).toBe('Complete');
+    expect(offsets).toHaveLength(3);
+  } finally { held.resolve(); clipboard.mockRestore(); }
+});
+
+it('retries the missing chunk of a large answer without publishing a suffix or reloading accepted bytes', async () => {
+  const seed = thread({ thread_id: 'retry-markdown', messages: [] });
+  const paragraphs = Array.from({ length: 1200 }, (_, i) => `${i + 1} - ${'A complete paragraph. '.repeat(10)}`.trim());
+  const text = ['# Restored', ...paragraphs, '**End marker**'].join('\n\n');
+  const bytes = new TextEncoder().encode(text).length;
+  const node = publishedItem({ id: 'answer', kind: 'assistant', ordinal: 1, canonical_ordinal: 1, run_id: 'run', turn_id: 'turn',
+    body: { field: 'content', source_id: 'answer', bytes, preview_bytes: 0 } }, true);
+  const history = publishedTranscript(seed, [node], 0);
+  const offsets: number[] = [];
+  const live = liveStream({ thread_id: seed.thread_id, view_version: 1, activity: 'idle', items: [] });
+  live.envelope({ schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'retry', summaries: [seed] });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), ...history, listThreads: async () => [seed], connectLiveStream: live.connect,
+    loadHistoryBody: async (id, input) => {
+      offsets.push(input.offset_bytes);
+      if (offsets.length === 2) throw new Error('Document unavailable');
+      return fixtureChunk(id, input, text);
+    },
+  }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  const retry = () => root.querySelector<HTMLButtonElement>('[data-flower-prose-boundary] button');
+  await expect.poll(() => retry()?.checkVisibility()).toBe(true);
+  expect(root.querySelector('[data-flower-reading-item="answer"]')).toBeNull();
+  expect(offsets).toEqual([bytes, bytes - 16384]);
+  retry()!.click();
+  await expect.poll(() => root.querySelector('[data-flower-reading-item="answer"] strong')?.textContent).toBe('End marker');
+  expect(root.querySelector('[data-flower-reading-item="answer"] h1')?.textContent).toBe('Restored');
+  const rendered = [...root.querySelectorAll('[data-flower-reading-item="answer"] p')];
+  expect(rendered.slice(0, -1).map(p => p.textContent)).toEqual(paragraphs);
+  const expected = Array.from({ length: Math.ceil(bytes / 16384) }, (_, i) => bytes - i * 16384);
+  expected.splice(1, 0, bytes - 16384);
+  expect(offsets).toEqual(expected);
+  expect(retry()).toBeNull();
+});
+
+it('keeps a long reply formatted across reconnect and a warm round trip', async () => {
+  await page.viewport(1280, 820);
+  const seeds = ['first', 'other'].map(thread_id => thread({ thread_id, messages: [] }));
+  const text = '# Opening\n\n' + 'Body text. '.repeat(3000) + '\n\n**Canonical end**';
+  const [first, other] = seeds.map((seed, index) => publishedTranscript(seed, [publishedItem({
+    id: seed.thread_id, kind: 'assistant', ordinal: 1, canonical_ordinal: 1, turn_id: 'turn', run_id: 'run',
+    ...(!index ? { body: { field: 'content' as const, source_id: 'first', bytes: text.length, preview_bytes: 0 } } : { text: 'Other conversation' }),
+  }, true)], 0));
+  const disconnect = deferred<void>();
+  let attempts = 0;
+  const read = vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryBody']>>(async (id, request) => fixtureChunk(id, request, text));
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => seeds, loadHistoryBody: read,
+    loadHistory: (id, input, signal) => (id === 'first' ? first : other).loadHistory(id, input, signal),
+    reading: { ...first.reading, page: (id, input, signal) => (id === 'first' ? first : other).reading.page(id, input, signal) },
+    async *connectLiveStream({ signal }) {
+      const attempt = ++attempts;
+      yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: `reader-${attempt}`, summaries: seeds };
+      if (attempt === 1) { await disconnect.promise; return; }
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+    },
+  }, { focusThreadRequest: { request_id: 'open', thread_id: 'first' } });
+  root.style.height = '780px';
+  const heading = () => root.querySelector('[data-flower-reading-item="first"] h1');
+  const tail = () => root.querySelector('[data-flower-reading-item="first"] strong');
+  const choose = (id: string) => root.querySelector<HTMLButtonElement>(`[data-thread-id="${id}"] .flower-thread-card-select-button`)!.click();
+  try {
+    await expect.poll(() => tail()?.textContent).toBe('Canonical end');
+    const paragraph = tail();
+    const field = root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+    field.value = 'Keep this draft';
+    field.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    const selection = document.getSelection()!;
+    const range = document.createRange();
+    range.selectNodeContents(paragraph!);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    disconnect.resolve();
+    await expect.poll(() => first.loadHistory.mock.calls.some(([, request]) => request.observer_id === 'reader-2'), { timeout: 5000 }).toBe(true);
+    expect(tail()).toBe(paragraph);
+    expect(selection.toString()).toBe('Canonical end');
+    selection.removeAllRanges();
+    expect(root.querySelector('.flower-composer textarea')).toBe(field);
+    expect(field.value).toBe('Keep this draft');
+    choose('other');
+    await expect.poll(() => root.querySelector('[data-flower-reading-item="other"] p')?.textContent).toBe('Other conversation');
+    expect(heading()).toBeNull();
+    choose('first');
+    await expect.poll(() => heading()?.textContent).toBe('Opening');
+    expect(tail()?.textContent).toBe('Canonical end');
+    expect(root.querySelector('[data-flower-reading-item="first"] .flower-message-plain-text')).toBeNull();
+    expect(read).toHaveBeenCalledTimes(Math.ceil(text.length / 16384));
+  } finally { disconnect.resolve(); }
 });
 
 it('shows cached reply and composer before a held warm refresh, then displays the new reply', async () => {
@@ -412,7 +585,8 @@ it.each([
     const toolbar = oldRow.querySelector<HTMLElement>('.flower-answer-actions')!;
     expect(toolbar.querySelector('time')).not.toBeNull();
     const buttons = [...toolbar.querySelectorAll('button')];
-    expect(buttons).toHaveLength(3);
+    expect(buttons).toHaveLength(4);
+    expect(toolbar.querySelector('[aria-label="View original"]')).not.toBeNull();
     expect(buttons.every(button => button.isConnected && !button.disabled)).toBe(true);
     expect(oldRow.querySelectorAll('tbody tr')).toHaveLength(36);
     expect(oldRow.querySelector('[data-flower-history-body-pending]')).toBeNull();

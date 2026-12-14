@@ -319,7 +319,7 @@ test('seeks directly to the visible tail of a 2 MiB answer without reading the p
   model.dispose();
 });
 
-test('finishing a long Markdown body preserves the displayed chunks until explicit full rendering', async () => {
+test('long Markdown reuses partial chunks and publishes the full body automatically', async () => {
   const plain = '世界🌸\n'.repeat(1000);
   const blocks = ['```text\n', plain, '\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n', plain, '> quote\n\n- item\n'];
   const data = Buffer.from(blocks.join(''));
@@ -335,12 +335,13 @@ test('finishing a long Markdown body preserves the displayed chunks until explic
     position -= Buffer.byteLength(block);
     await model.hydrateText(readingRoot, row, async (_id, req) => ({ ...req, thread_id: 'thread', bytes: data.length, offset_bytes: position, text: block }), signal, 'before');
     const next = model.rows(readingRoot)[0];
+    if (!position) break;
     if (previous) assert.equal(next.textRange.parts[1], previous);
     previous = next.textRange.parts[0];
   }
   const complete = model.rows(readingRoot)[0];
   assert.equal(await model.textForAction(readingRoot, complete, () => assert.fail('read cached text again'), signal), data.toString());
-  model.formatText(readingRoot, complete);
+  assert.equal(complete.item.body, undefined);
   assert.equal(model.rows(readingRoot)[0].item.text, data.toString());
   assert.equal(model.rows(readingRoot)[0].textRange, undefined);
   model.dispose();

@@ -14,23 +14,23 @@ const ReadingOwner = createContext<ReadingMessageOwner>();
 export const useReadingMessageOwner = () => useContext(ReadingOwner);
 
 export function FlowerReadingBody(props: {
-  markdown: boolean; formatLabel: string; boundary: (direction: 'before' | 'after') => JSX.Element; footer?: JSX.Element; children: JSX.Element;
+  boundary: (direction: 'before' | 'after') => JSX.Element; children: JSX.Element;
 }) {
   const reading = useReadingMessageOwner();
   if (!reading) return props.children;
-  const range = () => reading.node.textRange;
-  const presentedText = () => reading.presentedText?.();
-  return <Show when={range()} fallback={<>{props.children}<Show when={presentedText() !== undefined}>{props.boundary('after')}</Show></>}>
+  const literalRange = () => reading.node.item?.kind !== 'assistant' && reading.node.textRange;
+  // Keep the same Markdown subtree throughout live-to-published handoff.
+  const pending = () => reading.node.item?.kind === 'assistant' && reading.node.item.body && reading.node;
+  return <Show when={literalRange()} fallback={<>
+    {props.children}
+    <Show when={pending()} keyed>{node => props.boundary(node.textRange?.start ? 'before' : 'after')}</Show>
+  </>}>
     {passage => <div class="flower-reading-text-range">
       <Show when={passage().start} keyed>{_offset => props.boundary('before')}</Show>
-      <span data-flower-passage-text="">{presentedText() !== undefined
-        ? <span class="flower-message-plain-text" data-flower-text-offset="0">{presentedText()}</span>
-        : <For each={passage().parts}>{part => <span class="flower-message-plain-text" data-flower-text-offset={part.start}>{part.text}</span>}</For>}</span>
-      <Show when={passage().end < passage().extent}>{props.boundary('after')}</Show>
-      <Show when={props.markdown && passage().start === 0 && passage().end === passage().extent}>
-        <button type="button" class="flower-history-body-control" onClick={() => reading.document.formatText(reading.parent, reading.node)}>{props.formatLabel}</button>
-      </Show>
-      {props.footer}
+      <span data-flower-passage-text=""><For each={passage().parts}>{part =>
+        <span class="flower-message-plain-text" data-flower-text-offset={part.start}>{part.text}</span>
+      }</For></span>
+      <Show when={passage().end < passage().extent && passage()} keyed>{_range => props.boundary('after')}</Show>
     </div>}
   </Show>;
 }

@@ -145,6 +145,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       viewOriginal: t(i18n, k('chat.viewOriginal')),
       previewMarkdown: t(i18n, k('chat.previewMarkdown')),
       copyOriginal: t(i18n, k('chat.copyOriginal')),
+      copyMarkdown: t(i18n, k('chat.copyMarkdown')),
       titleFallback: t(i18n, k('chat.titleFallback')),
       ready: t(i18n, k('chat.ready')),
       setupNeeded: t(i18n, k('chat.setupNeeded')),

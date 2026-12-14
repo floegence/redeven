@@ -92,6 +92,17 @@ type ReadingWindow = {
 type BodyRead = (thread: string, request: FlowerHistoryBodyRequest, signal: AbortSignal) => Promise<FlowerHistoryBodyChunk>;
 const utf8 = new TextEncoder();
 
+function currentTextNode(list: Siblings, source: ReadingNode) {
+  return list.rows.find(row => row === source || source.item?.body && row.item?.body === source.item.body
+    && row.revision === source.revision && sameKey(row.key, source.key));
+}
+
+function completeReadingText(node: ReadingNode, range: ReadingTextRange): ReadingNode {
+  const { textRange: _range, ...rest } = node;
+  const { body: _body, ...item } = node.item!;
+  return { ...rest, item: { ...item, text: range.parts.map(part => part.text).join('') } };
+}
+
 async function readCommittedPart(threadID: string, node: ReadingNode, reading: ReadingVersion, fetch: BodyRead, signal: AbortSignal, before: boolean, offset: number) {
   const body = node.item?.body;
   if (!body || !Number.isSafeInteger(body.bytes) || body.bytes < 0 || body.preview_bytes !== 0 || Boolean(node.item?.text)) throw new Error('Invalid committed body extent.');
@@ -551,16 +562,15 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       const list = opened.get(readingIdentity(parent));
       const range = node.textRange;
       if (disposed || !list?.rows.includes(node) || !node.item || !range || range.start !== 0 || range.end !== range.extent) return;
-      const { body: _body, ...item } = node.item;
-      const { textRange: _range, ...rest } = node;
-      const complete = { ...rest, item: { ...item, text: range.parts.map(part => part.text).join('') } };
+      const complete = completeReadingText(node, range);
       beforePublish();
       list.rows = list.rows.map(row => row === node ? complete : row);
       changed();
     },
-    async textForAction(parent: ReadingKey, node: ReadingNode, fetch: BodyRead, signal: AbortSignal) {
+    async textForAction(parent: ReadingKey, source: ReadingNode, fetch: BodyRead, signal: AbortSignal) {
       const list = opened.get(readingIdentity(parent));
-      if (disposed || !list || !list.rows.includes(node) || !node.item) throw new Error('Reading source is unavailable.');
+      const node = list && currentTextNode(list, source);
+      if (disposed || !list || !node?.item) throw new Error('Reading source is unavailable.');
       const interest = AbortSignal.any([signal, list.lifetime.signal]);
       interest.throwIfAborted();
       if (!node.item.body) return node.item.text ?? '';
@@ -578,46 +588,36 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       if (generation !== version.generation || !list.rows.some(row => sameKey(row.key, node.key) && row.revision === node.revision)) throw new Error('Reading source changed.');
       return parts.join('');
     },
-    async hydrateText(parent: ReadingKey, node: ReadingNode, fetch: BodyRead, signal: AbortSignal, direction: Direction = 'after', presented?: string) {
+    async hydrateText(parent: ReadingKey, source: ReadingNode, fetch: BodyRead, signal: AbortSignal, direction: Direction = 'after') {
       const list = opened.get(readingIdentity(parent));
-      if (disposed || !list || !list.rows.includes(node) || !node.item?.body) return;
+      const node = list && currentTextNode(list, source);
+      if (disposed || !list || !node?.item?.body) return;
       const interest = AbortSignal.any([signal, list.lifetime.signal]);
-      if (node.textRange && (direction === 'before' ? node.textRange.start === 0 : node.textRange.end === node.textRange.extent)) return;
-      const before = direction === 'before';
       const prior = node.textRange;
+      const before = prior && node.item.kind === 'assistant' ? prior.start > 0 : direction === 'before';
+      if (prior && (before ? prior.start === 0 : prior.end === prior.extent)) return;
       const offset = before ? prior?.start ?? node.item.body.bytes : prior?.end ?? 0;
       const version = { parent, generation, revision: node.revision };
       const chunk = await readCommittedPart(threadID, node, version, fetch, interest, before, offset);
-      let verifiedText: string | undefined;
-      if (!prior && presented && (chunk.start > 0 || chunk.end < chunk.extent)) {
-        let verified = 0;
-        let current = chunk;
-        while (true) {
-          const start = before ? presented.length - verified - current.text.length : verified;
-          if (current.extent !== chunk.extent) throw new Error('Committed body extent changed.');
-          if (start < 0 || !presented.startsWith(current.text, start)) break;
-          verified += current.text.length;
-          const complete = before ? current.start === 0 : current.end === chunk.extent;
-          if (complete && verified === presented.length) verifiedText = presented;
-          if (complete || verified === presented.length) break;
-          current = await readCommittedPart(threadID, node, version, fetch, interest, before, before ? current.start : current.end);
-        }
-      }
       const part = { start: chunk.start, text: chunk.text };
       const textRange = { start: before ? chunk.start : prior?.start ?? chunk.start, end: before ? prior?.end ?? chunk.end : chunk.end, extent: chunk.extent,
         parts: before ? [part, ...(prior?.parts ?? [])] : [...(prior?.parts ?? []), part] };
       interest.throwIfAborted();
       const accepted = list.rows.find(row => sameKey(row.key, node.key));
       if (!accepted?.item || accepted.revision !== node.revision || accepted.item.body !== node.item.body || accepted.textRange !== node.textRange) return;
-      beforePublish();
-      let replacement: ReadingNode = { ...accepted, textRange };
-      if (verifiedText !== undefined || textRange.start === 0 && textRange.end === textRange.extent && textRange.extent <= 16 * 1024) {
-        const item = { ...accepted.item, text: verifiedText ?? textRange.parts.map(part => part.text).join('') };
-        delete item.body;
-        const { textRange: _range, ...complete } = accepted;
-        replacement = { ...complete, item };
-      }
+      // Only contiguous committed bytes can replace a draft. A transport chunk
+      // may split any Markdown construct, including the opening of a fence.
+      const complete = textRange.start === 0 && textRange.end === textRange.extent;
+      // Return the read slot after each chunk, without invalidating the whole
+      // timeline or replacing the visible marker until Markdown is ready.
+      const pending = accepted.item.kind === 'assistant' && !complete;
+      const keepUserSelection = (accepted.item.kind === 'user' || accepted.item.kind === 'steering') && textRange.parts.length > 1;
+      const replacement = complete && !keepUserSelection
+        ? completeReadingText(accepted, textRange)
+        : { ...accepted, textRange };
+      if (!pending) beforePublish();
       list.rows = list.rows.map(row => row === accepted ? replacement : row);
+      if (pending) return true;
       changed();
     },
     async hydrateDetails(parent: ReadingKey, node: ReadingNode, fetch: FlowerReadingTransport['details'], signal: AbortSignal) {

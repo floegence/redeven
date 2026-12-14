@@ -395,6 +395,7 @@
       "viewOriginal": "Original anzeigen",
       "previewMarkdown": "Markdown-Vorschau",
       "copyOriginal": "Originaltext kopieren",
+      "copyMarkdown": "Markdown kopieren",
       "titleFallback": "Flower fragen",
       "ready": "Bereit",
       "setupNeeded": "Flower einrichten",

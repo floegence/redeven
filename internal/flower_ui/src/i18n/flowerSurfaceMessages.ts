@@ -89,6 +89,7 @@ export const flowerSurfaceEnUS = {
     viewOriginal: 'View original',
     previewMarkdown: 'Preview Markdown',
     copyOriginal: 'Copy original text',
+    copyMarkdown: 'Copy Markdown',
     titleFallback: 'Ask Flower',
     ready: 'Ready',
     setupNeeded: 'Set up Flower',

@@ -561,13 +561,18 @@ it.each([false, true])('places the private answer toolbar only at a confirmed fi
   }
   expect(footer).not.toBeNull();
   const controls = [...footer!.querySelectorAll('button, time')].map(el => el.getBoundingClientRect());
-  expect(controls).toHaveLength(3);
+  expect(controls).toHaveLength(4);
   expect(Math.max(...controls.map(r => r.top))).toBeLessThan(Math.min(...controls.map(r => r.bottom)));
-  expect(controls[1]!.right).toBeLessThan(controls[2]!.left);
+  for (let index = 1; index < controls.length; index++) {
+    expect(controls[index - 1].right).toBeLessThanOrEqual(controls[index].left);
+  }
   expect(root.querySelectorAll('.flower-side-transcript .flower-answer-actions')).toHaveLength(1);
   expect(footer!.querySelector('time')?.dateTime).toBe(end);
   await userEvent.click(footer!.querySelector('.flower-message-copy-button')!);
   await vi.waitFor(() => expect(clipboard).toHaveBeenCalledExactlyOnceWith(full+'\n\nPrivate second segment'));
+  await userEvent.click(footer!.querySelector(`[aria-label="${labels.chat.viewOriginal}"]`)!);
+  await expect.poll(() => document.querySelector('pre.flower-answer-original')?.textContent).toBe(full+'\n\nPrivate second segment');
+  await userEvent.keyboard('{Escape}');
   await userEvent.click(footer!.querySelector(`[aria-label="${labels.chat.exportAnswerHTML}"]`)!);
   await waitFor(() => html.includes('Private second segment'));
   expect(new DOMParser().parseFromString(html,'text/html').querySelector('h2')?.textContent).toBe('Private first segment');
@@ -1064,7 +1069,7 @@ it('switches private assistant HTML and SVG fences between preview and exact sou
   expect(answer.querySelectorAll('[data-media-kind="html"]')).toHaveLength(1);
 });
 
-it('formats a complete bounded assistant reply in the selected private reader', async () => {
+it('automatically formats a complete bounded assistant reply in the selected private reader', async () => {
   const child = thread({ thread_id: 'private-markdown' });
   const body = 'Opening paragraph.'.padEnd(16 * 1024, ' ') + '\n\n**Harbor marker**';
   const node = messageNode('answer', '');
@@ -1077,10 +1082,8 @@ it('formats a complete bounded assistant reply in the selected private reader', 
   await userEvent.click(root.querySelector('.flower-side-row')!);
   const item = () => root.querySelector('[data-flower-reading-item="answer"]');
   await waitFor(() => transport.loadHistoryBody.mock.calls.length > 0);
-  await waitFor(() => !!item()?.textContent?.includes(body));
-  expect(item()?.querySelector('[data-flower-text-offset="0"]')).toBeTruthy();
-  await userEvent.click(item()!.querySelector('.flower-history-body-control')!);
   await waitFor(() => item()?.querySelector('strong')?.textContent === 'Harbor marker');
+  expect(item()?.querySelector('.flower-message-plain-text, .flower-history-body-control')).toBeNull();
   expect(transport.loadHistoryBody.mock.calls.map(([id, request]) => [id, request.offset_bytes])).toEqual([
     [child.thread_id, body.length], [child.thread_id, body.length - 16 * 1024],
   ]);
@@ -1151,17 +1154,19 @@ it.each(['assistant', 'user'] as const)('freezes the full published source for a
   const notify=vi.fn();
   const dispose=render(()=><TestFlowerSurface adapter={host} notify={notify} focusThreadRequest={{request_id:'long',thread_id:parent.thread_id}}/>,root);
   onTestFinished(()=>{dispose();root.remove();});
-  const parts = () => [...root.querySelectorAll<HTMLElement>('[data-flower-reading-item="long"] [data-flower-text-offset]')];
-  const tail = () => parts().find(el => role === 'user' ? el.textContent?.startsWith('marker.') : el.textContent?.endsWith('The harbor marker.'));
-  await waitFor(() => !!tail());
+  const passage = () => root.querySelector<HTMLElement>(`[data-flower-reading-item="long"] ${role === 'user' ? '[data-flower-passage-text]' : '.flower-chat-md-content'}`);
+  await waitFor(() => !!passage()?.textContent?.includes('marker.'));
   if (role === 'user') {
     root.querySelector('[data-flower-reading-item="long"] [data-flower-prose-boundary="before"]')?.scrollIntoView({block:'center'});
-    await waitFor(() => parts().some(el => el.textContent?.endsWith('The harbor ')));
+    await waitFor(() => !!passage()?.textContent?.includes('The harbor '));
   }
-  const startPart = role === 'user' ? parts().find(el => el.textContent?.endsWith('The harbor '))! : tail()!;
-  const range = document.createRange(), viewport = startPart.closest<HTMLElement>('[tabindex="0"]')!;
-  range.setStart(startPart.firstChild!, startPart.textContent!.lastIndexOf('harbor '));
-  range.setEnd(tail()!.firstChild!, role === 'user' ? 'marker.'.length : tail()!.textContent!.length);
+  const range = document.createRange(), viewport = passage()!.closest<HTMLElement>('[tabindex="0"]')!;
+  const walker = document.createTreeWalker(passage()!, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const value = node.textContent ?? '';
+    if (value.includes('harbor')) range.setStart(node, value.indexOf('harbor'));
+    if (value.includes('marker.')) range.setEnd(node, value.indexOf('marker.') + 'marker.'.length);
+  }
   expect(range.toString()).toBe('harbor marker.');
   viewport.focus();const selection=document.getSelection()!;selection.removeAllRanges();selection.addRange(range);
   viewport.dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true,cancelable:true}));
@@ -1208,8 +1213,8 @@ it('keeps the admitted first question in the child until its published user row 
   const dispose = render(() => <TestFlowerSurface adapter={host} copy={copy} notify={vi.fn()} focusThreadRequest={{request_id:'parent',thread_id:parent.thread_id}}/>,root);
   onTestFinished(() => {dispose();root.remove();});
   await openThreadStatus(root);
-  const newSide = root.querySelector<HTMLButtonElement>(`.flower-status-card button[aria-label="${copy.threadList.newSideChat}"]`)!;
-  await userEvent.click(newSide);
+  const newSide = () => root.querySelector<HTMLButtonElement>(`.flower-status-card button[aria-label="${copy.threadList.newSideChat}"]`)!;
+  await userEvent.click(newSide());
   const field = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
   expect(document.activeElement).toBe(field);
   expect(start).not.toHaveBeenCalled();
@@ -1232,7 +1237,8 @@ it('keeps the admitted first question in the child until its published user row 
   expect(sideGap).toBeCloseTo(parentGap, 0);
   expect(status()!.contains(document.elementFromPoint(indicator.x + indicator.width / 2, indicator.y + indicator.height / 2))).toBe(true);
   await page.screenshot({path:'__screenshots__/private-first-send-progress-zh.png'});
-  await userEvent.click(newSide);
+  await openThreadStatus(root);
+  await userEvent.click(newSide());
   expect(start).toHaveBeenCalledTimes(1);
   receipt.resolve({parent_id:parent.thread_id, child_id:child.thread_id, first_turn_ack:{client_request_id:start.mock.calls[0]![1].client_request_id,kind:'start',turn_id:'turn-a',run_id:'run-a'}});
   await waitFor(() => vi.mocked(api.open).mock.calls.length > 0);

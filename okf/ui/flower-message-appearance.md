@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower message appearance
 tags: [flower, themes, accessibility, selection]
 lifecycle: contract
-reviewed_at: "2026-12-13"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -12,7 +12,7 @@ Shared Flower uses Floe colors for compact reading and continuous native selecti
 # Contract
 
 ## Transcript reading scale
-User bubbles display admitted text literally, including numbering, indentation, tabs and blank lines. More offers a Markdown preview. Whole-message copy reads the complete authored text. Queued and ranged history use the same literal reading style. Formatted lists use native markers. Existing records retain the text their writer admitted.
+User bubbles display admitted text literally, including numbering, indentation, tabs and blank lines. The message toolbar offers a Markdown preview. Whole-message copy reads the complete authored text. Queued and ranged history use the same literal reading style. Formatted lists use native markers. Existing records retain the text their writer admitted.
 
 Assistant/user text uses `0.875rem` and unitless `1.75` line height. Composer controls retain published control scale.
 
@@ -27,7 +27,7 @@ Root and side conversations place the user message time, Copy original, Markdown
 
 ## Completed assistant answers
 
-Root and private transcripts show one action row under the last text segment of a confirmed final answer, not on intermediate prose. Copy and HTML export use all final segments in order. Deferred bodies and export citations are read through the displayed conversation. The time on the right is the turn end, falling back to the message time if unavailable. Show Fork only when authorized: a private side conversation is not a source for an ordinary fork.
+Root and private transcripts show one action row under the last text segment of a confirmed final answer. Copy, View original and HTML export use all final segments in order. View original opens a selectable plain-text dialog over the formatted reply. Copy Markdown preserves authored whitespace and fences, joining final segments with a blank line. Escape returns focus to the trigger. Deferred bodies and export citations are read through the displayed conversation. The time on the right is the turn end, falling back to the message time if unavailable. Show Fork only when authorized: a private side conversation is not a source for an ordinary fork.
 
 ## Queued input beside the composer
 
@@ -46,6 +46,8 @@ Native ranges skip action rows, timestamps and turn summaries, not time-like tex
 Forced colors map sent bubbles to `Highlight` / `HighlightText`, pending input and insets to native reading surfaces, and selection to contrasting system roles. Palette and material ownership remain with [Desktop shell theme state](../desktop/desktop-shell-theme-state.md) and [shared surface material](surface-material.md).
 
 # Evidence
+
+- [Answer actions, keyboard focus and Markdown fidelity](../../internal/envapp/ui_src/src/ui/FlowerSurface.answerActions.browser.test.tsx)
 
 - [Compact queue geometry, themes, keyboard access and short-window scrolling](../../internal/envapp/ui_src/src/ui/FlowerSurface.queueLayout.browser.test.tsx)
 

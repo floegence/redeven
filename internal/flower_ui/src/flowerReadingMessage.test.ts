@@ -6,25 +6,74 @@ import type { FlowerHistoryBodyRequest } from './contracts/flowerSurfaceContract
 const row = (item: NonNullable<ReadingNode['item']>): ReadingNode => ({ key: { kind: 'item', id: 'msg' }, created_at: '2026-01-01T00:00:00Z', revision: 7, turn_id: 'turn', run_id: 'run', item });
 
 describe('committed reading messages', () => {
-  it.each(['before', 'after'] as const)('verifies presented prose against every canonical UTF-8 chunk when reading %s', async direction => {
-    for (const presented of ['🌸终。', '🌸中。', '。', '🌸终。extra']) {
-      const answer = row({ kind: 'assistant', canonical_ordinal: 1, body: { source_id: 'msg', field: 'content', bytes: 10, preview_bytes: 0 } });
-      const document = createFlowerReadingDocument('thread', async ({ parent }) => ({ thread_id: 'thread', parent, generation: 1, leaf_id: 'leaf', nodes: [answer] }), () => {});
+  it.each(['before', 'after'] as const)('requires every committed UTF-8 chunk when reading %s', async direction => {
+    const answer = row({ kind: 'assistant', canonical_ordinal: 1, body: { source_id: 'msg', field: 'content', bytes: 10, preview_bytes: 0 } });
+    const document = createFlowerReadingDocument('thread', async ({ parent }) => ({ thread_id: 'thread', parent, generation: 1, leaf_id: 'leaf', nodes: [answer] }), () => {});
+    const read = async (_id: string, request: FlowerHistoryBodyRequest) => {
+      const start = request.before ? new Map([[10, 4], [4, 0]]).get(request.offset_bytes)! : request.offset_bytes;
+      expect([0, 4]).toContain(start);
+      return { ...request, offset_bytes: start, thread_id: 'thread', bytes: 10, through_bytes: 10, text: start === 0 ? '🌸' : '终。' };
+    };
+    try {
+      await document.read(readingRoot, 'before');
+      await document.hydrateText(readingRoot, answer, read, new AbortController().signal, direction);
+      const partial = document.rows(readingRoot)[0];
+      expect(partial.item?.text).toBeUndefined();
+      expect(partial.textRange?.parts).toEqual([direction === 'before' ? { start: 4, text: '终。' } : { start: 0, text: '🌸' }]);
+      await document.hydrateText(readingRoot, partial, read, new AbortController().signal, direction);
+      expect(document.rows(readingRoot)[0].item?.text).toBe('🌸终。');
+    } finally { document.dispose(); }
+  });
+
+  it.each(['before', 'after'] as const)('publishes complete Markdown automatically across the chunk limit reading %s', async direction => {
+    for (const bytes of [16383, 16384, 16385, 32768, 38212, 65536, 262144]) {
+      const text = '# Header\n\n'.padEnd(bytes - 6, 'x') + '\n\nDone';
+      const answer = row({ kind: 'assistant', final: true, canonical_ordinal: 1, body: { source_id: 'msg', field: 'content', bytes, preview_bytes: 0 } });
+      let publications = 0;
+      const document = createFlowerReadingDocument('thread', async ({ parent }) => ({ thread_id: 'thread', parent, generation: 1, leaf_id: 'leaf', nodes: [answer] }), () => { publications++; });
+      const current = () => document.rows(readingRoot)[0];
+      const chunks = Math.ceil(bytes / 16384);
+      let reads = 0;
       try {
         await document.read(readingRoot, 'before');
-        await document.hydrateText(readingRoot, answer, async (_id, request) => {
-          const start = request.before ? new Map([[10, 4], [4, 0]]).get(request.offset_bytes)! : request.offset_bytes;
-          expect([0, 4]).toContain(start);
-          return { ...request, offset_bytes: start, thread_id: 'thread', bytes: 10, through_bytes: 10, text: start === 0 ? '🌸' : '终。' };
-        }, new AbortController().signal, direction, presented);
-        const published = document.rows(readingRoot)[0];
-        if (presented === '🌸终。') expect(published.item?.text).toBe(presented);
-        else {
-          expect(published.item?.text).toBeUndefined();
-          expect(published.textRange?.parts).toEqual([direction === 'before' ? { start: 4, text: '终。' } : { start: 0, text: '🌸' }]);
+        const openingPublications = publications;
+        for (let i = 0; i < chunks; i++) {
+          expect(current().item?.text).toBeUndefined();
+          expect(publications).toBe(openingPublications);
+          const more = await document.hydrateText(readingRoot, answer, async (_id, request) => {
+            reads++;
+            const offset = request.offset_bytes;
+            const start = request.before ? Math.max(0, offset - 16384) : offset;
+            const end = request.before ? offset : offset + 16384;
+            return { ...request, thread_id: 'thread', bytes, offset_bytes: start, text: text.slice(start, end) };
+          }, new AbortController().signal, direction);
+          expect(Boolean(more)).toBe(i < chunks - 1);
         }
+        expect(publications).toBe(openingPublications + 1);
+        expect(reads).toBe(chunks);
+        expect(current().textRange).toBeUndefined();
+        expect(current().item?.body).toBeUndefined();
+        expect(readingMessage('thread', current())?.message.content).toBe(text);
       } finally { document.dispose(); }
     }
+  });
+
+  it('discards a late chunk after another generation opens the same item', async () => {
+    const answer = row({ kind: 'assistant', canonical_ordinal: 1, body: { source_id: 'msg', field: 'content', bytes: 6, preview_bytes: 0 } });
+    const document = createFlowerReadingDocument('thread', async ({ parent }) => ({ thread_id: 'thread', parent, generation: 1, leaf_id: 'old', nodes: [answer] }), () => {});
+    const signal = new AbortController().signal;
+    try {
+      await document.read(readingRoot, 'before');
+      await document.hydrateText(readingRoot, answer, async (_id, request) => ({ ...request, thread_id: 'thread', bytes: 6, text: 'old' }), signal);
+      const replacement = row({ kind: 'assistant', canonical_ordinal: 1, text: '**New**' });
+      const pending = document.hydrateText(readingRoot, answer, async (_id, request) => {
+        expect(request.offset_bytes).toBe(3);
+        document.acceptOpening({ thread_id: 'thread', parent: readingRoot, generation: 2, leaf_id: 'new', nodes: [replacement] });
+        return { ...request, thread_id: 'thread', bytes: 6, text: 'end' };
+      }, signal);
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(document.rows(readingRoot)[0]).toBe(replacement);
+    } finally { document.dispose(); }
   });
 
   it('keeps a published body pending until its complete canonical text range is loaded', async () => {
@@ -51,8 +100,8 @@ describe('committed reading messages', () => {
       expect(middle.textRange?.end).toBe(32 * 1024);
       expect(document.awaitingText(execution, 'msg')).toBe(true);
       await document.hydrateText(readingRoot, middle, read, new AbortController().signal);
-      expect(document.rows(readingRoot)[0].textRange).toMatchObject({ start: 0, end: bytes, extent: bytes });
-      expect(document.rows(readingRoot)[0].item?.body).toEqual(body);
+      expect(document.rows(readingRoot)[0].item?.text).toBe(text);
+      expect(document.rows(readingRoot)[0].item?.body).toBeUndefined();
       expect(document.awaitingText(execution, 'msg')).toBe(false);
     } finally { document.dispose(); }
   });

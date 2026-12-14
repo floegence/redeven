@@ -96,7 +96,10 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
     const initial = props.document.initial(props.parent);
     const index = initial ? entries.findIndex(row => row.key === readingIdentity(initial)) : -1;
     const seed = index < 0 ? Math.max(0, entries.length - 1) : index;
-    const pending = (row: Edge) => row.node.item?.body && !row.node.textRange && row.node.item.kind !== 'thinking'
+    // A suffix of a Markdown reply has no reliable block context. Keep the
+    // visible boundary in charge of reads until the document can publish it.
+    const pending = (row: Edge) => row.node.item?.body && row.node.item.kind !== 'thinking'
+      && (row.node.item.kind === 'assistant' || !row.node.textRange)
       && !props.preserveLiveText?.(row.node) ? row.key : undefined;
     if (!previous.entries.length && entries[seed] && pending(entries[seed])) {
       return { thread: scope, entries: [], before: entries[seed].key };

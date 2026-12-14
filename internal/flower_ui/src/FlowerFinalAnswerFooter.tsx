@@ -1,6 +1,7 @@
-import { createSignal, onCleanup } from 'solid-js';
-import { Check, Copy } from '@floegence/floe-webapp-core/icons';
-import type { FlowerChatMessage, FlowerChatMessageBlock, FlowerSurfaceAdapter, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
+import { Show, createSignal, onCleanup } from 'solid-js';
+import { Button, Dialog } from '@floegence/floe-webapp-core/ui';
+import { Check, Code, Copy } from '@floegence/floe-webapp-core/icons';
+import type { FlowerChatMessage, FlowerSurfaceAdapter, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 import type { ReadingMessageOwner } from './FlowerReadingMessage';
 import { readingMessage } from './flowerReadingMessageProjection';
@@ -94,7 +95,11 @@ export function FlowerFinalAnswerFooter(props: {
     return Number.isFinite(end) ? end : props.message.created_at_ms;
   };
   const lifetime = new AbortController();
-  const [loading, setLoading] = createSignal(false), [copied, setCopied] = createSignal(false);
+  type CopyTarget = 'message' | 'markdown';
+  const [copying, setCopying] = createSignal<CopyTarget>();
+  const [copied, setCopied] = createSignal<CopyTarget>();
+  const [original, setOriginal] = createSignal<string>();
+  const [opening, setOpening] = createSignal(false);
   let timer: number | undefined;
   onCleanup(() => { lifetime.abort(); clearTimeout(timer); });
   const readFinalAnswer = async (signal: AbortSignal, includeSources: boolean) => {
@@ -108,43 +113,85 @@ export function FlowerFinalAnswerFooter(props: {
       parts.push(full ? { ...part, message: full.message, blocks: full.blocks } : part);
     }
     signal.throwIfAborted();
-    const content = parts.map(part => flowerMessageCopyText(part.message, part.blocks, props.copy.chat.inputRequestAnswerHidden)).filter(Boolean).join('\n\n');
-    const blocks: FlowerChatMessageBlock[] = parts.flatMap(part => {
-      const current = (part.message.blocks ?? []).filter(value => value.type === 'markdown' || value.type === 'text');
-      if (current.length) return current;
-      return part.message.content ? [{ type: 'markdown', content: part.message.content, sources: part.message.sources }] : [];
-    });
-    const sources = parts.flatMap(part => part.message.sources ?? []);
-    return { content, blocks, sources };
+    return parts;
   };
-  const copyLabel = () => copied() ? props.copy.chat.messageCopied : props.copy.chat.copyMessage;
-  return <FlowerAnswerActions timestamp={timestamp()} settled={props.message.status === 'complete' && !props.message.live}
-    copyButton={<button type="button" class="flower-message-action flower-message-copy-button flower-message-copy-button-assistant"
-      aria-label={copyLabel()} title={copyLabel()} data-copied={copied()} aria-busy={loading()} disabled={loading()}
-      aria-disabled={(props.answer?.bodyPending ?? true) || undefined} onClick={async event => {
-        event.preventDefault(); event.stopPropagation();
-        if (loading() || (props.answer?.bodyPending ?? true)) return;
-        setLoading(true);
-        try {
-          const answer = await readFinalAnswer(lifetime.signal, false);
-          lifetime.signal.throwIfAborted();
-          if (!answer.content) return;
-          await writeTextToClipboard(answer.content);
-          if (lifetime.signal.aborted) return;
-          setCopied(true); clearTimeout(timer); timer = window.setTimeout(() => setCopied(false), 1600);
-        } catch (error) { if (!lifetime.signal.aborted) props.onError(error); }
-        finally { if (!lifetime.signal.aborted) setLoading(false); }
-      }}><Copy class="flower-message-copy-icon flower-message-copy-icon-idle h-3.5 w-3.5"/>
-      <Check class="flower-message-copy-icon flower-message-copy-icon-copied h-3.5 w-3.5"/></button>}
-    bodyPending={(props.answer?.bodyPending ?? true)} exportLabel={props.copy.chat.exportAnswerHTML} exportedLabel={props.copy.chat.answerExported}
-    forkLabel={props.copy.chat.forkFromAnswer} forkBusyLabel={props.copy.threadList.forkCreating} forkBusy={Boolean(props.forkBusy)} onFork={props.onFork}
-    onExport={async () => {
-      try {
-        const answer = await readFinalAnswer(lifetime.signal, true);
-        lifetime.signal.throwIfAborted();
-        await downloadFlowerAnswer(flowerAnswerHTML({ ...answer, title: props.title || 'Flower', timestamp: timestamp(),
-          sourcesLabel: props.copy.chat.citationSources, unavailableLabel: props.copy.chat.citationUnavailable }), timestamp(), props.exportFile);
-        return true;
-      } catch (error) { if (!lifetime.signal.aborted) props.onError(error); return false; }
-    }}/>;
+  const answerBlocks = (parts: FinalAnswerActionPart[]) => parts.flatMap(part => {
+    const current = (part.message.blocks ?? []).flatMap(value => value.type === 'markdown' || value.type === 'text' ? [value] : []);
+    if (current.length) return current;
+    return part.message.content ? [{ type: 'markdown' as const, content: part.message.content, sources: part.message.sources }] : [];
+  });
+  const copyText = (parts: FinalAnswerActionPart[]) => parts
+    .map(part => flowerMessageCopyText(part.message, part.blocks, props.copy.chat.inputRequestAnswerHidden))
+    .filter(Boolean).join('\n\n');
+  const showOriginal = async () => {
+    if (opening() || props.answer?.bodyPending) return;
+    setOpening(true);
+    try {
+      const parts = await readFinalAnswer(lifetime.signal, false);
+      lifetime.signal.throwIfAborted();
+      setOriginal(answerBlocks(parts).map(block => block.content ?? '').join('\n\n'));
+    } catch (error) { if (!lifetime.signal.aborted) props.onError(error); }
+    finally { if (!lifetime.signal.aborted) setOpening(false); }
+  };
+  const copy = async (target: CopyTarget) => {
+    if (copying() || props.answer?.bodyPending) return;
+    setCopying(target);
+    try {
+      const content = target === 'markdown' ? original() : copyText(await readFinalAnswer(lifetime.signal, false));
+      lifetime.signal.throwIfAborted();
+      if (!content) return;
+      await writeTextToClipboard(content);
+      if (lifetime.signal.aborted) return;
+      setCopied(target);
+      clearTimeout(timer);
+      timer = window.setTimeout(() => setCopied(undefined), 1600);
+    } catch (error) { if (!lifetime.signal.aborted) props.onError(error); }
+    finally { if (!lifetime.signal.aborted) setCopying(undefined); }
+  };
+  const exportAnswer = async () => {
+    try {
+      const parts = await readFinalAnswer(lifetime.signal, true);
+      lifetime.signal.throwIfAborted();
+      const blocks = answerBlocks(parts);
+      const html = flowerAnswerHTML({
+        content: blocks.length ? '' : copyText(parts), blocks, sources: parts.flatMap(part => part.message.sources ?? []),
+        title: props.title || 'Flower', timestamp: timestamp(), sourcesLabel: props.copy.chat.citationSources,
+        unavailableLabel: props.copy.chat.citationUnavailable,
+      });
+      await downloadFlowerAnswer(html, timestamp(), props.exportFile);
+      return true;
+    } catch (error) {
+      if (!lifetime.signal.aborted) props.onError(error);
+      return false;
+    }
+  };
+  const copyLabel = () => copied() === 'message' ? props.copy.chat.messageCopied : props.copy.chat.copyMessage;
+  return <>
+    <Show when={original() !== undefined}>
+      <Dialog open onOpenChange={open => { if (!open) setOriginal(undefined); }} title={props.copy.chat.viewOriginal}
+        closeLabel={props.copy.computer.close} presentation="dialog" class="flower-answer-original-dialog"
+        footer={<Button variant="outline" size="sm" loading={copying() === 'markdown'} onClick={() => void copy('markdown')}>
+          {copied() === 'markdown' ? props.copy.chat.messageCopied : props.copy.chat.copyMarkdown}
+        </Button>}>
+        <pre class="flower-answer-original" tabindex="0">{original()}</pre>
+      </Dialog>
+    </Show>
+    <FlowerAnswerActions timestamp={timestamp()} settled={props.message.status === 'complete' && !props.message.live}
+      originalButton={<button type="button" class="flower-answer-action" aria-haspopup="dialog" aria-expanded={original() !== undefined}
+        title={props.copy.chat.viewOriginal} aria-label={props.copy.chat.viewOriginal} aria-busy={opening()} aria-disabled={opening() || undefined}
+        disabled={!props.answer?.complete || props.answer.bodyPending} onClick={() => void showOriginal()}>
+        <Code aria-hidden="true" />
+      </button>}
+      copyButton={<button type="button" class="flower-message-action flower-message-copy-button flower-message-copy-button-assistant"
+        aria-label={copyLabel()} title={copyLabel()} data-copied={copied() === 'message'} aria-busy={copying() === 'message'} disabled={copying() === 'message'}
+        aria-disabled={(props.answer?.bodyPending ?? true) || undefined} onClick={event => {
+          event.preventDefault(); event.stopPropagation(); void copy('message');
+        }}>
+        <Copy class="flower-message-copy-icon flower-message-copy-icon-idle h-3.5 w-3.5"/>
+        <Check class="flower-message-copy-icon flower-message-copy-icon-copied h-3.5 w-3.5"/>
+      </button>}
+      bodyPending={props.answer?.bodyPending ?? true} exportLabel={props.copy.chat.exportAnswerHTML} exportedLabel={props.copy.chat.answerExported}
+      forkLabel={props.copy.chat.forkFromAnswer} forkBusyLabel={props.copy.threadList.forkCreating} forkBusy={Boolean(props.forkBusy)}
+      onFork={props.onFork} onExport={exportAnswer} />
+  </>;
 }

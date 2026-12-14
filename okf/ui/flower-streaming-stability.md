@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower streaming stability
 tags: [flower, streaming, performance, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-13"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -23,7 +23,9 @@ Mutations read zero geometry. Tail and disclosure share one prepaint correction.
 
 Published `createIncrementalMarkdownParser` owns Marked/CJK/GFM reset/append/finish. Preserve tokens, offsets and authored blocks across fold, completion and replacement. Disable lexer-confirmed unfinished links. Reconcile final escapes. Update changed table cells/rows at stable widths, scroll and selection. Delivery and viewport remain independent. Media resolution, decode and error preserve geometry until expansion. [Code](flower-code-highlighting.md) · [Diagrams](markdown-diagrams.md) · [Media](flower-inline-media.md)
 
-Across settlement and a newer leaf, retain displayed assistant rows until their document, generation, turn and run publish the replacement. While awaiting the first body range, keep rendering the live reply as streaming Markdown in its published position, not as a temporary plain-text block. A body handoff remains pending until its canonical text range covers the complete body byte extent; partial ranges keep the exact live text in the canonical row's display slot. Remove the duplicate tail copy in the same presentation update, then switch to canonical text once. Retire same-leaf withdrawals and replaced attempts promptly. Verify full draft bytes before reuse.
+Across settlement and a newer leaf, keep the streaming Markdown in its published slot until the same document, generation, turn and run supply complete canonical text. Remove the duplicate tail copy in that update. Retire same-leaf withdrawals and replaced attempts promptly.
+
+Read visible replies in contiguous UTF-8 chunks up to 16 KiB. Yield the shared queue slot after each chunk and resume from the accepted offset on retry. Stage partial assistant ranges behind one loading boundary. Once coverage is complete, publish Markdown automatically at any size, including cold history and private conversations. Preserve the user's literal selection across input chunks. Ordered Markdown appends check the last segment and keep existing blocks mounted. Media activation follows viewport demand.
 
 Streamed link labels in lists and blockquotes retain layout through destination completion. Preserve tail follow and manual reading position.
 
@@ -31,7 +33,7 @@ Streamed link labels in lists and blockquotes retain layout through destination 
 
 ## Text/layout
 
-Keep complete verified bytes over shorter same-source previews without an end read. Only the last ordered final item owns one turn toolbar and timestamp. Copy/export include every final item in order and stay disabled when the complete answer is unavailable; Fork anchors the last final item. [Cold history](../../internal/envapp/ui_src/src/ui/FlowerSurface.coldHistory.browser.test.tsx)
+Keep complete verified bytes over shorter same-source previews without an end read. Only the last ordered final item owns one turn toolbar and timestamp. [Answer actions](flower-message-appearance.md#completed-assistant-answers) include every final item in order and stay disabled when the complete answer is unavailable; Fork anchors the last final item. [Cold history](../../internal/envapp/ui_src/src/ui/FlowerSurface.coldHistory.browser.test.tsx)
 
 Clipped dialogue at either edge marks a boundary, including on open. Keep admitted rows mounted. Within lookahead, queue the nearest missing body. Admit at final geometry and correct anchors before paint. Closed processes request zero bodies. Keep live/disclosure/latest owners. Check prose and gaps on consecutive native scroll frames.
 

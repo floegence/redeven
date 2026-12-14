@@ -186,8 +186,15 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
     }
     const parent = container(token);
     if (!prior || element.parentElement !== parent) {
-      const after = [...regions.values()].find(value => value.start > start && value.element.parentElement === parent);
-      parent.insertBefore(element, after?.element ?? null);
+      // Ordered appends, including entire cold replies, only need the last
+      // region. Walk back for insertions between retained blocks on reset.
+      let after: Element | null = null;
+      for (let sibling = parent.lastElementChild; sibling; sibling = sibling.previousElementSibling) {
+        const region = regions.get(Number(sibling.getAttribute('data-segment-key')));
+        if (!region || region.start <= start) break;
+        after = sibling;
+      }
+      parent.insertBefore(element, after);
     }
     regions.set(id, region);
     cleanups.set(id, region.table ? { dispose() {} } : decorate(element, token, live));

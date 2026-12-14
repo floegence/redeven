@@ -33,8 +33,14 @@ export function publishedItem(row: FlowerRuntimeCurrentItem, final = false): Rea
 
 export function fixtureChunk(threadID: string, request: FlowerHistoryBodyRequest, text: string, maximum = 16384) {
   const bytes = new TextEncoder().encode(text);
-  const start = request.before ? Math.max(0, request.offset_bytes - maximum) : request.offset_bytes;
-  const end = request.before ? request.offset_bytes : Math.min(bytes.length, start + maximum);
+  let start = request.before ? Math.max(0, request.offset_bytes - maximum) : request.offset_bytes;
+  let end = request.before ? request.offset_bytes : Math.min(bytes.length, start + maximum);
+  // A committed read may end early to keep each chunk valid UTF-8.
+  if (request.before) {
+    while (start < end && (bytes[start] & 0xc0) === 0x80) start++;
+  } else {
+    while (end < bytes.length && (bytes[end] & 0xc0) === 0x80) end--;
+  }
   return { ...request, thread_id: threadID, bytes: bytes.length, offset_bytes: start, text: new TextDecoder('utf-8', { fatal: true }).decode(bytes.slice(start, end)) };
 }
 

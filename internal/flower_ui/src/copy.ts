@@ -528,6 +528,7 @@ export type FlowerSurfaceCopy = Readonly<{
     viewOriginal: string;
     previewMarkdown: string;
     copyOriginal: string;
+    copyMarkdown: string;
     titleFallback: string;
     ready: string;
     setupNeeded: string;
@@ -1075,6 +1076,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     viewOriginal: 'View original',
     previewMarkdown: 'Preview Markdown',
     copyOriginal: 'Copy original text',
+    copyMarkdown: 'Copy Markdown',
     titleFallback: 'Ask Flower',
     ready: 'Ready',
     setupNeeded: 'Set up Flower',

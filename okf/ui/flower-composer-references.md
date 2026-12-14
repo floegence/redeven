@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower references, origin context and canonical admission
 tags: [ui, flower, composer, references, floret]
 lifecycle: contract
-reviewed_at: "2026-12-09"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -21,7 +21,7 @@ Right-click and keyboard menus cover the active transcript, including table cell
 
 Private and parent composers use the same draft coordinator and transfer the submitted text revision and references to the send operation. The editor accepts the next draft while a receipt is pending. A private first receipt carries this draft into the admitted child. An uncertain send keeps its exact payload and has its own retry action. A definitive rejection restores input only into an empty editor. Each conversation owns its files and scroll.
 
-Parent and private transcripts share the handoff from live replies to published rows. Reopening a child reads its admitted queue from its own observer. A queued row shows its input and status until execution takes it. Bounded text keeps its source offsets across chunks. A fully loaded assistant reply can switch to formatted Markdown within the same reader.
+Parent and private transcripts share the handoff from live replies to published rows. Reopening a child reads its admitted queue from its own observer. A queued row shows its input and status until execution takes it. Bounded text keeps its source offsets across chunks. Complete assistant replies render automatically in the same reader. [Publication and retry](flower-streaming-stability.md)
 
 For a follow-up, the child's authorized queue or published input can confirm the frozen request ID before its HTTP receipt arrives. This releases the next draft for sending. A late transport error cannot restore an already admitted request. The first send still needs its scoped receipt to identify the newly created child.
 

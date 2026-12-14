@@ -193,9 +193,7 @@ export async function verifyFlowerRendered({ page, visible, ui, output, threadID
       const deadline = Date.now() + 60000;
       while (!await row.locator(contentSelector).count()) {
         if (Date.now() >= deadline) throw new Error(`Unformatted published prose ${item.id}`);
-        const format = row.locator('.flower-reading-text-range > button.flower-history-body-control');
-        if (await format.count()) await format.click();
-        else await row.evaluate(node => (node.querySelector('[data-flower-prose-boundary]') ?? node).scrollIntoView({block:'nearest', behavior:'instant'}));
+        await row.evaluate(node => (node.querySelector('[data-flower-prose-boundary]') ?? node).scrollIntoView({block:'nearest', behavior:'instant'}));
         await page.waitForFunction(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))));
       }
     }

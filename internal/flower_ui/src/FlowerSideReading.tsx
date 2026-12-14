@@ -34,27 +34,45 @@ import type { SideConversationAdapter } from './sideConversation';
 import type { SideDetail } from './sideConversationObservation';
 import { admittedMessageRequestKey } from './transportOutbox';
 
-function BodyEdge(props: {direction:'before'|'after'; scroll:FlowerScrollTailController; copy:FlowerSurfaceCopy; load:(signal:AbortSignal)=>Promise<void>}) {
+function BodyEdge(props: {
+  direction: 'before' | 'after'; scroll: FlowerScrollTailController; copy: FlowerSurfaceCopy;
+  load: (signal: AbortSignal) => Promise<boolean | void>;
+}) {
   let marker!: HTMLButtonElement;
-  const controller = new AbortController();
-  const [failed, setFailed] = createSignal(false);
-  let busy = false;
+  let pending: AbortController | undefined;
+  const [state, setState] = createSignal<'idle' | 'loading' | 'failed'>('idle');
+  const cancel = () => {
+    if (!pending) return;
+    pending.abort();
+    pending = undefined;
+    setState('idle');
+  };
   const read = async () => {
-    if (busy) return;
-    busy = true; setFailed(false);
-    try { await props.load(controller.signal); }
-    catch { if (!controller.signal.aborted) setFailed(true); }
-    finally { busy = false; }
+    if (pending) return;
+    const controller = new AbortController();
+    pending = controller;
+    setState('loading');
+    try {
+      while (await props.load(controller.signal)) controller.signal.throwIfAborted();
+      if (!controller.signal.aborted) setState('idle');
+    } catch {
+      if (!controller.signal.aborted) setState('failed');
+    } finally {
+      if (pending === controller) pending = undefined;
+    }
   };
   onMount(() => {
     const observer = new IntersectionObserver(records => {
-      if (!failed() && records.some(record => record.isIntersecting)) void read();
-    }, {root:props.scroll.viewport(),rootMargin:'160px 0px'});
-    observer.observe(marker); onCleanup(() => observer.disconnect());
+      if (!records.at(-1)?.isIntersecting) cancel();
+      else if (state() !== 'failed') void read();
+    }, { root: props.scroll.viewport(), rootMargin: '160px 0px' });
+    observer.observe(marker);
+    onCleanup(() => observer.disconnect());
   });
-  onCleanup(() => controller.abort());
-  return <button ref={marker} type="button" class="flower-history-gap-button" onClick={() => void read()}>
-    {failed() ? props.copy.chat.history.failed : props.direction === 'before' ? props.copy.chat.history.older : props.copy.chat.history.newer}
+  onCleanup(cancel);
+  return <button ref={marker} type="button" class="flower-history-gap-button" aria-busy={state() === 'loading'} onClick={() => void read()}>
+    {state() === 'failed' ? props.copy.chat.history.failed : state() === 'loading' ? props.copy.chat.history.loading
+      : props.direction === 'before' ? props.copy.chat.history.older : props.copy.chat.history.newer}
   </button>;
 }
 
@@ -128,7 +146,7 @@ export function FlowerSideReading(props: {
     const presented = () => node && process.presentedText(node());
     const complete = () => !node?.().item?.body || range()?.start === 0 && range()?.end === range()?.extent;
     const settled = () => isSettledPassage(message(), node?.());
-    const edge = (direction:'before'|'after') => parent && node && <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => owner()!.document.hydrateText(parent,node(),api().loadHistoryBody,signal,direction,presented())}/>;
+    const edge = (direction:'before'|'after') => parent && node && <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => owner()!.document.hydrateText(parent,node(),api().loadHistoryBody,signal,direction)}/>;
     return <div class={`flower-side-message flower-message-row flower-message-row-${message().role}`} data-role={message().role} data-flower-message-id={message().id}
       ref={() => { if (node) createEffect(() => {
         const item = node(), key = admittedMessageRequestKey(item.item?.kind,item.key.id);
@@ -141,7 +159,7 @@ export function FlowerSideReading(props: {
       <Show when={message().blocks?.some(block => block.type === 'file')}>
         <ul class="flower-side-files" aria-label={props.copy.attachments.listLabel}><For each={message().blocks}>{block => block.type === 'file' && <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/>{block.name}</li>}</For></ul>
       </Show>
-      <FlowerReadingBody markdown={message().role !== 'user'} formatLabel={props.copy.chat.history.expand} boundary={edge} footer={<Footer/>}>
+      <FlowerReadingBody boundary={edge}>
         <Show when={message().role === 'user' && !formatted()} fallback={<FlowerMarkdownBlock userLineBreaks={message().role === 'user'} content={presented() ?? message().content} streaming={message().live || presented() !== undefined}
           footer={<Footer/>} codePreviews mediaLabels={props.copy.chat.media} mediaEnabled={false} diagramLabels={props.copy.chat.diagram}
           copyCodeLabel={props.copy.chat.copyCode} codeCopiedLabel={props.copy.chat.codeCopied}/>}><span class="flower-message-plain-text">{message().content}</span></Show>

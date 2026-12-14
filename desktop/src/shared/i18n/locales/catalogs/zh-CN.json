@@ -395,6 +395,7 @@
       "viewOriginal": "查看原文",
       "previewMarkdown": "预览 Markdown",
       "copyOriginal": "复制原文",
+      "copyMarkdown": "复制 Markdown",
       "titleFallback": "询问 Flower",
       "ready": "就绪",
       "setupNeeded": "设置 Flower",

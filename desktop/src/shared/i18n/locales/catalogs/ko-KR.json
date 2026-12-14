@@ -395,6 +395,7 @@
       "viewOriginal": "원문 보기",
       "previewMarkdown": "Markdown 미리 보기",
       "copyOriginal": "원문 복사",
+      "copyMarkdown": "Markdown 복사",
       "titleFallback": "Flower에게 묻기",
       "ready": "준비됨",
       "setupNeeded": "Flower 설정 필요",

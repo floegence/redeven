@@ -22,7 +22,7 @@ function snapshot() {
     status: 'complete', created_at_ms: timestamp, sources, blocks: [{ type: 'markdown', content: answer, sources }] }] });
 }
 
-it.each([{ theme: 'light', width: 1100 }, { theme: 'dark', width: 1100 }, { theme: 'light', width: 320 }, { theme: 'dark', width: 320 }])('places three icon actions above sources in $theme at $width px', async ({ theme, width }) => {
+it.each([{ theme: 'light', width: 1100 }, { theme: 'dark', width: 1100 }, { theme: 'light', width: 320 }, { theme: 'dark', width: 320 }])('places four icon actions above sources in $theme at $width px', async ({ theme, width }) => {
   await page.viewport(width, 820);
   document.documentElement.classList.toggle('dark', theme === 'dark');
   const source = snapshot();
@@ -34,9 +34,9 @@ it.each([{ theme: 'light', width: 1100 }, { theme: 'dark', width: 1100 }, { them
   message.id = 'answer-actions-evidence';
   const toolbar = message.querySelector<HTMLElement>('.flower-answer-actions')!;
   const buttons = toolbar.querySelectorAll<HTMLButtonElement>('button');
-  expect(buttons).toHaveLength(3);
-  expect([...buttons].map(button => button.textContent)).toEqual(['', '', '']);
-  expect([...buttons].map(button => [button.getBoundingClientRect().width, button.getBoundingClientRect().height])).toEqual([[28, 28], [28, 28], [28, 28]]);
+  expect(buttons).toHaveLength(4);
+  expect([...buttons].map(button => button.textContent)).toEqual(['', '', '', '']);
+  expect([...buttons].map(button => [button.getBoundingClientRect().width, button.getBoundingClientRect().height])).toEqual([[28, 28], [28, 28], [28, 28], [28, 28]]);
   for (const icon of toolbar.querySelectorAll<SVGElement>('svg')) {
     expect(getComputedStyle(icon).width).toBe('14px');
     expect(getComputedStyle(icon).strokeWidth).toBe('1.75px');
@@ -105,7 +105,7 @@ it('keeps one toolbar on the last final item and acts on the whole answer', asyn
   const source = snapshot();
   const template = source.messages[0]!;
   const firstText = '# First segment';
-  const lastText = '## Final segment';
+  const lastText = '## Final segment\n\n```html preview\n<b>Example</b>\n```\n  ';
   const multi = {
     ...source,
     turns: source.turns?.map(turn => ({ ...turn, final_item_ids: ['answer-a', 'answer-b'] })),
@@ -128,7 +128,19 @@ it('keeps one toolbar on the last final item and acts on the whole answer', asyn
   expect(last.querySelectorAll('.flower-answer-actions')).toHaveLength(1);
   await userEvent.click(last.querySelector<HTMLButtonElement>('.flower-message-copy-button')!);
   await waitFor(() => copiedText.mock.calls.length === 1);
-  expect(copiedText).toHaveBeenCalledWith(`${firstText}\n\n${lastText}`);
+  expect(copiedText).toHaveBeenCalledWith(`${firstText}\n\n${lastText.trim()}`);
+  const original = last.querySelector<HTMLButtonElement>('[aria-label="View original"]')!;
+  original.focus();
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => document.querySelector('[role="dialog"] pre.flower-answer-original')?.textContent).toBe(`${firstText}\n\n${lastText}`);
+  expect(document.querySelector('pre.flower-answer-original b')).toBeNull();
+  const copyMarkdown = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+    .find(button => button.textContent === 'Copy Markdown')!;
+  await userEvent.click(copyMarkdown);
+  await expect.poll(() => copiedText.mock.calls.at(-1)?.[0]).toBe(`${firstText}\n\n${lastText}`);
+  await userEvent.keyboard('{Escape}');
+  await expect.poll(() => document.activeElement === original).toBe(true);
+  expect(last.querySelector('h2')?.textContent).toBe('Final segment');
   await userEvent.click(last.querySelector<HTMLButtonElement>('[aria-label="Export HTML"]')!);
   await waitFor(() => exportFile.mock.calls.length === 1);
   const exported = new DOMParser().parseFromString(exportedHTML, 'text/html');
@@ -158,7 +170,7 @@ it('keeps copy and export without a fork action in a single-conversation draft',
     embeddedConversation: { scope: 'author-draft', threadID: source.thread_id, allowFork: false, render: parts => parts.conversation },
   });
   await waitFor(() => Boolean(surface.querySelector('.flower-answer-actions')));
-  expect(surface.querySelectorAll('.flower-answer-actions button')).toHaveLength(2);
+  expect(surface.querySelectorAll('.flower-answer-actions button')).toHaveLength(3);
   expect(surface.querySelector('[aria-label="Fork from this answer"]')).toBeNull();
 });
 
@@ -301,7 +313,7 @@ it('keeps touch action targets at 44px without overflowing the answer', async ()
     const runtime = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [source], loadThread: async () => liveBootstrap(source), forkThread: vi.fn() }, { focusThreadRequest: { request_id: 'touch', thread_id: source.thread_id } });
     await waitFor(() => Boolean(runtime.querySelector('.flower-answer-actions')));
     const toolbar = runtime.querySelector<HTMLElement>('.flower-answer-actions')!;
-    expect([...toolbar.querySelectorAll('button')].map(button => [button.getBoundingClientRect().width, button.getBoundingClientRect().height])).toEqual([[44, 44], [44, 44], [44, 44]]);
+    expect([...toolbar.querySelectorAll('button')].map(button => [button.getBoundingClientRect().width, button.getBoundingClientRect().height])).toEqual([[44, 44], [44, 44], [44, 44], [44, 44]]);
     expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth + 1);
   } finally { await touch.emulateTouchInput(false); }
 });

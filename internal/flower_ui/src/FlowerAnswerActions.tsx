@@ -3,6 +3,7 @@ import { Check, Download, GitBranchPlus } from 'lucide-solid';
 
 export const FlowerAnswerActions: Component<{
   copyButton: JSX.Element;
+  originalButton?: JSX.Element;
   timestamp: number;
   exportLabel: string;
   exportedLabel: string;
@@ -24,6 +25,7 @@ export const FlowerAnswerActions: Component<{
   return <div class="flower-answer-actions">
     <div class="flower-answer-action-buttons">
       {props.copyButton}
+      {props.originalButton}
       <button type="button" class="flower-answer-action" aria-label={exported() ? props.exportedLabel : props.exportLabel} title={exported() ? props.exportedLabel : props.exportLabel}
         disabled={!props.settled || props.bodyPending || exporting()} aria-busy={exporting()} data-exported={exported()} onClick={async () => {
           if (exporting()) return;

@@ -402,6 +402,7 @@
       "viewOriginal": "Показать оригинал",
       "previewMarkdown": "Предпросмотр Markdown",
       "copyOriginal": "Скопировать исходный текст",
+      "copyMarkdown": "Скопировать Markdown",
       "titleFallback": "Спросить Flower",
       "ready": "Готово",
       "setupNeeded": "Настроить Flower",

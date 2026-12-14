@@ -4834,17 +4834,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const viewport = scroll.viewport();
       if (viewport) onCleanup(historyBoundaryVisibility.observe(marker, viewport, setVisible));
     }));
+    // Intersection can arrive after live handoff has already started the read.
+    const wanted = createMemo(() => visible() || handoff?.() === true);
     createEffect(() => {
       const tid = threadID();
       void liveSyncState().connectionEpoch;
-      if (!tid || !(visible() || handoff?.())) return;
+      if (!tid || !wanted()) return;
       const controller = new AbortController();
       onCleanup(() => controller.abort());
       untrack(() => request(controller.signal));
     });
     return <div ref={marker} data-flower-prose-boundary={direction} data-flower-reading-boundary={direction}>{historyBodyControl(threadID, () => itemID)}</div>;
   };
-  const requestReadingText = (reading: Omit<ReadingMessageOwner, 'transport'>, direction: 'before' | 'after', signal: AbortSignal, priority: ActivityReadPriority, presented?: string) => {
+  const requestReadingText = (reading: Omit<ReadingMessageOwner, 'transport'>, direction: 'before' | 'after', signal: AbortSignal, priority: ActivityReadPriority) => {
     const node = reading.node;
     const body = node.item?.body;
     if (!body) return;
@@ -4854,7 +4856,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     historyBodies.request(historyBodyKey(reading.threadID, node.key.id), identity, signal, async interest => {
       const read = props.adapter.loadHistoryBody;
       if (!read) throw new Error('Body transport unavailable.');
-      await reading.document.hydrateText(reading.parent, node, read, interest, reverse ? 'before' : 'after', presented);
+      return reading.document.hydrateText(reading.parent, node, read, interest, reverse ? 'before' : 'after');
     }, priority);
   };
   const readHistory = async (tid: string, input: FlowerHistoryRequest, signal: AbortSignal, mode: 'observed' | 'preview' | 'snapshot') => {
@@ -13641,11 +13643,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </Show>;
     const assistantCopyLayout = createMemo(() => message().role === 'assistant' && block().block_type !== 'thinking');
     const boundary = (direction: 'before' | 'after') => historyProseBoundary(() => reading!.threadID, viewportScope, reading!.node.key.id, direction,
-      signal => requestReadingText(reading!, direction, signal, 'visible', reading!.presentedText?.()),
+      signal => requestReadingText(reading!, direction, signal, 'visible'),
       () => documentVisible() && surfaceEngaged() && !companionCollapsed() && reading!.presentedText?.() !== undefined);
     const ContentBody: Component = () => (
-      <FlowerReadingBody markdown={message().role !== 'user' && markdown()} formatLabel={copy().chat.history.expand}
-        boundary={boundary} footer={<Show when={assistantCopyLayout()}><AnswerFooter /></Show>}>
+      <FlowerReadingBody boundary={boundary}>
         <CompleteContentBody />
       </FlowerReadingBody>
     );
@@ -14006,7 +14007,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   // retained message stays mounted. Failed reads wait for Retry.
                   void liveSyncState().connectionEpoch;
                   const node = reading?.node;
-                  if (!visible() || !needsBody() || pending?.kind !== 'text' || node?.textRange || !reading && viewportScope.isPreparing()) return;
+                  if (!visible() || !needsBody() || pending?.kind !== 'text' || node?.textRange || node?.item?.kind === 'assistant' || !reading && viewportScope.isPreparing()) return;
                   // Hydration can move a previously intersecting placeholder
                   // offscreen before the observer delivers its next notification.
                   const controller = readController();
@@ -14028,7 +14029,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 });
                 return <div ref={shell} class="flower-history-message" data-flower-history-body-pending={!reading?.node.textRange && contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live ? '' : undefined}><div class="flower-history-message-content">
                   {messageContentBubble(message, contentBlock, streaming, showAnswerFooter, thread, media, viewportScope, setThinkingElement, formattedUser, finalAnswer)}
-                  <Show when={!reading?.node.textRange && contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live}>
+                  <Show when={reading?.node.item?.kind !== 'assistant' && !reading?.node.textRange && contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live}>
                     {historyBodyControl(() => thread()?.thread_id ?? '', () => message().id)}
                   </Show>
                   <Show when={message().body_pending?.kind === 'text' && (message().body_pending?.retained || message().live) && historyBodyState(thread()?.thread_id ?? '', message().id) === 'failed'}>
@@ -14517,7 +14518,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const bodyBoundary = (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => {
           const presented = createMemo(() => presentedText(node));
           return historyProseBoundary(() => owner.threadID, scroll, node.key.id, direction,
-            signal => requestReadingText({ threadID: owner.threadID, parent, node, document: owner.document }, direction, signal, 'visible', presented()),
+            signal => requestReadingText({ threadID: owner.threadID, parent, node, document: owner.document }, direction, signal, 'visible'),
             () => visible() && Boolean(presented()));
         };
         const renderToolHeading = (heading: Accessor<FlowerActivityItem>) => toolHeading(heading, item => presentTool(item, child ? [] : selectedSubagentSummaries() ?? []), bindTitle);
