@@ -16,7 +16,7 @@ import {
 
 describe('Flower input response presentation', () => {
   beforeEach(async () => { await page.viewport(1280, 900); });
-  it('renders the Continue action as a capsule without reshaping the decision surface', async () => {
+  it('renders a circular Continue action without reshaping the decision surface', async () => {
     const waitingThread = thread({
       thread_id: 'thread-input-capsule',
       status: 'waiting_user',
@@ -34,10 +34,12 @@ describe('Flower input response presentation', () => {
 
     const surface = runtime.querySelector('[data-flower-bottom-mode="input_request"]') as HTMLElement;
     const continueButton = surface.querySelector('.flower-composer-continue') as HTMLButtonElement;
-    expect(window.getComputedStyle(continueButton).borderRadius).toBe('9999px');
+    expect(continueButton.getAttribute('aria-label')).toBe('Continue');
+    expect(getComputedStyle(continueButton).borderRadius).toBe('50%');
     const continueRect = continueButton.getBoundingClientRect();
-    expect(continueRect.width).toBeGreaterThan(continueRect.height);
-    expect(window.getComputedStyle(surface).borderRadius).not.toBe('9999px');
+    expect(continueRect.height).toBeGreaterThanOrEqual(32);
+    expect(continueRect.width).toBe(continueRect.height);
+    expect(getComputedStyle(surface).borderRadius).not.toMatch(/^(50%|9999px)$/);
   });
 
   it('renders settled questions and answers in one ordered receipt without choices', async () => {
@@ -94,7 +96,13 @@ describe('Flower input response presentation', () => {
       expect(getComputedStyle(content).fontSize).toBe('14px');
       expect(parseFloat(getComputedStyle(content).lineHeight)).toBeGreaterThanOrEqual(22);
     }
-    expect(getComputedStyle(receipt).borderRadius).toBe('12px');
+    const groupShape = document.createElement('span');
+    groupShape.style.borderRadius = 'var(--floe-radius-group)';
+    receipt.append(groupShape);
+    const groupRadius = getComputedStyle(groupShape).borderRadius;
+    groupShape.remove();
+    expect(parseFloat(groupRadius)).toBeGreaterThan(0);
+    expect(getComputedStyle(receipt).borderRadius).toBe(groupRadius);
     expect(getComputedStyle(receipt).paddingInlineStart).toBe('16px');
     expect(getComputedStyle(receipt.querySelector('.flower-input-response-question')!).fontWeight).toBe('400');
     expect(getComputedStyle(receipt.querySelector('.flower-input-response-answer')!).fontWeight).toBe('500');
