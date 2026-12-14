@@ -254,7 +254,13 @@ describe('Subagent inline capsules', () => {
     }, { focusThreadRequest: { request_id: 'focus-batch', thread_id: parentID } });
     runtime.style.height = '480px';
     await waitFor(() => Boolean(runtime.querySelector(".flower-tool-sequence-toggle")));
-    runtime.querySelector<HTMLButtonElement>(".flower-tool-sequence-toggle")!.click();
+    const toggle = runtime.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
+    const members = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+    toggle.click();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    await expect.poll(() => members.dataset.motion).toBe('opening');
+    expect(loadActivityValue.mock.calls.filter(([, request]) => request.path === '/payload/targets/0')).toHaveLength(0);
+    await expect.poll(() => members.dataset.motion).toBe('open');
     const body = runtime.querySelector<HTMLElement>('.flower-chat-transcript')!;
     body.dispatchEvent(new WheelEvent('wheel', { deltaY: body.scrollHeight, bubbles: true }));
     body.scrollTop = body.scrollHeight;
@@ -289,11 +295,11 @@ describe('Subagent inline capsules', () => {
       }
     }
     const field = row(runtime, 'batch-3').querySelector('.flower-activity-field-rows');
-    const toggle = runtime.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
     toggle.click();
     await waitFor(() => toggle.getAttribute('aria-expanded') === 'false');
     toggle.click();
     await waitFor(() => toggle.getAttribute('aria-expanded') === 'true');
+    await expect.poll(() => members.dataset.motion).toBe('open');
     await new Promise(resolve => setTimeout(resolve, 300));
     expect(row(runtime, 'batch-3').querySelector('.flower-activity-field-rows')).toBe(field);
     expect(loadActivityValue).toHaveBeenCalledTimes(8);

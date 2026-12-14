@@ -187,7 +187,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         return approved.size;
       });
       const soleSequence = () => !mixed() && members()?.length === 1 && members()![0].key.kind === 'sequence' ? members()![0] : undefined;
-      const direct = () => sequence && props.directSequence === key.id;
+      const direct = createMemo(() => sequence && props.directSequence === key.id);
       const expanded = () => {
         props.revision();
         if (closing()) return false;

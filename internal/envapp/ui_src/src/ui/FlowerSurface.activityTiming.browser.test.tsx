@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import type { FlowerActivityItem, FlowerLiveStreamConnectInput, FlowerRuntimeCurrentView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
-import { adapter, deferred, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, disposeRenderedSurface, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const now = 1_700_000_100_000;
 const parentID = 'thread-operation-timing';
@@ -95,8 +95,13 @@ describe('Flower management operation execution timing', () => {
       loadThread: vi.fn(async () => ({ thread: { ...applyFlowerRuntimeCurrentView(summary, latest), subagents: [child] }, current: latest })),
       connectLiveStream: vi.fn(async function* (input: FlowerLiveStreamConnectInput) {
         yield { schema_version: 3, kind: 'ready' as const, baseline_complete: true, summaries: [summary] };
+        if (latest.activity === 'idle') {
+          await new Promise<void>((resolve) => input.signal.addEventListener('abort', () => resolve(), { once: true }));
+          return;
+        }
         await childRerun.promise;
         child = { ...child, status: 'running', updated_at_ms: now + 60_000 };
+        summary = { ...summary, subagents: [child] };
         latest = current(2);
         yield { schema_version: 3, kind: 'thread.batch' as const, thread_id: parentID, current: latest, subagents: [child] };
         childRerunDelivered = true;
@@ -151,7 +156,10 @@ describe('Flower management operation execution timing', () => {
     checkSettledRows(runtime);
     expect(duration(runtime, 'active-wait')).toBe('1m 2s');
 
+    disposeRenderedSurface(runtime);
+    runtime.remove();
     const reloaded = await mount();
+    await expect.poll(() => row(reloaded, 'active-wait').getAttribute('data-flower-activity-status')).toBe('success');
     checkSettledRows(reloaded);
     expect(duration(reloaded, 'active-wait')).toBe('1m 2s');
   });
