@@ -248,13 +248,15 @@ describe('FlowerSurface markdown rendering boundary', () => {
     expect(user).toContain('flower-message-time');
     expect(user).toContain('props.labels.copyOriginal');
     expect(user).toContain('writeTextToClipboard(text)');
+    expect(user).toContain('data-copied={copied()}');
+    expect(user).toContain('window.setTimeout(() => setCopied(false), 1600)');
     expect(answer).toContain('props.copy.chat.copyMessage');
-    expect(answer).toContain('writeTextToClipboard(answer.content)');
+    expect(answer).toContain('writeTextToClipboard(content)');
+    expect(answer).toContain("data-copied={copied() === 'message'}");
+    expect(answer).toContain('window.setTimeout(() => setCopied(undefined), 1600)');
     expect(answer).toContain("block.type === 'content' && block.block_type !== 'thinking'");
     for (const actions of [user, answer]) {
-      expect(actions).toContain('data-copied={copied()}');
       expect(actions).toContain('messageCopied');
-      expect(actions).toContain('window.setTimeout(() => setCopied(false), 1600)');
       expect(actions).toContain('flower-message-copy-button');
       expect(actions).toContain('flower-message-copy-icon-idle');
       expect(actions).toContain('flower-message-copy-icon-copied');

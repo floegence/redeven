@@ -126,9 +126,11 @@ it('keeps one toolbar on the last final item and acts on the whole answer', asyn
   expect(runtime.querySelector('[data-flower-message-id="answer-a"] .flower-answer-actions')).toBeNull();
   const last = runtime.querySelector<HTMLElement>('[data-flower-message-id="answer-b"]')!;
   expect(last.querySelectorAll('.flower-answer-actions')).toHaveLength(1);
-  await userEvent.click(last.querySelector<HTMLButtonElement>('.flower-message-copy-button')!);
+  const copyMessage = last.querySelector<HTMLButtonElement>('.flower-message-copy-button')!;
+  await userEvent.click(copyMessage);
   await waitFor(() => copiedText.mock.calls.length === 1);
   expect(copiedText).toHaveBeenCalledWith(`${firstText}\n\n${lastText.trim()}`);
+  await expect.poll(() => copyMessage.dataset.copied).toBe('true');
   const original = last.querySelector<HTMLButtonElement>('[aria-label="View original"]')!;
   original.focus();
   await userEvent.keyboard('{Enter}');
@@ -138,6 +140,7 @@ it('keeps one toolbar on the last final item and acts on the whole answer', asyn
     .find(button => button.textContent === 'Copy Markdown')!;
   await userEvent.click(copyMarkdown);
   await expect.poll(() => copiedText.mock.calls.at(-1)?.[0]).toBe(`${firstText}\n\n${lastText}`);
+  await expect.poll(() => copyMessage.dataset.copied).toBe('false');
   await userEvent.keyboard('{Escape}');
   await expect.poll(() => document.activeElement === original).toBe(true);
   expect(last.querySelector('h2')?.textContent).toBe('Final segment');
