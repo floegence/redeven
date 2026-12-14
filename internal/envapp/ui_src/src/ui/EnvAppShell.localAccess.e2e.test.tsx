@@ -1797,10 +1797,8 @@ function openPluginPanel(trigger: HTMLButtonElement | null | undefined) {
 }
 
 describe('EnvAppShell environment entry affordances', () => {
-  describe('explicit entry precedence', () => {
-  let entryShell: typeof import('./EnvAppShell');
-  beforeEach(async () => { entryShell = await import('./EnvAppShell'); });
   it.each(['explicit-draft', 'standalone'] as const)('does not override %s with the remembered plugin page', async entry => {
+    const { EnvAppShell } = await import('./EnvAppShell');
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     const { createAppPageNavigation } = await import('./apps/appPageNavigation');
     const { createActivityNavigation } = await import('./services/activityNavigation');
@@ -1808,7 +1806,6 @@ describe('EnvAppShell environment entry affordances', () => {
     saved.visit({ kind: 'creation', draftID: 'remembered' });
     if (entry === 'explicit-draft') window.history.replaceState({}, '', '/?app_draft=explicit');
     const host = document.createElement('div'); document.body.append(host);
-    const { EnvAppShell } = entryShell;
     const dispose = render(() => <EnvAppShell standaloneTessiven={entry === 'standalone'} />, host);
     try {
       await flushUntil(() => entry === 'standalone' ? Boolean(host.querySelector('[data-env-service-canvas-window]'))
@@ -1822,7 +1819,6 @@ describe('EnvAppShell environment entry affordances', () => {
       }
     } finally { dispose(); }
   }, 15000);
-  });
 
   it.each(['activity', 'workbench'].flatMap(mode => ['center', 'library', 'new', 'draft-remembered'].map(destination => ({ mode, destination }))))(
     'restores the last plugin destination after other navigation and restart: $mode $destination', async ({ mode, destination }) => {
