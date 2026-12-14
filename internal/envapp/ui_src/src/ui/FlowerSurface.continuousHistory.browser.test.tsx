@@ -410,8 +410,9 @@ describe('continuous history navigation', () => {
       await waitFor(() => Boolean(loadingNotice(viewport)));
       const notice = loadingNotice(viewport)!;
       const bounds = viewport.getBoundingClientRect();
+      const column = kind === 'main' ? viewport.querySelector('.flower-transcript-stack')!.getBoundingClientRect() : bounds;
       const box = notice.getBoundingClientRect();
-      expect(Math.abs((box.left + box.right - bounds.left - bounds.right) / 2)).toBeLessThanOrEqual(1);
+      expect(Math.abs((box.left + box.right - column.left - column.right) / 2)).toBeLessThanOrEqual(1);
       expect(box.top - bounds.top).toBeGreaterThanOrEqual(0);
       expect(box.top - bounds.top).toBeLessThan(20);
       expect(notice.querySelector('.flower-thread-wave')!.getBoundingClientRect().width).toBeGreaterThan(0);
