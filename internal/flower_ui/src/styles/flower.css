@@ -6241,22 +6241,29 @@ button.flower-chat-md-link {
   cursor: pointer;
   align-items: center;
   justify-content: center;
-  border: 1px solid color-mix(in srgb, var(--flower-chat-surface-border) 70%, transparent);
   border-radius: 0.375rem;
   background: transparent;
   color: var(--muted-foreground);
   padding: 0;
-  transition: border-color 120ms ease, color 120ms ease;
+  transition: opacity 120ms ease, color 120ms ease;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flower-approval-command:is(:hover, :focus-within) .flower-approval-copy-btn,
+.flower-approval-card .flower-approval-body:is(:hover, :focus-within) .flower-approval-copy-btn,
+.flower-approval-copy-btn[data-copied='true'] {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .flower-approval-copy-btn:hover {
-  border-color: color-mix(in srgb, var(--primary) 40%, var(--flower-chat-surface-border));
+  background: var(--muted);
   color: var(--foreground);
 }
 
 .flower-approval-copy-btn[data-copied='true'] {
   color: var(--redeven-status-success-foreground);
-  border-color: var(--redeven-status-success-border);
 }
 
 .flower-approval-targets {
@@ -9582,6 +9589,13 @@ button.flower-chat-md-link {
   padding: 0.75rem;
 }
 
+@container flower-approval-host (max-width: 419px) {
+  .flower-surface:not(.flower-surface-companion) .flower-composer[data-flower-bottom-mode='approval'] {
+    /* Stacked actions share the dock's existing height budget on narrow screens. */
+    max-height: none;
+  }
+}
+
 .flower-approval-surface {
   display: flex;
   flex-direction: column;
@@ -9616,7 +9630,8 @@ button.flower-chat-md-link {
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+  /* Leave room for focus rings without insetting the row from the header and footer. */
+  margin-inline: -0.1875rem;
   padding: 0.1875rem;
   scroll-padding-block: 0.1875rem;
 }
@@ -9654,10 +9669,74 @@ button.flower-chat-md-link {
   border: 0;
 }
 
+/* A single decision shares the composer toolbar. */
+[data-flower-approval-layout='single'] .flower-approval-queue-row {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  row-gap: .125rem;
+}
+
+[data-flower-approval-layout='single'] .flower-approval-actions {
+  grid-row: 3;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem;
+  padding-block-start: .25rem;
+}
+
+[data-flower-approval-layout='single'] .flower-approval-operation-label {
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+[data-flower-approval-layout='single'] .flower-approval-decision-approve {
+  position: relative;
+  padding-inline: .875rem;
+}
+
+/* Floe reserves two spinner slots. Overlay the spinner so a pending decision
+   keeps the same footprint without pushing the other controls onto a new row. */
+[data-flower-approval-layout='single'] .flower-approval-decision-approve > span:empty {
+  display: none;
+}
+
+[data-flower-approval-layout='single'] .flower-approval-decision-approve[aria-busy='true'] > span:first-child {
+  position: absolute;
+}
+
+[data-flower-approval-layout='single'] .flower-approval-decision-approve[aria-busy='true'] > span[title] {
+  visibility: hidden;
+}
+
+@container flower-bottom-composer (max-width: 270px) {
+  [data-flower-approval-layout='single'] :is(.flower-approval-controls, .flower-approval-decision-group) {
+    gap: .125rem;
+  }
+  [data-flower-approval-layout='single'] .flower-composer-approval-decision {
+    padding-inline: .5rem;
+  }
+}
+
+[data-flower-approval-layout='single'] .flower-approval-decision-reject {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted-foreground);
+}
+
+[data-flower-approval-layout='single'] .flower-approval-decision-reject:is(:hover, :focus-visible) {
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+[data-flower-approval-layout='single'] .flower-approval-actions [data-floe-status-indicator]:has(button[aria-hidden='true']) {
+  position: absolute;
+  pointer-events: none;
+}
+
 .flower-approval-command {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+  align-items: center;
   gap: 0.25rem;
 }
 
@@ -9681,6 +9760,9 @@ button.flower-chat-md-link {
 }
 
 .flower-approval-command-tools {
+  position: sticky;
+  top: .1875rem;
+  align-self: start;
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -9712,16 +9794,9 @@ button.flower-chat-md-link {
   border-top: 1px solid var(--border);
 }
 
-.flower-approval-scope {
-  flex: 1 1 4rem;
-  min-width: 0;
-  color: var(--muted-foreground);
-  font-size: 0.6875rem;
-  line-height: 1.5;
-}
-
 .flower-approval-controls {
   display: flex;
+  margin-inline-end: auto;
   min-width: 0;
   align-items: center;
   gap: 0.5rem;
@@ -9733,46 +9808,44 @@ button.flower-chat-md-link {
 
 .flower-approval-controls .flower-permission-trigger {
   max-width: 100%;
+  position: relative;
+  width: var(--approval-trigger-width, 1.75rem);
+  height: 1.75rem;
+  gap: var(--approval-trigger-gap, 0);
+  padding: 0;
+}
+
+.flower-approval-controls .flower-permission-label {
+  display: var(--approval-label-display, none);
+}
+
+.flower-approval-controls .flower-permission-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.flower-approval-controls .flower-permission-saving-dot {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.125rem;
+}
+
+@container flower-bottom-composer (min-width: 420px) {
+  [data-flower-approval-layout='multi'] .flower-approval-controls {
+    --approval-trigger-width: auto;
+    --approval-trigger-gap: .375rem;
+    --approval-label-display: inline;
+  }
 }
 
 @container flower-bottom-composer (max-width: 419px) {
-  .flower-approval-controls {
+  .flower-approval-actions [data-floe-status-indicator]:has(button[aria-hidden='true']) {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  [data-flower-approval-layout='multi'] .flower-approval-controls {
     flex: 1 1 100%;
-  }
-
-  .flower-approval-controls .flower-permission-trigger {
-    position: relative;
-    width: 1.75rem;
-    height: 1.75rem;
-    gap: 0;
-    padding: 0;
-  }
-
-  .flower-approval-controls .flower-permission-label {
-    display: none;
-  }
-
-  .flower-approval-controls .flower-permission-icon {
-    width: 0.875rem;
-    height: 0.875rem;
-  }
-
-  .flower-approval-controls .flower-permission-saving-dot {
-    position: absolute;
-    top: 0.125rem;
-    right: 0.125rem;
-  }
-
-  .flower-approval-queue-footer .flower-approval-scope {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
   }
 
   .flower-approval-queue-row {
@@ -9781,6 +9854,7 @@ button.flower-chat-md-link {
 
   .flower-approval-queue-row .flower-approval-actions {
     grid-row: 3;
+    flex-wrap: nowrap;
   }
 
   .flower-approval-command-tools {
@@ -9788,15 +9862,14 @@ button.flower-chat-md-link {
     align-items: flex-end;
   }
 
-  .flower-approval-queue-row .flower-approval-decision-group,
-  .flower-approval-queue-footer > .flower-approval-decision-group {
+  [data-flower-approval-layout='multi'] .flower-approval-decision-group {
     display: flex;
     flex-wrap: wrap;
-    flex: 1 0 100%;
+    flex: 1 1 100%;
     width: 100%;
   }
 
-  .flower-approval-surface .flower-composer-approval-decision {
+  [data-flower-approval-layout='multi'] .flower-composer-approval-decision {
     flex: 1 1 max-content;
     min-width: 0;
     max-width: 100%;
@@ -14002,9 +14075,9 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-workspace-roots svg { margin-top: .125rem; color: var(--muted-foreground); }
 .flower-workspace-roots code { margin-top: .125rem; color: var(--muted-foreground); }
 .flower-workspace-extra { border-top: 1px solid var(--floe-line); padding-top: .75rem; }
-.flower-workspace-heading { display: flex; align-items: center; justify-content: space-between; gap: .375rem; min-height: 2rem; }
-.flower-workspace-heading h3 { font-size: .875rem; font-weight: 600; }
-.flower-workspace-heading button, .flower-workspace-grant button, .flower-workspace-field button {
+.flower-workspace-extra-heading { display: flex; align-items: center; justify-content: space-between; gap: .375rem; min-height: 2rem; }
+.flower-workspace-extra-heading h3 { font-size: .875rem; font-weight: 600; }
+.flower-workspace-extra-heading > button, .flower-workspace-grant button, .flower-workspace-field button {
   display: inline-grid;
   place-items: center;
   color: var(--muted-foreground);
@@ -14013,7 +14086,7 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
   padding-inline: .5rem;
   border-radius: .5rem;
 }
-.flower-workspace-heading button:is(:hover,:focus-visible), .flower-workspace-grant button:is(:hover,:focus-visible) {
+.flower-workspace-extra-heading > button:is(:hover,:focus-visible), .flower-workspace-grant button:is(:hover,:focus-visible) {
   color: var(--destructive);
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
@@ -14095,36 +14168,46 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-workspace-entry button[type='submit']:hover:not(:disabled), .flower-workspace-reload:hover:not(:disabled) { filter: brightness(1.15); }
 .flower-workspace-entry button[type='submit']:disabled, .flower-workspace-reload:disabled { opacity: .45; cursor: not-allowed; }
 .flower-workspace-reload { padding-inline: .625rem; color: var(--foreground); background: var(--muted); }
-.flower-workspace-lifetime { display: flex; align-items: flex-start; gap: .5rem; color: var(--muted-foreground); font-size: .75rem; line-height: 1.6; }
-.flower-workspace-lifetime svg { margin-top: .125rem; width: .875rem; height: .875rem; }
 .flower-workspace-alert { font-size: .75rem; color: var(--destructive); }
 .flower-workspace-alert span { flex: 1; }
-.flower-approval-body:has(.flower-approval-scope-details[data-access]) .flower-approval-context {
-  display: flex;
-  align-items: baseline;
-  gap: .125rem 1rem;
-  flex-wrap: wrap;
-  line-height: 1.5;
-}
-.flower-approval-scope-details[data-access] {
-  --scope-ink: var(--redeven-status-success-foreground);
-  display: grid;
-  gap: .125rem;
-  padding: .5rem .75rem;
-  border-radius: .625rem;
-  background: color-mix(in srgb, var(--scope-ink) 7%, transparent);
-}
-.flower-approval-scope-details[data-access='host'] { --scope-ink: var(--redeven-status-warning-foreground); }
-.flower-approval-scope-details[data-access] .flower-approval-risk {
-  display: flex;
-  gap: .4375rem;
+.flower-access-hint {
+  display: inline-flex;
   align-items: center;
-  color: var(--scope-ink);
-  font-weight: 600;
-  padding: 0;
-  margin: 0;
+  justify-content: flex-start;
+  gap: .375rem;
+  min-height: 1.75rem;
+  color: inherit;
+  text-align: start;
+  border-radius: .375rem;
+  cursor: help;
 }
-.flower-approval-scope-details[data-access] .flower-approval-risk svg { margin: 0; }
+.flower-access-hint svg:last-child { width: .875rem; height: .875rem; opacity: .7; }
+.flower-access-hint:is(:hover, :focus-visible) svg:last-child { opacity: 1; }
+.flower-access-hint:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.flower-access-hint-layer { z-index: 60; }
+.flower-access-tooltip {
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 2rem));
+  max-height: min(16rem, 45dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .5rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: .625rem;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  font-size: .75rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.flower-approval-scope-details { display: grid; min-width: 0; gap: .125rem; }
+.flower-approval-operation .flower-access-hint { min-width: 0; color: var(--muted-foreground); }
+.flower-approval-queue-row[data-access='host'] .flower-access-hint { color: var(--redeven-status-warning-foreground); }
+@media (pointer: coarse) {
+  .flower-access-hint { min-height: 44px; }
+}
 .flower-approval-grant { grid-template-columns: fit-content(38%) minmax(0, 1fr); padding-block: .0625rem; overflow-wrap: anywhere; }
 @container (max-width: 23rem) {
   .flower-workspace-status > div { padding-inline: .625rem; gap: .5rem; }

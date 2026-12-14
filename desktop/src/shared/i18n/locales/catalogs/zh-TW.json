@@ -1496,7 +1496,7 @@
       "workspaceProject": "工作目錄",
       "workspacePath": "輸入目錄的絕對路徑",
       "workspaceNetworkTarget": "主機名稱及連接埠",
-      "workspaceHostAction": "在主機執行",
+      "workspaceHostAction": "在主機執行一次",
       "workspaceRefreshError": "無法取得目前權限，請再試一次。",
       "workspaceRefresh": "重新整理權限",
       "workspaceChangeError": "無法確認權限變更，請重新整理後核對。",

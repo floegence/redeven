@@ -976,7 +976,7 @@ export function registerEnvAIPageSendTests() {
       const { host, dispose } = await renderPage();
       try {
         await selectHistoryThread(host);
-        expect(mocks.fetchLocalApiJSONMock).toHaveBeenCalledWith('/_redeven_proxy/api/ai/threads/thread-1/history', expect.objectContaining({ method: 'POST', body: '{}', signal: expect.any(AbortSignal), sessionBound: true }));
+        expect(mocks.fetchLocalApiJSONMock).toHaveBeenCalledWith('/_redeven_proxy/api/ai/threads/thread-1/history', expect.objectContaining({ method: 'POST', body: JSON.stringify({ reading_tail: true }), signal: expect.any(AbortSignal), sessionBound: true }));
         expect(mocks.currentItemsMock).toHaveBeenCalledWith({ threadId: 'thread-1' });
         expect(host.textContent).toContain('Transcript for thread-1');
       } finally {
@@ -1206,7 +1206,7 @@ export function registerEnvAIPageSendTests() {
         expect(host.textContent).toContain('Read');
         expect(host.textContent).toContain('app.ts');
         expect(host.textContent).not.toContain('#dcbdf9b8c27f');
-        (host.querySelector('[data-flower-activity-item-id="tool-file-read"] .flower-activity-inline-button') as HTMLButtonElement).click();
+        (host.querySelector('[data-flower-activity-item-id="msg-file-read"] .flower-activity-inline-button') as HTMLButtonElement).click();
         await flush();
         const browse = host.querySelector('button[aria-label="Browse folder: app.ts"]') as HTMLButtonElement | null;
         const preview = host.querySelector('button[aria-label="Preview file: app.ts"]') as HTMLButtonElement | null;
@@ -1242,7 +1242,7 @@ export function registerEnvAIPageSendTests() {
       try {
         await selectHistoryThread(host);
         expect(host.textContent).toContain('frontend-design');
-        const disclosure = host.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="tool-use-skill"] button.flower-activity-inline-button')!;
+        const disclosure = host.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="msg-use-skill"] button.flower-activity-inline-button')!;
         expect(disclosure.getAttribute('aria-expanded')).toBe('false');
         disclosure.click();
         await flush();
@@ -1281,7 +1281,7 @@ export function registerEnvAIPageSendTests() {
         await selectHistoryThread(host);
         expect(host.textContent).toContain('Edit');
         expect(host.textContent).toContain('src/app.ts');
-        (host.querySelector('[data-flower-activity-item-id="tool-patch"] .flower-activity-inline-button') as HTMLButtonElement).click();
+        (host.querySelector('[data-flower-activity-item-id="msg-patch"] .flower-activity-inline-button') as HTMLButtonElement).click();
         await flush();
         const browse = host.querySelector('button[aria-label="Browse folder: src/app.ts"]') as HTMLButtonElement | null;
         const preview = host.querySelector('button[aria-label="Preview file: src/app.ts"]') as HTMLButtonElement | null;

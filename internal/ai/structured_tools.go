@@ -82,6 +82,8 @@ func mapToolFilePathError(err error) error {
 		return nil
 	case errors.Is(err, os.ErrNotExist):
 		return &aitools.ToolError{Code: aitools.ErrorCodeNotFound, Message: "file not found"}
+	case errors.Is(err, filesystemscope.ErrWriteDenied), errors.Is(err, filesystemscope.ErrReadDenied):
+		return &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "file access denied", Cause: err}
 	case errors.Is(err, errToolPathMustAbsolute):
 		return &aitools.ToolError{Code: aitools.ErrorCodeInvalidPath, Message: "file_path must be absolute"}
 	default:

@@ -6423,7 +6423,7 @@
       "workspaceProject": "Arbeitsverzeichnis",
       "workspacePath": "Absoluter Verzeichnispfad",
       "workspaceNetworkTarget": "Host und Port",
-      "workspaceHostAction": "Auf Host ausführen",
+      "workspaceHostAction": "Einmal auf Host ausführen",
       "workspaceRefreshError": "Zugriffsrechte konnten nicht geladen werden. Erneut versuchen.",
       "workspaceRefresh": "Zugriff aktualisieren",
       "workspaceChangeError": "Änderung nicht bestätigt. Aktualisieren Sie die Zugriffsrechte zur Prüfung.",

@@ -6423,7 +6423,7 @@
       "workspaceProject": "작업 디렉터리",
       "workspacePath": "디렉터리 절대 경로",
       "workspaceNetworkTarget": "호스트와 포트",
-      "workspaceHostAction": "호스트에서 실행",
+      "workspaceHostAction": "호스트에서 한 번 실행",
       "workspaceRefreshError": "권한을 불러올 수 없습니다. 다시 시도하세요.",
       "workspaceRefresh": "권한 새로고침",
       "workspaceChangeError": "변경을 확인할 수 없습니다. 새로고침하여 권한을 확인하세요.",

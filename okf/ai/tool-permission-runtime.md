@@ -23,7 +23,7 @@ Desktop and Env App expose `GET` and `PATCH` on `threads/{id}/workspace-access` 
 
 The composer exposes access settings on an existing workspace thread. Show isolation and network scope from the live response. Picking a directory only fills the field. The user adds a grant explicitly and can revoke individual grants or clear the list. Read and write share a path field. Switching to a host and port clears that field. A failed status read offers a fresh read. A failed change never triggers automatic resubmission.
 
-One-command requests display the exact scope next to the command and reason. Host execution has a distinct warning and decision label. When an approval queue includes a workspace exception, the composer offers individual decisions only. [Browser coverage](../../internal/envapp/ui_src/src/ui/FlowerSurface.permissionStability.browser.test.tsx) exercises permission selection and temporary grants. [Approval layouts](../../internal/envapp/ui_src/src/ui/FlowerSurface.approvalLayout.browser.test.tsx) cover command scope and host decisions.
+One-command requests show the command and every directory or network grant. The title hint contains the reason, working directory and scope. The primary host action explicitly authorizes one execution on the host. The temporary grants heading explains their lifetime on demand. When an approval queue includes a workspace exception, the composer offers individual decisions only. [Browser coverage](../../internal/envapp/ui_src/src/ui/FlowerSurface.permissionStability.browser.test.tsx) exercises permission selection and temporary grants. [Approval layouts](../../internal/envapp/ui_src/src/ui/FlowerSurface.approvalLayout.browser.test.tsx) cover command scope and host decisions.
 
 ## Model-visible guidance
 

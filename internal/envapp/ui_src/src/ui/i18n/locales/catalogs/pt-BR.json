@@ -6423,7 +6423,7 @@
       "workspaceProject": "Diretório de trabalho",
       "workspacePath": "Caminho absoluto do diretório",
       "workspaceNetworkTarget": "Host e porta",
-      "workspaceHostAction": "Executar no host",
+      "workspaceHostAction": "Executar uma vez no host",
       "workspaceRefreshError": "Não foi possível carregar as permissões. Tente novamente.",
       "workspaceRefresh": "Atualizar acesso",
       "workspaceChangeError": "Não foi possível confirmar a alteração. Atualize e confira as permissões.",

@@ -53,7 +53,8 @@ describe('Flower approval command presentation', () => {
     expect(surface).toContain('<FlowerShellCommandHighlight command={command()} />');
     expect(surface).toContain('pendingApprovalCommandForActivityItem(item(), selectedApprovalActions())');
     expect(surface).toContain('activityTitle(displayTitle(), presentation().fileVerbLabel)');
-    expect(surface).toContain('subagentSummaries: selectedSubagentSummaries() ?? []');
+    expect(surface).toContain('summaries = selectedSubagentSummaries() ?? []');
+    expect(surface).toContain('subagentSummaries: summaries');
     expect(surface).not.toContain('innerHTML');
   });
 
@@ -88,7 +89,7 @@ describe('Flower approval command presentation', () => {
     const surface = readFile(surfacePath);
 
     expect(surface).toContain('class="flower-approval-operation-description"');
-    expect(surface).toContain('presentation().risk');
+    expect(readFile(rowPath)).toContain('when={props.presentation.risk}');
     expect(cssRule(css, '.flower-approval-operation-description')).toContain('overflow-wrap: anywhere');
     expect(surface).toContain('class="flower-approval-context"');
     expect(surface).not.toContain('toolApprovalDetails');

@@ -93,7 +93,7 @@ describe('Flower fork results', () => {
     await waitFor(() => runtime.textContent!.includes('Branch created, but could not load the conversation.'));
     expect(flowerSurfaceNotifications()).toContainEqual({ tone: 'success', message: 'Branch created.' });
     expect(forkThread).toHaveBeenCalledWith('source', expect.objectContaining({ title: 'Original · Fork' }));
-    const retry = runtime.querySelector('.flower-thread-load-error button') as HTMLButtonElement;
+    const retry = runtime.querySelector('.flower-thread-load-error .flower-thread-load-retry') as HTMLButtonElement;
     expect(retry).toBeTruthy();
     retry.click();
     await waitFor(() => loadThread.mock.calls.length === 2);
@@ -113,8 +113,8 @@ describe('Flower fork results', () => {
     const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: vi.fn(async () => [source]), forkThread, loadThread, readParentEvents });
     await waitFor(() => !!runtime.querySelector('[data-thread-id="source"]'));
     await forkFrom(runtime, 'source');
-    await waitFor(() => !!runtime.querySelector('.flower-thread-load-error button'));
-    (runtime.querySelector('.flower-thread-load-error button') as HTMLButtonElement).click();
+    await waitFor(() => !!runtime.querySelector('.flower-thread-load-error .flower-thread-load-retry'));
+    (runtime.querySelector('.flower-thread-load-error .flower-thread-load-retry') as HTMLButtonElement).click();
     await waitFor(() => Boolean(runtime.querySelector('.flower-parent-event-disclosure')));
     expect(readParentEvents).not.toHaveBeenCalled();
     runtime.querySelector<HTMLButtonElement>('.flower-parent-event-disclosure')!.click();

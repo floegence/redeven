@@ -35,11 +35,17 @@
           "tool_name": "terminal_exec"
         },
         "activity_summary": {
+          "description": "Run terminal fixture",
           "fields": [
             {
               "count": 2,
               "kind": "array",
               "path": "/chips"
+            },
+            {
+              "bytes": 20,
+              "kind": "string",
+              "path": "/description"
             },
             {
               "bytes": 20,

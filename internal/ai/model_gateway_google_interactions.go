@@ -179,6 +179,7 @@ func googleInteractionsProviderRequest(request ModelGatewayRequest) (flprovider.
 		}
 		providerRequest.Tools = append(providerRequest.Tools, fltools.ToolDefinition{
 			Name: definition.Name, Description: definition.Description, InputSchema: schema, Strict: definition.Strict,
+			Annotations: map[string]any{"source": definition.Source, "namespace": definition.Namespace},
 		})
 	}
 	attachments := make(map[string]ContentPart)

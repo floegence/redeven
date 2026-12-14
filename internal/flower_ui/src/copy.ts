@@ -1959,7 +1959,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     workspaceProject: 'Working directory',
     workspacePath: 'Absolute directory path',
     workspaceNetworkTarget: 'Host and port',
-    workspaceHostAction: 'Run on host',
+    workspaceHostAction: 'Run once on host',
     workspaceRefreshError: 'Unable to refresh access. Try again.',
     workspaceRefresh: 'Refresh access',
     workspaceChangeError: 'Could not confirm the change. Refresh to check current access.',

@@ -64,7 +64,7 @@ All terminal outcomes settle passively via `CompleteHostWork` with `Notify: fals
 
 Default networking is offline. An authorized `host:port` enables an HTTPS CONNECT proxy with exact targets and public-address checks. Linux relays over a private namespace bridge. Direct outbound access stays blocked. The proxy closes when its command ends. A destination grant covers the TCP tunnel, including data sent to that destination.
 
-Interactive parent commands can request `read_dirs`, `write_dirs` or `connect` with `access_reason`. `host_execution` requests separate one-command host access with no initial input or other grant. Both use Floret approval and disable subsequent input to that command. The approval shows reason, command, resolved cwd and requested access. Running command metadata distinguishes `workspace`, `workspace_once` and `host_once`.
+Interactive parent commands can request `read_dirs`, `write_dirs` or `connect` with `access_reason`. `host_execution` requests separate one-command host access with no initial input or other grant. Both use Floret approval and disable subsequent input to that command. The approval shows the command and requested grants. The operation title reveals the reason, resolved working directory and scope on hover, focus or tap. The host decision names the host and its one-command lifetime. Running command metadata distinguishes `workspace`, `workspace_once` and `host_once`.
 
 # Boundaries
 

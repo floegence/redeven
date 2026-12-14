@@ -19,7 +19,12 @@ describe('Flower canonical reference presentation', () => {
 
   it('uses one resource composition for admitted and queued user messages', () => {
     const source = fs.readFileSync(surfacePath, 'utf8');
-    expect(source.match(/<FlowerUserMessageBody/g)).toHaveLength(2);
+    const queued = fs.readFileSync(path.join(path.dirname(surfacePath), 'chat/FlowerQueuedMessage.tsx'), 'utf8');
+    expect(source).toContain('<FlowerQueuedMessage');
+    for (const component of [source, queued]) {
+      expect(component).toContain('<FlowerUserMessageBody');
+      expect(component).toContain('references={');
+    }
     expect(source).not.toContain('flower-chat-context-unified-bubble');
   });
 

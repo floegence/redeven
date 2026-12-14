@@ -760,7 +760,10 @@ export function createFlowerScrollTailController(
       const native = Math.min(pixels, Math.max(0, node.scrollTop - (pendingHistoryWheel ? nativeHistoryWheel : 0)));
       partialHistoryWheel = native > 0 && pixels > native;
       nativeHistoryWheel = (pendingHistoryWheel ? nativeHistoryWheel : 0) + native;
-      pendingHistoryWheel = pixels - native;
+      // Preserve a continuous gesture at the unloaded edge, but never queue
+      // several screens of motion. A single large input retains its own distance.
+      const clipped = pixels - native;
+      pendingHistoryWheel = Math.min(pendingHistoryWheel + clipped, Math.max(node.clientHeight, clipped));
       historyWheelDeadline = performance.now() + HISTORY_WHEEL_CONTINUITY_MS;
     }
     startUserScroll(event.deltaY);

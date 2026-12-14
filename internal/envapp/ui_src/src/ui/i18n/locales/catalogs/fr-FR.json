@@ -6423,7 +6423,7 @@
       "workspaceProject": "Répertoire de travail",
       "workspacePath": "Chemin absolu du répertoire",
       "workspaceNetworkTarget": "Hôte et port",
-      "workspaceHostAction": "Exécuter sur l’hôte",
+      "workspaceHostAction": "Exécuter une fois sur l’hôte",
       "workspaceRefreshError": "Impossible de charger les autorisations. Réessayez.",
       "workspaceRefresh": "Actualiser les accès",
       "workspaceChangeError": "Modification non confirmée. Actualisez les accès pour les vérifier.",

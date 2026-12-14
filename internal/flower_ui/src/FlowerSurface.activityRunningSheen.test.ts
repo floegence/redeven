@@ -74,7 +74,7 @@ describe('Flower activity status presentation', () => {
 
   it('uses upstream glyph-only progress without a tool-row background sweep', () => {
     const css = flowerStyles();
-    const activityInlineRule = cssRule(css, '.flower-activity-inline');
+    const activityColors = cssRule(css, '.flower-chat-shell, .flower-side-conversation, .flower-subagent-detail-window, .flower-subagents-dropdown');
     const buttonRule = cssRule(css, '.flower-activity-inline-button');
     const buttonHoverRule = cssRule(css, '.flower-activity-inline-button:is(button):hover,\n.flower-activity-inline-button:is(button):focus-visible');
     const iconRule = cssRule(css, '.flower-tool-icon');
@@ -86,10 +86,10 @@ describe('Flower activity status presentation', () => {
     const runningTitleRule = cssRule(css, ".flower-activity-inline-row[data-flower-activity-active='true'] .flower-activity-inline-title");
     const runningButtonRule = cssRule(css, ".flower-activity-inline-row[data-flower-activity-active='true'] .flower-activity-inline-button");
 
-    expect(activityInlineRule).toContain('--flower-activity-tool-row-foreground: var(--flower-reading-title)');
-    expect(activityInlineRule).toContain('--flower-activity-tool-row-foreground-strong: var(--foreground)');
-    expect(activityInlineRule).toContain('--flower-activity-tool-row-quiet: var(--flower-reading-secondary)');
-    expect(activityInlineRule).toContain('--flower-activity-tool-row-soft: color-mix(in srgb, var(--redeven-chat-muted) 6%, transparent)');
+    expect(activityColors).toContain('--flower-activity-tool-row-foreground: var(--flower-reading-title)');
+    expect(activityColors).toContain('--flower-activity-tool-row-foreground-strong: var(--foreground)');
+    expect(activityColors).toContain('--flower-activity-tool-row-quiet: var(--flower-reading-secondary)');
+    expect(activityColors).toContain('--flower-activity-tool-row-soft: color-mix(in srgb, var(--redeven-chat-muted) 6%, transparent)');
     expect(buttonRule).toContain('position: relative');
     expect(buttonRule).toContain('overflow: hidden');
     expect(buttonRule).toContain('min-height: 2rem');
@@ -101,7 +101,7 @@ describe('Flower activity status presentation', () => {
     expect(css).toContain('.flower-activity-inline-button-static');
     expect(css).not.toContain('flower-activity-running-sheen');
     const surface = fs.readFileSync(path.join(repoRoot, 'internal/flower_ui/src/FlowerSurface.tsx'), 'utf8');
-    expect(surface).toContain("return livePresentationConfirmed() && (value.status === 'running' || subagentWait);");
+    expect(surface).toContain("return confirmed() && (value.status === 'running' || subagentWait);");
     expect(surface).toMatch(/data-floe-progress-shimmer=\{progressShimmer\(\) && !\w+\.revealing\(\) \? 'text' : undefined\}/);
     expect(css).not.toContain('.flower-activity-inline-row-running .flower-activity-inline-button::before');
     expect(css).not.toContain('.flower-activity-inline-row-waiting .flower-activity-inline-button::before');
@@ -163,13 +163,12 @@ describe('Flower activity status presentation', () => {
   });
 
   it('replaces the retired badge ring with bounded circular portraits', () => {
-    const css = fs.readFileSync(path.join(repoRoot, 'internal/flower_ui/src/styles/subagent-header.css'), 'utf8');
-    expect(cssRule(css, '.flower-subagent-header-stack')).toContain('isolation: isolate');
-    expect(cssRule(css, '.flower-subagent-header-portrait .flower-subagent-avatar')).toContain('border-radius: 50%');
-    expect(css).toContain('filter: grayscale(1)');
-    expect(css).toContain('@keyframes flower-subagent-stack-recede');
-    expect(css).toContain('@keyframes flower-subagent-stack-replace');
-    expect(css).toContain('.flower-subagent-header-stack .flower-subagent-header-portrait { animation: none !important; }');
+    const css = fs.readFileSync(path.join(repoRoot, 'internal/flower_ui/src/styles/thread-status.css'), 'utf8');
+    const avatar = cssRule(css, '.flower-status-subagents .flower-subagent-dropdown-row .flower-subagent-avatar');
+    expect(avatar).toContain('width: 1.125rem');
+    expect(avatar).toContain('height: 1.125rem');
+    expect(avatar).toContain('border-radius: 50%');
+    expect(css).not.toContain('flower-subagent-header-stack');
     expect(flowerStyles()).not.toContain('flower-subagent-badge-ring-spin');
     expect(flowerStyles()).not.toContain('.flower-header-icon-badge');
   });

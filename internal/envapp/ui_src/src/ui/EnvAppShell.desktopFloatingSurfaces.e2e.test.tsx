@@ -234,12 +234,14 @@ vi.mock('@floegence/floe-webapp-core/layout', async (importOriginal) => ({
       <Show when={props.retained}>
         <div
           id={props.id}
+          data-floe-bottom-bar-companion="true"
           data-companion-phase={props.open ? 'expanded' : 'collapsed'}
           data-companion-visibility={props.visible ? 'visible' : 'hidden'}
           aria-hidden={props.visible ? undefined : 'true'}
           inert={!props.visible}
         >
           <div ref={(element) => props.contentHostRef?.(element)} />
+          {props.children}
         </div>
       </Show>
     );
@@ -251,6 +253,7 @@ vi.mock('@floegence/floe-webapp-core/layout', async (importOriginal) => ({
   PanelContent: (props: any) => <div>{props.children}</div>,
   Shell: (props: any) => (
     <div data-testid="activity-shell">
+      {props.topBarAccessory?.()}
       <div data-testid="activity-bar">
         {props.activityItems?.map((item: any) => (
           <button
@@ -841,6 +844,9 @@ beforeEach(() => {
   connectArtifactEntryMock.mockResolvedValue(null);
 });
 
+// Load the shared shell once, outside individual interaction deadlines.
+const { EnvAppShell } = await import('./EnvAppShell');
+
 describe('EnvAppShell desktop floating surfaces', () => {
   for (const scenario of [
     { name: 'local resource endpoint when Desktop is linked to Cloud', local: true, desktopSource: 'local_runtime', endpoint: 'env_local', displayID: 'env_cloud' },
@@ -870,7 +876,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
           };
         }
         const host = document.createElement('div'); document.body.append(host);
-        const { EnvAppShell } = await import('./EnvAppShell');
         const dispose = render(() => <EnvAppShell />, host);
         try {
           await waitForInitialProtocolConnection();
@@ -898,7 +903,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
 
   it('routes diff inspection by mode and hides the Activity window while Workbench is active', async () => {
     const host = document.createElement('div'); document.body.append(host);
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
       await flushAsync(); await flushAsync();
@@ -923,7 +927,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -955,7 +958,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -981,7 +983,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -1014,7 +1015,7 @@ describe('EnvAppShell desktop floating surfaces', () => {
       expect(flowerSurface.dataset.transcriptVisible).toBe('true');
       expect(composer.getAttribute('aria-expanded')).toBe('true');
 
-      (host.querySelector('[data-testid="activity-flower-header-actions"] button') as HTMLButtonElement).click();
+      (host.querySelector('[data-island-collapse]') as HTMLButtonElement).click();
       await flushAsync();
 
       expect(companion.dataset.companionPhase).toBe('collapsed');
@@ -1030,7 +1031,8 @@ describe('EnvAppShell desktop floating surfaces', () => {
       expect(desktopSidebarActiveTab).toBe('ai');
       expect(host.querySelector('[data-activity-flower-full-page-host]')?.getBoundingClientRect().width).toBe(896);
       expect(productRoot.dataset.presentation).toBe('full_page');
-      expect(companion.dataset.companionVisibility).toBe('hidden');
+      expect(companion.dataset.companionVisibility).toBe('visible');
+      expect(companion.querySelector('[data-island-page="compact"]')).toBeTruthy();
       expect(host.querySelector('[data-testid="env-ai-page"]')).toBe(flowerSurface);
       expect(host.querySelector('[data-testid="activity-flower-composer"]')).toBe(composer);
       expect(flowerSurface.dataset.presentation).toBe('full');
@@ -1048,7 +1050,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -1072,7 +1073,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -1101,7 +1101,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -1155,7 +1154,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -1182,7 +1180,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -1213,7 +1210,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -1265,7 +1261,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -1303,7 +1298,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -1338,7 +1332,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -1360,8 +1353,9 @@ describe('EnvAppShell desktop floating surfaces', () => {
       }));
       expect(host.querySelector('[data-testid="workbench-flower-activation"]')?.textContent).toBe('ai|focus_latest_or_create|true|true|true|thread-launched');
       const retainedCompanion = host.querySelector('#redeven-activity-flower-companion');
-      expect(retainedCompanion?.getAttribute('aria-hidden')).toBe('true');
-      expect((retainedCompanion as HTMLElement)?.inert).toBe(true);
+      expect(retainedCompanion?.querySelector('[data-island-page="compact"]')).toBeTruthy();
+      expect(retainedCompanion?.getAttribute('aria-hidden')).toBeNull();
+      expect((retainedCompanion as HTMLElement)?.inert).toBe(false);
       expect(windowOpenMock).not.toHaveBeenCalled();
     } finally {
       dispose();
@@ -1373,7 +1367,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -1399,7 +1392,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
@@ -1420,7 +1412,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     desktopViewMode = 'activity';
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
       await flushAsync();
@@ -1441,7 +1432,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     desktopViewMode = 'workbench';
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
       await flushAsync();
@@ -1464,7 +1454,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
 
     try {

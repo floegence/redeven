@@ -8,10 +8,6 @@ import type { FlowerThreadListItem, FlowerThreadReadStatus } from '../../../../f
 import { FlowerThreadCard } from '../../../../flower_ui/src/threads/FlowerThreadList';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 
-vi.mock('@floegence/floe-webapp-core', () => ({
-  cn: (...values: Array<string | false | null | undefined>) => values.filter(Boolean).join(' '),
-}));
-
 vi.mock('@floegence/floe-webapp-core/icons', () => ({
   MessageSquare: () => <span data-icon="reply" />,
   ShieldCheck: () => <span data-icon="approval" />,

@@ -126,6 +126,19 @@ func checkFlowerAppendedResponsesInput(t *testing.T, reference bool) {
 	checkFlowerInputPressure(t, "openai", "fixture-sol", server.URL, &calls, reference)
 }
 
+func writeGoogleAttributionResponse(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	writeGoogleInteractionsFixture(w,
+		map[string]any{"event_type": "interaction.created", "interaction": map[string]any{"id": "reply"}},
+		map[string]any{"event_type": "step.start", "index": 0, "step": map[string]any{"type": "model_output"}},
+		map[string]any{"event_type": "step.delta", "index": 0, "delta": map[string]any{"type": "text", "text": "ACK"}},
+		map[string]any{"event_type": "step.stop", "index": 0},
+		map[string]any{"event_type": "interaction.completed", "interaction": map[string]any{
+			"id": "reply", "status": "completed", "usage": map[string]any{"total_input_tokens": 1200, "total_output_tokens": 3, "total_tokens": 1203},
+		}},
+	)
+}
+
 func TestFlowerNativeInputAcrossHTTPProviders(t *testing.T) {
 	for _, tc := range []struct{ providerType, model string }{
 		{"openai", "fixture-sol"}, {"kimi_code", "k3.1-pro"}, {"deepseek", "deepseek-v4-flash"}, {"anthropic", "claude-sonnet-4-6"},
@@ -138,6 +151,8 @@ func TestFlowerNativeInputAcrossHTTPProviders(t *testing.T) {
 				calls.Add(1)
 				w.Header().Set("Content-Type", "text/event-stream")
 				switch {
+				case strings.HasSuffix(r.URL.Path, "/interactions"):
+					writeGoogleAttributionResponse(w)
 				case strings.HasSuffix(r.URL.Path, "/responses"):
 					fmt.Fprint(w, `data: {"type":"response.completed","response":{"id":"reply","status":"completed","output":[{"type":"message","id":"msg","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ACK"}]}],"usage":{"input_tokens":1200,"output_tokens":3,"total_tokens":1203}}}`+"\n\n")
 				case strings.HasSuffix(r.URL.Path, "/chat/completions"):
@@ -155,7 +170,7 @@ func TestFlowerNativeInputAcrossHTTPProviders(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			checkFlowerInputPressure(t, tc.providerType, tc.model, server.URL, &calls, tc.providerType == "openai" || tc.providerType == "kimi_code" || tc.providerType == "anthropic")
+			checkFlowerInputPressure(t, tc.providerType, tc.model, server.URL, &calls, tc.providerType == "openai" || tc.providerType == "kimi_code" || tc.providerType == "anthropic" || tc.providerType == "google")
 		})
 	}
 }

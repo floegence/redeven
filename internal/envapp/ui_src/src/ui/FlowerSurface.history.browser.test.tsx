@@ -297,7 +297,7 @@ describe('bounded Flower history', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it('rebinds bounded history once after reconnect while retaining the transcript and draft', async () => {
+  it('reads one independent snapshot and rebinds once after reconnect while retaining the transcript and draft', async () => {
     const seed = thread({ thread_id: 'rebind-history', title: 'Reconnect history', messages: [] });
     const disconnect = deferred<void>();
     const ready = deferred<void>();
@@ -322,15 +322,16 @@ describe('bounded Flower history', () => {
     editor.value = 'Preserve this unsent draft';
     editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
     disconnect.resolve();
-    await waitFor(() => attempts === 2);
-    expect(history).toHaveBeenCalledOnce();
+    await waitFor(() => attempts === 2 && history.mock.calls.length === 2);
+    expect(history.mock.calls[0][1]).toMatchObject({ observer_id: 'observer-1', reading_revision: expect.any(Number) });
+    expect(history.mock.calls[1][1]).toEqual({ reading_tail: true });
     expect(root.querySelector('.flower-history-message .flower-message-bubble')).toBe(bubble);
     expect(root.querySelector('.flower-thread-loading')).toBeNull();
     ready.resolve();
-    await waitFor(() => history.mock.calls.length === 2);
+    await waitFor(() => history.mock.calls.length === 3);
     await new Promise(resolve => setTimeout(resolve, 100));
-    expect(history).toHaveBeenCalledTimes(2);
-    expect(history.mock.calls[1][1]).toMatchObject({ observer_id: 'observer-2', reading_revision: expect.any(Number) });
+    expect(history).toHaveBeenCalledTimes(3);
+    expect(history.mock.calls[2][1]).toMatchObject({ observer_id: 'observer-2', reading_revision: expect.any(Number) });
     expect(root.querySelector('.flower-history-message .flower-message-bubble')).toBe(bubble);
     expect(root.querySelector('textarea')).toBe(editor);
     expect(editor.value).toBe('Preserve this unsent draft');

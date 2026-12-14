@@ -735,6 +735,7 @@ vi.mock('@floegence/floe-webapp-core/layout', () => ({
     return (
       <div class={props.class} data-floe-shell="">
         {props.logo}
+        {props.topBarAccessory?.()}
         {props.topBarActions}
         <div>
           <For each={Array.isArray(props.activityItems) ? props.activityItems : []}>
@@ -6199,7 +6200,7 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(host.textContent).toContain('Unlock local runtime');
       expect(host.querySelector('[data-activity-flower-bottom-bar]')).toBeNull();
       expect(host.querySelector('[data-floe-shell-slot="bottom-bar"]')).toBeNull();
-      expect(host.querySelector('[data-activity-flower-companion-anchor]')).toBeNull();
+      expect(host.querySelector('[data-flower-header-anchor]')?.getAttribute('aria-hidden')).toBe('true');
       expect(host.querySelector('#redeven-activity-flower-companion')).toBeNull();
       expect(host.querySelector('#redeven-activity-flower-product')).toBeNull();
       expect(host.querySelector('[data-testid="activity-flower-composer"]')).toBeNull();
@@ -6217,7 +6218,7 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(host.textContent).not.toContain('Unlock local runtime');
       expect(host.querySelector('[data-activity-flower-bottom-bar]')).toBeNull();
       expect(host.querySelector('[data-floe-shell-slot="bottom-bar"]')).toBeNull();
-      expect(host.querySelector('[data-activity-flower-companion-anchor]')).toBeTruthy();
+      expect(host.querySelector('[data-flower-header-anchor]')).toBeTruthy();
       expect(host.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-visibility')).toBe('visible');
       expect(host.querySelector('#redeven-activity-flower-product')?.getAttribute('data-presentation')).toBe('collapsed');
       const flowerSurface = host.querySelector('[data-testid="ai-page"]');
@@ -6766,9 +6767,10 @@ describe('EnvAppShell environment entry affordances', () => {
       const companion = host.querySelector('#redeven-activity-flower-companion') as HTMLElement;
       const flowerSurface = host.querySelector('[data-testid="ai-page"]') as HTMLElement;
       const companionInert = () => Boolean((companion as HTMLElement & { inert?: boolean }).inert);
-      expect(companion.getAttribute('data-companion-visibility')).toBe('hidden');
-      expect(companion.getAttribute('aria-hidden')).toBe('true');
-      expect(companionInert()).toBe(true);
+      expect(companion.getAttribute('data-companion-visibility')).toBe('visible');
+      expect(companion.getAttribute('data-companion-phase')).toBe('collapsed');
+      expect(companion.getAttribute('aria-hidden')).toBeNull();
+      expect(companionInert()).toBe(false);
       expect(flowerSurface.dataset.engaged).toBe('true');
       expect(flowerSurface.dataset.transcriptVisible).toBe('true');
       expect(flowerSurface.dataset.presenceOwner).toBe('true');
@@ -6781,8 +6783,8 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(host.querySelector('[data-testid="connection-recovery-view"]')).toBeTruthy();
       expect(host.querySelector('#redeven-activity-flower-companion')).toBe(companion);
       expect(host.querySelector('[data-testid="ai-page"]')).toBe(flowerSurface);
-      expect(companion.getAttribute('aria-hidden')).toBe('true');
-      expect(companionInert()).toBe(true);
+      expect(companion.getAttribute('aria-hidden')).toBeNull();
+      expect(companionInert()).toBe(false);
       expect(flowerSurface.dataset.engaged).toBe('true');
       expect(flowerSurface.dataset.transcriptVisible).toBe('true');
       expect(flowerSurface.dataset.presenceOwner).toBe('true');

@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-13: Clarify single-command host approval, on-demand access details, copy controls and bounded history scroll continuity.
+
 - 2026-12-13: Distinguish GitHub API cooldowns, connectivity and source errors in App Center. Retry only the failed check, never the installation.
 
 - 2026-12-13: Separate Flower editor and canonical readability timings without changing joint switch budgets; verify reading-page identities and settled drift in both scroll directions.

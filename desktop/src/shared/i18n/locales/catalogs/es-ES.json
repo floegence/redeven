@@ -1496,7 +1496,7 @@
       "workspaceProject": "Directorio de trabajo",
       "workspacePath": "Ruta absoluta del directorio",
       "workspaceNetworkTarget": "Host y puerto",
-      "workspaceHostAction": "Ejecutar en el host",
+      "workspaceHostAction": "Ejecutar una vez en el host",
       "workspaceRefreshError": "No se pudieron cargar los permisos. Inténtalo de nuevo.",
       "workspaceRefresh": "Actualizar acceso",
       "workspaceChangeError": "No se pudo confirmar el cambio. Actualiza los permisos para comprobarlos.",

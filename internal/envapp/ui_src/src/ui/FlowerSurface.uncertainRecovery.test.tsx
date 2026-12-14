@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import type { FlowerTurnLaunchInput } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { adapter, deferred, launchReceipt, liveBootstrap, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentSummary, subagentDetail, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, launchReceipt, liveBootstrap, openThreadStatus, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentSummary, subagentDetail, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const failure = () => thread({ thread_id: 'thread-uncertain', status: 'failed', error: { code: 'floret_effect_outcome_unknown', message: 'private transport details' } });
 
@@ -126,8 +126,8 @@ describe('Flower inspection after a terminal uncertain effect', () => {
     const parentSelector = '[data-thread-id="' + parent.thread_id + '"] button';
     await waitFor(() => Boolean(surface.querySelector(parentSelector)));
     surface.querySelector<HTMLButtonElement>(parentSelector)!.click();
+    await openThreadStatus(surface);
     await waitFor(() => selectionCommitted && surface.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
-    await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     document.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-detail="open"] .flower-error-actions button')));

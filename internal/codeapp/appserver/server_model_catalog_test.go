@@ -85,10 +85,10 @@ func TestModelDirectoryBaselineDoesNotContactDynamicProvider(t *testing.T) {
 				{"openai", "gpt-6.2-sol", 1050000, 128000, "2026-11-25"},
 				{"openai", "gpt-6.2-astra", 1050000, 128000, "2026-11-25"},
 				{"anthropic", "claude-fable-5-2", 1000000, 128000, "2026-11-10"},
-				{"google", "gemini-4-argon", 1048576, 32768, "2026-11-25"},
-				{"google", "gemini-4-carbon", 1048576, 32768, "2026-11-25"},
-				{"google", "gemini-4-neon", 1048576, 65536, "2026-11-25"},
-				{"google", "gemini-4-hydrogen", 1048576, 65536, "2026-11-25"},
+				{"google", "gemini-4-argon", 1048576, 32768, "2026-12-09"},
+				{"google", "gemini-4-carbon", 1048576, 32768, "2026-12-09"},
+				{"google", "gemini-4-neon", 1048576, 65536, "2026-12-09"},
+				{"google", "gemini-4-hydrogen", 1048576, 65536, "2026-12-09"},
 			} {
 				found := false
 				for _, model := range response.Data.Directory.Defaults[expected.provider] {

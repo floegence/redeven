@@ -231,6 +231,7 @@
           "ended_at_unix_ms": 2,
           "presentation": {
             "label": "Inspect first",
+            "description": "Inspect first",
             "renderer": "terminal",
             "payload": {
               "operation": "exec",
@@ -342,6 +343,7 @@
           "ended_at_unix_ms": 2,
           "presentation": {
             "label": "Inspect first",
+            "description": "Inspect first",
             "renderer": "terminal",
             "payload": {
               "operation": "exec",
@@ -393,6 +395,7 @@
           "ended_at_unix_ms": 2,
           "presentation": {
             "label": "Inspect second",
+            "description": "Inspect second",
             "renderer": "terminal",
             "payload": {
               "operation": "exec",

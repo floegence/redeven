@@ -17,10 +17,10 @@ import { REDEVEN_WORKBENCH_TEXT_SELECTION_SCROLL_VIEWPORT_PROPS, REDEVEN_WORKBEN
 import { resolveWorkbenchWheelRouting } from './workbench/surface/workbenchInputRouting';
 import { adapter, deferred, inputRequest, liveBootstrap, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
-function mountApprovals(count: number, options: { input?: ReturnType<typeof inputRequest>; copy?: FlowerSurfaceProps['copy']; full?: boolean; command?: string; transformAction?: (action: FlowerApprovalAction, index: number) => FlowerApprovalAction } = {}) {
+function mountApprovals(count: number, options: { workspace?: boolean; input?: ReturnType<typeof inputRequest>; copy?: FlowerSurfaceProps['copy']; full?: boolean; command?: string; transformAction?: (action: FlowerApprovalAction, index: number) => FlowerApprovalAction } = {}) {
   let snapshot = thread({
     thread_id: 'approval-layout', status: options.input ? 'waiting_user' : 'waiting_approval', input_request: options.input,
-    permission_type: 'approval_required',
+    permission_type: options.workspace ? 'workspace' : 'approval_required',
     approval_actions: Array.from({ length: count }, (_, index) => ({
       action_id: `approval-${index}`, turn_id: 'turn-fixture', origin: 'main_tool' as const, run_id: 'run-layout',
       tool_id: `tool-${index}`, tool_name: 'terminal_exec', state: 'requested' as const,
@@ -199,6 +199,7 @@ it('preserves expanded commands, exact copying, and reading focus when two appro
   await page.viewport(1280, 800);
   const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
   onTestFinished(() => clipboard.mockRestore());
+  await userEvent.hover(toggle);
   await userEvent.click(rows[1].querySelector('.flower-approval-copy-btn')!);
   expect(clipboard).toHaveBeenCalledWith(command);
   fixture.setOpen(false);
@@ -209,6 +210,7 @@ it('preserves expanded commands, exact copying, and reading focus when two appro
   fixture.replaceActions(fixture.actions.map(action => ({ ...action, summary: { ...action.summary } })));
   await new Promise(resolve => requestAnimationFrame(resolve));
   expect(fixture.mount.querySelectorAll('[data-flower-composer-approval]')[1]).toBe(rows[1]);
+  rows[1].querySelector<HTMLButtonElement>('.flower-approval-copy-btn')!.focus();
   await userEvent.click(rows[1].querySelector('.flower-approval-copy-btn')!);
   expect(clipboard).toHaveBeenLastCalledWith(command);
   const decision = rows[0].querySelector<HTMLButtonElement>('.flower-approval-decision-approve')!;
@@ -508,16 +510,104 @@ it('shows the exact one-command scope and separates host execution from workspac
       ]),
     ] },
   }) });
-  await waitFor(() => fixture.mount.querySelectorAll('.flower-approval-risk').length === 2);
+  await waitFor(() => fixture.mount.querySelectorAll('.flower-access-hint').length === 2);
   for (const label of ['/projects/app', 'Verify the release', 'Read only', '/projects/docs', 'Read and write', '/projects/reports',
     'Network', 'registry.npmjs.org:443', 'Run once on the host outside the sandbox']) {
     expect(fixture.mount.textContent).toContain(label);
   }
   const scope = fixture.mount.querySelector('[data-access="workspace"]')!;
-  expect(Array.from(scope.querySelectorAll('code'), item => item.textContent)).toEqual(['/projects/docs', '/projects/reports', 'registry.npmjs.org:443']);
+  expect(Array.from(scope.querySelectorAll('.flower-approval-grant code'), item => item.textContent)).toEqual(['/projects/docs', '/projects/reports', 'registry.npmjs.org:443']);
   const host = fixture.mount.querySelector('[data-access="host"]')!;
   const approve = host.closest('section')!.querySelector('.flower-approval-decision-approve')!;
-  expect(approve.textContent).toContain('Run on host');
-  expect(approve.getAttribute('aria-describedby')).toContain(host.id);
+  expect(approve.textContent).toBe('Run once on host');
+  expect(approve.getAttribute('aria-describedby')).toBe(host.querySelector('.flower-access-hint')!.getAttribute('aria-describedby'));
+  expect(scope.querySelector('.flower-approval-decision-approve')!.getAttribute('aria-describedby')).toContain(scope.querySelector('.flower-approval-scope-details')!.id);
   expect(fixture.mount.querySelector('.flower-approval-queue-footer .flower-approval-decision-approve')).toBeNull();
+});
+
+it.each(['zh-CN', 'en-US'] as const)('aligns host approval with the full composer in %s', async locale => {
+  const i18n = createTestI18nHelpers(locale);
+  const copy = createLocalizedFlowerSurfaceCopy({
+    locale,
+    t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
+    tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params),
+  });
+  const fixture = mountApprovals(1, {
+    full: true, workspace: true, copy, command: 'open ./dist/Flower.app',
+    transformAction: action => ({ ...action, summary: {
+      ...action.summary, label: locale === 'zh-CN' ? '打开本地应用' : 'Open the local app',
+      targets: [
+        { kind: 'working_directory', label: '/projects/flower' },
+        { kind: 'access_reason', label: locale === 'zh-CN' ? '需要在本机打开构建产物，检查启动界面。' : 'Open the build locally to check the launch screen.' },
+        { kind: 'host_execution', label: 'once' },
+      ],
+    } }),
+  });
+  fixture.mount.style.width = 'min(900px, 100vw)';
+  fixture.mount.style.height = '100vh';
+  await waitFor(() => Boolean(fixture.mount.querySelector('[data-access="host"]')));
+  const composer = fixture.mount.querySelector<HTMLElement>('.flower-composer[data-flower-bottom-mode="approval"]')!;
+  for (const width of [1280, 390, 320]) {
+    await page.viewport(width, 800);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const bounds = composer.getBoundingClientRect();
+    const inset = (selector: string) => {
+      const rect = composer.querySelector(selector)!.getBoundingClientRect();
+      return [rect.left - bounds.left, bounds.right - rect.right];
+    };
+    expect(composer.querySelector('.flower-approval-queue-header')).toBeNull();
+    const header = inset('.flower-approval-operation');
+    const copyButton = composer.querySelector<HTMLButtonElement>('.flower-approval-copy-btn')!;
+    const command = composer.querySelector('pre')!;
+    await userEvent.hover(composer.querySelector('.flower-approval-controls')!);
+    await expect.poll(() => getComputedStyle(copyButton).opacity).toBe('0');
+    expect(getComputedStyle(copyButton).pointerEvents).toBe('none');
+    expect(composer.innerText).not.toContain('/projects/flower');
+    await page.screenshot({ element: composer, path: `__screenshots__/approval-host-${locale}-${width}.png` });
+    expect(header[0]).toBeGreaterThanOrEqual(10);
+    expect(header[0]).toBeCloseTo(header[1], 0);
+    const list = composer.querySelector<HTMLElement>('.flower-approval-queue-list')!;
+    expect(list.scrollHeight).toBeLessThanOrEqual(list.clientHeight + 1);
+    expect(inset('.flower-approval-command')).toEqual(header);
+    expect(inset('.flower-approval-queue-footer')).toEqual(header);
+    expect(inset('.flower-approval-decision-approve')[1]).toBeCloseTo(header[1], 0);
+    expect(composer.scrollWidth).toBeLessThanOrEqual(composer.clientWidth);
+    const commandWidth = command.getBoundingClientRect().width;
+    if (width === 1280) await userEvent.hover(command);
+    else if (width === 390) copyButton.focus();
+    else await userEvent.click(command);
+    await expect.poll(() => getComputedStyle(copyButton).opacity).toBe('1');
+    expect(command.getBoundingClientRect().width).toBe(commandWidth);
+    copyButton.blur();
+    command.blur();
+    const hint = composer.querySelector<HTMLButtonElement>('.flower-access-hint')!;
+    const explanation = document.getElementById(hint.getAttribute('aria-describedby')!)!;
+    expect(explanation.textContent).toContain('/projects/flower');
+    expect(explanation.textContent).toContain(locale === 'zh-CN' ? '检查启动界面' : 'check the launch screen');
+    expect(explanation.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    const tooltip = () => document.querySelector<HTMLElement>('.flower-access-tooltip[role="tooltip"]');
+    if (width === 1280) await userEvent.hover(hint);
+    else if (width === 390) {
+      await userEvent.unhover(hint);
+      hint.focus();
+      await userEvent.keyboard('{Shift>}{Tab}{/Shift}{Tab}');
+    } else {
+      hint.blur();
+      hint.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+      hint.dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: 'touch', detail: 1 }));
+      hint.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'touch' }));
+    }
+    await waitFor(() => Boolean(tooltip()));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(tooltip()!.textContent).toBe(explanation.textContent);
+    const box = tooltip()!.getBoundingClientRect();
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(width);
+    expect(box.bottom).toBeLessThanOrEqual(800);
+    if (width === 390) await page.screenshot({ path: `__screenshots__/approval-hint-${locale}.png` });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => !tooltip());
+    hint.blur();
+    expect(fixture.surfaceAdapter.submitApproval).not.toHaveBeenCalled();
+  }
 });

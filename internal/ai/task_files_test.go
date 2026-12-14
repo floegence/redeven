@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/filesystemscope"
 )
@@ -256,6 +257,13 @@ func TestTaskFilesDoesNotExpandProjectWritePermission(t *testing.T) {
 	}
 	if _, err = r.toolFileWrite(t.Context(), FileWriteArgs{FilePath: filepath.Join(r.workingDir, "new.txt"), Content: "must not write"}); !errors.Is(err, filesystemscope.ErrWriteDenied) {
 		t.Fatal("write tool ignored readonly root", err)
+	}
+	var failure *aitools.ToolError
+	if !errors.As(err, &failure) || failure.Code != aitools.ErrorCodePermissionDenied {
+		t.Fatalf("expected a permission error for the model, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(r.workingDir, "new.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("denied write changed the project: %v", err)
 	}
 	if _, err = paths.Registry.Resolve(filepath.Join(r.workingDir, "new.txt"), filesystemscope.ResolveOptions{ForWrite: true}); !errors.Is(err, filesystemscope.ErrWriteDenied) {
 		t.Fatal("project write expanded", err)

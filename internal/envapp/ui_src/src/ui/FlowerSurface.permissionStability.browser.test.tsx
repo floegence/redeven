@@ -292,6 +292,14 @@ it.each([320, 390, 1280])('manages scoped workspace access without changing thre
   const submit = body.querySelector<HTMLButtonElement>('button[type=submit]')!;
   expect(body.textContent).toContain(directory);
   expect(body.textContent).toContain('Offline');
+  const hint = body.querySelector<HTMLButtonElement>('.flower-access-hint')!;
+  const lifetime = document.getElementById(hint.getAttribute('aria-describedby')!)!;
+  expect(lifetime.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+  await userEvent.hover(hint);
+  await expect.poll(() => document.querySelector('.flower-access-tooltip')?.textContent).toBe(lifetime.textContent);
+  await userEvent.keyboard('{Escape}');
+  expect(document.querySelector('.flower-access-tooltip')).toBeNull();
+  expect(body.isConnected).toBe(true);
   expect(submit.disabled).toBe(true);
   await userEvent.click(body.querySelector('.flower-workspace-field button')!);
   await waitFor(() => Boolean(document.querySelector('[data-filesystem-picker]')));
@@ -326,7 +334,7 @@ it.each([320, 390, 1280])('manages scoped workspace access without changing thre
   await userEvent.click(submit);
   await expect.poll(() => grants[1]?.kind).toBe('write');
   expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
-  await userEvent.click(body.querySelector('.flower-workspace-heading button')!);
+  await userEvent.click(body.querySelector('.flower-workspace-extra-heading > button')!);
   await expect.poll(() => body.querySelector('.flower-workspace-grant')).toBeNull();
   await userEvent.keyboard('{Escape}');
   await waitFor(() => !document.querySelector('.flower-workspace-body'));

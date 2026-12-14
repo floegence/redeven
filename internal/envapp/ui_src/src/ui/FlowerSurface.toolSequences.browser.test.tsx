@@ -78,6 +78,19 @@ const group = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>
 const toggle = (root: HTMLElement, id: string) => group(root, id).querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
 const collapsed = (root: HTMLElement, id: string) => group(root, id).querySelector('.flower-tool-sequence-viewport')!.getAttribute('aria-hidden') === 'true';
 const openGroup = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle[aria-expanded="false"]')?.click();
+function terminalOutput(output: string) {
+  const call = tool('inspected');
+  return { ...call, activity: { ...call.activity!, presentation: {
+    label: 'Inspect output', renderer: 'terminal', payload: { operation: 'exec', command: 'echo output', output },
+  } } };
+}
+async function openOutput(root: HTMLElement) {
+  openGroup(root);
+  row(root, 'inspected').querySelector<HTMLButtonElement>('.flower-activity-inline-button')!.click();
+  await waitFor(() => row(root, 'inspected').querySelector('.flower-activity-inline-details')?.getAttribute('data-state') === 'open');
+  expect(root.querySelector('.flower-thinking-disclosure')).toBeNull();
+  return root.querySelector<HTMLElement>('.flower-activity-terminal-output')!;
+}
 async function readToEnd(root: HTMLElement) {
   const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
   await (commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number }) => Promise<unknown> })
@@ -212,6 +225,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     expect(titles()).toEqual(['Run command: Execute slow']);
     expect(root.querySelector('.flower-thinking-disclosure')).toBeNull();
+    expect(root.textContent).not.toContain(thought.text);
     push([...calls, thought, tool('next', 'running')]);
     await expect.poll(titles).toEqual(['Run command: Execute next']);
     push([...calls, thought, finished('next', 5000)]);
@@ -246,14 +260,15 @@ describe('consecutive tools in the shared Flower surface', () => {
     const copy = createLocalizedFlowerSurfaceCopy({ locale: 'zh-CN', t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
       tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
     const calls = Array.from({ length: 5 }, (_, index) => tool(`checked-${index}`));
-    calls[4] = { ...calls[4], activity: { ...calls[4].activity!, started_at_unix_ms: 1000, ended_at_unix_ms: 1369 } };
+    calls[4] = { ...calls[4], activity: { ...calls[4].activity!, started_at_unix_ms: 1000, ended_at_unix_ms: 1504 } };
     const thought = { ...item('next-step', 'thinking'), output_started_at: '2026-10-21T10:00:00Z', output_ended_at: '2026-10-21T10:00:00.369Z' };
     const { root, push } = await mount([...calls, { ...thought, live: true }], [], [], false, copy, { presentation: 'companion' });
     await page.viewport(390, 850);
     const header = toggle(root, calls[0].id);
     expect(header.textContent).toContain('Execute checked-4');
     expect(header.textContent).not.toContain(copy.chat.thinkingActiveLabel);
-    expect(header.textContent).toContain('369ms');
+    expect(header.textContent).toContain('504ms');
+    expect(header.textContent).not.toContain('369ms');
     expect(header.querySelector('.flower-activity-inline-duration')!.getBoundingClientRect().width).toBeGreaterThan(0);
     expect(header.textContent).not.toContain(copy.chat.turnProcess.toolCalls(5));
     expect(header.querySelector('button, [tabindex]')).toBeNull();
@@ -1439,6 +1454,109 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(collapsed(root, 'a')).toBe(false);
     expect(row(root, 'a')).toBe(node);
     document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 9 }));
+  });
+
+  it.each([1280, 390])('scrolls the conversation over short expanded output alongside hidden reasoning at width %i', async width => {
+    const initial = [item('thinking-history', 'assistant', 'Earlier conversation paragraph.\n\n'.repeat(60)),
+      item('short-thinking', 'thinking', 'A short reasoning paragraph.'), terminalOutput('Short output.')];
+    const { root, push } = await mount(initial);
+    await page.viewport(width, 900);
+    const content = await openOutput(root);
+    const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    expect(content.scrollHeight).toBe(content.clientHeight);
+    const wheel = commands as unknown as { wheelScrollRegion: (request: { regionSelector: string; targetSelector: string; deltaY: number }) => Promise<{ before: number; after: number }> };
+    let before = transcript.scrollTop;
+    transcript.addEventListener('wheel', () => { before = transcript.scrollTop; }, { once: true });
+    await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', targetSelector: '.flower-activity-terminal-output', deltaY: -180 });
+    await expect.poll(() => transcript.scrollTop).toBeLessThan(before - 100);
+    const readingTop = transcript.scrollTop;
+    push([...initial, item('thinking-growth', 'assistant', 'Later output.\n\n'.repeat(10))]);
+    await waitFor(() => root.textContent?.includes('Later output.') === true);
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    expect(transcript.scrollTop).toBe(readingTop);
+  });
+
+  it.each([['wheel', false], ['keyboard', false], ['wheel', true], ['keyboard', true]] as const)('hands long output edge input across hidden reasoning to the transcript with %s (grouped: %s)', async (source, grouped) => {
+    const initial = [item('thinking-history', 'assistant', 'Earlier conversation paragraph.\n\n'.repeat(60)),
+      item('long-thinking', 'thinking', 'Reasoning line.\n'.repeat(100)), terminalOutput('Output line.\n'.repeat(100)), ...(grouped ? [tool('after-thinking')] : [])];
+    const { root, push } = await mount(initial);
+    const content = await openOutput(root);
+    const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    expect(content.scrollHeight).toBeGreaterThan(content.clientHeight * 2);
+    // Opening pins the title; expose its reading body before testing native
+    // nested input, so hover cannot fight that anchor or hit the composer.
+    root.querySelector<HTMLButtonElement>('[data-flower-scroll-to-latest]')?.click();
+    await expect.poll(() => transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop).toBeLessThanOrEqual(1);
+    const wheel = commands as unknown as { wheelScrollRegion: (request: { regionSelector: string; targetSelector: string; deltaY: number; preserveScroll?: boolean }) => Promise<{ before: number; after: number }> };
+    const input = async (direction: number, preserveScroll = false) => {
+      if (source === 'keyboard') { content.focus({ preventScroll: true }); await userEvent.keyboard(direction < 0 ? preserveScroll ? '{PageUp}' : '{ArrowUp}' : '{PageDown}'); }
+      else await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', targetSelector: '.flower-activity-terminal-output', deltaY: direction * 120, preserveScroll });
+    };
+    content.scrollTop = 200;
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    let outerTop = transcript.scrollTop;
+    // Initial hover makes the reading region visible before measuring ownership.
+    if (source === 'wheel') transcript.addEventListener('wheel', () => { outerTop = transcript.scrollTop; }, { once: true });
+    const innerEnd = new Promise<void>(resolve => content.addEventListener('scrollend', () => resolve(), { once: true }));
+    await input(-1);
+    await expect.poll(() => content.scrollTop).toBeLessThan(190);
+    await innerEnd;
+    expect(transcript.scrollTop).toBe(outerTop);
+    content.scrollTop = 0;
+    const end = new Promise<void>(resolve => transcript.addEventListener('scrollend', () => resolve(), { once: true }));
+    await input(-1, true);
+    await expect.poll(() => transcript.scrollTop).toBeLessThan(outerTop - 10);
+    await end;
+    const readingTop = transcript.scrollTop;
+    push([...initial, item('thinking-growth', 'assistant', 'Later output.\n\n'.repeat(2))]);
+    await waitFor(() => root.textContent?.includes('Later output.') === true);
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    expect(transcript.scrollTop).toBe(readingTop);
+    content.scrollTop = content.scrollHeight;
+    await input(1);
+    await expect.poll(() => transcript.scrollTop).toBeGreaterThan(readingTop + 10);
+  });
+
+  it('keeps public output scroll and focus stable across long private reasoning updates', async () => {
+    const longThought = Array.from({ length: 100 }, (_, index) => `Reasoning line ${index}.`).join('\n');
+    const initial = [terminalOutput('Public output.\n'.repeat(100)), { ...item('bounded-thinking', 'thinking', longThought), live: true }];
+    const { root, push } = await mount(initial);
+    const content = await openOutput(root);
+    expect(content.clientHeight).toBeGreaterThan(100);
+    expect(content.clientHeight).toBeLessThanOrEqual(320);
+    expect(content.scrollHeight).toBeGreaterThan(content.clientHeight * 2);
+    content.scrollTop = 40;
+    content.dispatchEvent(new Event('scroll'));
+    push([initial[0], { ...initial[1], text: `${longThought}\nNew reasoning.` }]);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(root.textContent).not.toContain('New reasoning.');
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    expect(content.scrollTop).toBe(40);
+    content.focus();
+    expect(document.activeElement).toBe(content);
+    await page.screenshot({ element: root, path: '__screenshots__/flower-bounded-public-output.png' });
+    content.scrollTop = content.scrollHeight;
+    content.dispatchEvent(new Event('scroll'));
+    push([initial[0], { ...initial[1], text: `${longThought}\nLatest reasoning.\nMore reasoning.` }]);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(root.textContent).not.toContain('Latest reasoning.');
+    expect(document.activeElement).toBe(content);
+    await expect.poll(() => content.scrollHeight - content.clientHeight - content.scrollTop).toBeLessThanOrEqual(1);
+  });
+
+  it('keeps a selected trailing public tool expanded when its sequence becomes older', async () => {
+    const initial = [tool('a'), tool('b'), item('trailing', 'thinking', 'Private reasoning.')];
+    const { root, push } = await mount(initial);
+    openGroup(root);
+    const content = row(root, 'b').querySelector('.flower-activity-inline-title')!;
+    const range = document.createRange(); range.selectNodeContents(content);
+    document.getSelection()!.removeAllRanges(); document.getSelection()!.addRange(range);
+    push([...initial, item('progress', 'assistant', 'A new visible progress message.'), tool('c'), tool('d')]);
+    await waitFor(() => Boolean(toggle(root, 'c')));
+    expect(root.querySelector('.flower-thinking-disclosure')).toBeNull();
+    expect(content.closest('[inert]')).toBeNull();
+    expect(document.getSelection()?.toString()).toContain('Execute b');
+    expect(toggle(root, 'a').getAttribute('aria-expanded')).toBe('true');
   });
 
   it('keeps selected output expanded when its sequence becomes older', async () => {

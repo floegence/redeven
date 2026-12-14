@@ -273,11 +273,13 @@ func TestPatchInputResourcesAndActivity(t *testing.T) {
 	if err != nil || len(refs) != 2 || refs[0].Value != "old.txt" || refs[1].Value != "new.txt" {
 		t.Fatalf("patch resources=%+v err=%v", refs, err)
 	}
-	for _, field := range []string{"files_changed", "hunks", "additions", "deletions"} {
-		value, ok := activityPayloadFieldValue(nil, field, args)
-		if !ok || value != 1 {
-			t.Errorf("patch %s=%v present=%v", field, value, ok)
-		}
+	activity := floretActivityForToolCall("file_apply_patch", args)
+	if activity == nil || activity.Renderer != fltools.ActivityRendererPatch {
+		t.Fatalf("patch activity=%+v", activity)
+	}
+	payload, ok := activity.Payload.(fltools.PatchActivityPayload)
+	if !ok || payload.FilesChanged != 1 || payload.Hunks != 1 || payload.Additions != 1 || payload.Deletions != 1 {
+		t.Fatalf("patch summary=%+v", activity.Payload)
 	}
 }
 

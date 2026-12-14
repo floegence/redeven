@@ -41,6 +41,10 @@ func TestRenderedContextAttributionProtocols(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				raw, _ := io.ReadAll(r.Body)
 				wires <- raw
+				if tc.provider == "google" {
+					writeGoogleAttributionResponse(w)
+					return
+				}
 				w.Header().Set("Content-Type", "application/json")
 				_, _ = io.WriteString(w, `{"id":"fixture","content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn"}`)
 			}))
@@ -49,7 +53,7 @@ func TestRenderedContextAttributionProtocols(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			req := ModelGatewayRequest{Model: tc.model, Protocol: tc.protocol, Messages: []Message{
+			req := ModelGatewayRequest{RunID: "attribution-run", PromptScopeID: "attribution-scope", Model: tc.model, Protocol: tc.protocol, Messages: []Message{
 				{Role: "system", Content: []ContentPart{{Type: "text", Text: "System principles."}}},
 				{Role: "system", Content: []ContentPart{{Type: "text", Text: "\u3000技能目录\u3000"}}, Attribution: &flprovider.MessageAttribution{Category: "model_context", Parts: []flprovider.ContentAttributionPart{{Start: 0, End: len("\u3000技能目录\u3000"), Key: "skills"}}}},
 				{Role: "user", Content: []ContentPart{{Type: "text", Text: "\u3000规则\u3000"}, {Type: "text", Text: "\n环境\n"}}, Attribution: &flprovider.MessageAttribution{Category: "model_context", Parts: []flprovider.ContentAttributionPart{{Start: 0, End: len("\u3000规则\u3000"), Key: "repository_rules"}, {Start: len("\u3000规则\u3000"), End: len("\u3000规则\u3000\n环境\n"), Key: "execution_environment"}}}},
@@ -78,7 +82,7 @@ func TestRenderedContextAttributionProtocols(t *testing.T) {
 				}
 			}
 			var wire []byte
-			if tc.provider == "anthropic" {
+			if tc.provider == "anthropic" || tc.provider == "google" {
 				if _, err := prepared.StreamTurn(t.Context(), nil); err != nil {
 					t.Fatal(err)
 				}

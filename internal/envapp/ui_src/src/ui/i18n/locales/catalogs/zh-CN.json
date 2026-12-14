@@ -6423,7 +6423,7 @@
       "workspaceProject": "工作目录",
       "workspacePath": "输入绝对目录路径",
       "workspaceNetworkTarget": "主机名和端口",
-      "workspaceHostAction": "在宿主机执行",
+      "workspaceHostAction": "在宿主机执行一次",
       "workspaceRefreshError": "无法获取当前权限，请重试。",
       "workspaceRefresh": "刷新权限",
       "workspaceChangeError": "无法确认权限变更，请刷新后核对。",

@@ -1496,7 +1496,7 @@
       "workspaceProject": "作業ディレクトリ",
       "workspacePath": "ディレクトリの絶対パス",
       "workspaceNetworkTarget": "ホスト名とポート",
-      "workspaceHostAction": "ホストで実行",
+      "workspaceHostAction": "ホストで一度だけ実行",
       "workspaceRefreshError": "権限を取得できませんでした。もう一度お試しください。",
       "workspaceRefresh": "権限を更新",
       "workspaceChangeError": "変更を確認できませんでした。再読み込みして権限を確認してください。",

@@ -59,6 +59,7 @@ const (
 
 // ToolError carries structured tool failure metadata.
 type ToolError struct {
+	Cause          error          `json:"-"`
 	Code           ErrorCode      `json:"code"`
 	Message        string         `json:"message"`
 	Retryable      bool           `json:"retryable,omitempty"`
@@ -68,6 +69,10 @@ type ToolError struct {
 
 func (e *ToolError) Error() string {
 	return e.Message
+}
+
+func (e *ToolError) Unwrap() error {
+	return e.Cause
 }
 
 func (e *ToolError) Normalize() {

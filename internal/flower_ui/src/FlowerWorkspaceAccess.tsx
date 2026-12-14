@@ -1,9 +1,10 @@
 import { For, Show, createSignal, createUniqueId, onMount, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { Dialog } from '@floegence/floe-webapp-core/ui';
-import { AlertCircle, Clock, Eye, Folder, FolderOpen, Globe, Pencil, Plus, Refresh, ShieldCheck, Trash } from '@floegence/floe-webapp-core/icons';
+import { AlertCircle, Eye, Folder, FolderOpen, Globe, Pencil, Plus, Refresh, ShieldCheck, Trash } from '@floegence/floe-webapp-core/icons';
 import { FolderLock, GlobeLock } from 'lucide-solid';
 import type { FlowerWorkspaceAccess, FlowerWorkspaceGrant } from './contracts/flowerSurfaceContracts';
+import { FlowerAccessHint } from './FlowerAccessHint';
 import type { FlowerSurfaceCopy } from './copy';
 
 const grantIcons = { read: Eye, write: Pencil, connect: Globe };
@@ -70,8 +71,8 @@ export function FlowerWorkspaceAccessDialog(props: Readonly<{
               <div><FolderLock aria-hidden="true" /><span>{copy().workspaceScratch}<code dir="ltr">{current().scratch}</code></span></div>
             </div>
             <section class="flower-workspace-extra" aria-labelledby={`${id}-heading`}>
-              <div class="flower-workspace-heading">
-                <h3 ref={heading} tabIndex={-1} id={`${id}-heading`}>{copy().workspaceTemporary}</h3>
+              <div class="flower-workspace-extra-heading">
+                <h3 ref={heading} tabIndex={-1} id={`${id}-heading`}><FlowerAccessHint text={copy().workspaceLifetime}>{copy().workspaceTemporary}</FlowerAccessHint></h3>
                 <Show when={current().grants.length > 1}>
                   <button type="button" disabled={busy()} onClick={() => void request({ action: 'clear' })}>{copy().workspaceClear}</button>
                 </Show>
@@ -125,7 +126,6 @@ export function FlowerWorkspaceAccessDialog(props: Readonly<{
           <AlertCircle aria-hidden="true" /><span>{failure() === 'add' ? copy().workspaceError : failure() === 'change' ? copy().workspaceChangeError : copy().workspaceRefreshError}</span>
           <Show when={!view() || view()?.available}>{refresh()}</Show>
         </div></Show>
-        <Show when={view()}><p class="flower-workspace-lifetime"><Clock aria-hidden="true" />{copy().workspaceLifetime}</p></Show>
       </div>
     </Dialog>
     <Show when={picking() && props.renderPicker} keyed>{render => render(path => {

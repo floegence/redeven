@@ -746,16 +746,18 @@ func waitForAskUserIntegrationThread(t *testing.T, svc *Service, meta *session.M
 	duration := 5 * time.Second
 	if len(timeout) > 0 {
 		duration = timeout[0]
+	} else if raceDetectorEnabled {
+		duration = 30 * time.Second
 	}
 	deadline := time.Now().Add(duration)
-	for time.Now().Before(deadline) {
-		view, err := svc.GetThread(context.Background(), meta, threadID)
+	for {
+		view, err := svc.GetThread(t.Context(), meta, threadID)
 		if err == nil && view != nil && ready(view) {
 			return view
 		}
+		if time.Now().After(deadline) {
+			t.Fatalf("thread did not reach expected state: view=%#v err=%v", view, err)
+		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	view, err := svc.GetThread(context.Background(), meta, threadID)
-	t.Fatalf("thread did not reach expected state: view=%#v err=%v", view, err)
-	return nil
 }

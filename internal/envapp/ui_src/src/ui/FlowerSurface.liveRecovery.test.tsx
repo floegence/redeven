@@ -9,6 +9,7 @@ import {
   deferred,
   flush,
   liveBootstrap,
+  openThreadStatus,
   renderSurfaceWithAdapter,
   renderSurfaceWithAdapterProps,
   runtimeCurrentView,
@@ -477,6 +478,7 @@ describe('Flower workspace synchronization recovery', () => {
     }, { onThreadSelectionEvent: event => { if (event.phase === 'committed') selectionCommitted = true; } });
     await waitFor(() => surface.querySelector(`[data-thread-id="${parent.thread_id}"] button`) !== null);
     selectThread(surface, parent.thread_id);
+    await openThreadStatus(surface);
     await waitFor(() => selectionCommitted && surface.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
     await waitFor(() => document.querySelector('[data-flower-subagent-row="0"]') !== null);
     (document.querySelector('[data-flower-subagent-row="0"]') as HTMLButtonElement).click();
@@ -568,6 +570,7 @@ describe('Canonical managed facts on the existing workspace transport', () => {
    loadSubagentDetail: vi.fn(async () => detail), connectLiveStream });
   await waitFor(() => Boolean(surface.querySelector('[data-thread-id="facts-parent"] button')));
   selectThread(surface, parent.thread_id);
+  await openThreadStatus(surface);
   await waitFor(() => loadThread.mock.calls.length > 0 && !surface.querySelector('.flower-thread-loading'));
   await waitFor(() => surface.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
   await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));

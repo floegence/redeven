@@ -13,7 +13,7 @@ Canonical Floret input and approval requests determine decision visibility and s
 
 ## Approval presentation
 ### Reading and layout
-Single/multiple approvals share one flat list. Rows pair safe operation labels with independent Reject/Allow once capsules and actual risk/targets/reasons. After input advances to approval, focus the first enabled decision or Stop.
+Single and multiple approvals share one keyed list. A single request groups Stop, permissions and decisions in one toolbar. Only queues show counts. Expose command copy on hover, keyboard focus or tapping the command. Keep long commands expandable and copy their exact original text. [Workspace requests](../ai/tool-permission-runtime.md#workspace-access) expose details on hover, focus and tap. Escape dismisses the hint first. After input advances to approval, focus the first enabled decision or Stop.
 
 ### Canonical decisions and drafts
 Primary requested approvals remain visible when `can_approve=false`, adapters cannot mutate, thread is read-only or detail is pending. Disable every decision with canonical/read-only reason. Local handoff, consumed sets, generations or busy reducers cannot own visibility.

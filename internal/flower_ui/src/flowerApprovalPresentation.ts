@@ -20,6 +20,7 @@ export type FlowerApprovalPresentation = Readonly<{
   risk?: string;
   access?: Readonly<{
     host: boolean;
+    explanation: string;
     approve?: string;
     grants: readonly { kind: string; label: string; value: string }[];
   }>;
@@ -79,6 +80,7 @@ export function presentFlowerApproval(
     operationKind === 'file' && action.summary.effects?.includes('write') ? copy.writesFilesRisk : '',
   ].filter(Boolean).join(' ');
   const description = action.summary.description?.trim() || '';
+  const reasons = targetsOfKind(targets, 'access_reason').map(target => target.label);
   const label = safeSummaryLabel(action);
   operationLabel = (label !== command.trim() ? label : '') || description || operationLabel;
 
@@ -89,6 +91,10 @@ export function presentFlowerApproval(
     ...(risk ? { risk } : {}),
     ...(access && (host || grants.length) ? { access: {
       host,
+      explanation: [...new Set([
+        risk, description !== operationLabel ? description : '', ...reasons,
+        ...workingDirectories.map(target => copy.workingDirectory(target.label)),
+      ].filter(Boolean))].join('\n'),
       approve: host ? access.workspaceHostAction : undefined,
       grants: grants.map(target => ({
         kind: target.kind,
@@ -98,10 +104,7 @@ export function presentFlowerApproval(
     } } : {}),
     targets: displayTargets,
     ...(command ? { command } : {}),
-    details: [
-      ...workingDirectories.map((target) => copy.workingDirectory(target.label)),
-      ...targetsOfKind(targets, 'access_reason').map(target => target.label),
-    ],
-    ...(description && description !== operationLabel ? { description } : {}),
+    details: accessRisk ? [] : [...workingDirectories.map(target => copy.workingDirectory(target.label)), ...reasons],
+    ...(!accessRisk && description && description !== operationLabel ? { description } : {}),
   };
 }

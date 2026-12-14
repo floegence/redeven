@@ -1265,7 +1265,7 @@ describe('Env local Flower surface adapter', () => {
 
     expect(mapped.current.view_version).toBe(11);
     expect(mapped.thread.history_window).toEqual(bootstrap.window);
-    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST', body: '{}' });
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ reading_tail: true }) });
     expect(mapped.thread.status).toBe('running');
     expect(mapped.thread.active_run_id).toBe('run_context');
     expect(mapped.thread.messages).toEqual(expect.arrayContaining([

@@ -1523,7 +1523,7 @@
       "workspaceProject": "Рабочая папка",
       "workspacePath": "Абсолютный путь к папке",
       "workspaceNetworkTarget": "Узел и порт",
-      "workspaceHostAction": "Запустить на хосте",
+      "workspaceHostAction": "Выполнить на хосте один раз",
       "workspaceRefreshError": "Не удалось загрузить права доступа. Повторите попытку.",
       "workspaceRefresh": "Обновить доступ",
       "workspaceChangeError": "Не удалось подтвердить изменение. Обновите список прав для проверки.",
