@@ -15,6 +15,8 @@ Redeven owns retained App Center navigation, search, selection and authoring; Fl
 
 Show available updates independently of enabled, disabled and attention states. A single action model routes reusable sources to review, uploaded Apps with a unique active owner draft matching the exact installed instance to Continue editing, and other uploads to file selection. Never infer the project from a name, publisher label or App ID.
 
+Keep [failed checks](plugin-package-review.md#failed-checks) in review with an explicit retry. A failed check establishes neither that the App is current nor that its source must change.
+
 App Center loads on demand. Center, history and authoring keep Apps selected without replacing the underlying workspace. One breadcrumb spans loading, failure and content. Root returns to workspace; linked ancestors open Center/history. Collapse middle ancestors below 768px into a keyboard/touch dropdown. No duplicate return row.
 
 Every authoring departure awaits close/persistence. Guard repeat activation; cancellation retains document, focus and composer. Commit one history entry. Return focus to the visible current-mode entry/content host or ancestor heading. Mode switch resizes the same content; reselect returns to workspace. Keep canvas, windows, search and scroll mounted. Lock/recovery makes pages inert. Global Settings/confirmation gate input through exit.

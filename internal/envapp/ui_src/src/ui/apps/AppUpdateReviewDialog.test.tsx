@@ -21,7 +21,7 @@ const item: AppInventoryItem = {
   },
 };
 let dispose: (() => void) | undefined;
-afterEach(() => { dispose?.(); document.body.replaceChildren(); });
+afterEach(() => { dispose?.(); vi.useRealTimers(); document.body.replaceChildren(); });
 function mount(options: Partial<Parameters<typeof AppUpdateReviewDialog>[0]> = {}) {
   const [current, setCurrent] = createSignal(options.item ?? item);
   const [open, setOpen] = createSignal(true);
@@ -183,6 +183,147 @@ it('checks the original source before presenting any update', async () => {
   await ready();
   expect(props.onInspect).toHaveBeenCalledWith({ sourceKind: 'installed_source', appInstanceID: 'metrics', expectedManagementRevision: 3 }, expect.any(AbortSignal), expect.any(Function));
   expect(props.onRefresh).not.toHaveBeenCalled();
+  expect(props.onCommitExternal).not.toHaveBeenCalled();
+});
+it('retries only the failed preview and prevents downloads until it succeeds', async () => {
+  const onPreview = vi.fn().mockRejectedValueOnce(new PluginPlatformRequestError('PLUGIN_RELEASE_NETWORK', 'raw provider failure'))
+    .mockResolvedValueOnce({ version: '4.4.9' });
+  const { props } = mount({ onPreview });
+  await vi.waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toContain('connection'));
+  expect(document.body.textContent).not.toContain('raw provider failure');
+  expect(document.querySelector('[data-app-update-download]')).toBeNull();
+  document.querySelector<HTMLButtonElement>('[data-app-update-retry]')!.click();
+  await vi.waitFor(() => expect(document.querySelector('[data-app-update-preview]')?.textContent).toContain('4.4.9'));
+  expect(onPreview).toHaveBeenCalledTimes(2);
+  expect(onPreview).toHaveBeenLastCalledWith('metrics', 3, expect.any(AbortSignal));
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(props.onInspect).not.toHaveBeenCalled();
+  expect(props.onCommitExternal).not.toHaveBeenCalled();
+});
+it('localizes a wrapped download failure and retries inspection of the original instance only', async () => {
+  const failure = new PluginPlatformRequestError('PLUGIN_RELEASE_NETWORK', 'plugin release network request failed', {}, 'not_committed');
+  const onInspect = vi.fn().mockRejectedValueOnce(new PluginTransportError('https://example.test/?secret=private', failure)).mockResolvedValue(inspection);
+  const { props } = mount({ onInspect });
+  await download();
+  await vi.waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toContain('connection'));
+  expect(document.body.textContent).not.toMatch(/secret=private|plugin release network request failed/);
+  document.querySelector<HTMLButtonElement>('[data-app-update-retry]')!.click();
+  await vi.waitFor(() => expect(document.querySelector('[data-app-update-submit]')).not.toBeNull());
+  expect(onInspect).toHaveBeenCalledTimes(2);
+  expect(onInspect.mock.calls[1]![0]).toEqual({ sourceKind: 'installed_source', appInstanceID: 'metrics', expectedManagementRevision: 3 });
+  expect(props.onCommitExternal).not.toHaveBeenCalled();
+});
+it('does not let an obsolete preview settle a different revision or expose a pending download', async () => {
+  let rejectFirst!: (error: Error) => void;
+  const first = new Promise<never>((_resolve, reject) => { rejectFirst = reject; });
+  const onPreview = vi.fn().mockReturnValueOnce(first).mockResolvedValueOnce({ version: '4.4.10' });
+  const { setCurrent, props } = mount({ onPreview });
+  await vi.waitFor(() => expect(onPreview).toHaveBeenCalledOnce());
+  expect(document.querySelector('[data-app-update-download]')).toBeNull();
+  setCurrent({ ...item, managementRevision: 4 });
+  expect(onPreview.mock.calls[0]![2].aborted).toBe(true);
+  await vi.waitFor(() => expect(document.body.textContent).toContain('4.4.10'));
+  rejectFirst(new PluginPlatformRequestError('PLUGIN_RELEASE_TIMEOUT', 'obsolete'));
+  await Promise.resolve();
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(document.body.textContent).toContain('4.4.10');
+  expect(props.onInspect).not.toHaveBeenCalled();
+});
+it.each(['preview', 'inspection'])('honors the GitHub %s cooldown without replaying work', async phase => {
+  vi.useFakeTimers();
+  const limited = new PluginPlatformRequestError('PLUGIN_RELEASE_GITHUB_RATE_LIMITED', 'request details must not be shown', { retry_after_seconds: 12 });
+  const onPreview = vi.fn().mockResolvedValue({ version: '4.4.9' });
+  const onInspect = vi.fn().mockResolvedValue(inspection);
+  if (phase === 'preview') onPreview.mockRejectedValueOnce(limited);
+  else onInspect.mockRejectedValueOnce(limited);
+  const { props } = mount({ onPreview, onInspect });
+  await vi.advanceTimersByTimeAsync(0);
+  if (phase === 'inspection') {
+    document.querySelector<HTMLButtonElement>('[data-app-update-download]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+  }
+  const retry = () => document.querySelector<HTMLButtonElement>('[data-app-update-retry]')!;
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain('GitHub API');
+  expect(document.body.textContent).not.toContain('request details must not be shown');
+  expect(retry().disabled).toBe(true);
+  retry().click();
+  await vi.advanceTimersByTimeAsync(11_999);
+  expect(retry().disabled).toBe(true);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(retry().disabled).toBe(false);
+  expect(onPreview).toHaveBeenCalledOnce();
+  expect(onInspect).toHaveBeenCalledTimes(phase === 'preview' ? 0 : 1);
+  retry().click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(onPreview).toHaveBeenCalledTimes(phase === 'preview' ? 2 : 1);
+  expect(onInspect).toHaveBeenCalledTimes(phase === 'preview' ? 0 : 2);
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(props.onCommitExternal).not.toHaveBeenCalled();
+});
+it('does not reuse the failed preview or its deadline after closing and changing instances', async () => {
+  const onPreview = vi.fn().mockRejectedValueOnce(new PluginPlatformRequestError('PLUGIN_RELEASE_GITHUB_RATE_LIMITED', 'limit', { retry_after_seconds: 60 }))
+    .mockResolvedValueOnce({ version: '5.0.0' });
+  const { setOpen, setCurrent, props } = mount({ onPreview });
+  await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>('[data-app-update-retry]')?.disabled).toBe(true));
+  setOpen(false);
+  setCurrent({ ...item, inventoryKey: 'instance:other', appInstanceID: 'other' });
+  setOpen(true);
+  await vi.waitFor(() => expect(document.querySelector('[data-app-update-preview]')?.textContent).toContain('5.0.0'));
+  expect(onPreview).toHaveBeenLastCalledWith('other', 3, expect.any(AbortSignal));
+  expect(document.querySelector('[role="alert"], [data-app-update-retry]')).toBeNull();
+  expect(document.querySelector<HTMLButtonElement>('[data-app-update-download]')?.disabled).toBe(false);
+  expect(props.onInspect).not.toHaveBeenCalled();
+});
+it('never exposes a retry or a download to a read-only viewer', async () => {
+  const { props } = mount({ canManage: false, onPreview: vi.fn().mockRejectedValue(new PluginTransportError('request', new TypeError('offline'))) });
+  await vi.waitFor(() => expect(document.querySelector('[data-app-update-dialog]')).not.toBeNull());
+  expect(document.querySelector('[data-app-update-retry], [data-app-update-download], [data-app-update-submit]')).toBeNull();
+  expect(props.onInspect).not.toHaveBeenCalled();
+});
+it('keeps manual GitHub retries bound to the entered source without carrying consent to a different source', async () => {
+  const onInspect = vi.fn().mockRejectedValueOnce(new PluginPlatformRequestError('PLUGIN_RELEASE_GITHUB_RATE_LIMITED', 'limit', { retry_after_seconds: 60 }))
+    .mockResolvedValue(inspection);
+  const { props } = mount({ item: { ...item, canCheckForUpdate: false }, onInspect });
+  await vi.waitFor(() => expect(document.querySelector('#plugin-update-source-github_repository')).not.toBeNull());
+  document.querySelector<HTMLElement>('#plugin-update-source-github_repository')!.click();
+  const setURL = (value: string) => {
+    const input = document.querySelector<HTMLInputElement>('[data-app-update-source-url]')!;
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  await vi.waitFor(() => expect(document.querySelector('[data-app-update-source-url]')).not.toBeNull());
+  setURL('https://github.com/org/metrics');
+  const inspect = () => document.querySelector<HTMLButtonElement>('[data-app-update-inspect]')!;
+  inspect().click();
+  await vi.waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toContain('GitHub API'));
+  expect(inspect().disabled).toBe(true);
+  expect(document.querySelector('[data-app-update-retry], input[type="checkbox"]')).toBeNull();
+  document.querySelector<HTMLElement>('#plugin-update-source-package_url')!.click();
+  await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).toBeNull());
+  setURL('https://example.com/metrics.redevplugin');
+  expect(inspect().disabled).toBe(false);
+  inspect().click();
+  expect(onInspect.mock.calls[1]![0]).toMatchObject({ sourceKind: 'package_url', intent: { allow_source_change: false } });
+  expect(props.onCommitExternal).not.toHaveBeenCalled();
+});
+it('does not treat an untrusted error message as a GitHub response', async () => {
+  mount({ onPreview: vi.fn().mockRejectedValue(new Error('429 GitHub API https://example.test/?token=sensitive')) });
+  await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+  expect(document.querySelector('[role="alert"]')?.textContent).not.toMatch(/GitHub|sensitive|429|source/i);
+  expect(document.querySelector<HTMLButtonElement>('[data-app-update-retry]')?.disabled).toBe(false);
+});
+it.each([
+  ['PLUGIN_RELEASE_SOURCE_INVALID', 'access'],
+  ['PLUGIN_RELEASE_ASSET_MISSING', 'not found'],
+  ['PLUGIN_RELEASE_TIMEOUT', 'in time'],
+  ['PLUGIN_RELEASE_ASSET_INTEGRITY', 'integrity'],
+] as const)('shows actionable copy for %s without inferring a throttle from text', async (code, copy) => {
+  const failure = new PluginPlatformRequestError(code, 'GitHub API rate limited https://untrusted.test/?credential');
+  const { props } = mount({ onPreview: vi.fn().mockRejectedValue(failure) });
+  await vi.waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent?.toLowerCase()).toContain(copy));
+  expect(document.body.textContent).not.toMatch(/GitHub API|credential/);
+  expect(document.querySelector('[data-app-update-download]')).toBeNull();
+  expect(props.onInspect).not.toHaveBeenCalled();
   expect(props.onCommitExternal).not.toHaveBeenCalled();
 });
 it('submits the exact inspection and refreshes after the mutation', async () => {

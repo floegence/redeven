@@ -347,8 +347,25 @@ function stageStates(projection?: AppInstallExecutionProjection): Array<InstallP
   return INSTALL_STAGES.map((stage) => states.get(stage)!);
 }
 
-function installFailureLabel(code: string, i18n: I18nHelpers): string {
+export function packageCheckFailureLabel(code: string | undefined, i18n: I18nHelpers, retryAt?: Date): string {
+  if (code === 'PLUGIN_NETWORK_TARGET_DENIED' || code === 'PLUGIN_ORIGIN_DENIED' || code === 'PLUGIN_DISABLED_BY_POLICY') {
+    return i18n.t('uiCopy.app.external.inspectPolicyRecovery');
+  }
+  if (!code || appFailureCategory(code) === 'internal') return i18n.t('uiCopy.app.installOperation.failure.checkFailed');
+  return installFailureLabel(code, i18n, retryAt);
+}
+
+function installFailureLabel(code: string, i18n: I18nHelpers, retryAt?: Date): string {
   switch (appFailureCategory(code)) {
+    case 'github_rate_limited': {
+      if (!retryAt) return i18n.t('uiCopy.app.installOperation.failure.githubRateLimited');
+      const time = i18n.formatDateTime(retryAt, {
+        ...(retryAt.toDateString() === new Date().toDateString() ? {} : { month: 'short', day: 'numeric' }),
+        hour: 'numeric', minute: '2-digit', second: '2-digit',
+      });
+      return i18n.t('uiCopy.app.installOperation.failure.githubRetryAt', { time });
+    }
+    case 'source_invalid': return i18n.t('uiCopy.app.installOperation.failure.sourceInvalid');
     case 'network': return i18n.t('uiCopy.app.installOperation.failure.network');
     case 'timeout': return i18n.t('uiCopy.app.installOperation.failure.timeout');
     case 'asset_missing': return i18n.t('uiCopy.app.installOperation.failure.assetMissing');

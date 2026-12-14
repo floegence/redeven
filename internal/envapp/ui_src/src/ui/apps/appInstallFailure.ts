@@ -1,8 +1,13 @@
+import { PluginPlatformRequestError, PluginTransportError } from '@floegence/redevplugin-ui';
+import { createSignal, onCleanup } from 'solid-js';
+
 import type {
   AppInstallFailure,
 } from './appTypes';
 
 export type AppFailureCategory =
+  | 'github_rate_limited'
+  | 'source_invalid'
   | 'network'
   | 'timeout'
   | 'asset_missing'
@@ -23,6 +28,8 @@ export type AppFailureCategory =
 
 export function appFailureCategory(code: string): AppFailureCategory {
   switch (code) {
+    case 'PLUGIN_RELEASE_GITHUB_RATE_LIMITED': return 'github_rate_limited';
+    case 'PLUGIN_RELEASE_SOURCE_INVALID': return 'source_invalid';
     case 'PLUGIN_RELEASE_NETWORK': return 'network';
     case 'PLUGIN_RELEASE_TIMEOUT': return 'timeout';
     case 'PLUGIN_RELEASE_ASSET_MISSING': return 'asset_missing';
@@ -44,6 +51,36 @@ export function appFailureCategory(code: string): AppFailureCategory {
     case 'PLUGIN_CONTRACT_MISMATCH': return 'contract_mismatch';
     default: return 'internal';
   }
+}
+
+export function packageRequestFailure(error: unknown) {
+  const underlying = error instanceof PluginTransportError ? error.cause : error;
+  if (underlying instanceof PluginPlatformRequestError) return underlying;
+  if (error instanceof PluginTransportError && error.httpStatus === undefined) {
+    return { errorCode: 'PLUGIN_RELEASE_NETWORK' as const };
+  }
+  return undefined;
+}
+
+export function createPackageRetry() {
+  const [blocked, setBlocked] = createSignal(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const clear = () => {
+    clearTimeout(timer);
+    setBlocked(false);
+  };
+  onCleanup(clear);
+  const schedule = (failure: ReturnType<typeof packageRequestFailure>) => {
+    clear();
+    if (failure?.errorCode !== 'PLUGIN_RELEASE_GITHUB_RATE_LIMITED') return;
+    const seconds = failure.details.retry_after_seconds;
+    if (typeof seconds !== 'number' || !Number.isSafeInteger(seconds) || seconds < 1 || seconds > 86400) return;
+    const delay = seconds * 1000;
+    setBlocked(true);
+    timer = setTimeout(() => setBlocked(false), delay);
+    return new Date(Date.now() + delay);
+  };
+  return { blocked, clear, schedule };
 }
 
 export function executionInstallFailure(input: Readonly<{

@@ -19,6 +19,12 @@ Lead with verified localized identity, versions, access changes and saved-data i
 
 Show exact grantable selections under policy; existing grants need no new consent, denied/revoked stay unchecked. User may clear all. Cancel writes nothing; automatic updates add no grants. Bound scrollable review to viewport (38rem cap), keeping actions, keyboard focus and touch targets accessible. Only Host `action_state` and per-surface authority expose launch; missing grants open exact installed-instance review.
 
+## Failed checks
+
+Use the released platform error code, not response text or an HTTP status guessed by the UI. Distinguish GitHub API throttling from connection failures, timeouts, inaccessible sources, missing releases, integrity failures and policy denials. Never show raw request errors or upstream URLs as diagnostics. For a GitHub cooldown, show the local retry time from the verified delay; enable the action at expiry without sending a request. The platform client enforces the shared cooldown across callers.
+
+Retry only the failed read: preview before download, or inspection of the same source for the current instance and revision. A failed preview never enables download. Replace stale checks on target changes; hiding a running download still preserves the transfer. An edited source requires fresh evidence and cannot inherit consent. No check retries a commit.
+
 ## Installation progress
 
 Project durable receipts and Execution independently. Hide does not cancel; owner change clears observer; reconnect can restore a first-install receipt without inventory. Coalesce duplicate submits under the same request. Lost response queries that ID. Never replay unknown, discard committed state after refresh failure or delete/reinstall to recover data.

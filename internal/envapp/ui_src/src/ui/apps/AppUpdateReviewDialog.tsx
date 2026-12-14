@@ -1,11 +1,12 @@
 import { Button, Input, Tabs } from '@floegence/floe-webapp-core/ui';
-import { Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
+import { Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
 import { AlertTriangle, CheckCircle, Loader2 } from '@floegence/floe-webapp-core/icons';
-import { PluginPlatformRequestError, PluginTransportError, pluginMutationOutcome } from '@floegence/redevplugin-ui';
+import { pluginMutationOutcome } from '@floegence/redevplugin-ui';
 
 import { useI18n } from '../i18n';
-import { DownloadStatus, formatBytes } from './AppInstallStatus';
+import { DownloadStatus, formatBytes, packageCheckFailureLabel } from './AppInstallStatus';
+import { createPackageRetry, packageRequestFailure } from './appInstallFailure';
 import { createInstallPermissionChoices, InstallPermissionChoices } from './InstallPermissionChoices';
 import { ExternalPackageInspectionTerminalError } from './appApi';
 import { Dialog } from '../primitives/EnvAppModal';
@@ -59,6 +60,13 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
     props.onProgress?.(value);
   };
   const [error, setError] = createSignal<string>();
+  const retry = createPackageRetry();
+  const showCheckError = (failure: ReturnType<typeof packageRequestFailure>) => {
+    const retryAt = retry.schedule(failure);
+    const code = failure?.errorCode;
+    setError(code === 'PLUGIN_MANAGEMENT_REVISION_MISMATCH'
+      ? i18n.t('uiCopy.app.updateReview.stale') : packageCheckFailureLabel(code, i18n, retryAt));
+  };
   const [refreshFailed, setRefreshFailed] = createSignal(false);
   const [refreshPending, setRefreshPending] = createSignal(false);
   const [confirmedRisk, setConfirmedRisk] = createSignal(false);
@@ -70,6 +78,7 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
   const [allowSourceChange, setAllowSourceChange] = createSignal(false);
   const [sourceChangeRequired, setSourceChangeRequired] = createSignal(false);
   const resetSourceReview = () => {
+    retry.clear();
     setSourceChangeRequired(false);
     setAllowSourceChange(false);
     setCandidate(undefined);
@@ -77,7 +86,7 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
     setError(undefined);
     report(undefined);
   };
-  const canInspect = () => props.canManage && (!sourceChangeRequired() || allowSourceChange())
+  const canInspect = () => props.canManage && !retry.blocked() && (!sourceChangeRequired() || allowSourceChange())
     && validPackageSource(sourceKind(), url(), file());
   let operation: AbortController | undefined;
   let initializedInventoryKey: string | undefined;
@@ -115,28 +124,62 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
 
   const downloadInstalledSource = () => {
     const item = props.item;
+    if (!props.canManage || retry.blocked() || (stage() !== 'review' && stage() !== 'preview')) return;
     if (hasInstalledSource() && item?.appInstanceID && item.managementRevision !== undefined) {
       void inspectRequest(item, { sourceKind: 'installed_source', appInstanceID: item.appInstanceID, expectedManagementRevision: item.managementRevision });
     }
   };
 
-  createEffect(() => {
-    if (!props.open) {
-      if (props.onDismiss) return;
-      initializedInventoryKey = undefined;
-      operation?.abort('Update review closed');
+  async function previewInstalledSource(item: AppInventoryItem) {
+    const { appInstanceID, managementRevision } = item;
+    if (!appInstanceID || managementRevision === undefined) return;
+    setPreview(undefined);
+    setError(undefined);
+    if (!props.onPreview) {
+      setStage('preview');
       return;
     }
-    const item = props.item;
-    if (!item) return;
-    if (item.inventoryKey === initializedInventoryKey) {
-      if (initializedRevision === item.managementRevision || closeBlocked() || stage() === 'complete' || stage() === 'review') return;
-      report(undefined);
+    operation?.abort('Update preview superseded');
+    const controller = new AbortController();
+    operation = controller;
+    setStage('loading_review');
+    try {
+      const value = await props.onPreview(appInstanceID, managementRevision, controller.signal);
+      if (!controller.signal.aborted) setPreview(value);
+    } catch (caught) {
+      if (!controller.signal.aborted) showCheckError(packageRequestFailure(caught));
+    } finally {
+      if (operation === controller) {
+        operation = undefined;
+        if (!controller.signal.aborted) setStage('preview');
+      }
     }
+  }
+
+  function retryCheck() {
+    if (!props.canManage || retry.blocked() || !props.item || !hasInstalledSource()) return;
+    if (stage() === 'preview' && error()) void previewInstalledSource(props.item);
+    else if (stage() === 'review' && !candidate()) downloadInstalledSource();
+  }
+
+  createEffect(() => {
+    const item = props.item;
+    if (!props.open || !item) {
+      if (item && props.onDismiss) return;
+      initializedInventoryKey = undefined;
+      operation?.abort('Update review closed');
+      retry.clear();
+      return;
+    }
+    if (item.inventoryKey === initializedInventoryKey) {
+      if (initializedRevision === item.managementRevision || untrack(() => closeBlocked() || stage() === 'complete' || (stage() === 'review' && candidate()))) return;
+    }
+    if (initializedInventoryKey) report(undefined);
     initializedInventoryKey = item.inventoryKey;
     initializedRevision = item.managementRevision;
     completionReported = false;
     operation?.abort('Update review target changed');
+    retry.clear();
     setCandidate(undefined);
     setPreview(undefined);
     setError(undefined);
@@ -150,14 +193,7 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
     setAllowSourceChange(false);
     setSourceChangeRequired(false);
     if (hasInstalledSource() && item.appInstanceID && item.managementRevision !== undefined) {
-      setStage('preview');
-      if (props.onPreview) {
-        const controller = new AbortController();
-        operation = controller;
-        void props.onPreview(item.appInstanceID, item.managementRevision, controller.signal).then(value => {
-          if (!controller.signal.aborted) setPreview(value);
-        }).catch(() => { if (!controller.signal.aborted) setError(i18n.t('uiCopy.app.external.inspectFailed')); });
-      }
+      void previewInstalledSource(item);
     } else setStage('source_required');
   });
 
@@ -196,7 +232,10 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
         || inspection.intent.action !== 'update' || inspection.app_id !== current.appID
         || inspection.intent.plugin_instance_id !== current.appInstanceID
         || inspection.intent.expected_management_revision !== current.managementRevision) {
-        throw new Error(i18n.t('uiCopy.app.updateReview.stale'));
+        if (remote) report({ stage: 'failed', received: progress()?.received ?? 0 });
+        setError(i18n.t('uiCopy.app.updateReview.stale'));
+        setStage(request.sourceKind === 'installed_source' ? 'review' : 'source_required');
+        return;
       }
       setCandidate(createExternalUpdateCandidate(item, inspection));
       access.review(inspection.grantable_permissions ?? [], true, item);
@@ -206,12 +245,12 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
     } catch (caught) {
       if (!controller.signal.aborted) {
         if (remote) report({ stage: 'failed', received: progress()?.received ?? 0 });
-        const failure = caught instanceof PluginTransportError ? caught.cause : caught;
+        const failure = packageRequestFailure(caught);
         const consent = request.sourceKind !== 'installed_source' && !allowSourceChange()
-          && failure instanceof PluginPlatformRequestError && failure.errorCode === 'PLUGIN_CONFIRMATION_REQUIRED';
+          && failure?.errorCode === 'PLUGIN_CONFIRMATION_REQUIRED';
         setSourceChangeRequired(consent);
         setAllowSourceChange(false);
-        setError(consent ? undefined : messageFromUnknown(caught));
+        if (!consent) showCheckError(failure);
         setStage(request.sourceKind === 'installed_source' ? 'review' : 'source_required');
       }
     } finally {
@@ -318,6 +357,7 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
   const cancel = () => {
     if (closeBlocked()) return;
     operation?.abort('Update review closed');
+    retry.clear();
     report(undefined);
     props.onOpenChange(false);
   };
@@ -357,14 +397,14 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
                 {i18n.t(sourceKind() === 'package_upload' ? 'uiCopy.app.updateReview.reviewPackage' : 'uiCopy.app.installOperation.stage.download')}
               </Button>
             </Show>
-            <Show when={stage() === 'preview' && props.canManage}>
+            <Show when={stage() === 'preview' && !error() && props.canManage}>
               <Button type="button" data-app-update-download variant="primary" class={actionButtonClass} onClick={downloadInstalledSource}>{i18n.t('uiCopy.app.installOperation.stage.download')}</Button>
             </Show>
-            <Show when={stage() === 'review' && props.canManage}>
+            <Show when={(stage() === 'review' || (stage() === 'preview' && error())) && props.canManage}>
               <Button type="button" variant="secondary" class={actionButtonClass} onClick={() => { resetSourceReview(); setFile(undefined); setStage('source_required'); }}>{i18n.t('uiCopy.app.external.source')}</Button>
             </Show>
-            <Show when={stage() === 'review' && !candidate() && hasInstalledSource()}>
-              <Button data-app-update-retry type="button" variant="primary" class={actionButtonClass} onClick={downloadInstalledSource}>
+            <Show when={props.canManage && hasInstalledSource() && ((stage() === 'preview' && error()) || (stage() === 'review' && !candidate()))}>
+              <Button data-app-update-retry type="button" variant="primary" class={actionButtonClass} disabled={retry.blocked()} onClick={retryCheck}>
                 {i18n.t('common.actions.retry')}
               </Button>
             </Show>
@@ -409,7 +449,7 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
           </span>
         } />}</Show>
         <Show when={error()}>
-          {(message) => <div role="alert" class="flex gap-2 rounded-md border border-destructive px-3 py-2.5 text-[length:var(--floe-type-body)] text-destructive"><AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" /><span>{message()}</span></div>}
+          {(message) => <div role="alert" class="flex gap-2 rounded-md border border-destructive px-3 py-2.5 text-[length:var(--floe-type-body)] text-destructive"><AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" /><span class="min-w-0 break-words">{message()}</span></div>}
         </Show>
         <Show when={stage() === 'loading_review' && progress()}>{(value) => <DownloadStatus progress={value()} />}</Show>
         <Show when={(stage() === 'loading_review' && !progress()) || stage() === 'committing' || stage() === 'reconciling'}>
@@ -431,7 +471,7 @@ export function AppUpdateReviewDialog(props: AppUpdateReviewDialogProps): JSX.El
             </div>
           </Show>
         </Show>
-        <Show when={stage() === 'preview'}>
+        <Show when={stage() === 'preview' && !error()}>
           <div data-app-update-preview class="break-words text-sm text-muted-foreground">
             <Show when={preview()?.version} fallback={previewSource()}>{(version) => `v${version()}`}</Show>
             <Show when={preview()?.size}>{(size) => <> · {formatBytes(size(), i18n.locale())}</>}</Show>
@@ -510,4 +550,3 @@ function submitLabel(candidate: AppUpdateCandidate, t: ReturnType<typeof useI18n
   return t('uiCopy.app.updateReview.updateToVersion', { version: candidate.targetVersion });
 }
 function updateIntent(item: AppInventoryItem) { return { action: 'update' as const, plugin_instance_id: item.appInstanceID!, expected_management_revision: item.managementRevision! }; }
-function messageFromUnknown(value: unknown): string { return value instanceof Error ? value.message : String(value); }

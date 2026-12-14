@@ -5,6 +5,7 @@ import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
+import { PluginPlatformRequestError } from '@floegence/redevplugin-ui';
 import { AppUpdateReviewDialog } from './AppUpdateReviewDialog';
 import { I18nProvider } from '../i18n';
 import { REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY } from '../i18n/storageKey';
@@ -41,6 +42,41 @@ function geometry(selector: string, maxHeight?: number) {
   return rect;
 }
 async function capture(name: string) { await page.screenshot({ path: '../../../.vitest-attachments/package-review/' + name + '.png' }); }
+
+it.each([{ locale: 'zh-CN', theme: 'dark', retry: '重试' }, { locale: 'de-DE', theme: 'light', retry: 'Wiederholen' }])(
+  'keeps rate-limit guidance and explicit retry reachable on a narrow screen in $locale', async ({ locale, theme, retry }) => {
+    await page.viewport(320, 568);
+    await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, locale);
+    const onPreview = vi.fn().mockRejectedValueOnce(new PluginPlatformRequestError('PLUGIN_RELEASE_GITHUB_RATE_LIMITED',
+      'sensitive provider response', { retry_after_seconds: 2 })).mockResolvedValue({ version: '4.4.9' });
+    const onInspect = vi.fn(async () => inspection);
+    const onCommit = vi.fn();
+    dispose = render(() => <I18nProvider><AppUpdateReviewDialog open item={item} canManage onOpenChange={vi.fn()}
+      onPreview={onPreview} onInspect={onInspect} onCommitExternal={onCommit} onRefresh={vi.fn()}
+      onCommitted={vi.fn()} onOpenSurface={vi.fn()} onViewPermissions={vi.fn()} /></I18nProvider>, host());
+    const retryButton = () => document.querySelector<HTMLButtonElement>('[data-app-update-retry]');
+    await expect.poll(() => retryButton()?.disabled).toBe(true);
+    await settled();
+    expect(retryButton()?.textContent).toContain(retry);
+    const alert = document.querySelector('[role="alert"]')!.textContent;
+    expect(alert).toMatch(/GitHub[ -]API/);
+    expect(alert).toMatch(/\d{1,2}:\d{2}:\d{2}/);
+    expect(alert).not.toMatch(/sensitive|PLUGIN_RELEASE|Try again/);
+    for (const selector of ['[role="dialog"]', '[role="alert"]', '[data-app-update-footer]', '[data-app-update-retry]']) geometry(selector);
+    await capture(`rate-limit-${locale}-${theme}`);
+    await expect.poll(() => retryButton()?.disabled, { timeout: 5000 }).toBe(false);
+    expect(onPreview).toHaveBeenCalledOnce();
+    await userEvent.click(retryButton()!);
+    await expect.poll(() => document.querySelector('[data-app-update-preview]')?.textContent).toContain('4.4.9');
+    expect(onInspect).not.toHaveBeenCalled();
+    await userEvent.click(document.querySelector<HTMLButtonElement>('[data-app-update-download]')!);
+    await expect.poll(() => document.querySelector('[data-app-update-submit]')).not.toBeNull();
+    expect(onInspect).toHaveBeenCalledOnce();
+    expect(onCommit).not.toHaveBeenCalled();
+  },
+);
 
 it.each([{ width: 1440, height: 1024 }, { width: 390, height: 540 }])('scrolls only the manual update review body at $width by $height', async ({width, height}) => {
   await page.viewport(width, height);

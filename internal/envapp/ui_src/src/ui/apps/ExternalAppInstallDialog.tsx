@@ -1,7 +1,7 @@
 import { validPackageSource } from './appPackageSource';
 import { backgroundScheduleLabel } from './AppBackgroundStatus';
 import { StableText, Button, Input, Tabs } from '@floegence/floe-webapp-core/ui';
-import { DownloadStatus, formatBytes } from './AppInstallStatus';
+import { DownloadStatus, formatBytes, packageCheckFailureLabel } from './AppInstallStatus';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
 import {
@@ -16,11 +16,7 @@ import {
   Upload,
   X,
 } from '@floegence/floe-webapp-core/icons';
-import {
-  PluginPlatformRequestError,
-  PluginTransportError,
-  pluginMutationOutcome,
-} from '@floegence/redevplugin-ui';
+import { pluginMutationOutcome } from '@floegence/redevplugin-ui';
 
 import { useI18n } from '../i18n';
 import { InstallPermissionChoices, createInstallPermissionChoices } from './InstallPermissionChoices';
@@ -28,7 +24,7 @@ import { capabilityPermissionCopy, humanizeTechnicalIdentifier } from './appCapa
 import { resolveAuthorPresentation } from './officialAppCatalog';
 import { Dialog } from '../primitives/EnvAppModal';
 import { ExternalPackageInspectionTerminalError } from './appApi';
-import { appFailureCategory } from './appInstallFailure';
+import { appFailureCategory, createPackageRetry, packageRequestFailure } from './appInstallFailure';
 import { PLUGIN_MOBILE_TOUCH_TARGET_CLASS, PLUGIN_PACKAGE_DIALOG_HEIGHT } from './appPresentation';
 import type {
   ExternalAppCommitResult,
@@ -71,7 +67,6 @@ type PluginInstallError = {
   summary: string;
   recovery?: string;
   code?: string;
-  technical?: string;
 };
 
 export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps): JSX.Element {
@@ -96,6 +91,8 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
   const downloading = () => stage() === 'source' && pending() && Boolean(progress());
   let initialized = false;
   const [error, setError] = createSignal<PluginInstallError | null>(null);
+  const retry = createPackageRetry();
+  const clearCheckError = () => { retry.clear(); setError(null); };
   const [commitNeedsReconciliation, setCommitNeedsReconciliation] = createSignal(false);
   const [refreshPending, setRefreshPending] = createSignal(false);
   const [refreshFailed, setRefreshFailed] = createSignal(false);
@@ -123,7 +120,7 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
     setConfirmed(false);
     setMarketSelection([]);
     setPending(false);
-    setError(null);
+    clearCheckError();
     setCommitNeedsReconciliation(false);
     setRefreshPending(false);
     setRefreshFailed(false);
@@ -132,7 +129,7 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
   onCleanup(() => operation?.abort('External plugin dialog disposed'));
 
   const canInspect = createMemo(() => {
-    if (pending()) return false;
+    if (pending() || retry.blocked()) return false;
     return validPackageSource(sourceKind(), url(), file());
   });
 
@@ -188,7 +185,9 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
     } catch (error) {
       if (!controller.signal.aborted) {
         if (progress()) report({ stage: 'failed', received: progress()!.received });
-        setError(inspectErrorFromUnknown(error, i18n));
+        const failure = packageRequestFailure(error);
+        const code = failure?.errorCode;
+        setError({ code, summary: packageCheckFailureLabel(code, i18n, retry.schedule(failure)), recovery: inspectionRecovery(code, i18n) });
       }
     } finally {
       if (operation === controller) {
@@ -379,16 +378,11 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
                 <Show when={currentError().recovery}>
                   {(recovery) => <div class="mt-1 text-xs leading-5 text-muted-foreground">{recovery()}</div>}
                 </Show>
-                <Show when={currentError().code || currentError().technical}>
-                  <details class="mt-2 text-xs text-muted-foreground">
+                <Show when={currentError().code}>
+                  {(code) => <details class="mt-2 text-xs text-muted-foreground">
                     <summary class="cursor-pointer font-medium text-foreground">{i18n.t('uiCopy.app.technicalDetails')}</summary>
-                    <Show when={currentError().code}>
-                      {(code) => <code class="mt-2 block break-all">{code()}</code>}
-                    </Show>
-                    <Show when={currentError().technical}>
-                      {(technical) => <code class="mt-1 block break-all">{technical()}</code>}
-                    </Show>
-                  </details>
+                    <code class="mt-2 block break-all">{code()}</code>
+                  </details>}
                 </Show>
               </div>
             </div>
@@ -402,10 +396,10 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
             tag={tag()}
             file={file()}
             pending={pending()}
-            onSourceKind={(value) => { setSourceKind(value); setRepositoryPlugins([]); setSelectedPluginID(''); }}
-            onURL={(value) => { setURL(value); setRepositoryPlugins([]); setSelectedPluginID(''); }}
-            onTag={setTag}
-            onFile={setFile}
+            onSourceKind={(value) => { clearCheckError(); setSourceKind(value); setRepositoryPlugins([]); setSelectedPluginID(''); }}
+            onURL={(value) => { clearCheckError(); setURL(value); setRepositoryPlugins([]); setSelectedPluginID(''); }}
+            onTag={(value) => { clearCheckError(); setTag(value); }}
+            onFile={(value) => { clearCheckError(); setFile(value); }}
           />
           }>{(preview) => (
             <section data-app-download-preview class="min-w-0 space-y-3 break-words">
@@ -482,37 +476,12 @@ function InstallProgress(props: { stage: InstallStage }): JSX.Element {
   </div>;
 }
 
-function inspectErrorFromUnknown(error: unknown, i18n: ReturnType<typeof useI18n>): PluginInstallError {
-  const authoritative = error instanceof PluginTransportError && error.cause instanceof PluginPlatformRequestError
-    ? error.cause
-    : error;
-  const rawCode = authoritative instanceof PluginPlatformRequestError
-    ? authoritative.errorCode
-    : readSafeErrorField(authoritative, 'errorCode') ?? readSafeErrorField(authoritative, 'code');
-  const code = rawCode && /^[A-Z][A-Z0-9_]{2,127}$/.test(rawCode) ? rawCode : undefined;
-  const rawMessage = authoritative instanceof Error
-    ? authoritative.message
-    : readSafeErrorField(authoritative, 'message');
-  const message = sanitizePluginErrorText(rawMessage ?? '');
-  const transportFailure = error instanceof PluginTransportError || (!code && authoritative instanceof TypeError);
-  return {
-    summary: message || i18n.t('uiCopy.app.external.inspectFailed'),
-    recovery: inspectionRecovery(code, transportFailure, i18n),
-    code,
-    technical: message && message !== i18n.t('uiCopy.app.external.inspectFailed') ? message : undefined,
-  };
-}
-
 function inspectionRecovery(
   code: string | undefined,
-  transportFailure: boolean,
   i18n: ReturnType<typeof useI18n>,
-): string {
-  if (transportFailure) return i18n.t('uiCopy.app.external.inspectNetworkRecovery');
-  if (!code) return i18n.t('uiCopy.app.external.inspectGeneralRecovery');
+): string | undefined {
+  if (!code) return;
   switch (appFailureCategory(code)) {
-    case 'network':
-    case 'timeout': return i18n.t('uiCopy.app.external.inspectNetworkRecovery');
     case 'manifest_invalid':
     case 'package_invalid':
     case 'package_too_large':
@@ -522,38 +491,8 @@ function inspectionRecovery(
     case 'runtime_incompatible': return i18n.t('uiCopy.app.external.inspectRuntimeRecovery');
     default:
       if (code === 'PLUGIN_INVALID_REQUEST') return i18n.t('uiCopy.app.external.inspectPackageRecovery');
-      if (code === 'PLUGIN_ORIGIN_DENIED' || code === 'PLUGIN_DISABLED_BY_POLICY') {
-        return i18n.t('uiCopy.app.external.inspectPolicyRecovery');
-      }
-      return i18n.t('uiCopy.app.external.inspectGeneralRecovery');
+      return undefined;
   }
-}
-
-function readSafeErrorField(error: unknown, field: 'code' | 'errorCode' | 'message'): string | undefined {
-  if (!error || typeof error !== 'object') return undefined;
-  const value = (error as Record<string, unknown>)[field];
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
-
-function sanitizePluginErrorText(value: string): string {
-  const withoutSensitiveURLs = value.replace(/https?:\/\/[^\s<>"']+/gi, (rawURL) => {
-    const trailing = rawURL.match(/[),.;:!?]+$/)?.[0] ?? '';
-    const candidate = trailing ? rawURL.slice(0, -trailing.length) : rawURL;
-    try {
-      const parsed = new URL(candidate);
-      parsed.username = '';
-      parsed.password = '';
-      parsed.search = '';
-      parsed.hash = '';
-      return `${parsed.origin}${parsed.pathname}${trailing}`;
-    } catch {
-      return `[redacted URL]${trailing}`;
-    }
-  });
-  return withoutSensitiveURLs
-    .replace(/([?&](?:access_?token|api_?key|key|secret|password|authorization)=)[^&\s]+/gi, '$1[redacted]')
-    .trim()
-    .slice(0, 512);
 }
 
 function SourceForm(props: {

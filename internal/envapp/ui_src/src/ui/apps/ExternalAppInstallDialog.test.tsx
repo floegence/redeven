@@ -235,10 +235,11 @@ describe('ExternalAppInstallDialog', () => {
   it('does not submit on failed pinned inspection or policy denial', async () => {
     const denied = exampleInspection({ execution_approval: { ...inspection().execution_approval, state: 'policy_blocked' } });
     const catalog = OFFICIAL_PLUGIN_CATALOG_SEED[0]!;
-    const inspect = vi.fn().mockRejectedValueOnce(new Error('Package identity mismatch')).mockResolvedValueOnce(denied);
+    const inspect = vi.fn().mockRejectedValueOnce(new PluginPlatformRequestError('PLUGIN_RELEASE_ASSET_INTEGRITY', 'Package identity mismatch')).mockResolvedValueOnce(denied);
     const props = renderDialog({ sourcePreset: catalog.distribution.installSource, onInspect: inspect });
     button('Install app').click(); await flush();
-    expect(controlText(document.body)).toContain('Package identity mismatch');
+    expect(controlText(document.body)).toContain('integrity check');
+    expect(controlText(document.body)).not.toContain('Package identity mismatch');
     button('Install app').click(); await flush();
     expect(document.querySelector('[data-external-plugin-review][role="alert"]')).not.toBeNull();
     expect(props.onCommit).not.toHaveBeenCalled();
@@ -502,6 +503,11 @@ describe('ExternalAppInstallDialog', () => {
   });
 
   it.each([
+    [
+      new PluginTransportError('fetch failed', new PluginPlatformRequestError('PLUGIN_RELEASE_SOURCE_INVALID', 'https://user:secret@bad.example?token=top-secret')),
+      'PLUGIN_RELEASE_SOURCE_INVALID',
+      'Check the address and your access permissions',
+    ],
     [
       new PluginPlatformRequestError(
         'PLUGIN_PACKAGE_INVALID',
