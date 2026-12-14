@@ -241,6 +241,7 @@ export function FlowerThreadStatusCard(props: StatusProps & {
   children?: JSX.Element;
   registerToggle?: (button: HTMLButtonElement | undefined) => void;
   layout?: ReturnType<typeof createFlowerStatusLayout>;
+  suspended?: boolean;
   shortcuts?: boolean;
   childLabel?: string;
 }) {
@@ -275,6 +276,7 @@ export function FlowerThreadStatusCard(props: StatusProps & {
   const [now, setNow] = createSignal(Date.now());
   const refresh = () => setRevision(value => value + 1);
   createEffect(() => {
+    if (props.suspended) return;
     revision();
     const busy = props.busy, thread = props.thread, reader = props.adapter.listRunningCommands;
     const expanded = open();
@@ -292,7 +294,7 @@ export function FlowerThreadStatusCard(props: StatusProps & {
     void read();
     onCleanup(() => { clearTimeout(timer); controller.abort(); });
   });
-  const ticking = createMemo(() => open() && !!commands().length);
+  const ticking = createMemo(() => !props.suspended && open() && !!commands().length);
   createEffect(() => { if (!ticking()) return; setNow(Date.now()); const timer = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(timer)); });
   const elapsed = (started: number) => { const seconds = Math.max(0,Math.floor((now()-started)/1000)); return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`; };
   const escape = (event: KeyboardEvent) => {

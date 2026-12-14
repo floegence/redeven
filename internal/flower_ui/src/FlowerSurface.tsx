@@ -1062,6 +1062,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [sidePanel, setSidePanel] = createSignal<FlowerSurfacePanel>('chat');
   const visiblePanel = () => companionCollapsed() || sidePanel() === 'settings' ? 'chat' : sidePanel();
   const [settingsDialogPresent, setSettingsDialogPresent] = createSignal(false);
+  const settingsPresent = () => settingsDialogPresent() || !!settingsHost?.present();
   let settingsRestoreFocus: HTMLElement | null = null;
   createEffect(on(companionCollapsed, (collapsed) => {
     // Shell keeps companionOpen true through closing; reset only at its final phase.
@@ -1576,7 +1577,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
   const readPresentationVisible = () => foregroundEngagementRequested() && sidePanel() === 'chat'
-    && !companionCollapsed() && !settingsDialogPresent() && !settingsHost?.present();
+    && !companionCollapsed() && !settingsPresent();
   const schedulePresentedSelection = (threadID: string, sequence: number, contentRevision = selectedContentRevision()) => {
     const tid = trimString(threadID);
     cancelPresentedSelectionSchedule();
@@ -5798,9 +5799,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const transcriptMessageCopy = new WeakMap<HTMLElement, () => string>();
   type PassageSource = (signal: AbortSignal) => string | Promise<string>;
   const sideSource = new WeakMap<HTMLElement, () => PassageSource | undefined>();
-  const sideHostVisible = () => props.adapter.sideConversations && !props.embeddedConversation && sidePanel() === 'chat' && surfaceEngaged() && !companionCollapsed();
+  // Settings covers the chat. Its status card and side pane still own their space.
+  const conversationToolsVisible = () => !props.embeddedConversation && surfaceEngaged() && !companionCollapsed() && visiblePanel() === 'chat';
   // Keep the outgoing pane beside its transcript until the new selection commits.
-  const sideParent = createMemo(() => sideHostVisible()
+  const sideParent = createMemo(() => props.adapter.sideConversations && conversationToolsVisible()
     && selectedThread()?.persistent_side_threads && !selectedThread()?.parent_thread_id && !selectedThread()?.tessiven_canvas_id ? selectedThreadID() || '' : '');
   const sideCanCreate = () => !pendingThreadSelection() && !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
   let sideLauncher: HTMLButtonElement | undefined;
@@ -16785,9 +16787,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     })));
 
   const threadStatusCard = () => (
-    <Show when={!props.embeddedConversation && surfaceEngaged() && transcriptVisible() && !companionCollapsed() && sidePanel() === 'chat' && !pendingThreadSelection() && selectedThreadID()} keyed>{thread =>
+    <Show when={conversationToolsVisible() && (transcriptVisible() || settingsPresent()) && !pendingThreadSelection() && selectedThreadID()} keyed>{thread =>
       <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()}
-        layout={statusLayout} shortcuts={Boolean(sideParent() || props.adapter.loadTaskFiles)}
+        layout={statusLayout} suspended={settingsPresent()} shortcuts={Boolean(sideParent() || props.adapter.loadTaskFiles)}
         childLabel={selectedChildCount() ? subagentsCopy().activity.agentsCount(String(selectedChildCount())) : undefined}>
         <Show when={sideParent()}>
           <div class="flower-status-side-actions">
