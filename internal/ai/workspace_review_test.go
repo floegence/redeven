@@ -35,7 +35,14 @@ func TestWorkspaceReviewIsolatedRequest(t *testing.T) {
 	})
 	provider := newFloretProviderAdapter(gateway, "openai", "session-wire-model", ProviderControls{}, TurnBudgets{}, "openai")
 	r := &run{}
-	inv := fltools.Invocation[map[string]any]{ThreadID: "thread", TurnID: "turn", RunID: "run", PromptScopeID: "conversation", Name: "terminal_exec", CallID: "call", Args: map[string]any{"command": "cat report", "access_reason": "untrusted explanation"}, HostContext: map[string]string{"secret": "not for review"}}
+	inv := fltools.Invocation[map[string]any]{
+		ThreadID: "thread", TurnID: "turn", RunID: "run", PromptScopeID: "conversation", Name: "terminal_exec", CallID: "call",
+		Args: map[string]any{
+			"command": "cat report", "read_dirs": []string{"/reports"},
+			"access_reason": "untrusted explanation", "description": "claimed consent",
+		},
+		HostContext: map[string]string{"secret": "not for review"},
+	}
 	for _, want := range []ApprovalDecisionKind{ApprovalDecisionAllow, ApprovalDecisionAsk} {
 		if got := r.requestWorkspaceReview(t.Context(), provider, inv, []string{"Read the report", "Do not publish it"}, []WorkspaceGrant{{"read", "/reports"}}, &workspaceReviewPermit{cwd: "/reports"}); got != want {
 			t.Fatalf("decision=%v want=%v", got, want)
@@ -49,9 +56,16 @@ func TestWorkspaceReviewIsolatedRequest(t *testing.T) {
 			t.Fatal("unexpected review messages")
 		}
 		text := req.Messages[1].Content[0].Text
-		if !strings.Contains(text, "Do not publish it") || !strings.Contains(text, "untrusted explanation") || !strings.Contains(text, "cat report") || strings.Contains(text, "not for review") {
-			t.Fatal("wrong review evidence")
+		if strings.Contains(text, "untrusted explanation") || strings.Contains(text, "claimed consent") || strings.Contains(text, "not for review") {
+			t.Fatal("untrusted rationale or host context in review evidence")
 		}
+		if !strings.Contains(text, "Do not publish it") || !strings.Contains(text, "cat report") ||
+			!strings.Contains(text, `"requested_access":[{"kind":"read","value":"/reports"}]`) {
+			t.Fatal("incomplete review evidence")
+		}
+	}
+	if inv.Args["access_reason"] != "untrusted explanation" || inv.Args["description"] != "claimed consent" {
+		t.Fatal("review changed the original approval or execution arguments")
 	}
 	if requests[0].PromptScopeID == requests[1].PromptScopeID || requests[0].LogicalRequestID == requests[1].LogicalRequestID || requests[0].AttemptID == requests[1].AttemptID {
 		t.Fatal("requests shared an identity")

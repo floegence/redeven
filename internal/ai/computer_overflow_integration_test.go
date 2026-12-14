@@ -3,7 +3,6 @@ package ai
 import (
 	"encoding/json"
 	"fmt"
-	flruntime "github.com/floegence/floret/v7/runtime"
 	"io"
 	"log/slog"
 	"net/http"
@@ -14,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/floegence/floret/v7/identity"
+	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/config"
 )
 
@@ -109,9 +110,17 @@ func testComputerDeepSeekImageOverflow(t *testing.T, longHistory bool) {
 	if _, err := svc.SendUserTurn(t.Context(), meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "start", Model: "deepseek/deepseek-v4-flash-vision-exp", Input: RunInput{Text: "Complete eight browser steps."}, Options: RunOptions{ToolAllowlist: legacyComputerFixtureTools(), PermissionType: config.AIPermissionFullAccess}}); err != nil {
 		t.Fatal(err)
 	}
-	// Eight image steps and compaction must fit the configured run deadline,
-	// including race instrumentation; the generic five-second UI wait is shorter.
-	view := waitForAskUserIntegrationThread(t, svc, meta, thread.ThreadID, func(v *ThreadView) bool { return v.RunStatus == "success" || v.RunStatus == "failed" }, 20*time.Second)
+	// Wait for settlement without repeatedly projecting the growing image history.
+	result, err := svc.threadRuntime.(flruntime.ThreadWaiter).WaitThreads(t.Context(), flruntime.WaitThreadsInput{
+		ThreadIDs: []identity.ThreadID{identity.ThreadID(thread.ThreadID)}, Timeout: 20 * time.Second,
+	})
+	if err != nil || result.Reason != flruntime.ThreadWaitCompleted {
+		t.Fatalf("image overflow recovery did not settle: reason=%s err=%v calls=%d", result.Reason, err, calls.Load())
+	}
+	view, err := svc.GetThread(t.Context(), meta, thread.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if view.RunStatus != "success" {
 		t.Fatalf("production image overflow recovery failed: %s %s", view.RunErrorCode, view.RunError)
 	}
