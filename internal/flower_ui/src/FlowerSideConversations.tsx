@@ -3,7 +3,7 @@ import { FlowerRequestDeadlineError, withFlowerRequestDeadline } from './request
 import { FlowerProgressIndicator } from './chat/FlowerProgressIndicator';
 import { flowerRunProgress } from './flowerLiveProgress';
 import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor, type JSX } from 'solid-js';
+import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor, type JSX } from 'solid-js';
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
 import { Check, ChevronLeft, Copy, ExternalLink, Pencil, Plus, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
 import { FlowerSideResizeHandle } from './FlowerSideResizeHandle';
@@ -57,10 +57,14 @@ export function createFlowerSideConversations(options: {
   openImage?: (source: FlowerAttachmentPreviewSource) => void;
   clock?: Accessor<number>;
   launcher?: () => HTMLElement | undefined;
+  selectionPending?: Accessor<boolean>;
 }) {
   const copy = options.copy;
   const [place, setPlace] = createSignal<Location>();
   const destinations = new Map<string, Location>();
+  const [motion, setMotion] = createSignal<'open' | 'close'>();
+  const mounted = () => place()?.parent === options.parent();
+  const active = () => mounted() && motion() !== 'close' && !options.selectionPending?.();
   const [rows, setRows] = createSignal<readonly FlowerThreadSnapshot[]>([]);
   const rowsByID = createMemo(() => new Map(rows().map(row => [row.thread_id, row])));
   const [confirmedEmpty, setConfirmedEmpty] = createSignal(false);
@@ -68,7 +72,9 @@ export function createFlowerSideConversations(options: {
   const [deletionStatuses, setDeletionStatuses] = createSignal<readonly SideDeletionStatus[]>([]);
   const [cursor, setCursor] = createSignal('');
   const [listLoading, setListLoading] = createSignal(false);
-  const [detail, setDetail] = createSignal<SideDetail>();
+  const [loadedDetail, setDetail] = createSignal<SideDetail>();
+  // Parent selection can change before the effect that restores its destination runs.
+  const detail = createMemo(() => mounted() ? loadedDetail() : undefined);
   const progress = createMemo(() => {
     const view = detail();
     if (!view || view.current.activity !== 'active' || place()?.child !== view.thread.thread_id) return null;
@@ -114,7 +120,10 @@ export function createFlowerSideConversations(options: {
     requestAnimationFrame: cb => requestAnimationFrame(cb), cancelAnimationFrame: id => cancelAnimationFrame(id) });
   onCleanup(() => scroll.dispose());
   const readingChild = createMemo(() => detail()?.thread.thread_id ?? '');
-  const readingAPI = createMemo(() => readingChild() ? options.adapter().sideConversations?.reading(options.parent(), readingChild()) : undefined);
+  const readingAPI = createMemo(() => {
+    const target = place();
+    if (target?.child && target.child === readingChild()) return options.adapter().sideConversations?.reading(target.parent, target.child);
+  });
   const execution = () => activeFlowerReadingExecution(detail()?.thread);
   const reading = createFlowerReadingSession(readingChild, readingAPI, scroll, () => options.adapter().sideConversations, execution);
   const [readMarker,setReadMarker] = createSignal<HTMLElement>();
@@ -153,7 +162,7 @@ export function createFlowerSideConversations(options: {
   const changed = () => tick(n => n + 1);
   const refreshAll = () => { refreshList(); refresh(n => n + 1); };
   const clear = () => { setProblem(''); setDeletion(undefined); setIncoming(undefined); setMenu(undefined); setEditor(undefined); setAdmitted([]); };
-  const current = (p: Location) => !disposed && options.parent() === p.parent && place() === p;
+  const current = (p: Location) => !disposed && active() && place() === p;
   const sameDeleteTarget = (state: SideDeletionStatus, target: Pick<SideDeletionStatus, 'parent' | 'child' | 'host'>) =>
     state.parent === target.parent && state.child === target.child && state.host === target.host;
   const deletionStatusFor = (parent: string, child: string, host = options.adapter()) =>
@@ -226,10 +235,11 @@ export function createFlowerSideConversations(options: {
     sent.scope = undefined;
     if (scope) await api.attachments?.releaseAttachmentStagingScope(scope).catch(() => { /* Unreleased staging expires. */ });
   };
-  const navigate = (p: Location) => {
+  const navigate = (p: Location) => batch(() => {
+    if (!active()) setMotion('open');
     if (p.child === null) refreshList();
     clear(); setDetail(undefined); destinations.set(p.parent, p); setPlace(p);
-  };
+  });
   const returnToList = () => {
     const child = place()?.child;
     const list = {parent: options.parent(), child: null};
@@ -246,7 +256,7 @@ export function createFlowerSideConversations(options: {
     const parent = options.parent(); if (!parent || (!options.canCreate() && !submissions.get(draftKey({parent,child:''}))?.first)) return;
     if (el) focusReturn = el;
     const previous = place();
-    const p = previous?.parent === parent && previous.child === '' ? previous : {parent, child: ''};
+    const p = active() && previous?.child === '' ? previous : {parent, child: ''};
     if (p !== previous) navigate(p);
     const d = draftFor(p);
     if (selection && (d.question || d.passages.length || d.files.length || submissions.has(draftKey(p)) || d.busy)) setIncoming(selection);
@@ -254,14 +264,22 @@ export function createFlowerSideConversations(options: {
     changed(); queueMicrotask(() => { if (current(p)) textarea?.focus({preventScroll:true}); });
   };
   const close = () => {
+    const p = place();
+    if (!p || !active()) return;
     const target = focusReturn?.isConnected ? focusReturn : options.launcher?.();
-    destinations.delete(options.parent());
+    destinations.delete(p.parent);
     focusReturn = undefined;
-    clear(); setPlace(undefined); setDetail(undefined);
+    setMotion('close');
     target?.focus({preventScroll:true});
+    const finish = () => {
+      if (disposed || place() !== p || motion() !== 'close') return;
+      clear(); setPlace(undefined); setDetail(undefined);
+    };
+    const transitions = panel?.getAnimations?.().filter(animation => animation instanceof CSSTransition) ?? [];
+    if (transitions.length) void Promise.allSettled(transitions.map(animation => animation.finished)).then(finish);
+    else finish();
   };
   const fail = (e:unknown) => setProblem(e instanceof Error ? e.message : copy().chat.loadErrorTitle);
-  const active = () => place()?.parent === options.parent();
   const editLocked = () => { const d = draft(); return !d || d.busy || detail()?.thread.status === 'read_only' || options.adapter().canMutate === false; };
   const quoteLocked = () => editLocked() || !detail() || detail()?.thread.status === 'read_only';
   const hasQuestion = (d?: SideDraft) => Boolean(d && (hasVisibleFlowerText(d.question) || d.quotes.length || d.files.length || d.passages.length));
@@ -316,6 +334,7 @@ export function createFlowerSideConversations(options: {
     }
     if (hostChanged || (ownerChanged && untrack(place)?.parent !== parent)) {
       focusReturn = undefined;
+      setMotion(undefined);
       clear(); setDetail(undefined);
       setPlace(parent && adapter ? destinations.get(parent) : undefined);
     }
@@ -335,7 +354,7 @@ export function createFlowerSideConversations(options: {
   const emptyIndex = () => confirmedEmpty() && !visiblePendingPresentations().length && !problem();
   createEffect(() => {
     const list = place();
-    if (!list || list.parent !== options.parent() || list.child !== null || listLoading() || !emptyIndex()
+    if (!list || !active() || list.child !== null || listLoading() || !emptyIndex()
       || !options.canCreate() || options.adapter().canMutate === false) return;
     const entry = {parent:list.parent, child:''};
     untrack(() => navigate(entry));
@@ -354,10 +373,10 @@ export function createFlowerSideConversations(options: {
     }} catch(e) {if (!controller.signal.aborted) fail(e);} finally { if (!controller.signal.aborted) setMoreBusy(false); }
   };
   createEffect(() => {
-    const p = place(), adapter = options.adapter().sideConversations, parent = options.parent(); reload();
-    if (!p || !p.child || p.parent !== parent || !adapter) {setLoading(false); return;}
+    const p = place(), adapter = options.adapter().sideConversations; reload();
+    if (!p?.child || !active() || !adapter) {setLoading(false); return;}
     setLoading(true);
-    const reader = observeSideConversation(adapter, parent, p.child, (view, live, page) => {
+    const reader = observeSideConversation(adapter, p.parent, p.child, (view, live, page) => {
       if (!current(p)) return;
       const key = draftKey(p), sent = submissions.get(key), command = sent?.next;
       if (sent && command && view.current.thread_id === p.child && observedTurnRequestKeys(view.current).has(command.client_request_id)) {
@@ -552,7 +571,7 @@ export function createFlowerSideConversations(options: {
     if (target.parent !== options.parent()) return;
     setRows(previous => previous.filter(row => row.thread_id !== target.child));
     const displayed = place();
-    if (displayed?.parent === target.parent && displayed.child === target.child) navigate({parent:target.parent,child:null});
+    if (displayed?.child === target.child && current(displayed)) navigate({parent:target.parent,child:null});
     else refreshList();
   };
   const remove = async () => {
@@ -579,7 +598,7 @@ export function createFlowerSideConversations(options: {
         if (!targetListed && !page.next_cursor) {
           cleanupDeletedDraft(identity);
           const displayed = place();
-          if (displayed?.parent === p.parent && displayed.child === p.child) navigate({parent:p.parent,child:null});
+          if (displayed?.child === p.child && current(displayed)) navigate({parent:p.parent,child:null});
         } else {
           const rejected = targetListed && hasHTTPResponse(error);
           setDeletionStatus(identity, rejected ? 'not_deleted' : 'unconfirmed');
@@ -716,7 +735,14 @@ export function createFlowerSideConversations(options: {
       if (current(next)) panel?.querySelector<HTMLButtonElement>('.flower-side-back')?.focus({preventScroll:true});
     });
   };
-  const body = () => <aside class="flower-side-conversation" data-flower-private-transcript="" aria-label={copy().threadList.sideChats} ref={el => {panel=el; queueMicrotask(()=> {if(panel===el && !el.contains(document.activeElement)) el.focus({preventScroll:true});});}} tabIndex={-1}>
+  const body = () => <aside class="flower-side-conversation" data-flower-private-transcript="" aria-label={copy().threadList.sideChats}
+    data-side-motion={motion()} inert={!active()} aria-hidden={!active() ? 'true' : undefined} tabIndex={-1}
+    ref={el => {
+      panel = el;
+      queueMicrotask(() => {
+        if (panel === el && active() && motion() === 'open' && !el.contains(document.activeElement)) el.focus({preventScroll:true});
+      });
+    }}>
     <FlowerSideResizeHandle label={copy().threadList.sideChats} />
     <header>
       <Show when={place() && place()!.child !== null && (place()!.child || !emptyIndex())}><button type="button" class="flower-header-icon-button flower-side-back" aria-label={copy().threadList.sideChats} title={copy().threadList.sideChats} onClick={returnToList}><ChevronLeft class="h-4 w-4"/></button></Show>
@@ -877,5 +903,5 @@ export function createFlowerSideConversations(options: {
       onComment={comment => setEditor(edit => edit && {...edit, quote:{...edit.quote,quoteComment:comment}})} onSave={saveQuote} onClose={() => setEditor(undefined)} />
     <ConfirmDialog open={Boolean(deletion())} onOpenChange={open => {if (!open) setDeletion(undefined);}} variant="destructive" title={copy().threadList.deleteDialogTitle} confirmText={copy().threadList.deleteConfirm} onConfirm={()=>void remove()}>{copy().threadList.deleteDialogDescription(deletion()?.title || copy().threadList.untitled)}</ConfirmDialog>
   </aside>;
-  return {detail, scroll, readOnly: quoteLocked, refresh: refreshAll, focusComposer: () => textarea?.focus({preventScroll:true}), active, close, openList, openDraft, body, count:()=>rows().length ? `${rows().length}${cursor()?'+':''}` : ''};
+  return {detail, scroll, readOnly: quoteLocked, refresh: refreshAll, focusComposer: () => textarea?.focus({preventScroll:true}), mounted, active, close, openList, openDraft, body, count:()=>rows().length ? `${rows().length}${cursor()?'+':''}` : ''};
 }

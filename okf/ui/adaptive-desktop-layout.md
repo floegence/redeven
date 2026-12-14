@@ -3,7 +3,7 @@ type: UI Contract
 title: Adaptive desktop and mobile navigation
 tags: [ui, desktop, layout, navigation, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-09"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -23,7 +23,9 @@ Activity, Workbench and Desktop Welcome use a 32px desktop header including its 
 
 The parent’s [conversation status card](flower-thread-sidebar.md#conversation-header) opens the private side pane. A confirmed empty list opens directly into a draft when creation is allowed. In a populated list the trailing plus opens a draft. Titles wrap across the full card for up to three lines. Status, recency and the separate delete action sit below the title. Opening a row enters that child. Deletion confirms the selected title. Back returns to the list; the first draft in an empty pane needs only Close. Each parent starts with its pane closed, regardless of child count. Returning to a parent restores its open list, child or draft. The trailing close button closes the pane for that parent alone. Starting a new conversation focuses the main composer and keeps the pane closed through the first reply. Changing workspace clears private navigation state.
 
-The side header divider aligns with the parent’s. Wide panes reveal at their reading width as the parent makes room. Their leading separator supports dragging and arrow keys, with a local width preference independent of the conversation directory. Available space limits the displayed width. Narrow panes occupy the full region and preserve the wide preference. Reduced motion opens either layout immediately.
+Only explicit open and close actions animate the pane. While selection is pending, the outgoing pane stays in place and becomes inert. Switching parents restores the destination layout immediately, including list rows and the first-message composer. Private reads use the selected parent and child together and end when leaving that destination. Starting a new conversation preserves the previous parent’s private draft.
+
+The side header divider aligns with the parent’s. Wide panes reveal at their reading width as the parent makes room. Their leading separator supports dragging and arrow keys, with a local width preference independent of the conversation directory. Available space limits the displayed width. Narrow panes occupy the full region and preserve the wide preference. Reduced motion makes both opening and closing immediate.
 
 The private transcript uses the same [public transcript projection](flower-live-timeline.md#bodies-and-transport), tool groups and tool rows as the main conversation. Opening a tool reads its versioned details in the selected child. The indicator above the private composer shows delivery immediately, then synchronization while the admitted child opens. Observed run progress takes precedence. Its spacing from the private composer matches the main status row and composer. Both composers share the textarea and primary action controls. During a run, Stop occupies the empty composer and sits beside Send when the user adds content. An empty composer offers Resume for a resumable execution. Resume requires explicit button activation. Enter in the editor submits or stops according to the displayed state.
 
@@ -69,6 +71,7 @@ The [Activity companion](flower-activity-companion.md#companion) owns product pl
 
 # Evidence
 
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSideConversations.passages.browser.test.tsx` - Parent switching, pane motion, focus and first send from a new conversation.
 - `redeven:internal/envapp/ui_src/src/ui/App.tsx` - Source.
 - `redeven:internal/envapp/ui_src/scripts/checkHeaderIsland.mjs` - Production header layout and interaction.
 - `redeven:internal/envapp/ui_src/src/ui/widgets/FileBrowserWorkspace.navigation.browser.test.tsx` - Tests.

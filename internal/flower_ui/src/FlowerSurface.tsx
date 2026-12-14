@@ -5799,18 +5799,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   type PassageSource = (signal: AbortSignal) => string | Promise<string>;
   const sideSource = new WeakMap<HTMLElement, () => PassageSource | undefined>();
   const sideHostVisible = () => props.adapter.sideConversations && !props.embeddedConversation && sidePanel() === 'chat' && surfaceEngaged() && !companionCollapsed();
-  const sideParent = () => sideHostVisible() && !pendingThreadSelection()
-    && selectedThread()?.persistent_side_threads && !selectedThread()?.parent_thread_id && !selectedThread()?.tessiven_canvas_id ? selectedThreadID() || '' : '';
-  const sideCanCreate = () => !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
+  // Keep the outgoing pane beside its transcript until the new selection commits.
+  const sideParent = createMemo(() => sideHostVisible()
+    && selectedThread()?.persistent_side_threads && !selectedThread()?.parent_thread_id && !selectedThread()?.tessiven_canvas_id ? selectedThreadID() || '' : '');
+  const sideCanCreate = () => !pendingThreadSelection() && !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
   let sideLauncher: HTMLButtonElement | undefined;
   const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy, presentRunError, clock: activityClockNow,
+    selectionPending: () => !!pendingThreadSelection(),
     renderTool: row => <PrivateActivityScope.Provider value={row}>{activityRow(row.messageID, () => 0, row.timeline, row.item, row.scroll, undefined, row.node ? {
       identity: detailDisclosureKey(row.threadID, 'tool', row.messageID()), node: row.node, get reader() { return row.reader; },
     } : undefined)}</PrivateActivityScope.Provider>,
     editScope: () => privateMessageEdit,
     launcher: () => sideLauncher?.isConnected && !sideLauncher.closest('[inert]') ? sideLauncher : statusToggle(),
     openImage: source => { captureSnapshotPreviewFocus(); setAttachmentPreview(source); } });
-  const privateID = createMemo(() => sideParent() && sideChats.detail()?.thread.thread_id || '');
+  const privateID = createMemo(() => sideChats.active() && sideChats.detail()?.thread.thread_id || '');
   const privateAPI = createMemo(() => privateID() ? props.adapter.sideConversations?.messageEditor?.(sideParent(), privateID()) : undefined);
   const privateMessageEdit = createMessageEditScope({ private: true, id: privateID, selection: privateID, api: privateAPI,
     thread: () => sideChats.detail()?.thread, scroll: sideChats.scroll, readOnly: () => !privateID() || sideChats.readOnly() || selectedThreadReadOnly(),
@@ -17228,14 +17230,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     onCleanup(() => { for (const type of events) element.removeEventListener(type, guard, true); });
   };
   const conversationPanel = () => (
-      <section ref={guardConversationNavigation} class="flower-component-main" data-side-open={sideChats.active() ? 'true' : undefined}
+      <section ref={guardConversationNavigation} class="flower-component-main" data-side-open={sideChats.mounted() ? 'true' : undefined}
         inert={threadDrawerPresent() || settingsDialogPresent()}
         aria-hidden={threadDrawerPresent() || settingsDialogPresent() ? 'true' : undefined}>
         <div class="h-full min-h-0" data-flower-panel="chat" hidden={visiblePanel() !== 'chat'}
           aria-hidden={visiblePanel() !== 'chat'} inert={visiblePanel() !== 'chat'}>
           {chatPanel()}
         </div>
-        <Show when={sideChats.active()}>{sideChats.body()}</Show>
+        <Show when={sideChats.mounted()}>{sideChats.body()}</Show>
         <div class="h-full min-h-0" data-flower-panel="extensions" hidden={visiblePanel() !== 'extensions'}
           aria-hidden={visiblePanel() !== 'extensions'} inert={visiblePanel() !== 'extensions'}>
           <Show when={extensionsOpened() && props.adapter.extensions}>{adapter => <Suspense fallback={<div class="p-6" role="status">{copy().extensions.t('loading')}</div>}>

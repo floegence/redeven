@@ -1442,15 +1442,6 @@
 .flower-side-files li button { flex: none; padding: .25rem; }
 .flower-side-files li .flower-side-quote-comment { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
 .flower-side-notice { padding: .5rem .75rem; font-size: var(--floe-type-caption); overflow-wrap:anywhere; }
-/* The pane keeps its final reading width as the parent gives it room. */
-@keyframes flower-side-reveal {
-  from { margin-inline-end: calc(-1 * var(--flower-side-width)); }
-  to { margin-inline-end: 0; }
-}
-@keyframes flower-side-enter {
-  from { transform: translateX(.75rem); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
 @keyframes flower-side-row-arrive {
   from { transform: translateY(8px) scale(.985); opacity: 0; }
   to { transform: translateY(0) scale(1); opacity: 1; }
@@ -1461,18 +1452,27 @@
 }
 @keyframes flower-side-pulse { to { opacity: .4; } }
 @media (prefers-reduced-motion: no-preference) {
-  .flower-side-list li[data-side-id] { animation: flower-side-row-arrive 340ms cubic-bezier(.2,.75,.25,1) backwards; animation-delay: var(--side-delay, 0ms); }
-  .flower-component-main[data-side-open] > .flower-side-conversation {
-    animation: flower-side-reveal 200ms cubic-bezier(.22, 1, .36, 1);
+  /* Only a manual toggle moves the pane. Its reading width stays fixed throughout. */
+  .flower-component-main[data-side-open] > .flower-side-conversation[data-side-motion] {
+    transition: margin-inline-end 200ms cubic-bezier(.22, 1, .36, 1);
+  }
+  .flower-side-conversation[data-side-motion="close"] { margin-inline-end: calc(-1 * var(--flower-side-width)); }
+  @starting-style {
+    .flower-side-conversation[data-side-motion="open"] { margin-inline-end: calc(-1 * var(--flower-side-width)); }
   }
   @container flower-side-host (max-width: 48rem) {
-    .flower-component-main[data-side-open] > .flower-side-conversation {
-      animation-name: flower-side-enter;
-      animation-duration: 160ms;
+    .flower-component-main[data-side-open] > .flower-side-conversation[data-side-motion] {
+      margin-inline-end: 0;
+      transition: transform 160ms ease-out, opacity 160ms ease-out;
+    }
+    .flower-side-conversation[data-side-motion="close"] { transform: translateX(.75rem); opacity: 0; }
+    @starting-style {
+      .flower-side-conversation[data-side-motion="open"] { transform: translateX(.75rem); opacity: 0; }
     }
   }
-  .flower-side-detail[data-first-entry] .flower-side-context,
-  .flower-side-detail[data-first-entry] > .flower-side-compose {
+  .flower-side-conversation[data-side-motion="open"] .flower-side-list li[data-side-id] { animation: flower-side-row-arrive 340ms cubic-bezier(.2,.75,.25,1) backwards; animation-delay: var(--side-delay, 0ms); }
+  .flower-side-conversation[data-side-motion="open"] .flower-side-detail[data-first-entry] .flower-side-context,
+  .flower-side-conversation[data-side-motion="open"] .flower-side-detail[data-first-entry] > .flower-side-compose {
     animation: flower-side-first-reveal 420ms cubic-bezier(.2,.75,.25,1) both;
   }
   .flower-side-detail[data-first-entry] > .flower-side-compose { animation-delay: 70ms; }
@@ -1484,8 +1484,9 @@
   .flower-side-detail[data-first-entry] > .flower-side-compose { animation: none; }
 }
 @container flower-side-host (max-width: 48rem) {
-  .flower-component-main[data-side-open] > [data-flower-panel="chat"] { display:none; }
+  .flower-component-main[data-side-open] > [data-flower-panel="chat"]:not(:has(+ [data-side-motion="close"])) { display: none; }
   .flower-side-conversation { flex-basis: 100%; border: 0; }
+  .flower-side-conversation[data-side-motion="close"] { margin-inline-start: -100%; }
   .flower-side-resize { display: none; }
 }
 

@@ -11,7 +11,7 @@ import { loadEnvAppDictionary, type EnvAppTranslationKey } from './i18n/locales'
 import { TestFlowerSurface, adapter, deferred, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { GlobalFlowerContextMenu } from '../../../../flower_ui/src/GlobalFlowerContextMenu';
 import { DEFAULT_FLOWER_SURFACE_COPY as labels } from '../../../../flower_ui/src/copy';
-import type { SideConversationAdapter } from '../../../../flower_ui/src/sideConversation';
+import { sideConversationAdapter, type SideConversationAdapter } from '../../../../flower_ui/src/sideConversation';
 import { createFlowerSideConversations } from '../../../../flower_ui/src/FlowerSideConversations';
 import { readingRoot, type ReadingNode, type ReadingPage } from '../../../../flower_ui/src/flowerReadingDocument';
 import { fixtureChunk, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
@@ -425,14 +425,21 @@ function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly Re
   return root;
 }
 
-it.each([false, true])('keeps a new conversation’s first send in the main pane (previous pane open: %s)', async previouslyOpen => {
+it.each(['closed', 'draft', 'list', 'detail'])('keeps a new conversation’s first send in the main pane (previous pane: %s)', async previousPane => {
   await page.viewport(1440, 840);
   const previous = thread({thread_id: 'previous', persistent_side_threads: 'create'});
   const created = thread({thread_id: 'new-parent', persistent_side_threads: 'create'});
   const previousHistory = publishedTranscript(previous, [], 0);
   const newHistory = publishedTranscript(created, [messageNode('answer', 'Hello from the new conversation')], 0);
-  const side: SideConversationAdapter = {reading: reader, list: async () => ({threads: []}), open: vi.fn(),
-    start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn()};
+  const child = thread({thread_id: 'private-chart', title: 'Tide chart'});
+  const side: SideConversationAdapter = {
+    ...sideConversationAdapter(vi.fn(), vi.fn(), vi.fn(), async function* (_path, signal) {
+      yield {schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once:true}));
+    }),
+    list: async parent => ({threads: parent === previous.thread_id && previousPane !== 'draft' ? [child] : []}),
+    open: async () => published(child, [messageNode('measurement', 'Private measurements')]),
+  };
   const receipt = deferred<Awaited<ReturnType<FlowerSurfaceAdapter['launchTurn']>>>();
   const send = vi.fn<FlowerSurfaceAdapter['launchTurn']>(() => receipt.promise);
   const loadHistory: NonNullable<FlowerSurfaceAdapter['loadHistory']> = (id, ...args) =>
@@ -447,9 +454,14 @@ it.each([false, true])('keeps a new conversation’s first send in the main pane
   const pane = () => root.querySelector('.flower-side-conversation');
   await openThreadStatus(root);
   await waitFor(() => !!trigger());
-  if (previouslyOpen) {
+  if (previousPane !== 'closed') {
     await userEvent.click(trigger()!);
-    expect(pane()).toBeTruthy();
+    if (previousPane !== 'draft') await waitFor(() => !!pane()?.querySelector('.flower-side-row'));
+    if (previousPane === 'detail') {
+      await userEvent.click(pane()!.querySelector('.flower-side-row')!);
+      await waitFor(() => pane()?.textContent?.includes('Private measurements') === true);
+    }
+    if (previousPane !== 'list') await userEvent.fill(pane()!.querySelector('textarea')!, 'Private draft');
   }
   await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-new-chat-button')!);
   await waitFor(() => !trigger());
@@ -461,6 +473,7 @@ it.each([false, true])('keeps a new conversation’s first send in the main pane
   await expect.poll(() => send.mock.calls.length).toBe(1);
   const [launch] = send.mock.calls[0];
   expect(launch.thread_id).toBeFalsy();
+  expect(launch.prompt).toBe('Hello');
   expect(pane()).toBeNull();
   receipt.resolve({client_request_id: launch.client_request_id, thread_id: created.thread_id,
     current: {thread_id: created.thread_id, view_version: 1, activity: 'idle'}});
@@ -474,7 +487,9 @@ it.each([false, true])('keeps a new conversation’s first send in the main pane
   await userEvent.click(root.querySelector<HTMLButtonElement>(`[data-thread-id="${previous.thread_id}"] button`)!);
   await waitFor(() => root.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === previous.thread_id);
   await openThreadStatus(root);
-  expect(Boolean(pane())).toBe(previouslyOpen);
+  expect(Boolean(pane())).toBe(previousPane !== 'closed');
+  if (previousPane === 'detail' || previousPane === 'draft') expect(pane()?.querySelector('textarea')?.value).toBe('Private draft');
+  if (previousPane === 'detail') await waitFor(() => pane()?.textContent?.includes('Private measurements') === true);
 });
 
 it('remembers the side pane independently when switching to a conversation with no children', async () => {
@@ -493,7 +508,12 @@ it('remembers the side pane independently when switching to a conversation with 
   const trigger = () => root.querySelector<HTMLButtonElement>('.flower-side-trigger');
   const pane = () => root.querySelector('.flower-side-conversation');
   const select = async (id: string) => {
-    await userEvent.click(root.querySelector<HTMLButtonElement>(`[data-thread-id="${id}"] button`)!);
+    const previous = pane();
+    root.querySelector<HTMLButtonElement>(`[data-thread-id="${id}"] button`)!.click();
+    if (previous && root.querySelector('[data-flower-pending-thread-id]')) {
+      expect(previous.isConnected).toBe(true);
+      expect(previous.hasAttribute('inert')).toBe(true);
+    }
     await waitFor(() => root.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === id);
     await openThreadStatus(root);
   };
@@ -509,10 +529,18 @@ it('remembers the side pane independently when switching to a conversation with 
   expect(pane()).toBeTruthy();
   await select(first.thread_id);
   await waitFor(() => pane()?.textContent?.includes('Tide chart') === true);
-  await userEvent.click(pane()!.querySelector('.flower-side-close')!);
+  expect(pane()!.getAnimations()).toHaveLength(0);
+  expect(getComputedStyle(pane()!.querySelector('[data-side-id]')!).animationName).toBe('none');
+  const outgoing = pane()!;
+  outgoing.querySelector<HTMLButtonElement>('.flower-side-close')!.click();
+  const exit = outgoing.getAnimations()[0]!;
+  exit.pause();
   await select(empty.thread_id);
+  expect(outgoing.isConnected).toBe(false);
   expect(trigger()!.getAttribute('aria-expanded')).toBe('true');
   expect(pane()!.querySelector('.flower-side-detail[data-first-entry] .flower-side-compose textarea')).toBeTruthy();
+  expect(pane()!.getAnimations()).toHaveLength(0);
+  expect(getComputedStyle(pane()!.querySelector('.flower-side-compose')!).animationName).toBe('none');
   expect(side.start).not.toHaveBeenCalled();
   await select(first.thread_id);
   expect(pane()).toBeNull();
@@ -1731,19 +1759,44 @@ it('keeps the status card in the message viewport and opens private conversation
   setFocus({request_id:'port', thread_id:parent.thread_id});
   await waitFor(() => root.querySelectorAll('.flower-side-row').length === 2);
   expect(width()).toBe(remembered);
-  const close = () => userEvent.click(root.querySelector('.flower-side-close')!);
-  await close();
+  const restored = root.querySelector<HTMLElement>('.flower-side-conversation')!;
+  expect(restored.getAnimations()).toHaveLength(0);
+  expect(restored.getBoundingClientRect().right).toBeCloseTo(restored.parentElement!.getBoundingClientRect().right);
+  const close = () => root.querySelector<HTMLButtonElement>('.flower-side-close')!.click();
+  close();
+  expect(restored.inert).toBe(true);
   expect(document.activeElement).toBe(header.querySelector('.flower-thread-status-toggle'));
+  const exit = restored.getAnimations()[0]!;
+  exit.pause();
+  const initialLeft = restored.getBoundingClientRect().left;
+  exit.currentTime = Number(exit.effect!.getTiming().duration) / 2;
+  expect(restored.getBoundingClientRect().left).toBeGreaterThan(initialLeft);
+  await openThreadStatus(root);
+  trigger().click();
+  await waitFor(() => !restored.inert && !restored.getAnimations().length);
+  expect(restored.isConnected).toBe(true);
+  expect(restored.getBoundingClientRect().left).toBeCloseTo(initialLeft);
+  close();
+  await waitFor(() => !restored.isConnected);
   await page.viewport(740, 840);
   await openThreadStatus(root);
   trigger().click();
   const narrow = root.querySelector<HTMLElement>('.flower-side-conversation')!;
-  const enter = narrow.getAnimations()[0];
-  expect(enter).toBeDefined();
-  enter.finish();
+  expect(narrow.getAnimations().length).toBeGreaterThan(0);
+  narrow.getAnimations().forEach(animation => animation.finish());
   expect(narrow.clientWidth).toBe(narrow.parentElement!.clientWidth);
   expect(getComputedStyle(narrow.querySelector('.flower-side-resize')!).display).toBe('none');
-  await close();
+  setFocus({request_id:'narrow-inlet', thread_id:other.thread_id});
+  await waitFor(() => !narrow.isConnected);
+  setFocus({request_id:'narrow-port', thread_id:parent.thread_id});
+  await waitFor(() => root.querySelectorAll('.flower-side-row').length === 2);
+  const narrowRestored = root.querySelector<HTMLElement>('.flower-side-conversation')!;
+  expect(narrowRestored.getAnimations()).toHaveLength(0);
+  expect(getComputedStyle(narrowRestored).opacity).toBe('1');
+  close();
+  expect(narrowRestored.getAnimations().length).toBeGreaterThan(0);
+  expect(document.activeElement).toBe(root.querySelector('.flower-thread-status-toggle'));
+  await waitFor(() => !narrowRestored.isConnected);
   await page.viewport(1440, 840);
   const media = commands as unknown as { emulateMediaPreferences: (options: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
   await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
@@ -1752,7 +1805,8 @@ it('keeps the status card in the message viewport and opens private conversation
     trigger().click();
     expect(root.querySelector('.flower-side-conversation')!.getAnimations()).toHaveLength(0);
     expect(width()).toBe(remembered);
-    await close();
+    close();
+    expect(root.querySelector('.flower-side-conversation')).toBeNull();
     expect(document.activeElement).toBe(trigger());
   } finally {
     await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
