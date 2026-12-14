@@ -146,6 +146,23 @@ func TestComputerAutonomousManagedPagesAndPopupSelection(t *testing.T) {
 		r := &run{threadID: thread, targetResolver: host, targetToolExecutor: host}
 		bindTargetTestRun(t, r)
 		runs = append(runs, r)
+		listed, err := r.execTargetTool(computerAuthorizedTestContext(t, r, "list", "computer_list_targets"), "list", "computer_list_targets", map[string]any{"browser_source": "managed"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var newPage string
+		for _, candidate := range listed.(ComputerTargetInventory).Candidates {
+			if candidate.NewTab && candidate.Kind == "browser.managed" && candidate.State == "ready" {
+				newPage = candidate.CandidateRef
+				break
+			}
+		}
+		if newPage == "" {
+			t.Fatal("no managed page candidate")
+		}
+		if _, err := r.execTargetTool(computerAuthorizedTestContext(t, r, "select", "computer_select_target"), "select", "computer_select_target", map[string]any{"candidate_ref": newPage}); err != nil {
+			t.Fatal(err)
+		}
 		result, err := r.execTargetTool(computerAuthorizedTestContext(t, r, "start", "browser_navigate"), "start", "browser_navigate", map[string]any{"url": server.URL})
 		if err != nil {
 			t.Fatal(err)

@@ -7770,7 +7770,7 @@ button.flower-chat-md-link {
 }
 
 @media (hover: hover) {
-  .flower-activity-terminal-header:not(:hover, :focus-within) .flower-activity-terminal-action-button[data-copied='false'] {
+  .flower-workspace-approved ~ .flower-activity-detail-section .flower-activity-terminal-header:not(:hover, :focus-within) [data-copied='false'] {
     opacity: 0;
     pointer-events: none;
   }

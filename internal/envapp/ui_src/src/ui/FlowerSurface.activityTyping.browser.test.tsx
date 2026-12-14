@@ -768,7 +768,8 @@ it('clears a workspace review that finishes while another conversation is open',
   review('reviewed', true);
   await waitFor(() => Boolean(root.querySelector('.flower-workspace-reviewing')));
   root.querySelector<HTMLButtonElement>('[data-thread-id="peer"] button')!.click();
-  await waitFor(() => root.querySelector('main')?.getAttribute('data-flower-selected-thread-id') === 'peer');
+  await expect.element(page.getByText('Plan deploy', { exact: true })).toBeVisible();
+  expect(root.querySelector('main')?.dataset.flowerSelectedThreadId).toBe('peer');
   review('reviewed', false);
   await new Promise(resolve => requestAnimationFrame(resolve));
   root.querySelector<HTMLButtonElement>('[data-thread-id="typing"] button')!.click();
