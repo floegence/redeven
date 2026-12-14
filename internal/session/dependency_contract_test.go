@@ -27,7 +27,7 @@ const (
 	flowersecCorePackage = "@floegence/flowersec-core"
 	flowersecCoreVersion = "8.3.6"
 	floeWebappVersion    = "0.108.1"
-	floretVersion        = "v7.161.2"
+	floretVersion        = "v7.162.0"
 )
 
 var flowersecNPMPackages = []string{
