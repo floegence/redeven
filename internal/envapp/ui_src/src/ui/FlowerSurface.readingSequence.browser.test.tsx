@@ -330,8 +330,15 @@ it('replaces the folded heading in place when the next occurrence starts', async
 const motionWith = (root: Element, property: string) => root.getAnimations({ subtree: true }).find(animation =>
   (animation.effect as KeyframeEffect).getKeyframes().some(frame => property in frame));
 
+async function openFoldedTurnForMotion() {
+  const turn = await openTurn(new Map([['turn', [sequence('earlier', 2)]]]), () => process, false);
+  await expect.poll(() => turn.root.querySelector('.flower-chat-transcript:not([data-flower-tail-preparing="true"]) .flower-reading-process-viewport[data-motion="closed"]')).toBeTruthy();
+  await paint();
+  return turn;
+}
+
 it('makes room progressively for the first live folded turn preview', async () => {
-  const { root, turnButton, publish } = await openTurn(new Map([['turn', [sequence('earlier', 2)]]]), () => process, false);
+  const { root, turnButton, publish } = await openFoldedTurnForMotion();
   const button = turnButton(), row = button.closest<HTMLElement>('[data-flower-reading-node]')!;
   const before = row.getBoundingClientRect().height;
   await publish([occurrence('first', 3)]);
@@ -405,10 +412,11 @@ it.each(['turn', 'sequence'])('introduces the new live %s disclosure progressive
 
 it('honors reduced motion during a folded transition and on subsequent arrivals', async () => {
   const media = commands as unknown as { emulateMediaPreferences(preference: { reducedMotion: 'reduce' | 'no-preference' }): Promise<void> };
-  const { root, publish } = await openTurn(new Map([['turn', [sequence('earlier', 2)]]]), () => process, false);
+  const { root, publish } = await openFoldedTurnForMotion();
   await publish([occurrence('first', 3)]);
   const row = root.querySelector('.flower-turn-activity-preview')!.closest('[data-flower-reading-node]')!;
   const growth = motionWith(row, 'height')!;
+  expect(growth, 'a folded transition must start before reduced motion is enabled').toBeDefined();
   growth.pause();
   try {
     await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
