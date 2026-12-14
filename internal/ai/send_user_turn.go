@@ -43,7 +43,7 @@ type SendUserTurnRequest struct {
 	SubmissionMode     string `json:"submission_mode,omitempty"`
 	automationInternal bool
 	// Set only by the authenticated product draft route.
-	AppDraftID     string               `json:"-"`
+	AppDraftID        string               `json:"-"`
 	StorageGeneration string               `json:"storage_generation,omitempty"`
 	ClientRequestID   string               `json:"client_request_id,omitempty"`
 	ThreadID          string               `json:"thread_id"`

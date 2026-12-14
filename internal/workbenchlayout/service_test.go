@@ -1035,8 +1035,8 @@ func TestServicePutPluginWidgetStateUsesClosedValidatedContract(t *testing.T) {
 		WidgetType: WidgetTypeApp,
 		State: WidgetStateData{
 			Kind:                       WidgetStateKindApp,
-			AppInstanceID:           " instance-containers ",
-			AppID:                   " io.example.metrics ",
+			AppInstanceID:              " instance-containers ",
+			AppID:                      " io.example.metrics ",
 			SurfaceID:                  " containers ",
 			DisplayName:                " Containers ",
 			ExpectedManagementRevision: 7,
@@ -1047,8 +1047,8 @@ func TestServicePutPluginWidgetStateUsesClosedValidatedContract(t *testing.T) {
 	}
 	wantState := WidgetStateData{
 		Kind:                       WidgetStateKindApp,
-		AppInstanceID:           "instance-containers",
-		AppID:                   "io.example.metrics",
+		AppInstanceID:              "instance-containers",
+		AppID:                      "io.example.metrics",
 		SurfaceID:                  "containers",
 		DisplayName:                "Containers",
 		ExpectedManagementRevision: 7,

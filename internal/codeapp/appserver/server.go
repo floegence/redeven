@@ -105,11 +105,11 @@ type Options struct {
 	// PluginPlatform is the released ReDevPlugin HTTP handler mounted behind Redeven routes.
 	PluginPlatform        http.Handler
 	PluginWebSurface      http.Handler
-	AppMarketSnapshot  func(context.Context) (pluginmarket.Snapshot, error)
+	AppMarketSnapshot     func(context.Context) (pluginmarket.Snapshot, error)
 	PluginMarketRefresh   func(context.Context) (pluginmarket.Snapshot, error)
 	PluginMarketSubscribe func(context.Context, int64) ([]pluginmarket.RefreshEvent, <-chan pluginmarket.RefreshEvent, error)
-	AppMarketDetail    func(context.Context, string) (pluginmarket.AppDetail, int64, error)
-	AppMarketIcon      func(context.Context, string, string) (pluginmarket.IconAsset, error)
+	AppMarketDetail       func(context.Context, string) (pluginmarket.AppDetail, int64, error)
+	AppMarketIcon         func(context.Context, string, string) (pluginmarket.IconAsset, error)
 	// AgentHomeDir is the canonical absolute path to the default home directory.
 	AgentHomeDir                  string
 	FilesystemScope               *filesystemscope.Registry
