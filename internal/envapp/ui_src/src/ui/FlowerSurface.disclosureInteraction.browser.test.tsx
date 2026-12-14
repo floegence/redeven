@@ -5,7 +5,7 @@ import './flower-feature.css';
 import { commands, page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FlowerActivityItem, FlowerLiveStreamEnvelope } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { activityItem, activityTimeline, adapter, liveBootstrap, renderSurfaceWithAdapter, runtimeCurrentView, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { activityItem, activityTimeline, adapter, liveBootstrap, openThreadStatus, renderSurfaceWithAdapter, runtimeCurrentView, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 function fixture(items: readonly FlowerActivityItem[]) {
   // Exercise the outer transcript. Consecutive tools have their own bounded
@@ -336,6 +336,7 @@ describe('Activity disclosure interaction', () => {
     (runtime.querySelector(`[data-thread-id="${parent.thread_id}"] button`) as HTMLButtonElement).click();
     await waitFor(() => Boolean(runtime.querySelector('[data-flower-activity-item-id="write"]')));
     live.push({ schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id, child_change: { thread_id: child.thread_id, summary: child, count: 1 } });
+    await openThreadStatus(runtime);
     await waitFor(() => runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     document.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();

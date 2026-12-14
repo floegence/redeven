@@ -4,7 +4,7 @@ import './flower-feature.css';
 import { page, userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FlowerLiveStreamEnvelope, FlowerSubagentDetail } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 afterEach(() => {
   document.documentElement.classList.remove('dark', 'light');
@@ -43,6 +43,7 @@ describe('Subagent identity and reading surfaces', () => {
       runtime.style.height = '900px';
       await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="thread-avatar-parent"] button')));
       (runtime.querySelector('[data-thread-id="thread-avatar-parent"] button') as HTMLButtonElement).click();
+      await openThreadStatus(runtime);
       await waitFor(() => presented && runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '5');
       const card = runtime.querySelector<HTMLElement>('.flower-status-card')!;
       await waitFor(() => card.querySelectorAll('[data-flower-subagent-row]').length === 4);
@@ -118,6 +119,7 @@ it('preserves the focused task across status changes and hides an empty inventor
     previous = subagents;
     await waitFor(() => Number(runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') ?? 0) === subagents.length);
   };
+  await openThreadStatus(runtime);
   await waitFor(() => runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
   const first = runtime.querySelector<HTMLButtonElement>('[data-flower-subagent-row]')!;
   first.focus();

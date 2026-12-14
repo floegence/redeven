@@ -15,7 +15,7 @@ import { createLocalizedFlowerSurfaceCopy, type FlowerSurfaceTranslator } from '
 import type { FlowerSurfaceCopy } from '../../../../flower_ui/src/copy';
 import { SUPPORTED_LOCALES } from './i18n/localeMeta';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
-import { adapter, liveBootstrap, readStatus, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, liveBootstrap, openThreadStatus, readStatus, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 it('shows the current tool heading on a folded published sequence until the turn settles', async () => {
   await page.viewport(850, 720);
@@ -1727,6 +1727,7 @@ describe('completed turn process disclosure', () => {
     root.querySelector<HTMLButtonElement>('[data-thread-id="parent"] button')!.click();
     await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="m1"]')));
     live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: 'parent', child_change: { thread_id: child.thread_id, summary: child, count: 1 } });
+    await openThreadStatus(root);
     await waitFor(() => Boolean(root.querySelector('[data-flower-subagent-count="1"]')));
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     document.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();

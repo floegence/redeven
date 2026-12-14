@@ -12,6 +12,7 @@ export type FlowerIslandActions = Readonly<{
   compose?: () => void; resume: () => void;
   threadID: () => string;
   title: () => string; draftBody: () => HTMLElement | undefined; tools: () => readonly FlowerConversationAction[];
+  statusToggle?: () => HTMLButtonElement | undefined;
 }>;
 
 export function sameFlowerIslandRows(previous: readonly FlowerIslandRow[], next: readonly FlowerIslandRow[]) {

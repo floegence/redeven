@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import { Check, Copy, Terminal } from '@floegence/floe-webapp-core/icons';
 import { Button, FloatingWindow, createFloatingPresence } from '@floegence/floe-webapp-core/ui';
 import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
@@ -190,13 +190,23 @@ function CommandWindow(props: StatusProps & { command: FlowerRunningCommand; liv
   </FloatingWindow>;
 }
 
-export function FlowerThreadStatusCard(props: StatusProps & { children?: JSX.Element }) {
-  const [open, setOpen] = createSignal(true);
+export function FlowerThreadStatusCard(props: StatusProps & {
+  children?: JSX.Element;
+  registerToggle?: (button: HTMLButtonElement | undefined) => void;
+  shortcuts?: boolean;
+  childLabel?: string;
+}) {
+  const [inGutter, setInGutter] = createSignal(!props.registerToggle);
+  const [choice, setChoice] = createSignal<boolean>();
   const panelID = createUniqueId();
-  let trigger!: HTMLButtonElement;
+  let floating!: HTMLElement;
   let panel: HTMLDivElement | undefined;
-  const presence = createFloatingPresence({ open, element: () => panel });
   const [commands, setCommands] = createSignal<readonly FlowerRunningCommand[]>([]);
+  const [failed, setFailed] = createSignal(false);
+  const available = createMemo(() => !props.registerToggle || !!(props.shortcuts || props.childLabel || commands().length || failed()));
+  const open = createMemo(() => available() && (choice() ?? inGutter()));
+  const panelInGutter = createMemo<boolean>(previous => open() ? inGutter() : previous, false);
+  const presence = createFloatingPresence({ open, element: () => panel });
   const displayedCount = createMemo<number>(previous => commands().length || previous, 0);
   let badge: HTMLElement | undefined;
   const badgePresence = createFloatingPresence({ open: () => !open() && commands().length > 0, element: () => badge });
@@ -208,7 +218,6 @@ export function FlowerThreadStatusCard(props: StatusProps & { children?: JSX.Ele
     const target = commandTrigger?.isConnected && !commandTrigger.closest('[inert]') ? commandTrigger : trigger;
     target?.focus({ preventScroll: true });
   };
-  const [failed, setFailed] = createSignal(false);
   const [revision, setRevision] = createSignal(0);
   const [now, setNow] = createSignal(Date.now());
   const refresh = () => setRevision(value => value + 1);
@@ -233,26 +242,86 @@ export function FlowerThreadStatusCard(props: StatusProps & { children?: JSX.Ele
   const ticking = createMemo(() => open() && !!commands().length);
   createEffect(() => { if (!ticking()) return; setNow(Date.now()); const timer = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(timer)); });
   const elapsed = (started: number) => { const seconds = Math.max(0,Math.floor((now()-started)/1000)); return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`; };
-  const collapse = () => {
-    setOpen(false);
+  const escape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !open() || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setChoice(false);
     trigger.focus({ preventScroll: true });
   };
-  return <><aside class="flower-status-float" data-expanded={open()} aria-label={props.copy.threadStatus.title}
+  const label = () => [props.copy.threadStatus.title, commands().length && `${props.copy.threadStatus.commands} ${commands().length}`,
+    props.childLabel].filter(Boolean).join(' · ');
+  const trigger = <button type="button" class="flower-thread-status-toggle flower-header-icon-button" aria-expanded={open()}
+    aria-controls={open() ? panelID : undefined} title={label()} aria-label={label()}
     onKeyDown={event => {
-      if (event.key !== 'Escape' || !open() || event.defaultPrevented) return;
-      event.preventDefault();
-      event.stopPropagation();
-      collapse();
+      escape(event);
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setChoice(true);
+      } else if (event.key !== 'Tab' || event.shiftKey || !open() || inGutter()) return;
+      const action = panel?.querySelector<HTMLButtonElement>('button:enabled:not([inert] *)');
+      action?.focus({ preventScroll: true });
+      if (action && document.activeElement === action) event.preventDefault();
+    }} onClick={() => {
+      setChoice(!open());
+      trigger.focus({ preventScroll: true });
     }}>
-      <button ref={trigger} type="button" class="flower-thread-status-toggle" aria-expanded={open()} aria-controls={presence.mounted() ? panelID : undefined}
-        title={props.copy.threadStatus.title} aria-label={`${props.copy.threadStatus.title}${commands().length ? ` · ${props.copy.threadStatus.commands} ${commands().length}` : ''}`}
-        onClick={() => open() ? collapse() : setOpen(true)}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-          <circle cx="5.5" cy="6.5" r="3"/><circle cx="5.5" cy="17.5" r="3"/><path d="M13 6.5h8.5M13 17.5h8.5"/>
-        </svg>
-        <Show when={badgePresence.mounted()}><small ref={badge} aria-hidden="true" data-presence={badgePresence.state()}>{displayedCount()}</small></Show>
-      </button>
-    <Show when={presence.mounted()}><div ref={panel} id={panelID} class="flower-status-panel" data-presence={presence.state()} inert={!open()}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="5.5" cy="6.5" r="3"/><circle cx="5.5" cy="17.5" r="3"/><path d="M13 6.5h8.5M13 17.5h8.5"/>
+    </svg>
+    <Show when={badgePresence.mounted()} fallback={<Show when={!open() && props.childLabel}><span class="flower-status-indicator" aria-hidden="true"/></Show>}>
+      <small ref={badge} aria-hidden="true" data-presence={badgePresence.state()}>{displayedCount()}</small>
+    </Show>
+  </button> as HTMLButtonElement;
+  createEffect(() => {
+    const register = props.registerToggle;
+    if (!register) return;
+    if (!available()) { setChoice(undefined); return; }
+    register(trigger);
+    onCleanup(() => register(undefined));
+  });
+  onMount(() => {
+    const region = floating.parentElement;
+    const column = region?.querySelector<HTMLElement>('.flower-transcript-stack');
+    if (!region || !column) return;
+    const widths = new Map<Element, number>();
+    const observer = new ResizeObserver(entries => {
+      if (entries.every(entry => widths.get(entry.target) === entry.contentRect.width)) return;
+      for (const entry of entries) widths.set(entry.target, entry.contentRect.width);
+      const bounds = floating.getBoundingClientRect();
+      const lane = column.getBoundingClientRect();
+      const fits = bounds.width > 0 && (bounds.left >= lane.right + 8 || bounds.right <= lane.left - 8);
+      if (fits === inGutter()) return;
+      if (!fits && floating.contains(document.activeElement)) trigger.focus({ preventScroll: true });
+      if (!fits && choice()) setChoice(undefined);
+      setInGutter(fits);
+    });
+    observer.observe(region);
+    observer.observe(floating);
+    onCleanup(() => observer.disconnect());
+  });
+  createEffect(() => {
+    if (inGutter() || !open()) return;
+    const shell = floating.closest('.flower-chat-shell');
+    if (!shell) return;
+    const dismiss = (event: Event) => {
+      const path = event.composedPath();
+      if (path.includes(floating) || path.includes(trigger)) return;
+      if (event.type === 'wheel' && floating.contains(document.activeElement)) trigger.focus({ preventScroll: true });
+      setChoice(undefined);
+    };
+    shell.addEventListener('pointerdown', dismiss, true);
+    shell.addEventListener('focusin', dismiss, true);
+    shell.addEventListener('wheel', dismiss, { capture: true, passive: true });
+    onCleanup(() => {
+      shell.removeEventListener('pointerdown', dismiss, true);
+      shell.removeEventListener('focusin', dismiss, true);
+      shell.removeEventListener('wheel', dismiss, true);
+    });
+  });
+  return <>{!props.registerToggle && trigger}<aside ref={floating} class="flower-status-float" data-placement={inGutter() ? 'gutter' : 'sheet'} data-expanded={open()} aria-hidden={!open()} aria-label={props.copy.threadStatus.title}
+    onKeyDown={escape}>
+    <Show when={presence.mounted() && panelInGutter() === inGutter()}><div ref={panel} id={panelID} class="flower-status-panel" data-presence={presence.state()} inert={!open()}>
       <h2 class="flower-status-heading">{props.copy.threadStatus.title}</h2>
       <div class="flower-status-card">
       <Show when={failed()}><button onClick={refresh}>{props.copy.threadStatus.failed} · {props.copy.taskFiles.retry}</button></Show>

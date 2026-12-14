@@ -7,7 +7,85 @@ import { commands, page, userEvent } from 'vitest/browser';
 import { FlowerThreadStatusCard } from '../../../../flower_ui/src/FlowerThreadStatus';
 import { DEFAULT_FLOWER_SURFACE_COPY as copy } from '../../../../flower_ui/src/copy';
 import type { FlowerHistoryPage, FlowerRunningCommand } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { adapter, deferred } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, renderSurfaceWithFocusController, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { countIslandRows, type FlowerIslandActions } from '../../../../flower_ui/src/flowerIslandOverview';
+import { FlowerHeaderIsland } from './flower/FlowerHeaderIsland';
+
+it('hosts the same status toggle in the companion island without adding a second conversation header', async () => {
+  await page.viewport(500, 740);
+  const [conversation, register] = createSignal<FlowerIslandActions>();
+  const frame = document.createElement('div');
+  frame.setAttribute('data-floe-bottom-bar-companion', '');
+  frame.className = 'flower-header-surface floe-bottom-bar-companion';
+  frame.dataset.companionPhase = 'open';
+  frame.style.cssText = 'width:460px;height:600px;position:relative';
+  document.body.append(frame);
+  const seed = thread({ title: 'Build report' });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), loadTaskFiles: vi.fn(), listThreads: async () => [seed], loadThread: async () => liveBootstrap(seed) }, {
+    presentation: 'companion', companionOpen: true, registerIslandActions: register, focusThreadRequest: { request_id: 'select', thread_id: seed.thread_id },
+  });
+  root.style.height = '540px';
+  const dispose = render(() => <FlowerHeaderIsland page="chat" rows={[]} filter="all" counts={countIslandRows([])} unreadResults={0} readings={null}
+    host={element => element.append(root)} conversation={conversation()} canCompose canAsk={false} onFilter={vi.fn()} onCompose={vi.fn()} onResume={vi.fn()}
+    onPage={vi.fn()} onThread={vi.fn()} triggerRef={vi.fn()} onDraftHeight={vi.fn()} />, frame);
+  try {
+    await waitFor(() => !!frame.querySelector('.flower-island-actions .flower-thread-status-toggle') && !!root.querySelector('.flower-message-bubble-user'));
+    const toggle = frame.querySelector<HTMLButtonElement>('.flower-thread-status-toggle')!;
+    expect(frame.querySelectorAll('.flower-thread-status-toggle')).toHaveLength(1);
+    expect(root.querySelector('.flower-chat-header')).toBeNull();
+    const bubble = root.querySelector('.flower-message-bubble-user')!;
+    const top = bubble.getBoundingClientRect().top;
+    expect(toggle.getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
+    await userEvent.click(toggle);
+    await waitFor(() => !!root.querySelector('.flower-status-shortcut'));
+    expect(toggle.getAttribute('aria-controls')).toBe(root.querySelector('.flower-status-panel')!.id);
+    await userEvent.keyboard('{Tab}');
+    expect(document.activeElement).toBe(root.querySelector('.flower-status-shortcut'));
+    await userEvent.keyboard('{Escape}');
+    expect(document.activeElement).toBe(toggle);
+    expect(bubble.getBoundingClientRect().top).toBe(top);
+  } finally { dispose(); frame.remove(); }
+});
+
+it('lets Tab leave the status button while child actions are unavailable', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const [toggle, register] = createSignal<HTMLButtonElement>();
+  const dispose = render(() => <div class="flower-chat-shell">{toggle()}<button type="button" id="next-action">Next</button>
+    <FlowerThreadStatusCard thread="thread" busy={false} writable copy={copy} adapter={adapter(true)} registerToggle={register} childLabel="1 child">
+      <button type="button" disabled>Loading</button>
+    </FlowerThreadStatusCard>
+  </div>, host);
+  try {
+    await userEvent.click(toggle()!);
+    expect(toggle()!.getAttribute('aria-expanded')).toBe('true');
+    await userEvent.keyboard('{Tab}');
+    expect(document.activeElement).toBe(host.querySelector('#next-action'));
+    expect(toggle()!.getAttribute('aria-expanded')).toBe('false');
+  } finally { dispose(); host.remove(); }
+});
+
+it('omits an empty status entry and never carries an open sheet into another thread', async () => {
+  await page.viewport(390, 800);
+  const first = thread({ thread_id: 'building' }), second = thread({ thread_id: 'quiet' });
+  const { runtime, setFocusThreadRequest } = renderSurfaceWithFocusController({ ...adapter(true), listThreads: async () => [first, second],
+    loadThread: async id => liveBootstrap(id === first.thread_id ? first : second),
+    listRunningCommands: async id => id === first.thread_id ? [{ process_id: 'task', run_id: 'run', command: 'npm run build', started_at_ms: 1, latest_seq: 0 }] : [],
+  }, { request_id: 'first', thread_id: first.thread_id });
+  runtime.style.height = '740px';
+  const toggle = () => runtime.querySelector<HTMLButtonElement>('.flower-thread-status-toggle');
+  await waitFor(() => !!toggle());
+  await userEvent.click(toggle()!);
+  await waitFor(() => !!runtime.querySelector('.flower-status-row'));
+  setFocusThreadRequest({ request_id: 'second', thread_id: second.thread_id });
+  await waitFor(() => !!runtime.querySelector('[data-flower-selected-thread-id="quiet"][data-flower-selected-thread-loading="false"]'));
+  expect(toggle()).toBeNull();
+  expect(runtime.querySelector('.flower-status-panel')).toBeNull();
+  setFocusThreadRequest({ request_id: 'return', thread_id: first.thread_id });
+  await waitFor(() => !!toggle());
+  expect(toggle()!.getAttribute('aria-expanded')).toBe('false');
+  expect(runtime.querySelector('.flower-status-panel')).toBeNull();
+});
 
 it('keeps all terminal surfaces dark and shell tokens legible in light and dark workspaces', async () => {
   const root = document.documentElement;

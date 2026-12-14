@@ -7,7 +7,7 @@ import type { FlowerLiveStreamConnectInput, FlowerLiveStreamEnvelope, FlowerRunt
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { createLocalizedFlowerSurfaceCopy, type FlowerSurfaceTranslator } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
-import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const turn = (outcome?: FlowerRuntimeTurn['outcome']): FlowerRuntimeTurn => ({
   turn_id: 'turn', run_id: 'run', started_at: '2026-10-12T12:00:00Z',
@@ -365,6 +365,7 @@ it.each(['normal-child', 'failed-child'] as const)('uses the child thread facts 
   root.querySelector<HTMLButtonElement>('[data-thread-id="parent"] button')!.click();
   await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="user"]')));
   live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: 'parent', child_change: { thread_id: child.thread_id, summary: child, count: 1 } });
+  await openThreadStatus(root);
   await waitFor(() => Boolean(root.querySelector('[data-flower-subagent-count="1"]')));
   await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
   document.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();

@@ -395,6 +395,13 @@ export async function waitFor(condition: () => boolean, timeoutMs = 1000): Promi
   throw new Error('Timed out waiting for FlowerSurface condition.');
 }
 
+export async function openThreadStatus(surface: HTMLElement): Promise<void> {
+  await waitFor(() => !!surface.querySelector('.flower-thread-status-toggle'));
+  const toggle = surface.querySelector<HTMLButtonElement>('.flower-thread-status-toggle')!;
+  if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+  await waitFor(() => !!surface.querySelector('.flower-status-panel:not([inert])'));
+}
+
 export async function composerModelTrigger(surface: HTMLElement): Promise<HTMLButtonElement> {
   await waitFor(() => Boolean(surface.querySelector('.flower-model-reasoning-model-label')));
   // JSDOM has no measured width, so controls use the normal overflow entry.

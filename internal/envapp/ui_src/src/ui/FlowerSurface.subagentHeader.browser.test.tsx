@@ -4,7 +4,7 @@ import './flower-feature.css';
 import { commands, page, userEvent } from 'vitest/browser';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { countIslandRows, type FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
-import { adapter, deferred, flush, liveBootstrap, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, flush, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { liveStream, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import type { ReadingChildCursor } from '../../../../flower_ui/src/flowerReadingDocument';
 
@@ -19,6 +19,7 @@ it('shows settled tasks by name and opens the failed child in one action', async
     loadThread: async () => liveBootstrap(parent), loadSubagentDetail, loadTaskFiles: vi.fn(),
   }, { focusThreadRequest: { request_id: 'inventory', thread_id: parentID } });
   runtime.style.height = '800px';
+  await openThreadStatus(runtime);
   await waitFor(() => runtime.querySelectorAll('.flower-status-card [data-flower-subagent-row]').length === 3);
   const rows = [...runtime.querySelectorAll<HTMLButtonElement>('.flower-status-card [data-flower-subagent-row]')];
   expect(rows.map(row => row.textContent)).toEqual(['Release Notes', 'Benchmarks', 'Source Check']);
@@ -70,6 +71,7 @@ it('keeps loaded SubAgent details out of root-thread island counts', async () =>
   }, { focusThreadRequest: { request_id: 'island-roots', thread_id: parentID }, onIslandRows });
   runtime.style.height = '800px';
 
+  await openThreadStatus(runtime);
   await waitFor(() => Boolean(islandRows?.some(row => row.id === parentID)) && Boolean(runtime.querySelector('.flower-status-subagents [data-flower-subagent-row]')));
   const childRow = runtime.querySelector<HTMLButtonElement>('.flower-status-subagents [data-flower-subagent-row]')!;
   await userEvent.click(page.elementLocator(childRow));
@@ -103,6 +105,7 @@ it('shows cross-page highlights before expanding a large directory and deduplica
   }, { focusThreadRequest: { request_id: 'inventory-pages', thread_id: parent.thread_id } });
   const section = () => runtime.querySelector<HTMLElement>('.flower-status-subagents');
   runtime.style.height = '800px';
+  await openThreadStatus(runtime);
   const rows = () => [...(section()?.querySelectorAll('[data-flower-subagent-row]') ?? [])];
   await waitFor(() => rows().length === 4);
   expect(rows().map(row => row.textContent)).toEqual(['Runner', 'Canceled', 'Failed', 'Finished']);
@@ -139,6 +142,7 @@ it('keeps available tasks visible and actionable while opening, refreshing and r
   }, { focusThreadRequest: { request_id: 'stable-preview', thread_id: parent.thread_id } });
   const row = () => runtime.querySelector<HTMLButtonElement>('.flower-status-subagents [data-flower-subagent-row]');
   const status = () => runtime.querySelector('.flower-status-subagents [role="status"]');
+  await openThreadStatus(runtime);
   await waitFor(() => children.mock.calls.length === 1);
   expect(row()?.textContent).toBe('Check Output');
   expect(status()).toBeNull();

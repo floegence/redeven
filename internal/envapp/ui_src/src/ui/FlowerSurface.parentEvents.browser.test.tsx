@@ -8,7 +8,7 @@ import { ParentEventRow as ControlledParentEventRow, createParentEventReading } 
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import type { FlowerLiveStreamEnvelope, FlowerParentEvent, FlowerParentEventPage, FlowerRuntimeCurrentItem } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { activityItem, activityTimeline, adapter, liveBootstrap, renderSurfaceWithAdapterProps as mountSurface, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { activityItem, activityTimeline, adapter, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps as mountSurface, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { SUPPORTED_LOCALES } from './i18n/localeMeta';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import type { EnvAppTranslationKey } from './i18n';
@@ -560,6 +560,7 @@ it('shows reports and terminal events with child avatars in the parent transcrip
   expect(runtime.textContent).not.toContain(copy.events.admitted);
   expect(runtime.textContent).not.toContain(copy.events.received);
   await page.screenshot({ element: runtime, path: '__screenshots__/parent-events/transcript.png' });
+  await openThreadStatus(runtime);
   await waitFor(() => Boolean(document.querySelector('.flower-status-subagents')));
   expect(document.querySelector('.flower-status-subagents [data-parent-event]')).toBeNull();
   expect(document.querySelector('.flower-status-subagents [data-flower-subagent-avatar]')?.getAttribute('data-flower-subagent-avatar')).toBe(avatars[0].getAttribute('data-flower-subagent-avatar'));
@@ -843,6 +844,7 @@ it.each([false, true])('locates the canonical parent report from its accepted ch
   const report = () => surface.querySelector<HTMLElement>('[data-parent-event="receipt-event"]')!;
   if (folded) {
     expect(surface.querySelector('[data-flower-row-event-id="receipt-event"] .flower-turn-row-viewport[inert]')).not.toBeNull();
+    await openThreadStatus(surface);
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row]')));
     document.querySelector<HTMLButtonElement>('[data-flower-subagent-row]')!.click();
   } else report().querySelector<HTMLButtonElement>('.flower-parent-event-source')!.click();

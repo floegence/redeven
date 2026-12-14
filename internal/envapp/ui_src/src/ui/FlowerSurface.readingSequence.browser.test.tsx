@@ -8,7 +8,7 @@ import { cdp, commands, page, userEvent } from 'vitest/browser';
 import { createFlowerReadingDocument, readingRoot, type FlowerReadingTransport, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
 import { projectReadingProcess, readingActivityGroups } from '../../../../flower_ui/src/flowerReadingActivityGroups';
 import type { FlowerRuntimeCurrentItem, FlowerRuntimeUpdate, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { adapter, deferred, renderSurfaceWithAdapterProps, renderSurfaceWithFocusController, subagentDetail, subagentSummary, thread } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, openThreadStatus, renderSurfaceWithAdapterProps, renderSurfaceWithFocusController, subagentDetail, subagentSummary, thread } from './FlowerSurface.navigation.testHarness';
 import { fixtureChunk, liveStream, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 
 const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-12-06T09:00:00Z' };
@@ -64,10 +64,12 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
     await userEvent.click(mount.querySelector(selector)!);
   };
   if (pane === 'private') {
+    await openThreadStatus(mount);
     await click('.flower-side-trigger');
     await click('.flower-side-row');
   } else if (pane === 'subagent') {
     stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: parentID, child_change: { thread_id: seed.thread_id, summary, count: 1 } });
+    await openThreadStatus(mount);
     await click('[data-flower-subagent-row="0"]');
     await expect.poll(() => mount.ownerDocument.querySelector('[data-flower-subagent-detail="open"]')).toBeTruthy();
   }
@@ -441,7 +443,7 @@ it.each([
     } }, { request_id: 'open', thread_id: pane === 'main' ? seed.thread_id : other.thread_id });
   root.style.height = '720px';
   const click = async (selector: string) => { await expect.poll(() => root.querySelector(selector)).toBeTruthy(); await userEvent.click(root.querySelector(selector)!); };
-  if (pane === 'private') { await click('.flower-side-trigger'); await click('.flower-side-row'); }
+  if (pane === 'private') { await openThreadStatus(root); await click('.flower-side-trigger'); await click('.flower-side-row'); }
   const delta = (items: NonNullable<FlowerRuntimeUpdate['items']>) => {
     live.envelope({ schema_version: 3, kind: 'thread.batch', reading_revision: revision, thread_id: seed.thread_id, update: { thread_id: seed.thread_id, turn_id: 'turn', run_id: 'run', base_version: version, view_version: ++version,
       reading_leaf: leaf, facts: { activity: done ? 'idle' : 'active', queue_count: 0, ...(done ? { last_outcome: 'completed' } : { run_progress: { phase: 'streaming' } }) }, items } });

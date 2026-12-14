@@ -6,7 +6,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import { streamingFixture } from '../../../../flower_ui/testing/streamingFixture';
-import { adapter, deferred, inputRequest, liveBootstrap, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, runtimeCurrentView, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, inputRequest, liveBootstrap, openThreadStatus, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, runtimeCurrentView, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 function liveStream(summary: ReturnType<typeof thread>) {
   const values: FlowerLiveStreamEnvelope[] = [{ schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [summary] }];
@@ -527,6 +527,7 @@ describe('Flower complete interaction subtree stability', () => {
     if (mode === 'subagents') {
       const summary = subagentSummary({ parent_thread_id: fixture.thread.thread_id, thread_id: 'child-stability', status: 'completed' });
       fixture.emit({ schema_version: 3, kind: 'thread.batch', thread_id: fixture.thread.thread_id, child_change: { thread_id: summary.thread_id, summary, count: 1 } });
+      await openThreadStatus(runtime);
       await waitFor(() => Boolean(runtime.querySelector('[data-flower-subagent-row]')));
     }
     const selector = mode === 'approval' ? '[data-flower-bottom-mode="approval"]' : mode === 'input' ? '[data-flower-bottom-mode="input_request"]' : '.flower-status-subagents';

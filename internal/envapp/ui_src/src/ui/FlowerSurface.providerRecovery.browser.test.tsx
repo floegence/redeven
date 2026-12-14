@@ -10,7 +10,7 @@ import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n
 import { createI18nHelpers } from './i18n/createI18n';
 import { loadEnvAppDictionary, type EnvAppTranslationKey } from './i18n/locales';
 import type { FlowerLiveStreamConnectInput, FlowerLiveStreamEnvelope, FlowerSettingsDraft, FlowerSettingsSnapshot } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { adapter, deferred, flush, disposeRenderedSurface, flowerSurfaceNotifications, liveBootstrap, renderSurfaceWithAdapterProps, renderSurfaceWithDraftCoordinator, settingsSnapshot, subagentSummary, subagentDetail, runtimeCurrentView, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, flush, disposeRenderedSurface, flowerSurfaceNotifications, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, renderSurfaceWithDraftCoordinator, settingsSnapshot, subagentSummary, subagentDetail, runtimeCurrentView, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const copy = DEFAULT_FLOWER_SURFACE_COPY;
 beforeEach(() => page.viewport(1100, 900));
@@ -209,6 +209,7 @@ async function mountChildProviderRecovery(code = 'provider_missing_key') {
   const surface = renderSurfaceWithAdapterProps({ ...base, loadSettings: async () => snapshot, loadThread, listThreads: async () => [parent],
     loadSubagentDetail },
   { focusThreadRequest: { request_id: 'child-provider', thread_id: parent.thread_id } });
+  await openThreadStatus(surface);
   await waitFor(() => surface.querySelector('[data-flower-subagent-row]') !== null);
   await waitFor(() => document.querySelector('[data-flower-subagent-row]') !== null);
   document.querySelector<HTMLButtonElement>('[data-flower-subagent-row]')!.click();

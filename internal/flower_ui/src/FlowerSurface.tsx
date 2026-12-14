@@ -861,6 +861,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const companionCollapsed = () => presentation() === 'companion' && !(props.companionOpen ?? true);
   const headerIsland = () => presentation() === 'companion' && Boolean(props.registerIslandActions);
   const [islandChatBody, setIslandChatBody] = createSignal<HTMLElement>();
+  const [statusToggle, setStatusToggle] = createSignal<HTMLButtonElement>();
   const surfaceEngaged = () => props.engaged ?? true;
   const requestCompanionForEditing = () => {
     // Closing retains expanded content, but explicit editing restores engagement.
@@ -5627,7 +5628,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       identity: detailDisclosureKey(row.threadID, 'tool', row.messageID()), node: row.node, reader: row.reader,
     } : undefined)}</PrivateActivityScope.Provider>,
     editScope: () => privateMessageEdit,
-    launcher: () => sideLauncher,
+    launcher: () => sideLauncher?.isConnected && !sideLauncher.closest('[inert]') ? sideLauncher : statusToggle(),
     openImage: source => { captureSnapshotPreviewFocus(); setAttachmentPreview(source); } });
   const privateID = createMemo(() => sideParent() && sideChats.detail()?.thread.thread_id || '');
   const privateAPI = createMemo(() => privateID() ? props.adapter.sideConversations?.messageEditor?.(sideParent(), privateID()) : undefined);
@@ -8185,6 +8186,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       draftBody: () => !selectedThreadID() && !pendingThreadSelection() && !showSetupWelcome() && !surfaceWarmupActive()
         && !composerCommandMenuVisible() && sidePanel() === 'chat' ? islandChatBody() : undefined,
       tools: () => conversationHeaderActions(),
+      statusToggle,
     });
     onCleanup(() => register?.(undefined));
   });
@@ -16525,7 +16527,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const threadStatusCard = () => (
     <Show when={!props.embeddedConversation && surfaceEngaged() && transcriptVisible() && !companionCollapsed() && sidePanel() === 'chat' && !pendingThreadSelection() && selectedThreadID()} keyed>{thread =>
-      <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()}>
+      <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()}
+        registerToggle={setStatusToggle} shortcuts={Boolean(sideParent() || props.adapter.loadTaskFiles)}
+        childLabel={selectedChildCount() ? subagentsCopy().activity.agentsCount(String(selectedChildCount())) : undefined}>
         <Show when={sideParent()}>
           <div class="flower-status-side-actions">
             <button ref={sideLauncher} type="button" class="flower-status-shortcut flower-side-trigger" aria-label={copy().threadList.sideChats} aria-expanded={sideChats.active()}
@@ -16580,6 +16584,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 <span class="flower-computer-entry-label" role="status" data-floe-progress-shimmer={livePresentationConfirmed() && computerStageSessionState() === 'running' ? 'text' : undefined}>{computerStageEntryLabel()}</span>
               </button>
             </Show></Show>}</For>
+            {statusToggle()}
             <Show when={headerMoreActions().length > 0}>
               <Dropdown align="end" triggerClass="flower-header-icon-button" triggerAriaLabel={copy().chat.media.more}
                 trigger={<span class="inline-flex" title={copy().chat.media.more}><MoreHorizontal aria-hidden="true" /></span>}

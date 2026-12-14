@@ -5,7 +5,7 @@ import { commands, page } from 'vitest/browser';
 import { startHotInteraction } from '@floegence/floe-webapp-core';
 import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerToolCallPreview, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
-import { adapter, liveBootstrap, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, liveBootstrap, openThreadStatus, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
 const titleText = '搜索 BrowserBench bilingual long-horizon browser agent 👩🏽‍💻 é 浏览器任务';
@@ -61,6 +61,7 @@ async function mount(initial = [tool('history', 'success')], child = false, body
   if (child) {
     await waitFor(() => root.textContent?.includes('Plan deploy') === true);
     values.push({ schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id, child_change: { thread_id: summary.thread_id, summary, count: 1 } }); wake?.();
+    await openThreadStatus(root);
     await waitFor(() => Boolean(root.querySelector('[data-flower-subagent-row]')));
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     document.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();
@@ -724,6 +725,7 @@ it('prepares a reopened child against its new baseline without exposing the cach
   const release = delayChildRead([tool('child-old', 'success'), tool('child-running', 'success'),
     { id: 'child-prose', kind: 'assistant', ordinal: 3, text: 'Finished while the child was closed.', turn_id: 'turn', run_id: 'run' },
     tool('child-catchup')]);
+  await openThreadStatus(parentRoot);
   await waitFor(() => Boolean(parentRoot.querySelector('[data-flower-subagent-row="0"]')));
   parentRoot.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();
   await waitFor(() => loadChild.mock.calls.length === 2);

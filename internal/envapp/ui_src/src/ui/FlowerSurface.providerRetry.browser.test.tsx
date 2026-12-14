@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest';
 import { createSignal } from 'solid-js';
 import { page } from 'vitest/browser';
 import type { FlowerLiveStreamEnvelope, FlowerThreadSnapshot } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, runtimeCurrentView, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, runtimeCurrentView, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 it.each([[1100, 'stop'], [420, 'stop'], [1100, 'success'], [1100, 'failure'], [420, 'failure'], [420, 'eof']] as const)('keeps provider recovery in one turn at width %s through %s', async (width, outcome) => {
   await page.viewport(width, 850);
@@ -134,6 +134,7 @@ it('shows the same retry deadline in a narrow SubAgent window', async () => {
     loadThread: vi.fn(async () => liveBootstrap(parent)), loadSubagentDetail: vi.fn(async () => detail),
   }, { focusThreadRequest: { request_id: 'child-retry', thread_id: parent.thread_id } });
   runtime.style.height = '850px';
+  await openThreadStatus(runtime);
   await waitFor(() => runtime.querySelector('[data-flower-subagent-row]') != null);
   await waitFor(() => document.querySelector('[data-flower-subagent-row]') != null);
   document.querySelector<HTMLButtonElement>('[data-flower-subagent-row]')!.click();

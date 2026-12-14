@@ -22,6 +22,7 @@ import {
   inputRequest,
   launchReceipt,
   liveBootstrap,
+  openThreadStatus,
   readStatus,
   renderSurfaceWithAdapter,
   renderSurfaceWithAdapterProps,
@@ -120,6 +121,7 @@ describe('Flower final thread cache and workspace transport', () => {
       await waitFor(() => runtime.querySelector('main')?.getAttribute('data-flower-selected-thread-id') === root.thread_id
         && runtime.querySelector('main')?.getAttribute('data-flower-selected-thread-loading') === 'false');
     }
+    await openThreadStatus(runtime);
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     document.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();
     await waitFor(() => Boolean(document.querySelector('.flower-subagent-detail-loading')));
@@ -432,6 +434,7 @@ describe('Flower final thread cache and workspace transport', () => {
       child_change: { thread_id: child.thread_id, summary: child, count: 1 },
     });
 
+    await openThreadStatus(runtime);
     await waitFor(() => runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
     expect(runtime.querySelector(`[data-thread-id="${child.thread_id}"]`)).toBeNull();
     await waitFor(() => Boolean(document.querySelector(`[data-flower-subagent-row="0"]`)));
@@ -736,6 +739,7 @@ describe('Flower final thread cache and workspace transport', () => {
       thread_id: parent.thread_id,
       child_change: { thread_id: child.thread_id, summary: child, count: 1 },
     });
+    await openThreadStatus(runtime);
     await waitFor(() => runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     (document.querySelector('[data-flower-subagent-row="0"]') as HTMLButtonElement).click();

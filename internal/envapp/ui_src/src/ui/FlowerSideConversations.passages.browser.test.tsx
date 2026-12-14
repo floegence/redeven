@@ -8,7 +8,7 @@ import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import { createI18nHelpers } from './i18n/createI18n';
 import { loadEnvAppDictionary, type EnvAppTranslationKey } from './i18n/locales';
-import { TestFlowerSurface, adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { TestFlowerSurface, adapter, deferred, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { GlobalFlowerContextMenu } from '../../../../flower_ui/src/GlobalFlowerContextMenu';
 import { DEFAULT_FLOWER_SURFACE_COPY as labels } from '../../../../flower_ui/src/copy';
 import type { SideConversationAdapter } from '../../../../flower_ui/src/sideConversation';
@@ -344,12 +344,13 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   onTestFinished(()=>{dispose();root.remove();});
   const button = (selector:string, label:string) => [...document.querySelectorAll<HTMLButtonElement>(selector)].find(el=>el.textContent?.trim()===label);
   const openChild = async () => {
+    await openThreadStatus(root);
     await userEvent.click(root.querySelector('.flower-side-trigger')!);
     await waitFor(()=>!!root.querySelector('.flower-side-row'));
     await userEvent.click(root.querySelector('.flower-side-row')!);
     await waitFor(()=>root.querySelectorAll('.flower-side-message p').length===2);
   };
-  await waitFor(()=>!!root.querySelector('.flower-side-trigger'));
+  await waitFor(()=>!!root.querySelector('.flower-thread-status-toggle'));
   const parentComposer = () => root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
   parentComposer().value='Keep this parent draft';parentComposer().dispatchEvent(new Event('input',{bubbles:true}));
   await openChild();
@@ -444,6 +445,7 @@ it.each([false, true])('keeps a new conversation’s first send in the main pane
   onTestFinished(() => { dispose(); root.remove(); });
   const trigger = () => root.querySelector<HTMLButtonElement>('.flower-side-trigger');
   const pane = () => root.querySelector('.flower-side-conversation');
+  await openThreadStatus(root);
   await waitFor(() => !!trigger());
   if (previouslyOpen) {
     await userEvent.click(trigger()!);
@@ -462,6 +464,7 @@ it.each([false, true])('keeps a new conversation’s first send in the main pane
   expect(pane()).toBeNull();
   receipt.resolve({client_request_id: launch.client_request_id, thread_id: created.thread_id,
     current: {thread_id: created.thread_id, view_version: 1, activity: 'idle'}});
+  await openThreadStatus(root);
   await waitFor(() => !!trigger() && root.textContent!.includes('Hello from the new conversation'));
   expect(trigger()!.getAttribute('aria-expanded')).toBe('false');
   expect(pane()).toBeNull();
@@ -469,7 +472,8 @@ it.each([false, true])('keeps a new conversation’s first send in the main pane
   await userEvent.click(trigger()!);
   expect(pane()).toBeTruthy();
   await userEvent.click(root.querySelector<HTMLButtonElement>(`[data-thread-id="${previous.thread_id}"] button`)!);
-  await waitFor(() => !!trigger() && root.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === previous.thread_id);
+  await waitFor(() => root.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === previous.thread_id);
+  await openThreadStatus(root);
   expect(Boolean(pane())).toBe(previouslyOpen);
 });
 
@@ -490,8 +494,10 @@ it('remembers the side pane independently when switching to a conversation with 
   const pane = () => root.querySelector('.flower-side-conversation');
   const select = async (id: string) => {
     await userEvent.click(root.querySelector<HTMLButtonElement>(`[data-thread-id="${id}"] button`)!);
-    await waitFor(() => !!trigger() && root.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === id);
+    await waitFor(() => root.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === id);
+    await openThreadStatus(root);
   };
+  await openThreadStatus(root);
   await waitFor(() => !!trigger());
   await userEvent.click(trigger()!);
   await waitFor(() => pane()?.textContent?.includes('Tide chart') === true);
@@ -542,7 +548,7 @@ it.each([false, true])('places the private answer toolbar only at a confirmed fi
   const dispose = render(() => <TestFlowerSurface adapter={host} copy={labels} notify={vi.fn()}
     focusThreadRequest={{request_id:'private-answer',thread_id:parent.thread_id}}/>,root);
   onTestFinished(() => {dispose(); root.remove(); clipboard.mockRestore();});
-  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  await openThreadStatus(root);
   await userEvent.click(root.querySelector('.flower-side-trigger')!);
   await waitFor(() => !!root.querySelector('.flower-side-row'));
   await userEvent.click(root.querySelector('.flower-side-row')!);
@@ -607,7 +613,7 @@ it('shows the private user message time and actions together and previews its ow
   const dispose = render(() => <TestFlowerSurface adapter={host} copy={labels} notify={vi.fn()}
     focusThreadRequest={{request_id: 'actions', thread_id: parent.thread_id}} />,root);
   onTestFinished(() => {dispose();root.remove();});
-  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  await openThreadStatus(root);
   await userEvent.click(root.querySelector('.flower-side-trigger')!);
   await waitFor(() => !!root.querySelector('.flower-side-row'));
   await userEvent.click(root.querySelector('.flower-side-row')!);
@@ -683,7 +689,7 @@ it('resumes only the displayed private execution from its empty composer', async
   const dispose = render(() => <TestFlowerSurface adapter={host} copy={labels} notify={vi.fn()}
     focusThreadRequest={{request_id: 'open', thread_id: parent.thread_id}} />, root);
   onTestFinished(() => { dispose(); root.remove(); });
-  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  await openThreadStatus(root);
   await userEvent.click(root.querySelector('.flower-side-trigger')!);
   await waitFor(() => !!root.querySelector('.flower-side-row'));
   await userEvent.click(root.querySelector('.flower-side-row')!);
@@ -811,7 +817,7 @@ it('keeps transcript spacing and fetch headings consistent across parent and pri
   const root = document.createElement('div'); root.style.height = '100vh'; document.body.append(root);
   const dispose = render(() => <TestFlowerSurface adapter={host} copy={copy} notify={vi.fn()} focusThreadRequest={{request_id: 'open', thread_id: 'parent'}}/>, root);
   onTestFinished(() => { dispose(); root.remove(); });
-  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  await openThreadStatus(root);
   await userEvent.click(root.querySelector('.flower-side-trigger')!);
   await waitFor(() => !!root.querySelector('.flower-side-row'));
   await userEvent.click(root.querySelector('.flower-side-row')!);
@@ -876,7 +882,7 @@ it.each(['pending', 'answered', 'deferred'] as const)('spaces only visible inter
     }, start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn()};
   const root = renderSurfaceWithAdapterProps({...adapter(), ...parentHistory, reading: {...parentHistory.reading, details: loadDetails}, listThreads: async () => [parent], sideConversations: side},
     {focusThreadRequest: {request_id: 'open', thread_id: parent.thread_id}});
-  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  await openThreadStatus(root);
   await userEvent.click(root.querySelector('.flower-side-trigger')!);
   await waitFor(() => !!root.querySelector('.flower-side-row'));
   await userEvent.click(root.querySelector('.flower-side-row')!);
@@ -1201,7 +1207,7 @@ it('keeps the admitted first question in the child until its published user row 
   root.style.height = '100vh';
   const dispose = render(() => <TestFlowerSurface adapter={host} copy={copy} notify={vi.fn()} focusThreadRequest={{request_id:'parent',thread_id:parent.thread_id}}/>,root);
   onTestFinished(() => {dispose();root.remove();});
-  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  await openThreadStatus(root);
   const newSide = root.querySelector<HTMLButtonElement>(`.flower-status-card button[aria-label="${copy.threadList.newSideChat}"]`)!;
   await userEvent.click(newSide);
   const field = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
@@ -1660,20 +1666,21 @@ it('keeps the status card in the message viewport and opens private conversation
   const dispose = render(() => <TestFlowerSurface adapter={host} notify={vi.fn()}
     focusThreadRequest={focus()} />, root);
   onTestFinished(() => { dispose(); root.remove(); });
-  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  await openThreadStatus(root);
   const trigger = () => root.querySelector<HTMLButtonElement>('.flower-side-trigger')!;
   const header = root.querySelector<HTMLElement>('.flower-chat-header')!;
   const region = root.querySelector<HTMLElement>('.flower-transcript-region')!;
   const card = region.querySelector<HTMLElement>('.flower-status-float')!;
-  const toggle = card.querySelector<HTMLButtonElement>('.flower-thread-status-toggle')!;
+  const toggle = header.querySelector<HTMLButtonElement>('.flower-thread-status-toggle')!;
   expect(card.contains(trigger())).toBe(true);
   expect(card.querySelector('.flower-status-subagents')).toBeNull();
   expect(card.querySelector('[aria-label="Conversation files"]')).not.toBeNull();
   expect(header.querySelector('.flower-side-trigger, .flower-status-subagents, [aria-label="Conversation files"]')).toBeNull();
   expect(getComputedStyle(card).position).toBe('absolute');
   const bounds = region.getBoundingClientRect(), floating = card.getBoundingClientRect();
-  expect(floating.top - bounds.top).toBeGreaterThanOrEqual(0);
-  expect(floating.top - bounds.top).toBeLessThan(20);
+  expect(floating.top).toBeGreaterThanOrEqual(region.querySelector('.flower-transcript-stack')!.getBoundingClientRect().bottom);
+  expect(bounds.bottom - floating.bottom).toBeGreaterThanOrEqual(0);
+  expect(bounds.bottom - floating.bottom).toBeLessThan(20);
   expect(bounds.right - floating.right).toBeGreaterThanOrEqual(0);
   expect(bounds.right - floating.right).toBeLessThan(20);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
@@ -1720,8 +1727,9 @@ it('keeps the status card in the message viewport and opens private conversation
   expect(width()).toBe(remembered);
   const close = () => userEvent.click(root.querySelector('.flower-side-close')!);
   await close();
-  expect(document.activeElement).toBe(trigger());
+  expect(document.activeElement).toBe(header.querySelector('.flower-thread-status-toggle'));
   await page.viewport(740, 840);
+  await openThreadStatus(root);
   trigger().click();
   const narrow = root.querySelector<HTMLElement>('.flower-side-conversation')!;
   const enter = narrow.getAnimations()[0];
@@ -1734,6 +1742,7 @@ it('keeps the status card in the message viewport and opens private conversation
   const media = commands as unknown as { emulateMediaPreferences: (options: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
   await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
   try {
+    await openThreadStatus(root);
     trigger().click();
     expect(root.querySelector('.flower-side-conversation')!.getAnimations()).toHaveLength(0);
     expect(width()).toBe(remembered);

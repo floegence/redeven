@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation sidebar
 tags: [flower, sidebar, navigation, pins, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-08"
+reviewed_at: "2026-12-13"
 ---
 # Summary
 
@@ -21,7 +21,9 @@ Desktop prefers 272 CSS px (220–512), leaving 480px for content. Below 700px u
 
 The desktop header uses a 32px row, 12px title and 28px actions (44px for touch). Edit the title by ThreadID during loading and execution. The pencil supports keyboard and touch. The header provides computer assistance and More groups connection and settings actions.
 
-The selected conversation opens with a compact status card floating at the top right of its message viewport. Its round list button stays in place while the panel opens and closes. Escape returns focus to the button. The panel and its disclosures respect reduced motion. The card shows background commands and provides access to side conversations and conversation files. Each [subagent](flower-subagent-detail.md) row shows its name and status and opens its detail directly. Conversation history stays in the transcript. Embedded hosts own their action layout.
+The conversation header or companion island owns one status button. Omit it when there are no actions, tasks, commands or errors. A closed button shows the command count or a child-task indicator. The panel provides side conversations, files and background commands. Each [subagent](flower-subagent-detail.md) row opens its detail directly. Embedded hosts own their action layout.
+
+Show status automatically only when the full card fits beside the centered reading column with at least 8 CSS px clearance. Check available width on resize, not on scroll or streamed content. Otherwise open a bottom sheet above the composer on request. Neither presentation changes transcript padding, width, height or scroll position. Preserve a manual close across resizes. Reading, focusing another control or clicking outside the sheet in the chat dismisses it. Down Arrow enters the panel; Escape restores button focus. Respect reduced motion and reset disclosure on conversation change.
 
 Opening side conversations focuses the first-message composer when the complete canonical list is empty and creation is allowed. Loading, errors and pending synchronization are not empty. Opening and typing create no child; Send starts it. If the result is unknown, explicit retry reuses the frozen first request. In a nonempty list, rows keep their ThreadID identity across refreshes, and Back restores focus to the selected row if present. Titles, status, time and delete actions remain readable at narrow widths. Reduced motion skips row and composer entry animations.
 
@@ -72,5 +74,7 @@ Keep loaded side-conversation rows visible while refreshing the same parent and 
 [Storage](../ai/flower-storage-ownership-and-migrations.md) owns upgrades; [read state](flower-read-state.md) owns acknowledgement. Detail success proves no seen content.
 
 # Evidence
+
+`FlowerSurface.replyLoading.browser.test.tsx` checks first-message hit testing, frame-by-frame stability, responsive placement and refresh. `FlowerThreadStatus.browser.test.tsx` checks the companion island, empty inventory, switching, keyboard focus, reversible motion and command access.
 
 FlowerThreadList.directory.browser.test.tsx covers native pointer/touch/cancel/disclosure/focus/pins/locales/persistence, both painted label layers, breakpoint resize and interrupted selection; FlowerSurface.mobile covers deferred reveal. FlowerSideConversations.passages.browser.test.tsx covers retaining remaining rows during delayed refresh after deletion. check_flower_sidebar_responsiveness.mjs verifies production Electron compact native/painted labels, motion/minification/reduced motion/resize/one save/content/no extra fetch. check_flower_directory_persistence.mjs verifies restart and ephemeral partitions. Context-action browser/Electron checks cover immediate menus/edit/exact copy; runners clean owned resources.

@@ -116,6 +116,7 @@
 .flower-island-vitals svg { flex: none; color: var(--muted-foreground); }
 .flower-island-vitals b { font-weight: 540; font-variant-numeric: tabular-nums; color: var(--foreground); }
 .flower-island-actions { flex: none; gap: 4px; }
+.flower-island-actions .flower-thread-status-toggle { width: 26px; height: 26px; border-radius: var(--island-pill); }
 .flower-island-tool { width: 26px; height: 26px; justify-content: center; border-radius: 6px; color: var(--muted-foreground); }
 .flower-island-content { flex: 1; }
 .flower-island-list { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(44%) 4px 12px; align-content: start; column-gap: 9px; padding: 0 9px 4px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }

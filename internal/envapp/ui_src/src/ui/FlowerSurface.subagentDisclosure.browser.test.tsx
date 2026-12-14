@@ -5,7 +5,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { FlowerActivityItem, FlowerLiveStreamEnvelope } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
-import { activityItem, activityTimeline, adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { activityItem, activityTimeline, adapter, deferred, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const parentID = 'capsule-parent';
 const targets = Array.from({ length: 8 }, (_, index) => ({
@@ -67,6 +67,7 @@ describe('Subagent inline capsules', () => {
     onTestFinished(() => media.emulateMediaPreferences(defaultMedia));
     const { runtime } = mount([operation('wait', 'wait', 3)], 3);
     await waitFor(() => Boolean(row(runtime, 'wait')?.querySelector('[data-flower-subagent-capsule]')));
+    await openThreadStatus(runtime);
     await waitFor(() => Boolean(document.querySelector('.flower-status-subagents .flower-subagent-dropdown-row-running')));
     const selector = '.flower-subagent-status-indicator-running';
     const dots = [row(runtime, 'wait'), document.querySelector('.flower-subagent-dropdown-row-running')!]
@@ -703,7 +704,7 @@ describe('Subagent inline capsules', () => {
     const loadSubagentDetail = vi.fn(async (_parentID: string, childID: string) => subagentDetail({
       summary: summaries.find(summary => summary.thread_id === childID)!,
     }));
-    renderSurfaceWithAdapterProps({
+    const runtime = renderSurfaceWithAdapterProps({
       ...adapter(true),
       listThreads: vi.fn(async () => parents),
       loadThread: vi.fn(async (threadID: string) => liveBootstrap(parentByID.get(threadID)!)),
@@ -723,6 +724,7 @@ describe('Subagent inline capsules', () => {
     const openChild = async (parentID: string, title: string) => {
       await waitFor(() => selectedParent()?.dataset.flowerSelectedThreadId === parentID
         && selectedParent()?.dataset.flowerSelectedThreadLoading === 'false');
+      await openThreadStatus(runtime);
       const childRows = [...document.querySelectorAll<HTMLButtonElement>('button')]
         .filter(button => button.textContent?.includes(title));
       expect(childRows).toHaveLength(1);

@@ -12,7 +12,7 @@ import type {
   FlowerTaskFiles as TaskFiles,
   FlowerSurfaceAdapter,
 } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { adapter, thread, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, openThreadStatus, thread, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.navigation.testHarness';
 import { readingRoot, type FlowerReadingTransport, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
 import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import '../index.css';
@@ -51,6 +51,7 @@ it('opens delivered files with the shared desktop preview capability', async () 
   });
   await waitFor(() => Boolean([...surface.querySelectorAll('button')].find(button => button.textContent?.includes('Deploy plan'))));
   [...surface.querySelectorAll('button')].find(button => button.textContent?.includes('Deploy plan'))!.click();
+  await openThreadStatus(surface);
   await waitFor(() => Boolean(surface.querySelector('button[aria-label="Conversation files"]:not(:disabled)')));
   surface.querySelector<HTMLButtonElement>('button[aria-label="Conversation files"]')!.click();
   await waitFor(() => Boolean(document.querySelector('.flower-task-file-row')));
@@ -198,6 +199,7 @@ it.each([true, false])('offers a historical image source only with reading navig
     loadTaskMaterials:async()=>({items:[{id:'snapshot',locator:'media:v1:'+ 'a'.repeat(64),name:'Screenshot.png',mime:'image/png',size:100,kind:'media',url:'',item_id:'source-image',turn_id:'source-turn',created_at:'2026-10-28T12:00:10Z'}]})});
   await waitFor(()=>Boolean(surface.querySelector('[data-thread-id="source-thread"] button')));
   surface.querySelector<HTMLButtonElement>('[data-thread-id="source-thread"] button')!.click();
+  await openThreadStatus(surface);
   await waitFor(()=>Boolean(surface.querySelector('button[aria-label="Conversation files"]:not(:disabled)')));
   surface.querySelector<HTMLButtonElement>('button[aria-label="Conversation files"]')!.click();
   await waitFor(()=>Boolean(document.querySelector('.flower-task-files-dialog')));

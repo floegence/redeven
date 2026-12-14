@@ -3,7 +3,7 @@ import './flower-feature.css';
 import { page, userEvent } from 'vitest/browser';
 import { describe, expect, it, vi } from 'vitest';
 import type { FlowerSubagentDetail, FlowerSubagentInputOperation } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 function fixture() {
   const summary = subagentSummary();
@@ -25,6 +25,7 @@ async function mount(operate: (parent: string, child: string, input: FlowerSubag
   runtime.style.height = '850px';
   await waitFor(() => Boolean(runtime.querySelector(`[data-thread-id="${parent.thread_id}"] button`)));
   (runtime.querySelector(`[data-thread-id="${parent.thread_id}"] button`) as HTMLButtonElement).click();
+  await openThreadStatus(runtime);
   await waitFor(() => presented && Boolean(runtime.querySelector('[data-flower-subagent-row]')));
   await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row]')));
   (document.querySelector('[data-flower-subagent-row]') as HTMLButtonElement).click();

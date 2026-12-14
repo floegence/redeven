@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import type { FlowerSettingsSnapshot, FlowerSubagentDetail } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { withModelDirectoryFixture } from '../../../../flower_ui/testing/modelDirectoryFixture';
-import { adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, settingsSnapshot, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, settingsSnapshot, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 it.each([1280, 390])('floats settings loading and recovery without resizing a new chat at %i pixels', async width => {
@@ -85,6 +85,7 @@ it('keeps child loading and retry in the same floating stack without resizing it
   const loadSubagentDetail = vi.fn().mockImplementationOnce(() => pending.promise).mockImplementationOnce(() => retry.promise);
   const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [parent], loadThread: async () => liveBootstrap(parent), loadSubagentDetail }, { focusThreadRequest: { request_id: 'floating-child', thread_id: parent.thread_id } });
   root.style.height = '780px';
+  await openThreadStatus(root);
   await waitFor(() => Boolean(root.querySelector('[data-flower-subagent-row]')));
   await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row]')));
   document.querySelector<HTMLButtonElement>('[data-flower-subagent-row]')!.click();

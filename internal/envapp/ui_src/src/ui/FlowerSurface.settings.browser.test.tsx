@@ -3,7 +3,7 @@ import './flower-feature.css';
 
 import { expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { adapter, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, openThreadStatus, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.navigation.testHarness';
 
 it('shows conversation files in status and returns keyboard focus from settings to More', async () => {
   await page.viewport(1280, 900);
@@ -13,6 +13,7 @@ it('shows conversation files in status and returns keyboard focus from settings 
   const more = page.elementLocator(bar).getByRole('button', { name: 'More actions', exact: true });
   await expect.element(more).toBeVisible();
   expect(bar.getBoundingClientRect().height).toBe(32);
+  await openThreadStatus(runtime);
   const card = runtime.querySelector<HTMLElement>('.flower-transcript-region .flower-status-card')!;
   expect(card.querySelector<HTMLElement>('[aria-label="Conversation files"]')!.offsetHeight).toBeGreaterThanOrEqual(28);
   expect(bar.querySelector('[aria-label="Conversation files"]')).toBeNull();

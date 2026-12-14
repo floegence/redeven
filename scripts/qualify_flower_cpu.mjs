@@ -102,6 +102,8 @@ if (process.argv.includes('--build')) {
           await page.locator('main[data-flower-selected-thread-id=' + JSON.stringify(id) + '][data-flower-selected-thread-loading="false"]').waitFor();
         }
       }
+      const status = page.locator('.flower-thread-status-toggle');
+      if (await status.getAttribute('aria-expanded') !== 'true') await status.click();
       await page.locator('.flower-status-card [data-flower-subagent-row]').first().click();
       await page.locator(bodySelector + '[data-flower-message-id]:visible').first().waitFor();
       const dialog = page.getByRole('dialog').filter({ has: page.locator('[data-flower-subagent-detail="open"]') });
