@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-13: Exclude reasoning-only folds, distinguish repeated tool occurrences and bound Flower scroll catch-up after a burst.
+
 - 2026-12-13: Keep Flower status outside the reading column, with one header entry and an on-demand sheet when the gutter is too narrow.
 
 - 2026-12-13: Specify stable Flower tool baselines, paced follow after missed frames, reversible completion folds, Markdown handoff and user action focus during refresh.

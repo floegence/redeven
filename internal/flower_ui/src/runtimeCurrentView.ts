@@ -1,7 +1,7 @@
 import { isFlowerTurnKind } from './contracts/flowerTurnKind.generated';
 import { mapFlowerActivitySummary } from './flowerLiveMapper';
 import { validateParentEventPage } from './parentEventPage';
-import { flowerCurrentToolCallPreviews } from './toolCallPreview';
+import { flowerCurrentToolCallPreviews, flowerToolCallPreviewItemID } from './toolCallPreview';
 import { mapFlowerProviderRequestProgress, mapFlowerProviderTransportProgress } from './providerRequestProgress';
 import { sampleFlowerTurnClock } from './flowerTurnClock';
 import { mapFlowerCitationSources } from './chat/markdown/flowerCitations';
@@ -318,7 +318,7 @@ export function projectFlowerMessageItems(base: MessageOwner, items: readonly Pr
   for (const call of previews) {
     if (matchedCalls.has(JSON.stringify([call.turn_id, call.run_id, call.call_id]))) continue;
     messages.push({
-      id: `tool:${call.turn_id}:${call.call_id}`, thread_id: call.thread_id, turn_id: call.turn_id, run_id: call.run_id,
+      id: flowerToolCallPreviewItemID(call), thread_id: call.thread_id, turn_id: call.turn_id, run_id: call.run_id,
       role: 'assistant', content: '', status: 'streaming', created_at_ms: base.updated_at_ms,
       blocks: [{ type: 'tool-call-preview', call }],
     });

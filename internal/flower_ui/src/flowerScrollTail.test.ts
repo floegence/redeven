@@ -210,6 +210,27 @@ describe('Flower scroll tail controller', () => {
     controller.dispose();
   });
 
+  it.each([8, 16, 32])('settles a multi-viewport burst within one second without a final jump at %s ms cadence', interval => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ smoothContentGrowth: true, reducedMotionPreferred: () => false,
+      requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });
+    const metrics = createViewport();
+    controller.bind(metrics.viewport); controller.flushLayout();
+    const burst = 2000;
+    metrics.setScrollHeight(500 + burst); controller.measureAfterLayout();
+    const travel: number[] = [];
+    for (let time = interval; time <= 1000; time += interval) {
+      const previous = metrics.scrollTop();
+      raf.flushFrame(interval);
+      travel.push(metrics.scrollTop() - previous);
+    }
+    expect(Math.min(...travel)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...travel)).toBeLessThanOrEqual(burst * interval / 650 + 1);
+    expect(metrics.scrollTop()).toBe(400 + burst);
+    expect(raf.pending()).toBe(0);
+    controller.dispose();
+  });
+
   it.each([8, 16])('does not catch up a missed growth frame in a single jump at %s ms cadence', interval => {
     const raf = createRafHarness();
     const controller = createFlowerScrollTailController({ smoothContentGrowth: true, reducedMotionPreferred: () => false,

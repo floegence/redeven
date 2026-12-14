@@ -122,7 +122,11 @@ describe('Subagent immediate guidance controls', () => {
     const source = fixture().detail;
     const visible: FlowerSubagentDetail = { ...source, current: { ...source.current, items: ['stopped', 'effect_outcome_unknown'].map((reason, index) => ({ id: reason, kind: 'steering', text: `Retained instruction ${index}`, turn_id: 'child-turn-1', run_id: 'child-run-1', ordinal: index + 1, steering: { status: 'cancelled', reason } })) } };
     const { call } = await mount(async () => visible, async () => visible);
-    const resends = [...document.querySelectorAll<HTMLButtonElement>('.flower-steering-status button')];
+    const cancelled = document.querySelectorAll('.flower-subagent-detail-transcript [data-flower-steering-status="cancelled"]');
+    expect(cancelled).toHaveLength(2);
+    const resends = [...document.querySelectorAll<HTMLButtonElement>('[data-flower-steering-status] button')];
+    expect(resends[0].closest('[data-flower-message-id]')?.getAttribute('data-flower-message-id')).toBe('stopped');
+    expect(resends[0].checkVisibility()).toBe(true);
     expect(resends).toHaveLength(1); resends[0].click();
     await waitFor(() => call.mock.calls.length === 1);
     expect(call.mock.calls[0][2]).toMatchObject({ action: 'resend_steering', item_id: 'stopped' });

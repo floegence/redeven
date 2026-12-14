@@ -8,7 +8,7 @@ import { FlowerTurnPresentationError, projectFlowerRuntimeComponents, runtimeMes
 import { retainThinkingTiming } from './thinkingTiming';
 import { createMessageTextSource } from './messageTextSource';
 import { historyItemConfirmsPrefix, historyItemNeedsObservation, historyWindowForItems } from './historyWindowRetention';
-import { flowerCurrentToolCallPreviews } from './toolCallPreview';
+import { flowerCurrentToolCallPreviews, flowerToolCallPreviewItemID } from './toolCallPreview';
 import { retainThreadFileActivityTargets } from './fileActivityTargets';
 
 type ItemRecord = { item: FlowerRuntimeCurrentItem; bytes: number; preview?: FlowerRuntimeCurrentItem; retained?: boolean; displayText?: string };
@@ -680,7 +680,7 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
       const previewGrowth = Boolean(update.tool_call_previews) && priorPreviews.length > 0
         && priorPreviews.length === nextPreviews.length && priorPreviews.every((call, index) => {
           const value = nextPreviews[index];
-          return messages.get(`tool:${call.turn_id}:${call.call_id}`)?.value.blocks?.[0]?.type === 'tool-call-preview'
+          return messages.get(flowerToolCallPreviewItemID(call))?.value.blocks?.[0]?.type === 'tool-call-preview'
             && !call.arguments_complete && !value.arguments_complete && call.thread_id === value.thread_id
             && call.turn_id === value.turn_id && call.run_id === value.run_id && call.logical_request_id === value.logical_request_id
             && call.attempt_id === value.attempt_id && call.attempt_epoch === value.attempt_epoch

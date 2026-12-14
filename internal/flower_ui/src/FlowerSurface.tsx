@@ -1,6 +1,6 @@
 import { FlowerStopIcon } from './icons/FlowerStopIcon';
 import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
-import { createFlowerToolHeadings, formatActivityDuration } from './flowerToolHeadings';
+import { createFlowerToolHeadings, formatActivityDuration, thinkingDisclosureTiming } from './flowerToolHeadings';
 import { belongsInReadingTail } from './flowerReadingTail';
 import { deepActiveElement, composedEventTarget } from '@floegence/floe-webapp-core';
 import { applyFlowerChildChange, type FlowerChildChange } from './flowerChildDirectory';
@@ -12075,7 +12075,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     threadID: timeline.thread_id,
     runID: timeline.run_id,
     turnID: timeline.turn_id,
-    itemID: item.kind === 'tool' && item.tool_id ? item.tool_id : item.item_id,
+    itemID: item.item_id,
   });
 
   const activityItemHasVisiblePayload = (item: FlowerActivityItem): boolean => {
@@ -13608,14 +13608,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const markdown = createMemo(() => block().block_type === 'markdown');
     const thinking = createMemo(() => block().block_type === 'thinking');
     const thinkingLive = createMemo(() => thinking() && message().live === true);
-    const thinkingElapsed = createMemo(() => {
-      const timing = message().thinking_timing;
-      if (!timing) return thinkingLive() ? '' : copy().chat.thinkingTimingUnavailable;
-      const endedAt = timing.ended_at_ms ?? (thinkingLive() ? activityClockNow() : undefined);
-      if (endedAt === undefined) return copy().chat.thinkingTimingUnavailable;
-      const elapsed = Math.max(0, endedAt - timing.started_at_ms);
-      return elapsed < 1 ? '<1ms' : formatActivityDuration(elapsed);
-    });
     const reading = useReadingMessageOwner();
     const turnEnd = createMemo(() => reading ? () => reading.document.turn(reading.parent, reading.node.turn_id ?? '')?.ended_at : (viewportScope === transcriptScroll ? selectedTurnEnds : childTurnEnds)(thread()?.thread_id, message().turn_id));
     const AnswerFooter: Component = () => <Show when={showAnswerFooter()}>
@@ -13709,9 +13701,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             content={() => block().content}
             live={thinkingLive}
             liveConfirmed={livePresentationConfirmed}
-            elapsed={thinkingElapsed}
-            elapsedTitle={() => message().thinking_timing?.source === 'runtime' ? copy().chat.thinkingTimingDescription
-              : message().thinking_timing ? copy().chat.thinkingTimingObservedDescription : copy().chat.thinkingTimingUnavailableDescription}
+            {...thinkingDisclosureTiming(() => message().thinking_timing, thinkingLive, activityClockNow, copy)}
             label={() => thinkingLive() && livePresentationConfirmed() ? copy().chat.thinkingActiveLabel : copy().chat.thinkingLabel}
             expandLabel={() => copy().chat.expandThinking}
             collapseLabel={() => copy().chat.collapseThinking}

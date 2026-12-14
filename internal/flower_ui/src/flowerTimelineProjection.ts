@@ -114,7 +114,7 @@ function activityRenderableKey(threadID: string, messageID: string, block: Flowe
     threadID: block.thread_id,
     runID: block.run_id,
     turnID: block.turn_id,
-    itemID: firstItem.kind === 'tool' && firstItem.tool_id ? firstItem.tool_id : firstItem.item_id,
+    itemID: firstItem.item_id,
   })}`;
 }
 

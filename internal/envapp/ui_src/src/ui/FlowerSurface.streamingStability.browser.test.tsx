@@ -47,11 +47,13 @@ describe('Flower streaming presentation stability', () => {
     sections[0].scrollIntoView({ block: 'start' });
     // A scrollbar jump can expose a skipped section before its asynchronous
     // intersection callback. Its retained prose must already be paintable.
-    expect(row.querySelector('p')!.checkVisibility({ contentVisibilityAuto: true })).toBe(true);
+    const prose = row.querySelector<HTMLElement>('.flower-message-bubble-user .flower-message-plain-text')!;
+    expect(prose.checkVisibility({ contentVisibilityAuto: true })).toBe(true);
+    expect(prose.innerText).toContain('Message 1');
     await expect.poll(() => sections[0].dataset.flowerHistoryMounted).toBe('true');
     viewport.scrollTo({ top: 0, behavior: 'instant' });
     await expect.poll(() => viewport.scrollTop).toBe(0);
-    const text = document.createTreeWalker(row.querySelector('p')!, NodeFilter.SHOW_TEXT).nextNode()!;
+    const text = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT).nextNode()!;
     const selection = document.getSelection()!;
     const range = document.createRange(); range.setStart(text, 0); range.setEnd(text, 7);
     selection.removeAllRanges(); selection.addRange(range);

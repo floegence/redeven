@@ -75,7 +75,7 @@ export function createFlowerActivityTitleReveal(options: {
       else if (block.type === 'activity') {
         const activity = readPresentationValue(block.block);
         for (const item of activity.items) keys.push(flowerActivityIdentity({ threadID: activity.thread_id, turnID: activity.turn_id, runID: activity.run_id,
-          itemID: item.kind === 'tool' && item.tool_id ? item.tool_id : item.item_id }));
+          itemID: item.item_id }));
       }
     }
     if (!keys.length) return undefined;

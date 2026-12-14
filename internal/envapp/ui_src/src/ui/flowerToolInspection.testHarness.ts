@@ -2,8 +2,11 @@ import type { FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView } from '../../.
 import { waitFor } from './FlowerSurface.navigation.testHarness';
 
 export function withInspectionGroup(current: FlowerRuntimeCurrentView, activityID: string): FlowerRuntimeCurrentView {
-  const items = current.items?.flatMap((item): FlowerRuntimeCurrentItem[] => item.activity?.item_id === activityID
-    ? [item, { id: `inspection-${activityID}`, kind: 'thinking', text: 'Inspect the result.', turn_id: item.turn_id, run_id: item.run_id, ordinal: item.ordinal + 1 }]
+  const items = current.items?.flatMap((item): FlowerRuntimeCurrentItem[] => item.id === activityID && item.kind === 'tool'
+    ? [{ id: `inspection-${activityID}`, kind: 'tool', turn_id: item.turn_id, run_id: item.run_id, ordinal: item.ordinal,
+      activity: { item_id: `inspection-${activityID}`, tool_id: `inspection-${activityID}`, kind: 'tool', tool_name: 'file_read',
+        status: 'success', severity: 'info', needs_attention: false, requires_approval: false,
+        presentation: { renderer: 'file', label: 'Read project notes', payload: { operation: 'read', display_name: 'NOTES.md' } } } }, item]
     : [item]).map((item, index) => ({ ...item, ordinal: index + 1 }));
   return { ...current, items };
 }

@@ -7,13 +7,13 @@ reviewed_at: "2026-12-13"
 ---
 # Summary
 
-Desktop/Env group consecutive tools/adjacent thinking. Prose/users/interactions/compaction/approvals/non-tool errors and unconfirmed Goal operations break groups. Confirmed applied Goal sets and successful no-op Goal reviews bridge adjacent activity. Goal/Web Search calls remain tools. Scoped child calls/reports/completion/attention/waits join; unknown parent/other waits break.
+Desktop/Env group consecutive public activities. Prose/users/interactions/compaction/approvals/non-tool errors and unconfirmed Goal operations break groups. Confirmed applied Goal sets and successful no-op Goal reviews bridge adjacent activity. Goal/Web Search calls remain tools. Scoped child calls/reports/completion/attention/waits join; unknown parent/other waits break.
 
 # Contract
 
 ## Membership and counts
 
-Group ≥2 same-thread/turn/run nodes including a tool. First member anchors the disclosure through publication. Preserve thinking DOM, order and anchor choice. Saved search outcomes group with thinking and local tools. Headings/previews retain first query, additional count and reported sources, or page target and find pattern, through reopening. Inspect full terms and sources on demand. Show each unknown outcome once. Singletons may settle prior work and retain inspection. Answered inputs, uncertain parents and invalid outcomes break groups. Confirmed empty assistant text has no row or gap. A settled cancellation joins adjacent activities in its original position, including when background work settles later. Count cancellations separately from failures and label the canceled member on expansion. Deferred bodies, final replies, approvals and uncertain effects on canceled calls preserve boundaries. Unknown text proves no continuity. [Read interruptions](flower-activity-interaction.md#saved-output-and-interruptions)
+Group ≥2 same-thread/turn/run nodes including a tool. First member anchors the disclosure through publication. Hidden reasoning cannot create a group or a heading. Preserve published groups and their tool order. Saved search outcomes group with local tools. Headings/previews retain first query, additional count and reported sources, or page target and find pattern, through reopening. Inspect full terms and sources on demand. Show each unknown outcome once. Singletons may settle prior work and retain inspection. Answered inputs, uncertain parents and invalid outcomes break groups. Confirmed empty assistant text has no row or gap. A settled cancellation joins adjacent activities in its original position, including when background work settles later. Count cancellations separately from failures and label the canceled member on expansion. Deferred bodies, final replies, approvals and uncertain effects on canceled calls preserve boundaries. Unknown text proves no continuity. [Read interruptions](flower-activity-interaction.md#saved-output-and-interruptions)
 
 Show counts, failures and unconfirmed outcomes only with exact boundary/item/event coverage. Otherwise show the neutral group label. Sparse islands share maximal proof from accepted endpoints or ≤8 indexed reads per baseline. Streaming performs none. Scope changes, hidden prose/compaction/interactions and unknown, active or unsafe facts invalidate proof. Surviving endpoints retain ephemeral proof. Expand ≤40 members/page without tail resampling.
 
@@ -21,7 +21,7 @@ Show counts, failures and unconfirmed outcomes only with exact boundary/item/eve
 
 First paint uses the same sequence membership as publication. A single ordered projection within the turn starts or closes a group at each proven boundary, including intermediate draft prose. Each group owns its draft members, heading and counts. Publishing their members preserves the disclosure identity. Reading a sole sequence displays its members directly. If later prose makes the sequence independently foldable, only an explicit choice keeps it open. Public rows and previews follow the [transcript visibility contract](flower-live-timeline.md).
 
-Private conversations place live tools and thinking in their owning turn using the same timeline as the parent. Once that turn appears in the child's history, its disclosure reconciles current activity, counts and published members by thread, turn, run and item. Reads and actions use the child's parent-scoped adapter. Child message wrappers add no outer vertical margin; the shared timeline alone owns spacing between adjacent visible blocks.
+Private conversations place live tools in their owning turn using the same timeline as the parent. Once that turn appears in the child's history, its disclosure reconciles current activity, counts and published members by thread, turn, run and item. Reads and actions use the child's parent-scoped adapter. Child message wrappers add no outer vertical margin; the shared timeline alone owns spacing between adjacent visible blocks.
 
 In the published timeline a complete activity-only process starts behind one turn button showing turn status and known totals. While folded, the active turn shows its current activity on a separate, noninteractive line below that button. Opening a sole sequence reveals its members directly. Mixed prose, incomplete reading windows and attention boundaries retain their chronological rows. Count approval-bearing tools only from a complete process page. On inspection, use the matching authorized Floret item and leaf for the approval decision. Unknown decisions remain explicit. Pending actions stay in the composer, whose permission selector applies to the next turn.
 
@@ -29,7 +29,7 @@ Start groups collapsed. A group button shows either the current activity preview
 
 Localize draft reads and edit-receipt lookups separately. Fold live failed canvas reads by identical recorded validation cause only. Other tools, causes and unclassified errors stay separate. Error prose and hidden bodies cannot prove repetition.
 
-Mere visibility during paging does not expand a formerly standalone member. Retain actual focus, gesture, selection, inspected details, offsets and manual choices. Expansion exposes all members in order within one accessible controlled region before scroll correction. Omit inactive, uninspected interiors and empty wrappers. Retained collapsed details are hidden/inert. Preserve boundaries, previews, turn controls, anchors and title motion. Key choices by runtime/thread/tool. Visible thinking uses its displayed locator and the shared two-slot queue.
+Mere visibility during paging does not expand a formerly standalone member. Retain actual focus, gesture, selection, inspected details, offsets and manual choices. Expansion exposes public members in order within one accessible controlled region before scroll correction. Omit inactive, uninspected interiors and empty wrappers. Retained collapsed details are hidden/inert. Preserve boundaries, previews, turn controls, anchors and title motion. Key choices by execution and occurrence, even when a provider reuses a call ID. An argument preview shares the first call's projected item ID; it cannot rename another occurrence.
 
 ## Progressive completion
 
@@ -45,9 +45,9 @@ Space adjacent visible turn blocks 0.75 rem apart in main and private conversati
 
 In main and child timelines, a new live disclosure makes room over 220 ms, including its gap. When a folded heading changes or a published group replaces a live tool, retain its baseline and row height. Show the complete new label immediately, easing opacity from 0.82 to 1 over 180 ms. Do not translate the text, type over it, paint another copy or restart on clock ticks. Preserve the button, focus and final hit target. History, paging, manual reopening and reduced motion do not replay arrival. [Turn completion](flower-turn-process-disclosure.md#placement-and-motion)
 
-Align the full-width keyboard button with thinking, tool and Goal rows. Use a transparent resting surface and regular secondary text for settled work. Place the chevron beside the count, timing or description. On open emphasize the total, indent once, fade the body and rotate the chevron at final geometry. Draw the guide from the summary icon center to the last elbow. Keep its 1.5 rem hit area (2.75 rem touch) clear of controls. Deep fold restores the button to view. Reduced motion is immediate.
+Align the full-width keyboard button with tool and Goal rows. Use a transparent resting surface and regular secondary text for settled work. Place the chevron beside the count, timing or description. On open emphasize the total, indent once, fade the body and rotate the chevron at final geometry. Draw the guide from the summary icon center to the last elbow. Keep its 1.5 rem hit area (2.75 rem touch) clear of controls. Deep fold restores the button to view. Reduced motion is immediate.
 
-Use 13 px/18 px labels and 2 rem rows (2.75 rem coarse). Expanded sequences use native transcript scrolling without size limits. Bound thinking bodies to 20 rem/45% viewport and chain detail scrolling at edges. Support narrow, touch, focus and forced colors on both hosts.
+Use 13 px/18 px labels and 2 rem rows (2.75 rem coarse). Expanded sequences use native transcript scrolling without size limits. Chain detail scrolling at edges. Support narrow, touch, focus and forced colors on both hosts.
 
 # Boundaries
 
@@ -55,4 +55,4 @@ Grouping is presentation only. Canonical timeline, Activity and turn owners reta
 
 # Evidence
 
-`internal/flower_ui/src/flowerToolSequences.test.ts`, `internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx`, `internal/envapp/ui_src/src/ui/FlowerSurface.parentEvents.browser.test.tsx`, `FlowerToolSequenceNode.tsx`, `flowerToolSequenceLayout.ts`.
+`internal/flower_ui/src/flowerToolSequences.test.ts`, `internal/envapp/ui_src/src/ui/FlowerSurface.toolSequences.browser.test.tsx`, `FlowerSurface.readingSequence.browser.test.tsx`, `FlowerSurface.parentEvents.browser.test.tsx`, `FlowerToolSequenceNode.tsx`, `flowerToolSequenceLayout.ts`.

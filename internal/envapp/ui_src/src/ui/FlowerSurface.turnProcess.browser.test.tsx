@@ -90,7 +90,7 @@ it('shows the current tool heading on a folded published sequence until the turn
   expect(current.getAttribute('aria-expanded')).toBe('false');
 });
 
-it.each(['single', 'agent-goal'])('keeps thinking at the process edge and inside the folded %s sequence heading', async shape => {
+it.each(['single', 'agent-goal'])('excludes reasoning from the process edge and the folded %s sequence heading', async shape => {
   const seed = thread({ thread_id: 'thinking-owner', messages: [] });
   const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
   const thought = (id: string) => ({ id, ordinal: 1, turn_id: 'turn', run_id: 'run', kind: 'thinking' as const, live: true, text: `Thought ${id}`, created_at: process.created_at });
@@ -100,10 +100,12 @@ it.each(['single', 'agent-goal'])('keeps thinking at the process edge and inside
   const receipt: ReadingNode = { ...process, key: { kind: 'item', id: 'goal-receipt' }, item: { kind: 'goal', source_tool_item_id: goal.key.id, canonical_ordinal: 5 } };
   const trailing: ReadingNode = { ...group, key: { kind: 'sequence', id: 'trailing' }, tool_count: 2 };
   const grouped = shape === 'single' ? [group] : [goal, group, receipt, trailing];
+  const tools = (prefix: string, count: number): ReadingNode[] => Array.from({ length: count }, (_, index) => ({ ...process,
+    key: { kind: 'item', id: `${prefix}-${index}` }, tool: { name: 'terminal_exec', status: 'success', description: `Inspect ${prefix} ${index}` } }));
   let stage = 0, revision: number | undefined;
   const history = () => publishedTranscript(seed, [process], 0, { leaf: `leaf-${Math.min(stage, 2)}`, current: { view_version: stage + 1, activity: 'active', turn_id: 'turn', run_id: 'run', run_progress: { phase: 'streaming' },
     items: stage === 0 ? [thought('first')] : stage >= 3 ? [thought('second')] : [] }, turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } },
-    children: new Map([['turn', stage === 0 ? [] : stage === 1 ? [first] : grouped], ['first', [first]], ['trailing', []]]) });
+    children: new Map([['turn', stage === 0 ? [] : stage === 1 ? [first] : grouped], ['first', [first, ...tools('first', 4)]], ['trailing', tools('trailing', 2)]]) });
   const current = async () => (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
   const live = liveStream(await current());
   live.envelope({ schema_version: 3, kind: 'ready', observer_id: 'thinking', baseline_complete: true, summaries: [seed] });
@@ -113,24 +115,35 @@ it.each(['single', 'agent-goal'])('keeps thinking at the process edge and inside
     reading: { ...history().reading, page: read } }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
   root.style.height = '720px';
   const publish = async () => { stage++; const snapshot = await current(); live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current: snapshot, window: snapshot.window, reading_revision: revision }); };
-  const button = () => root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!;
   const header = () => root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
-  const preview = () => root.querySelector<HTMLElement>('.flower-turn-activity-preview');
-  await waitFor(() => Boolean(revision && preview()?.innerText.includes('Thinking')));
+  const checkPrivate = () => {
+    expect(root.querySelector('.flower-thinking-toggle, [data-flower-thinking-id]')).toBeNull();
+    expect(root.querySelector('.flower-chat-transcript')!.textContent).not.toMatch(/Thought first|Thought second|Thinking|Thought process/);
+  };
+  const processReads = () => read.mock.calls.filter(([, request]) => request.parent.kind === 'process').length;
+  await waitFor(() => Boolean(revision && processReads() && root.querySelector('[data-flower-progress-run-id="run"]')));
+  const processRow = root.querySelector<HTMLElement>('[data-flower-turn-id="turn"]')!;
+  expect(processRow.getBoundingClientRect().height).toBe(0);
+  expect(header()).toBeNull();
+  checkPrivate();
+  await publish();
+  await expect.poll(processReads).toBeGreaterThanOrEqual(2);
+  checkPrivate();
+  expect(header(), 'publishing reasoning alone must not create an empty disclosure').toBeNull();
+  expect(processRow.getBoundingClientRect().height).toBe(0);
+  await publish();
+  await expect.poll(processReads).toBeGreaterThanOrEqual(3);
+  await waitFor(() => !!header());
+  expect(header().getAttribute('aria-expanded')).toBe('false');
   const initial = header().getBoundingClientRect().top;
   await publish();
-  await expect.poll(() => preview()?.innerText).toContain('Thought process');
-  expect(button()).toBeNull();
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  checkPrivate();
   expect(Math.abs(header().getBoundingClientRect().top - initial)).toBeLessThanOrEqual(1);
-  await publish();
-  await expect.poll(() => read.mock.calls.filter(([, request]) => request.parent.kind === 'process').length).toBeGreaterThanOrEqual(3);
-  expect(header().getAttribute('aria-expanded')).toBe('false');
-  await publish();
-  await expect.poll(() => preview()?.innerText).toContain('Thinking');
-  expect(button()).toBeNull();
   expect(read.mock.calls.filter(([, request]) => request.parent.kind === 'sequence')).toHaveLength(0);
   await userEvent.click(header());
-  await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-body [data-flower-message-id="second"] .flower-thinking-toggle')));
+  await expect.poll(() => root.querySelectorAll('.flower-tool-sequence-body [data-flower-activity-status]').length).toBe(shape === 'single' ? 4 : 7);
+  checkPrivate();
 });
 
 it('keeps the reply paragraphs and table stationary as the active draft is published', async () => {
@@ -157,7 +170,8 @@ it('keeps the reply paragraphs and table stationary as the active draft is publi
     return [message?.querySelector('strong'), [...message?.querySelectorAll('p') ?? []].find(paragraph => paragraph.textContent === 'First paragraph.'), message?.querySelector('table')].map(element => element?.getBoundingClientRect().top);
   };
   await expect.poll(() => positions().every(value => value !== undefined)).toBe(true);
-  await expect.poll(() => root.querySelector('.flower-tool-sequence-toggle')?.textContent).toMatch(/Thought process|Thinking/);
+  await expect.poll(() => root.querySelector('.flower-tool-sequence-toggle')?.textContent).toBe('2 tool calls');
+  expect(root.textContent).not.toContain('Validate forecast.');
   const initial = positions(), frames = [initial];
   let sampling = true;
   const sample = () => { if (sampling) { frames.push(positions()); requestAnimationFrame(sample); } };
@@ -198,7 +212,7 @@ it('folds the agent goal and both adjacent sequences into one six-call disclosur
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
 });
 
-it('keeps the hosted search and both thoughts inside the five-call weather sequence', async () => {
+it('keeps all five weather tools including hosted search while excluding both thoughts', async () => {
   const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
   const group: ReadingNode = { ...process, key: { kind: 'sequence', id: 'fetch-1' }, tool_count: 5, failure_count: 2 };
   const tool = (id: string, name: string, status: string): ReadingNode => ({ ...process, key: { kind: 'item', id }, tool: { name, renderer: name, status } });
@@ -213,7 +227,9 @@ it('keeps the hosted search and both thoughts inside the five-call weather seque
   expect(root.querySelectorAll('.flower-thinking-toggle')).toHaveLength(0);
   await userEvent.click(toggle());
   await expect.poll(() => root.querySelectorAll('.flower-tool-sequence-body [data-flower-activity-status]').length).toBe(5);
-  expect(root.querySelectorAll('.flower-tool-sequence-body .flower-thinking-toggle')).toHaveLength(2);
+  expect(root.querySelectorAll('.flower-tool-sequence-body .flower-thinking-toggle')).toHaveLength(0);
+  expect([...root.querySelectorAll<HTMLElement>('.flower-tool-sequence-body [data-flower-activity-item-id]')].map(row => row.dataset.flowerActivityItemId))
+    .toEqual(['fetch-1', 'fetch-2', 'fetch-3', 'fetch-4', 'search']);
   expect(root.querySelector('.flower-tool-sequence-body')?.textContent).not.toContain('Outcome unknown');
   await userEvent.click(toggle());
   expect(toggle().getAttribute('aria-expanded')).toBe('false');
@@ -389,7 +405,8 @@ it('opens the latest stopped turn at its last progress while older stops and too
   expect(history.reading.page.mock.calls.map(([, request]) => [request.parent, request.direction, request.cursor?.anchor.id])).toEqual([[latest.key, 'before', undefined]]);
   toggle('latest')!.click();
   expect(toggle('latest')?.getAttribute('aria-expanded')).toBe('false');
-  expect(root.innerText).not.toContain('Recorded progress step 45.');
+  expect(document.getElementById(toggle('latest')!.getAttribute('aria-controls')!)!.inert).toBe(true);
+  await waitFor(() => !root.innerText.includes('Recorded progress step 45.'));
   root.querySelector<HTMLButtonElement>('[data-thread-id="peer"] button')!.click();
   await waitFor(() => other.loadHistory.mock.calls.length > 0 && !toggle('latest'));
   root.querySelector<HTMLButtonElement>('[data-thread-id="interrupted-tail"] button')!.click();
@@ -579,7 +596,12 @@ describe('completed turn process disclosure', () => {
     await waitFor(() => text.getAnimations().length === 1);
     const admission = text.getAnimations()[0];
     admission.pause();
+    const entrance = header.getAnimations().find(animation => (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'height' in frame))!;
+    entrance.pause();
+    entrance.currentTime = Number(entrance.effect!.getTiming().duration) / 2;
     const height = header.getBoundingClientRect().height;
+    expect(height).toBeGreaterThan(0);
+    expect(height).toBeLessThan(header.scrollHeight);
     live.push({ ...next, view_version: 4, activity: 'idle', last_outcome: 'completed', run_progress: undefined,
       turns: [initial.turns![0], turn({ turn_id: 'next', run_id: 'next-run', ended_at: '2026-10-11T12:00:00.800Z', elapsed_ms: 800, work_duration_ms: 800, waiting_ms: 0,
         intermediate_item_ids: [], final_item_ids: ['next-final'] })],
@@ -593,7 +615,11 @@ describe('completed turn process disclosure', () => {
     completion.pause();
     expect(header.querySelector('.flower-turn-header-text')).toBe(text);
     expect(header.querySelector('button')).toBeNull();
+    expect(header.getAnimations()).toContain(entrance);
     expect(header.getBoundingClientRect().height).toBe(height);
+    entrance.finish();
+    await waitFor(() => header.getAnimations().length === 0);
+    expect(header.getBoundingClientRect().height).toBe(header.scrollHeight);
     expect(message(root, 'next-final').textContent).toContain('Hi! How can I help?');
     expect(historical.getAnimations()).toHaveLength(0);
     if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') {
@@ -618,7 +644,8 @@ describe('completed turn process disclosure', () => {
     expect(header.querySelector('button')).toBeNull();
     const height = header.getBoundingClientRect().height;
     live.push({ ...current(), view_version: 2 });
-    await waitFor(() => Boolean(message(root, 'thinking')));
+    await waitFor(() => Boolean(message(root, 'progress') && message(root, 'final-a')));
+    expect(message(root, 'thinking')).toBeNull();
     expect(root.querySelector('.flower-turn-summary')).toBe(header);
     expect(header.getBoundingClientRect().height).toBe(height);
   });
@@ -1078,7 +1105,7 @@ describe('completed turn process disclosure', () => {
     await page.viewport(width, 900);
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     const final = message(root, 'final-a');
-    const thinking = root.querySelector('.flower-thinking-disclosure');
+    expect(root.querySelector('.flower-thinking-disclosure, [data-flower-message-id="thinking"]')).toBeNull();
     const top = final.getBoundingClientRect().top;
     const samples: number[] = [];
     let sampling = true;
@@ -1088,7 +1115,7 @@ describe('completed turn process disclosure', () => {
     await new Promise(resolve => setTimeout(resolve, 350));
     sampling = false;
     expect(summary(root)).toBeNull();
-    expect(root.querySelector('.flower-thinking-disclosure')).toBe(thinking);
+    expect(root.querySelector('.flower-thinking-disclosure, [data-flower-message-id="thinking"]')).toBeNull();
     expect(message(root, 'final-a')).toBe(final);
     expect(Math.max(...samples.map(value => Math.abs(value - top)))).toBeLessThanOrEqual(1);
   });
@@ -1333,12 +1360,13 @@ describe('completed turn process disclosure', () => {
   });
   it.each(['failed', 'cancelled', 'interrupted'] as const)('automatically folds %s work and keeps partial output visible', async (outcome) => {
     const { root, live } = await mount();
-    expect(root.querySelector('[data-flower-thinking-view="collapsed"]')).not.toBeNull();
+    expect(messageRow(root, 'thinking')).toBeNull();
+    expect(hidden(root, 'tool')).toBe(false);
     live.push(current(true, { last_outcome: outcome, turns: [turn({ outcome, intermediate_item_ids: ['progress'], final_item_ids: [], final_boundary_complete: false })] }));
     const outcomeNotice = () => root.querySelector(outcome === 'cancelled' ? '.flower-turn-ended' : '.flower-run-error');
     await waitFor(() => Boolean(outcomeNotice()));
     await waitFor(() => summary(root)?.getAttribute('aria-expanded') === 'false');
-    expect(hidden(root, 'thinking')).toBe(true);
+    expect(messageRow(root, 'thinking')).toBeNull();
     expect(hidden(root, 'tool')).toBe(true);
     expect(hidden(root, 'progress')).toBe(true);
     expect(hidden(root, 'final-a')).toBe(false);
@@ -1354,7 +1382,7 @@ describe('completed turn process disclosure', () => {
     live.push(continued(stopped));
     await waitFor(() => Boolean(message(root, 'next-user')));
     expect(summary(root)?.getAttribute('aria-expanded')).toBe('true');
-    expect(hidden(root, 'thinking')).toBe(false);
+    expect(messageRow(root, 'thinking')).toBeNull();
     expect(hidden(root, 'tool')).toBe(false);
     expect(hidden(root, 'progress')).toBe(false);
     expect(hidden(root, 'final-a')).toBe(false);
@@ -1482,7 +1510,8 @@ describe('completed turn process disclosure', () => {
     live.push(current(true));
     await waitFor(() => summary(root)?.getAttribute('aria-expanded') === 'true');
     expect(hidden(root, 'progress')).toBe(false);
-    expect(root.querySelector('.flower-thinking-disclosure')?.getAttribute('data-flower-thinking-view')).toBe('collapsed');
+    expect(messageRow(root, 'thinking')).toBeNull();
+    expect(root.textContent).not.toContain('Inspecting the evidence.');
     if (protection === 'tool') expect(message(root, 'tool').querySelector('[aria-expanded="true"]')).not.toBeNull();
     if (protection === 'selection') expect(document.getSelection()?.toString()).toContain('Intermediate progress report.');
     if (pointer) document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 42 }));
@@ -1492,21 +1521,29 @@ describe('completed turn process disclosure', () => {
     await new Promise((resolve) => setTimeout(resolve, 180));
     expect(summary(root)?.getAttribute('aria-expanded')).toBe('true');
   });
-  it('preserves an inspected thinking segment through completion and outer folding', async () => {
+  it('preserves an inspected tool through completion and outer folding without exposing reasoning', async () => {
     const { root, live } = await mount();
-    root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!.click();
-    expect(root.querySelector('[data-flower-thinking-view="expanded"]')).not.toBeNull();
+    const inspected = message(root, 'tool').querySelector<HTMLButtonElement>('button.flower-activity-inline-button')!;
+    inspected.click();
+    await waitFor(() => inspected.getAttribute('aria-expanded') === 'true');
+    const checkInspection = () => {
+      expect(message(root, 'tool').querySelector('button.flower-activity-inline-button')).toBe(inspected);
+      expect(inspected.getAttribute('aria-expanded')).toBe('true');
+      expect(messageRow(root, 'thinking')).toBeNull();
+    };
     (document.activeElement as HTMLElement | null)?.blur();
     live.push(current(true));
     await waitFor(() => summary(root)?.getAttribute('aria-expanded') === 'true');
-    expect(root.querySelector('.flower-thinking-disclosure')?.getAttribute('data-flower-thinking-view')).toBe('expanded');
-    expect(root.querySelector('[data-flower-thinking-view="expanded"]')).not.toBeNull();
+    checkInspection();
     summary(root)!.click();
     expect(summary(root)?.getAttribute('aria-expanded')).toBe('false');
+    await waitFor(() => !inspected.checkVisibility());
     summary(root)!.click();
-    expect(root.querySelector('[data-flower-thinking-view="expanded"]')).not.toBeNull();
+    await waitFor(() => inspected.checkVisibility());
+    checkInspection();
     live.push(current(true, { view_version: 3 }));
-    expect(root.querySelector('[data-flower-thinking-view="expanded"]')).not.toBeNull();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    checkInspection();
   });
   it('preserves manual disclosure across chat selection and complete detail replacement', async () => {
     const { root, live } = await mount(current(true));
@@ -1535,7 +1572,8 @@ describe('completed turn process disclosure', () => {
     const top = final.getBoundingClientRect().top;
     live.push({ ...current(true), items: [...content.map((item) => ({ ...item, live: false })), current(true).items!.at(-1)!] });
     await waitFor(() => summary(root)?.getAttribute('aria-expanded') === 'false');
-    await waitFor(() => ['thinking', 'progress', 'tool'].every(id =>
+    expect(messageRow(root, 'thinking')).toBeNull();
+    await waitFor(() => ['progress', 'tool'].every(id =>
       messageRow(root, id).querySelector('.flower-turn-row-viewport')?.getAttribute('data-state') === 'closed'));
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     expect(Math.abs(final.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
@@ -1547,7 +1585,7 @@ describe('completed turn process disclosure', () => {
     const { root } = await mount({ ...done, items: [...oldItems, ...done.items!], turns: [turn({ turn_id: 'old-turn', run_id: 'old-run', outcome: 'cancelled', intermediate_item_ids: [], final_item_ids: [], final_boundary_complete: false }), turn()] });
     expect(root.querySelectorAll('.flower-turn-summary-button')).toHaveLength(2);
     expect(summary(root)?.getAttribute('aria-expanded')).toBe('false');
-    expect(hidden(root, 'old-thinking')).toBe(true);
+    expect(messageRow(root, 'old-thinking')).toBeNull();
     expect(hidden(root, 'old-tool')).toBe(true);
     expect(hidden(root, 'old-progress')).toBe(false);
     expectEndedPresentation(root.querySelector<HTMLElement>('.flower-turn-ended')!, 'Stopped');
@@ -1734,7 +1772,7 @@ describe('completed turn process disclosure', () => {
     await waitFor(() => Boolean(document.querySelector('.flower-subagent-detail-transcript .flower-turn-summary-button')));
     const detail = document.querySelector<HTMLElement>('.flower-subagent-detail-transcript')!;
     expect(summary(detail)?.getAttribute('aria-expanded')).toBe('false');
-    expect(hidden(detail, 'thinking')).toBe(true);
+    expect(messageRow(detail, 'thinking')).toBeNull();
     expect(hidden(detail, 'progress')).toBe(history === 'canonical'); expect(hidden(detail, 'final-a')).toBe(false);
     const final = message(detail, 'final-a'); summary(detail)!.click();
     expect(message(detail, 'final-a')).toBe(final);
@@ -1763,6 +1801,7 @@ describe('completed turn process disclosure', () => {
     expect(requests.map(request => request.parent)).toEqual([process.key]);
     summary(root)!.click();
     await waitFor(() => summary(root)?.getAttribute('aria-expanded') === 'false');
+    await waitFor(() => !message(root, 'progress')?.checkVisibility());
     expect(visibleOrder()).toEqual(collapsed);
   });
   it('collapses typed legacy process while retaining every assistant reply and manual choice', async () => {
@@ -1770,7 +1809,7 @@ describe('completed turn process disclosure', () => {
     const { root, live } = await mount(legacy);
     expect(summary(root)?.getAttribute('aria-expanded')).toBe('false');
     expect(hidden(root, 'progress')).toBe(false);
-    expect(hidden(root, 'thinking')).toBe(true);
+    expect(messageRow(root, 'thinking')).toBeNull();
     expect(hidden(root, 'tool')).toBe(true);
     expect(hidden(root, 'final-a')).toBe(false);
     expect(hidden(root, 'final-b')).toBe(false);
@@ -1779,7 +1818,7 @@ describe('completed turn process disclosure', () => {
     const toolButton = message(root, 'tool').querySelector<HTMLButtonElement>('button')!;
     toolButton.focus(); summary(root)!.click();
     expect(document.activeElement).toBe(summary(root));
-    expect(hidden(root, 'thinking')).toBe(true);
+    expect(messageRow(root, 'thinking')).toBeNull();
     expect(hidden(root, 'tool')).toBe(true);
     expect(hidden(root, 'progress')).toBe(false);
     expect(hidden(root, 'final-a')).toBe(false);
@@ -1808,13 +1847,13 @@ describe('completed turn process disclosure', () => {
     expect(buttons.map((button) => button.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
     expect(buttons[0].textContent).toContain('1 minute 31 seconds');
     expect(buttons[1].textContent).toContain('8 seconds');
-    expect(hidden(root, 'old-thinking')).toBe(true);
+    expect(messageRow(root, 'old-thinking')).toBeNull();
     expect(hidden(root, 'old-tool')).toBe(true);
     expect(hidden(root, 'old-final-a')).toBe(false);
     expect(hidden(root, 'old-final-b')).toBe(false);
     expect(root.querySelector('.flower-turn-ended')?.textContent).toBe('Stopped');
     expect(buttons[1].getAttribute('aria-expanded')).toBe('false');
-    expect(hidden(root, 'thinking')).toBe(true);
+    expect(messageRow(root, 'thinking')).toBeNull();
     expect(hidden(root, 'final-a')).toBe(false);
     buttons[0].click();
     expect(hidden(root, 'old-tool')).toBe(false);

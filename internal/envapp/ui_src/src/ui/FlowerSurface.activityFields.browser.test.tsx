@@ -24,7 +24,6 @@ describe('field-backed activity in the product surface', () => {
     await page.viewport(1280, 900);
     const seed = thread({ thread_id: 'computer-details', messages: [] });
     const callID = 'tool:turn:computer';
-    const itemID = source === 'published' ? callID : 'computer';
     const identity = { thread_id: seed.thread_id, item_id: callID, turn_id: 'turn', run_id: 'run' };
     const structure = deferred<void>();
     const payload = deferred<void>();
@@ -33,7 +32,7 @@ describe('field-backed activity in the product surface', () => {
       { path: '/payload/rows', kind: 'array' as const, count: Number(saved) }];
     const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'idle', view_version: 1, items: [{ id: callID,
       turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool',
-      activity: { item_id: itemID, tool_id: 'computer-call', tool_name: 'computer_exec', kind: 'tool', status: 'success', severity: 'normal' },
+      activity: { item_id: 'computer', tool_id: 'computer-call', tool_name: 'computer_exec', kind: 'tool', status: 'success', severity: 'normal' },
       activity_summary: { version: 'v1', label: 'Inspect animation', renderer: 'computer', fields },
     }] };
     const history = source === 'current' ? { loadHistory: async () => ({ current, thread: applyFlowerRuntimeCurrentView(seed, current) }) }
@@ -57,7 +56,7 @@ describe('field-backed activity in the product surface', () => {
     });
     const surface = renderSurfaceWithAdapterProps({ ...adapter(true), ...history, listThreads: async () => [seed], loadActivityStructure, loadActivityValue },
       { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id }, layout: true });
-    const row = () => surface.querySelector<HTMLElement>(`[data-flower-activity-item-id="${itemID}"]`)!;
+    const row = () => surface.querySelector<HTMLElement>(`[data-flower-activity-item-id="${callID}"]`)!;
     await vi.waitFor(() => expect(row()).toBeTruthy());
     const toggle = row().querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!;
     toggle.click();
@@ -175,8 +174,8 @@ describe('field-backed activity in the product surface', () => {
       },
     }, { focusThreadRequest: { request_id: 'atomic', thread_id: seed.thread_id } });
     root.style.height = '780px';
-    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="atomic"] button')));
-    const row = root.querySelector('[data-flower-activity-item-id="atomic"]')!;
+    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="tool:turn:atomic"] button')));
+    const row = root.querySelector('[data-flower-activity-item-id="tool:turn:atomic"]')!;
     const toggle = row.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!;
     toggle.click();
     await waitFor(() => loadActivityValue.mock.calls.length === 1);
@@ -236,7 +235,7 @@ describe('field-backed activity in the product surface', () => {
       },
     }, { focusThreadRequest: { request_id: 'open-patch', thread_id: seed.thread_id } });
     root.style.height = '780px';
-    const row = () => root.querySelector('[data-flower-activity-item-id="patch"]');
+    const row = () => root.querySelector('[data-flower-activity-item-id="tool:turn:patch"]');
     await waitFor(() => row()?.textContent?.replaceAll(/\s/gu, '').includes(label.replaceAll(/\s/gu, '')) === true);
     await new Promise(resolve => setTimeout(resolve, 150));
     expect(loadActivityValue).not.toHaveBeenCalled();
@@ -285,8 +284,8 @@ describe('field-backed activity in the product surface', () => {
       const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed],
         loadHistory: async () => ({ current, thread: applyFlowerRuntimeCurrentView(seed, current) }),
       }, { focusThreadRequest: { request_id: 'open-observer', thread_id: seed.thread_id } });
-      await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="inspect"]')));
-      const row = root.querySelector<HTMLElement>('[data-flower-activity-item-id="inspect"]')!;
+      await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="tool:turn:inspect"]')));
+      const row = root.querySelector<HTMLElement>('[data-flower-activity-item-id="tool:turn:inspect"]')!;
       const toggle = row.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!;
       expect(observed.has(row)).toBe(false);
       toggle.click();
@@ -360,7 +359,7 @@ describe('field-backed activity in the product surface', () => {
     const root = renderSurfaceWithAdapterProps({ ...adapter(true), ...history, listThreads: async () => [seed], loadActivityStructure, loadActivityValue, loadActivityField,
     }, { focusThreadRequest: { request_id: 'open-goal', thread_id: seed.thread_id } });
     root.style.height = '780px';
-    const row = () => root.querySelector(`[data-flower-activity-item-id="${source === 'paged' ? 'tool:turn:goal' : 'goal'}"]`);
+    const row = () => root.querySelector('[data-flower-activity-item-id="tool:turn:goal"]');
     await waitFor(() => row()?.textContent?.includes(heading) === true);
     expect(loadActivityStructure).not.toHaveBeenCalled();
     expect(loadActivityValue).not.toHaveBeenCalled();
@@ -416,10 +415,10 @@ describe('field-backed activity in the product surface', () => {
       },
     }, { focusThreadRequest: { request_id: 'open-fields', thread_id: seed.thread_id } });
     root.style.height = '780px';
-    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="call"] button')));
+    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="tool:turn:call"] button')));
     await new Promise(resolve => setTimeout(resolve, 150));
     expect(loadActivityValue).not.toHaveBeenCalled();
-    const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="call"] [data-flower-disclosure-trigger]')!;
+    const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="tool:turn:call"] [data-flower-disclosure-trigger]')!;
     toggle.click();
     await waitFor(() => Boolean(root.querySelector('.flower-activity-field-rows pre code')));
     expect(root.querySelector('.flower-activity-field-rows pre code')?.textContent).toContain('Before');
@@ -455,7 +454,7 @@ describe('field-backed activity in the product surface', () => {
     const item = (version: string) => ({ id: 'tool:turn:call', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool' as const,
       activity: { item_id: 'call', tool_id: 'call', tool_name: 'terminal_exec', kind: 'tool', status: 'running', severity: 'normal' },
       activity_summary: { version, label: 'Inspect output', renderer: 'terminal' as const, fields } });
-    const current = withInspectionGroup({ thread_id: seed.thread_id, turn_id: 'turn', run_id: 'run', activity: 'active', run_progress: { phase: 'tool_execution' }, view_version: 1, items: [item('v1')] }, 'call');
+    const current = withInspectionGroup({ thread_id: seed.thread_id, turn_id: 'turn', run_id: 'run', activity: 'active', run_progress: { phase: 'tool_execution' }, view_version: 1, items: [item('v1')] }, 'tool:turn:call');
     const events: FlowerLiveStreamEnvelope[] = [];
     let wake: (() => void) | undefined;
     let version = 1;
@@ -475,10 +474,10 @@ describe('field-backed activity in the product surface', () => {
       },
     }, { focusThreadRequest: { request_id: 'terminal-fields', thread_id: seed.thread_id } });
     root.style.height = '780px';
-    await openInspectionGroup(root, 'call');
-    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="call"] [data-flower-disclosure-trigger]')));
+    await openInspectionGroup(root, 'tool:turn:call');
+    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="tool:turn:call"] [data-flower-disclosure-trigger]')));
     expect(loadActivityValue).not.toHaveBeenCalled();
-    const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="call"] [data-flower-disclosure-trigger]')!;
+    const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="tool:turn:call"] [data-flower-disclosure-trigger]')!;
     toggle.click();
     let ticks = 0;
     const timer = setInterval(() => {
@@ -550,8 +549,8 @@ describe('field-backed activity in the product surface', () => {
       loadHistory: async () => ({ current, thread: applyFlowerRuntimeCurrentView(seed, current) }),
     }, { focusThreadRequest: { request_id: 'open-pending-terminal', thread_id: seed.thread_id } });
     root.style.height = '780px';
-    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="small"] [data-flower-disclosure-trigger]')));
-    root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="small"] [data-flower-disclosure-trigger]')!.click();
+    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="tool:turn:small"] [data-flower-disclosure-trigger]')));
+    root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="tool:turn:small"] [data-flower-disclosure-trigger]')!.click();
     await waitFor(() => loadActivityValue.mock.calls.length === 1);
     await new Promise(resolve => setTimeout(resolve, 100));
     expect(readTerminalProcess).not.toHaveBeenCalled();
@@ -594,10 +593,10 @@ describe('field-backed activity in the product surface', () => {
       },
     }, { focusThreadRequest: { request_id: 'open-long-output', thread_id: seed.thread_id } });
     root.style.height = '780px';
-    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="long"] [data-flower-disclosure-trigger]')));
+    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="tool:turn:long"] [data-flower-disclosure-trigger]')));
     expect(loadActivityValue).not.toHaveBeenCalled();
     expect(loadActivityField).not.toHaveBeenCalled();
-    const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="long"] [data-flower-disclosure-trigger]')!;
+    const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="tool:turn:long"] [data-flower-disclosure-trigger]')!;
     toggle.click();
     await waitFor(() => Boolean(root.querySelector('.flower-activity-field-viewport')?.textContent?.includes('retained output')));
     expect(delivered).toBeLessThanOrEqual(32768);
@@ -628,7 +627,7 @@ describe('field-backed activity in the product surface', () => {
         activity_summary: { version: 'v1', label: 'Read live output', renderer: 'terminal', fields: [
           { path: field.path, kind: field.kind, bytes: field.bytes }, { path: '/payload/command', kind: 'string', bytes: 7 },
           { path: '/payload/process_id', kind: 'string', bytes: 7 }, { path: '/payload/operation', kind: 'string', bytes: 4 }, { path: '/payload/first_seq', kind: 'scalar', value: 1 },
-          { path: '/payload/last_seq', kind: 'scalar', value: 3 }] } }] }, 'live');
+          { path: '/payload/last_seq', kind: 'scalar', value: 3 }] } }] }, 'tool:turn:live');
     const loadActivityValue: NonNullable<FlowerSurfaceAdapter['loadActivityValue']> = async (_thread, request) => ({
       thread_id: seed.thread_id, item_id: request.item_id, turn_id: 'turn', run_id: 'run', path: request.path,
       value: { command: 'inspect', process_id: 'process', operation: 'exec', first_seq: 1, last_seq: 3 }, text_fields: [field] });
@@ -650,9 +649,9 @@ describe('field-backed activity in the product surface', () => {
       },
     }, { focusThreadRequest: { request_id: 'live-fields', thread_id: seed.thread_id } });
     root.style.height = '780px';
-    await openInspectionGroup(root, 'live');
-    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="live"] [data-flower-disclosure-trigger]')));
-    const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="live"] [data-flower-disclosure-trigger]')!;
+    await openInspectionGroup(root, 'tool:turn:live');
+    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="tool:turn:live"] [data-flower-disclosure-trigger]')));
+    const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="tool:turn:live"] [data-flower-disclosure-trigger]')!;
     expect(readTerminalProcess).not.toHaveBeenCalled();
     toggle.click();
     await waitFor(() => Boolean(root.querySelector('.flower-activity-field-viewport')?.textContent?.includes('initial output')));
@@ -689,7 +688,7 @@ describe('field-backed activity in the product surface', () => {
         activity_summary: { version: 'v1', label: 'Read live output', renderer: 'terminal', fields: [
           { path: field.path, kind: field.kind, bytes: field.bytes }, { path: '/payload/command', kind: 'string', bytes: 7 },
           { path: '/payload/process_id', kind: 'string', bytes: 7 }, { path: '/payload/operation', kind: 'string', bytes: 4 }, { path: '/payload/first_seq', kind: 'scalar', value: 1 },
-          { path: '/payload/last_seq', kind: 'scalar', value: 3 }] } }] }, 'live');
+          { path: '/payload/last_seq', kind: 'scalar', value: 3 }] } }] }, 'tool:turn:live');
     const loadActivityValue: NonNullable<FlowerSurfaceAdapter['loadActivityValue']> = async (_thread, request) => ({
       thread_id: seed.thread_id, item_id: request.item_id, turn_id: 'turn', run_id: 'run', path: request.path,
       value: { command: 'inspect', process_id: 'process', operation: 'exec', first_seq: 1, last_seq: completed ? 4 : 3 }, text_fields: [{ ...field, source_id: completed ? 'final-output' : field.source_id, bytes: bytes.length }] });
@@ -719,9 +718,9 @@ describe('field-backed activity in the product surface', () => {
       },
     }, { focusThreadRequest: { request_id: 'live-fields', thread_id: seed.thread_id } });
     root.style.height = '780px';
-    await openInspectionGroup(root, 'live');
-    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="live"] [data-flower-disclosure-trigger]')));
-    const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="live"] [data-flower-disclosure-trigger]')!;
+    await openInspectionGroup(root, 'tool:turn:live');
+    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="tool:turn:live"] [data-flower-disclosure-trigger]')));
+    const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="tool:turn:live"] [data-flower-disclosure-trigger]')!;
     expect(readTerminalProcess).not.toHaveBeenCalled();
     toggle.click();
     await waitFor(() => Boolean(root.querySelector('.flower-activity-field-viewport')?.textContent?.includes('initial output')));
@@ -735,9 +734,10 @@ describe('field-backed activity in the product surface', () => {
     expect(readTerminalProcess.mock.calls[0][0].after_seq).toBe(3);
     await waitFor(() => pendingSignal !== undefined);
     completed = true; bytes = finalBytes;
-    const finished = { ...current.items![0], activity: { ...current.items![0].activity!, status: mode === 'completion' ? 'success' : 'running' },
-      activity_summary: { ...current.items![0].activity_summary!, version: 'v2', fields: [
-        ...current.items![0].activity_summary!.fields.filter(field => field.path !== '/payload/output' && field.path !== '/payload/last_seq'),
+    const live = current.items!.find(item => item.id === 'tool:turn:live')!;
+    const finished = { ...live, activity: { ...live.activity!, status: mode === 'completion' ? 'success' : 'running' },
+      activity_summary: { ...live.activity_summary!, version: 'v2', fields: [
+        ...live.activity_summary!.fields.filter(field => field.path !== '/payload/output' && field.path !== '/payload/last_seq'),
         { path: '/payload/output', kind: 'string' as const, bytes: finalBytes.length },
         { path: '/payload/last_seq', kind: 'scalar' as const, value: 4 },
       ] } };

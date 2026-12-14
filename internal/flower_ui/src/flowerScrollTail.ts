@@ -353,7 +353,7 @@ export function createFlowerScrollTailController(
     if (interval > 0) motion.frameInterval = interval;
     motion.timestamp = timestamp;
     const remaining = motion.bottom - motion.position;
-    const speedLimit = Math.max(GROWTH_SPEED_PX_PER_MS, remaining / GROWTH_BACKLOG_MS);
+    const speedLimit = Math.max(GROWTH_SPEED_PX_PER_MS, remaining / GROWTH_BACKLOG_MS, motion.velocity);
     const decay = Math.exp(-elapsed / GROWTH_RESPONSE_MS);
     const slope = remaining / GROWTH_RESPONSE_MS - motion.velocity;
     const step = remaining - (remaining + slope * elapsed) * decay;

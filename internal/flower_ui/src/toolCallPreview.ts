@@ -2,8 +2,12 @@ import type { FlowerRuntimeCurrentView, FlowerToolCallPreview } from './contract
 import { flowerActivityIdentity } from './flowerActivityIdentity';
 import { historicalToolName } from './historicalToolName';
 
+export function flowerToolCallPreviewItemID(call: FlowerToolCallPreview): string {
+  return `tool:${call.turn_id}:${call.call_id}`;
+}
+
 export function flowerToolCallPreviewIdentity(call: FlowerToolCallPreview): string {
-  return flowerActivityIdentity({ threadID: call.thread_id, turnID: call.turn_id, runID: call.run_id, itemID: call.call_id });
+  return flowerActivityIdentity({ threadID: call.thread_id, turnID: call.turn_id, runID: call.run_id, itemID: flowerToolCallPreviewItemID(call) });
 }
 
 /** Previews remain observations; they never become runtime items or invocations. */

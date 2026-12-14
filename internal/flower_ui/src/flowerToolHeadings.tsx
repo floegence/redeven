@@ -19,6 +19,20 @@ export const formatActivityDuration = (durationMs: number | undefined): string =
   return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
 };
 
+export function thinkingDisclosureTiming(timing: Accessor<FlowerChatMessage['thinking_timing']>, live: Accessor<boolean>, now: Accessor<number>, copy: Accessor<FlowerSurfaceCopy>) {
+  const elapsed = createMemo(() => {
+    const interval = timing();
+    if (!interval) return live() ? '' : copy().chat.thinkingTimingUnavailable;
+    const end = interval.ended_at_ms ?? (live() ? now() : undefined);
+    if (end === undefined) return copy().chat.thinkingTimingUnavailable;
+    const duration = end - interval.started_at_ms;
+    return duration < 1 ? '<1ms' : formatActivityDuration(duration);
+  });
+  const elapsedTitle = () => timing()?.source === 'runtime' ? copy().chat.thinkingTimingDescription
+    : timing() ? copy().chat.thinkingTimingObservedDescription : copy().chat.thinkingTimingUnavailableDescription;
+  return { elapsed, elapsedTitle };
+}
+
 export function createFlowerToolHeadings(copy: Accessor<FlowerSurfaceCopy>, livePresentationConfirmed: Accessor<boolean>, reducedMotionPreferred: Accessor<boolean>, activityClockNow: Accessor<number>) {
   const activityTitle = (title: FlowerActivityTitle, fileVerbLabel?: string) => {
     if (title.kind === 'file') {

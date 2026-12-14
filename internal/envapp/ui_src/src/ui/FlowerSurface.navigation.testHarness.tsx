@@ -581,6 +581,11 @@ export function runtimeCurrentView(
   ];
   let nextOrdinal = 0;
   const items: FlowerRuntimeCurrentItem[] = threadValue.messages.flatMap<FlowerRuntimeCurrentItem>((message) => {
+    const onlyBlock = message.blocks?.length === 1 && message.blocks[0];
+    if (onlyBlock && onlyBlock.type === 'thinking' && !message.content) {
+      return [{ id: message.id, turn_id: message.turn_id ?? activeTurnID, run_id: message.run_id ?? activeRunID,
+        ordinal: ++nextOrdinal, kind: 'thinking', text: onlyBlock.content, live: message.live }];
+    }
     const activity = message.blocks?.find((block) => block.type === 'activity-timeline');
     if (activity?.type === 'activity-timeline') {
       return activity.items.map((item) => ({

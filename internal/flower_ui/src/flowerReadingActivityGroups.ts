@@ -22,7 +22,7 @@ const goalOperation = (node: ReadingNode) => isGoalTool(node) && ((node.tool?.fa
 
 export function foldableTurnActivity(node: ReadingDisplayNode) {
   if (node.drafts && node.key.kind === 'item') return node.drafts.every(entry => entry.blocks.every(block => block.type === 'activity' || block.type === 'tool_preview' || block.type === 'content' && block.block_type === 'thinking'));
-  if (node.key.kind === 'sequence' || node.item?.kind === 'thinking' || settledCancellation(node)) return true;
+  if (node.key.kind === 'sequence' || settledCancellation(node)) return true;
   if (isGoalTool(node)) return goalOperation(node) === 'review';
   const tool = node.tool;
   return Boolean(tool && (tool.status === 'success' || tool.status === 'running' || tool.status === 'error')
@@ -30,7 +30,7 @@ export function foldableTurnActivity(node: ReadingDisplayNode) {
 }
 
 const activityBridge = (node: ReadingNode) => Boolean(goalOperation(node)) || settledCancellation(node);
-const sequenceable = (node: ReadingNode) => node.key.kind === 'sequence' || node.item?.kind === 'thinking' || activityBridge(node)
+const sequenceable = (node: ReadingNode) => node.key.kind === 'sequence' || activityBridge(node)
   || node.tool && !isGoalTool(node) && (node.tool.status === 'success' || node.tool.status === 'running' || node.tool.status === 'error') && ((node.tool.facts ?? 0) & ~errorPayloadFact) === 0;
 
 export function blankAssistant(node: ReadingNode) {
@@ -64,6 +64,7 @@ function projectReadingActivities(rows: readonly ReadingNode[], tail?: ProcessTa
   for (const row of rows) {
     if (row.turn_id !== turn || row.run_id !== run) flush();
     turn = row.turn_id; run = row.run_id;
+    if (row.item?.kind === 'thinking') continue;
     if (row.item?.source_tool_item_id || blankAssistant(row)) { bridge = true; continue; }
     if (!turn || !run || !sequenceable(row)) { flush(); result.push(row); continue; }
     const connects = activityBridge(row);

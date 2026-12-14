@@ -167,7 +167,7 @@ export function FlowerSideReading(props: {
     const tools = () => { const value = block(); return value.type === 'activity' ? value.block.items : []; };
     const preview = () => { const value = block(); return value.type === 'tool_preview' ? value.block : undefined; };
     return <><FlowerKeyedList each={tools()} identity={item => item.item_id}>{item => <FlowerToolSequenceNode tool nodeKey={flowerActivityIdentity({
-        threadID: props.child, turnID: entry().message.turn_id, runID: entry().message.run_id, itemID: item().kind === 'tool' && item().tool_id || item().item_id,
+        threadID: props.child, turnID: entry().message.turn_id, runID: entry().message.run_id, itemID: item().item_id,
       })}>{props.renderTool ? props.renderTool({threadID: props.child, connection, item, messageID: () => entry().message.id,
         timeline: () => { const row = block(); if (row.type !== 'activity') throw new Error('Tool owner changed.'); return row.block; },
         confirmed: () => matchesExecution(entry().message.turn_id, entry().message.run_id), reader: fields(), scroll: props.scroll, renderImage: props.renderImage})

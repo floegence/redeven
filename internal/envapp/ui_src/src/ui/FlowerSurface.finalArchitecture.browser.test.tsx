@@ -96,6 +96,19 @@ function completedTerminalThread() {
   });
 }
 
+async function expectTerminalTranscript(runtime: HTMLElement, timeout?: number) {
+  await waitFor(() => !!runtime.querySelector('[data-flower-message-id="terminal-answer"]'), timeout);
+  const transcript = runtime.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  expect([...transcript.querySelectorAll<HTMLElement>('[data-flower-message-id]')].map(row => row.dataset.flowerMessageId))
+    .toEqual(['terminal-user', 'terminal-tool-1', 'terminal-tool-2', 'terminal-answer']);
+  expect([...transcript.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')].map(row => row.dataset.flowerActivityItemId))
+    .toEqual(['terminal-call-1', 'terminal-call-2']);
+  expect(transcript.textContent).toContain('你知道redeven吗');
+  expect(transcript.textContent).toContain('Redeven 是一个本地开发环境产品。');
+  expect(transcript.textContent).not.toMatch(/先检查项目信息|整理检查结果/);
+  expect(transcript.querySelector('.flower-thinking-disclosure')).toBeNull();
+}
+
 beforeEach(async () => { await page.viewport(1280, 900); });
 
 describe('Flower final thread cache and workspace transport', () => {
@@ -564,7 +577,8 @@ describe('Flower final thread cache and workspace transport', () => {
     await waitFor(() => terminalViewport?.textContent?.includes('stream chunk 301') === true);
     await waitFor(() => runningToolRow.dataset.state === 'open');
     expect(detail.querySelector('[data-flower-activity-item-id="child-tool-live"]')).toBe(runningToolRow);
-    expect(detail.querySelectorAll('[data-flower-activity-item-id]')).toHaveLength(2);
+    expect([...detail.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')].map(row => row.dataset.flowerActivityItemId))
+      .toEqual(['inspection-child-tool-live', 'child-tool-live', 'child-tool-peer']);
     expect(childViewport.scrollTop).toBeLessThan(1_180);
     expect(parentViewport.scrollTop).toBe(800);
     expect(terminalViewport?.textContent).toContain('stream chunk 301');
@@ -588,6 +602,7 @@ describe('Flower final thread cache and workspace transport', () => {
         }],
       },
     });
+    await stream.drained();
     await waitFor(() => parentViewport.scrollTop === 1_200);
 
     await waitFor(() => Boolean(detail.querySelector('.flower-subagent-detail-scroll-to-latest button')));
@@ -762,7 +777,7 @@ describe('Flower final thread cache and workspace transport', () => {
     expect(document.querySelector('[data-flower-subagent-dock]')).toBeNull();
   });
 
-  it('wraps live thinking without making the transcript horizontally scrollable', async () => {
+  it('omits long reasoning and wraps equally long public output without horizontal scrolling', async () => {
     const threadID = 'thread-thinking-wrap';
     const turnID = 'turn-thinking-wrap';
     const runID = 'run-thinking-wrap';
@@ -808,27 +823,25 @@ describe('Flower final thread cache and workspace transport', () => {
         items: [
           { id: 'user:thinking-wrap', turn_id: turnID, run_id: 'run-fixture', ordinal: 1, kind: 'user', text: 'Inspect the workspace' },
           { id: 'thinking:thinking-wrap', turn_id: turnID, run_id: 'run-fixture', ordinal: 2, kind: 'thinking', text: thinkingText, live: true },
+          { id: 'answer:thinking-wrap', turn_id: turnID, run_id: 'run-fixture', ordinal: 3, kind: 'assistant', text: `Public result\n${longURL}\n${longToken}`, live: true },
         ],
       },
     });
 
-    await waitFor(() => runtime.querySelector('.flower-thinking-disclosure') !== null);
-    expect(runtime.querySelector('.flower-thinking-disclosure')?.getAttribute('data-flower-thinking-view')).toBe('collapsed');
-    runtime.querySelector<HTMLButtonElement>('.flower-thinking-toggle')?.click();
-    await waitFor(() => runtime.querySelector('.flower-thinking-content')?.textContent === thinkingText);
+    await waitFor(() => runtime.querySelector('[data-flower-message-id="answer:thinking-wrap"]')?.textContent?.includes(longToken) === true);
     const transcript = runtime.querySelector<HTMLElement>('.flower-chat-transcript');
     const blockStack = runtime.querySelector<HTMLElement>('.flower-message-block-stack-assistant');
-    const thinkingContent = runtime.querySelector<HTMLElement>('.flower-thinking-content');
     expect(transcript).not.toBeNull();
     expect(blockStack).not.toBeNull();
-    expect(thinkingContent).not.toBeNull();
-    expect(thinkingContent?.textContent).toContain(`\n${longURL}\n`);
+    expect(transcript!.querySelector('.flower-thinking-disclosure, [data-flower-message-id="thinking:thinking-wrap"]')).toBeNull();
+    expect(transcript!.textContent).not.toContain('Inspecting the workspace.');
+    expect(blockStack!.textContent).toContain(longURL);
     expect(getComputedStyle(blockStack!).wordBreak).toBe('break-word');
     expect(getComputedStyle(blockStack!).overflowWrap).toBe('anywhere');
     expect(transcript!.scrollWidth).toBeLessThanOrEqual(transcript!.clientWidth + 1);
   });
 
-  it('renders cumulative thinking before the provider turn completes', async () => {
+  it('keeps cumulative reasoning private while showing live progress and the public result', async () => {
     const threadID = 'thread-progressive-thinking';
     const turnID = 'turn-progressive-thinking';
     const runID = 'run-progressive-thinking';
@@ -874,22 +887,15 @@ describe('Flower final thread cache and workspace transport', () => {
         ],
       },
     });
-    await waitFor(() => runtime.querySelector('.flower-thinking-disclosure') !== null);
-    const thinkingDisclosure = runtime.querySelector<HTMLElement>('.flower-thinking-disclosure');
-    const thinkingToggle = runtime.querySelector<HTMLButtonElement>('.flower-thinking-toggle');
-    expect(thinkingDisclosure?.getAttribute('data-flower-thinking-view')).toBe('collapsed');
-    expect(runtime.querySelector('.flower-thinking-content')).toBeNull();
-    expect(thinkingToggle?.getAttribute('aria-expanded')).toBe('false');
-    expect(thinkingToggle?.querySelector('.flower-activity-inline-title')?.textContent).toContain('Thinking');
-    const thinkingLabel = thinkingToggle!.querySelector<HTMLElement>('.flower-activity-inline-title')!;
-    await Promise.all(thinkingLabel.getAnimations().filter(animation =>
-      (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'clipPath' in frame)).map(animation => animation.finished));
-    await expect.poll(() => thinkingLabel.getAttribute('data-floe-progress-shimmer')).toBe('text');
-    expect(thinkingToggle?.querySelector('.flower-thinking-flower')!.getAnimations({ subtree: true })).toHaveLength(6);
-    thinkingToggle?.click();
-    await waitFor(() => runtime.querySelector('.flower-thinking-content')?.textContent?.includes('Inspecting files') === true);
-    expect(thinkingDisclosure?.getAttribute('data-flower-thinking-view')).toBe('expanded');
-    expect(thinkingToggle?.getAttribute('aria-expanded')).toBe('true');
+    await stream.drained();
+    const progress = () => runtime.querySelector(`[data-flower-progress-run-id="${runID}"]`);
+    await waitFor(() => !!progress());
+    const indicator = progress()!;
+    const checkPrivate = () => {
+      expect(runtime.querySelector('.flower-thinking-disclosure, [data-flower-message-id="thinking:progressive-thinking"]')).toBeNull();
+      expect(runtime.textContent).not.toContain('Inspecting files');
+    };
+    checkPrivate();
     expect(runtime.textContent).not.toContain('Final workspace explanation');
 
     stream.push({
@@ -909,7 +915,9 @@ describe('Flower final thread cache and workspace transport', () => {
         ],
       },
     });
-    await waitFor(() => runtime.querySelector('.flower-thinking-content')?.textContent?.includes('and configuration') === true);
+    await stream.drained();
+    expect(progress()).toBe(indicator);
+    checkPrivate();
     expect(runtime.textContent).not.toContain('Final workspace explanation');
 
     stream.push({
@@ -930,10 +938,9 @@ describe('Flower final thread cache and workspace transport', () => {
       },
     });
     await waitFor(() => runtime.textContent?.includes('Final workspace explanation') === true);
-    // Completion cannot override the user's explicit inspection choice.
-    expect(runtime.querySelector('.flower-thinking-disclosure')?.getAttribute('data-flower-thinking-view')).toBe('expanded');
-    expect(runtime.querySelector('.flower-thinking-toggle')?.getAttribute('aria-expanded')).toBe('true');
-    expect(runtime.querySelector('.flower-thinking-content')?.textContent).toContain('and configuration');
+    checkPrivate();
+    expect(progress()).toBeNull();
+    expect(runtime.querySelectorAll('[data-flower-message-id]')).toHaveLength(2);
   });
 
   it('keeps stop then continue on one stream and presents each truthful live stage', async () => {
@@ -1033,10 +1040,10 @@ describe('Flower final thread cache and workspace transport', () => {
         ],
       },
     });
-    await waitFor(() => runtime.querySelector('.flower-thinking-disclosure') !== null);
-    expect(runtime.querySelector('.flower-thinking-disclosure')?.getAttribute('data-flower-thinking-view')).toBe('collapsed');
-    runtime.querySelector<HTMLButtonElement>('.flower-thinking-toggle')?.click();
-    await waitFor(() => runtime.querySelector('.flower-thinking-content')?.textContent?.includes('Inspecting the next step') === true);
+    await stream.drained();
+    await waitFor(() => progressIndicator?.textContent?.includes('Generating...') === true);
+    expect(runtime.querySelector('.flower-thinking-disclosure')).toBeNull();
+    expect(runtime.textContent).not.toContain('Inspecting the next step');
     expect(runtime.querySelector('.flower-model-status-indicator')).toBe(progressIndicator);
     expect(progressIndicator?.querySelector('.flower-model-status-flower')).toBe(progressFlower);
     expect(progressIndicator?.querySelector('.flower-model-status-dots')).toBe(progressDots);
@@ -1075,7 +1082,8 @@ describe('Flower final thread cache and workspace transport', () => {
     expect(toolRow.textContent).toContain('weather_gd.py');
     expect(toolRow.textContent).not.toContain('operation write');
     expect(toolRow.textContent).not.toContain('display name');
-    expect(toolRow.querySelector('button.flower-activity-inline-button')?.getAttribute('aria-expanded')).toBe('false');
+    expect(toolRow.querySelector('.flower-activity-inline-button-static')).not.toBeNull();
+    expect(toolRow.querySelector('button.flower-activity-inline-button')).toBeNull();
     expect(runtime.textContent).toContain('Using a tool');
     expect(runtime.querySelector('.flower-model-status-indicator')).toBe(progressIndicator);
 
@@ -1113,6 +1121,7 @@ describe('Flower final thread cache and workspace transport', () => {
     stream.push(assistantCurrent(6, 'Weather data'));
     await waitFor(() => runtime.textContent?.includes('Weather data') === true);
     await waitFor(() => toolRow.querySelector('.flower-activity-inline-change-stats')?.textContent?.includes('+49') === true);
+    expect(toolRow.querySelector('button.flower-activity-inline-button')?.getAttribute('aria-expanded')).toBe('false');
     expect(toolRow.querySelector('.flower-activity-inline-change-stats')?.textContent).toContain('−0');
     expect(toolRow.textContent).not.toContain('display name');
     (toolRow.querySelector('button.flower-activity-inline-button') as HTMLButtonElement).click();
@@ -1344,8 +1353,7 @@ describe('Flower final thread cache and workspace transport', () => {
     await waitFor(() => Boolean(runtime.querySelector(`[data-thread-id="${completed.thread_id}"] button`)));
     (runtime.querySelector(`[data-thread-id="${completed.thread_id}"] button`) as HTMLButtonElement).click();
 
-    await waitFor(() => runtime.querySelectorAll('[data-flower-message-id]').length === 6);
-    expect(runtime.textContent).toContain('Redeven 是一个本地开发环境产品。');
+    await expectTerminalTranscript(runtime);
     expect(runtime.querySelector('.flower-model-status-indicator')).toBeNull();
   });
 
@@ -2101,8 +2109,7 @@ describe('Flower final thread cache and workspace transport', () => {
     stream.push({ schema_version: 3, kind: 'summary.batch', summaries: [advanced] });
     await waitFor(() => surfaceAdapter.loadThread.mock.calls.length === 3);
     recoveredRequest.resolve(liveBootstrap(advanced, 797));
-    await waitFor(() => runtime.querySelectorAll('[data-flower-message-id]').length === 6, 2_000);
-    expect(runtime.textContent).toContain('Redeven 是一个本地开发环境产品。');
+    await expectTerminalTranscript(runtime, 2_000);
     expect(runtime.textContent).not.toContain("Cannot read properties of null");
     expect(surfaceAdapter.loadThread).toHaveBeenCalledTimes(3);
   });
@@ -2199,9 +2206,7 @@ describe('Flower final thread cache and workspace transport', () => {
     expect(surfaceAdapter.loadThread).toHaveBeenCalledTimes(1);
     staleRequest.resolve(liveBootstrap(running, 795));
     await waitFor(() => surfaceAdapter.loadThread.mock.calls.length === 2);
-    await waitFor(() => runtime.querySelectorAll('[data-flower-message-id]').length === 6);
-    await waitFor(() => runtime.textContent?.includes('Redeven 是一个本地开发环境产品。') ?? false);
-    expect(runtime.querySelectorAll('[data-flower-message-id]')).toHaveLength(6);
+    await expectTerminalTranscript(runtime);
     expect(runtime.querySelector('.flower-model-status-indicator')).toBeNull();
   });
 
@@ -2283,8 +2288,7 @@ describe('Flower final thread cache and workspace transport', () => {
     expect((runtime.querySelector('[data-flower-primary-action="send"]') as HTMLButtonElement).disabled).toBe(true);
 
     recoveryRequest.resolve(liveBootstrap(completed, 796));
-    await waitFor(() => runtime.querySelectorAll('[data-flower-message-id]').length === 6);
-    expect(runtime.textContent).toContain('Redeven 是一个本地开发环境产品。');
+    await expectTerminalTranscript(runtime);
     expect(runtime.querySelector('.flower-chat-notices .flower-thread-sync-error .flower-error-card')).toBeNull();
     expect((runtime.querySelector('.flower-composer textarea') as HTMLTextAreaElement).value).toBe('Keep this draft while Flower resyncs');
   });

@@ -3,6 +3,7 @@ import './flower-feature.css';
 import { afterEach, expect, it, vi } from 'vitest';
 import { commands, page } from 'vitest/browser';
 import { startHotInteraction } from '@floegence/floe-webapp-core';
+import { renderThinkingComponent } from './flowerThinkingComponent.testHarness';
 import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerToolCallPreview, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { adapter, liveBootstrap, openThreadStatus, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
@@ -135,13 +136,8 @@ it.each([false, true])('settles title and icon motion during shared manipulation
   expect(reveals(title(root, 'after')!)).toHaveLength(1);
 });
 
-it('settles expanded reasoning on drag while preserving manual reading through live growth', async () => {
-  const history = tool('history', 'success');
-  const thinking: FlowerRuntimeCurrentItem = { id: 'reading', kind: 'thinking', text: 'Reasoning line.\n'.repeat(100),
-    turn_id: 'turn', run_id: 'run', ordinal: 2, live: true };
-  const { root, push } = await mount([history, thinking]);
-  root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!.click();
-  const toggle = root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!;
+it('settles the standalone reasoning component on drag while preserving manual reading through live growth', async () => {
+  const { root, setContent, toggle } = renderThinkingComponent('Reasoning line.\n'.repeat(100));
   toggle.click();
   const viewport = root.querySelector<HTMLElement>('.flower-thinking-viewport')!;
   await waitFor(() => viewport.getAnimations().some(animation => animation.playState === 'running'));
@@ -155,7 +151,7 @@ it('settles expanded reasoning on drag while preserving manual reading through l
     content.scrollTop = 40;
     content.dispatchEvent(new Event('scroll'));
     const top = content.scrollTop;
-    push([history, { ...thinking, text: thinking.text + 'More reasoning.\n'.repeat(20) }]);
+    setContent(text => text + 'More reasoning.\n'.repeat(20));
     await waitFor(() => content.textContent?.includes('More reasoning.') === true);
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     expect(content.scrollTop).toBe(top);
@@ -480,26 +476,34 @@ it('finishes motion immediately when reduced motion is enabled and keeps later r
   expect(reveals(title(root, 'static')!)).toHaveLength(0);
 });
 
-it('reveals a new thinking label and presents failures immediately', async () => {
+it('previews the failed tool rather than hidden reasoning and counts failures on expansion', async () => {
   const { root, push } = await mount();
   push([tool('history', 'success'), { id: 'thinking', kind: 'thinking', text: 'Consider the results.',
     live: true, turn_id: 'turn', run_id: 'run', ordinal: 2 }, tool('failed', 'error')]);
-  await waitFor(() => root.querySelector('.flower-tool-sequence-preview')?.textContent?.includes('Thinking...') === true);
-  const thinking = root.querySelector<HTMLElement>('.flower-tool-sequence-preview .flower-activity-inline-title')!;
-  expect(reveals(thinking)).toHaveLength(1);
-  expect(thinking.hasAttribute('data-floe-progress-shimmer')).toBe(false);
-  const animation = reveals(thinking)[0];
-  animation.finish();
-  await expect.poll(() => thinking.getAttribute('data-floe-progress-shimmer')).toBe('text');
-  expect(row(root, 'failed')).toBeNull();
+  await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-toggle')));
+  const group = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
+  const preview = group.querySelector<HTMLElement>('[data-flower-sequence-preview]')!;
+  expect(preview.dataset.flowerSequencePreview).toContain('failed');
+  expect(preview.innerText).toContain(titleText);
+  expect(preview.querySelector('[data-floe-progress-shimmer]')).toBeNull();
+  expect(group.getAttribute('aria-expanded')).toBe('false');
+  expect(root.textContent).not.toContain('Consider the results.');
+  expect(root.querySelector('.flower-thinking-toggle')).toBeNull();
+  group.click();
+  await waitFor(() => !!row(root, 'failed'));
+  expect(row(root, 'failed').getAttribute('data-flower-activity-status')).toBe('error');
+  expect(group.innerText.split('\n')).toEqual(['2 tool calls', '1 failed']);
+  expect(title(root, 'failed')!.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })).toBe(true);
 });
 
-it('types the first thinking label in an otherwise empty active conversation before shimmering', async () => {
+it('types the first public tool after hidden reasoning in an empty conversation before shimmering', async () => {
   const { root, push } = await mount([]);
   push([{ id: 'first-thinking', kind: 'thinking', text: 'Reason through the first step.',
-    live: true, turn_id: 'turn', run_id: 'run', ordinal: 1 }]);
-  await waitFor(() => Boolean(root.querySelector('.flower-thinking-toggle')));
-  const label = root.querySelector<HTMLElement>('.flower-thinking-toggle .flower-activity-inline-title')!;
+    live: true, turn_id: 'turn', run_id: 'run', ordinal: 1 }, tool('first-public')]);
+  await waitFor(() => Boolean(title(root, 'first-public')));
+  expect(root.querySelector('.flower-thinking-toggle, .flower-tool-sequence-toggle')).toBeNull();
+  expect(root.textContent).not.toContain('Reason through the first step.');
+  const label = title(root, 'first-public')!;
   expect(reveals(label)).toHaveLength(1);
   expect(label.hasAttribute('data-floe-progress-shimmer')).toBe(false);
   await Promise.all(reveals(label).map(animation => animation.finished));
@@ -552,27 +556,29 @@ it('claims argument previews once when the same call becomes canonical', async (
   expect(reveals(label)).toHaveLength(1);
   const animation = reveals(label)[0];
   animation.pause();
-  push([tool('history', 'success'), { ...tool('preview'), activity: { ...tool('preview').activity!, tool_name: 'file_apply_patch',
+  const occurrenceID = 'tool:turn:preview';
+  push([tool('history', 'success'), { ...tool('preview'), id: occurrenceID, activity: { ...tool('preview').activity!, tool_name: 'file_apply_patch',
     presentation: { label: 'Edit src/browser.ts', renderer: 'patch', payload: {} } } }]);
-  await waitFor(() => Boolean(title(root, 'preview')));
-  expect(reveals(title(root, 'preview')!)).toEqual([animation]);
+  await waitFor(() => Boolean(title(root, occurrenceID)));
+  expect(reveals(title(root, occurrenceID)!)).toEqual([animation]);
   expect(animation.playState).toBe('paused');
   animation.finish();
-  await expect.poll(() => reveals(title(root, 'preview')!).length).toBe(0);
+  await expect.poll(() => reveals(title(root, occurrenceID)!).length).toBe(0);
 });
 
-it('finishes a thinking title even when thinking stops before its reveal', async () => {
+it('finishes the public title when reasoning and the previewed tool settle during its reveal', async () => {
   const { root, push } = await mount();
   const thinking: FlowerRuntimeCurrentItem = { id: 'brief-thinking', kind: 'thinking', text: 'Consider the results.',
     live: true, turn_id: 'turn', run_id: 'run', ordinal: 2 };
-  push([tool('history', 'success'), thinking]);
+  push([tool('history', 'success'), thinking, tool('after-thinking')]);
   await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-preview .flower-activity-inline-title')));
   const label = root.querySelector<HTMLElement>('.flower-tool-sequence-preview .flower-activity-inline-title')!;
   const animation = reveals(label)[0];
   expect(animation).toBeDefined();
   animation.pause();
-  push([tool('history', 'success'), { ...thinking, live: false }, tool('after-thinking')]);
-  await waitFor(() => Boolean(title(root, 'after-thinking')));
+  push([tool('history', 'success'), { ...thinking, live: false }, tool('after-thinking', 'success')]);
+  await waitFor(() => row(root, 'after-thinking')?.dataset.flowerActivityStatus === 'success');
+  expect(root.textContent).not.toContain('Consider the results.');
   expect(animation.playState).toBe('paused');
   expect(reveals(label)).toEqual([animation]);
   expect(label.hasAttribute('data-floe-progress-shimmer')).toBe(false);

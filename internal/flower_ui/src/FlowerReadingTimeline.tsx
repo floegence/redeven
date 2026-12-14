@@ -80,10 +80,10 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
     if (props.folding) return previous;
     props.revision();
     if (props.parent.kind === 'process' && props.processOwner?.key.id === props.parent.id && props.activeRows) {
-      return props.activeRows.filter(node => node.item?.kind !== 'thinking');
+      return props.activeRows;
     }
     const nodes = props.document.rows(props.parent);
-    if (props.parent.kind === 'process') return projectReadingProcess(props.document, props.parent).rows.filter(node => node.item?.kind !== 'thinking');
+    if (props.parent.kind === 'process') return projectReadingProcess(props.document, props.parent).rows;
     return (props.parent.kind === 'sequence' ? nodes.filter(node => !blankAssistant(node) && node.item?.kind !== 'thinking')
       : nodes.filter(node => node.item?.kind !== 'thinking')) as readonly ReadingDisplayNode[];
   });

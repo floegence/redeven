@@ -166,7 +166,7 @@ function messageSequenceTokens(entry: MessageEntry,
           && (!uncertain || failed);
         tokens.push(foldable ? {
           key: flowerActivityIdentity({ threadID: activity.thread_id, runID: activity.run_id, turnID: activity.turn_id,
-            itemID: item.kind === 'tool' && item.tool_id ? item.tool_id : item.item_id }),
+            itemID: item.item_id }),
           entryKey: entry.key, scope, turnID: message.turn_id, kind: 'tool',
           active: item.status === 'pending' || item.status === 'running' || subagentWait,
           startedAt: item.started_at_unix_ms,

@@ -1127,6 +1127,34 @@ describe('consecutive tools in the shared Flower surface', () => {
     probe.remove();
   });
 
+  it('keeps repeated provider call IDs independent as the second occurrence settles', async () => {
+    const occurrence = (name: string, id: string, status: 'success' | 'running') => {
+      const entry = tool(name, status);
+      return { ...entry, id, activity: { ...entry.activity!, item_id: 'shared', tool_id: 'shared' } };
+    };
+    const first = occurrence('first', 'tool:turn:shared', 'success');
+    const second = occurrence('second', 'tool-occurrence:second', 'running');
+    const { root, push } = await mount([first, second]);
+    openGroup(root);
+    const rows = () => [...root.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')];
+    await waitFor(() => rows().length === 2);
+    expect(rows().map(node => node.dataset.flowerActivityItemId)).toEqual([first.id, second.id]);
+    const [earlier, later] = rows();
+    earlier.querySelector<HTMLButtonElement>('.flower-activity-inline-button')!.click();
+    await waitFor(() => earlier.dataset.state === 'open' && earlier.textContent?.includes('first output') === true);
+    expect(earlier.textContent).not.toContain('second output');
+    expect(later.dataset.state).toBe('closed');
+    push([first, occurrence('second', second.id, 'success')]);
+    await waitFor(() => later.dataset.flowerActivityStatus === 'success');
+    expect(row(root, first.id)).toBe(earlier);
+    expect(row(root, second.id)).toBe(later);
+    expect(earlier.dataset.state).toBe('open');
+    expect(later.dataset.state).toBe('closed');
+    later.querySelector<HTMLButtonElement>('.flower-activity-inline-button')!.click();
+    await waitFor(() => later.textContent?.includes('second output') === true);
+    expect(later.textContent).not.toContain('first output');
+  });
+
   it('keeps a named Chinese patch preview through confirmed line counts on a narrow screen', async () => {
     const i18n = createTestI18nHelpers('zh-CN');
     const copy = createLocalizedFlowerSurfaceCopy({ locale: 'zh-CN', t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
@@ -1138,21 +1166,21 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(root.querySelector('[data-flower-argument-generation]')).toBeNull();
     push(preceding, [{ ...call, preview: { display_name: 'report.md', additions: 22, deletions: 0 } }]);
     await waitFor(() => Boolean(root.querySelector('[data-flower-argument-generation]')));
-    const owner = group(root, 'report');
+    const owner = group(root, 'tool:turn:report');
     expect(owner.textContent).toContain('拟修改');
     expect(owner.textContent).toContain('report.md');
     expect(owner.textContent).toContain('+22');
     expect(owner.querySelector('button, a')).toBeNull();
     expect(owner.getBoundingClientRect().right).toBeLessThanOrEqual(391);
     const settled = tool('report', 'success', 'file_apply_patch', 'patch');
-    push([...preceding, { ...settled, activity: { ...settled.activity!, presentation: { renderer: 'patch', payload: {
+    push([...preceding, { ...settled, id: 'tool:turn:report', activity: { ...settled.activity!, presentation: { renderer: 'patch', payload: {
       operation: 'file_apply_patch', additions: 32, mutations: [{ display_name: 'report.md', change_type: 'update', additions: 32 }],
     } } } }]);
     await waitFor(() => owner.textContent?.includes('已修改') === true);
     expect(owner.textContent).toContain('report.md');
     expect(owner.textContent).toContain('+32');
     expect(owner.textContent).not.toContain('+22');
-    expect(group(root, 'report')).toBe(owner);
+    expect(group(root, 'tool:turn:report')).toBe(owner);
   });
 
   it('keeps the argument-generation preview row compact and connected as it becomes a running tool', async () => {
@@ -1167,10 +1195,12 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(root.querySelector('.flower-tool-sequence-toggle')?.textContent).toContain('3 tool calls');
     expect(Math.abs(pendingRow.getBoundingClientRect().top - row(root, 'b').getBoundingClientRect().bottom)).toBeLessThan(1);
 
-    push([tool('a'), tool('b'), tool('c', 'running')]);
-    await waitFor(() => Boolean(row(root, 'c')));
-    expect(group(root, 'c').dataset.flowerSequence).toBe(groupKey);
-    expect(Math.abs(row(root, 'c').getBoundingClientRect().top - row(root, 'b').getBoundingClientRect().bottom)).toBeLessThan(1);
+    const running = { ...tool('c', 'running'), id: 'tool:turn:c' };
+    push([tool('a'), tool('b'), running]);
+    await waitFor(() => Boolean(row(root, running.id)));
+    expect(group(root, running.id)).toBe(pendingNode);
+    expect(group(root, running.id).dataset.flowerSequence).toBe(groupKey);
+    expect(Math.abs(row(root, running.id).getBoundingClientRect().top - row(root, 'b').getBoundingClientRect().bottom)).toBeLessThan(1);
   });
 
   it.each(['reduce', 'no-preference'] as const)('retains manual group and tool detail state through updates and navigation with %s motion', async reducedMotion => {

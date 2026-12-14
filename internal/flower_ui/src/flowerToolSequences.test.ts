@@ -67,6 +67,15 @@ describe('consecutive tool presentation', () => {
     }
     expect(readingActivityGroups([left, { ...command, run_id: 'other' }, right])).toHaveLength(3);
   });
+  it('excludes reasoning from process membership without mutating the reading page or grouping a single tool', () => {
+    const thought: ReadingNode = { key: { kind: 'item', id: 'thought' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '',
+      item: { kind: 'thinking', text: 'Private reasoning', canonical_ordinal: 1 } };
+    const call: ReadingNode = { ...thought, key: { kind: 'item', id: 'call' }, item: undefined, tool: { name: 'file_read', status: 'success' } };
+    const rows = Object.freeze([thought, call]);
+    expect(readingActivityGroups([thought])).toEqual([]);
+    expect(readingActivityGroups(rows)).toEqual([call]);
+    expect(rows[0].item?.text).toBe('Private reasoning');
+  });
   it('projects the same chronological group across cold, mixed and published inputs', () => {
     const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '' };
     const first: ReadingNode = { ...process, key: { kind: 'item', id: 'first' }, tool: { name: 'file_read', status: 'success' } };
