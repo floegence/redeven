@@ -5,6 +5,7 @@ import { Button } from '@floegence/floe-webapp-core/ui';
 import type { DesktopControlPlaneSummary } from '../shared/cloud';
 import type { DesktopI18n } from '../shared/i18n';
 import { DesktopActionPopover } from './DesktopActionPopover';
+import { WelcomeActivity } from './WelcomeActivity';
 import type { EnvironmentCloudSection } from './environmentLibraryProjection';
 import { busyStateMatchesControlPlane, type DesktopLauncherBusyState } from './launcherBusyState';
 import { buildControlPlaneStatusModel } from './viewModel';
@@ -84,8 +85,8 @@ export function CloudAccountOverview(props: Readonly<{
       <div class="redeven-cloud-account-sync">
         <div class="redeven-cloud-account-sync-state" role="status">
           <span class="redeven-cloud-account-status" data-tone={status().tone}>
-            <Dynamic component={status().tone === 'warning' ? AlertTriangle : source().sync_state === 'syncing' ? Refresh : status().tone === 'neutral' ? Clock : CheckCircle}
-              class={source().sync_state === 'syncing' ? 'animate-spin' : undefined} aria-hidden="true" />
+            <Dynamic component={status().tone === 'warning' ? AlertTriangle : source().sync_state === 'syncing' ? WelcomeActivity : status().tone === 'neutral' ? Clock : CheckCircle}
+              aria-hidden="true" />
             {props.i18n.t(status().label_key)}
           </span>
           <Show when={stale() && source().last_synced_at_ms > 0}><span class="redeven-cloud-account-stale">{props.i18n.t('environmentCenter.cloudLastSyncResults')}</span></Show>

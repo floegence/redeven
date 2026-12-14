@@ -345,7 +345,8 @@ describe('DesktopWelcomeShell', () => {
     expect(cornerActions).toContain('aria-label={desktopUpdateButtonLabel()}');
     expect(cornerActions).toContain('content={desktopUpdateButtonLabel()}');
     expect(cornerActions).toContain('aria-hidden="true"');
-    expect(cornerActions).toContain("desktopUpdateSnapshot().state === 'checking' ? 'animate-spin' : ''");
+    expect(cornerActions).toContain("<WelcomeRefreshIcon busy={desktopUpdateSnapshot().state === 'checking'}");
+    expect(cornerActions).toContain("aria-busy={desktopUpdateSnapshot().state === 'checking' || undefined}");
     expect(cornerActions).toContain('class="redeven-desktop-update-button__indicator" aria-hidden="true"');
     expect(styles).toContain('.redeven-desktop-titlebar-corner-actions {');
     expect(cssRuleBlock(styles, '.redeven-desktop-titlebar-corner-actions')).not.toContain('position: absolute');
@@ -884,7 +885,9 @@ describe('DesktopWelcomeShell', () => {
     expect(appSrc).toContain('layoutReferenceEnvironmentCount() + 1');
     expect(appSrc).toContain('layout_reference_count: props.layoutReferenceCardCount');
     expect(appSrc).toContain("'--redeven-environment-grid-columns': String(layoutModel().column_count)");
-    expect(appSrc).toContain('new ResizeObserver(() => updateLayoutMetrics())');
+    expect(appSrc).toContain('new ResizeObserver(() => {');
+    expect(appSrc).toContain('layoutFrame = window.requestAnimationFrame(');
+    expect(appSrc).toContain('window.cancelAnimationFrame(layoutFrame)');
     expect(appSrc).toContain('function EnvironmentLibrarySection');
     expect(appSrc).toContain('data-density={layoutModel().density}');
     expect(styles).toContain('.redeven-environment-library');
@@ -1115,7 +1118,8 @@ describe('DesktopWelcomeShell', () => {
     expect(appSrc).toContain('onSourceChange={updateDesktopThemeSource}');
     expect(appSrc).toContain('onShellThemeChange={updateDesktopShellTheme}');
     expect(appSrc).toContain('shellPresetStorageKey: DESKTOP_FLOE_SHELL_THEME_STORAGE_KEY');
-    expect(appSrc).toContain('shellPresets: builtInShellThemePresets');
+    expect(appSrc).toContain('shellPresets: redevenShellPresets');
+    expect(appSrc).toContain('additionalShellPresets: themeStudioPresets');
     expect(appSrc).toContain('defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS');
     expect(appSrc).not.toContain("i18n().t('shell.useDarkTheme')");
     expect(appSrc).not.toContain("i18n().t('shell.useLightTheme')");
@@ -1177,8 +1181,9 @@ describe('DesktopWelcomeShell', () => {
     expect(appSrc).not.toContain('redeven-native-select');
     expect(appSrc).not.toContain('All Sources');
     expect(appSrc).not.toContain('activeSourceFilterLabel');
-    // Active pill contrast enhanced
-    expect(styles).toContain('border-color: var(--primary)');
+    const selection = cssRuleBlock(styles, ".redeven-provider-pill[data-active='true']");
+    expect(selection).toContain('background: var(--foreground)');
+    expect(selection).toContain('color: var(--background)');
   });
 
   it('renders facts rows, endpoint copy inputs, and pinned sections in the environment library', () => {
@@ -1322,11 +1327,7 @@ describe('DesktopWelcomeShell', () => {
 
   it('keeps steady environment health indicators compositor-idle', () => {
     const styles = readWelcomeStyles();
-    const environmentSuccessRule = cssRuleBlock(
-      styles,
-      ".redeven-status-indicator[data-tone='success'] .redeven-status-indicator__dot",
-    );
-    expect(environmentSuccessRule).not.toContain('animation:');
+    expect(cssRuleBlock(styles, '.redeven-status-indicator__dot')).not.toContain('animation:');
     expect(styles).not.toContain('@keyframes redeven-status-dot-glow');
     expect(styles).not.toContain('@keyframes redeven-bottom-bar-dot-breathe');
     expect(styles).not.toContain('@keyframes redeven-bottom-bar-dot-breathe-warning');

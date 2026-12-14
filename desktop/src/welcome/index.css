@@ -71,6 +71,34 @@ html:not(.dark) .redeven-welcome-surface {
   max-width: var(--redeven-welcome-shell-max-width);
 }
 
+/* With motion off the three bars form a static signal. */
+.redeven-welcome-activity {
+  display: block;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .redeven-welcome-activity rect {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: redeven-welcome-signal 1.3s ease-in-out infinite;
+  }
+  .redeven-welcome-activity rect:nth-child(2) { animation-delay: -1.14s; }
+  .redeven-welcome-activity rect:nth-child(3) { animation-delay: -.98s; }
+}
+
+@keyframes redeven-welcome-signal {
+  0%, 64%, 100% { transform: scaleY(.58); opacity: .48; }
+  32% { transform: scaleY(1.15); opacity: 1; }
+}
+
+.redeven-center-actions button[aria-busy='true'],
+.redeven-console-icon-button[aria-busy='true']:disabled {
+  opacity: 1;
+  color: var(--primary);
+  cursor: progress;
+}
+
 /* The same box, ink and hover as Floe's own top-bar icon button, so the
  * product's menu buttons and the shell's sit in one row without reading as two
  * different controls. */
@@ -297,24 +325,21 @@ html:not(.dark) .redeven-welcome-surface {
 }
 
 /* The environment grid needs an identifiable perimeter even when the page and
- * card paints are close. Keep one neutral boundary and let Floe own its shadow.
+ * card paints are close. Keep one neutral boundary and static depth.
  *
  * Keyed on the variant attribute rather than `[data-floe-surface]`: Floe's Card
  * only marks `variant="well"` with a surface, so the default card would keep the
  * primitive's `border-transparent` utility and lose its edge entirely. */
 .redeven-environment-card[data-floe-card-variant] {
   border-color: var(--redeven-welcome-card-border);
-  --floe-surface-shadow-raised: none;
+  border-radius: .8125rem;
+  box-shadow: var(--redeven-welcome-soft-shadow);
 }
 
 @media (forced-colors: none) {
   html:not(.dark):not([data-floe-theme-features~='high-contrast']) .redeven-environment-card {
-    --redeven-welcome-card-border: color-mix(in srgb, var(--foreground) 20%, var(--background));
+    --redeven-welcome-card-border: color-mix(in srgb, var(--foreground) 18%, var(--background));
   }
-}
-
-html:not(.dark) .redeven-environment-card {
-  border-radius: 0.5rem;
 }
 
 /* Keep one opaque carrying plane through connection changes and hover. A
@@ -357,7 +382,11 @@ html:not(.dark) .redeven-environment-card {
 .redeven-environment-card__flower-button:focus-visible {
   color: var(--primary);
   opacity: 1;
-  outline: none;
+}
+
+.redeven-environment-card__flower-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
 }
 
 .redeven-environment-card__flower-aura {
@@ -389,11 +418,6 @@ html:not(.dark) .redeven-environment-card {
   align-items: center;
   justify-content: space-between;
   padding: 0.175rem 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
-}
-
-.redeven-card-fact-row:last-child {
-  border-bottom: none;
 }
 
 .redeven-card-fact-label {
@@ -405,8 +429,6 @@ html:not(.dark) .redeven-environment-card {
   gap: 0.3rem;
   font-size: var(--floe-type-caption);
   font-weight: 500;
-  letter-spacing: 0.025em;
-  text-transform: uppercase;
   color: var(--muted-foreground);
 }
 
@@ -1104,21 +1126,19 @@ html:not(.dark) .redeven-endpoint-qr-panel {
 
 /* ── Tabs ── */
 
-/* Floe's tab recipe on the shared control scale: 28px row, 10px radius, one
- * control type tier and the language's fast palette fade. The selected face
- * stays a filled control rather than Floe's card-on-well tab face: the rail
- * here sits directly on the page ground, where a card fill measures about
- * 1.1:1 and would fail the 3:1 selection gate. */
+/* Destinations use an ink line. Filters keep a smaller neutral selection so
+ * the create action is the only solid accent in the toolbar. */
 .redeven-console-tab {
+  position: relative;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: var(--floe-gap-control);
-  height: var(--floe-control-height-sm);
+  min-height: 2.5rem;
   border: 1px solid transparent;
   border-radius: var(--floe-radius-control);
   background: transparent;
-  padding: 0 var(--floe-control-padding-md);
+  padding: 0 .625rem;
   font-size: var(--floe-type-control);
   line-height: var(--floe-line-control);
   font-weight: 500;
@@ -1136,11 +1156,18 @@ html:not(.dark) .redeven-endpoint-qr-panel {
 }
 
 .redeven-console-tab[data-active='true'] {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-foreground);
-  box-shadow: none;
-  transition: none;
+  background: transparent;
+  color: var(--foreground);
+}
+
+.redeven-console-tab[data-active='true']::after {
+  content: '';
+  position: absolute;
+  inset-inline: .375rem;
+  bottom: -2px;
+  height: 3px;
+  border-radius: 3px;
+  background-color: var(--primary);
 }
 
 .redeven-console-tab:focus-visible {
@@ -1154,7 +1181,19 @@ html:not(.dark) .redeven-endpoint-qr-panel {
 
 .redeven-header-separator {
   border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+}
+
+.redeven-center-filters {
+  min-width: 0;
+  padding-block: .375rem;
+}
+
+@media (max-width: 639px) {
+  .redeven-center-tabs { gap: .125rem; }
+  .redeven-console-tab { padding-inline: .375rem; }
+  .redeven-center-filters { padding-block: 0 .625rem; }
+  .redeven-center-filters:empty { display: none; }
 }
 
 html:not(.dark) .redeven-header-separator {
@@ -1163,18 +1202,17 @@ html:not(.dark) .redeven-header-separator {
 
 /* ── Provider filter pill ── */
 
-/* Segments, not tabs: a filter pill is a committed choice on a rail, so the
- * selected face is the opaque semantic pair and the rest sits flat. Type stays
- * on the control tier — no upper-case transform and no tracking, both of which
- * read as a foreign label style next to Floe's sentence-case controls. */
 .redeven-provider-pill {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: var(--floe-gap-inline);
-  height: var(--floe-control-height-xs);
+  min-height: var(--floe-control-height-xs);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
   border: 1px solid transparent;
-  border-radius: var(--floe-radius-sm);
+  border-radius: 999px;
   background: transparent;
   padding: 0 var(--floe-control-padding-sm);
   font-size: var(--floe-type-supporting);
@@ -1194,10 +1232,8 @@ html:not(.dark) .redeven-header-separator {
 }
 
 .redeven-provider-pill[data-active='true'] {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-foreground);
-  box-shadow: none;
+  background: var(--foreground);
+  color: var(--background);
   transition: none;
 }
 
@@ -1459,19 +1495,18 @@ html:not(.dark) .redeven-header-separator {
   gap: 0.35rem;
   font-size: var(--floe-type-caption);
   font-weight: 600;
-  letter-spacing: 0.03em;
   white-space: nowrap;
   transition: color 120ms ease;
 }
 
 .redeven-status-indicator__dot {
-  width: 0.48rem;
-  height: 0.48rem;
+  width: .375rem;
+  height: .375rem;
+  margin-inline: .125rem;
   border-radius: 9999px;
   background: currentColor;
   flex-shrink: 0;
-  transition:
-    transform 250ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 0 0 .15rem color-mix(in srgb, currentColor 13%, transparent);
 }
 
 .redeven-status-indicator[data-tone='success'] { color: var(--success); }
@@ -1479,23 +1514,10 @@ html:not(.dark) .redeven-header-separator {
 .redeven-status-indicator[data-tone='warning'] { color: var(--warning); }
 .redeven-status-indicator[data-tone='neutral'] { color: var(--muted-foreground); }
 
-.redeven-status-indicator[data-tone='success'] .redeven-status-indicator__dot {
-  box-shadow: none;
-  transform: scale(1.06);
-}
-
-.redeven-status-indicator[data-tone='primary'] .redeven-status-indicator__dot {
-  box-shadow: none;
-  transform: scale(1.03);
-}
-
-.redeven-status-indicator[data-tone='warning'] .redeven-status-indicator__dot {
-  box-shadow: none;
-  transform: scale(1.03);
-}
-
 .redeven-status-indicator[data-tone='neutral'] .redeven-status-indicator__dot {
-  box-shadow: none;
+  background: transparent;
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
 }
 
 /* ── Action controls ── */
@@ -3005,12 +3027,6 @@ pre,
   color: var(--primary);
 }
 
-/* ── Card header: hover status dot interaction ── */
-
-.redeven-environment-card:hover .redeven-status-indicator__dot {
-  transition-duration: 120ms;
-}
-
 /* ── Gateway source cards ── */
 
 .redeven-gateway-library {
@@ -3578,10 +3594,24 @@ pre,
 
 /* ── Kind tag ── */
 
-/* Floe's tag owns its own type recipe (600 weight, 0.005em, caption tier).
- * The card only needs to keep the label from crowding the header icons. */
-.redeven-environment-card .floe-tag {
-  flex: none;
+.redeven-environment-kind-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  max-width: 100%;
+  min-width: 0;
+  padding: .25rem .5rem;
+  border-radius: .4375rem;
+  background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+  color: var(--muted-foreground);
+  font-size: var(--floe-type-caption);
+  line-height: 1rem;
+  font-weight: 500;
+}
+.redeven-environment-kind-tag > svg {
+  width: .8125rem;
+  height: .8125rem;
+  flex-shrink: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3634,13 +3664,8 @@ pre,
     transform: none;
   }
 
-  .redeven-status-indicator__dot {
-    animation-duration: 1ms;
-  }
-
 }
 
-/* Product selection uses immediate fill feedback; Floe owns floating depth. */
 @media (forced-colors: none) {
   :root[data-floe-surface-style='soft-neumorphic']:not([data-floe-theme-features~='high-contrast']) {
     /* The edge mixes into the page, but a card edge has to hold against the
@@ -3653,24 +3678,13 @@ pre,
     .redeven-header-separator {
       border-color: var(--floe-surface-divider);
     }
-
-    .redeven-console-tab,
-    .redeven-provider-pill,
-    .redeven-runtime-chip {
-      border-color: transparent;
-      box-shadow: none;
-      transform: none;
-      transition: none;
-    }
-
-    .redeven-console-tab:not([data-active='true']):hover,
-    .redeven-provider-pill:not([data-active='true']):hover {
-      background: color-mix(in srgb, var(--primary) 4%, var(--card));
-    }
   }
 }
 
 @media (forced-colors: active) {
+  .redeven-status-indicator__dot { background: CanvasText; }
+  .redeven-welcome-activity { fill: ButtonText; }
+  .redeven-console-tab[data-active='true']::after { display: none; }
   .redeven-console-tab[data-active='true'],
   .redeven-provider-pill[data-active='true'],
   .redeven-runtime-chip {
@@ -3692,17 +3706,17 @@ pre,
 .redeven-environment-access-heading {
   display: flex;
   align-items: center;
-  min-height: 2.625rem;
-  padding: .375rem .75rem 0;
+  min-height: 2.875rem;
+  padding: .625rem .875rem 0;
 }
 .redeven-environment-owner-tabs {
+  container-type: inline-size;
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  border: 1px solid var(--border);
-  border-radius: .4375rem;
-  background: color-mix(in srgb, var(--background) 85%, var(--card));
-  padding: .125rem;
+  border-radius: .625rem;
+  background: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  padding: .1875rem;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
@@ -3721,6 +3735,7 @@ pre,
   flex: 1 1 auto;
   justify-content: center;
   gap: .1875rem;
+  border-radius: .4375rem;
   padding: .1875rem .125rem;
   white-space: nowrap;
   font-size: var(--floe-type-caption);
@@ -3759,6 +3774,28 @@ pre,
   height: .875rem;
 }
 .redeven-owner-tab-icon > svg { width: .875rem; height: .875rem; }
+.redeven-owner-tab-icon:has(.redeven-welcome-activity) {
+  color: var(--primary);
+}
+.redeven-owner-tab-icon > .redeven-welcome-activity {
+  position: absolute;
+  top: .625rem;
+  width: .625rem;
+  height: .625rem;
+}
+/* Use the free end of a wide pair. A three-way or narrow selector keeps
+ * activity below its glyph, outside the localized label's measured width. */
+@container (min-width: 14rem) {
+  .redeven-environment-owner-tablist:has(> :nth-child(2):last-child) {
+    .redeven-owner-tab-icon:has(.redeven-welcome-activity) { position: static; }
+    .redeven-welcome-activity {
+      inset: 0 .5rem 0 auto;
+      margin-block: auto;
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+}
 .redeven-owner-tab-status {
   position: absolute;
   inset-inline-end: -.125rem;
@@ -3920,7 +3957,6 @@ pre,
   );
 }
 .redeven-environment-card .redeven-split-action-primary button > svg { flex-shrink: 0; }
-.redeven-environment-kind-tag { max-width: 100%; }
 .redeven-environment-owner-status .redeven-status-indicator { min-width: 0; flex: 0 1 auto; }
 .redeven-environment-owner-status .redeven-card-runtime-age { flex: 0 1 auto; }
 .redeven-environment-owner-status .redeven-card-cloud-affiliation { flex: 0 1 auto; }
@@ -3943,6 +3979,8 @@ pre,
   .redeven-flower-topbar-button,
   .redeven-environment-card__flower-button,
   .redeven-console-tab,
+  .redeven-provider-pill,
+  .redeven-new-environment-options .redeven-console-chip-button,
   .redeven-center-actions button {
     min-width: 44px;
     min-height: 44px;
@@ -3954,18 +3992,21 @@ pre,
 }
 
 /* Compact spacing preserves the existing owner surfaces and all action slots. */
-.redeven-environment-owner-heading { gap: .125rem; padding: .125rem .75rem .375rem; }
+.redeven-environment-owner-heading { gap: .125rem; padding: .25rem .875rem .5rem; }
 .redeven-environment-owner-heading > * { margin-block: 0; }
 .redeven-environment-owner-heading .redeven-console-icon-button,
 .redeven-environment-card__flower-button { width: 1.75rem; height: 1.75rem; }
-.redeven-environment-owner-facts { padding: 0 .75rem .5rem; }
-.redeven-environment-owner-footer { gap: .375rem; padding: .375rem .75rem; }
-.redeven-environment-owner-status { min-height: 1.25rem; gap: .25rem .5rem; }
-.redeven-environment-card .redeven-card-fact-value { font-size: var(--floe-type-caption); }
-.redeven-environment-card .redeven-card-fact-row { padding-block: .125rem; }
-.redeven-new-environment-body { padding-block: 1rem; gap: .625rem; }
-.redeven-new-environment-body > :first-child { width: 2rem; height: 2rem; }
-.redeven-header-separator { margin-bottom: .875rem; }
+.redeven-environment-owner-facts { padding: 0 .875rem .625rem; line-height: 1rem; }
+.redeven-environment-owner-footer {
+  gap: .375rem;
+  padding: .5625rem .875rem;
+  border-color: color-mix(in srgb, var(--border) 60%, transparent);
+}
+.redeven-environment-owner-status { min-height: 1.25rem; gap: .25rem .625rem; line-height: 1rem; }
+.redeven-environment-card .redeven-card-fact-value,
+.redeven-environment-card .redeven-card-fact-label,
+.redeven-environment-card .redeven-cloud-connection-status { font-size: var(--floe-type-supporting); }
+.redeven-environment-card .redeven-card-fact-row { padding-block: 0; }
 @media (min-width: 1024px) {
   #redeven-desktop-main { padding: 1rem 1.5rem; }
 }
@@ -3975,16 +4016,58 @@ pre,
 }
 
 /* Keep language expansion inside text slots, never inside control geometry. */
-.redeven-new-environment-copy { width: 100%; min-width: 0; }
+.redeven-new-environment-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1rem;
+}
+.redeven-new-environment-trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .375rem;
+  width: 100%;
+  cursor: pointer;
+  text-align: center;
+}
+/* Extend the default button across the card, below the four direct actions. */
+.redeven-new-environment-trigger::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: .8125rem;
+}
+.redeven-new-environment-trigger:focus-visible { outline: none; }
+.redeven-new-environment-trigger:focus-visible::after {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+}
+.redeven-new-environment-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-bottom: .125rem;
+  border-radius: .75rem;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 9%, var(--card));
+  transition: background-color var(--floe-duration-base) var(--floe-ease-out);
+}
+.redeven-new-environment-trigger:is(:hover, :focus-visible) .redeven-new-environment-icon {
+  background: color-mix(in srgb, var(--primary) 16%, var(--card));
+}
 .redeven-new-environment-description {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
   line-height: 1rem;
-  height: 2rem;
 }
-.redeven-new-environment-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .375rem; width: 100%; }
+.redeven-new-environment-options { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .375rem; width: 100%; }
 .redeven-new-environment-options .redeven-console-chip-button { display: flex; justify-content: center; min-width: 0; height: 1.75rem; padding: .25rem .375rem; white-space: nowrap; }
 
 
@@ -4052,7 +4135,6 @@ pre,
   min-width: 0;
   min-height: 1.5rem;
   gap: .5rem;
-  border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
   font-size: var(--floe-type-caption);
   line-height: 1rem;
 }
@@ -4174,6 +4256,7 @@ pre,
 .redeven-environment-title {
   min-width: 0;
   flex: 1;
+  font-weight: 600;
   user-select: text;
 }
 

@@ -3,7 +3,7 @@ type: Desktop Contract
 title: Environment library, registrations and card presentation
 tags: [desktop, environment, cloud, welcome]
 lifecycle: contract
-reviewed_at: "2026-12-06"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -24,6 +24,8 @@ Explicit EnvironmentRegistrationRef owns create/edit/rename/pin/remove across Lo
 ## Card presentation
 
 Open launches; Show focuses, neither admits. Stable action plane/reversible hover, localized wrapping progress, touch/reduced motion. Busy blocks duplicates, not access to log/close. Header batch finishes after all probes; card probe independent of pending action. Runtime/Cloud/paired Gateway badges share placement, not readiness. [Navigation](desktop-welcome-navigation.md) owns layout.
+
+Keep the access icon, label and keyboard focus through reconnects. Show activity alongside the icon, then clear it or show a static warning. Refresh controls signal work in their own icon slot. Reduced motion keeps a static mark. The New Environment card has a keyboard-operable default action and four independent shortcuts.
 
 One actionable Cloud association row opens exact Runtime drawer. Separate connection, route and approval. Focus/hover info beside route explains direct vs Gateway in overview and picker. Confirm disconnect; route changes retain verification and operation receipt. Local/Cloud tabs own perspective through drawer close; split arrow opens anchored menu. Manage approval requires Cloud origin + ENV ID; open `/environments/{env_public_id}/access` there.
 

@@ -1,5 +1,6 @@
 import { Show, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup } from 'solid-js';
 import { AlertCircle, Check, ChevronDown, Copy, Download, FileText, Lock, Refresh, ShieldCheck, Trash, Upload } from '@floegence/floe-webapp-core/icons';
+import { WelcomeRefreshIcon } from './WelcomeActivity';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { EnvironmentSettingsReveal } from './EnvironmentSettingsDialog';
 import { DesktopTargetFeedback } from './DesktopTargetFeedback';
@@ -159,8 +160,8 @@ export function LocalCertificateSettings(props: Readonly<{
           onRevalidate={() => { setAuthorityRevoked(false); setConfirmation(undefined); void perform('status'); }} restoreFocus={() => feedbackHeading} />
         <Button size="sm" variant="ghost" class="w-7 shrink-0 p-0" disabled={unavailable() || Boolean(operation())}
           aria-label={props.i18n.t('settings.certificateRefresh')} title={props.i18n.t('settings.certificateRefresh')}
-          onClick={() => void perform('status')}>
-          <Refresh class="h-3.5 w-3.5" classList={{ 'animate-spin': operation() === 'status' }} aria-hidden="true" />
+          aria-busy={operation() === 'status' || undefined} onClick={() => void perform('status')}>
+          <WelcomeRefreshIcon busy={operation() === 'status'} class="h-3.5 w-3.5" />
         </Button>
       </header>
       <div class="environment-certificate-body space-y-3">

@@ -58,6 +58,7 @@ import type { SecurityRequest, SecurityResult } from '../shared/runtimeSecurity'
 import { CloudAccountOverview } from './CloudAccountOverview';
 import { EnvironmentCardsPanel, environmentActionUsesLifecycleOwner, type EnvironmentOwnerPresentation, type EnvironmentGuidanceActionResolution, type LifecycleProgressFocusRequest } from './EnvironmentCards';
 import { EnvironmentStatusIndicator } from './environmentCardPrimitives';
+import { WelcomeActivity, WelcomeRefreshIcon } from './WelcomeActivity';
 import { EnvironmentConnectionRows } from './EnvironmentConnectionRows';
 import { DesktopFlowerRuntimeBoundary } from './flower/DesktopFlowerRuntimeBoundary';
 import { runtimeFlowerBlocker } from '../shared/runtimeFlowerAccess';
@@ -89,7 +90,6 @@ import {
   LayoutDashboard,
   Monitor,
   Terminal,
-  Loader2,
   Lock,
   Highlighter,
   HelpIcon,
@@ -6487,16 +6487,11 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
               type="button"
               class="redeven-desktop-update-button"
               data-update-state={desktopUpdateSnapshot().state}
+              aria-busy={desktopUpdateSnapshot().state === 'checking' || undefined}
               aria-label={desktopUpdateButtonLabel()}
               onClick={activateDesktopUpdates}
             >
-              <Refresh
-                aria-hidden="true"
-                class={cn(
-                  'h-4 w-4 shrink-0 motion-reduce:animate-none',
-                  desktopUpdateSnapshot().state === 'checking' ? 'animate-spin' : '',
-                )}
-              />
+              <WelcomeRefreshIcon busy={desktopUpdateSnapshot().state === 'checking'} class="h-4 w-4 shrink-0" />
               <span class="redeven-desktop-update-button__indicator" aria-hidden="true" style={{ visibility: desktopUpdateSnapshot().state === 'available' || desktopUpdateSnapshot().state === 'ready' ? 'visible' : 'hidden' }} />
             </button>
           </DesktopTooltip>
@@ -7387,9 +7382,10 @@ function WSLDiscoveryPanel(props: Readonly<{
           size="sm"
           variant="outline"
           disabled={busyKey() !== ''}
+          aria-busy={busyKey() === 'refresh' || undefined}
           onClick={() => void run('refresh', async () => props.refresh())}
         >
-          <Refresh class={cn('mr-1 h-3.5 w-3.5', busyKey() === 'refresh' && 'animate-spin')} />
+          <WelcomeRefreshIcon busy={busyKey() === 'refresh'} class="mr-1 h-3.5 w-3.5" />
           {props.i18n.t('environmentCenter.wslRefresh')}
         </Button>
       </div>
@@ -7827,10 +7823,10 @@ function ConnectEnvironmentSurface(props: Readonly<{
     <div class="redeven-welcome-surface h-full min-h-0 w-full min-w-0 overflow-auto bg-background">
       <main id="redeven-desktop-main" class="w-full px-4 py-5 sm:px-6 lg:px-8">
         <div class="mx-auto w-full redeven-welcome-shell">
-          <header class="redeven-header-separator mb-5 space-y-4">
+          <header class="redeven-header-separator space-y-3">
             <div class="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between" hidden={props.activeTab === 'gateways' && !!props.managedGatewayID}>
               <div class="min-w-0 space-y-1">
-                <h1 class="text-base font-medium tracking-normal text-foreground">{props.i18n.t(headerCopy().titleKey)}</h1>
+                <h1 class="text-base font-semibold tracking-normal text-foreground">{props.i18n.t(headerCopy().titleKey)}</h1>
                 <p class="text-xs text-muted-foreground">
                   {props.i18n.t(headerCopy().descriptionKey)}
                 </p>
@@ -7881,7 +7877,7 @@ function ConnectEnvironmentSurface(props: Readonly<{
                           void props.refreshAllEnvironmentRuntimes();
                         }}
                       >
-                        <Refresh class={cn('h-3.5 w-3.5', props.refreshingAllEnvironments && 'animate-spin')} aria-hidden="true" />
+                        <WelcomeRefreshIcon busy={props.refreshingAllEnvironments} class="h-3.5 w-3.5" />
                       </Button>
                     </DesktopTooltip>
                   </Show>
@@ -7916,8 +7912,8 @@ function ConnectEnvironmentSurface(props: Readonly<{
               </div>
             </div>
 
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div class="flex flex-wrap items-center gap-1.5">
+            <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div class="redeven-center-tabs flex flex-wrap items-center gap-1.5">
                 <For each={ENVIRONMENT_CENTER_TABS}>
                   {(tab) => (
                     <button
@@ -7932,7 +7928,7 @@ function ConnectEnvironmentSurface(props: Readonly<{
                   )}
                 </For>
               </div>
-              <div class="flex flex-wrap items-center gap-2" hidden={props.activeTab === 'gateways' && !!props.managedGatewayID}>
+              <div class="redeven-center-filters flex flex-wrap items-center gap-1" hidden={props.activeTab === 'gateways' && !!props.managedGatewayID}>
                 <Show when={props.activeTab === 'environments'}>
                   <>
                     <button
@@ -10144,7 +10140,7 @@ export function EnvironmentSplitActionButton(
                 <Show when={primaryProgressPresentation()} fallback={
                   <Show when={blockedPrimaryActionDisabled()} fallback={
                     <Show when={!hasPrimaryPanel() && primaryActionLoading()} fallback={!hasPrimaryPanel() && renderPrimaryActionIcon()}>
-                      <Loader2 class="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                      <WelcomeActivity />
                     </Show>
                   }>
                     <Show when={props.presentation.primary_action.intent === 'request_open_access'} fallback={<Lock class="redeven-split-action-trigger__icon h-3.5 w-3.5" />}>
@@ -10316,54 +10312,34 @@ function NewEnvironmentPlaceholderCard(props: Readonly<{
   openCreateConnectionDialog: (message?: string, preferredKind?: ConnectionDialogKind) => void;
 }>) {
   return (
-    <Card class={cn(
-      'redeven-environment-card redeven-new-environment-card group h-full cursor-pointer overflow-hidden',
-      'border border-dashed border-border/70',
-      'transition-[transform,border-color,box-shadow,background-color] duration-200',
-      'hover:border-primary/30 hover:bg-gradient-to-br hover:from-primary/[0.03] hover:to-transparent',
-    )}
-      onClick={() => props.openCreateConnectionDialog()}
-    >
-      <div class="redeven-new-environment-body flex h-full flex-col items-center justify-center gap-4 px-4 py-10">
-        <div class="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-border/70 bg-muted/20 text-muted-foreground transition-[border-color,background-color,color,transform] duration-200 group-hover:scale-110 group-hover:border-primary/30 group-hover:bg-primary/10 group-hover:text-primary">
-          <Plus class="h-6 w-6" />
-        </div>
-        <div class="redeven-new-environment-copy space-y-1 text-center">
-          <div class="redeven-control-label text-[length:var(--floe-type-body)] font-semibold text-foreground" title={props.i18n.t('environmentCenter.newEnvironmentTitle')}>{props.i18n.t('environmentCenter.newEnvironmentTitle')}</div>
-          <div class="redeven-new-environment-description text-xs text-muted-foreground" title={props.i18n.t('environmentCenter.newEnvironmentDescription')}>{props.i18n.t('environmentCenter.newEnvironmentDescription')}</div>
-        </div>
+    <Card class="redeven-environment-card redeven-new-environment-card h-full border-dashed">
+      <div class="redeven-new-environment-body">
+        <button type="button" class="redeven-new-environment-trigger" onClick={() => props.openCreateConnectionDialog()}
+          aria-label={props.i18n.t('environmentCenter.newEnvironmentTitle')}>
+          <span class="redeven-new-environment-icon"><Plus class="h-5 w-5" aria-hidden="true" /></span>
+          <span class="text-[length:var(--floe-type-body)] font-semibold">{props.i18n.t('environmentCenter.newEnvironmentTitle')}</span>
+          <span class="redeven-new-environment-description text-xs text-muted-foreground" title={props.i18n.t('environmentCenter.newEnvironmentDescription')}>{props.i18n.t('environmentCenter.newEnvironmentDescription')}</span>
+        </button>
         <div class="redeven-new-environment-options">
           <ConsoleChipActionButton
-            onClick={(event) => {
-              event.stopPropagation();
-              props.openCreateConnectionDialog('', 'external_local_ui');
-            }}
+            onClick={() => props.openCreateConnectionDialog('', 'external_local_ui')}
           >
             URL
           </ConsoleChipActionButton>
           <ConsoleChipActionButton
-            onClick={(event) => {
-              event.stopPropagation();
-              props.openCreateConnectionDialog('', 'ssh_environment');
-            }}
+            onClick={() => props.openCreateConnectionDialog('', 'ssh_environment')}
           >
             SSH
           </ConsoleChipActionButton>
           <ConsoleChipActionButton
             title={props.i18n.t('connectionDialog.localContainer')}
-            onClick={(event) => {
-              event.stopPropagation();
-              props.openCreateConnectionDialog('', 'local_container_runtime');
-            }}
+            onClick={() => props.openCreateConnectionDialog('', 'local_container_runtime')}
           >
             {props.i18n.t('connectionDialog.localContainer')}
           </ConsoleChipActionButton>
           <ConsoleChipActionButton
             title={props.i18n.t('connectionDialog.sshContainer')}
-            onClick={(event) => {
-              event.stopPropagation();
-              props.openCreateConnectionDialog('', 'ssh_container_runtime');
-            }}
+            onClick={() => props.openCreateConnectionDialog('', 'ssh_container_runtime')}
           >
             {props.i18n.t('connectionDialog.sshContainer')}
           </ConsoleChipActionButton>
@@ -12124,7 +12100,7 @@ function GatewayActionPanel(props: Readonly<{
         <div class="redeven-gateway-action-panel__hero">
           <span class="redeven-action-popover__status-icon" data-tone={awaitingProgress() ? 'primary' : tone()}>
             <Show when={awaitingProgress()} fallback={props.model.tone === 'error' ? <X /> : props.model.tone === 'warning' ? <AlertTriangle /> : <ShieldCheck />}>
-              <Loader2 class="animate-spin" aria-hidden="true" />
+              <WelcomeActivity />
             </Show>
           </span>
           <div class="redeven-action-popover__status-text">
@@ -12452,7 +12428,7 @@ function DesktopUpdateDialog(props: Readonly<{
             <Show when={working()} fallback={props.snapshot.state === 'error' || props.snapshot.state === 'blocked'
               ? <AlertTriangle class="h-4 w-4 text-warning" />
               : <Check class="h-4 w-4 text-success" />}>
-              <Refresh class="h-4 w-4 animate-spin text-primary" />
+              <WelcomeActivity class="h-4 w-4 text-primary" />
             </Show>
           </div>
           <div class="min-w-0">

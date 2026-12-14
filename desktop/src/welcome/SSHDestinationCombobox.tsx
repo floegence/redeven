@@ -10,6 +10,7 @@ import {
   scrollDesktopListboxOptionIntoView,
 } from './DesktopAnchoredListbox';
 import { DesktopTooltip } from './DesktopTooltip';
+import { WelcomeActivity } from './WelcomeActivity';
 import './SSHDestinationCombobox.css';
 import {
   filterAndRankSSHConfigHosts,
@@ -170,7 +171,12 @@ export function SSHDestinationCombobox(props: SSHDestinationComboboxProps) {
       />
       <div class="pointer-events-none absolute inset-y-0 right-0.5 flex items-center">
         <FeedbackIndicator class={showFeedback() ? 'pointer-events-auto' : undefined} label={props.i18n.t('connectionDialog.sshConfigLoadFailed')} closeLabel={props.i18n.t('common.close')} restoreFocus={() => rootRef?.querySelector('input') ?? undefined} entries={showFeedback() ? [{ id: 'ssh-config', severity: 'error', summary: props.i18n.t('connectionDialog.sshConfigLoadFailed'), actions: <Button size="sm" variant="outline" onClick={props.onRetry}>{props.i18n.t('common.retry')}</Button> }] : []} />
-        <Show when={props.loading}><Refresh class="pointer-events-none absolute inset-0 m-auto h-3.5 w-3.5 animate-spin text-muted-foreground" aria-label={props.i18n.t('connectionDialog.sshConfigLoading')} /></Show>
+        <Show when={props.loading}>
+          <span class="pointer-events-none absolute inset-0 grid place-items-center text-muted-foreground" role="status">
+            <WelcomeActivity />
+            <span class="sr-only">{props.i18n.t('connectionDialog.sshConfigLoading')}</span>
+          </span>
+        </Show>
       </div>
       <DesktopAnchoredListbox
         anchorRef={rootRef}
@@ -181,12 +187,6 @@ export function SSHDestinationCombobox(props: SSHDestinationComboboxProps) {
           overlayRef = element;
         }}
       >
-        <Show when={props.loading && props.hosts.length === 0}>
-          <div class="sr-only" role="status">
-            <Refresh class="h-3.5 w-3.5 shrink-0 animate-spin" />
-            <span>{props.i18n.t('connectionDialog.sshConfigLoading')}</span>
-          </div>
-        </Show>
         <Show when={props.loadError && !props.loading && props.hosts.length === 0}>
           <div class="flex items-center justify-between gap-3 border-b border-destructive/20 bg-destructive/5 px-3 py-2 text-[11px] text-destructive" role="alert">
             <span class="flex min-w-0 items-center gap-2">

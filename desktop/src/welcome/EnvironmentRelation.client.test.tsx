@@ -63,6 +63,25 @@ async function mount(initialSnapshot?: DesktopWelcomeSnapshot) {
 }
 afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); document.body.replaceChildren(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); Reflect.deleteProperty(HTMLElement.prototype, 'animate'); });
 
+it('keeps the Cloud identity and selection through reconnection, attention and recovery', async () => {
+  const { snapshot } = mixedEnvironmentFixture();
+  const h = await mount(snapshot);
+  const tab = document.querySelectorAll<HTMLElement>('[data-environment-group] [role="tab"]')[1];
+  const icon = tab.querySelector('.redeven-owner-tab-icon > svg')!;
+  tab.click();
+  tab.focus();
+  for (const state of ['connecting', 'retrying', 'authorization_required', 'connected'] as const) {
+    h.publish({ ...snapshot, environments: snapshot.environments.map(entry => entry.kind === 'local_environment'
+      ? { ...entry, runtime_connection_target: { ...entry.runtime_connection_target!, provider_connection_state: state } } : entry) });
+    await settle();
+    expect(tab.querySelector('.redeven-owner-tab-icon > svg')).toBe(icon);
+    expect(tab.querySelector('.redeven-welcome-activity') !== null).toBe(['connecting', 'retrying'].includes(state));
+    expect(tab.querySelector('.redeven-owner-tab-status') !== null).toBe(state === 'authorization_required');
+    expect(tab.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tab);
+  }
+});
+
 it.each(['fresh', 'failed'] as const)('releases a %s environment refresh while slow probes and unrelated actions remain pending', async freshness => {
   const { snapshot: initial } = mixedEnvironmentFixture({ linkState: 'unbound' });
   const h = await mount(initial);
@@ -88,6 +107,7 @@ it.each(['fresh', 'failed'] as const)('releases a %s environment refresh while s
   h.publish(snapshot); await settle();
   expect(refreshAll.disabled).toBe(true);
   expect(refreshAll.getAttribute('aria-busy')).toBe('true');
+  expect(refreshAll.querySelector('.redeven-welcome-activity')).not.toBeNull();
   expect(refreshCard(fast.id).getAttribute('aria-busy')).toBe('true');
   expect(refreshCard(slow.id).getAttribute('aria-busy')).toBe('true');
 
@@ -97,6 +117,8 @@ it.each(['fresh', 'failed'] as const)('releases a %s environment refresh while s
   await settle();
   expect(refreshCard(fast.id).disabled).toBe(false);
   expect(refreshCard(fast.id).getAttribute('aria-busy')).not.toBe('true');
+  expect(refreshCard(fast.id).querySelector('.redeven-welcome-activity')).toBeNull();
+  expect(refreshCard(slow.id).querySelector('.redeven-welcome-activity')).not.toBeNull();
   expect(refreshCard(slow.id).disabled).toBe(true);
   expect(refreshCard(slow.id).getAttribute('aria-busy')).toBe('true');
   const fastCard = document.querySelector(`[data-environment-group="${fast.id}"]`)!;

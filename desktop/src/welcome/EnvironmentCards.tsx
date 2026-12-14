@@ -13,8 +13,9 @@ import { environmentAccessPresentation } from './environmentAccessPresentation';
 import type { AddressRecoveryTarget } from '../shared/desktopEnvironmentConnection';
 import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, type JSX } from 'solid-js';
 import { cn, useTheme } from '@floegence/floe-webapp-core';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle, Tag, Tabs, TabPanel, Select } from '@floegence/floe-webapp-core/ui';
-import { Clock, Cloud, MonitorPointer, Pin, Refresh, Search, Settings, Terminal, Trash, Link } from '@floegence/floe-webapp-core/icons';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle, Tabs, TabPanel, Select } from '@floegence/floe-webapp-core/ui';
+import { Clock, Cloud, MonitorPointer, Pin, Search, Settings, Terminal, Trash, Link } from '@floegence/floe-webapp-core/icons';
+import { Dynamic } from 'solid-js/web';
 import { FlowerSoftAuraIcon, type FlowerTurnLauncherAnchor } from '../../../internal/flower_ui/src';
 import type { DesktopGatewaySource } from '../shared/desktopGateway';
 import { normalizeDesktopRuntimeLinuxDistribution, type DesktopRuntimePlatform } from '../shared/desktopRuntimePlatform';
@@ -25,6 +26,7 @@ import { CloudConnectionStatus, cloudConnectionState, cloudConnectionTitleKey } 
 import type { DesktopControlPlaneSummary } from '../shared/cloud';
 import { DesktopTooltip } from './DesktopTooltip';
 import { ConsoleActionIconButton, EnvironmentStatusIndicator } from './environmentCardPrimitives';
+import { WelcomeActivity, WelcomeRefreshIcon } from './WelcomeActivity';
 import { buildEnvironmentLibraryLayoutModel, buildProviderBackedEnvironmentActionModel, environmentControlPlaneLabel,
   type EnvironmentActionModel, type EnvironmentCardModel, type EnvironmentCardFactModel, type EnvironmentActionPresentation, type EnvironmentCardFactActionModel } from './viewModel';
 import { splitPinnedEnvironmentGroupIDs, type EnvironmentLibraryDisplayGroup } from './environmentLibraryProjection';
@@ -118,18 +120,14 @@ export type LifecycleProgressFocusRequest = Readonly<{
 const GUIDANCE_SUCCESS_DISMISS_MS = 720;
 const GUIDANCE_SESSION_CLEAR_MS = 220;
 
-function environmentKindTagVariant(kind: string): 'neutral' | 'primary' | 'success' {
-  switch (kind) {
-    case 'local_environment':
-      return 'primary';
-    case 'provider_environment':
-      return 'neutral';
-    case 'ssh_environment':
-      return 'success';
-    default:
-      return 'neutral';
-  }
-}
+const environmentAccessIcons = {
+  local_environment: MonitorPointer,
+  provider_environment: Cloud,
+  ssh_environment: Terminal,
+  wsl_environment: Terminal,
+  gateway_environment: Link,
+  external_local_ui: Link,
+};
 
 export function environmentActionUsesLifecycleOwner(action: EnvironmentActionModel): boolean {
   return (
@@ -475,8 +473,16 @@ export function EnvironmentCardsPanel(
 
     updateLayoutMetrics();
 
-    const resizeObserver =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => updateLayoutMetrics());
+    // A font-size change can change the column count and therefore the
+    // observed library's own height. Keep that write out of observer delivery.
+    let layoutFrame = 0;
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      if (layoutFrame) return;
+      layoutFrame = window.requestAnimationFrame(() => {
+        layoutFrame = 0;
+        updateLayoutMetrics();
+      });
+    });
     resizeObserver?.observe(element);
     if (typeof window !== 'undefined') {
       window.addEventListener('resize', updateLayoutMetrics);
@@ -485,6 +491,7 @@ export function EnvironmentCardsPanel(
     onCleanup(() => {
       resizeObserver?.disconnect();
       if (typeof window !== 'undefined') {
+        if (layoutFrame) window.cancelAnimationFrame(layoutFrame);
         window.removeEventListener('resize', updateLayoutMetrics);
       }
     });
@@ -646,17 +653,8 @@ export function EnvironmentCardsPanel(
         get fullName() { return fullName(); },
         icon: (
           <span class="redeven-owner-tab-icon" role="img" title={props.i18n.t('environmentCenter.accessTabStatus', { name: fullName(), status: status() })} aria-label={props.i18n.t('environmentCenter.accessTabStatus', { name: fullName(), status: status() })}>
-            <Show when={progressing()} fallback={
-              <Show when={entry().kind === 'provider_environment'} fallback={
-                <Show when={entry().kind === 'local_environment'} fallback={<Terminal aria-hidden="true" />}>
-                  <MonitorPointer aria-hidden="true" />
-                </Show>
-              }>
-                <Cloud aria-hidden="true" />
-              </Show>
-            }>
-              <Refresh aria-hidden="true" class="motion-safe:animate-spin" />
-            </Show>
+            <Dynamic component={environmentAccessIcons[entry().kind]} aria-hidden="true" />
+            <Show when={progressing()}><WelcomeActivity /></Show>
             <Show when={!progressing() && warning()}>
               <span class="redeven-owner-tab-status" aria-hidden="true" />
             </Show>
@@ -669,13 +667,15 @@ export function EnvironmentCardsPanel(
         ? gatewayEntry().is_open : group().member_entries.find(entry => entry.id === active())?.is_open) && "redeven-environment-card--open")} data-environment-group={cardProps.groupID}>
         <div class="redeven-environment-access-heading">
           <Show when={hasTabs()} fallback={
-            <Tag variant={environmentKindTagVariant(group().primary_entry.kind)} tone="soft" size="sm" class="redeven-environment-kind-tag cursor-default whitespace-nowrap" title={props.presentation.card(group().primary_entry).kind_label}>
+            <span class="redeven-environment-kind-tag" title={props.presentation.card(group().primary_entry).kind_label}>
+              <Dynamic component={environmentAccessIcons[group().primary_entry.kind]} aria-hidden="true" />
               <span class="redeven-control-label">{props.presentation.card(group().primary_entry).kind_label}</span>
-            </Tag>
+            </span>
           }>
             <Tabs
               items={items()}
               activeId={active()}
+              activationTiming="immediate"
               onChange={id => selectOwner(group(), id)}
               ariaLabel={props.i18n.t('environmentCenter.accessPerspective')}
               size="sm"
@@ -1000,7 +1000,7 @@ function EnvironmentOwnerSurface(
                   void props.refreshEnvironmentRuntime(props.environment, 'connect');
                 }}
               >
-                <Refresh class={cn('h-3.5 w-3.5', refreshing() && 'animate-spin')} />
+                <WelcomeRefreshIcon busy={refreshing()} class="h-3.5 w-3.5" />
               </ConsoleActionIconButton>
             </span>
           </DesktopTooltip>
