@@ -492,7 +492,7 @@ code.redeven-gateway-delivery-value { font-size: .9375rem; font-weight: 550; let
 .redeven-gateway-delivery-row .redeven-gateway-picker-trigger { min-height: var(--gateway-value-height); }
 .redeven-gateway-delivery-row .redeven-gateway-copy { width: var(--gateway-value-height); height: var(--gateway-value-height); }
 .redeven-gateway-issue-footer { justify-content: flex-end; }
-.redeven-gateway-issue-footer .redeven-gateway-expiry { margin-inline-end: auto; }
+.redeven-gateway-issue-footer .redeven-gateway-expiry { flex: 1 1 6rem; text-wrap: balance; }
 .redeven-gateway-issue-footer:has(.redeven-gateway-expiry) button { color: var(--muted-foreground); margin-inline-end: -.5rem; }
 .redeven-gateway-issue-footer:has(.redeven-gateway-expiry) button:hover { color: var(--foreground); }
 .redeven-gateway-invitation-card .redeven-gateway-issue-footer { padding-top: .25rem; }
@@ -501,6 +501,8 @@ code.redeven-gateway-delivery-value { font-size: .9375rem; font-weight: 550; let
   .redeven-gateway-task-heading { padding: .875rem 1rem .625rem; gap: .375rem; }
   .redeven-gateway-task-owner { max-width: 38%; }
   .redeven-gateway-delivery-row { gap: .125rem; }
+  .redeven-gateway-issue-footer:has(.redeven-gateway-expiry) { gap: .25rem; }
+  .redeven-gateway-issue-footer:has(.redeven-gateway-expiry) button { padding-inline: .25rem; margin-inline-end: -.25rem; }
   code.redeven-gateway-delivery-value { letter-spacing: 0; font-size: .875rem; }
 }
 .redeven-gateway-client-access button[aria-pressed='true'] { border-color: var(--primary); color: var(--primary); }

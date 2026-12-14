@@ -206,7 +206,7 @@ try {
         });
         assert.equal(delivery.rows.length, 2);
         assert.ok(delivery.rows.every(row => row.gap >= 0 && row.overlap >= 24), 'Each copy button sits next to its value');
-        if (width >= 768 || locale === 'zh-CN') {
+        if (width >= 390) {
           assert.ok(delivery.footerAligned, 'Expiry and regeneration share one line');
           assert.ok(delivery.height < 360, 'Invitation fits a compact dialog: ' + delivery.height);
         }
