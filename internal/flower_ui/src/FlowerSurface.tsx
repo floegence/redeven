@@ -87,7 +87,7 @@ import { computerFrameRate } from './computerViewer';
 import type { FlowerComputerEnvironment, FlowerComputerFrameSource, FlowerComputerInputCommand, FlowerThreadPinMetadata, FlowerThreadPinPosition } from './contracts/flowerSurfaceContracts';
 import { FLOE_HOT_INTERACTION_ATTR, secureRandomUUID, useOverlayMask } from '@floegence/floe-webapp-core';
 import { FlowerKeyedList } from './FlowerKeyedList';
-import { FlowerApprovalRow, FlowerApprovalDecisionActions } from './FlowerApprovalRow';
+import { FlowerApprovalRow, FlowerApprovalDecisionActions, FlowerApprovalScope } from './FlowerApprovalRow';
 import { createFlowerLiveFrameQueue } from './flowerLiveFrameQueue';
 import { createFlowerMotionPreference } from './flowerMotionPreference';
 import { retainEqualValue, retainKeyedItems } from './presentationIdentity';
@@ -1259,6 +1259,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [transcriptLayoutRevision, setTranscriptLayoutRevision] = createSignal(0);
   const [subagentDropdownOpen, setSubagentDropdownOpen] = createSignal(false);
   const [settledSubagentsExpanded, setSettledSubagentsExpanded] = createSignal(false);
+  let workspaceSettingsButton: HTMLButtonElement | undefined;
   const [workspaceAccessThread, setWorkspaceAccessThread] = createSignal<string>();
   const [permissionMenuOpen, setPermissionMenuOpen] = createSignal(false);
   const [permissionMenuActiveIndex, setPermissionMenuActiveIndex] = createSignal(0);
@@ -9797,7 +9798,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </button>
         </Show>
         <Show when={interactive() && composerPermissionType() === 'workspace' && selectedThreadID() && props.adapter.workspaceAccess}>
-          <button type="button" class="flower-workspace-settings" title={copy().settings.workspaceManage}
+          <button ref={workspaceSettingsButton} type="button" class="flower-workspace-settings" title={copy().settings.workspaceManage}
             aria-label={copy().settings.workspaceManage} aria-haspopup="dialog" onClick={() => setWorkspaceAccessThread(selectedThreadID())}>
             <Settings class="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -11940,7 +11941,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return action().read_only_reason || copy().chat.toolApprovalUnavailable;
     });
     const statusCopy = createMemo(() => submitting() ? '' : !canDecide() ? unavailableCopy() : '');
-    const describedBy = createMemo(() => statusCopy() ? statusID : '');
+    const describedBy = createMemo(() => [statusCopy() ? statusID : '', presentation().access ? `${statusID}-scope` : ''].filter(Boolean).join(' '));
     if (composerSurface) return <FlowerApprovalRow action={action()} presentation={presentation()} copy={copy().chat}
       disabled={disabled()} submitting={submitting()} status={statusCopy()}
       error={approvalErrors()[decisionSubmissionKey(selectedThreadID(), actionID)] || ''}
@@ -12008,9 +12009,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               </div>
             </div>
           </Show>
-          <Show when={presentation().risk}>
-            {(note) => <p class="flower-approval-risk"><AlertCircle class="h-3.5 w-3.5" aria-hidden="true" /><span>{note()}</span></p>}
-          </Show>
+          <FlowerApprovalScope id={`${statusID}-scope`} presentation={presentation()} />
           <Show when={statusCopy()}>
             {(message) => <p id={statusID} class="flower-approval-status">{message()}</p>}
           </Show>
@@ -12033,11 +12032,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               size="sm"
               class="flower-composer-continue rounded-full"
               disabled={disabled()}
-              aria-label={copy().chat.toolApprovalApproveAction(actionLabel(), subtaskLabel())}
+              aria-label={presentation().access?.approve ? `${presentation().access?.approve} · ${actionLabel()}${subtaskLabel()}` : copy().chat.toolApprovalApproveAction(actionLabel(), subtaskLabel())}
               aria-describedby={describedBy() || undefined}
               onClick={() => void submitApprovalAction(action(), true)}
             >
-              {copy().chat.toolApprovalApprove}
+              {presentation().access?.approve ?? copy().chat.toolApprovalApprove}
             </Button>
           </Show>
         </div>
@@ -16135,7 +16134,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                             {permissionSelector()}
                           </div>
                           <span class="flower-approval-scope" title={copy().chat.toolApprovalScope}>{copy().chat.toolApprovalOnceScope}</span>
-                          <Show when={selectedComposerApprovalActions().length > 1}>
+                          <Show when={selectedComposerApprovalActions().length > 1 && !selectedComposerApprovalActions().some(action =>
+                            action.summary.targets?.some(target => target.kind === 'host_execution' || target.kind === 'access_reason'))}>
                             <FlowerApprovalDecisionActions
                               label={copy().chat.toolApprovalPendingCount(selectedApprovalBatchActions().length)}
                               rejectLabel={copy().chat.toolApprovalRejectBatch(selectedApprovalBatchActions().length)}
@@ -17218,7 +17218,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               copy={copy().filesystemPicker} formatError={error => formatFilesystemPickerError(error, copy().filesystemPicker)}
               title={copy().settings.workspaceManage} confirmText={copy().chat.workingDirPickerConfirm} onSelect={select}
             /> : undefined}
-            close={() => { setWorkspaceAccessThread(undefined); permissionTrigger()?.focus(); }} />}
+            close={() => {
+              setWorkspaceAccessThread(undefined);
+              (workspaceSettingsButton?.isConnected ? workspaceSettingsButton : permissionTrigger())?.focus({ preventScroll: true });
+            }} />}
         </Show>
         {rootMessageEdit.dialog()}
         {privateMessageEdit.dialog()}

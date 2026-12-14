@@ -258,32 +258,103 @@ it.each([1280, 390])('keeps mode icons synchronized through keyboard selection a
   }
 });
 
-it.each([390, 1280])('manages scoped workspace access without changing threads at %ipx', async width => {
+it.each([320, 390, 1280])('manages scoped workspace access without changing threads at %ipx', async width => {
   await page.viewport(width, 850);
   const current = thread({ permission_type: 'workspace', messages: [] });
+  const directory = '/projects/demo';
+  const library = '/projects/library';
+  let grants: Array<{ kind: 'read' | 'write' | 'connect'; value: string }> = [];
   const client: ReturnType<typeof adapter> = {
     ...adapter(true), listThreads: async () => [current], loadThread: async () => liveBootstrap(current),
     setThreadPermissionType: async () => liveBootstrap(current),
+    getWorkingDirectoryPathContext: async () => ({ agentHomePathAbs: library, homePathAbs: library, defaultRootId: 'home',
+      roots: [{ id: 'home', label: 'Home', pathAbs: library, kind: 'home', permissions: { read: true, write: true } }] }),
+    listWorkingDirectoryEntries: async () => [],
     workspaceAccess: async (id, change) => {
       expect(id).toBe(current.thread_id);
-      return { directory: '/projects/demo', scratch: '/private/scratch', backend: 'Seatbelt', available: true,
-        grants: change?.action === 'add' ? [change.grant] : [] };
+      if (change?.action === 'add') {
+        if (change.grant.value === 'invalid') throw new Error('Invalid target');
+        grants = [...grants, change.grant];
+      } else if (change?.action === 'remove') grants = grants.filter(grant => grant.value !== change.grant.value);
+      else if (change?.action === 'clear') grants = [];
+      return { directory, scratch: '/private/scratch', backend: 'Seatbelt', available: true, grants };
     },
   };
   renderSurfaceWithAdapterProps(client, { focusThreadRequest: { request_id: 'access', thread_id: current.thread_id } });
   await waitFor(() => Boolean(document.querySelector('.flower-workspace-settings, .flower-composer-more-button')));
   if (!document.querySelector('.flower-workspace-settings')) await userEvent.click(document.querySelector('.flower-composer-more-button')!);
   await waitFor(() => Boolean(document.querySelector('.flower-workspace-settings')));
-  await userEvent.click(document.querySelector('.flower-workspace-settings')!);
-  await waitFor(() => Boolean(document.querySelector('.flower-workspace-body input')));
+  const opener = document.querySelector<HTMLButtonElement>('.flower-workspace-settings')!;
+  await userEvent.click(opener);
+  await waitFor(() => Boolean(document.querySelector('.flower-workspace-field input')));
   const body = document.querySelector<HTMLElement>('.flower-workspace-body')!;
-  expect(body.textContent).toContain('/projects/demo');
-  await userEvent.fill(body.querySelector('input')!, '/projects/library');
-  await userEvent.click(body.querySelector('button[type=submit]')!);
-  await expect.poll(() => body.querySelector('.flower-workspace-grant')?.textContent).toContain('/projects/library');
+  const field = body.querySelector<HTMLInputElement>('.flower-workspace-field input')!;
+  const submit = body.querySelector<HTMLButtonElement>('button[type=submit]')!;
+  expect(body.textContent).toContain(directory);
+  expect(body.textContent).toContain('Offline');
+  expect(submit.disabled).toBe(true);
+  await userEvent.click(body.querySelector('.flower-workspace-field button')!);
+  await waitFor(() => Boolean(document.querySelector('[data-filesystem-picker]')));
+  const confirm = () => Array.from(document.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Select');
+  await waitFor(() => confirm()?.disabled === false);
+  await userEvent.click(confirm()!);
+  await expect.poll(() => field.value).toBe(library);
+  expect(grants).toHaveLength(0);
+  await userEvent.click(submit);
+  await expect.poll(() => body.querySelector('.flower-workspace-grant')?.textContent).toContain(library);
   expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
-  await userEvent.click(body.querySelector('.flower-workspace-grant button')!);
+  await userEvent.click(body.querySelector('input[value="write"]')!.parentElement!);
+  await userEvent.fill(field, '/projects/reports');
+  await userEvent.click(body.querySelector('input[value="read"]')!.parentElement!);
+  expect(field.value).toBe('/projects/reports');
+  await userEvent.click(body.querySelector('input[value="connect"]')!.parentElement!);
+  expect(field.value).toBe('');
+  expect(body.querySelector('.flower-workspace-field button')).toBeNull();
+  await userEvent.fill(field, 'invalid');
+  await userEvent.click(submit);
+  await expect.poll(() => body.querySelector('[role="alert"]')).not.toBeNull();
+  expect(field.value).toBe('invalid');
+  await userEvent.fill(field, 'registry.npmjs.org:443');
+  await userEvent.click(submit);
+  await expect.poll(() => body.querySelector('.flower-workspace-status')?.textContent).toContain('Allowed hosts only');
+  expect(body.querySelector('[role="alert"]')).toBeNull();
+  expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
+  await userEvent.click(body.querySelector('.flower-workspace-grant[data-kind="connect"] button')!);
+  await expect.poll(() => body.querySelector('.flower-workspace-status')?.textContent).toContain('Offline');
+  await userEvent.click(body.querySelector('input[value="write"]')!.parentElement!);
+  await userEvent.fill(field, '/projects/' + 'a'.repeat(140));
+  await userEvent.click(submit);
+  await expect.poll(() => grants[1]?.kind).toBe('write');
+  expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
+  await userEvent.click(body.querySelector('.flower-workspace-heading button')!);
   await expect.poll(() => body.querySelector('.flower-workspace-grant')).toBeNull();
   await userEvent.keyboard('{Escape}');
   await waitFor(() => !document.querySelector('.flower-workspace-body'));
+  if (opener.isConnected) await expect.poll(() => document.activeElement).toBe(opener);
+});
+
+it('refreshes failed workspace reads without repeating a change or offering access while isolation is unavailable', async () => {
+  await page.viewport(1280, 800);
+  const current = thread({ permission_type: 'workspace', messages: [] });
+  const response = { directory: '/scratch', scratch: '/scratch', backend: 'Seatbelt', available: false,
+    grants: [{ kind: 'read' as const, value: '/projects/library' }] };
+  const workspaceAccess = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(response)
+    .mockRejectedValueOnce(new Error('connection lost')).mockResolvedValueOnce({ ...response, available: true, grants: [] });
+  renderSurfaceWithAdapterProps({ ...adapter(true), workspaceAccess, listThreads: async () => [current],
+    loadThread: async () => liveBootstrap(current), setThreadPermissionType: async () => liveBootstrap(current) },
+  { focusThreadRequest: { request_id: 'access-error', thread_id: current.thread_id } });
+  await waitFor(() => Boolean(document.querySelector('.flower-workspace-settings')));
+  await userEvent.click(document.querySelector('.flower-workspace-settings')!);
+  const refresh = () => document.querySelector<HTMLButtonElement>('.flower-workspace-reload');
+  await waitFor(() => Boolean(refresh()));
+  await userEvent.click(refresh()!);
+  await waitFor(() => Boolean(document.querySelector('.flower-workspace-grant')));
+  expect(document.querySelector('.flower-workspace-field')).toBeNull();
+  expect(document.querySelectorAll('.flower-workspace-roots code')).toHaveLength(1);
+  await userEvent.click(document.querySelector('.flower-workspace-grant button')!);
+  await expect.poll(() => document.querySelector('.flower-workspace-body')?.textContent).toContain('Could not confirm the change');
+  await userEvent.click(refresh()!);
+  await waitFor(() => Boolean(document.querySelector('.flower-workspace-field')));
+  expect(document.querySelector('.flower-workspace-grant')).toBeNull();
+  expect(workspaceAccess.mock.calls.map(call => call[1]?.action)).toEqual([undefined, undefined, 'remove', undefined]);
 });

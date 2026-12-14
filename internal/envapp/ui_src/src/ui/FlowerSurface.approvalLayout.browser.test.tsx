@@ -509,8 +509,15 @@ it('shows the exact one-command scope and separates host execution from workspac
     ] },
   }) });
   await waitFor(() => fixture.mount.querySelectorAll('.flower-approval-risk').length === 2);
-  for (const label of ['/projects/app', 'Verify the release', 'Read only · /projects/docs', 'Read and write · /projects/reports',
-    'Network · registry.npmjs.org:443', 'Run once on the host outside the sandbox']) {
+  for (const label of ['/projects/app', 'Verify the release', 'Read only', '/projects/docs', 'Read and write', '/projects/reports',
+    'Network', 'registry.npmjs.org:443', 'Run once on the host outside the sandbox']) {
     expect(fixture.mount.textContent).toContain(label);
   }
+  const scope = fixture.mount.querySelector('[data-access="workspace"]')!;
+  expect(Array.from(scope.querySelectorAll('code'), item => item.textContent)).toEqual(['/projects/docs', '/projects/reports', 'registry.npmjs.org:443']);
+  const host = fixture.mount.querySelector('[data-access="host"]')!;
+  const approve = host.closest('section')!.querySelector('.flower-approval-decision-approve')!;
+  expect(approve.textContent).toContain('Run on host');
+  expect(approve.getAttribute('aria-describedby')).toContain(host.id);
+  expect(fixture.mount.querySelector('.flower-approval-queue-footer .flower-approval-decision-approve')).toBeNull();
 });

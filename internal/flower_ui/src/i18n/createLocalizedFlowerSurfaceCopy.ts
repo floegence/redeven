@@ -1232,6 +1232,18 @@ function createLocalizedFlowerSettingsCopy(i18n: FlowerSurfaceTranslator): Flowe
     workspaceRemove: t(i18n, k('workspaceRemove')),
     workspaceError: t(i18n, k('workspaceError')),
     workspaceScratch: t(i18n, k('workspaceScratch')),
+    workspaceActive: t(i18n, k('workspaceActive')),
+    workspaceOffline: t(i18n, k('workspaceOffline')),
+    workspaceRestricted: t(i18n, k('workspaceRestricted')),
+    workspaceTemporary: t(i18n, k('workspaceTemporary')),
+    workspaceClear: t(i18n, k('workspaceClear')),
+    workspaceProject: t(i18n, k('workspaceProject')),
+    workspacePath: t(i18n, k('workspacePath')),
+    workspaceNetworkTarget: t(i18n, k('workspaceNetworkTarget')),
+    workspaceHostAction: t(i18n, k('workspaceHostAction')),
+    workspaceRefreshError: t(i18n, k('workspaceRefreshError')),
+    workspaceRefresh: t(i18n, k('workspaceRefresh')),
+    workspaceChangeError: t(i18n, k('workspaceChangeError')),
     permissionTypes: {
       workspace: {
         label: t(i18n, k('permissionWorkspaceLabel')),

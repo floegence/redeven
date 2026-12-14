@@ -1,6 +1,7 @@
+import { Dynamic } from 'solid-js/web';
 import { FeedbackIndicator, Button } from '@floegence/floe-webapp-core/ui';
 import { For, Show, createEffect, createSignal, createUniqueId, on, onCleanup, onMount, type JSX } from 'solid-js';
-import { AlertCircle, Copy, Globe, Pencil, Shield, Terminal } from '@floegence/floe-webapp-core/icons';
+import { AlertCircle, Copy, Eye, Globe, Pencil, Shield, ShieldCheck, Terminal, Unlock } from '@floegence/floe-webapp-core/icons';
 import type { FlowerApprovalAction } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 import type { FlowerApprovalPresentation } from './flowerApprovalPresentation';
@@ -28,6 +29,27 @@ export function FlowerApprovalDecisionActions(props: Readonly<{
       <span class="min-w-0 truncate" title={props.approveLabel}>{props.approveLabel}</span>
     </Button>
   </div>;
+}
+
+export function FlowerApprovalScope(props: Readonly<{ id: string; presentation: FlowerApprovalPresentation }>) {
+  return <Show when={props.presentation.risk}>{risk =>
+    <div id={props.id} class="flower-approval-scope-details"
+      data-access={props.presentation.access ? (props.presentation.access.host ? 'host' : 'workspace') : undefined}>
+      <p class="flower-approval-risk">
+        <Show when={props.presentation.access} fallback={<AlertCircle class="h-3.5 w-3.5" aria-hidden="true" />}>
+          {access => <Show when={access().host} fallback={<ShieldCheck aria-hidden="true" />}><Unlock aria-hidden="true" /></Show>}
+        </Show>
+        <span>{risk()}</span>
+      </p>
+      <For each={props.presentation.access?.grants}>{grant => <div class="flower-approval-grant">
+        <span>
+          <Dynamic component={grant.kind === 'workspace_connect' ? Globe : grant.kind === 'workspace_write' ? Pencil : Eye} aria-hidden="true" />
+          {grant.label}
+        </span>
+        <code dir="ltr">{grant.value}</code>
+      </div>}</For>
+    </div>
+  }</Show>;
 }
 
 /** One mounted row owns command expansion; runtime current views own decisions. */
@@ -94,9 +116,9 @@ export function FlowerApprovalRow(props: Readonly<{
     <div class="flower-approval-actions" data-flower-approval-actions-row="true">
       <FeedbackIndicator label={props.presentation.operationLabel} closeLabel={props.copy.feedbackClose} restoreFocus={() => row} entries={props.error ? [{ id: 'approval', severity: 'error', summary: props.error }] : []} />
       <FlowerApprovalDecisionActions label={props.presentation.operationLabel} rejectLabel={props.copy.toolApprovalReject}
-        approveLabel={props.copy.toolApprovalApprove} rejectAriaLabel={props.copy.toolApprovalRejectAction(props.presentation.operationLabel, props.subtaskLabel)}
-        approveAriaLabel={props.copy.toolApprovalApproveAction(props.presentation.operationLabel, props.subtaskLabel)}
-        disabled={props.disabled} submitting={props.submitting} describedBy={[props.status ? `${id}-status` : '', props.error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined}
+        approveLabel={props.presentation.access?.approve ?? props.copy.toolApprovalApprove} rejectAriaLabel={props.copy.toolApprovalRejectAction(props.presentation.operationLabel, props.subtaskLabel)}
+        approveAriaLabel={props.presentation.access?.approve ? `${props.presentation.access.approve} · ${props.presentation.operationLabel}${props.subtaskLabel}` : props.copy.toolApprovalApproveAction(props.presentation.operationLabel, props.subtaskLabel)}
+        disabled={props.disabled} submitting={props.submitting} describedBy={[props.presentation.access ? `${id}-scope` : '', props.status ? `${id}-status` : '', props.error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined}
         onReject={() => props.onDecide(false)} onApprove={() => props.onDecide(true)} />
     </div>
     <div class="flower-approval-body" {...props.readingProps}>
@@ -118,7 +140,7 @@ export function FlowerApprovalRow(props: Readonly<{
           <span class="flower-visually-hidden" role="status">{props.copied ? props.copy.toolApprovalCopied : ''}</span>
         </div>
       </div>}</Show>
-      <Show when={props.presentation.risk}>{risk => <p class="flower-approval-risk"><AlertCircle class="h-3.5 w-3.5" aria-hidden="true" /><span>{risk()}</span></p>}</Show>
+      <FlowerApprovalScope id={`${id}-scope`} presentation={props.presentation} />
       <Show when={props.presentation.description || props.presentation.details.length}>
         <div class="flower-approval-context">
           <Show when={props.presentation.description}>{description => <p class="flower-approval-operation-description">{description()}</p>}</Show>

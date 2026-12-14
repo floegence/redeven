@@ -19,9 +19,13 @@ it.each(['zh-CN', 'en-US', 'de-DE'] as const)('wraps the complete %s permission 
   const i18n = createTestI18nHelpers(locale);
   const translator: FlowerSurfaceTranslator = { locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params), tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) };
   const selected = thread({ messages: [], permission_type: 'approval_required' });
-  const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [selected], loadThread: async () => liveBootstrap(selected), setThreadPermissionType: async () => liveBootstrap(selected) },
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(true),
+    workspaceAccess: async () => ({ directory: '/projects/app', scratch: '/scratch', backend: 'Seatbelt', available: true, grants: [] }),
+    listThreads: async () => [selected], loadThread: async () => liveBootstrap(selected), setThreadPermissionType: async () => liveBootstrap(selected) },
     { copy: createLocalizedFlowerSurfaceCopy(translator), focusThreadRequest: { request_id: 'permission-wrap', thread_id: selected.thread_id } });
-  Object.assign(runtime.style, { width: '1200px', height: '700px' });
+  runtime.setAttribute('data-floe-dialog-surface-host', 'true');
+  runtime.setAttribute('data-floe-surface-portal-layer', 'true');
+  Object.assign(runtime.style, { position: 'relative', width: '1200px', height: '700px' });
   await waitFor(() => Boolean(runtime.querySelector('button.flower-permission-trigger:not(:disabled)')));
   const trigger = runtime.querySelector<HTMLButtonElement>('.flower-permission-trigger')!;
   await userEvent.click(trigger);
@@ -30,6 +34,7 @@ it.each(['zh-CN', 'en-US', 'de-DE'] as const)('wraps the complete %s permission 
   await page.screenshot({ element: menu, path: `__screenshots__/resource-permission-${locale}.png` });
   console.info('Permission geometry', JSON.stringify({ locale, width: menu.clientWidth, scrollWidth: menu.scrollWidth, whiteSpace: getComputedStyle(menu.querySelector('.flower-permission-menu-description')!).whiteSpace }));
   expectSingleLineButtonLabels(menu);
+  expect(menu.querySelectorAll('[role=option]')).toHaveLength(4);
   expect(menu.querySelector('button .flower-permission-menu-description')).toBeNull();
   expect.soft(menu.scrollWidth).toBeLessThanOrEqual(menu.clientWidth);
   for (const description of menu.querySelectorAll<HTMLElement>('.flower-permission-menu-description')) {
@@ -82,9 +87,13 @@ it.each([{ width: 320, viewport: 320 }, { width: 544, viewport: 544 }, { width: 
     full_access: { ...types.full_access, description: longDescription },
   } } };
   const selected = thread({ messages: [], permission_type: 'approval_required' });
-  const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [selected], loadThread: async () => liveBootstrap(selected), setThreadPermissionType: async () => liveBootstrap(selected) },
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(true),
+    workspaceAccess: async () => ({ directory: '/projects/app', scratch: '/scratch', backend: 'Seatbelt', available: true, grants: [] }),
+    listThreads: async () => [selected], loadThread: async () => liveBootstrap(selected), setThreadPermissionType: async () => liveBootstrap(selected) },
     { copy, presentation: 'companion', companionOpen: true, focusThreadRequest: { request_id: 'permission-scroll', thread_id: selected.thread_id } });
-  Object.assign(runtime.style, { width: `${width}px`, height: '320px' });
+  runtime.setAttribute('data-floe-dialog-surface-host', 'true');
+  runtime.setAttribute('data-floe-surface-portal-layer', 'true');
+  Object.assign(runtime.style, { position: 'relative', width: `${width}px`, height: '320px' });
   runtime.setAttribute('data-redeven-workbench-widget-root', 'true');
   runtime.setAttribute('data-redeven-workbench-widget-id', 'permission-widget');
   await waitFor(() => Boolean(runtime.querySelector('button.flower-permission-trigger:not(:disabled), .flower-composer-more-button')));
@@ -94,7 +103,7 @@ it.each([{ width: 320, viewport: 320 }, { width: 544, viewport: 544 }, { width: 
   await userEvent.click(trigger);
   await document.fonts.ready;
   const menu = document.querySelector<HTMLElement>('.flower-permission-menu')!;
-  await expect.poll(() => menu.style.getPropertyValue('--flower-permission-menu-available-height')).not.toBe('');
+  await expect.poll(() => getComputedStyle(menu).getPropertyValue('--floe-anchored-layer-max-height')).not.toBe('');
   for (const height of [320, 260, 440]) {
     runtime.style.height = `${height}px`;
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));

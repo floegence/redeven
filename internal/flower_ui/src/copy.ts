@@ -241,6 +241,18 @@ export type FlowerSettingsCopy = Readonly<{
   workspaceRemove: string;
   workspaceError: string;
   workspaceScratch: string;
+  workspaceActive: string;
+  workspaceOffline: string;
+  workspaceRestricted: string;
+  workspaceTemporary: string;
+  workspaceClear: string;
+  workspaceProject: string;
+  workspacePath: string;
+  workspaceNetworkTarget: string;
+  workspaceHostAction: string;
+  workspaceRefreshError: string;
+  workspaceRefresh: string;
+  workspaceChangeError: string;
   permissionTypes: Readonly<Record<FlowerPermissionType, Readonly<{
     label: string;
     description: string;
@@ -1931,7 +1943,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     workspaceRead: 'Read only',
     workspaceWrite: 'Read and write',
     workspaceConnect: 'Network',
-    workspaceOnce: 'Allow once',
+    workspaceOnce: 'This command only',
     workspaceHost: 'Run once on the host outside the sandbox',
     workspaceUnavailable: 'Command isolation is unavailable. Check the project path and runtime sandbox support.',
     workspaceLifetime: 'Extra access ends on mode change or restart. Running commands keep their original access.',
@@ -1939,6 +1951,18 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     workspaceRemove: 'Revoke',
     workspaceError: 'Check the directory or host and port, then try again.',
     workspaceScratch: 'Private scratch',
+    workspaceActive: 'Sandbox active',
+    workspaceOffline: 'Offline',
+    workspaceRestricted: 'Allowed hosts only',
+    workspaceTemporary: 'Temporary access',
+    workspaceClear: 'Revoke all',
+    workspaceProject: 'Working directory',
+    workspacePath: 'Absolute directory path',
+    workspaceNetworkTarget: 'Host and port',
+    workspaceHostAction: 'Run on host',
+    workspaceRefreshError: 'Unable to refresh access. Try again.',
+    workspaceRefresh: 'Refresh access',
+    workspaceChangeError: 'Could not confirm the change. Refresh to check current access.',
     permissionTypes: {
       workspace: {
         label: 'Workspace',

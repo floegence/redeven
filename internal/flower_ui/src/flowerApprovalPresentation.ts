@@ -1,3 +1,4 @@
+import type { FlowerSettingsCopy } from './copy';
 import type { FlowerApprovalAction, FlowerSafeTarget } from './contracts/flowerSurfaceContracts';
 
 export type FlowerApprovalPresentationCopy = Readonly<{
@@ -5,7 +6,7 @@ export type FlowerApprovalPresentationCopy = Readonly<{
   editFile: string;
   runCommand: string;
   accessNetwork: string;
-  workspace?: Readonly<{ workspaceRead: string; workspaceWrite: string; workspaceConnect: string; workspaceOnce: string; workspaceHost: string }>;
+  workspace?: Pick<FlowerSettingsCopy, 'workspaceRead' | 'workspaceWrite' | 'workspaceConnect' | 'workspaceOnce' | 'workspaceHost' | 'workspaceHostAction'>;
   outsideWorkspaceRisk: string;
   writesFilesRisk: string;
   executeRequestedAction: string;
@@ -17,6 +18,11 @@ export type FlowerApprovalPresentation = Readonly<{
   operationLabel: string;
   operationKind: 'file' | 'terminal' | 'network' | 'other';
   risk?: string;
+  access?: Readonly<{
+    host: boolean;
+    approve?: string;
+    grants: readonly { kind: string; label: string; value: string }[];
+  }>;
   targets: readonly string[];
   command?: string;
   details: readonly string[];
@@ -81,11 +87,19 @@ export function presentFlowerApproval(
     operationLabel,
     operationKind,
     ...(risk ? { risk } : {}),
+    ...(access && (host || grants.length) ? { access: {
+      host,
+      approve: host ? access.workspaceHostAction : undefined,
+      grants: grants.map(target => ({
+        kind: target.kind,
+        label: target.kind === 'workspace_connect' ? access.workspaceConnect : target.kind === 'workspace_write' ? access.workspaceWrite : access.workspaceRead,
+        value: target.label,
+      })),
+    } } : {}),
     targets: displayTargets,
     ...(command ? { command } : {}),
     details: [
       ...workingDirectories.map((target) => copy.workingDirectory(target.label)),
-      ...grants.map(target => `${target.kind === 'workspace_connect' ? access?.workspaceConnect : target.kind === 'workspace_write' ? access?.workspaceWrite : access?.workspaceRead} · ${target.label}`),
       ...targetsOfKind(targets, 'access_reason').map(target => target.label),
     ],
     ...(description && description !== operationLabel ? { description } : {}),

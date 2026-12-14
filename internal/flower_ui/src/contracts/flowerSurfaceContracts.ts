@@ -104,7 +104,7 @@ export type FlowerProviderDraft = FlowerProvider & Readonly<{
 }>;
 
 export type FlowerWorkspaceGrant = Readonly<{ kind: 'read' | 'write' | 'connect'; value: string }>;
-export type FlowerWorkspaceAccess = (threadID: string, change?: Readonly<{ action: 'add' | 'remove'; grant: FlowerWorkspaceGrant }>) => Promise<Readonly<{
+export type FlowerWorkspaceAccess = (threadID: string, change?: Readonly<{ action: 'add' | 'remove'; grant: FlowerWorkspaceGrant } | { action: 'clear' }>) => Promise<Readonly<{
   directory: string;
   scratch: string;
   backend: string;
