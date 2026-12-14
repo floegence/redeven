@@ -2,7 +2,7 @@ import '../index.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, expect, it } from 'vitest';
-import { commands, page } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { I18nProvider } from './i18n';
 import { ActivityBarFolderIcon } from './icons/ActivityBarDockIcons';
 import { NavigationMorePanel } from './NavigationMorePanel';
@@ -16,6 +16,44 @@ afterEach(async () => {
   document.body.replaceChildren();
   await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
 });
+
+it('returns focus on keyboard selection without reclaiming focus released before a pointer click', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const [open, setOpen] = createSignal(false);
+  const [trigger, setTrigger] = createSignal<HTMLButtonElement | null>(null);
+  const selections: string[] = [];
+  dispose = render(() => (
+    <I18nProvider>
+      <button ref={setTrigger} onClick={() => setOpen(true)}>More</button>
+      <NavigationMorePanel
+        open={open()}
+        trigger={trigger()}
+        activeID=""
+        entries={[{ id: 'files', label: 'Files', icon: ActivityBarFolderIcon }]}
+        onClose={() => setOpen(false)}
+        onPin={() => {}}
+        onOpen={id => selections.push(id)}
+      />
+    </I18nProvider>
+  ), host);
+  const openMenu = async () => {
+    await userEvent.click(trigger()!);
+    await expect.poll(() => document.activeElement?.getAttribute('data-activity-more-open')).toBe('files');
+    return document.activeElement as HTMLButtonElement;
+  };
+  await openMenu();
+  await userEvent.keyboard('{Enter}');
+  expect(document.activeElement).toBe(trigger());
+  await expect.poll(() => document.getElementById('redeven-activity-more')).toBeNull();
+  const row = await openMenu();
+  row.blur();
+  row.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+  expect(selections).toEqual(['files', 'files']);
+  expect(open()).toBe(false);
+  expect(document.activeElement).toBe(document.body);
+});
+
 it.each([
   ['activity', 'reduce'],
   ['activity', 'no-preference'],

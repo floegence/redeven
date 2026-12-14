@@ -152,7 +152,10 @@ export function NavigationMorePanel(props: {
             visible={props.entries.some(item => item.id === id)}
             active={props.activeID === id}
             pinLabel={pinLabel()}
-            onOpen={button => { close(true); props.onOpen(id, button); }}
+            onOpen={button => {
+              close(panel()?.contains(document.activeElement));
+              props.onOpen(id, button);
+            }}
             onPin={() => pin(id)}
             onPointerDown={event => entry().beginDrag?.(event, {
               onStart: () => close(),

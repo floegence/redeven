@@ -119,7 +119,7 @@ it.each(['light', 'dark'] as const)('customizes Dock placement without closing w
                   dockActions={[
                     {
                       id: 'apps',
-                      label: 'Plugins',
+                      label: 'Apps',
                       icon: ActivityBarPluginsIcon,
                       dockPlacement: 'after-components',
                       onActivate: plugins,
@@ -181,7 +181,8 @@ it.each(['light', 'dark'] as const)('customizes Dock placement without closing w
   const order = [...dock().querySelectorAll<HTMLElement>('[data-floe-bar-key]')].map(
     (node) => node.dataset.floeBarKey!,
   );
-  expect(order.indexOf('host:plugin:weather')).toBeLessThan(order.indexOf('action:plugins'));
+  expect(order).toContain('host:plugin:weather');
+  expect(order.indexOf('host:plugin:weather')).toBeLessThan(order.indexOf('action:apps'));
   expect(loadNavigationPlacements('dock-test').workbench.order).toEqual(order);
   await (commands as unknown as { dragNavigationBarEntry: (source: string, target: string, axis: string) => Promise<void> })
     .dragNavigationBarEntry('.workbench-dock [data-floe-bar-key="host:plugin:weather"]',

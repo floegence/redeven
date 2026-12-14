@@ -205,7 +205,7 @@ async function qualify() {
     ports: activityContent('ports', '[data-testid="web-service-address-input"]'), applications: activityContent('applications', '[data-testid="host-applications"] button'),
     automation: activityContent('automation', '[data-automation-workspace] button'), codespaces: activityContent('codespaces', '[data-testid="codespaces-list-region"]'),
     containers: activityContent('containers', '[data-container-page] button'), tessiven: activityContent('tessiven', '.tessiven button'),
-    plugins: '[data-app-center-toolbar] input',
+    apps: '[data-app-center-toolbar] input',
   };
   async function show(control, content) {
     await control.click();
@@ -217,6 +217,7 @@ async function qualify() {
     }
   }
   async function measureSwitch(name, control, content, visit) {
+    assert(landmarks[name], `missing first accessible paint landmark for ${name}`);
     const point = await control.evaluate(button => {
       const rect = button.getBoundingClientRect();
       const x = rect.x + rect.width / 2;
