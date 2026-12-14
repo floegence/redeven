@@ -540,7 +540,7 @@ describe('GitChangesPanel interactions', () => {
     ), host);
 
     try {
-      expect(host.textContent).toContain('Changes');
+      expect(host.querySelector('.git-changes-scope')?.textContent).toContain('Workspace');
       expect(host.querySelector('[data-git-tree-path="src"]')?.getAttribute('aria-expanded')).toBe('false');
       expect(host.querySelector('[data-git-tree-select="src/next.ts"]')).toBeNull();
       expandTree(host);
@@ -801,7 +801,7 @@ describe('GitChangesPanel interactions', () => {
     ), host);
 
     try {
-      const commitButton = Array.from(host.querySelectorAll('button')).find((node) => node.textContent?.trim() === 'Commit');
+      const commitButton = Array.from(host.querySelectorAll('button')).find((node) => node.textContent?.trim() === 'Review and commit…');
       expect(commitButton).toBeTruthy();
       commitButton!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await flush();
@@ -856,7 +856,7 @@ describe('GitChangesPanel interactions', () => {
       selectedSection: 'staged', commitMessage: 'fix: ship directory',
     });
     try {
-      const button = Array.from(host.querySelectorAll('button')).find(node => node.textContent?.trim() === 'Commit')!;
+      const button = Array.from(host.querySelectorAll('button')).find(node => node.textContent?.trim() === 'Review and commit…')!;
       button.click();
       await flush();
       const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
@@ -915,7 +915,7 @@ describe('GitChangesPanel interactions', () => {
     ), host);
 
     try {
-      const commitButton = Array.from(host.querySelectorAll('button')).find((node) => node.textContent?.trim() === 'Commit');
+      const commitButton = Array.from(host.querySelectorAll('button')).find((node) => node.textContent?.trim() === 'Review and commit…');
       expect(commitButton).toBeTruthy();
       commitButton!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await flush();
@@ -1160,10 +1160,11 @@ describe('GitChangesPanel interactions', () => {
 
     try {
       expandTree(host);
-      const discardButton = host.querySelector<HTMLButtonElement>('[data-git-tree-path="src/next.ts"] button[aria-label="Discard..."]');
-      expect(discardButton).toBeTruthy();
-      discardButton!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      const row = host.querySelector('[data-git-tree-path="src/next.ts"]')!;
+      expect(row.querySelector('[aria-label="Discard..."]')).toBeNull();
+      row.querySelector<HTMLButtonElement>('[aria-label="More actions"]')!.click();
       await flush();
+      await selectContextMenuItem('Discard', 'git.contextMenu.discard');
 
       expect(document.body.textContent).toContain('Discard file changes');
       expect(document.body.textContent).toContain('src/next.ts');

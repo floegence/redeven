@@ -661,6 +661,16 @@
   min-width: 0;
 }
 
+.browser-mode-switch button[aria-checked='true'] {
+  background: var(--redeven-surface-panel);
+  color: var(--foreground);
+  border-color: var(--border);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 9%, transparent);
+  font-weight: 600;
+}
+
+.browser-mode-switch button[aria-checked='true'] svg { color: var(--primary); }
+
 .browser-mode-transition-stack {
   contain: layout paint;
 }

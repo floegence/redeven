@@ -23,6 +23,7 @@ import {
 
 export interface GitCommitDialogProps {
   open: boolean;
+  branch?: string;
   stagedItems: GitWorkspaceChange[];
   totalCount?: number;
   hasMore?: boolean;
@@ -43,9 +44,9 @@ function itemPath(item: GitWorkspaceChange): string {
 export function GitCommitDialog(props: GitCommitDialogProps) {
   const i18n = useI18n();
   const loadedCount = createMemo(() => props.stagedItems.reduce((sum, item) => sum + (isGitWorkspaceDirectoryEntry(item) ? Number(item.descendantFileCount ?? 0) : 1), 0));
-  const completeMetrics = createMemo(() => !props.hasMore && !props.loadingItems && props.stagedItems.every(item => !isGitWorkspaceDirectoryEntry(item) && typeof item.additions === 'number' && typeof item.deletions === 'number'));
   const fileCount = createMemo(() => Math.max(loadedCount(), Number(props.totalCount ?? 0)));
   const partial = createMemo(() => fileCount() > loadedCount());
+  const completeMetrics = createMemo(() => !partial() && !props.hasMore && !props.loadingItems && props.stagedItems.every(item => !isGitWorkspaceDirectoryEntry(item) && typeof item.additions === 'number' && typeof item.deletions === 'number'));
   const additions = createMemo(() => props.stagedItems.reduce((sum, item) => sum + Number(item.additions ?? 0), 0));
   const deletions = createMemo(() => props.stagedItems.reduce((sum, item) => sum + Number(item.deletions ?? 0), 0));
   const outlineControlClass = redevenSurfaceRoleClass('control');
@@ -54,7 +55,7 @@ export function GitCommitDialog(props: GitCommitDialogProps) {
     <Dialog
       open={props.open}
       onOpenChange={(open) => {
-        if (!open) props.onClose();
+        if (!open && !props.loading) props.onClose();
       }}
       title={i18n.t('git.commitDialog.title')}
       class="git-operation-dialog" contentClass="git-dialog-body"
@@ -70,6 +71,7 @@ export function GitCommitDialog(props: GitCommitDialogProps) {
       )}
     >
       <div class="space-y-3">
+        <Show when={props.branch}><div class="truncate font-mono text-sm font-medium" title={props.branch}>{props.branch}</div></Show>
         <div class="text-xs text-muted-foreground">{i18n.t('git.commitDialog.description')}</div>
 
         <GitStatStrip
@@ -134,6 +136,7 @@ export function GitCommitDialog(props: GitCommitDialogProps) {
           <label for="git-commit-message" class="mb-1 block text-xs font-medium text-foreground">{i18n.t('git.commitDialog.messageLabel')}</label>
           <Textarea
             id="git-commit-message"
+            disabled={props.loading}
             rows={4}
             class="resize-y"
             value={props.message}

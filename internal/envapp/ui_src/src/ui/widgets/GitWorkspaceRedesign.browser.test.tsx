@@ -13,6 +13,7 @@ import { GitStashWindow } from './GitStashWindow';
 import { FileBrowserWorkspace } from './FileBrowserWorkspace';
 import { GitHistoryModeSwitch } from './GitHistoryModeSwitch';
 import { GitWorkspace } from './GitWorkspace';
+import { GitChangesPanel } from './GitChangesPanel';
 
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.replaceChildren(); document.documentElement.removeAttribute('style'); document.documentElement.removeAttribute('data-floe-shell-theme'); localStorage.removeItem('redeven_ui_language_preference'); });
@@ -37,11 +38,11 @@ function mount(width: number, all = false, localized = false) {
   dispose = render(() => <I18nProvider><LayoutProvider><NotificationProvider><ProtocolProvider contract={redevenV1Contract}>
     <GitWorkspace mode="git" onModeChange={() => {}} subview={subview()} onSubviewChange={view => { setStashActive(false); setSubview(view); }} width={300} open={open()} onClose={() => setOpen(false)}
       showAllWorkspaceSections={allSections()} onShowAllWorkspaceSections={() => setAllSections(true)} selectedWorkspaceSection={section()} onSelectWorkspaceSection={value => { setAllSections(false); setSection(value); }}
-      stashActive={stashActive()} onShowStashes={() => setStashActive(true)} stashContent={<GitStashWindow embedded open={stashActive()} onOpenChange={setStashActive} tab="stashes" onTabChange={() => {}} repoRootPath="/workspace/redeven" stashes={[{ id: 'stash-demo', ref: 'stash@{0}', message: 'Review workspace layout', createdAtUnixMs: 1 }]} selectedStashId="stash-demo" stashDetail={{ id: 'stash-demo', message: 'Review workspace layout', files: [{ path: 'src/review.ts', changeType: 'modified' }] }} />}
+      stashActive={stashActive()} onShowStashes={() => setStashActive(true)} stashContent={<GitStashWindow embedded open={stashActive()} onOpenChange={setStashActive} tab="stashes" onTabChange={() => {}} repoRootPath="/workspace/redeven" stashes={[{ id: 'stash-demo', ref: 'stash@{0}', message: 'Review workspace layout', createdAtUnixMs: 1 }]} selectedStashId="stash-demo" stashDetail={{ id: 'stash-demo', message: 'Review workspace layout', files: [{ path: 'src/review.ts', changeType: 'modified', patchText: '@@ -1 +1 @@\n-oldReview()\n+newReview()' }] }} />}
       showMobileSidebarButton onToggleSidebar={() => setOpen(value => !value)} currentPath="/workspace/redeven" repoInfo={{ available: true, repoRootPath: '/workspace/redeven' }}
       repoSummary={{ stagedStats: { additions: 232, deletions: 60 }, repoRootPath: '/workspace/redeven', headRef: 'codex/git-browser-redesign', aheadCount: 2, behindCount: 1, workspaceSummary: { unstagedCount: 4, untrackedCount: 1, stagedCount: 1 } }}
       workspace={{ repoRootPath: '/workspace/redeven', summary: { unstagedCount: 4, untrackedCount: 1, stagedCount: 1 }, unstaged: files.filter(file => file.section === 'unstaged'), untracked: files.filter(file => file.section === 'untracked'), staged: [{ section: 'staged', path: 'README.md', changeType: 'modified' }], conflicted: [] }}
-      commitMessage={message()} onCommitMessageChange={setMessage} onStageWorkspaceItem={item => stage.push(item.path ?? '')} onUnstageWorkspaceItem={item => unstage.push(item.path ?? '')} onDiscardWorkspaceItem={() => {}}
+      commitMessage={message()} onCommitMessageChange={setMessage} onStageWorkspaceItem={item => { stage.push(item.path ?? ''); }} onUnstageWorkspaceItem={item => { unstage.push(item.path ?? ''); }} onDiscardWorkspaceItem={() => {}}
       onFetch={() => {}} onPull={() => {}} onPush={() => {}} onRefresh={() => {}} onOpenStash={() => {}} onAskFlower={() => {}}
     />
   </ProtocolProvider></NotificationProvider></LayoutProvider></I18nProvider>, host);
@@ -55,6 +56,129 @@ function expandTree(host: HTMLElement) {
   }
 }
 describe('Git workspace redesign acceptance', () => {
+  it('fits all views without horizontal scrolling and uses a quiet selection at 375px', async () => {
+    await page.viewport(375, 820);
+    const { host } = mount(375, true);
+    const views = host.querySelector<HTMLElement>('.git-workspace-views')!;
+    await expect.poll(() => views.scrollWidth).toBeLessThanOrEqual(views.clientWidth);
+    const nav = host.querySelector<HTMLElement>('[data-git-workspace-navigation]')!;
+    expect(nav.scrollWidth).toBe(nav.clientWidth);
+    const file = host.querySelector<HTMLButtonElement>('[data-git-tree-select="README.md"]')!;
+    file.click();
+    host.querySelector<HTMLButtonElement>('[data-git-diff-back]')!.click();
+    const row = file.closest<HTMLElement>('.git-workspace-tree__row')!;
+    expect(getComputedStyle(row).boxShadow).toBe('none');
+    expect(getComputedStyle(row).borderInlineStartWidth).toBe('0px');
+    expect(getComputedStyle(row, '::before').content).toBe('none');
+    expect(row.querySelector('[aria-label="Discard..."]')).toBeNull();
+  });
+
+  it('follows only a confirmed move of the currently inspected path and section', async () => {
+    await page.viewport(1200, 800);
+    const host = document.createElement('div');
+    host.style.height = '720px';
+    document.body.append(host);
+    const source = { section: 'unstaged', path: 'src/part.ts', changeType: 'modified', patchText: '@@ -1 +1 @@\n-const part = 1;\n+const part = 2;' };
+    const indexed = { ...source, section: 'staged', patchText: '@@ -1 +1 @@\n-const part = 0;\n+const part = 1;' };
+    const [remaining, setRemaining] = createSignal([source, files[4]]);
+    const [staged, setStaged] = createSignal([indexed]);
+    let finish!: (ok: boolean) => void;
+    const preview: string[] = [];
+    dispose = render(() => <I18nProvider><LayoutProvider><NotificationProvider><ProtocolProvider contract={redevenV1Contract}>
+      <GitChangesPanel showAllWorkspaceSections selectedSection="changes"
+        workspace={{ repoRootPath: '/workspace/redeven', summary: { unstagedCount: remaining().length, stagedCount: 1 },
+          unstaged: remaining(), staged: staged(), untracked: [], conflicted: [] }}
+        onStageSelected={() => new Promise(resolve => { finish = resolve; })}
+        onPreviewCurrentFile={target => preview.push(target.absolutePath)} />
+    </ProtocolProvider></NotificationProvider></LayoutProvider></I18nProvider>, host);
+    expandTree(host);
+    const row = (section: string, path = 'src/part.ts') => host.querySelector<HTMLButtonElement>(`[data-git-all-section="${section}"] [data-git-tree-select="${path}"]`)!;
+    const panel = host.querySelector('[data-git-diff-panel]')!;
+    const stage = () => panel.querySelector<HTMLButtonElement>('.git-diff-panel__actions button')!.click();
+    row('staged').click();
+    expect(panel.textContent).toContain('Staged · src');
+    expect(panel.textContent).toContain('const part = 0;');
+    row('changes').click();
+    expect(panel.textContent).toContain('Workspace · src');
+    expect(panel.textContent).toContain('const part = 2;');
+    row('changes').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(preview).toEqual(['/workspace/redeven/src/part.ts']);
+    stage();
+    finish(false);
+    await Promise.resolve();
+    expect(panel.textContent).toContain('Workspace · src');
+    stage();
+    row('changes', 'README.md').click();
+    finish(true);
+    await Promise.resolve();
+    expect(panel.textContent).toContain('README.md');
+    row('changes').click();
+    host.querySelector<HTMLButtonElement>('[aria-label="Collapse all folders"]')!.click();
+    panel.querySelector<HTMLButtonElement>('.git-diff-panel__path')!.click();
+    await expect.poll(() => document.activeElement).toBe(row('changes'));
+    stage();
+    setRemaining([files[4]]);
+    setStaged([{ ...indexed, patchText: source.patchText }]);
+    finish(true);
+    await expect.poll(() => panel.textContent).toContain('Staged · src');
+    expect(panel.textContent).toContain('const part = 2;');
+    expect(row('staged').closest('[role=treeitem]')?.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('clears loaded-path filtering and opens whole-index review with the draft shortcut', async () => {
+    const { host, message } = mount(1180, true);
+    const filter = host.querySelector<HTMLInputElement>('input[type=search]')!;
+    await userEvent.fill(filter, 'missing-file');
+    expect(host.querySelector('[data-git-all-scroll]')?.textContent).toContain('No matches in loaded paths');
+    await userEvent.keyboard('{Escape}');
+    expect(filter.value).toBe('');
+    expect(document.activeElement).toBe(filter);
+    const draft = host.querySelector<HTMLTextAreaElement>('[data-git-commit-draft] textarea')!;
+    await userEvent.fill(draft, 'Keep the staged changes');
+    await userEvent.keyboard('{Control>}{Enter}{/Control}');
+    const dialog = document.querySelector('[role=dialog]')!;
+    expect(dialog.textContent).toContain('codex/git-browser-redesign');
+    expect(dialog.textContent).toContain('all staged changes in the repository');
+    expect(dialog.querySelector('textarea')?.value).toBe(message());
+  });
+
+  it('jumps beyond the preview limit and highlights exact replacements in both layouts', async () => {
+    await page.viewport(1180, 820);
+    const host = document.createElement('div');
+    host.style.height = '700px';
+    document.body.append(host);
+    const patchText = ['@@ -1,225 +1,225 @@', '-const count = 11;', '+const count = 22;',
+      ...Array.from({ length: 224 }, (_, i) => ` context ${i}`), '@@ -300 +300 @@', '-const tail = 3;', '+const tail = 4;'].join('\n');
+    dispose = render(() => <LayoutProvider><NotificationProvider><ProtocolProvider contract={redevenV1Contract}>
+      <GitChangesPanel selectedSection="changes" workspace={{ repoRootPath: '/workspace', summary: { unstagedCount: 1 },
+        unstaged: [{ section: 'unstaged', path: 'count.ts', changeType: 'modified', patchText }], staged: [], untracked: [], conflicted: [] }} />
+    </ProtocolProvider></NotificationProvider></LayoutProvider>, host);
+    const panel = host.querySelector('[data-git-diff-panel]')!;
+    const words = () => [...panel.querySelectorAll('.git-patch-word')].map(node => node.textContent);
+    expect(words()).toEqual(['11', '22']);
+    expect(panel.querySelector('[data-change-line="del"] > :last-child')?.textContent).toBe('-const count = 11;');
+    await userEvent.click(panel.querySelector('[aria-label="Next change"]')!);
+    await expect.poll(() => panel.querySelector('[data-current-hunk]')?.textContent).toContain('@@ -300 +300 @@');
+    await expect.poll(() => panel.querySelector('.git-patch-viewer__viewport')?.scrollTop).toBeGreaterThan(100);
+    await userEvent.click(panel.querySelectorAll('.git-diff-panel__modes button')[1]);
+    expect(words()).toEqual(['11', '22', '3', '4']);
+    await userEvent.click(panel.querySelector('[aria-label="Previous change"]')!);
+    expect(panel.querySelector('[data-current-hunk]')?.textContent).toContain('@@ -1,225');
+    expect(panel.querySelectorAll('[data-current-hunk]')).toHaveLength(2);
+  });
+
+  it('switches row density from the repository menu and links the current branch', async () => {
+    await page.viewport(1280, 820);
+    const { host } = mount(1180, true);
+    const header = host.querySelector<HTMLElement>('[data-git-repository-header]')!;
+    const row = host.querySelector<HTMLElement>('.git-workspace-tree__row')!;
+    await userEvent.click(header.querySelector('button[aria-label="More actions"]')!);
+    await userEvent.click(page.getByText('Compact rows', { exact: true }));
+    expect(row.getBoundingClientRect().height).toBe(27);
+    await userEvent.click(header.querySelector('.git-repository-branch')!);
+    expect(host.querySelector('[data-floe-tab-id="branches"]')?.getAttribute('aria-selected')).toBe('true');
+  });
+
   it('uses one aligned animated tablist including stashes and spaces embedded cards below the toolbar', async () => {
     await page.viewport(1280, 820);
     const { host } = mount(1180, true);
@@ -112,7 +236,7 @@ describe('Git workspace redesign acceptance', () => {
     expect(host.querySelectorAll('.git-workspace-all [role="treeitem"][aria-expanded="true"]')).toHaveLength(0);
     expect(collapse.disabled).toBe(true);
     const draft = host.querySelector('[data-git-commit-draft]')!;
-    expect(draft.querySelector('button')?.textContent).not.toMatch(/\.\.\.|…/);
+    expect(draft.querySelector('button')?.textContent).toBe('Review and commit…');
     expect(draft.querySelector('[data-git-commit-summary]')?.textContent).toContain('1 file to commit');
     expect(draft.querySelector('[data-git-commit-summary]')?.textContent).toContain('+232');
     expect(draft.querySelector('[data-git-commit-summary]')?.textContent).toContain('−60');
@@ -131,23 +255,24 @@ describe('Git workspace redesign acceptance', () => {
       expect(box.bottom).toBeLessThanOrEqual(bounds.bottom);
     }
   });
-  it.each([680, 1180])('uses compact mouse tree rows and grouping at %i px', async width => {
+  it.each([680, 1180])('uses comfortable mouse tree rows and grouping at %i px', async width => {
     await page.viewport(width + 20, 820);
     const { host } = mount(width, true);
     const worktree = host.querySelector<HTMLElement>('[data-git-all-section="changes"]')!;
     expandTree(worktree);
     const rows = [...worktree.querySelectorAll<HTMLElement>('.git-workspace-tree__row')];
-    expect(rows.length).toBeGreaterThan(10);
-    for (const row of rows) expect(row.getBoundingClientRect().height).toBe(24);
+    expect(rows).toHaveLength(9);
+    expect(worktree.textContent).toContain('workspace/review/retained/scrolling');
+    for (const row of rows) expect(row.getBoundingClientRect().height).toBe(32);
     const heading = worktree.querySelector<HTMLElement>('.git-workspace-all__heading')!;
-    expect(heading.getBoundingClientRect().height).toBe(28);
+    expect(heading.getBoundingClientRect().height).toBe(34);
     const first = rows[0].getBoundingClientRect();
     const last = rows.at(-1)!.getBoundingClientRect();
-    expect(last.bottom - first.top).toBe(rows.length * 24);
+    expect(last.bottom - first.top).toBe(rows.length * 32);
     const child = worktree.querySelector<HTMLElement>('[data-git-tree-path="src/components"] > .git-workspace-tree__row')!;
     expect(parseFloat(getComputedStyle(child).paddingLeft) - parseFloat(getComputedStyle(rows[0]).paddingLeft)).toBe(12);
     const actions = worktree.querySelectorAll<HTMLElement>('.git-workspace-tree__actions button');
-    for (const action of actions) expect(action.getBoundingClientRect().height).toBe(24);
+    for (const action of actions) expect(action.getBoundingClientRect().height).toBe(26);
   });
   it('keeps tree controls easy to tap with coarse input', async () => {
     const touch = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
@@ -218,7 +343,12 @@ describe('Git workspace redesign acceptance', () => {
     expect(host.querySelector('[data-git-patch-layout="split"]')).not.toBeNull();
     expect(host.querySelector('[data-diff-side="left"]')?.textContent).toContain('@@');
     await userEvent.click(host.querySelector<HTMLElement>('[data-floe-tab-id="stashes"]')!);
-    expect(host.querySelector('[data-git-stash-embedded]')?.textContent).toContain('Review workspace layout');
+    const stash = host.querySelector<HTMLElement>('[data-git-stash-embedded]')!;
+    expect(stash.querySelector('[data-git-stash-detail-header]')?.textContent).toContain('Review workspace layout');
+    expandTree(stash);
+    await userEvent.click(stash.querySelector('[data-git-tree-select="src/review.ts"]')!);
+    await expect.poll(() => stash.querySelector('[data-git-diff-panel]')?.textContent).toContain('newReview()');
+    expect(document.querySelector('[role=dialog]')).toBeNull();
     expect(host.querySelector('[data-git-workspace-navigation]')!.getBoundingClientRect().width).toBe(1180);
     await userEvent.click(host.querySelector<HTMLButtonElement>('[data-floe-tab-id="changes"]')!);
     expect(host.querySelector('[data-git-all-scroll]')).toBe(scroll);
@@ -237,6 +367,13 @@ describe('Git workspace redesign acceptance', () => {
     if (output) await page.screenshot({ path: `${output}/approved-${theme}-collapsed.png` });
     for (const path of ['src', 'src/components', 'src/components/git']) host.querySelector<HTMLButtonElement>(`[data-git-all-section="changes"] [data-git-tree-select="${path}"]`)!.click();
     host.querySelector<HTMLButtonElement>('[data-git-tree-select="src/components/git/GitWorkspace.tsx"]')!.click();
+    const patch = host.querySelector<HTMLElement>('.git-patch-viewer__viewport')!;
+    await expect.poll(() => patch.querySelector('[data-floe-code-highlighted]')).not.toBeNull();
+    expect(getComputedStyle(patch).colorScheme).toBe(preset.mode);
+    const row = host.querySelector<HTMLElement>('[aria-selected="true"] > .git-workspace-tree__row')!;
+    expect(getComputedStyle(row).boxShadow).toBe('none');
+    expect(getComputedStyle(row).borderInlineStartWidth).toBe('0px');
+    expect(getComputedStyle(row, '::before').content).toBe('none');
     if (output) await page.screenshot({ path: `${output}/approved-${theme}.png` });
   });
   it('places full-width Git navigation above both review panes without a separate sidebar', async () => {
@@ -308,6 +445,8 @@ describe('Git workspace redesign acceptance', () => {
     await expect.poll(() => host.querySelector('[data-git-diff-panel]')?.textContent).toContain('after');
     expect(host.scrollWidth).toBe(host.clientWidth);
     if (width < 768) {
+      const output = import.meta.env.VITE_GIT_REDESIGN_CAPTURE_DIR;
+      if (output) await page.screenshot({ path: `${output}/detail-${width}.png` });
       await userEvent.click(host.querySelector<HTMLButtonElement>('[data-git-diff-back]')!);
       expect(host.querySelector('[data-git-tree-scroll]')).toBe(tree);
       expect(host.querySelector('[data-git-commit-draft] textarea')).toBe(draft);

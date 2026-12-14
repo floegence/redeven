@@ -2037,14 +2037,14 @@
       "discardAllDescription": "放棄更改中的所有 {unit} 嗎？追蹤的檔案將恢復到最後的 Git 狀態，未追蹤的檔案將從工作樹中刪除。",
       "discardUntrackedFileDescription": "從工作樹中刪除未追蹤的檔案「{path}」？ Git 未追蹤的文件被丟棄後無法恢復。",
       "discardFileDescription": "將「{path}」恢復到最後的 Git 狀態並刪除其未暫存的編輯？該文件的任何暫存快照都將保持不變。",
-      "filterPlaceholder": "篩選文件...",
+      "filterPlaceholder": "篩選已載入路徑",
       "filterActive": "已篩選",
       "showingFiltered": "顯示 {visible} / {total} 個文件",
       "unstageFolder": "取消暫存此資料夾"
     },
     "commitDialog": {
       "title": "提交已暫存的變更",
-      "description": "查看下面的暫存文件，然後編寫此快照的提交訊息。",
+      "description": "這次提交會包含整個儲存庫中所有已暫存的變更。",
       "filesReady": "就緒檔案",
       "addedLines": "新增行",
       "removedLines": "刪除行",
@@ -2270,8 +2270,15 @@
       "loadFailed": "無法載入此資料夾。"
     },
     "review": {
+      "scope": "變更群組",
+      "reviewCommit": "檢查並提交…",
+      "locate": "在檔案樹中定位",
+      "previous": "上一處變更",
+      "next": "下一處變更",
+      "compact": "緊密列距",
+      "noMatches": "已載入的路徑中沒有相符的項目",
       "diffLayout": "差異版面",
-      "unified": "統一",
+      "unified": "單欄",
       "split": "並排",
       "all": "全部"
     }

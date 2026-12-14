@@ -1,4 +1,4 @@
-/* global document, requestAnimationFrame */
+/* global document, getComputedStyle, requestAnimationFrame */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -20,14 +20,19 @@ await session.run(async () => {
   const state = await session.directory(await mkdtemp(path.join(tmpdir(), 'redeven-git-interaction-')));
   const tls = await createBuiltDistTLS();
   await session.directory(tls.directory);
-  const server = await createBuiltDistServer({ accessReady: true, gitReady: true, visualWorkspace: true, tls, renewPeerOnConnect: true });
+  const theme = process.env.REDEVEN_GIT_INTERACTION_THEME ?? 'dark';
+  const server = await createBuiltDistServer({
+    assetDirectory: process.env.REDEVEN_GIT_INTERACTION_DIST,
+    personalUI: { shell: { revision: 1, value: { source: theme, light: 'classic-light', dark: 'classic-dark', library: [] } } },
+    accessReady: true, gitReady: true, visualWorkspace: true, tls, renewPeerOnConnect: true,
+  });
   await session.defer('Git built renderer fixture', () => server.close());
   await session.port(new URL(server.baseURL).port);
   const report = {
     status: 'running', target: 'built Env App renderer in isolated native Electron',
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     floe: JSON.parse(await readFile(new URL('../node_modules/@floegence/floe-webapp-core/package.json', import.meta.url), 'utf8')).version,
-    theme: process.env.REDEVEN_GIT_INTERACTION_THEME ?? 'dark',
+    theme,
     sourceDiff: execFileSync('git', ['diff', '--stat'], { cwd: root, encoding: 'utf8' }).trim(),
     cases: [], errors: [],
   };
@@ -46,17 +51,16 @@ await session.run(async () => {
     await writeFile(path.join(output, `${name}.png`), Buffer.from(data, 'base64'));
   };
   await trustBuiltDistWebTransport(page, tls);
-  await page.addInitScript(theme => {
+  await page.addInitScript(() => {
     localStorage.setItem('redeven-envapp:env_local-activity-navigation', JSON.stringify({ version: 1, target: { kind: 'builtin', page: 'files' }, recentBuiltins: ['files', 'terminal'] }));
     localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
     localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
-    localStorage.setItem('redeven-envapp:env_local-theme', JSON.stringify(theme));
-  }, report.theme);
+  });
   try {
     await page.goto(`${server.baseURL}_redeven_proxy/env/`);
     const mode = page.locator('[data-browser-mode-switch]');
     await mode.waitFor();
-    assert.equal(await page.locator('html').evaluate(el => el.classList.contains('dark')), report.theme === 'dark');
+    await page.waitForFunction(dark => document.documentElement.classList.contains('dark') === dark, report.theme === 'dark');
     await mode.getByRole('radio', { name: 'Git', exact: true }).click();
     await page.locator('[data-git-commit-summary]').waitFor();
     await page.waitForFunction(() => document.querySelector('[data-git-commit-summary]')?.textContent.includes('+232'));
@@ -64,7 +68,7 @@ await session.run(async () => {
     assert.match(await draft.textContent(), /待提交 3 个文件/);
     assert.match(await draft.textContent(), /\+232/);
     assert.match(await draft.textContent(), /−60/);
-    assert.equal(await draft.getByRole('button').textContent(), '提交');
+    assert.equal(await draft.getByRole('button').textContent(), '检查并提交…');
     await draft.locator('textarea').fill('fix: preserve git review state');
     const collapse = page.getByRole('button', { name: '折叠所有目录', exact: true });
     assert.equal(await collapse.isDisabled(), true);
@@ -110,18 +114,28 @@ await session.run(async () => {
       report.cases.push(frames);
     }
     await screenshot(`retained-stage-unstage-${report.theme}`);
+    await page.locator('[data-git-all-scroll]').evaluate(el => { el.scrollLeft = 0; });
+    const selected = page.locator('[data-git-all-section="changes"] [data-git-tree-select="src/feature-0.ts"]');
+    await selected.getByText('feature-0.ts', { exact: true }).click();
+    for (const destination of ['staged', 'changes']) {
+      await page.locator('.git-diff-panel__actions button').first().click();
+      const target = page.locator(`[data-git-all-section="${destination}"] [data-git-tree-path="src/feature-0.ts"][aria-selected="true"]`);
+      await target.waitFor();
+      const row = target.locator('.git-workspace-tree__row');
+      assert.deepEqual(await row.evaluate(el => [getComputedStyle(el).boxShadow, getComputedStyle(el).borderLeftWidth, getComputedStyle(el, '::before').content]), ['none', '0px', 'none']);
+      const name = await target.getByText('feature-0.ts', { exact: true }).boundingBox();
+      const rail = await page.locator('[data-git-all-scroll]').boundingBox();
+      assert.ok(name.x >= rail.x && name.x + name.width <= rail.x + rail.width);
+      await page.locator('.git-patch-viewer__viewport [data-floe-code-highlighted]').first().waitFor();
+      await screenshot(`selection-${destination}-${report.theme}`);
+    }
+    report.cases.push('selected file follows confirmed stage and unstage with no leading marker');
 
-    for (const label of ['已暂存', '变更', '全部']) {
-      await page.getByRole('radio', { name: label, exact: true }).click();
-      const overlay = await page.getByRole('radio', { name: label, exact: true }).evaluate(button => {
-        const rail = button.closest('.floe-segmented-control');
-        return {
-          labels: rail.querySelectorAll('.floe-segmented-control__ink-label').length,
-          hidden: rail.querySelector('.floe-segmented-control__pill')?.getAttribute('aria-hidden'),
-        };
-      });
-      assert.equal(overlay.labels, 4, 'published shared selection keeps clipped label ink');
-      assert.equal(overlay.hidden, 'true', 'decorative labels stay out of accessible names');
+    for (const label of ['已暂存', '工作区', '全部']) {
+      const picker = page.locator('.git-changes-scope');
+      await picker.click();
+      await page.getByRole('option', { name: label, exact: true }).click();
+      assert.equal(await picker.textContent(), label);
       assert.equal(await draft.locator('textarea').inputValue(), 'fix: preserve git review state');
       assert.match(await draft.textContent(), /\+232/);
     }
@@ -189,7 +203,7 @@ await session.run(async () => {
       assert.equal(await mode.isVisible(), true);
       report.cases.push({ source, transitionFrames: samples });
     }
-    await draft.getByRole('button', { name: '提交', exact: true }).click();
+    await draft.getByRole('button', { name: '检查并提交…', exact: true }).click();
     await page.getByRole('dialog').waitFor();
     await screenshot('commit-confirmation');
     report.cases.push('commit still requires staged-index review');

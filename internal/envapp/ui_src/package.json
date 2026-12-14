@@ -65,6 +65,7 @@
     "@silurus/ooxml": "0.89.7",
     "@solid-primitives/transition-group": "1.1.2",
     "@solidjs/router": "^0.15.3",
+    "diff": "8.0.4",
     "docx-preview": "^0.3.6",
     "dompurify": "^3.5.1",
     "katex": "0.18.10",

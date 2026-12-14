@@ -2037,14 +2037,14 @@
       "discardAllDescription": "Descartar todos os {unit} em Mudanças? Os arquivos rastreados serão restaurados para seu último estado Git e os arquivos não rastreados serão excluídos da árvore de trabalho.",
       "discardUntrackedFileDescription": "Excluir o arquivo não rastreado \"{path}\" da árvore de trabalho? Git não pode restaurar arquivos não rastreados após serem descartados.",
       "discardFileDescription": "Restaurar \"{path}\" para o último estado Git e eliminar suas edições não preparadas? Qualquer instantâneo preparado para este arquivo permanecerá intacto.",
-      "filterPlaceholder": "Filtrar arquivos...",
+      "filterPlaceholder": "Filtrar caminhos carregados",
       "filterActive": "Filtrado",
       "showingFiltered": "Mostrando {visible} de arquivos {total}",
       "unstageFolder": "Retirar pasta da preparação"
     },
     "commitDialog": {
       "title": "Criar commit das alterações preparadas",
-      "description": "Revise os arquivos preparados e escreva a mensagem do commit para este estado.",
+      "description": "O commit inclui todas as alterações preparadas no repositório.",
       "filesReady": "Arquivos prontos",
       "addedLines": "Linhas adicionadas",
       "removedLines": "Linhas removidas",
@@ -2270,6 +2270,13 @@
       "loadFailed": "Não foi possível carregar esta pasta."
     },
     "review": {
+      "scope": "Grupo de alterações",
+      "reviewCommit": "Revisar e fazer commit…",
+      "locate": "Mostrar na árvore de arquivos",
+      "previous": "Alteração anterior",
+      "next": "Próxima alteração",
+      "compact": "Linhas compactas",
+      "noMatches": "Nenhum resultado nos caminhos carregados",
       "diffLayout": "Layout das diferenças",
       "unified": "Unificado",
       "split": "Lado a lado",

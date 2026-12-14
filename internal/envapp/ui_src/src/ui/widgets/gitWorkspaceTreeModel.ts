@@ -26,7 +26,21 @@ export function buildGitWorkspaceTree(items: readonly GitWorkspaceChange[], base
     const parent = split < 0 ? '' : path.slice(0, split);
     (parent && parent !== basePath ? ensureDirectory(parent).children : roots).push({ key: JSON.stringify([item.section, path, item.oldPath]), path, label: path.slice(split + 1), directory: false, item, children: [] });
   }
-  const sort = (nodes: GitWorkspaceTreeNode[]) => { nodes.sort((a, b) => Number(b.directory) - Number(a.directory) || a.label.localeCompare(b.label)); nodes.forEach(node => sort(node.children)); };
-  sort(roots);
+  // Only inferred folders can share a row. A real directory owns a page,
+  // actions and an independent refresh lifetime, even with a single child.
+  const arrange = (nodes: GitWorkspaceTreeNode[]) => {
+    nodes.sort((a, b) => Number(b.directory) - Number(a.directory) || a.label.localeCompare(b.label));
+    for (const node of nodes) {
+      while (!node.item && node.children.length === 1 && node.children[0].directory && !node.children[0].item) {
+        const child = node.children[0];
+        node.label += `/${child.label}`;
+        node.path = child.path;
+        node.key = child.key;
+        node.children = child.children;
+      }
+      arrange(node.children);
+    }
+  };
+  arrange(roots);
   return roots;
 }

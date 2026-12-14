@@ -2037,14 +2037,14 @@
       "discardAllDescription": "변경 사항의 모든 {unit}를 삭제하시겠습니까? 추적된 파일은 마지막 Git 상태로 복원되고, 추적되지 않은 파일은 작업 트리에서 삭제됩니다.",
       "discardUntrackedFileDescription": "작업 트리에서 추적되지 않은 파일 \"{path}\"를 삭제하시겠습니까? Git는 추적되지 않은 파일을 삭제한 후 복원할 수 없습니다.",
       "discardFileDescription": "\"{path}\"를 마지막 Git 상태로 복원하고 스테이지되지 않은 편집 내용을 삭제하시겠습니까? 이 파일의 모든 단계적 스냅샷은 그대로 유지됩니다.",
-      "filterPlaceholder": "파일 필터링...",
+      "filterPlaceholder": "불러온 경로 필터링",
       "filterActive": "필터링됨",
       "showingFiltered": "{total} 파일 중 {visible} 표시 중",
       "unstageFolder": "폴더 스테이징 취소"
     },
     "commitDialog": {
       "title": "스테이지된 변경 사항 커밋",
-      "description": "아래의 스테이지된 파일을 검토한 다음 이 스냅샷의 커밋 메시지를 작성하세요.",
+      "description": "저장소 전체에서 스테이징된 모든 변경 사항을 커밋합니다.",
       "filesReady": "파일 준비",
       "addedLines": "라인 추가",
       "removedLines": "라인 제거",
@@ -2270,6 +2270,13 @@
       "loadFailed": "이 폴더를 불러오지 못했습니다."
     },
     "review": {
+      "scope": "변경 그룹",
+      "reviewCommit": "검토 후 커밋…",
+      "locate": "파일 트리에서 표시",
+      "previous": "이전 변경 사항",
+      "next": "다음 변경 사항",
+      "compact": "좁은 행 간격",
+      "noMatches": "불러온 경로에 일치하는 항목이 없습니다",
       "diffLayout": "차이 레이아웃",
       "unified": "통합",
       "split": "나란히",

@@ -448,7 +448,23 @@ export function GitCommitGraph(props: GitCommitGraphProps) {
                   )}
                   onClick={() => props.onSelect?.(row.commit.hash)}
                   onContextMenu={(event) => openContextMenu(event, row.commit)}
-                  onKeyDown={(event) => openKeyboardContextMenu(event, row.commit)}
+                  aria-pressed={selected()}
+                  onKeyDown={(event) => {
+                    if (event.altKey || event.shiftKey || event.ctrlKey || event.metaKey || !['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+                      openKeyboardContextMenu(event, row.commit);
+                      return;
+                    }
+                    const rows = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[data-commit-graph-row]');
+                    if (!rows?.length) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const index = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1
+                      : rowIndex() + (event.key === 'ArrowUp' ? -1 : 1);
+                    const next = rows[index];
+                    next?.focus({ preventScroll: true });
+                    next?.scrollIntoView?.({ block: 'nearest' });
+                    next?.click();
+                  }}
                 >
                   <div data-commit-graph-cell style={graphCellStyle} class="relative z-20 min-w-0 overflow-hidden" aria-hidden="true">
                     {/* Keep dynamic graph drawing inside the row box so it cannot drift from row layout. */}

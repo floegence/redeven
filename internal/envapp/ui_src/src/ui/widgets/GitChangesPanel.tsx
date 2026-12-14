@@ -3,8 +3,8 @@ import type { GitWorkspaceDirectoryLoader } from './gitWorkspaceTreeModel';
 import { useGitDirectoryFavorites } from './gitDirectoryFavorites';
 import { For, Show, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup } from 'solid-js';
 import { AlertTriangle, ChevronDown, CheckCircle, Copy, Eye, FileText, Folder, Minus, MoreHorizontal, Package, Plus, Search, Terminal, Trash } from '@floegence/floe-webapp-core/icons';
-import { GitWorkspaceTree } from './GitWorkspaceTree';
-import { Button, Dropdown, PersistentHorizontalScrollbar, SegmentedControl, Textarea, type DropdownItem } from '@floegence/floe-webapp-core/ui';
+import { GitWorkspaceTree, type GitTreeReveal } from './GitWorkspaceTree';
+import { Button, Dropdown, PersistentHorizontalScrollbar, Select, Textarea, type DropdownItem } from '@floegence/floe-webapp-core/ui';
 import { ConfirmDialog } from '../primitives/EnvAppModal';
 import { FlowerIcon } from '../icons/FlowerIcon';
 import type { GitRepoSummaryResponse } from '../protocol/redeven_v1';
@@ -18,6 +18,7 @@ import {
   type GitWorkspaceViewPageState,
   workspaceDirectoryPath,
   workspaceEntryKey,
+  workspaceViewSectionForItem,
   workspaceViewSectionCount,
   workspaceViewSectionActionKey,
   workspaceViewSectionItems,
@@ -81,8 +82,8 @@ export interface GitChangesPanelProps {
   onCommitMessageChange?: (value: string) => void;
   onCommit?: (message: string) => void;
   commitBusy?: boolean;
-  onStageSelected?: (item: GitSeededWorkspaceChange) => void;
-  onUnstageSelected?: (item: GitSeededWorkspaceChange) => void;
+  onStageSelected?: (item: GitSeededWorkspaceChange) => void | Promise<boolean>;
+  onUnstageSelected?: (item: GitSeededWorkspaceChange) => void | Promise<boolean>;
   onDiscardSelected?: (item: GitSeededWorkspaceChange) => void;
   onNavigateDirectory?: (directoryPath: string) => void;
   onBulkAction?: (section: GitWorkspaceViewSection) => void;
@@ -101,7 +102,8 @@ export interface GitChangesPanelProps {
 }
 
 function itemPath(item: GitSeededWorkspaceChange): string {
-  return exactGitPath(item.displayPath || item.path || item.newPath || item.oldPath) || '(unknown path)';
+  if (isGitWorkspaceDirectoryEntry(item)) return workspaceDirectoryPath(item);
+  return exactGitPath(item.newPath || item.path || item.oldPath || item.displayPath);
 }
 
 function itemDirectorySummary(item: GitSeededWorkspaceChange, i18n: I18nHelpers): string {
@@ -173,13 +175,12 @@ interface WorkspaceTableProps {
   hasMore?: boolean;
   loadingMore?: boolean;
   selectedKey?: string;
-  filtered?: boolean;
-  filteredCount?: number;
   onSelectItem?: (item: GitSeededWorkspaceChange) => void;
-  onOpenDiff?: (item: GitSeededWorkspaceChange) => void;
   onOpenDirectory?: (directoryPath: string) => void;
   onAction?: (item: GitSeededWorkspaceChange) => void;
-  onDiscard?: (item: GitSeededWorkspaceChange) => void;
+  onPreview?: (item: GitSeededWorkspaceChange) => void;
+  reveal?: GitTreeReveal;
+  onReveal?: (item: GitSeededWorkspaceChange) => void;
   onOpenContextMenu?: (event: MouseEvent, item: GitSeededWorkspaceChange) => void;
   onOpenContextMenuFromKeyboard?: (event: KeyboardEvent, item: GitSeededWorkspaceChange) => void;
   onLoadMore?: () => void;
@@ -238,7 +239,7 @@ function WorkspaceTable(props: WorkspaceTableProps) {
           generation={props.generation} refreshing={props.refreshing} filter={props.filter} collapseToken={props.collapseToken} onExpandedChange={props.onExpandedChange}
           loadDirectory={props.loadDirectory} onDirectoryItems={props.onDirectoryItems} selectedKey={props.selectedKey}
           busyWorkspaceKey={props.busyWorkspaceKey} busyWorkspaceAction={props.busyWorkspaceAction} sectionActionKey={props.sectionActionKey}
-          onSelect={props.onSelectItem} onOpenDirectory={props.onOpenDirectory} onAction={props.onAction} onDiscard={props.onDiscard}
+          onSelect={props.onSelectItem} onOpenDirectory={props.onOpenDirectory} onAction={props.onAction} onPreview={props.onPreview} reveal={props.reveal} onReveal={props.onReveal}
           onContextMenu={props.onOpenContextMenu} onContextMenuKey={props.onOpenContextMenuFromKeyboard} />
         <Show when={(props.hasMore || props.loadingMore) && props.items.length > 0}>
           <GitPagedTableFooter
@@ -305,6 +306,14 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
   const i18n = useI18n();
   const [commitDialogOpen, setCommitDialogOpen] = createSignal(false);
   const [selectedDiffItem, setSelectedDiffItem] = createSignal<GitSeededWorkspaceChange | null>(null);
+  const [reveal, setReveal] = createSignal<GitTreeReveal>();
+  let inventory: HTMLDivElement | undefined;
+  let selectionEpoch = 0;
+  const cancelReveal = () => {
+    selectionEpoch++;
+    setReveal(undefined);
+  };
+  onCleanup(cancelReveal);
   const [collapseToken, setCollapseToken] = createSignal(0);
   const [expandedTrees, setExpandedTrees] = createSignal<ReadonlySet<string>>(new Set());
   const reportExpanded = (key: string, expanded: boolean) => setExpandedTrees(current => {
@@ -329,33 +338,20 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
   const pageStateFor = (section: GitWorkspaceViewSection) => props.workspacePages?.[section] ?? EMPTY_WORKSPACE_PAGE_STATE;
   const selectedPageState = () => pageStateFor(selectedSection());
   const stagedPageState = () => pageStateFor('staged');
-  const visibleItems = () => {
-    const fallbackItems = sectionItems(props.workspace, selectedSection());
-    if (selectedSection() === 'changes') {
-      return selectedPageState().initialized
-        ? (selectedPageState().items as GitSeededWorkspaceChange[])
-        : fallbackItems;
+  const pageItems = (section: GitWorkspaceViewSection) => {
+    const page = pageStateFor(section);
+    // Older paged callers supply loaded files through the workspace summary.
+    if (page.items.length || (page.initialized && (section === 'changes' || !page.totalCount))) {
+      return page.items as GitSeededWorkspaceChange[];
     }
-    return selectedPageState().items.length > 0
-      ? (selectedPageState().items as GitSeededWorkspaceChange[])
-      : fallbackItems;
+    return sectionItems(props.workspace, section);
   };
-  const filteredItems = createMemo(() => {
-    const query = filterQuery().toLowerCase().trim();
-    if (!query) return visibleItems();
-    return visibleItems().filter((item) => {
-      const pathValue = itemPath(item).toLowerCase();
-      return pathValue.includes(query);
-    });
-  });
-  const filterActive = () => filterQuery().trim().length > 0;
-  const filteredCount = () => filteredItems().length;
+  const visibleItems = () => pageItems(selectedSection());
+  const stagedItems = () => pageItems('staged');
+  const filter = createMemo(() => filterQuery().trim().toLowerCase());
+  const filterActive = () => Boolean(filter());
+  const matchesFilter = (item: GitSeededWorkspaceChange) => !filter() || itemPath(item).toLowerCase().includes(filter());
 
-  const stagedItems = () => (
-    stagedPageState().items.length > 0
-      ? (stagedPageState().items as GitSeededWorkspaceChange[])
-      : sectionItems(props.workspace, 'staged')
-  );
   const visibleItemCount = () => (
     selectedPageState().initialized
       ? selectedPageState().totalCount
@@ -407,23 +403,31 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
     })
   );
   const diffItem = createMemo(() => {
-    if (props.showAllWorkspaceSections && selectedDiffItem() && (!filterQuery().trim() || itemPath(selectedDiffItem()!).toLowerCase().includes(filterQuery().trim().toLowerCase()))) return selectedDiffItem();
-    const files = filteredItems().filter((item) => !isGitWorkspaceDirectoryEntry(item));
     const candidate = selectedDiffItem();
-    const selected = candidate && (visibleItems().some(item => workspaceEntryKey(item) === workspaceEntryKey(candidate)
-      || (isGitWorkspaceDirectoryEntry(item) && (candidate.newPath || candidate.path || candidate.oldPath || '').startsWith(`${workspaceDirectoryPath(item)}/`)))) ? candidate : null;
-    return (selected && (!filterQuery().trim() || itemPath(selected).toLowerCase().includes(filterQuery().trim().toLowerCase())) ? selected : null)
-      ?? files.find((item) => workspaceEntryKey(item) === workspaceEntryKey(props.selectedItem))
-      ?? files[0] ?? null;
+    if (candidate && matchesFilter(candidate)) {
+      if (props.showAllWorkspaceSections) return candidate;
+      const inScope = visibleItems().some(item => workspaceEntryKey(item) === workspaceEntryKey(candidate)
+        || (isGitWorkspaceDirectoryEntry(item) && itemPath(candidate).startsWith(`${workspaceDirectoryPath(item)}/`)));
+      if (inScope && workspaceViewSectionForItem(candidate) === selectedSection()) return candidate;
+    }
+    const files = visibleItems().filter(item => !isGitWorkspaceDirectoryEntry(item) && matchesFilter(item));
+    return files.find(item => workspaceEntryKey(item) === workspaceEntryKey(props.selectedItem)) ?? files[0] ?? null;
   });
-  const selectionScope = createMemo(() => JSON.stringify([selectedSection(), activeDirectoryPath(), repoRootPath()]));
-  const selectionRepository = createMemo(repoRootPath);
+  const selectionScope = createMemo(() => JSON.stringify([
+    repoRootPath(), props.showAllWorkspaceSections ? 'all' : selectedSection(), activeDirectoryPath(),
+  ]));
+  const selectionRepository = createMemo(() => JSON.stringify([repoRootPath(), effectiveRootPath()]));
+  createEffect(on([selectionScope, selectionRepository, filterQuery, collapseToken], cancelReveal, { defer: true }));
   createEffect(on(selectionScope, () => { if (!props.showAllWorkspaceSections) setSelectedDiffItem(null); }, { defer: true }));
-  createEffect(on(selectionRepository, () => setSelectedDiffItem(null), { defer: true }));
-  const selectionPage = () => pageStateFor(selectedDiffItem()?.section === 'staged' ? 'staged' : selectedDiffItem()?.section === 'conflicted' ? 'conflicted' : 'changes');
+  createEffect(on(selectionRepository, () => {
+    setSelectedDiffItem(null);
+    setCollapsedSections(new Set<GitWorkspaceViewSection>());
+    setCommitDialogOpen(false);
+  }, { defer: true }));
+  const selectionPage = () => pageStateFor(workspaceViewSectionForItem(diffItem()));
   const reconcileSelectedItems = (items: GitSeededWorkspaceChange[], directoryPath = '', hasMore = false, section?: GitWorkspaceViewSection) => {
     const candidate = selectedDiffItem();
-    const candidateSection = candidate?.section === 'staged' ? 'staged' : candidate?.section === 'conflicted' ? 'conflicted' : 'changes';
+    const candidateSection = workspaceViewSectionForItem(candidate);
     if (!candidate || (section && candidateSection !== section) || (directoryPath && !itemPath(candidate).startsWith(`${directoryPath}/`))) return;
     const match = items.find(item => workspaceEntryKey(item) === workspaceEntryKey(candidate));
     if (match) { if (match !== candidate) setSelectedDiffItem(match); return; }
@@ -431,10 +435,17 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
     if (!nested && !hasMore) setSelectedDiffItem(null);
   };
   createEffect(on(() => selectionPage(), state => {
-    if (state.initialized && !state.loading && !state.stale) reconcileSelectedItems(state.items, state.directoryPath, state.hasMore);
+    if (state.initialized && !state.loading && !state.stale && !state.error) {
+      reconcileSelectedItems(state.items, state.directoryPath, state.hasMore, workspaceViewSectionForItem(diffItem()));
+    }
   }));
   const selectedKey = () => workspaceEntryKey(diffItem());
-  const canCommit = () => stagedCount() > 0 && String(props.commitMessage ?? '').trim().length > 0 && !props.commitBusy;
+  const actionPending = (section: GitWorkspaceViewSection) => {
+    const page = pageStateFor(section);
+    return Boolean(props.busyWorkspaceKey || props.commitBusy || page.stale || page.error || (page.loading && page.loadingMode !== 'append'));
+  };
+  const canCommit = () => !stagedPageState().directoryPath && !actionPending('staged') && stagedCount() > 0
+    && String(props.commitMessage ?? '').trim().length > 0;
   const bulkActionLabel = () => (
     activeDirectoryPath()
       ? i18n.t(selectedSection() === 'staged' ? 'git.changes.unstageFolder' : 'git.changes.stageFolder')
@@ -465,8 +476,8 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
     visibleCount: visibleCount(),
     stagedCount: stagedCount(),
     activeDirectoryPath: activeDirectoryPath(),
-    canBulkAction: Boolean(props.onBulkAction) && visibleCount() > 0,
-    canDiscardAll: canDiscardAll() && visibleCount() > 0,
+    canBulkAction: Boolean(props.onBulkAction) && visibleCount() > 0 && !filterActive(),
+    canDiscardAll: canDiscardAll() && visibleCount() > 0 && !filterActive(),
     canOpenStash: canOpenStash(),
     canOpenInTerminal: canOpenInTerminal(),
     canBrowseFiles: canBrowseFiles(),
@@ -476,7 +487,7 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
     label: String(crumb.label ?? '').trim() || i18n.t('git.common.folder'),
     path: exactGitPath(crumb.path),
   })));
-  const headerPrimaryActions = () => headerPresentation().primaryActionIds;
+  const headerPrimaryActions = () => headerPresentation().primaryActionIds.filter(id => id !== 'commit');
   const headerUtilityActions = () => headerPresentation().utilityActionIds;
   const overflowItems = createMemo<DropdownItem[]>(() => headerPresentation().overflowActionIds.map((actionId) => ({
     id: actionId,
@@ -571,6 +582,7 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
   };
 
   const openWorkspaceDiff = (item: GitSeededWorkspaceChange) => {
+    cancelReveal();
     diffNavigation?.openDetail();
     setSelectedDiffItem(item);
     props.onOpenDiff?.();
@@ -604,6 +616,81 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
       : null
   );
 
+  const previewFile = (item: GitSeededWorkspaceChange) => {
+    const target = itemFileTarget(itemContextTarget(item));
+    if (target?.canPreviewCurrentFile) props.onPreviewCurrentFile?.(target);
+  };
+
+  const revealFile = (request: GitTreeReveal) => {
+    const page = pageStateFor(request.section);
+    if (page.error || page.stale || !request.path) return;
+    setCollapsedSections(current => {
+      if (!current.has(request.section)) return current;
+      const next = new Set(current);
+      next.delete(request.section);
+      return next;
+    });
+    setReveal({ ...request, generation: page.generation ?? props.workspaceGeneration });
+  };
+  createEffect(() => {
+    const request = reveal();
+    if (!request) return;
+    const page = pageStateFor(request.section);
+    if (page.error || page.stale || (page.generation ?? props.workspaceGeneration) !== request.generation) cancelReveal();
+  });
+  const locateFile = () => {
+    const item = diffItem();
+    if (!item) return;
+    cancelReveal();
+    diffNavigation?.showFiles();
+    revealFile({ section: workspaceViewSectionForItem(item), path: itemPath(item), key: workspaceEntryKey(item), focus: true });
+  };
+  const acceptReveal = (item: GitSeededWorkspaceChange) => {
+    setReveal(undefined);
+    setSelectedDiffItem(item);
+    props.onSelectItem?.(item);
+  };
+
+  const changeStage = async (item: GitSeededWorkspaceChange) => {
+    if (actionPending(workspaceViewSectionForItem(item))) return;
+    const staged = item.section === 'staged';
+    const action = staged ? props.onUnstageSelected : props.onStageSelected;
+    if (!action) return;
+    const key = workspaceEntryKey(item);
+    const follow = key === selectedKey() && !isGitWorkspaceDirectoryEntry(item);
+    cancelReveal();
+    const epoch = selectionEpoch;
+    const section = workspaceViewSectionForItem(item);
+    const files = Array.from(inventory?.querySelectorAll<HTMLButtonElement>('[data-git-file-key]') ?? [])
+      .filter(button => !button.closest('[hidden]'));
+    const index = files.findIndex(file => file.dataset.gitFileKey === key);
+    const neighbor = index < 0 ? undefined : files[index + 1] ?? files[index - 1];
+    const move = props.showAllWorkspaceSections;
+    const trigger = document.activeElement;
+    const fromTree = Boolean(inventory?.contains(trigger));
+    const neighbors = index < 0 ? [] : files.slice(index + 1, index + 10);
+    const positions = neighbors.map(row => row.getBoundingClientRect().top);
+    const confirmed = await action(item);
+    if (!confirmed || epoch !== selectionEpoch) return;
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      neighbors.forEach((row, i) => {
+        if (!row.isConnected) return;
+        const distance = positions[i] - row.getBoundingClientRect().top;
+        if (!distance || Math.abs(distance) > 44) return;
+        row.closest('.git-workspace-tree__row')?.animate?.([
+          { transform: `translateY(${distance}px)` }, { transform: 'none' },
+        ], { duration: 155, easing: 'ease-out' });
+      });
+    }
+    if (!follow) return;
+    const focus = fromTree && (document.activeElement === trigger || document.activeElement === document.body);
+    if (move) {
+      revealFile({ section: staged ? 'changes' : 'staged', path: itemPath(item), focus });
+    } else if (neighbor?.dataset.gitTreeSelect) {
+      revealFile({ section, path: neighbor.dataset.gitTreeSelect, key: neighbor.dataset.gitFileKey, focus });
+    }
+  };
+
   const targetDirectoryPath = (target: GitChangesContextMenuTarget): string => {
     if (target.kind === 'section') return target.directoryPath;
     if (isGitWorkspaceDirectoryEntry(target.item)) return workspaceDirectoryPath(target.item);
@@ -624,9 +711,7 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
     const fileTarget = itemFileTarget(target);
     const item = target.kind === 'item' ? target.item : null;
     const itemStaged = item?.section === 'staged';
-    const actionBusy = target.kind === 'item'
-      ? props.busyWorkspaceKey === workspaceEntryKey(target.item) && Boolean(props.busyWorkspaceAction)
-      : props.busyWorkspaceKey === workspaceViewSectionActionKey(target.section, target.directoryPath) && Boolean(props.busyWorkspaceAction);
+    const actionBusy = actionPending(target.section);
     const addAction = (
       action: Omit<GitContextMenuActionItem, 'kind'>,
     ) => actions.push({ ...action, kind: 'action' });
@@ -725,7 +810,7 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
       });
     }
 
-    if (target.kind === 'section' && props.onBulkAction) {
+    if (target.kind === 'section' && props.onBulkAction && !filterActive()) {
       addAction({
         id: target.section === 'staged' ? 'unstage' : 'stage',
         group: 'modify',
@@ -746,10 +831,7 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
         icon: itemStaged ? Minus : Plus,
         disabled: actionBusy,
         disabledReason: actionBusy ? i18n.t('common.status.loading') : undefined,
-        onSelect: () => {
-          if (itemStaged) props.onUnstageSelected?.(item);
-          else props.onStageSelected?.(item);
-        },
+        onSelect: () => void changeStage(item),
       });
     }
 
@@ -813,7 +895,7 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
       }
     }
 
-    if (target.kind === 'section' && target.section === 'changes' && props.onDiscardAll) {
+    if (target.kind === 'section' && target.section === 'changes' && props.onDiscardAll && !filterActive()) {
       addAction({
         id: 'discard',
         group: 'destructive',
@@ -910,14 +992,11 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
     </Show>
   );
 
-  const primaryActionVariant = (actionId: GitChangesHeaderActionId) => actionId === 'commit' ? 'default' : 'outline';
   const primaryActionClass = (actionId: GitChangesHeaderActionId) => {
     if (actionId === 'discard') {
       return `rounded-md text-destructive hover:text-destructive ${redevenSurfaceRoleClass('control')}`;
     }
-    return actionId === 'commit'
-      ? 'rounded-md'
-      : `rounded-md ${redevenSurfaceRoleClass('control')}`;
+    return `rounded-md ${redevenSurfaceRoleClass('control')}`;
   };
   const primaryActionLabel = (actionId: GitChangesHeaderActionId) => {
     switch (actionId) {
@@ -936,9 +1015,8 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
   const primaryActionDisabled = (actionId: GitChangesHeaderActionId) => {
     switch (actionId) {
       case 'bulk':
-        return visibleCount() === 0 || bulkActionBusy() || discardActionBusy();
       case 'discard':
-        return visibleCount() === 0 || bulkActionBusy() || discardActionBusy();
+        return visibleCount() === 0 || actionPending(selectedSection());
       case 'commit':
         return stagedCount() === 0;
       default:
@@ -958,7 +1036,7 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
   const renderPrimaryAction = (actionId: GitChangesHeaderActionId) => (
     <Button
       size="sm"
-      variant={primaryActionVariant(actionId)}
+      variant="outline"
       class={primaryActionClass(actionId)}
       onClick={() => runHeaderAction(actionId)}
       disabled={primaryActionDisabled(actionId)}
@@ -1014,6 +1092,7 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
               <GitDiffPanel
                 open={Boolean(diffItem())}
                 item={diffItem()}
+                onLocateFile={locateFile}
                 retainWhileRefreshing
                 refreshKey={selectionPage().generation}
                 source={diffItem() ? {
@@ -1024,12 +1103,11 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
                 emptyMessage={i18n.t('git.changes.workspaceDiffEmpty')}
                 actions={<Show when={diffItem()}>{item => <>
                   <Show when={item().section !== 'conflicted' && (item().section === 'staged' ? props.onUnstageSelected : props.onStageSelected)}>
-                    <Button size="sm" variant="outline" disabled={Boolean(props.busyWorkspaceKey) || selectionPage().stale || selectionPage().loading} onClick={() => item().section === 'staged' ? props.onUnstageSelected?.(item()) : props.onStageSelected?.(item())}>
+                    <Button size="sm" variant="outline" disabled={actionPending(workspaceViewSectionForItem(item()))} loading={props.busyWorkspaceKey === workspaceEntryKey(item())} onClick={() => void changeStage(item())}>
                       <Show when={item().section === 'staged'} fallback={<Plus class="size-4" />}><Minus class="size-4" /></Show>
                       {i18n.t(item().section === 'staged' ? 'git.changes.unstage' : 'git.changes.stage')}
                     </Button>
                   </Show>
-                  <Show when={props.onPreviewCurrentFile}><Button size="icon" variant="ghost" class="size-8" aria-label={i18n.t('git.contextMenu.previewCurrentFile')} disabled={item().changeType === 'deleted'} onClick={() => { const target = itemFileTarget(itemContextTarget(item())); if (target) props.onPreviewCurrentFile?.(target); }}><Eye class="size-4" /></Button></Show>
                   <Button size="icon" variant="ghost" class="size-8" aria-label={i18n.t('git.common.moreActions')} onClick={event => contextMenu.openFromContextMenu(event, itemContextTarget(item()))}><MoreHorizontal class="size-4" /></Button>
                 </>}</Show>}
 
@@ -1040,39 +1118,43 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
           <div class={`shrink-0 border-b px-2.5 py-1.5 ${redevenDividerRoleClass()} ${redevenSurfaceRoleClass('inset')}`}>
             <div ref={setHeaderElement} data-git-changes-header-density={headerPresentation().density} data-all={Boolean(props.showAllWorkspaceSections)}>
               {/* Search and collapse stay fixed above the scoped inventory. */}
-              <div class="grid items-center gap-2 grid-cols-[minmax(0,1fr)_auto]">
+              <div class="git-changes-search">
                 <label
-                  data-floe-input-surface
                   aria-disabled={filterDisabled() || undefined}
-                  class={`git-changes-filter-slot flex h-7 min-w-0 items-center gap-1.5 rounded-md border px-2.5 text-[11px] text-muted-foreground shadow-sm ${redevenSurfaceRoleClass('control')} ${redevenSurfaceRoleClass('controlMuted')}`}
+                  class="git-changes-filter-slot flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
                   data-git-changes-filter-state={filterDisabled() ? 'pending' : 'ready'}
                 >
                   <Search class="size-3.5 shrink-0" />
                   <input
-                    type="text"
+                    type="search"
                     value={filterQuery()}
                     onInput={(event) => setFilterQuery(event.currentTarget.value)}
+                    onKeyDown={event => {
+                      if (event.key !== 'Escape' || event.isComposing || !filterQuery()) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setFilterQuery('');
+                    }}
                     placeholder={i18n.t('git.changes.filterPlaceholder')}
                     aria-label={i18n.t('git.changes.filterPlaceholder')}
                     disabled={filterDisabled()}
                     class="h-full min-w-0 flex-1 border-0 bg-transparent text-[11px] text-foreground outline-none placeholder:text-muted-foreground/70 disabled:cursor-wait"
                   />
                 </label>
-                <Button size="icon" variant="ghost" class="size-7" aria-label={i18n.t('git.tree.collapseAll')} title={i18n.t('git.tree.collapseAll')} disabled={!canCollapse()} onClick={() => { setFilterQuery(''); setCollapseToken(value => value + 1); }}><ChevronsDownUp class="size-3.5" /></Button>
-              </div>
-
-                <SegmentedControl
-                  size="sm"
+                <Select
+                  class="git-changes-scope"
+                  ariaLabel={i18n.t('git.review.scope')}
                   value={props.showAllWorkspaceSections ? 'all' : selectedSection()}
-                  onChange={(value) => value === 'all' ? props.onShowAllWorkspaceSections?.() : props.onSelectSection?.(value as GitWorkspaceViewSection)}
+                  onChange={value => value === 'all' ? props.onShowAllWorkspaceSections?.() : props.onSelectSection?.(value as GitWorkspaceViewSection)}
                   options={[
                     ...(props.onShowAllWorkspaceSections ? [{ value: 'all', label: i18n.t('git.review.all') }] : []),
-                    { value: 'changes', label: i18n.t('git.common.changes') },
+                    { value: 'changes', label: i18n.t('git.changes.workspace') },
                     { value: 'staged', label: i18n.t('git.common.staged') },
                     { value: 'conflicted', label: i18n.t('git.common.conflicted') },
                   ]}
-                  class="mt-2 h-7 w-full [&_button]:h-6 [&_button]:flex-1 [&_button]:px-2 [&_button]:py-0"
                 />
+                <Button size="icon" variant="ghost" class="size-7" aria-label={i18n.t('git.tree.collapseAll')} title={i18n.t('git.tree.collapseAll')} disabled={!canCollapse()} onClick={() => { setFilterQuery(''); setCollapseToken(value => value + 1); }}><ChevronsDownUp class="size-3.5" /></Button>
+              </div>
               {/* One quiet scope summary and its actions. */}
               <div class="git-changes-toolbar-status-row mt-1.5 flex flex-wrap items-center justify-between gap-2">
                 <span class="text-[10px] text-muted-foreground">{countBadgeLabel()}</span>
@@ -1081,7 +1163,7 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
                     class="flex items-center gap-1.5"
                     data-git-changes-header-actions={headerPresentation().layoutMode === 'quiet_inline' ? 'inline' : 'separate'}
                   >
-                    <For each={headerPrimaryActions().filter(id => id !== 'commit')}>
+                    <For each={headerPrimaryActions()}>
                       {(actionId) => renderPrimaryAction(actionId)}
                     </For>
                     <Show when={headerUtilityActions().length > 0}>
@@ -1113,6 +1195,7 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
             <div
               class="flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
               tabIndex={0}
+              ref={inventory}
               data-git-changes-context-target="section"
               on:contextmenu={(event) => { if (!props.showAllWorkspaceSections) contextMenu.openFromContextMenu(event, sectionContextTarget()); }}
               onKeyDown={(event) => {
@@ -1139,16 +1222,12 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
                 hasMore={selectedPageState().hasMore}
                 loadingMore={visibleLoadingMore()}
                 selectedKey={selectedKey()}
-                filtered={filterActive()}
-                filteredCount={filteredCount()}
                 onSelectItem={openWorkspaceDiff}
-                onOpenDiff={openWorkspaceDiff}
                 onOpenDirectory={(directoryPath) => props.onNavigateDirectory?.(directoryPath)}
-                onAction={(item) => {
-                  if (item.section === 'staged') props.onUnstageSelected?.(item);
-                  else props.onStageSelected?.(item);
-                }}
-                onDiscard={(item) => setDiscardTarget({ kind: 'item', item })}
+                onAction={changeStage}
+                onPreview={previewFile}
+                reveal={reveal()}
+                onReveal={acceptReveal}
                 onOpenContextMenu={(event, item) => contextMenu.openFromContextMenu(event, itemContextTarget(item))}
                 onOpenContextMenuFromKeyboard={(event, item) => contextMenu.openFromKeyboard(event, itemContextTarget(item))}
                 onLoadMore={() => props.onLoadMoreWorkspaceSection?.(selectedSection())}
@@ -1160,20 +1239,42 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
                 <Show when={!props.loading || Boolean(summary())} fallback={<GitContentSkeleton variant="file-rail" rows={8} label={i18n.t('git.changes.loadingWorkspaceChanges')} />}>
                 <Show when={(['changes', 'staged', 'conflicted'] as const).some(section => workspaceViewSectionCount(summary(), section) > 0 || pageStateFor(section).loading || pageStateFor(section).error)} fallback={<GitChangesEmptyState section="changes" message={i18n.t('git.changes.noPendingChanges')} />}>
                 <div class="git-workspace-all" ref={setAllViewport} {...GIT_WORKBENCH_SCROLL_REGION_PROPS} data-git-all-scroll>
-                  <For each={['changes', 'staged', 'conflicted'] as const}>{section => {
+                  <div class="git-workspace-all__sections">
+                  <For each={['conflicted', 'changes', 'staged'] as const}>{section => {
                     const state = () => pageStateFor(section);
-                    const items = () => state().initialized ? state().items as GitSeededWorkspaceChange[] : sectionItems(props.workspace, section);
+                    const items = () => pageItems(section);
                     const count = () => workspaceViewSectionCount(summary(), section);
                     return <Show when={count() > 0 || state().loading || state().error || items().length > 0}>
                       <section class="git-workspace-all__section" data-git-all-section={section}
                         on:contextmenu={event => { event.stopPropagation(); contextMenu.openFromContextMenu(event, { ...sectionContextTarget(), section, directoryPath: state().directoryPath ?? '', count: count(), items: [...items()] }); }}>
-                        <div class="git-workspace-all__heading"><button type="button" class="flex items-center gap-2 rounded-sm text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring" aria-expanded={!collapsedSections().has(section)} onClick={() => setCollapsedSections(current => { const next = new Set(current); if (next.has(section)) next.delete(section); else next.add(section); return next; })}><ChevronDown class={`size-3.5 ${collapsedSections().has(section) ? '-rotate-90' : ''}`} /><span>{i18n.t(section === 'changes' ? 'git.changes.workspace' : section === 'staged' ? 'git.common.staged' : 'git.common.conflicted')}</span><span class="text-muted-foreground tabular-nums">{count()}</span></button><span class="flex-1" /><Show when={props.onBulkAction && count() > 0}><Button size="icon" variant="ghost" class="size-7" disabled={Boolean(props.busyWorkspaceKey)} aria-label={i18n.t(section === 'staged' ? 'git.changes.unstageAll' : 'git.changes.stageAll')} onClick={() => props.onBulkAction?.(section)}>{section === 'staged' ? <Minus class="size-3.5" /> : <Plus class="size-3.5" />}</Button></Show></div>
+                        <div class="git-workspace-all__heading">
+                          <button type="button" class="flex min-w-0 items-center gap-2 rounded-sm text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring"
+                            aria-expanded={!collapsedSections().has(section)} onClick={() => {
+                              cancelReveal();
+                              setCollapsedSections(current => {
+                                const next = new Set(current);
+                                if (next.has(section)) next.delete(section);
+                                else next.add(section);
+                                return next;
+                              });
+                            }}>
+                            <ChevronDown class={`size-3.5 shrink-0 ${collapsedSections().has(section) ? '-rotate-90' : ''}`} />
+                            <span class="truncate">{i18n.t(section === 'changes' ? 'git.changes.workspace' : section === 'staged' ? 'git.common.staged' : 'git.common.conflicted')}</span>
+                            <span class="text-muted-foreground tabular-nums">{count()}</span>
+                          </button>
+                          <Show when={props.onBulkAction && count() > 0 && !filterActive()}>
+                            <Button size="xs" variant="ghost" disabled={actionPending(section)}
+                              onClick={() => props.onBulkAction?.(section)}>
+                              <span class="truncate">{i18n.t(section === 'staged' ? 'git.changes.unstageAll' : 'git.changes.stageAll')}</span>
+                            </Button>
+                          </Show>
+                        </div>
                         <div hidden={collapsedSections().has(section)}><Show when={!state().error} fallback={<div role="alert" class="p-2 text-xs text-destructive">{state().error}<Button variant="ghost" size="xs" onClick={() => props.onRetryWorkspaceSection?.(section)}>{i18n.t('common.actions.retry')}</Button></div>}>
                           <Show when={state().initialized || items().length > 0 || !state().loading} fallback={<GitContentSkeleton variant="file-rail" rows={2} label={i18n.t('git.changes.loadingWorkspaceChanges')} />}>
                             <GitWorkspaceTree scrollMode="content" items={items()} section={section} directoryPath={state().directoryPath ?? ''} generation={state().generation ?? props.workspaceGeneration} refreshing={state().stale || (state().loading && state().loadingMode !== 'append')} filter={filterQuery()} collapseToken={collapseToken()} onExpandedChange={expanded => reportExpanded(section, expanded)} selectedKey={selectedKey()} loadDirectory={props.onLoadWorkspaceDirectory} onDirectoryItems={reconcileSelectedItems}
                               busyWorkspaceKey={props.busyWorkspaceKey} busyWorkspaceAction={props.busyWorkspaceAction} sectionActionKey={workspaceViewSectionActionKey(section, state().directoryPath ?? '')}
-                              onSelect={openWorkspaceDiff} onAction={item => item.section === 'staged' ? props.onUnstageSelected?.(item) : props.onStageSelected?.(item)}
-                              onDiscard={item => setDiscardTarget({ kind: 'item', item })} onContextMenu={(event, item) => contextMenu.openFromContextMenu(event, itemContextTarget(item))} onContextMenuKey={(event, item) => contextMenu.openFromKeyboard(event, itemContextTarget(item))} />
+                              onSelect={openWorkspaceDiff} onAction={changeStage} onPreview={previewFile} reveal={reveal()} onReveal={acceptReveal}
+                              onContextMenu={(event, item) => contextMenu.openFromContextMenu(event, itemContextTarget(item))} onContextMenuKey={(event, item) => contextMenu.openFromKeyboard(event, itemContextTarget(item))} />
                             <Show when={state().hasMore}><GitPagedTableFooter summary={null} hasMore loading={state().loading} onLoadMore={() => props.onLoadMoreWorkspaceSection?.(section)} /></Show>
                           </Show>
                         </Show>
@@ -1181,14 +1282,15 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
                       </section>
                     </Show>;
                   }}</For>
+                  </div>
                 </div>
                 <PersistentHorizontalScrollbar {...REDEVEN_WORKBENCH_ACTION_SURFACE_PROPS} viewport={allViewport()} aria-label={i18n.t('git.tree.horizontalScroll')} />
                 </Show>
                 </Show>
               </Show>
             </div>
-            <div class="git-changes-commit" data-git-commit-draft>
-              <div class="git-commit-summary" data-git-commit-summary>
+            <div class="git-changes-commit" data-git-commit-draft data-empty={stagedCount() === 0 && !props.commitMessage}>
+              <div class="git-commit-summary" data-git-commit-summary aria-live="polite">
                 <span>{i18n.tn('git.changes.commitFiles', stagedCount())}</span>
                 <Show when={stagedMetrics()}>{stats => (
                   <span class="inline-flex gap-2 tabular-nums">
@@ -1199,9 +1301,15 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
               </div>
               <label class="sr-only" for={commitMessageId}>{i18n.t('git.commitDialog.messageLabel')}</label>
               <Textarea id={commitMessageId} value={props.commitMessage ?? ''} onInput={event => props.onCommitMessageChange?.(event.currentTarget.value)}
-                placeholder={i18n.t('git.commitDialog.messagePlaceholder')} disabled={props.commitBusy} rows={3} class="min-h-16 resize-y text-xs" />
-              <Button size="sm" class="w-full" disabled={stagedCount() === 0 || props.commitBusy} loading={props.commitBusy} onClick={() => runHeaderAction('commit')}>
-                {i18n.t('git.commitDialog.commit')}
+                onKeyDown={event => {
+                  if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.isComposing || event.repeat) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (stagedCount() && !props.commitBusy && !props.busyWorkspaceKey) runHeaderAction('commit');
+                }}
+                placeholder={i18n.t('git.commitDialog.messagePlaceholder')} disabled={props.commitBusy} rows={2} class="resize-y text-xs" />
+              <Button size="sm" class="w-full" disabled={stagedCount() === 0 || props.commitBusy || Boolean(props.busyWorkspaceKey)} loading={props.commitBusy} onClick={() => runHeaderAction('commit')}>
+                {i18n.t('git.review.reviewCommit')}
               </Button>
             </div>
           </GitDiffSplit>
@@ -1217,7 +1325,8 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
 
       <GitCommitDialog
         open={commitDialogOpen()}
-        stagedItems={stagedItems()}
+        branch={props.repoSummary?.headRef || props.repoSummary?.headCommit?.slice(0, 10)}
+        stagedItems={stagedPageState().directoryPath ? [] : stagedItems()}
         totalCount={stagedCount()}
         hasMore={stagedPageState().hasMore}
         loadingItems={stagedLoadingItems()}

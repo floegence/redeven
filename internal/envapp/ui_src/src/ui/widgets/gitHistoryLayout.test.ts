@@ -96,7 +96,7 @@ describe('browser workspace layout wiring', () => {
     expect(workspaceSrc).toContain("redevenSurfaceRoleClass('controlMuted')");
     expect(workspaceSrc).toContain("redevenSurfaceRoleClass('segmented')");
     expect(workspaceSrc).toContain("class={cn('file-workspace-header shrink-0 border-b px-2.5 py-1.5', redevenDividerRoleClass(), redevenSurfaceRoleClass('inset'))}");
-    expect(workspaceSrc).toContain('text-[9px] font-medium uppercase tracking-[0.14em] text-muted-foreground/60');
+    expect(workspaceSrc).toContain("aria-label={i18n.t('files.directoryTree')}");
     expect(workspaceSrc).not.toContain('FileBrowserCurrentFolderCard');
     expect(workspaceSrc).toContain('<FileBrowserSidebarTree');
     expect(workspaceSrc).not.toContain('DirectoryTree');
@@ -128,7 +128,7 @@ describe('browser workspace layout wiring', () => {
 
     expect(modeSrc).toContain('role="radiogroup"');
     expect(modeSrc).toContain("aria-label={i18n.t('uiCopy.git.browserMode')}");
-    expect(modeSrc).toContain("import { redevenSegmentedItemClass, redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';");
+    expect(modeSrc).toContain("import { redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';");
     expect(modeSrc).toContain('data-browser-mode-switch=""');
     expect(modeSrc).toContain('data-mode={props.mode}');
     expect(modeSrc).toContain("aria-checked={props.mode === 'files'}");
@@ -136,8 +136,8 @@ describe('browser workspace layout wiring', () => {
     expect(modeSrc).not.toContain('browser-mode-switch__thumb');
     expect(modeSrc).toContain("onPointerEnter={previewGitMode}");
     expect(modeSrc).toContain("onFocus={previewGitMode}");
-    expect(modeSrc).toContain("redevenSegmentedItemClass(props.mode === 'files')");
-    expect(modeSrc).toContain("redevenSegmentedItemClass(props.mode === 'git')");
+    expect(modeSrc).toContain("redevenSurfaceRoleClass('segmented')");
+    expect(read('../../styles/redeven.css')).toContain(".browser-mode-switch button[aria-checked='true']");
     expect(modeSrc).not.toContain('>Browse<');
     expect(modeSrc).not.toContain('>Inspect<');
 
@@ -156,7 +156,7 @@ describe('browser workspace layout wiring', () => {
     expect(shellSrc).toContain("aria-label={i18n.t('uiCopy.shell.closeSidebar')}");
 
     expect(navSrc).toContain('<Tabs');
-    expect(navSrc).toContain("indicator: { mode: 'pill' }");
+    expect(navSrc).toContain("indicator: { mode: 'slider', thicknessPx: 2, animated: true }");
     expect(navSrc).toContain("activeId={props.stashActive ? 'stashes' : props.value}");
     expect(navSrc).toContain("ariaLabel={i18n.t('uiCopy.git.views')}");
     expect(navSrc).not.toContain('gitSelectedChipClass(true)');
@@ -286,7 +286,8 @@ describe('browser workspace layout wiring', () => {
     expect(changesSrc).not.toContain('line-clamp-1');
     expect(changesSrc).toContain('GitWorkspaceTree');
     expect(read('./GitWorkspaceTree.tsx')).toContain('git-workspace-tree__actions');
-    expect(changesSrc).toContain('grid items-center gap-2 grid-cols-[minmax(0,1fr)_auto]');
+    expect(changesSrc).toContain('git-changes-search');
+    expect(changesSrc).toContain('git-changes-scope');
     expect(changesSrc).toContain('git-changes-toolbar-status-row mt-1.5 flex flex-wrap items-center justify-between gap-2');
     expect(changesSrc).toContain('text-[10px] text-muted-foreground');
     expect(changesHeaderLayoutSrc).toContain("export type GitChangesHeaderDensity = 'comfortable' | 'compact' | 'collapsed'");
@@ -407,7 +408,7 @@ describe('browser workspace layout wiring', () => {
 
     expect(envSrc).toContain('filesSidebarOpen: filesMobileSidebarOpen');
     expect(envSrc).toContain('toggleFilesSidebar: toggleFilesMobileSidebar');
-    expect(envSrc).toContain("setEnvSidebarActiveTab('files', { openSidebar: false });");
+    expect(envSrc).toContain("activateActivitySurface('files');");
     expect(browserSrc).toContain('ctx.filesSidebarOpen()');
     expect(browserSrc).toContain('ctx.setFilesSidebarOpen(open);');
     expect(browserSrc).toContain('const togglePageSidebar = () => setMobileSidebarOpen(!mobileSidebarOpen());');
@@ -437,11 +438,11 @@ describe('browser workspace layout wiring', () => {
     expect(src).not.toContain('GitLabelBlock');
     expect(src).toContain('gitToneHeaderActionButtonClass()');
     expect(src).toContain('variant="ghost"');
-    expect(src).toContain('variant="default"');
+    expect(src).toContain('git-repository-primary');
     expect(src).toContain("redevenDividerRoleClass()");
     expect(src).toContain("redevenSurfaceRoleClass('inset')");
     expect(src).not.toContain("gitToneSurfaceClass(subviewTone())");
-    expect(src).toContain("variant={action === 'fetch' ? 'ghost' : 'outline'}");
+    expect(src).toContain("icon={action() === 'fetch' ? Download : action() === 'pull' ? ArrowDown : ArrowUp}");
     expect(src).not.toContain('GitHistoryModeSwitch');
     expect(src).not.toContain('GitSubviewSwitch');
   });

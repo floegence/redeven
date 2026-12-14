@@ -183,7 +183,8 @@ describe('GitWorkbench interactions', () => {
       expect(header).toBeTruthy();
       expect(pushButton?.parentElement?.className).toContain('items-center');
       expect(header?.contains(pushButton!)).toBe(true);
-      expect(header?.querySelector('.git-repository-sync')).toBeTruthy();
+      expect(header?.querySelectorAll('.git-repository-primary')).toHaveLength(1);
+      expect(header?.querySelector('.git-repository-primary')).toBe(pushButton);
     } finally {
       dispose();
     }

@@ -113,7 +113,7 @@ describe('Git inline diff browsing', () => {
     expect(rail.clientHeight).toBeGreaterThan(400);
     rail.querySelector<HTMLButtonElement>('[data-git-tree-select="src"]')!.click();
     const rows = [...rail.querySelectorAll<HTMLElement>('[role="treeitem"]:not([aria-expanded])')];
-    expect(rows[0].getBoundingClientRect().height).toBe(24);
+    expect(rows[0].getBoundingClientRect().height).toBe(32);
     await userEvent.click(rows[1].querySelector('[data-git-tree-select]')!);
     await expect.poll(() => detail.getBoundingClientRect().height).toBeGreaterThan(400);
     expect(rail.getBoundingClientRect().height).toBe(0);

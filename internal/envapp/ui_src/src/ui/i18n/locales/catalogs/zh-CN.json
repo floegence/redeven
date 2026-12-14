@@ -2037,14 +2037,14 @@
       "discardAllDescription": "放弃更改中的所有 {unit} 吗？跟踪的文件将恢复到最后的 Git 状态，未跟踪的文件将从工作树中删除。",
       "discardUntrackedFileDescription": "从工作树中删除未跟踪的文件“{path}”？ Git 未跟踪的文件被丢弃后无法恢复。",
       "discardFileDescription": "将“{path}”恢复到最后的 Git 状态并删除其未暂存的编辑？该文件的任何暂存快照都将保持不变。",
-      "filterPlaceholder": "筛选文件...",
+      "filterPlaceholder": "筛选已加载路径",
       "filterActive": "已筛选",
       "showingFiltered": "显示 {visible} / {total} 个文件",
       "unstageFolder": "取消暂存此文件夹"
     },
     "commitDialog": {
       "title": "提交已暂存的更改",
-      "description": "查看下面的暂存文件，然后编写此快照的提交消息。",
+      "description": "本次提交包含整个仓库的所有已暂存更改。",
       "filesReady": "就绪文件",
       "addedLines": "新增行",
       "removedLines": "删除行",
@@ -2270,8 +2270,15 @@
       "loadFailed": "无法加载此目录。"
     },
     "review": {
+      "scope": "变更分组",
+      "reviewCommit": "检查并提交…",
+      "locate": "在文件树中定位",
+      "previous": "上一处变更",
+      "next": "下一处变更",
+      "compact": "紧凑行距",
+      "noMatches": "已加载的路径中没有匹配项",
       "diffLayout": "差异布局",
-      "unified": "统一",
+      "unified": "单栏",
       "split": "并排",
       "all": "全部"
     }

@@ -2037,14 +2037,14 @@
       "discardAllDescription": "Supprimer tous les {unit} dans les modifications ? Les fichiers suivis seront restaurés à leur dernier état Git et les fichiers non suivis seront supprimés de l'arborescence de travail.",
       "discardUntrackedFileDescription": "Supprimer le fichier non suivi « {path} » de l'arborescence de travail ? Git ne peut pas restaurer les fichiers non suivis une fois qu'ils ont été supprimés.",
       "discardFileDescription": "Restaurer « {path} » au dernier état Git et supprimer ses modifications non planifiées ? Tout instantané intermédiaire pour ce fichier restera intact.",
-      "filterPlaceholder": "Filtrer les fichiers...",
+      "filterPlaceholder": "Filtrer les chemins chargés",
       "filterActive": "Filtré",
       "showingFiltered": "Affichage de {visible} des fichiers {total}",
       "unstageFolder": "Désindexer le dossier"
     },
     "commitDialog": {
       "title": "Valider les modifications indexées",
-      "description": "Examinez les fichiers indexés, puis rédigez le message de validation pour cet instantané.",
+      "description": "Ce commit inclut toutes les modifications indexées du dépôt.",
       "filesReady": "prêts",
       "addedLines": "Lignes ajoutées",
       "removedLines": "Lignes supprimées",
@@ -2270,6 +2270,13 @@
       "loadFailed": "Impossible de charger ce dossier."
     },
     "review": {
+      "scope": "Groupe de modifications",
+      "reviewCommit": "Vérifier et valider…",
+      "locate": "Afficher dans l’arborescence",
+      "previous": "Modification précédente",
+      "next": "Modification suivante",
+      "compact": "Lignes compactes",
+      "noMatches": "Aucun résultat dans les chemins chargés",
       "diffLayout": "Disposition des différences",
       "unified": "Unifiée",
       "split": "Côte à côte",

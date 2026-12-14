@@ -1797,6 +1797,7 @@ export function RemoteFileBrowser(props: RemoteFileBrowserProps = {}) {
       warnings?: string[];
     } | null | undefined;
     fallbackCount: number;
+    quietSuccess?: boolean;
     successTitle: string;
     successMessage: (count: number) => string;
     noopTitle: string;
@@ -1817,6 +1818,8 @@ export function RemoteFileBrowser(props: RemoteFileBrowserProps = {}) {
       notification.warning(params.partialTitle, message);
       return;
     }
+    // A single, confirmed file move already updates the tree and live index summary.
+    if (params.quietSuccess && affectedCount === 1 && !warning) return;
     notification.success(params.successTitle, message);
   };
 
@@ -1920,11 +1923,13 @@ export function RemoteFileBrowser(props: RemoteFileBrowserProps = {}) {
     count: number;
   }) => {
     const repoRootPath = exactGitPath(repoInfo()?.repoRootPath);
-    if (!repoRootPath) return;
+    const client = protocol.session?.();
+    if (!repoRootPath || !client || gitMutationScope()) return false;
+    let changed = false;
     const uniqueSourceSections = Array.from(new Set(params.sourceSections));
     const paths = Array.isArray(params.paths) ? params.paths : [];
     const directoryPath = String(params.directoryPath ?? '');
-    await runGitMutation(
+    const succeeded = await runGitMutation(
       'stage',
       params.key,
       () => createWorkspaceEffectRpc(requireProtocolSession(), rpc, repoRootPath).git.stageWorkspace({
@@ -1938,7 +1943,9 @@ export function RemoteFileBrowser(props: RemoteFileBrowserProps = {}) {
           ? ['conflicted', 'staged']
           : ['changes', 'staged'];
         await refreshGitWorkspaceSectionsAfterMutation(repoRootPath, impactedSections);
+        changed = Number(resp.result?.affectedCount) > 0 && !resp.result?.remainingCount;
         notifyWorkspaceMutationResult({
+          quietSuccess: changed && paths.length === 1,
           result: resp.result,
           fallbackCount: params.count,
           successTitle: uniqueSourceSections.length === 1 && uniqueSourceSections[0] === 'untracked' ? i18n.t('git.notifications.trackedTitle') : i18n.t('git.notifications.stagedTitle'),
@@ -1949,6 +1956,7 @@ export function RemoteFileBrowser(props: RemoteFileBrowserProps = {}) {
         });
       },
     );
+    return succeeded && changed && protocol.session?.() === client && resolveActiveRepoRootPath() === repoRootPath;
   };
 
   const handleUnstageWorkspaceSelection = async (params: {
@@ -1958,10 +1966,12 @@ export function RemoteFileBrowser(props: RemoteFileBrowserProps = {}) {
     count: number;
   }) => {
     const repoRootPath = exactGitPath(repoInfo()?.repoRootPath);
-    if (!repoRootPath) return;
+    const client = protocol.session?.();
+    if (!repoRootPath || !client || gitMutationScope()) return false;
+    let changed = false;
     const paths = Array.isArray(params.paths) ? params.paths : [];
     const directoryPath = String(params.directoryPath ?? '');
-    await runGitMutation(
+    const succeeded = await runGitMutation(
       'unstage',
       params.key,
       () => createWorkspaceEffectRpc(requireProtocolSession(), rpc, repoRootPath).git.unstageWorkspace({
@@ -1972,7 +1982,9 @@ export function RemoteFileBrowser(props: RemoteFileBrowserProps = {}) {
       }),
       async (resp) => {
         await refreshGitWorkspaceSectionsAfterMutation(repoRootPath, ['changes', 'staged']);
+        changed = Number(resp.result?.affectedCount) > 0 && !resp.result?.remainingCount;
         notifyWorkspaceMutationResult({
+          quietSuccess: changed && paths.length === 1,
           result: resp.result,
           fallbackCount: params.count,
           successTitle: i18n.t('git.notifications.unstagedTitle'),
@@ -1983,6 +1995,7 @@ export function RemoteFileBrowser(props: RemoteFileBrowserProps = {}) {
         });
       },
     );
+    return succeeded && changed && protocol.session?.() === client && resolveActiveRepoRootPath() === repoRootPath;
   };
 
   const handleStageWorkspaceItem = (item: GitWorkspaceChange) => {
@@ -1991,17 +2004,16 @@ export function RemoteFileBrowser(props: RemoteFileBrowserProps = {}) {
       if (!directoryPath) return;
       const conflicted = item.section === 'conflicted';
       setSelectedGitWorkspaceSection(conflicted ? 'conflicted' : 'changes');
-      void handleStageWorkspaceSelection({
+      return handleStageWorkspaceSelection({
         sourceSections: conflicted ? ['conflicted'] : ['unstaged', 'untracked'],
         directoryPath,
         key: workspaceEntryKey(item),
         count: Number(item.descendantFileCount ?? 0) || 1,
       });
-      return;
     }
     const sourceSection = isGitWorkspaceSection(item.section) ? item.section : 'unstaged';
     setSelectedGitWorkspaceSection(workspaceViewSectionForItem(item));
-    void handleStageWorkspaceSelection({
+    return handleStageWorkspaceSelection({
       sourceSections: [sourceSection],
       paths: workspaceMutationPaths(item),
       key: workspaceEntryKey(item),
@@ -2013,7 +2025,7 @@ export function RemoteFileBrowser(props: RemoteFileBrowserProps = {}) {
     const directory = isGitWorkspaceDirectoryEntry(item);
     const directoryPath = directory ? workspaceDirectoryPath(item) : undefined;
     if (directory && !directoryPath) return;
-    void handleUnstageWorkspaceSelection({
+    return handleUnstageWorkspaceSelection({
       paths: directory ? undefined : workspaceMutationPaths(item),
       directoryPath,
       key: workspaceEntryKey(item),

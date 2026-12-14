@@ -44,6 +44,8 @@ import { redevenDividerRoleClass, redevenSurfaceRoleClass } from '../utils/redev
 import { REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS } from '../workbench/surface/workbenchWheelInteractive';
 import { gitToneSelectableCardClass, gitSelectedSecondaryTextClass } from './GitChrome';
 import { GitDiffDialog } from './GitDiffDialog';
+import { GitDiffPanel } from './GitDiffPanel';
+import { GitDiffSplit, type GitDiffNavigation } from './GitDiffSplit';
 import { GitStashDeleteConfirmDialog } from './GitStashDeleteConfirmDialog';
 import { GitWorkspaceTree } from './GitWorkspaceTree';
 import {
@@ -406,6 +408,10 @@ export function GitStashWindow(props: GitStashWindowProps) {
     return props.stashes.find((item) => item.id === selectedId) ?? null;
   });
   const detailFiles = createMemo(() => props.stashDetail?.files ?? []);
+  let stashNavigation: GitDiffNavigation | undefined;
+  const [reviewKey, setReviewKey] = createSignal('');
+  const reviewFile = createMemo(() => detailFiles().find(file => gitDiffEntryIdentity(file) === reviewKey()) ?? detailFiles()[0]);
+  createEffect(on(() => selectedStash()?.id, () => setReviewKey('')));
   const reviewMatchesSelection = createMemo(() => {
     return stashReviewMatchesTarget(props.review, {
       repoRootPath: repoPath(),
@@ -442,8 +448,8 @@ export function GitStashWindow(props: GitStashWindowProps) {
   });
   const isMobile = createMemo(() => layout.isMobile());
   const stashTabOptions = createMemo(() => [
-    { value: 'save', label: 'Save Changes' },
-    { value: 'stashes', label: 'Saved Stashes' },
+    { value: 'save', label: i18n.t('uiCopy.git.stashChanges') },
+    { value: 'stashes', label: i18n.t('git.common.stashes') },
   ]);
   const handleTabChange = (value: string) => {
     props.onTabChange(value === 'stashes' ? 'stashes' : 'save');
@@ -722,7 +728,7 @@ export function GitStashWindow(props: GitStashWindowProps) {
               fallback={(
                 <div class="flex h-full min-h-0 flex-col overflow-hidden @[640px]:flex-row">
                   {/* Left: stash list */}
-                  <div {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS} class="min-h-0 overflow-auto w-full @[640px]:shrink-0 @[640px]:border-r @[640px]:w-[var(--stash-left-panel-width)]" style={{ "--stash-left-panel-width": `${leftPanelWidth()}px` } as JSX.CSSProperties}>
+                  <div {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS} classList={{ 'git-stash-list--split': Boolean(props.embedded && props.stashDetail) }} class="min-h-0 overflow-auto w-full @[640px]:shrink-0 @[640px]:border-r @[640px]:w-[var(--stash-left-panel-width)]" style={{ "--stash-left-panel-width": `${leftPanelWidth()}px` } as JSX.CSSProperties}>
 
                     <Show when={!props.stashesLoading || props.stashes.length > 0} fallback={<GitStatePane loading loadingVariant="stash-list" loadingRows={6} message={i18n.t('uiCopy.git.loadingStashes')} surface class="min-h-[12rem]" />}>
                       <Show when={!props.stashesError} fallback={<GitStatePane tone="error" message={props.stashesError ?? i18n.t('uiCopy.git.failedToLoadStashes')} surface class="min-h-[12rem]" />}>
@@ -762,6 +768,7 @@ export function GitStashWindow(props: GitStashWindowProps) {
                         {/* Right: context-aware panel */}
                         <Show when={props.stashDetail || props.stashDetailLoading || props.stashDetailError}>
                           <div class="flex min-h-0 flex-1 flex-col">
+                            <Show when={props.embedded && !props.stashDetailError && props.stashDetail && props.stashDetail.id === selectedStash()?.id && detailFiles().length} fallback={(
                             <div {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS} class="min-h-0 flex-1 overflow-auto p-3">
                               <Show when={!props.stashDetailError} fallback={<GitStatePane tone="error" message={props.stashDetailError ?? i18n.t('uiCopy.git.failedToLoadStashDetail')} surface class="h-full" />}>
                                 {(() => {
@@ -802,6 +809,23 @@ export function GitStashWindow(props: GitStashWindowProps) {
                                 })()}
                               </Show>
                             </div>
+                            )}>
+                              <div class="git-stash-review-header">
+                                <StashDetailHeader stash={props.stashDetail!} stashes={props.stashes}
+                                  onContextMenu={event => openContextMenu(event, stashTarget(props.stashDetail!, detailFiles()))}
+                                  onKeyDown={event => openKeyboardMenu(event, stashTarget(props.stashDetail!, detailFiles()))} />
+                              </div>
+                              <GitDiffSplit class="git-stash-review" resetKey={selectedStash()?.id} ref={navigation => { stashNavigation = navigation; }}
+                                detail={<GitDiffPanel open={props.open && Boolean(reviewFile())} item={reviewFile()}
+                                  source={{ kind: 'stash', repoRootPath: repoPath(), stashId: props.stashDetail!.id }}
+                                  errorFormatter={error => buildStashPatchErrorState(error, i18n)} emptyMessage={i18n.t('uiCopy.git.noStashFiles')} />}>
+                                <GitWorkspaceTree items={detailFiles()} section="changes" directoryPath="" generation={selectedStash()?.id}
+                                  itemKey={gitDiffEntryIdentity} selectedKey={gitDiffEntryIdentity(reviewFile())}
+                                  onSelect={file => { setReviewKey(gitDiffEntryIdentity(file)); stashNavigation?.openDetail(); }}
+                                  onContextMenu={(event, file) => openContextMenu(event, fileTarget(props.stashDetail!, file))}
+                                  onContextMenuKey={(event, file) => openKeyboardMenu(event, fileTarget(props.stashDetail!, file))} />
+                              </GitDiffSplit>
+                            </Show>
 
                             {/* Fixed footer with actions */}
                             <Show when={props.stashDetail}>

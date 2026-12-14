@@ -1,8 +1,8 @@
 import { Show } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
-import { Files as FilesIcon, History } from '@floegence/floe-webapp-core/icons';
+import { Files as FilesIcon, GitBranch } from '@floegence/floe-webapp-core/icons';
 import { Tooltip } from '../primitives/Tooltip';
-import { redevenSegmentedItemClass, redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
+import { redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
 import { REDEVEN_WORKBENCH_ACTION_SURFACE_PROPS } from '../workbench/surface/workbenchActionSurface';
 import { useI18n } from '../i18n';
 
@@ -35,14 +35,13 @@ export function GitHistoryModeSwitch(props: GitHistoryModeSwitchProps) {
       disabled={props.gitHistoryDisabled}
       class={cn(
         buttonBaseClass,
-        redevenSegmentedItemClass(props.mode === 'git'),
         props.mode !== 'git' && 'text-muted-foreground hover:text-foreground',
       )}
       onPointerEnter={previewGitMode}
       onFocus={previewGitMode}
       onClick={() => props.onChange('git')}
     >
-      <History class="size-3.5 shrink-0" />
+      <GitBranch class="size-3.5 shrink-0" />
       <span class="truncate">{i18n.t('shell.nav.git')}</span>
     </button>
   );
@@ -64,7 +63,6 @@ export function GitHistoryModeSwitch(props: GitHistoryModeSwitchProps) {
         aria-checked={props.mode === 'files'}
         class={cn(
           buttonBaseClass,
-          redevenSegmentedItemClass(props.mode === 'files'),
           props.mode !== 'files' && 'text-muted-foreground hover:text-foreground',
         )}
         onClick={() => props.onChange('files')}

@@ -104,7 +104,7 @@ describe('GitWorkspace interactions', () => {
       expect(scrollRegion).toBeTruthy();
       expect(scrollRegion?.querySelector('[role="tablist"][aria-label="Git views"]')).toBeNull();
 
-      const historyButton = Array.from(host.querySelectorAll('button')).find((node) => node.textContent?.trim().startsWith('Commit Graph'));
+      const historyButton = Array.from(host.querySelectorAll('[role=tab]')).find((node) => node.textContent?.trim().startsWith('Commit Graph'));
       expect(historyButton).toBeTruthy();
       historyButton!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
@@ -146,9 +146,9 @@ describe('GitWorkspace interactions', () => {
 
     try {
       expect(host.querySelectorAll('[role="tablist"][aria-label="Git views"]').length).toBe(1);
-      expect(Array.from(host.querySelectorAll('button')).some((node) => node.textContent?.trim().startsWith('Changes'))).toBe(true);
-      expect(Array.from(host.querySelectorAll('button')).some((node) => node.textContent?.trim().startsWith('Branches'))).toBe(true);
-      expect(Array.from(host.querySelectorAll('button')).some((node) => node.textContent?.trim().startsWith('Commit Graph'))).toBe(true);
+      expect(Array.from(host.querySelectorAll('[role=tab]')).some((node) => node.textContent?.trim().startsWith('Changes'))).toBe(true);
+      expect(Array.from(host.querySelectorAll('[role=tab]')).some((node) => node.textContent?.trim().startsWith('Branches'))).toBe(true);
+      expect(Array.from(host.querySelectorAll('[role=tab]')).some((node) => node.textContent?.trim().startsWith('Commit Graph'))).toBe(true);
       expect(host.querySelector('#git-workbench-subview-tab-branches')?.getAttribute('aria-selected')).toBe('true');
       expect(host.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toContain('Files');
     } finally {
@@ -271,6 +271,8 @@ describe('GitWorkspace interactions', () => {
       expect(activeTab?.getAttribute('tabindex')).toBe('0');
       expect(activeTab?.closest('[role="tablist"]')?.getAttribute('aria-orientation')).toBe('horizontal');
       expect(host.querySelector('#git-workbench-subview-panel-changes')).toBeTruthy();
+      const nextTab = host.querySelector<HTMLElement>('#git-workbench-subview-tab-branches')!;
+      nextTab.scrollIntoView = vi.fn();
       activeTab!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
       expect(host.querySelector('#git-workbench-subview-tab-branches')?.getAttribute('aria-selected')).toBe('true');
       expect(host.querySelector('#git-workbench-subview-panel-branches')).toBeTruthy();
@@ -372,9 +374,9 @@ describe('GitWorkspace interactions', () => {
       expect(host.textContent).not.toContain('Mode');
       expect(host.querySelectorAll('[role="radiogroup"][aria-label="Browser mode"]').length).toBe(1);
       expect(host.querySelectorAll('[role="tablist"][aria-label="Git views"]').length).toBe(1);
-      expect(Array.from(host.querySelectorAll('button')).some((node) => node.textContent?.trim().startsWith('Changes'))).toBe(true);
-      expect(Array.from(host.querySelectorAll('button')).some((node) => node.textContent?.trim().startsWith('Branches'))).toBe(true);
-      expect(Array.from(host.querySelectorAll('button')).some((node) => node.textContent?.trim().startsWith('Commit Graph'))).toBe(true);
+      expect(Array.from(host.querySelectorAll('[role=tab]')).some((node) => node.textContent?.trim().startsWith('Changes'))).toBe(true);
+      expect(Array.from(host.querySelectorAll('[role=tab]')).some((node) => node.textContent?.trim().startsWith('Branches'))).toBe(true);
+      expect(Array.from(host.querySelectorAll('[role=tab]')).some((node) => node.textContent?.trim().startsWith('Commit Graph'))).toBe(true);
       expect(host.textContent).not.toContain('Preparing the active Git view...');
       expect(host.textContent).not.toContain('Loading branches...');
       expect(host.querySelector('.git-loading-indicator')).toBeNull();

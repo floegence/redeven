@@ -2037,14 +2037,14 @@
       "discardAllDescription": "変更内のすべての {unit} を破棄しますか?追跡されたファイルは最後の Git 状態に復元され、追跡されていないファイルは作業ツリーから削除されます。",
       "discardUntrackedFileDescription": "追跡されていないファイル「{path}」を作業ツリーから削除しますか? Git は、追跡されていないファイルが破棄された後は復元できません。",
       "discardFileDescription": "「{path}」を最後の Git 状態に復元し、ステージングされていない編集を削除しますか?このファイルのステージングされたスナップショットはそのまま残ります。",
-      "filterPlaceholder": "ファイルをフィルターします...",
+      "filterPlaceholder": "読み込み済みのパスを絞り込む",
       "filterActive": "フィルターされた",
       "showingFiltered": "{total} ファイル中 {visible} を表示しています",
       "unstageFolder": "フォルダーのステージを解除"
     },
     "commitDialog": {
       "title": "ステージ済みの変更をコミット",
-      "description": "以下のステージ済みファイルを確認し、このスナップショットのコミットメッセージを入力してください。",
+      "description": "リポジトリ全体のステージ済みの変更がすべて含まれます。",
       "filesReady": "ファイルの準備が完了しました",
       "addedLines": "行が追加されました",
       "removedLines": "行が削除されました",
@@ -2270,6 +2270,13 @@
       "loadFailed": "このフォルダーを読み込めませんでした。"
     },
     "review": {
+      "scope": "変更グループ",
+      "reviewCommit": "確認してコミット…",
+      "locate": "ファイルツリーで表示",
+      "previous": "前の変更",
+      "next": "次の変更",
+      "compact": "行間を詰める",
+      "noMatches": "読み込み済みのパスに一致する項目がありません",
       "diffLayout": "差分レイアウト",
       "unified": "統合",
       "split": "左右に並べる",

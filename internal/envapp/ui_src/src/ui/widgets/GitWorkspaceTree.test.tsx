@@ -70,7 +70,7 @@ describe('GitWorkspaceTree directory reads', () => {
     const expanded = vi.fn();
     dispose = render(() => <GitWorkspaceTree items={items()} directoryPath="" section="changes" generation={0} filter={filter()} collapseToken={collapseToken()} onExpandedChange={expanded} />, host);
     expect(expanded).toHaveBeenLastCalledWith(false);
-    host.querySelector<HTMLButtonElement>('[data-git-tree-select="src"]')!.click();
+    host.querySelector<HTMLButtonElement>('[data-git-tree-select="src/deep"]')!.click();
     expect(expanded).toHaveBeenLastCalledWith(true);
     setCollapseToken(1);
     expect(expanded).toHaveBeenLastCalledWith(false);

@@ -1,13 +1,18 @@
+import { enhanceCodeBlock } from '@floegence/floe-webapp-core/code-highlight';
+import { ChevronDown, ChevronUp, Copy, Check } from '@floegence/floe-webapp-core/icons';
+import { Portal } from 'solid-js/web';
+import { diffWordsWithSpace } from 'diff';
+import { extNoDot } from './FileBrowserShared';
 import { StableText, Button, PersistentHorizontalScrollbar } from '@floegence/floe-webapp-core/ui';
 import { writeTextToClipboard } from '../utils/clipboard';
-import { For, Show, createEffect, createMemo, createSignal, untrack } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js';
 import { cn, useLayout, useNotification } from '@floegence/floe-webapp-core';
 import type { GitDiffFileContent } from '../protocol/redeven_v1';
 import {
   GIT_PATCH_PREVIEW_LINES,
   formatGitPatchLineNumber,
   getGitPatchRenderSnapshot,
-  gitPatchPreviewLineClass,
+  type GitPatchRenderedLine,
   gitPatchRenderedLineClass,
 } from '../utils/gitPatch';
 import { hasMeaningfulGitPatchText } from '../utils/gitPatchText';
@@ -28,11 +33,44 @@ export interface GitPatchViewerProps {
   class?: string;
   fillViewport?: boolean;
   showCopyButton?: boolean;
+  toolbar?: HTMLElement;
+  inspectionTarget?: string;
   showMetrics?: boolean;
   layout?: 'unified' | 'split';
   showMobileHint?: boolean;
   desktopPatchViewportClass?: string;
   mobilePatchViewportClass?: string;
+}
+
+type GitLinePart = { text: string; changed?: boolean };
+
+// Work on paired replacements only. Keep the patch marker out of the code
+// grammar, and keep large or unrelated lines readable as plain replacements.
+function comparePatchLines(left: GitPatchRenderedLine, right: GitPatchRenderedLine) {
+  const before = left.text.slice(1);
+  const after = right.text.slice(1);
+  if (before.length + after.length > 2000) return;
+  const parts = diffWordsWithSpace(before, after, { maxEditLength: 96 });
+  if (!parts?.some(part => !part.added && !part.removed && /[\p{L}\p{N}]/u.test(part.value))) return;
+  return {
+    left: parts.filter(part => !part.added).map(part => ({ text: part.value, changed: part.removed })),
+    right: parts.filter(part => !part.removed).map(part => ({ text: part.value, changed: part.added })),
+  };
+}
+
+function PatchCode(props: { line: GitPatchRenderedLine; language: string; parts?: GitLinePart[] }) {
+  const source = () => props.line.text.slice(1);
+  const parts = createMemo(() => props.parts ?? [{ text: source(), changed: false }]);
+  return <Show when={props.line.kind !== 'meta'} fallback={props.line.text}>
+    <span class="git-patch-marker">{props.line.text.slice(0, 1)}</span>
+    <For each={parts()}>{part => {
+      let code!: HTMLSpanElement;
+      onMount(() => {
+        if (typeof Worker !== 'undefined' && part.text.trim()) onCleanup(enhanceCodeBlock(code, props.language));
+      });
+      return <span ref={code} classList={{ 'git-patch-word': part.changed }}>{part.text}</span>;
+    }}</For>
+  </Show>;
 }
 
 export function GitPatchViewer(props: GitPatchViewerProps) {
@@ -48,19 +86,58 @@ export function GitPatchViewer(props: GitPatchViewerProps) {
   const patchSnapshot = createMemo(() => getGitPatchRenderSnapshot(patchText()));
   const renderedPatchLines = createMemo(() => patchSnapshot().renderedLines);
   const visiblePatchLines = createMemo(() => patchExpanded() ? renderedPatchLines() : renderedPatchLines().slice(0, GIT_PATCH_PREVIEW_LINES));
-  const splitRows = createMemo(() => {
+  const language = createMemo(() => extNoDot(props.item?.newPath || props.item?.path || props.item?.oldPath || '') ?? '');
+  const [currentHunk, setCurrentHunk] = createSignal(0);
+  const hunks = createMemo(() => renderedPatchLines().filter(line => line.kind === 'meta' && line.text.startsWith('@@')));
+  const goToHunk = (delta: number) => {
+    const viewport = patchViewport();
+    const count = hunks().length;
+    if (!viewport || !count) return;
+    const next = (currentHunk() + delta + count) % count;
+    const target = hunks()[next];
+    if (!patchExpanded() && !visiblePatchLines().includes(target)) setPatchExpanded(true);
+    setCurrentHunk(next);
+    queueMicrotask(() => {
+      if (target !== hunks()[currentHunk()] || !viewport.isConnected) return;
+      const row = viewport.querySelector<HTMLElement>(`[data-git-hunk="${target.key}"]`);
+      if (!row) return;
+      const top = viewport.scrollTop + row.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+      viewport.scrollTo?.({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    });
+  };
+  const hunkKey = (line?: GitPatchRenderedLine) => line?.kind === 'meta' && line.text.startsWith('@@') ? line.key : undefined;
+  const presentation = createMemo(() => {
+    const highlights = new Map<string, GitLinePart[]>();
     const lines = visiblePatchLines();
-    const rows: { left?: typeof lines[number]; right?: typeof lines[number] }[] = [];
+    const rows: { left?: GitPatchRenderedLine; right?: GitPatchRenderedLine }[] = [];
+    let compared = 0;
     for (let index = 0; index < lines.length;) {
       const line = lines[index];
-      if (line.kind === 'context' || line.kind === 'meta') { rows.push({ left: line, right: line }); index++; continue; }
+      if (line.kind === 'context' || line.kind === 'meta') {
+        rows.push({ left: line, right: line });
+        index++;
+        continue;
+      }
       const removed: typeof lines = [], added: typeof lines = [];
       while (index < lines.length && ['add', 'del'].includes(lines[index].kind)) {
-        const changed = lines[index++]; (changed.kind === 'del' ? removed : added).push(changed);
+        const changed = lines[index++];
+        if (changed.kind === 'del') removed.push(changed);
+        else added.push(changed);
       }
-      for (let row = 0; row < Math.max(removed.length, added.length); row++) rows.push({ left: removed[row], right: added[row] });
+      for (let row = 0; row < Math.max(removed.length, added.length); row++) {
+        const left = removed[row];
+        const right = added[row];
+        rows.push({ left, right });
+        if (!left || !right || compared >= 500) continue;
+        compared++;
+        const parts = comparePatchLines(left, right);
+        if (parts) {
+          highlights.set(left.key, parts.left);
+          highlights.set(right.key, parts.right);
+        }
+      }
     }
-    return rows;
+    return { rows, highlights };
   });
   const hasMorePatchLines = createMemo(() => renderedPatchLines().length > GIT_PATCH_PREVIEW_LINES);
   const canCopyPatch = createMemo(() => hasMeaningfulGitPatchText(patchText()));
@@ -78,17 +155,21 @@ export function GitPatchViewer(props: GitPatchViewerProps) {
     props.item?.isBinary ? i18n.t('git.patchViewer.binaryDiffUnavailable') : unavailableMessage()
   ));
 
-  createEffect(() => {
-    void props.item?.path;
-    void props.item?.oldPath;
-    void props.item?.newPath;
+  const fileIdentity = createMemo(() => props.inspectionTarget || JSON.stringify([props.item?.path, props.item?.oldPath, props.item?.newPath]));
+  let copiedTimer: number | undefined;
+  onCleanup(() => window.clearTimeout(copiedTimer));
+  createEffect(on(fileIdentity, () => {
     setPatchExpanded(false);
     setCopied(false);
+    setCurrentHunk(0);
     const viewport = untrack(patchViewport);
     if (viewport) {
       viewport.scrollTop = 0;
       viewport.scrollLeft = 0;
     }
+  }));
+  createEffect(() => {
+    if (currentHunk() >= hunks().length) setCurrentHunk(0);
   });
 
   const handleCopyPatch = async () => {
@@ -96,8 +177,10 @@ export function GitPatchViewer(props: GitPatchViewerProps) {
     if (!text || !navigator?.clipboard?.writeText) return;
     try {
       await writeTextToClipboard(text);
+      if (text !== patchText()) return;
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1400);
+      window.clearTimeout(copiedTimer);
+      copiedTimer = window.setTimeout(() => setCopied(false), 1400);
     } catch {
       notification.error(i18n.t('git.patchViewer.copyFailedTitle'), i18n.t('git.patchViewer.copyPatchFailed'));
     }
@@ -110,30 +193,47 @@ export function GitPatchViewer(props: GitPatchViewerProps) {
           const file = fileAccessor;
           return (
             <div class={cn("flex h-full min-h-0 flex-col gap-3 rounded-md bg-muted/[0.08] p-3", props.fillViewport && "git-patch-viewer--embedded")}>
-              <div class="git-patch-viewer__toolbar flex shrink-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div class="min-w-0 flex-1 space-y-1">
-                  <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <GitChangeStatusPill change={file().changeType} />
-                    <Show when={props.showMetrics !== false}><Show when={props.fillViewport} fallback={<GitMetaPill tone="neutral">{changeMetricsText(file())}</GitMetaPill>}>
-                      <GitChangeMetrics compact additions={file().additions} deletions={file().deletions} />
-                    </Show></Show>
-                    <Show when={!props.fillViewport}>
-                      <span class="min-w-0 max-w-full truncate font-mono text-[11px] text-foreground/90" title={changeDisplayPath(file())}>
-                        {changeDisplayPath(file())}
-                      </span>
+              <Show when={props.toolbar} fallback={(
+                <div class="git-patch-viewer__toolbar flex shrink-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <GitChangeStatusPill change={file().changeType} />
+                      <Show when={props.showMetrics !== false}><Show when={props.fillViewport} fallback={<GitMetaPill tone="neutral">{changeMetricsText(file())}</GitMetaPill>}>
+                        <GitChangeMetrics compact additions={file().additions} deletions={file().deletions} />
+                      </Show></Show>
+                      <Show when={!props.fillViewport}>
+                        <span class="min-w-0 max-w-full truncate font-mono text-[11px] text-foreground/90" title={changeDisplayPath(file())}>
+                          {changeDisplayPath(file())}
+                        </span>
+                      </Show>
+                      <Show when={file().isBinary}>
+                        <GitMetaPill tone="warning">{i18n.t('git.patchViewer.binaryBadge')}</GitMetaPill>
+                      </Show>
+                    </div>
+                  </div>
+
+                  <Show when={showCopyButton()}>
+                    <Button size="xs" variant="ghost" class={cn('self-start', gitToneActionButtonClass())} onClick={() => void handleCopyPatch()} disabled={!canCopyPatch()}>
+                      <StableText reserve={[i18n.t('common.actions.copied'), i18n.t('git.patchViewer.copyPatch')]}>{copied() ? i18n.t('common.actions.copied') : i18n.t('git.patchViewer.copyPatch')}</StableText>
+                    </Button>
+                  </Show>
+                </div>
+              )}>{target => (
+                <Portal mount={target()}>
+                  <div class="git-patch-tools">
+                    <Show when={hunks().length > 1}>
+                      <Button size="icon" variant="ghost" icon={ChevronUp} aria-label={i18n.t('git.review.previous')} title={i18n.t('git.review.previous')} onClick={() => goToHunk(-1)} />
+                      <span class="tabular-nums" aria-live="polite">{currentHunk() + 1} / {hunks().length}</span>
+                      <Button size="icon" variant="ghost" icon={ChevronDown} aria-label={i18n.t('git.review.next')} title={i18n.t('git.review.next')} onClick={() => goToHunk(1)} />
                     </Show>
-                    <Show when={file().isBinary}>
-                      <GitMetaPill tone="warning">{i18n.t('git.patchViewer.binaryBadge')}</GitMetaPill>
+                    <Show when={showCopyButton() && canCopyPatch()}>
+                      <Button size="icon" variant="ghost" icon={copied() ? Check : Copy} onClick={() => void handleCopyPatch()} title={i18n.t('git.patchViewer.copyPatch')}>
+                        <span class="sr-only">{copied() ? i18n.t('common.actions.copied') : i18n.t('git.patchViewer.copyPatch')}</span>
+                      </Button>
                     </Show>
                   </div>
-                </div>
-
-                <Show when={showCopyButton()}>
-                  <Button size="xs" variant="ghost" class={cn('self-start', gitToneActionButtonClass())} onClick={() => void handleCopyPatch()} disabled={!canCopyPatch()}>
-                    <StableText reserve={[i18n.t('common.actions.copied'), i18n.t('git.patchViewer.copyPatch')]}>{copied() ? i18n.t('common.actions.copied') : i18n.t('git.patchViewer.copyPatch')}</StableText>
-                  </Button>
-                </Show>
-              </div>
+                </Portal>
+              )}</Show>
 
               <Show when={file().oldPath && file().newPath && file().oldPath !== file().newPath}>
                 <div class={cn('flex min-w-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] text-muted-foreground', redevenSurfaceRoleClass('inset'))}>
@@ -165,21 +265,22 @@ export function GitPatchViewer(props: GitPatchViewerProps) {
                       <Show when={props.layout === 'split'} fallback={(
                       <For each={visiblePatchLines()}>
                         {(line) => (
-                          <div class={cn('grid w-max min-w-full grid-cols-[2.25rem_2.25rem_minmax(max-content,1fr)] items-stretch sm:grid-cols-[2.5rem_2.5rem_minmax(max-content,1fr)]', gitPatchRenderedLineClass(line))}>
+                          <div data-git-hunk={hunkKey(line)} data-current-hunk={line === hunks()[currentHunk()] || undefined} data-change-line={line.kind} class={cn('grid w-max min-w-full grid-cols-[2.25rem_2.25rem_minmax(max-content,1fr)] items-stretch sm:grid-cols-[2.5rem_2.5rem_minmax(max-content,1fr)]', gitPatchRenderedLineClass(line))}>
                             <span class={cn("px-1.5 text-right font-mono text-muted-foreground/60", props.fillViewport ? "text-[11px] leading-5" : "text-[10.5px] leading-[1.6]")}>{formatGitPatchLineNumber(line.oldLine)}</span>
                             <span class={cn('border-r px-1.5 text-right font-mono text-muted-foreground/60', props.fillViewport ? 'text-[11px] leading-5' : 'text-[10.5px] leading-[1.6]', redevenDividerRoleClass())}>{formatGitPatchLineNumber(line.newLine)}</span>
-                            <span class={cn('block px-2 pr-3 whitespace-pre font-mono sm:px-2.5 sm:pr-4', props.fillViewport ? 'text-xs leading-5' : 'text-[10.5px] leading-[1.6] sm:text-[11px]', gitPatchPreviewLineClass(line.text))}>{line.text}</span>
+                            <span class={cn('block px-2 pr-3 whitespace-pre font-mono sm:px-2.5 sm:pr-4', props.fillViewport ? 'text-xs leading-5' : 'text-[10.5px] leading-[1.6] sm:text-[11px]')}><PatchCode line={line} parts={presentation().highlights.get(line.key)} language={language()} /></span>
                           </div>
                         )}
                       </For>
                       )}>
                         <div class="git-patch-split" data-git-patch-layout="split">
-                          <For each={splitRows()}>{row => <>
+                          <For each={presentation().rows}>{row => <>
                             <For each={['left', 'right'] as const}>{side => {
                               const line = row[side];
-                              return <div class={cn('git-patch-split__cell', line && gitPatchRenderedLineClass(line))} data-diff-side={side}>
+                              return <div class={cn('git-patch-split__cell', line && gitPatchRenderedLineClass(line))} data-diff-side={side}
+                                data-git-hunk={hunkKey(line)} data-current-hunk={Boolean(line && line === hunks()[currentHunk()]) || undefined} data-change-line={line?.kind}>
                                 <span class="git-patch-split__number">{formatGitPatchLineNumber(side === 'left' ? line?.oldLine ?? null : line?.newLine ?? null)}</span>
-                                <code>{line?.text ?? ' '}</code>
+                                <code><Show when={line} fallback=" ">{value => <PatchCode line={value()} parts={presentation().highlights.get(value().key)} language={language()} />}</Show></code>
                               </div>;
                             }}</For>
                           </>}</For>
@@ -204,7 +305,10 @@ export function GitPatchViewer(props: GitPatchViewerProps) {
                     <button
                       type="button"
                       class={cn('cursor-pointer rounded-md border px-2.5 py-2 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-offset-1 sm:py-1', redevenSurfaceRoleClass('controlMuted'))}
-                      onClick={() => setPatchExpanded((value) => !value)}
+                      onClick={() => {
+                        if (patchExpanded()) setCurrentHunk(0);
+                        setPatchExpanded(value => !value);
+                      }}
                     >
                       {patchExpanded() ? i18n.t('git.patchViewer.showLess') : i18n.tn('git.patchViewer.showAllLines', renderedPatchLines().length)}
                     </button>

@@ -62,8 +62,8 @@ export interface GitWorkspaceProps {
   onSelectWorkspaceSection?: (section: GitWorkspaceViewSection) => void;
   selectedWorkspaceItem?: GitWorkspaceChange | null;
   onSelectWorkspaceItem?: (item: GitWorkspaceChange) => void;
-  onStageWorkspaceItem?: (item: GitWorkspaceChange) => void;
-  onUnstageWorkspaceItem?: (item: GitWorkspaceChange) => void;
+  onStageWorkspaceItem?: (item: GitWorkspaceChange) => void | Promise<boolean>;
+  onUnstageWorkspaceItem?: (item: GitWorkspaceChange) => void | Promise<boolean>;
   onDiscardWorkspaceItem?: (item: GitWorkspaceChange) => void;
   onNavigateWorkspaceDirectory?: (directoryPath: string) => void;
   onBulkWorkspaceAction?: (section: GitWorkspaceViewSection) => void;
@@ -155,6 +155,10 @@ export function GitWorkspace(props: GitWorkspaceProps) {
   }, i18n);
   return (
     <GitWorkbench
+      onViewCurrentBranch={() => {
+        props.onSubviewChange('branches');
+        props.onSelectCurrentBranch?.();
+      }}
       railWidth={props.width}
       onResizeRail={props.resizable ? props.onResize : undefined}
       stashContent={props.stashContent}

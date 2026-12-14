@@ -24,7 +24,13 @@ export function GitDiffSplit(props: { children: JSX.Element; detail: JSX.Element
       });
     },
     showFiles: () => {
+      const returning = pane() === 'detail' && root && root.clientWidth < 768;
       setPane('files');
+      if (returning && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        root?.querySelector<HTMLElement>('.git-diff-split__files')?.animate?.([
+          { opacity: 0.8, transform: 'translateX(-8px)' }, { opacity: 1, transform: 'none' },
+        ], { duration: 170, easing: 'ease-out' });
+      }
       queueMicrotask(() => {
         const row = root?.querySelector<HTMLElement>('[aria-selected="true"]');
         const target = row?.matches('button') ? row : row?.querySelector<HTMLButtonElement>('[data-git-tree-select], td:first-child button');

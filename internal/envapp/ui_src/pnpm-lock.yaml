@@ -98,6 +98,9 @@ importers:
       '@solidjs/router':
         specifier: ^0.15.3
         version: 0.15.4(solid-js@1.9.17)
+      diff:
+        specifier: 8.0.4
+        version: 8.0.4
       docx-preview:
         specifier: ^0.3.6
         version: 0.3.7

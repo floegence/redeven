@@ -31,7 +31,6 @@ import {
   localizedGitCommitDiffPresentationDetail,
 } from '../utils/localizedGitWorkbench';
 import {
-  redevenSegmentedItemClass,
   redevenSurfaceRoleClass,
 } from "../utils/redevenSurfaceRoles";
 import { GitPatchViewer } from "./GitPatchViewer";
@@ -138,6 +137,7 @@ const gitDiffModeButtonClass =
 export interface GitDiffPanelProps {
   open: boolean;
   actions?: JSX.Element;
+  onLocateFile?: () => void;
   loading?: boolean;
   refreshKey?: number;
   /** Retain same-request paint only until authoritative refresh settles. */
@@ -343,6 +343,17 @@ export function GitDiffPanel(props: GitDiffPanelProps) {
   const i18n = useI18n();
   const rpc = useRedevenRpc();
   const protocol = useProtocol();
+  const [patchToolbar, setPatchToolbar] = createSignal<HTMLDivElement>();
+  const workspaceLabel = createMemo(() => {
+    if (props.source?.kind !== 'workspace') return '';
+    switch (props.source.workspaceSection) {
+      case 'staged': return i18n.t('git.common.staged');
+      case 'conflicted': return i18n.t('git.common.conflicted');
+      default: return i18n.t('git.changes.workspace');
+    }
+  });
+  const directory = () => (props.item?.newPath || props.item?.path || props.item?.oldPath || '').split('/').slice(0, -1).join('/');
+  const subtitle = () => [workspaceLabel(), directory()].filter(Boolean).join(' · ');
   const [refreshRevision, setRefreshRevision] = createSignal(0);
   // The mode is a browsing preference for this inspection surface. Keep it
   // while the selected file changes so a reviewer can scan every file in the
@@ -367,8 +378,9 @@ export function GitDiffPanel(props: GitDiffPanelProps) {
     return revision + 1;
   }, 0);
 
+  const inspectionTarget = createMemo(() => buildGitDiffDialogSelectionKey(props.source, props.item));
   const selectionSession = createMemo<GitDiffDialogSelectionSession>(() => {
-    const identity = buildGitDiffDialogSelectionKey(props.source, props.item);
+    const identity = inspectionTarget();
     const selectionKey = identity ? `${identity}:${selectionRevision()}` : '';
     const directoryUnavailableItem = isDirectoryDiffPlaceholder(props.item)
       ? createUnavailableDiffItem(props.item)
@@ -663,7 +675,13 @@ export function GitDiffPanel(props: GitDiffPanelProps) {
         <div class="git-diff-panel__identity">
           <Show when={!props.loading} fallback={<GitSkeletonBlock class="h-3 w-40 max-w-full" />}>
             <Show when={props.item} fallback={<span class="text-[11px] font-medium text-muted-foreground">{i18n.t('gitDiff.title')}</span>}>
-              <div class="git-diff-panel__file"><GitFileLabel path={props.item?.newPath || props.item?.path || props.item?.oldPath || ''} /><span class="git-diff-panel__path" title={props.item?.oldPath && props.item?.newPath ? `${props.item.oldPath} → ${props.item.newPath}` : undefined}>{(props.item?.newPath || props.item?.path || props.item?.oldPath || '').split('/').slice(0, -1).join('/')}</span></div>
+              <div class="git-diff-panel__file">
+                <GitFileLabel path={props.item?.newPath || props.item?.path || props.item?.oldPath || ''} />
+                <Show when={props.onLocateFile} fallback={<span class="git-diff-panel__path" title={subtitle()}>{subtitle()}</span>}>
+                  <button type="button" class="git-diff-panel__path" onClick={props.onLocateFile}
+                    title={i18n.t('git.review.locate')} aria-label={`${i18n.t('git.review.locate')} · ${subtitle()}`}>{subtitle()}</button>
+                </Show>
+              </div>
               <GitChangeMetrics compact additions={props.item?.additions} deletions={props.item?.deletions} />
             </Show>
           </Show>
@@ -672,47 +690,29 @@ export function GitDiffPanel(props: GitDiffPanelProps) {
       </div>
       <div class="git-diff-panel__toolbar">
         <Show when={props.item}><div class={cn('git-diff-panel__modes', redevenSurfaceRoleClass('segmented'))} role="group" aria-label={i18n.t('git.review.diffLayout')}>
-          <button type="button" class={cn(gitDiffModeButtonClass, redevenSegmentedItemClass(diffLayout() === 'unified'))} aria-pressed={diffLayout() === 'unified'} onClick={() => setDiffLayout('unified')}>{i18n.t('git.review.unified')}</button>
-          <button type="button" class={cn(gitDiffModeButtonClass, redevenSegmentedItemClass(diffLayout() === 'split'))} aria-pressed={diffLayout() === 'split'} onClick={() => setDiffLayout('split')}>{i18n.t('git.review.split')}</button>
+          <button type="button" class={gitDiffModeButtonClass} aria-pressed={diffLayout() === 'unified'} onClick={() => setDiffLayout('unified')}>{i18n.t('git.review.unified')}</button>
+          <button type="button" class={gitDiffModeButtonClass} aria-pressed={diffLayout() === 'split'} onClick={() => setDiffLayout('split')}>{i18n.t('git.review.split')}</button>
         </div></Show>
         <Show when={props.item}>
-          <div
-            class={cn(
-              "git-diff-panel__modes git-diff-panel__context",
-              redevenSurfaceRoleClass("segmented"),
-            )}
-          >
-            <button
-              type="button"
-              class={cn(
-                gitDiffModeButtonClass,
-                redevenSegmentedItemClass(activeMode() === "patch"),
-                activeMode() === "patch"
-                  ? "text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-              aria-pressed={activeMode() === "patch"}
-              onClick={() => setModeForCurrentSelection("patch")}
-            >
-              {i18n.t('uiCopy.git.patch')}
-            </button>
-            <button
-              type="button"
-              class={cn(
-                gitDiffModeButtonClass,
-                redevenSegmentedItemClass(activeMode() === "full-context"),
-                activeMode() === "full-context"
-                  ? "text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-              aria-pressed={activeMode() === "full-context"}
-              disabled={!canLoadFullContext()}
-              onClick={() => setModeForCurrentSelection("full-context")}
-            >
+          <Show when={props.onLocateFile} fallback={(
+            <div class={cn('git-diff-panel__modes git-diff-panel__context', redevenSurfaceRoleClass('segmented'))}>
+              <button type="button" class={gitDiffModeButtonClass} aria-pressed={activeMode() === 'patch'} onClick={() => setModeForCurrentSelection('patch')}>
+                {i18n.t('uiCopy.git.patch')}
+              </button>
+              <button type="button" class={gitDiffModeButtonClass} aria-pressed={activeMode() === 'full-context'}
+                disabled={!canLoadFullContext()} onClick={() => setModeForCurrentSelection('full-context')}>
+                {i18n.t('uiCopy.git.fullContext')}
+              </button>
+            </div>
+          )}>
+            <label class="git-review-context">
+              <input type="checkbox" checked={activeMode() === 'full-context'} disabled={!canLoadFullContext()}
+                onChange={event => setModeForCurrentSelection(event.currentTarget.checked ? 'full-context' : 'patch')} />
               {i18n.t('uiCopy.git.fullContext')}
-            </button>
-          </div>
+            </label>
+          </Show>
         </Show>
+        <div class="git-review-patch-tools" ref={setPatchToolbar} />
         <Show when={props.source && props.item}>
           <button type="button" class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
             title={i18n.t('gitDiff.refresh')} aria-label={i18n.t('gitDiff.refresh')}
@@ -747,6 +747,8 @@ export function GitDiffPanel(props: GitDiffPanelProps) {
           <Match when={activeUnavailableState()}>
             <GitPatchViewer
               class="h-full min-h-0 flex-1"
+              toolbar={patchToolbar()}
+              inspectionTarget={inspectionTarget()}
               showMetrics={false}
               layout={diffLayout()}
               fillViewport
@@ -760,6 +762,8 @@ export function GitDiffPanel(props: GitDiffPanelProps) {
           <Match when={activeReadyItem()}>
             <GitPatchViewer
               class="h-full min-h-0 flex-1"
+              toolbar={patchToolbar()}
+              inspectionTarget={inspectionTarget()}
               showMetrics={false}
               layout={diffLayout()}
               fillViewport

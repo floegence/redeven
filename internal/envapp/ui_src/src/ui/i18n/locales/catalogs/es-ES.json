@@ -2037,14 +2037,14 @@
       "discardAllDescription": "¿Descartar todos los {unit} en Cambios? Los archivos rastreados se restaurarán a su último estado Git y los archivos sin seguimiento se eliminarán del árbol de trabajo.",
       "discardUntrackedFileDescription": "¿Eliminar el archivo sin seguimiento \"{path}\" del árbol de trabajo? Git no puede restaurar archivos sin seguimiento una vez descartados.",
       "discardFileDescription": "¿Restaurar \"{path}\" al último estado Git y eliminar sus ediciones no preparadas? Cualquier instantánea preparada para este archivo permanecerá intacta.",
-      "filterPlaceholder": "Filtrar archivos...",
+      "filterPlaceholder": "Filtrar rutas cargadas",
       "filterActive": "Filtrado",
       "showingFiltered": "Mostrando {visible} de archivos {total}",
       "unstageFolder": "Quitar carpeta del área de preparación"
     },
     "commitDialog": {
       "title": "Confirmar cambios preparados",
-      "description": "Revisa los archivos preparados y escribe el mensaje de confirmación para esta instantánea.",
+      "description": "La confirmación incluye todos los cambios preparados del repositorio.",
       "filesReady": "listos",
       "addedLines": "Líneas agregadas",
       "removedLines": "Líneas eliminadas",
@@ -2270,6 +2270,13 @@
       "loadFailed": "No se pudo cargar esta carpeta."
     },
     "review": {
+      "scope": "Grupo de cambios",
+      "reviewCommit": "Revisar y confirmar…",
+      "locate": "Mostrar en el árbol de archivos",
+      "previous": "Cambio anterior",
+      "next": "Cambio siguiente",
+      "compact": "Filas compactas",
+      "noMatches": "No hay coincidencias en las rutas cargadas",
       "diffLayout": "Diseño de diferencias",
       "unified": "Unificado",
       "split": "En paralelo",

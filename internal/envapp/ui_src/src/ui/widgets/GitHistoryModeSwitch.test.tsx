@@ -77,7 +77,7 @@ describe('GitHistoryModeSwitch', () => {
       expect(group?.getAttribute('data-mode')).toBe('git');
       expect(host.querySelector('[aria-checked="true"]')).toBe(gitButton);
       expect(host.querySelector('[aria-checked="false"]')).toBe(filesButton);
-      expect(gitButton?.className).toContain('redeven-surface-segmented__item--active');
+      expect(gitButton?.className).not.toContain('redeven-surface-segmented__item--active');
     } finally {
       dispose();
     }

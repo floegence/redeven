@@ -395,10 +395,10 @@ describe('GitStashWindow', () => {
       expect(stashTabs).toBeTruthy();
       expect(stashTabs?.className).toContain('floe-segmented-control');
       const activeRadio = host.querySelector('[role="radio"][aria-checked="true"]') as HTMLButtonElement | null;
-      expect(controlText(activeRadio)).toContain('Save Changes');
+      expect(controlText(activeRadio)).toContain('Stash Changes');
       expect(activeRadio?.className).not.toContain('git-browser-selection-chip');
 
-      const stashesTab = Array.from(host.querySelectorAll('button')).find((node) => controlText(node)?.includes('Saved Stashes')) as HTMLButtonElement | undefined;
+      const stashesTab = Array.from(host.querySelectorAll('button')).find((node) => controlText(node) === 'Stashes') as HTMLButtonElement | undefined;
       expect(stashesTab).toBeTruthy();
       stashesTab!.click();
       await flush();

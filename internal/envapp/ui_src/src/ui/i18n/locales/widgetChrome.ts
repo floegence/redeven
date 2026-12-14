@@ -209,7 +209,16 @@ export const enUSWidgetChrome = defineDictionary({
     },
   },
   git: {
-    review: { diffLayout: 'Diff layout', unified: 'Unified', split: 'Side by Side', all: 'All' },
+    review: {
+      diffLayout: 'Diff layout', unified: 'Unified', split: 'Side by Side', all: 'All',
+      scope: 'Change group',
+      reviewCommit: 'Review and commit…',
+      locate: 'Reveal in file tree',
+      previous: 'Previous change',
+      next: 'Next change',
+      compact: 'Compact rows',
+      noMatches: 'No matches in loaded paths',
+    },
     tree: { horizontalScroll: 'Scroll file tree horizontally', collapseAll: 'Collapse all folders', loadFailed: 'Could not load this folder.' },
     errors: {
       permissionDenied: "You do not have permission to perform this Git operation.",
@@ -412,13 +421,13 @@ export const enUSWidgetChrome = defineDictionary({
       discardAllDescription: 'Discard all {unit} in Changes? Tracked files will be restored to their last Git state, and untracked files will be deleted from the working tree.',
       discardUntrackedFileDescription: 'Delete the untracked file "{path}" from the working tree? Git cannot restore untracked files after they are discarded.',
       discardFileDescription: 'Restore "{path}" to the last Git state and drop its unstaged edits? Any staged snapshot for this file will stay intact.',
-      filterPlaceholder: 'Filter files...',
+      filterPlaceholder: 'Filter loaded paths',
       filterActive: 'Filtered',
       showingFiltered: 'Showing {visible} of {total} files',
     },
     commitDialog: {
       title: 'Commit staged changes',
-      description: 'Review the staged files below, then write the commit message for this snapshot.',
+      description: 'This commit includes all staged changes in the repository.',
       filesReady: 'Files Ready',
       addedLines: 'Added Lines',
       removedLines: 'Removed Lines',

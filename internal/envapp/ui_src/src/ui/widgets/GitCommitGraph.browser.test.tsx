@@ -1,7 +1,9 @@
 import '../../index.css';
 
 import { LayoutProvider } from '@floegence/floe-webapp-core';
+import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
+import { userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { GitCommitSummary } from '../protocol/redeven_v1';
@@ -81,6 +83,22 @@ describe('GitCommitGraph responsive geometry', () => {
     host?.remove();
     host = null;
     frame = null;
+  });
+
+  it('moves focus and commit selection together with the arrow and boundary keys', async () => {
+    const commits = complexCommits(3);
+    const [selected, setSelected] = createSignal(commits[0].hash);
+    dispose = render(() => <LayoutProvider>
+      <GitCommitGraph commits={commits} selectedCommitHash={selected()} onSelect={setSelected} />
+    </LayoutProvider>, frame!);
+    const rows = [...host!.querySelectorAll<HTMLButtonElement>('[data-commit-graph-row]')];
+    rows[0].focus();
+    for (const [key, index] of [['ArrowDown', 1], ['End', rows.length - 1], ['ArrowUp', rows.length - 2], ['Home', 0]] as const) {
+      await userEvent.keyboard(`{${key}}`);
+      expect(document.activeElement).toBe(rows[index]);
+      expect(rows[index].getAttribute('aria-pressed')).toBe('true');
+      expect(selected()).toBe(commits[index].hash);
+    }
   });
 
   it.each([22, 30])('keeps commit summaries visible for a %s-lane graph', async (parentCount) => {

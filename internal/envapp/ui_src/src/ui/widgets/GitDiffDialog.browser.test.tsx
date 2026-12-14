@@ -115,7 +115,7 @@ describe('Git diff reading surfaces', () => {
     expect(document.querySelector('[data-testid="background-count"]')?.textContent).toBe('1');
     await page.getByRole('button', { name: 'Full Context', exact: true }).click();
     await expect.poll(() => getDiffContent.mock.calls.length).toBe(1);
-    await expect.poll(() => surface.querySelector('.git-diff-panel__modes [aria-pressed="true"]')?.textContent).toBe('Full Context');
+    await expect.poll(() => surface.querySelector('.git-diff-panel__context [aria-pressed="true"]')?.textContent).toBe('Full Context');
     await expandAndReachLastLine(document.querySelector<HTMLElement>('.git-patch-viewer__viewport')!, surface);
     const previousHeight = viewport.clientHeight;
     await page.viewport(1000, 650);

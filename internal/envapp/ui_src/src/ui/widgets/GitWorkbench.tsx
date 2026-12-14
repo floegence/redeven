@@ -1,9 +1,9 @@
 import { ResizeHandle } from '@floegence/floe-webapp-core/layout';
 import type { GitWorkspaceDirectoryLoader } from './gitWorkspaceTreeModel';
 import { StableText, Button, Dropdown, type DropdownItem } from '@floegence/floe-webapp-core/ui';
-import { For, Show, children, createMemo, createSignal, type JSX } from 'solid-js';
+import { Show, children, createMemo, createSignal, type JSX } from 'solid-js';
 import { cn, createAdaptiveSidebar, useLayout } from '@floegence/floe-webapp-core';
-import { ArrowDown, ArrowUp, Copy, Download, Folder, GitBranch, History, MoreHorizontal, Refresh, Terminal } from '@floegence/floe-webapp-core/icons';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, Download, Folder, GitBranch, History, MoreHorizontal, Refresh, Terminal } from '@floegence/floe-webapp-core/icons';
 import type {
   GitBranchSummary,
   GitCommitSummary,
@@ -52,6 +52,7 @@ import { GitEntityContextMenu, createGitEntityContextMenuController, type GitCon
 import type { GitCapabilityMode } from '../services/gitWorkspaceRuntime';
 
 export interface GitWorkbenchProps {
+  onViewCurrentBranch?: () => void;
   modeSwitcher?: JSX.Element;
   navigation?: JSX.Element;
   selectorRail?: JSX.Element;
@@ -135,8 +136,8 @@ export interface GitWorkbenchProps {
   commitBusy?: boolean;
   onCommitMessageChange?: (value: string) => void;
   onCommit?: (message: string) => void;
-  onStageSelected?: (item: GitWorkspaceChange) => void;
-  onUnstageSelected?: (item: GitWorkspaceChange) => void;
+  onStageSelected?: (item: GitWorkspaceChange) => void | Promise<boolean>;
+  onUnstageSelected?: (item: GitWorkspaceChange) => void | Promise<boolean>;
   onDiscardSelected?: (item: GitWorkspaceChange) => void;
   onNavigateWorkspaceDirectory?: (directoryPath: string) => void;
   onBulkAction?: (section: GitWorkspaceViewSection) => void;
@@ -170,9 +171,10 @@ function normalizeSubview(view: GitWorkbenchSubview): GitWorkbenchSubview {
 }
 
 const GIT_WORKBENCH_SUBVIEW_ID_PREFIX = 'git-workbench-subview';
-type RepositoryHeaderActionId = 'stashes' | 'fetch' | 'pull' | 'push' | 'terminal' | 'files';
+type RepositoryHeaderActionId = 'compact' | 'stashes' | 'fetch' | 'pull' | 'push' | 'terminal' | 'files';
 
 export function GitWorkbench(props: GitWorkbenchProps) {
+  const [compact, setCompact] = createSignal(false);
   const modeSwitcher = children(() => props.modeSwitcher);
   const [workspaceElement, setWorkspaceElement] = createSignal<HTMLDivElement>();
   const layout = useLayout();
@@ -277,6 +279,8 @@ export function GitWorkbench(props: GitWorkbenchProps) {
   };
   const repositoryActionLabel = (action: RepositoryHeaderActionId, pending = true): string => {
     switch (action) {
+      case 'compact':
+        return i18n.t('git.review.compact');
       case 'stashes':
         return stashCountLabel();
       case 'fetch':
@@ -313,6 +317,10 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     }
   };
   const runRepositoryAction = (action: RepositoryHeaderActionId) => {
+    if (action === 'compact') {
+      setCompact(value => !value);
+      return;
+    }
     if (repositoryActionDisabled(action)) return;
     switch (action) {
       case 'stashes': {
@@ -366,11 +374,12 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     if (props.onBrowseFiles) {
       items.push({ id: 'files', label: repositoryActionLabel('files'), disabled: repositoryActionDisabled('files') });
     }
+    items.push({ id: 'compact', label: repositoryActionLabel('compact'), icon: compact() ? () => <Check class="size-4" /> : undefined });
     return items;
   });
 
   return (
-    <div ref={setWorkspaceElement} data-git-workspace data-compact-mode={layout.isMobile() || topPresentation() === 'overlay'} class={cn('git-workbench relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden', redevenSurfaceRoleClass('main'), props.class)} style={{ '--git-review-rail-width': `${props.railWidth ?? 280}px` }}>
+    <div ref={setWorkspaceElement} data-git-density={compact() ? 'compact' : 'comfortable'} data-git-workspace data-compact-mode={layout.isMobile() || topPresentation() === 'overlay'} class={cn('git-workbench relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden', redevenSurfaceRoleClass('main'), props.class)} style={{ '--git-review-rail-width': `${props.railWidth ?? 280}px` }}>
       <div class="git-workspace-top" data-with-mode={Boolean(modeSwitcher())}>
         <Show when={modeSwitcher()}><div class="git-workspace-mode">{modeSwitcher()}</div></Show>
       <div
@@ -393,15 +402,21 @@ export function GitWorkbench(props: GitWorkbenchProps) {
           >
             <div class="git-repository-identity flex min-w-0 flex-wrap items-center gap-1.5">
               <GitPrimaryTitle class="min-w-0 max-w-full truncate">{repoLabel()}</GitPrimaryTitle>
-              <GitBranch class="ml-2 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <Show
                 when={headDisplay().detached}
-                fallback={<GitMetaPill tone="neutral">{headRef() || 'HEAD'}</GitMetaPill>}
+                fallback={(
+                  <button type="button" class="git-repository-branch" title={headRef() || 'HEAD'}
+                    disabled={!props.onViewCurrentBranch || repoActionsDisabled()} onClick={props.onViewCurrentBranch}>
+                    <GitBranch class="size-4 shrink-0" aria-hidden="true" />
+                    <span class="truncate">{headRef() || 'HEAD'}</span>
+                    <ChevronDown class="size-3 shrink-0" aria-hidden="true" />
+                  </button>
+                )}
               >
                 <GitMetaPill tone="warning">{headDisplay().label}</GitMetaPill>
               </Show>
-              <Show when={props.repoSummary && (props.repoSummary.aheadCount || props.repoSummary.behindCount)}>
-                <GitMetaPill tone="info">{localizedSyncStatusLabel(props.repoSummary?.aheadCount, props.repoSummary?.behindCount, i18n)}</GitMetaPill>
+              <Show when={props.repoSummary?.aheadCount && props.repoSummary.behindCount}>
+                <span class="git-repository-diverged">{localizedSyncStatusLabel(props.repoSummary?.aheadCount, props.repoSummary?.behindCount, i18n)}</span>
               </Show>
             </div>
             <div class="git-repository-path mt-0.5 truncate text-[length:var(--floe-type-caption)] text-muted-foreground" title={repoPath()}>{repoPath()}</div>
@@ -422,16 +437,12 @@ export function GitWorkbench(props: GitWorkbenchProps) {
                 {localizedDetachedHeadCheckoutActionLabel(reattachBranch(), Boolean(props.checkoutBusy), i18n)}
               </Button>
             </Show>
-            <div class="git-repository-sync flex items-center">
-              <For each={(['fetch', 'pull', 'push'] as const).filter(action => action === 'fetch' ? props.onFetch : action === 'pull' ? props.onPull : props.onPush)}>{action => (
-                <Button size="sm" icon={action === 'fetch' ? Download : action === 'pull' ? ArrowDown : ArrowUp} variant={action === 'fetch' ? 'ghost' : 'outline'} loading={action === 'fetch' ? props.fetchBusy : action === 'pull' ? props.pullBusy : props.pushBusy} disabled={repositoryActionDisabled(action)} onClick={() => runRepositoryAction(action)}><StableText reserve={[repositoryActionLabel(action, false), i18n.t(action === 'fetch' ? 'uiCopy.git.fetching' : action === 'pull' ? 'uiCopy.git.pulling' : 'uiCopy.git.pushing')]}>{repositoryActionLabel(action)}</StableText></Button>
-              )}</For>
-            </div>
             <Show when={primaryRepositoryAction()}>
               {(action) => (
                 <Button
                   size="sm"
-                  variant="default"
+                  variant="ghost"
+                  icon={action() === 'fetch' ? Download : action() === 'pull' ? ArrowDown : ArrowUp}
                   class="git-repository-primary shrink-0 rounded-md"
                   loading={action() === 'fetch' ? props.fetchBusy : action() === 'pull' ? props.pullBusy : props.pushBusy}
                   disabled={repositoryActionDisabled(action())}
@@ -487,7 +498,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         <div class="git-workspace-navigation" data-git-workspace-navigation>
           {props.navigation}
           <span class="flex-1" />
-          <Show when={props.onAskFlower}><Button variant="ghost" size="sm" class="git-workspace-flower" disabled={repoActionsDisabled()} onClick={() => { const target = repositoryContextTarget(); if (target) props.onAskFlower?.({ kind: 'repository', ...target }); }}><FlowerIcon class="size-4" /><span>{i18n.t('git.contextMenu.askFlower')}</span></Button></Show>
+          <Show when={props.onAskFlower}><Button variant="ghost" size="sm" class="git-workspace-flower" aria-label={i18n.t('git.contextMenu.askFlower')} disabled={repoActionsDisabled()} onClick={() => { const target = repositoryContextTarget(); if (target) props.onAskFlower?.({ kind: 'repository', ...target }); }}><FlowerIcon class="size-4" /><span>{i18n.t('git.contextMenu.askFlower')}</span></Button></Show>
         </div>
       </Show>
       <Show when={props.repoInfoError || props.repoSummaryError}><div class="shrink-0 border-b p-3" role="alert"><GitStatePane tone="error" message={props.repoInfoError || props.repoSummaryError || ''} /></div></Show>

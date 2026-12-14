@@ -2037,14 +2037,14 @@
       "discardAllDescription": "Alle {unit} in Änderungen verwerfen? Verfolgte Dateien werden in ihrem letzten Git-Zustand wiederhergestellt und nicht verfolgte Dateien werden aus dem Arbeitsbaum gelöscht.",
       "discardUntrackedFileDescription": "Die nicht verfolgte Datei „{path}“ aus dem Arbeitsbaum löschen? Git kann nicht verfolgte Dateien nicht wiederherstellen, nachdem sie verworfen wurden.",
       "discardFileDescription": "„{path}“ auf den letzten Git-Status zurücksetzen und die nicht bereitgestellten Änderungen löschen? Jeder bereitgestellte Snapshot für diese Datei bleibt erhalten.",
-      "filterPlaceholder": "Dateien filtern...",
+      "filterPlaceholder": "Geladene Pfade filtern",
       "filterActive": "Gefiltert",
       "showingFiltered": "Zeigt {visible} von {total}-Dateien an",
       "unstageFolder": "Ordner aus Staging entfernen"
     },
     "commitDialog": {
       "title": "Gestagte Änderungen committen",
-      "description": "Prüfen Sie die gestagten Dateien und verfassen Sie anschließend die Commit-Nachricht für diesen Stand.",
+      "description": "Dieser Commit umfasst alle vorgemerkten Änderungen im Repository.",
       "filesReady": "Dateien bereit",
       "addedLines": "Zeilen hinzugefügt",
       "removedLines": "Zeilen entfernt",
@@ -2270,6 +2270,13 @@
       "loadFailed": "Dieser Ordner konnte nicht geladen werden."
     },
     "review": {
+      "scope": "Änderungsgruppe",
+      "reviewCommit": "Prüfen und committen…",
+      "locate": "Im Dateibaum anzeigen",
+      "previous": "Vorherige Änderung",
+      "next": "Nächste Änderung",
+      "compact": "Kompakte Zeilen",
+      "noMatches": "Keine Treffer in den geladenen Pfaden",
       "diffLayout": "Diff-Layout",
       "unified": "Vereinigt",
       "split": "Nebeneinander",

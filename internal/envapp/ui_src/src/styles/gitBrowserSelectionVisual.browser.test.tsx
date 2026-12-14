@@ -1,4 +1,5 @@
 import '../index.css';
+import './git-review.css';
 
 import { redevenShellPresets as builtInShellThemePresets } from '../../../../../desktop/src/shared/appearanceFields';
 import { LayoutProvider } from '@floegence/floe-webapp-core';
@@ -132,6 +133,9 @@ describe('Git browser rendered selection contract', () => {
         <GitMetaPill tone="neutral">main</GitMetaPill>
         <GitMetaPill tone="success">Current</GitMetaPill>
       </>, sharedControls);
+      const treeRow = document.createElement('div');
+      treeRow.className = 'git-workspace-tree__row git-browser-interactive git-browser-selection-surface';
+      panel.appendChild(treeRow);
       const hovered = probe(panel, 'git-browser-interactive');
       const selected = probe(panel, 'git-browser-interactive git-browser-selection-row');
       selected.setAttribute('aria-selected', 'true');
@@ -162,6 +166,13 @@ describe('Git browser rendered selection contract', () => {
       const selectionAccent = resolvedThemeColor('--git-browser-selection-accent');
       const themeRing = resolvedThemeColor('--ring');
 
+      const treeStyle = getComputedStyle(treeRow);
+      expect.soft(treeStyle.boxShadow, `${preset.name} selected tree shadow`).toBe('none');
+      expect.soft(treeStyle.borderInlineStartWidth, `${preset.name} selected tree border`).toBe('0px');
+      for (const pseudo of ['::before', '::after']) {
+        expect.soft(getComputedStyle(treeRow, pseudo).content, `${preset.name} tree marker ${pseudo}`).toBe('none');
+      }
+      expect.soft(contrastRatio(treeStyle.color, treeStyle.backgroundColor), `${preset.name} tree text`).toBeGreaterThanOrEqual(4.5);
       const modeButton = sharedControls.querySelector<HTMLElement>('[aria-checked="true"]')!;
       expect.soft(contrastRatio(getComputedStyle(modeButton).color, getComputedStyle(modeButton).backgroundColor), `${preset.name} selected browser mode`).toBeGreaterThanOrEqual(4.5);
       for (const tag of sharedControls.querySelectorAll<HTMLElement>('.floe-tag')) {
