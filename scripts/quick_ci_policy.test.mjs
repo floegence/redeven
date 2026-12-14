@@ -384,8 +384,22 @@ test("each release job that consumes signed runtime artifacts installs cosign fi
   }
 });
 
+test("each Darwin builder imports its certificate before staging Desktop Access", () => {
+  for (const [job, consumer] of [['build', 'Stage browser helpers without browser binaries'], ['desktop', 'Build desktop package']]) {
+    const source = releaseJobsSource.split(/(?=^  [a-z][a-z0-9-]*:$)/mu).find(block => block.startsWith(`  ${job}:\n`));
+    const steps = source.split(/^      - name: /mu);
+    const importer = steps.findIndex(step => step.includes('uses: apple-actions/import-codesign-certs@'));
+    const staging = steps.findIndex(step => step.startsWith(`${consumer}\n`));
+    assert.ok(importer > 0 && importer < staging, `${job} must import the certificate before ${consumer}`);
+    assert.match(steps[importer], /if: matrix\.goos == 'darwin'\s+uses: apple-actions\/import-codesign-certs@[a-f0-9]{40} # v7/u);
+    assert.match(steps[importer], /p12-file-base64: \$\{\{ secrets\.REDEVEN_DESKTOP_MAC_CERT_BASE64 \}\}/u);
+    assert.match(steps[importer], /p12-password: \$\{\{ secrets\.REDEVEN_DESKTOP_MAC_CERT_PASSWORD \}\}/u);
+    assert.match(steps[staging], /REDEVEN_DESKTOP_MAC_IDENTITY: \$\{\{ secrets\.REDEVEN_DESKTOP_MAC_IDENTITY \}\}/u);
+    assert.doesNotMatch(steps[staging], /CSC_LINK:|CSC_KEY_PASSWORD:/u);
+  }
+});
+
 test("release workflow signs and preserves exact Darwin ReDevPlugin runtime bytes", () => {
-  assert.match(releaseWorkflow, /apple-actions\/import-codesign-certs@[a-f0-9]{40} # v7/u);
   assert.match(releaseWorkflow, /REDEVEN_REDEVPLUGIN_RUNTIME_CODESIGN_IDENTITY: \$\{\{ secrets\.REDEVEN_DESKTOP_MAC_IDENTITY \}\}/u);
   assert.match(redevpluginRuntimeStage, /codesign --force --options runtime --entitlements "\$SCRIPT_DIR\/redevplugin-runtime-entitlements\.plist" --timestamp --sign "\$codesign_identity" "\$runtime"/u);
   assert.match(redevpluginRuntimeStage, /verify-runtime-executable "\$runtime" "\$target"/u);

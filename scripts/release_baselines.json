@@ -16,5 +16,9 @@
   "v0.13.15": {
     "failed_run": "48008268526",
     "tagged_commit": "6956a00f1c39dd3f7e3c06e8dd92bb236df437f4"
+  },
+  "v0.13.16": {
+    "failed_run": "49332263400",
+    "tagged_commit": "9a58f70fb7a59d0859bb8d895de6ebf16919e1ee"
   }
 }

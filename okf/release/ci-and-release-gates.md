@@ -3,7 +3,7 @@ type: Release Contract
 title: CI and release gates
 tags: [release, ci, quality, okf]
 lifecycle: contract
-reviewed_at: "2026-12-07"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -41,7 +41,7 @@ Center shares the tag but installs separately. Run its UI checks and builds from
 
 [Plugin artifacts](redevplugin-release-gates.md)/[integration](plugin-integration-gates.md) own gates. Pin Cosign; Desktop Corepack/frozen Env deps stage Playwright/QuickJS without browser download. Bash3.2/Linux traps retain staging/original failure.
 
-Protected redeven-release supplies signing/notarization/Sparkle/Team secrets; feed/key is credential-free HTTPS. Validate App/framework/bridge/DMG target/Team/hardening/notarization. DMG Accepted/stapled precedes receipt/feed; App ticket/distribution policy pass. Stable emits two signed non-delta appcasts/notes, deletes temporary keys. Prerelease omits feeds and collector rejects them. Linux feed matches target. Installer/feed/notes join signed inventory/readback; [installer](self-contained-installer.md) owns activation/promotion.
+Protected redeven-release supplies signing/notarization/Sparkle/Team secrets; feed/key is credential-free HTTPS. Separate Darwin Runtime and Desktop jobs each import the Developer ID certificate before staging Desktop Access. The helper and enclosing app use the configured identity in that job's keychain; Electron Builder runs too late to import it for staging. Validate App/framework/bridge/DMG target/Team/hardening/notarization. DMG Accepted/stapled precedes receipt/feed; App ticket/distribution policy pass. Stable emits two signed non-delta appcasts/notes, deletes temporary keys. Prerelease omits feeds and collector rejects them. Linux feed matches target. Installer/feed/notes join signed inventory/readback; [installer](self-contained-installer.md) owns activation/promotion.
 
 # Boundaries
 
