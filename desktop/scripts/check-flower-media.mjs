@@ -436,6 +436,33 @@ await session.run(async () => {
     report.activityFile = await qualifyFile('activity');
     await page.evaluate(() => window.navigationFixture.dispose());
     assert.ok(await page.evaluate(() => window.navigationFixture.cancellations > 0), 'Disposal releases the workspace stream');
+    // Open an already completed answer from the reading page, including its file link.
+    await page.goto(new URL('flower-navigation.html?media=1&density=1', report.url).href);
+    await page.getByRole('button', { name: 'Flower', exact: true }).click();
+    const diagram = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2030">
+      <style>text{font-size:30px;fill:#264fb9}</style><text x="40" y="60">Service map</text></svg>`;
+    const priorReads = await page.evaluate(({ diagram, png }) => {
+      const fixture = window.navigationFixture;
+      fixture.fileImages = new Map([
+        ['/workspace/sequence.png', { mime_type: 'image/png', bytes: new Uint8Array(png) }],
+        ['/workspace/map.svg', { mime_type: 'image/svg+xml', bytes: new TextEncoder().encode(diagram) }],
+      ]);
+      const reads = fixture.requests.filter(request => request === 'GET fs/file').length;
+      fixture.publishHTML('![Sequence](/workspace/sequence.png)\n\n[SVG original](/workspace/map.svg)', false);
+      return reads;
+    }, { diagram, png: [...screenshotBytes] });
+    await page.evaluate(() => window.navigationFixture.releaseRuntime());
+    await page.locator('[data-thread-id="navigation-thread"] button').first().click();
+    await page.waitForFunction(() => document.querySelector('img[alt="Sequence"]')?.naturalWidth === 960);
+    assert.equal(await page.locator('[data-media-kind="image"]').count(), 1);
+    assert.equal(await page.evaluate(() => window.navigationFixture.requests.filter(request => request === 'GET fs/file').length), priorReads + 1);
+    await page.getByRole('link', { name: 'SVG original' }).click();
+    await page.waitForFunction(() => document.querySelector('.flower-attachment-preview-image')?.naturalHeight === 2030);
+    assert.equal(await page.locator('.flower-attachment-preview-image').evaluate(image => image.naturalWidth), 1200);
+    report.svgOriginal = { inlinePictures: 1, width: 1200, height: 2030 };
+    await page.keyboard.press('Escape');
+    await page.locator('.flower-attachment-preview-window').waitFor({ state: 'detached' });
+    await page.evaluate(() => window.navigationFixture.dispose());
     // The session closes Electron before reclaiming both servers.
     await page.goto('about:blank');
 

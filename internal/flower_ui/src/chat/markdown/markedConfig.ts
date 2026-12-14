@@ -171,6 +171,9 @@ export function createFlowerMarkdownRenderer(options: LinkDecoration & { diagram
       if (action?.matches(token.href)) {
         return `<button type="button" role="link" class="flower-chat-md-link" data-flower-message-link="${escapeFlowerMarkdownHtml(token.href)}" title="${escapeFlowerMarkdownHtml(action.openLabel)}">${renderInlineTokens(token.tokens, token.text)}</button>`;
       }
+      // Local SVG originals are file links. Only ![alt](file.svg) asks for
+      // an inline diagram, even next to a PNG or in a table cell.
+      if (!/^https?:/i.test(token.href) && /\.svg$/i.test(token.href.split(/[?#]/, 1)[0])) return renderLink(token, options);
       const kind = markdownMediaKind(token.href);
       // HTML previews are host-authorized local files. An external HTML page
       // stays a normal link because the isolated media preview cannot load it.

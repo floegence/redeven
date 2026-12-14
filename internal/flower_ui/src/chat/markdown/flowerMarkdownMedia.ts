@@ -45,10 +45,62 @@ export async function openHtmlPreviewLink(
   await context.adapter.openMessageFile({ ...target, action: 'preview', signal });
 }
 
+// Only a rejection issued after the Runtime opened the scoped file establishes
+// a recovery target. A path in Markdown or a generic HTTP error cannot do so.
+function messageFileFailure(error: unknown, copy: FlowerMarkdownMediaCopy, reveal?: () => void) {
+  if (!error || typeof error !== 'object' || !('status' in error)) return;
+  const code = 'code' in error ? error.code : undefined;
+  const folder = reveal && { label: copy.revealInFolder, onSelect: reveal };
+  switch (error.status) {
+    case 401:
+    case 403: return new MarkdownPreviewUnavailable(copy.fileDenied);
+    case 404: return new MarkdownPreviewUnavailable(copy.fileMissing);
+    case 413:
+      if (code === 'html_preview_too_large') return new MarkdownPreviewUnavailable(copy.htmlTooLarge, folder);
+      if (code === 'svg_preview_too_large') return new MarkdownPreviewUnavailable(copy.svgTooLarge, folder);
+      return new MarkdownPreviewUnavailable(copy.unavailable);
+    case 415: return code === 'svg_preview_unsupported'
+      ? new MarkdownPreviewUnavailable(copy.svgUnsupported, folder)
+      : new MarkdownPreviewUnavailable(copy.unsupportedFile);
+    case 400:
+    case 409: return new MarkdownPreviewUnavailable(copy.unsupportedFile);
+  }
+}
+
+export async function readMessageFilePreview(
+  load: NonNullable<FlowerSurfaceAdapter['loadMessageFile']>,
+  path: string,
+  signal: AbortSignal,
+  copy: FlowerMarkdownMediaCopy,
+  reveal?: () => void,
+): Promise<Blob> {
+  signal.throwIfAborted();
+  let blob: Blob;
+  try {
+    blob = await load({ path, signal });
+  } catch (error) {
+    signal.throwIfAborted();
+    throw messageFileFailure(error, copy, reveal) ?? error;
+  }
+  signal.throwIfAborted();
+  if (blob.type.split(';', 1)[0] === 'image/svg+xml' && blob.size > 512 * 1024) {
+    throw new MarkdownPreviewUnavailable(copy.svgTooLarge, reveal && { label: copy.revealInFolder, onSelect: reveal });
+  }
+  return blob;
+}
+
 export async function resolveFlowerMarkdownMedia(
   source: MarkdownMediaSource,
   signal: AbortSignal,
-  context: Readonly<{ adapter: FlowerSurfaceAdapter; threadID: string; itemID?: string; workingDirectory: string; copy: FlowerMarkdownMediaCopy; onActionError: (error: unknown) => void }>,
+  context: Readonly<{
+    adapter: FlowerSurfaceAdapter;
+    threadID: string;
+    itemID?: string;
+    workingDirectory: string;
+    copy: FlowerMarkdownMediaCopy;
+    onActionError: (error: unknown) => void;
+    revealFile?: (path: string) => void;
+  }>,
 ): Promise<ResolvedMarkdownMedia> {
   const remote = safeMarkdownMediaURL(source.src ?? '');
   if (remote) {
@@ -57,64 +109,49 @@ export async function resolveFlowerMarkdownMedia(
   }
   const frame = computerPicture.exec(source.src ?? '');
   let blob: Blob;
-  let filePath: string | undefined;
+  let preview: (() => void) | undefined;
+  let reveal: (() => void) | undefined;
   if (frame && source.kind === 'image' && context.adapter.loadComputerFrame) {
     blob = await context.adapter.loadComputerFrame({ thread_id: context.threadID, target_id: frame[1], sha256: frame[2], resource_ref: source.src!, signal });
   } else if ((/^media:v1:[a-f0-9]{64}$/u.test(source.src ?? '') || /^image:\/\/[a-f0-9]{64}\/(png|jpeg|webp)$/u.test(source.src ?? '')) && source.kind === 'image' && context.adapter.loadToolImage) {
     blob = await context.adapter.loadToolImage({ thread_id: context.threadID, ...(context.itemID && { item_id: context.itemID }), resource_ref: source.src!, signal });
   } else {
     const path = resolveFileLinkTarget(source.src ?? '', context.workingDirectory)?.path;
-    if (!path || !context.adapter.loadMessageFile) throw new Error('Media source is unavailable');
+    if (!path || !context.adapter.loadMessageFile) throw new MarkdownPreviewUnavailable(context.copy.linkUnavailable);
     const open = context.adapter.openMessageFile;
-    const tooLarge = () => new MarkdownPreviewUnavailable(context.copy.htmlTooLarge, open ? {
-      label: context.copy.revealInFolder,
-      onSelect: () => { void open({ path, action: 'reveal' }).catch(context.onActionError); },
-    } : undefined);
-    try {
-      blob = await context.adapter.loadMessageFile({ path, signal });
-    } catch (error) {
-      signal.throwIfAborted();
-      if (source.kind === 'html' && error && typeof error === 'object' && 'status' in error) {
-        if (error.status === 413 && 'code' in error && error.code === 'html_preview_too_large') throw tooLarge();
-        if (error.status === 401 || error.status === 403) throw new MarkdownPreviewUnavailable(context.copy.fileDenied);
-        if (error.status === 404) throw new MarkdownPreviewUnavailable(context.copy.fileMissing);
-        if (error.status === 415) throw new MarkdownPreviewUnavailable(context.copy.unsupportedFile);
-      }
-      throw error;
+    const revealFile = context.revealFile;
+    if (open) {
+      preview = () => { if (!signal.aborted) void open({ path, action: 'preview' }).catch(context.onActionError); };
+      reveal = () => { void open({ path, action: 'reveal' }).catch(context.onActionError); };
+    } else if (revealFile) {
+      reveal = () => revealFile(path);
     }
-    signal.throwIfAborted();
-    if (source.kind === 'html') {
-      if (blob.type.split(';', 1)[0] !== 'text/plain') throw new MarkdownPreviewUnavailable(context.copy.unsupportedFile);
-      if (blob.size > HTML_FILE_PREVIEW_MAX_BYTES) throw tooLarge();
-    }
-    filePath = path;
+    blob = await readMessageFilePreview(context.adapter.loadMessageFile, path, signal, context.copy, reveal);
   }
   signal.throwIfAborted();
-  const openFile = context.adapter.openMessageFile;
-  const path = filePath;
-  const select = (action: 'preview' | 'reveal') => {
-    if (!path || !openFile || signal.aborted) return;
-    void openFile({ path, action }).catch(context.onActionError);
+  const folder = reveal && {
+    get label() { return context.copy.revealInFolder; },
+    onSelect: () => { if (!signal.aborted) reveal?.(); },
   };
   if (source.kind === 'html') {
+    if (blob.type.split(';', 1)[0] !== 'text/plain') throw new MarkdownPreviewUnavailable(context.copy.unsupportedFile);
+    if (blob.size > HTML_FILE_PREVIEW_MAX_BYTES) {
+      throw new MarkdownPreviewUnavailable(context.copy.htmlTooLarge, reveal && { label: context.copy.revealInFolder, onSelect: reveal });
+    }
     return {
       htmlMaxBytes: HTML_FILE_PREVIEW_MAX_BYTES,
       loadHTML: async () => blob.text(),
-      ...(path && openFile ? {
-        preview: { get label() { return context.copy.previewHTML; }, onSelect: () => select('preview') },
-        reveal: { get label() { return context.copy.revealInFolder; }, onSelect: () => select('reveal') },
-      } : {}),
+      ...(preview && { preview: { get label() { return context.copy.previewHTML; }, onSelect: preview } }),
+      reveal: folder,
     };
   }
-  if (!blob.type.startsWith(`${source.kind}/`)) throw new Error('Media type does not match the preview');
+  if (!blob.type.startsWith(`${source.kind}/`)) throw new MarkdownPreviewUnavailable(context.copy.unsupportedFile);
   const src = URL.createObjectURL(blob);
   signal.addEventListener('abort', () => URL.revokeObjectURL(src), { once: true });
   return {
     src,
     ...(source.kind !== 'image' ? { openURL: src } : {}),
-    ...(path && openFile ? {
-      ...(source.kind === 'image' ? { preview: { get label() { return context.copy.previewImage; }, onSelect: () => select('preview') } } : {}),
-      reveal: { get label() { return context.copy.revealInFolder; }, onSelect: () => select('reveal') },
-    } : {}),
+    ...(preview && source.kind === 'image' && { preview: { get label() { return context.copy.previewImage; }, onSelect: preview } }),
+    reveal: folder,
   };
 }

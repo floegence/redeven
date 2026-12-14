@@ -32,6 +32,7 @@ declare global {
       refreshHealth: () => void;
       publishHTML: (text: string, generating: boolean) => void;
       fileHTML?: string;
+      fileImages?: Map<string, { mime_type: string; bytes: Uint8Array }>;
       historyRequests: FlowerHistoryRequest[];
       growSentReply: () => void;
       publish: (patch: Partial<DesktopWelcomeSnapshot>) => void;
@@ -180,9 +181,13 @@ const settings: DesktopWelcomeRuntime['settings'] = {
     const url = new URL(request.path, 'http://fixture.invalid');
     const route = url.pathname.replace('/_redeven_proxy/api/', '');
     fixture.requests.push(`${request.method} ${route}`);
-    if (route === 'fs/file' && request.method === 'GET' && url.searchParams.get('preview') === '1'
-      && url.searchParams.get('path') === '/workspace/review.html' && window.navigationFixture.fileHTML) {
-      return { ok: true, data: { mime_type: 'text/plain; charset=utf-8', bytes: new TextEncoder().encode(window.navigationFixture.fileHTML) } };
+    if (route === 'fs/file' && request.method === 'GET' && url.searchParams.get('preview') === '1') {
+      const path = url.searchParams.get('path') ?? '';
+      const image = window.navigationFixture.fileImages?.get(path);
+      if (image) return { ok: true, data: image };
+      if (path === '/workspace/review.html' && window.navigationFixture.fileHTML) {
+        return { ok: true, data: { mime_type: 'text/plain; charset=utf-8', bytes: new TextEncoder().encode(window.navigationFixture.fileHTML) } };
+      }
     }
     if (route === 'settings') return { ok: true, data: {
       ai: { current_model_id: 'fixture/gpt-4.1', permission_type: 'approval_required', computer_use_enabled: false,

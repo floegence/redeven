@@ -101,6 +101,8 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
         unsupportedLink: t(i18n, k('chat.media.unsupportedLink')),
         revealInFolder: t(i18n, k('chat.media.revealInFolder')),
         htmlTooLarge: t(i18n, k('chat.media.htmlTooLarge')),
+        svgTooLarge: t(i18n, k('chat.media.svgTooLarge')),
+        svgUnsupported: t(i18n, k('chat.media.svgUnsupported')),
         fileDenied: t(i18n, k('chat.media.fileDenied')),
         fileMissing: t(i18n, k('chat.media.fileMissing')),
         unsupportedFile: t(i18n, k('chat.media.unsupportedFile')),

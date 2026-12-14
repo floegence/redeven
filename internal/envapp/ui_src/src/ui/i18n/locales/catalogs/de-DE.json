@@ -5288,6 +5288,8 @@
         "previewImage": "Bildvorschau öffnen",
         "revealInFolder": "Übergeordneten Ordner öffnen",
         "htmlTooLarge": "HTML-Dateien über 2 MiB können hier nicht angezeigt werden.",
+        "svgTooLarge": "Für SVG-Dateien über 512 KiB ist hier keine Vorschau möglich.",
+        "svgUnsupported": "Diese SVG-Datei enthält nicht unterstützte Inhalte.",
         "fileDenied": "Sie haben keine Berechtigung für die Vorschau dieser Datei.",
         "fileMissing": "Datei nicht gefunden.",
         "unsupportedFile": "Für diesen Dateityp ist keine Vorschau verfügbar.",

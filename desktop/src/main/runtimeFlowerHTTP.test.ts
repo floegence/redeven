@@ -36,6 +36,19 @@ describe('computer media transport', () => {
       expect(() => runtimeFlowerMessageFile({ ...response, headers: { 'content-type': mime } })).toThrow('invalid file media');
     }
   });
+  it('admits bounded SVG only on the Runtime static file preview response', () => {
+    const headers = { 'content-type': 'image/svg+xml', 'x-content-type-options': 'nosniff',
+      'content-security-policy': "sandbox; default-src 'none'; style-src 'none'; script-src 'none'" };
+    const response = { status: 200, headers, body: '', bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><text>Diagram</text></svg>') };
+    expect(runtimeFlowerMessageFile(response)).toEqual({ bytes: new Uint8Array(response.bytes), mime_type: 'image/svg+xml' });
+    expect(runtimeFlowerMessageFile({ ...response, bytes: Buffer.alloc(512 << 10) }).bytes.length).toBe(512 << 10);
+    for (const invalid of [{ status: 206 }, { bytes: Buffer.alloc(0) }, { bytes: Buffer.alloc((512 << 10) + 1) },
+      { headers: { ...headers, 'x-content-type-options': '' } }, { headers: { ...headers, 'content-security-policy': 'sandbox allow-scripts' } }]) {
+      expect(() => runtimeFlowerMessageFile({ ...response, ...invalid })).toThrow('invalid file media');
+    }
+    expect(() => runtimeFlowerToolImage(response)).toThrow();
+    expect(() => runtimeFlowerComputerFrame(response)).toThrow();
+  });
   it('preserves binary bytes across the runtime response boundary', async () => {
     const bytes = Buffer.from([137, 80, 78, 71, 255, 0, 128]);
     const server = http.createServer((_request, response) => {

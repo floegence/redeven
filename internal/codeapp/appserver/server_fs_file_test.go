@@ -662,18 +662,44 @@ func TestServerFSFileResourceRecoveryClassification(t *testing.T) {
 func TestServerFSFilePreviewServesOnlyBoundedStaticSVG(t *testing.T) {
 	home := t.TempDir()
 	srv, origin := newFSFileTestServer(t, home, session.Meta{CanRead: true}, nil)
+	diagram := `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 2030">
+<title>Service diagram</title><metadata>Reference: https://example.org/docs</metadata>
+<defs><style>text {font: 16px 'Open Sans', sans-serif; fill:#123456} .arrow, .line {stroke-width:2;marker-end:url(#end)}</style>
+<marker id="end" orient="auto" markerWidth="4" markerHeight="4"><path d="M0 0L4 2 0 4Z"/></marker>
+<g id="node"><rect width="30" height="30"/></g></defs><use xlink:href="#node"/>
+<path class="arrow" d="M20 20H50"/><text x="30" y="40" style="font-size:25px">Router<tspan> A</tspan></text></svg>`
+	if validFlowerIconSVG([]byte(diagram)) {
+		t.Fatal("document preview must not expand the icon profile")
+	}
 	cases := []struct {
 		name, source string
 		want         int
 	}{
 		{"icon", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="a"><stop stop-color="#123456"/></linearGradient></defs><circle cx="16" cy="16" r="12" fill="url(#a)"/></svg>`, 200},
+		{"diagram", diagram, 200},
+		{"UTF-8 BOM", "\ufeff" + diagram, 200},
+		{"missing SVG namespace", `<svg><text>Label</text></svg>`, 415},
+		{"multiple documents", diagram + diagram, 415},
+		{"external marker", `<svg xmlns="http://www.w3.org/2000/svg"><path marker-end="url(https://example.org/a)"/></svg>`, 415},
+		{"entity", `<!DOCTYPE svg><svg xmlns="http://www.w3.org/2000/svg"/>`, 415},
+		{"limit", diagram + strings.Repeat(" ", (512<<10)-len(diagram)), 200},
+		{"text", `<svg xmlns="http://www.w3.org/2000/svg"><style><![CDATA[.caption{fill:rgb(20,30,40)}]]></style><text class="caption">Label</text></svg>`, 200},
+		{"malformed", `<svg xmlns="http://www.w3.org/2000/svg"><text>Label</svg>`, 415},
+		{"foreign namespace", `<svg xmlns="http://www.w3.org/2000/svg"><text xmlns="urn:other"/></svg>`, 415},
+		{"stylesheet import", `<svg xmlns="http://www.w3.org/2000/svg"><style>@import 'https://example.org/x.css';</style></svg>`, 415},
+		{"external paint", `<svg xmlns="http://www.w3.org/2000/svg"><style>.node{fill:url(https://example.org/paint)}</style></svg>`, 415},
+		{"external attribute", `<svg xmlns="http://www.w3.org/2000/svg"><path style="marker-end:url(https://example.org/a)"/></svg>`, 415},
+		{"animation", `<svg xmlns="http://www.w3.org/2000/svg"><animate attributeName="x"/></svg>`, 415},
+		{"processing instruction", `<?xml-stylesheet href="a.css"?><svg xmlns="http://www.w3.org/2000/svg"/>`, 415},
+		{"inline event", `<svg xmlns="http://www.w3.org/2000/svg"><text onclick="alert(1)">Open</text></svg>`, 415},
+		{"foreign style", `<svg xmlns="http://www.w3.org/2000/svg"><style><title>nested</title></style></svg>`, 415},
 		{"script", `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`, 415},
 		{"event", `<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>`, 415},
 		{"external", `<svg xmlns="http://www.w3.org/2000/svg"><use href="https://example.com/a.svg#x"/></svg>`, 415},
 		{"base", `<svg xmlns="http://www.w3.org/2000/svg" xml:base="https://example.com/"><use href="#x"/></svg>`, 415},
 		{"escaped URL", `<svg xmlns="http://www.w3.org/2000/svg"><path fill="u\72l(https://example.com/a)"/></svg>`, 415},
 		{"foreign", `<svg xmlns="http://www.w3.org/2000/svg"><foreignObject/></svg>`, 415},
-		{"large", `<svg>` + strings.Repeat(" ", 512<<10) + `</svg>`, 413},
+		{"large", `<svg xmlns="http://www.w3.org/2000/svg">` + strings.Repeat(" ", 512<<10) + `</svg>`, 413},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -688,8 +714,17 @@ func TestServerFSFilePreviewServesOnlyBoundedStaticSVG(t *testing.T) {
 			if rr.Code != tc.want {
 				t.Fatalf("status=%d want=%d: %s", rr.Code, tc.want, rr.Body.String())
 			}
-			if tc.want == 200 {
-				if rr.Header().Get("Content-Type") != "image/svg+xml" || !strings.Contains(rr.Header().Get("Content-Security-Policy"), "sandbox") || rr.Body.String() != tc.source {
+			if tc.want != http.StatusOK {
+				code := "svg_preview_unsupported"
+				if tc.want == http.StatusRequestEntityTooLarge {
+					code = "svg_preview_too_large"
+				}
+				var result apiResp
+				if json.Unmarshal(rr.Body.Bytes(), &result) != nil || result.ErrorCode != code {
+					t.Fatalf("expected %s, got %s", code, rr.Body)
+				}
+			} else {
+				if rr.Header().Get("Content-Type") != "image/svg+xml" || rr.Header().Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(rr.Header().Get("Cache-Control"), "no-store") || !strings.Contains(rr.Header().Get("Content-Security-Policy"), "sandbox") || rr.Body.String() != tc.source {
 					t.Fatalf("unsafe SVG response: %v", rr.Header())
 				}
 				if direct := performFSFileRequest(srv, http.MethodGet, path, origin, ""); direct.Code != 415 {
@@ -697,5 +732,16 @@ func TestServerFSFilePreviewServesOnlyBoundedStaticSVG(t *testing.T) {
 				}
 			}
 		})
+	}
+	outside := filepath.Join(t.TempDir(), "outside.svg")
+	if err := os.WriteFile(outside, []byte(diagram), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := performFSAPIRequest(srv, http.MethodGet, fsFileResourcePath(outside)+"&preview=1", origin, ""); got.Code != http.StatusForbidden {
+		t.Fatalf("out of scope SVG preview = %d", got.Code)
+	}
+	denied, deniedOrigin := newFSFileTestServer(t, home, session.Meta{}, nil)
+	if got := performFSAPIRequest(denied, http.MethodGet, fsFileResourcePath(filepath.Join(home, "diagram.svg"))+"&preview=1", deniedOrigin, ""); got.Code != http.StatusForbidden {
+		t.Fatalf("unauthorized SVG preview = %d", got.Code)
 	}
 }

@@ -332,6 +332,8 @@
         "unsupportedLink": "不支持此链接协议。",
         "revealInFolder": "打开所在目录",
         "htmlTooLarge": "HTML 文件超过 2 MiB，无法在此预览。",
+        "svgTooLarge": "SVG 文件超过 512 KiB，无法在此预览。",
+        "svgUnsupported": "此 SVG 包含不支持预览的内容。",
         "fileDenied": "没有权限预览此文件。",
         "fileMissing": "找不到此文件。",
         "unsupportedFile": "无法预览此文件类型。",

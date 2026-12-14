@@ -7,6 +7,7 @@ import { render } from 'solid-js/web';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { FloeConfigProvider, LayoutProvider } from '@floegence/floe-webapp-core';
+import { MarkdownPreviewUnavailable } from '@floegence/floe-webapp-core/chat-media';
 import type { FileItem } from '@floegence/floe-webapp-core/file-browser';
 import { createFlowerLinkedContextNavigation } from './flower/linkedContextNavigation';
 import { FilePreviewSurface } from './widgets/FilePreviewSurface';
@@ -338,6 +339,144 @@ describe('Flower inline media', () => {
     expect(root.querySelector('p a')?.getAttribute('href')).toBe(url);
     setContent(content() + ' is the source.');
     expect(root.querySelector('[data-media-kind]')).toBeNull();
+  });
+
+  const diagram = new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2030" viewBox="0 0 1200 2030">
+    <title>Service map</title><metadata>Architecture and sequence</metadata>
+    <defs><style>.card{fill:#24405c}text{font:25px sans-serif;fill:white}.arrow{stroke:#084;marker-end:url(#end)}</style>
+    <marker id="end" markerWidth="4" markerHeight="4"><path d="M0 0L4 2 0 4Z"/></marker></defs>
+    <rect class="card" width="1200" height="800"/><text x="30" y="50">Router</text><path class="arrow" d="M30 1000H900"/>
+  </svg>`], { type: 'image/svg+xml' });
+
+  async function showDiagramReply(content: string, files: Partial<FlowerSurfaceAdapter>) {
+    await page.viewport(1280, 900);
+    const seed = thread({ thread_id: 'diagram', messages: [{ id: 'reply', role: 'assistant', status: 'complete', turn_id: 'turn', created_at_ms: 2, content }] });
+    const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: async () => [seed], loadThread: async () => liveBootstrap(seed, 1), ...files });
+    runtime.style.height = '850px';
+    await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="diagram"] button')));
+    runtime.querySelector<HTMLButtonElement>('[data-thread-id="diagram"] button')!.click();
+    await waitFor(() => Boolean(runtime.querySelector('.chat-media, a.flower-chat-md-link')));
+    return runtime;
+  }
+
+  it('keeps a PNG full width and opens its SVG original only on click in the Desktop viewer', async () => {
+    const loadMessageFile = vi.fn(async ({ path }: { path: string }) => path.endsWith('.svg') ? diagram : imageBlob());
+    const runtime = await showDiagramReply('![Sequence](/scratch/sequence.png)\n\n[Download original](/exports/map%20A.svg)', { loadMessageFile });
+    await waitFor(() => runtime.querySelector<HTMLImageElement>('.chat-media-image')?.naturalWidth === 960);
+    expect(runtime.querySelectorAll('[data-media-kind="image"]')).toHaveLength(1);
+    expect(runtime.querySelector('[data-picture-column], .chat-media-retry')).toBeNull();
+    expect(loadMessageFile.mock.calls.map(([input]) => input.path)).toEqual(['/scratch/sequence.png']);
+    const link = runtime.querySelector<HTMLAnchorElement>('a.flower-chat-md-link[href$=".svg"]')!;
+    expect(link.textContent).toContain('Download original');
+    await userEvent.click(link);
+    const image = () => document.querySelector<HTMLImageElement>('.flower-attachment-preview-image');
+    await waitFor(() => image()?.naturalHeight === 2030);
+    expect(image()!.naturalWidth).toBe(1200);
+    expect(image()!.src).toMatch(/^blob:/);
+    const canvas = document.createElement('canvas').getContext('2d')!;
+    canvas.drawImage(image()!, 0, 0);
+    expect([...canvas.getImageData(10, 10, 1, 1).data]).toEqual([36, 64, 92, 255]);
+    expect(loadMessageFile.mock.calls.map(([input]) => input.path)).toEqual(['/scratch/sequence.png', '/exports/map A.svg']);
+    expect(runtime.querySelector('.chat-media-retry, svg marker')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => !document.querySelector('.flower-attachment-preview-window'));
+    expect(document.activeElement).toBe(link);
+  });
+
+  it('routes a relative SVG link to the Env file viewer without an inline read', async () => {
+    const openMessageFile = vi.fn(async () => undefined);
+    const loadMessageFile = vi.fn();
+    const runtime = await showDiagramReply('[Source](./figures/map.svg)', { loadMessageFile, openMessageFile });
+    await userEvent.click(runtime.querySelector<HTMLAnchorElement>('a.flower-chat-md-link')!);
+    await vi.waitFor(() => expect(openMessageFile).toHaveBeenCalledWith(expect.objectContaining({ path: '/workspace/redeven/figures/map.svg', action: 'preview' })));
+    expect(loadMessageFile).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { status: 403, reason: markdownMediaEnUS.fileDenied },
+    { status: 404, reason: markdownMediaEnUS.fileMissing },
+    { status: 415, reason: markdownMediaEnUS.unsupportedFile },
+    { status: 415, code: 'svg_preview_unsupported', reason: markdownMediaEnUS.svgUnsupported },
+    { status: 413, code: 'svg_preview_too_large', reason: markdownMediaEnUS.svgTooLarge },
+  ])('keeps only authorized actions for an embedded SVG after HTTP $status $reason', async ({ status, code, reason }) => {
+    const openMessageFile = vi.fn(async () => undefined);
+    let reject!: (reason: unknown) => void;
+    const loadMessageFile = vi.fn(() => new Promise<Blob>((_, fail) => { reject = fail; }));
+    const runtime = await showDiagramReply('![Diagram](/workspace/output/map.svg)\n\nNext paragraph.', { loadMessageFile, openMessageFile });
+    await waitFor(() => loadMessageFile.mock.calls.length === 1);
+    const height = () => runtime.querySelector('.chat-media')!.getBoundingClientRect().height;
+    const before = height();
+    reject(Object.assign(new Error('Read failed'), { status, code }));
+    await waitFor(() => Boolean(runtime.querySelector('[data-flower-file-error]')));
+    const panel = runtime.querySelector<HTMLElement>('[data-flower-file-error]')!;
+    expect(panel.textContent).toContain(reason);
+    expect(panel.textContent).toContain('Diagram');
+    expect(height()).toEqual(before);
+    expect(panel.querySelector('a, img, .chat-media-retry')).toBeNull();
+    const buttons = Array.from(panel.querySelectorAll('button'));
+    expect(buttons.map(button => button.textContent)).toEqual(code ? [markdownMediaEnUS.revealInFolder] : []);
+    if (code) {
+      await userEvent.click(buttons[0]!);
+      expect(openMessageFile).toHaveBeenCalledWith({ path: '/workspace/output/map.svg', action: 'reveal' });
+    }
+    expect(loadMessageFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a denied SVG state on a new resolver without moving narrow-screen text', async () => {
+    await page.viewport(390, 820);
+    const host = document.createElement('div');
+    host.style.width = '340px';
+    document.body.append(host);
+    const [allowed, setAllowed] = createSignal(false);
+    const denied = async () => { throw new MarkdownPreviewUnavailable(markdownMediaEnUS.fileDenied); };
+    const src = URL.createObjectURL(diagram);
+    const approved = async () => ({ src });
+    const dispose = render(() => <FlowerMarkdownBlock content={'![Map](./map.svg)\n\nCaption'} mediaEnabled
+      resolveMedia={allowed() ? approved : denied} copyCodeLabel="Copy" codeCopiedLabel="Copied" />, host);
+    onTestFinished(() => { dispose(); host.remove(); URL.revokeObjectURL(src); });
+    await waitFor(() => Boolean(host.querySelector('[data-flower-file-error]')));
+    const caption = () => host.querySelector('.flower-chat-md-committed-segment:last-child p')!.getBoundingClientRect().top;
+    const top = caption();
+    expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+    setAllowed(true);
+    await waitFor(() => host.querySelector<HTMLImageElement>('.chat-media-image')?.naturalHeight === 2030);
+    expect(host.querySelector('[data-flower-file-error]')).toBeNull();
+    expect(caption()).toEqual(top);
+  });
+
+  it('offers the read-only Desktop folder picker for a rejected SVG original', async () => {
+    const listWorkingDirectoryEntries = vi.fn(async ({ path }: { path: string }) => [{ name: 'map.png', path: path + '/map.png', isDirectory: false }]);
+    const loadMessageFile = vi.fn().mockRejectedValueOnce(Object.assign(new Error('Read failed'), { status: 415, code: 'svg_preview_unsupported' }))
+      .mockResolvedValueOnce(await imageBlob());
+    const runtime = await showDiagramReply('[Original](/workspace/output/map.svg)', {
+      loadMessageFile, listWorkingDirectoryEntries,
+      getWorkingDirectoryPathContext: async () => ({ agentHomePathAbs: '/workspace', homePathAbs: '/workspace', defaultRootId: 'home',
+        roots: [{ id: 'home', label: 'Home', pathAbs: '/workspace', kind: 'home', permissions: { read: true, write: false } }] }),
+    });
+    await userEvent.click(runtime.querySelector<HTMLAnchorElement>('a.flower-chat-md-link')!);
+    await waitFor(() => Boolean(document.querySelector('.flower-attachment-preview-error')));
+    const error = document.querySelector<HTMLElement>('.flower-attachment-preview-error')!;
+    expect(error.textContent).toContain(markdownMediaEnUS.svgUnsupported);
+    expect(error.querySelector('button')!.textContent).toBe(markdownMediaEnUS.revealInFolder);
+    await userEvent.click(error.querySelector('button')!);
+    const sibling = () => document.querySelector<HTMLElement>('[role="dialog"] [role="option"][title="map.png"]');
+    await waitFor(() => Boolean(sibling()));
+    expect(listWorkingDirectoryEntries).toHaveBeenCalledWith(expect.objectContaining({ path: '/workspace/output' }));
+    expect(loadMessageFile).toHaveBeenCalledTimes(1);
+    await userEvent.dblClick(sibling()!);
+    await waitFor(() => document.querySelector<HTMLImageElement>('.flower-attachment-preview-image')?.naturalWidth === 960);
+    expect(loadMessageFile).toHaveBeenLastCalledWith(expect.objectContaining({ path: '/workspace/output/map.png' }));
+  });
+
+  it('retries a transient SVG read in place and decodes the explicit diagram', async () => {
+    const loadMessageFile = vi.fn().mockRejectedValueOnce(Object.assign(new Error('Unavailable'), { status: 503 })).mockResolvedValueOnce(diagram);
+    const runtime = await showDiagramReply('![Diagram](/workspace/output/map.svg)', { loadMessageFile });
+    await waitFor(() => Boolean(runtime.querySelector('.chat-media-retry')));
+    const media = runtime.querySelector('.chat-media')!;
+    await userEvent.click(media.querySelector<HTMLButtonElement>('.chat-media-retry')!);
+    await waitFor(() => media.querySelector<HTMLImageElement>('img')?.naturalHeight === 2030);
+    expect(media.querySelector('.chat-media-retry, [data-flower-file-error]')).toBeNull();
+    expect(loadMessageFile).toHaveBeenCalledTimes(2);
   });
 
   it('renders an authorized static SVG file as a real image without a retry placeholder', async () => {

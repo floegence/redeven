@@ -410,7 +410,13 @@ describe('Env local Flower surface adapter', () => {
     const controller = new AbortController();
     expect(await adapter.loadMessageFile!({ path: '/workspace/report #1.html', signal: controller.signal })).toBe(blob);
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/_redeven_proxy/api/fs/file?path=%2Fworkspace%2Freport+%231.html&preview=1', expect.objectContaining({ method: 'GET', signal: controller.signal }));
+    const svg = new Blob(['<svg xmlns="http://www.w3.org/2000/svg"/>'], { type: 'image/svg+xml' });
+    fetchMock.mockResolvedValueOnce({ ok: true, blob: async () => svg });
+    expect(await adapter.loadMessageFile!({ path: '/workspace/map.svg', signal: controller.signal })).toBe(svg);
+    expect(fetchMock).toHaveBeenLastCalledWith('/_redeven_proxy/api/fs/file?path=%2Fworkspace%2Fmap.svg&preview=1', expect.objectContaining({ signal: controller.signal }));
     for (const [response, code] of [
+      [Response.json({ ok: false, error_code: 'svg_preview_too_large' }, { status: 413 }), 'svg_preview_too_large'],
+      [Response.json({ ok: false, error_code: 'svg_preview_unsupported' }, { status: 415 }), 'svg_preview_unsupported'],
       [Response.json({ ok: false, error_code: 'html_preview_too_large' }, { status: 413 }), 'html_preview_too_large'],
       [new Response('Request too large', { status: 413 }), 'HTTP_ERROR'],
       [new Response('Permission denied', { status: 403 }), 'HTTP_ERROR'],

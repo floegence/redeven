@@ -21,6 +21,8 @@ export type FlowerMarkdownMediaCopy = MarkdownMediaLabels & {
   unsupportedLink: string;
   revealInFolder: string;
   htmlTooLarge: string;
+  svgTooLarge: string;
+  svgUnsupported: string;
   fileDenied: string;
   fileMissing: string;
   unsupportedFile: string;
@@ -49,6 +51,8 @@ export const markdownMediaEnUS = {
   "unsupportedLink": "This link protocol is not supported.",
   "revealInFolder": "Open containing folder",
   "htmlTooLarge": "HTML files over 2 MiB can’t be previewed here.",
+  "svgTooLarge": "SVG files over 512 KiB can’t be previewed here.",
+  "svgUnsupported": "This SVG contains unsupported content.",
   "fileDenied": "You don’t have permission to preview this file.",
   "fileMissing": "File not found.",
   "unsupportedFile": "This file type can’t be previewed here.",

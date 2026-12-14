@@ -175,7 +175,7 @@ import { FlowerWorkingDirectoryControl } from './chat/FlowerWorkingDirectoryCont
 import { FlowerSetupWelcome } from './chat/FlowerSetupWelcome';
 import type { FlowerChatContextChip, FlowerChatContextSnapshotPreview } from './contracts/flowerChatContextTypes';
 import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
-import { htmlPreviewSourceDirectory, openHtmlPreviewLink, resolveFlowerMarkdownMedia } from './chat/markdown/flowerMarkdownMedia';
+import { htmlPreviewSourceDirectory, openHtmlPreviewLink, readMessageFilePreview, resolveFlowerMarkdownMedia } from './chat/markdown/flowerMarkdownMedia';
 import { createFlowerPictureLayouts } from './chat/markdown/inlinePictures';
 import { selectFileLinkTarget } from './preview/fileLinkTarget';
 import type { FlowerSubagentsCopy, FlowerSurfaceCopy } from './copy';
@@ -2943,21 +2943,27 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return parent === selectedThreadID() && active?.parentThreadID === parent && active.childThreadID === owner;
     });
     return createMemo(() => {
-      filesystemScopeKey();
+      const scope = filesystemScopeKey();
       const adapter = props.adapter;
       const owner = threadID();
       const directory = workingDirectory();
       const available = valid();
       let lastOpen: AbortController | undefined;
       onCleanup(() => lastOpen?.abort());
+      const current = () => !surfaceDisposed && available && owner === threadID() && valid() && scope === filesystemScopeKey();
       const assertCurrent = (signal: AbortSignal) => {
         signal.throwIfAborted();
-        if (!available || owner !== threadID() || !valid()) throw new DOMException('Conversation changed', 'AbortError');
+        if (!current()) throw new DOMException('Conversation changed', 'AbortError');
       };
+      const revealFile = workingDirectoryPickerAvailable() ? (path: string) => {
+        if (current() && props.engaged !== false) {
+          setActivityFolder({ path: path.slice(0, path.lastIndexOf('/')) || '/', threadID: selectedThreadID(), scope });
+        }
+      } : undefined;
       const resolve = (source: Parameters<NonNullable<MarkdownMediaProps['resolve']>>[0], signal: AbortSignal, itemID?: string) => {
         assertCurrent(signal);
         return resolveFlowerMarkdownMedia(source, signal, {
-          adapter, threadID: owner, itemID, workingDirectory: directory, get copy() { return copy().chat.media; },
+          adapter, revealFile, threadID: owner, itemID, workingDirectory: directory, get copy() { return copy().chat.media; },
           onActionError: error => notifyThreadActionError(getErrorMessage(error)),
         });
       };
@@ -2971,7 +2977,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         setAttachmentPreview({
           id: JSON.stringify(['message-file', filesystemScopeKey(), owner, target.path]),
           name: basenameFromAbsolutePath(target.path), mimeType: '', path: target.path, location: target.location,
-          load: signal => literal ? Promise.resolve(literal) : load({ path: target.path, signal }),
+          load: signal => literal ? Promise.resolve(literal) : readMessageFilePreview(
+            load, target.path, signal, copy().chat.media, revealFile && (() => revealFile(target.path)),
+          ),
         });
       });
       const openLink: NonNullable<MarkdownMediaProps['onOpenLink']> = (source, href, callerSignal) => {
@@ -16969,16 +16977,18 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         unavailableLabel={copy().chat.media.unavailable}
         onClose={() => setAttachmentPreview(null)}
       />
-      <Show when={activityFolder()} keyed>{folder => <FileOpenPicker open
-        initialPath={folder.path} scopeKey={folder.scope} copy={copy().filesystemPicker}
-        scrollViewportProps={props.filesystemScrollViewportProps}
-        title={copy().chat.toolActivity.browseFolder} confirmText={copy().chat.toolActivity.previewFile}
-        loadPathContext={async () => mapFilesystemPickerContext(await props.adapter.getWorkingDirectoryPathContext!(), () => copy().filesystemPicker)}
-        loadDirectory={async (path, options) => mapFilesystemPickerEntries(await props.adapter.listWorkingDirectoryEntries!({ path, showHidden: options.showHidden }))}
-        formatError={error => formatFilesystemPickerError(error, copy().filesystemPicker)}
-        onOpenChange={open => { if (!open) setActivityFolder(undefined); }}
-        onSelect={paths => { if (paths[0] && activityFolderCurrent(folder)) previewActivityPath(paths[0]); }}
-      />}</Show>
+      <DialogPlacementProvider mode="global" globalZIndex={FLOWER_SURFACE_LAYER.attachmentPreview + 2}>
+        <Show when={activityFolder()} keyed>{folder => <FileOpenPicker open
+          initialPath={folder.path} scopeKey={folder.scope} copy={copy().filesystemPicker}
+          scrollViewportProps={props.filesystemScrollViewportProps}
+          title={copy().chat.toolActivity.browseFolder} confirmText={copy().chat.toolActivity.previewFile}
+          loadPathContext={async () => mapFilesystemPickerContext(await props.adapter.getWorkingDirectoryPathContext!(), () => copy().filesystemPicker)}
+          loadDirectory={async (path, options) => mapFilesystemPickerEntries(await props.adapter.listWorkingDirectoryEntries!({ path, showHidden: options.showHidden }))}
+          formatError={error => formatFilesystemPickerError(error, copy().filesystemPicker)}
+          onOpenChange={open => { if (!open) setActivityFolder(undefined); }}
+          onSelect={paths => { if (paths[0] && activityFolderCurrent(folder)) previewActivityPath(paths[0]); }}
+        />}</Show>
+      </DialogPlacementProvider>
       <div ref={setIslandChatBody} class="flower-chat-main" data-flower-action-layout={bottomActionMode()} data-setup-welcome={showSetupWelcome() && !companionCollapsed() ? 'true' : undefined}
         style={{ '--flower-status-space': statusLayout.space }} data-status-layout={statusLayout.placement()}
         data-status-motion={statusLayout.animate() && statusLayout.placement() ? '' : undefined}>

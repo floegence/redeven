@@ -5,10 +5,11 @@ import type { Component, JSX } from 'solid-js';
 import { render } from 'solid-js/web';
 import { createMarkdownParser, isClosedMarkdownFence } from '@floegence/floe-webapp-core/markdown';
 import { cn } from '@floegence/floe-webapp-core';
+import { Button } from '@floegence/floe-webapp-core/ui';
 import { Check, Copy, ExternalLink } from '@floegence/floe-webapp-core/icons';
 import { enhanceCodeBlock } from '@floegence/floe-webapp-core/code-highlight';
 import { MarkdownMedia, readMarkdownMediaPlaceholder, type MarkdownMediaLabels, type MarkdownMediaProps } from '@floegence/floe-webapp-core/chat';
-import { markdownMediaKind, safeMarkdownMediaURL } from '@floegence/floe-webapp-core/chat-media';
+import { MarkdownPreviewUnavailable, markdownMediaKind, safeMarkdownMediaURL } from '@floegence/floe-webapp-core/chat-media';
 
 import { writeTextToClipboard } from '../../clipboard';
 import { createFlowerMarkdownRenderer, isFlowerHTMLPreviewFence, readFlowerSVGCodePreviewSource } from './markedConfig';
@@ -55,6 +56,37 @@ export interface FlowerMarkdownBlockProps {
   onOpenMediaLinkError?: (error: unknown) => void;
   class?: string;
 }
+
+// Floe owns loading, cancellation, decode and retry. Scoped file rejections
+// carry host actions that are valid only for the resolver that issued them.
+const FlowerFileMedia: Component<MarkdownMediaProps> = props => {
+  const request = createMemo(() => {
+    const resolve = props.resolve;
+    const [failure, setFailure] = createSignal<MarkdownPreviewUnavailable>();
+    const read: MarkdownMediaProps['resolve'] = resolve && (async (source, signal) => {
+      try {
+        return await resolve(source, signal);
+      } catch (error) {
+        if (!signal.aborted && error instanceof MarkdownPreviewUnavailable) setFailure(error);
+        throw error;
+      }
+    });
+    return { read, failure };
+  });
+  return <Show when={request().failure()} keyed fallback={<MarkdownMedia {...props} resolve={request().read} />}>
+    {failure => (
+      <span class={cn('chat-media', props.class)} data-media-kind={props.source.kind} data-media-layout={props.layout} data-flower-file-error>
+        <span class="chat-media-viewport">
+          <span role="status" class="chat-media-placeholder flex-wrap content-center text-center">
+            <span>{failure.message}</span>
+            <Show when={failure.reveal} keyed>{action => <Button size="sm" variant="ghost" onClick={action.onSelect}>{action.label}</Button>}</Show>
+          </span>
+        </span>
+        <span class="chat-media-header"><span class="chat-media-title">{props.source.title || props.labels[props.source.kind]}</span></span>
+      </span>
+    )}
+  </Show>;
+};
 
 export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) => {
   const owner = getOwner();
@@ -239,7 +271,11 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
       else finishers.push(enhance);
     }
     const mountMedia = (node: HTMLElement, source: () => MarkdownMediaProps['source'], state?: () => MarkdownMediaProps['htmlState']) =>
-      render(() => <MarkdownMedia class={source().kind === 'image' ? 'flower-inline-picture' : undefined} layout="reading-column" loadTimeoutMs={15_000} source={source()} htmlState={state?.()} labels={resolvedMediaLabels()} resolve={props.resolveMedia} onOpenLink={props.onOpenMediaLink} />, node, undefined, { owner });
+      render(() => {
+        const Media = source().kind !== 'html' && flowerMarkdownFilePath(source().src ?? '', '/') ? FlowerFileMedia : MarkdownMedia;
+        return <Media class={source().kind === 'image' ? 'flower-inline-picture' : undefined} layout="reading-column" loadTimeoutMs={15_000}
+          source={source()} htmlState={state?.()} labels={resolvedMediaLabels()} resolve={props.resolveMedia} onOpenLink={props.onOpenMediaLink} />;
+      }, node, undefined, { owner });
     for (const node of element.querySelectorAll<HTMLElement>('[data-floe-markdown-media]')) {
       const source = readMarkdownMediaPlaceholder(node);
       if (!source) continue;

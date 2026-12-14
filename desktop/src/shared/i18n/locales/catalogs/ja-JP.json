@@ -332,6 +332,8 @@
         "unsupportedLink": "このリンクのプロトコルはサポートされていません。",
         "revealInFolder": "保存先フォルダーを開く",
         "htmlTooLarge": "2 MiB を超える HTML ファイルはここではプレビューできません。",
+        "svgTooLarge": "512 KiB を超える SVG ファイルはここでプレビューできません。",
+        "svgUnsupported": "この SVG にはプレビューに対応していない内容が含まれています。",
         "fileDenied": "このファイルをプレビューする権限がありません。",
         "fileMissing": "ファイルが見つかりません。",
         "unsupportedFile": "この形式のファイルはプレビューできません。",

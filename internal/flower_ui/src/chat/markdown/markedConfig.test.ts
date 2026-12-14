@@ -70,6 +70,20 @@ describe('createFlowerMarkdownRenderer', () => {
     expect(marked.parse(`| Source |\n| --- |\n| [Icon](${url}) |`)).toContain('flower-chat-md-table-previews');
   });
 
+  it('keeps local SVG links navigable and only embeds explicit images', () => {
+    const marked = createMarked();
+    marked.use({ renderer: createFlowerMarkdownRenderer({ media: true }) });
+    for (const file of ['/project/diagram.svg', 'figures/two%20words.SVG#overview', './graph.svg?revision=2']) {
+      const link = `[Original](${file})`;
+      for (const input of [link, `See ${link}.`, `| Source |\n| --- |\n| ${link} |`]) {
+        const html = marked.parse(input);
+        expect(html).toContain(`href="${file}"`);
+        expect(html).not.toContain('data-floe-markdown-media');
+      }
+      expect(marked.parse(`!${link}`)).toContain('data-floe-markdown-media');
+    }
+  });
+
   it('opts assistant media into inert placeholders and keeps raw markup inert', () => {
     const marked = createMarkdownParser({ gfm: true, breaks: false });
     marked.use({ renderer: createFlowerMarkdownRenderer({ media: true }) });

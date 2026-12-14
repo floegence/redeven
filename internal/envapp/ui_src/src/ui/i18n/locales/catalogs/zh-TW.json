@@ -5288,6 +5288,8 @@
         "previewImage": "預覽圖片",
         "revealInFolder": "開啟所在資料夾",
         "htmlTooLarge": "HTML 檔案超過 2 MiB，無法在此預覽。",
+        "svgTooLarge": "SVG 檔案超過 512 KiB，無法在此預覽。",
+        "svgUnsupported": "此 SVG 包含不支援預覽的內容。",
         "fileDenied": "沒有權限預覽此檔案。",
         "fileMissing": "找不到此檔案。",
         "unsupportedFile": "無法預覽此檔案類型。",

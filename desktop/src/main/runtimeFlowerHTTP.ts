@@ -25,7 +25,13 @@ export function runtimeFlowerToolImage(response: RuntimeFlowerHTTPResponse): Run
 
 export function runtimeFlowerMessageFile(response: RuntimeFlowerHTTPResponse): RuntimeFlowerMedia {
   const mime = String(response.headers['content-type'] ?? '').toLowerCase();
-  if (!/^(image\/(?!svg\+xml)|video\/|audio\/|text\/plain(?:;|$))/.test(mime) || response.bytes.length > (64 << 20)) {
+  // Only the scoped file-preview route returns a complete, validated SVG.
+  // The MIME type alone is insufficient for an active document.
+  const staticSVG = mime === 'image/svg+xml' && response.status === 200
+    && response.bytes.length > 0 && response.bytes.length <= (512 << 10)
+    && response.headers['x-content-type-options'] === 'nosniff'
+    && response.headers['content-security-policy'] === "sandbox; default-src 'none'; style-src 'none'; script-src 'none'";
+  if (!staticSVG && (!/^(image\/(?!svg\+xml)|video\/|audio\/|text\/plain(?:;|$))/.test(mime) || response.bytes.length > (64 << 20))) {
     throw new Error('Flower returned invalid file media.');
   }
   return { bytes: new Uint8Array(response.bytes), mime_type: mime };

@@ -1,3 +1,4 @@
+import { MarkdownPreviewUnavailable } from '@floegence/floe-webapp-core/chat-media';
 import { SandboxedHtmlFrame } from '@floegence/floe-webapp-core/html-preview';
 import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
 import type { Component } from 'solid-js';
@@ -7,7 +8,7 @@ import { For, on, lazy, Suspense, Match, Show, Switch, createEffect, createMemo,
 import { isRichFilePreview } from '../preview/previewKinds';
 import type { TaskFilesCopy } from '../taskFilesCopy';
 const FlowerRichFilePreview = lazy(() => import('../preview/FlowerRichFilePreview').then(module => ({ default: module.FlowerRichFilePreview })));
-import { cn } from '@floegence/floe-webapp-core';
+import { cn, deepActiveElement } from '@floegence/floe-webapp-core';
 import { Button, FloatingWindow, RetainedPanel, WindowTabs } from '@floegence/floe-webapp-core/ui';
 
 export type FlowerAttachmentPreviewSource = Readonly<{
@@ -63,7 +64,11 @@ function previewKind(mimeType: string, name = ''): 'image' | 'pdf' | 'text' | 'h
 const AttachmentPreviewPanel: Component<FlowerAttachmentPreviewWindowProps & { source: FlowerAttachmentPreviewSource; location?: FilePreviewLocation; open: boolean; active: boolean }> = (props) => {
   const [loading, setLoading] = createSignal(false);
   const [revision, setRevision] = createSignal(0);
-  const [error, setError] = createSignal('');
+  const [error, setError] = createSignal<Error>();
+  const failure = createMemo(() => {
+    const reason = error();
+    return reason instanceof MarkdownPreviewUnavailable ? reason : undefined;
+  });
   const [resolvedMimeType, setResolvedMimeType] = createSignal('');
   const [objectURL, setObjectURL] = createSignal('');
   const [text, setText] = createSignal('');
@@ -81,7 +86,7 @@ const AttachmentPreviewPanel: Component<FlowerAttachmentPreviewWindowProps & { s
     setSourceText(false);
     setBlob(undefined);
     setResolvedMimeType('');
-    setError('');
+    setError(undefined);
   };
 
   createEffect(() => {
@@ -119,7 +124,7 @@ const AttachmentPreviewPanel: Component<FlowerAttachmentPreviewWindowProps & { s
       }
     }).catch((reason) => {
       if (controller.signal.aborted) return;
-      setError(reason instanceof Error ? reason.message : props.unavailableLabel);
+      setError(reason instanceof Error ? reason : new Error(props.unavailableLabel));
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
@@ -133,7 +138,16 @@ const AttachmentPreviewPanel: Component<FlowerAttachmentPreviewWindowProps & { s
   return (
         <div class="flower-attachment-preview-surface">
           <Show when={!loading()} fallback={<div class="flower-attachment-preview-state">{props.loadingLabel}</div>}>
-            <Show when={!error()} fallback={<div class="flower-attachment-preview-state flower-attachment-preview-error flex-col" role="alert"><span>{error()}</span><Button size="sm" variant="ghost" disabled={!props.open} onClick={() => setRevision(value => value + 1)}>{props.copy.retry}</Button></div>}>
+            <Show when={!error()} fallback={
+              <div class="flower-attachment-preview-state flower-attachment-preview-error flex-col" role="alert">
+                <span>{error()?.message || props.unavailableLabel}</span>
+                <Show when={failure()} fallback={<Button size="sm" variant="ghost" disabled={!props.open} onClick={() => setRevision(value => value + 1)}>{props.copy.retry}</Button>}>
+                  <Show when={failure()?.reveal} keyed>{action => (
+                    <Button size="sm" variant="ghost" disabled={!props.open} onClick={action.onSelect}>{action.label}</Button>
+                  )}</Show>
+                </Show>
+              </div>
+            }>
               <Switch fallback={(
                 <div class="flower-attachment-preview-state">
                   <FileItemIcon size={40} item={{ name: props.source.name, type: 'file' }} class="size-10 shrink-0" />
@@ -190,15 +204,30 @@ export const FlowerAttachmentPreviewWindow: Component<FlowerAttachmentPreviewWin
   const [activeId, setActiveId] = createSignal('');
   const active = () => sources().find(source => source.id === activeId());
   let closing = false;
+  let panelsRoot: HTMLDivElement | undefined;
+  let opener: HTMLAnchorElement | undefined;
+  const closeWindow = () => {
+    const dialog = panelsRoot?.closest('[role="dialog"]');
+    if (opener?.isConnected && dialog?.contains(deepActiveElement(document))) opener.focus({ preventScroll: true });
+    opener = undefined;
+    props.onClose();
+  };
   createEffect(on(() => props.source, source => {
     if (!source) { closing = true; return; }
     if (closing) { setSources([]); closing = false; }
     setSources(current => current.some(item => item.id === source.id) ? current : [...current, source]);
     setActiveId(source.id);
+    const focused = deepActiveElement(document);
+    opener = focused instanceof HTMLAnchorElement && focused.matches('.flower-chat-md-link') ? focused : undefined;
+    if (opener) queueMicrotask(() => {
+      if (props.source === source && focused === deepActiveElement(document)) {
+        panelsRoot?.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+      }
+    });
   }));
   const closeTab = (id: string) => {
     const current = sources();
-    if (current.length === 1) { props.onClose(); return; }
+    if (current.length === 1) { closeWindow(); return; }
     const remaining = current.filter(source => source.id !== id);
     if (id === activeId()) setActiveId(remaining[Math.min(current.findIndex(source => source.id === id), remaining.length - 1)].id);
     setSources(remaining);
@@ -213,7 +242,7 @@ export const FlowerAttachmentPreviewWindow: Component<FlowerAttachmentPreviewWin
   }, []);
   const RetainedPanels = () => {
     onCleanup(() => { if (!props.source) setSources([]); });
-    return <div class="relative h-full min-h-0 flex-1"><For each={panels()}>{source => <RetainedPanel active={activeId() === source.id} class="h-full min-h-0" data-attachment-preview-document={source.id}
+    return <div ref={panelsRoot} class="relative h-full min-h-0 flex-1"><For each={panels()}>{source => <RetainedPanel active={activeId() === source.id} class="h-full min-h-0" data-attachment-preview-document={source.id}
       tabIndex={-1} role={sources().length > 1 ? 'tabpanel' : undefined} id={panelId(source.id)} aria-labelledby={sources().length > 1 ? tabId(source.id) : undefined} aria-label={source.name}
       >
       <AttachmentPreviewPanel {...props} source={source} location={props.source?.id === source.id ? props.source.location : source.location} open={!!props.source} active={activeId() === source.id && !!props.source} />
@@ -224,7 +253,7 @@ export const FlowerAttachmentPreviewWindow: Component<FlowerAttachmentPreviewWin
         closeLabel: props.copy.close + ' ' + source.name, closable: true,
         icon: <FileItemIcon size={14} item={{ name: source.name, type: 'file' }} class="size-3.5" />,
       })));
-  return <FloatingWindow open={!!props.source} onOpenChange={open => { if (!open) props.onClose(); }} title={active()?.name}
+  return <FloatingWindow open={!!props.source} onOpenChange={open => { if (!open) closeWindow(); }} title={active()?.name}
     titleContent={multiple() ? <WindowTabs ariaLabel={props.copy.preview}
       items={tabItems()} activeId={activeId()} onChange={setActiveId} onReorder={ids => setSources(current => ids.map(id => current.find(source => source.id === id)!))} onClose={closeTab}
       labels={{ scrollLeft: props.copy.previousTab, scrollRight: props.copy.nextTab }} /> : undefined}

@@ -2672,7 +2672,7 @@ func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unsupported file type", http.StatusUnsupportedMediaType)
 		return
 	}
-	if textPreview {
+	if textPreview || svgPreview {
 		info, err := os.Stat(resolvedPath)
 		if err != nil {
 			status, message := fsListHTTPError(err)
@@ -2741,24 +2741,19 @@ func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusRequestEntityTooLarge, apiResp{ErrorCode: "html_preview_too_large", Error: "HTML preview exceeds 2 MiB"})
 		return
 	}
-	if preview && st.Size() > 64<<20 {
-		http.Error(w, "preview is too large", http.StatusRequestEntityTooLarge)
-		return
-	}
-
 	if svgPreview {
 		// Read the authorized file once; never validate one generation then serve another.
-		content, err := io.ReadAll(io.LimitReader(f, (512<<10)+1))
+		content, err := io.ReadAll(io.LimitReader(f, svgDocumentMaxBytes+1))
 		if err != nil {
 			http.Error(w, "preview read failed", http.StatusInternalServerError)
 			return
 		}
-		if len(content) > 512<<10 {
-			http.Error(w, "preview is too large", http.StatusRequestEntityTooLarge)
+		if len(content) > svgDocumentMaxBytes {
+			writeJSON(w, http.StatusRequestEntityTooLarge, apiResp{ErrorCode: "svg_preview_too_large", Error: "SVG preview exceeds 512 KiB"})
 			return
 		}
-		if !validFlowerIconSVG(content) {
-			http.Error(w, "unsupported SVG content", http.StatusUnsupportedMediaType)
+		if !validSVGDocument(content) {
+			writeJSON(w, http.StatusUnsupportedMediaType, apiResp{ErrorCode: "svg_preview_unsupported", Error: "Unsupported SVG content"})
 			return
 		}
 		w.Header().Set("Content-Type", "image/svg+xml")
@@ -2766,6 +2761,10 @@ func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, no-store")
 		w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'none'; script-src 'none'")
 		http.ServeContent(w, r, filepath.Base(resolvedPath), st.ModTime(), bytes.NewReader(content))
+		return
+	}
+	if preview && st.Size() > 64<<20 {
+		http.Error(w, "preview is too large", http.StatusRequestEntityTooLarge)
 		return
 	}
 	w.Header().Set("Content-Type", ct)

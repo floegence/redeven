@@ -332,6 +332,8 @@
         "unsupportedLink": "O protocolo deste link não é compatível.",
         "revealInFolder": "Abrir pasta do arquivo",
         "htmlTooLarge": "Não é possível visualizar aqui arquivos HTML com mais de 2 MiB.",
+        "svgTooLarge": "Não é possível pré-visualizar arquivos SVG com mais de 512 KiB aqui.",
+        "svgUnsupported": "Este SVG contém elementos incompatíveis com a pré-visualização.",
         "fileDenied": "Você não tem permissão para visualizar este arquivo.",
         "fileMissing": "Arquivo não encontrado.",
         "unsupportedFile": "Não há prévia disponível para este tipo de arquivo.",

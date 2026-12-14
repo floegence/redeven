@@ -119,7 +119,7 @@ describe('Flower Markdown resource resolution', () => {
     const controller = new AbortController();
     const adapter = { loadMessageFile: async () => new Blob(['html'], { type: 'text/plain' }) } as unknown as FlowerSurfaceAdapter;
     const context = { adapter, threadID: 'thread-a', workingDirectory: '/project', copy: markdownMediaEnUS, onActionError: vi.fn() };
-    await expect(resolveFlowerMarkdownMedia({ kind: 'video', title: '', src: '/project/a.mp4' }, controller.signal, context)).rejects.toThrow('Media type');
+    await expect(resolveFlowerMarkdownMedia({ kind: 'video', title: '', src: '/project/a.mp4' }, controller.signal, context)).rejects.toMatchObject({ message: markdownMediaEnUS.unsupportedFile, reveal: undefined });
     controller.abort();
     await expect(resolveFlowerMarkdownMedia({ kind: 'html', title: '', src: '/project/a.html' }, controller.signal, context)).rejects.toThrow();
   });
@@ -164,6 +164,22 @@ describe('Flower Markdown resource resolution', () => {
     await expect(load(new Blob([doc], {type: 'text/plain-other'}))).rejects.toMatchObject({message: markdownMediaEnUS.unsupportedFile, reveal: undefined});
   });
 
+  it('bounds SVG images from host readers and expires the ready folder action on disposal', async () => {
+    const controller = new AbortController();
+    const revealFile = vi.fn();
+    const read = (length: number) => resolveFlowerMarkdownMedia({ kind: 'image', title: 'Map', src: './map.svg' }, controller.signal, {
+      adapter: { loadMessageFile: async () => new Blob([new Uint8Array(length)], { type: 'image/svg+xml;charset=utf-8' }) } as unknown as FlowerSurfaceAdapter,
+      threadID: 'test', workingDirectory: '/project', copy: markdownMediaEnUS, onActionError: vi.fn(), revealFile,
+    });
+    await expect(read(524289)).rejects.toMatchObject({ message: markdownMediaEnUS.svgTooLarge, reveal: expect.any(Object) });
+    const resolved = await read(524288);
+    expect(resolved.src).toMatch(/^blob:/);
+    resolved.reveal!.onSelect();
+    controller.abort();
+    resolved.reveal!.onSelect();
+    expect(revealFile.mock.calls).toEqual([['/project/map.svg']]);
+  });
+
   it('only offers a folder action for an authorized file rejection', async () => {
     const openMessageFile = vi.fn(async () => {});
     const source = {kind: 'html' as const, title: '', src: './report.html'};
@@ -176,7 +192,7 @@ describe('Flower Markdown resource resolution', () => {
     await expect(fail(415)).rejects.toMatchObject({ message: markdownMediaEnUS.unsupportedFile, reveal: undefined });
     await expect(fail(413, 'html_preview_too_large', false)).rejects.toMatchObject({ message: markdownMediaEnUS.htmlTooLarge, reveal: undefined });
     await expect(fail(503)).rejects.toThrow('transport');
-    await expect(fail(413)).rejects.toThrow('transport');
+    await expect(fail(413)).rejects.toMatchObject({ message: markdownMediaEnUS.unavailable, reveal: undefined });
     const error = await fail(413, 'html_preview_too_large').catch(error => error);
     expect(error.message).toBe(markdownMediaEnUS.htmlTooLarge);
     error.reveal.onSelect();

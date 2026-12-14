@@ -328,6 +328,23 @@ describe('Local Environment Flower surface adapter', () => {
     }
   });
 
+  it('preserves scoped SVG bytes and typed preview rejections through the bridge', async () => {
+    const bytes = new Uint8Array(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><text>Label</text></svg>'));
+    const bridge = bridgeFor(() => ({ bytes, mime_type: 'image/svg+xml' }));
+    const adapter = createLocalEnvironmentFlowerSurfaceAdapter(bridge, { runtimeEnvironmentID: 'environment_files' });
+    const input = { path: '/workspace/overview #1.svg', signal: new AbortController().signal };
+    const blob = await adapter.loadMessageFile!(input);
+    expect(blob.type).toBe('image/svg+xml');
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes);
+    expect(bridge.requestRuntimeFlower).toHaveBeenCalledWith(expect.objectContaining({
+      path: '/_redeven_proxy/api/fs/file?path=%2Fworkspace%2Foverview+%231.svg&preview=1',
+    }));
+    for (const [status, code] of [[413, 'svg_preview_too_large'], [415, 'svg_preview_unsupported']] as const) {
+      vi.mocked(bridge.requestRuntimeFlower).mockResolvedValueOnce({ ok: false, failureKind: 'response', error: { status, code, message: 'Unavailable' } });
+      await expect(adapter.loadMessageFile!(input)).rejects.toMatchObject({ status, code });
+    }
+  });
+
   it('loads local media through the bounded preview route and honors cancellation', async () => {
     const bytes = new Uint8Array([0, 128, 255]);
     const bridge = bridgeFor(() => ({ bytes, mime_type: 'video/mp4' }));
