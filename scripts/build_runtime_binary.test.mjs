@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -21,6 +21,11 @@ function createFixture({ includeCompiler }) {
   const output = path.join(root, "out", "redeven");
   writeFileSync(path.join(root, ".keep"), "");
   mkdirSync(bin, { recursive: true });
+  for (const tool of ["bash", "dirname", "env", "mkdir", "mktemp", "rm"]) {
+    const executable = ["/usr/bin", "/bin"].map(directory => path.join(directory, tool)).find(existsSync);
+    assert.ok(executable, `Missing builder fixture utility: ${tool}`);
+    symlinkSync(executable, path.join(bin, tool));
+  }
   writeExecutable(path.join(bin, "go"), `#!/bin/sh
 set -eu
 if [ "\${1:-}" = "env" ] && [ "\${2:-}" = "GOHOSTOS" ]; then
@@ -74,7 +79,7 @@ function runBuilder(fixture, { hostOS, hostArch, targetOS, targetArch, checkOnly
     env: {
       ...env,
       ...compilers,
-      PATH: `${fixture.bin}:/usr/bin:/bin`,
+      PATH: fixture.bin,
       TMPDIR: fixture.root,
       TEST_BUILD_LOG: fixture.log,
       TEST_GOHOSTOS: hostOS,
