@@ -1,11 +1,12 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { subscribe, unsubscribe } from 'node:diagnostics_channel';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
 import { build } from 'esbuild';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 let isolatedStateRoot: string;
 beforeEach(async () => { isolatedStateRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'redeven-runtime-log-state-')); vi.stubEnv('REDEVEN_STATE_ROOT', isolatedStateRoot); });
@@ -137,6 +138,20 @@ function processInventoryPayload(input: Readonly<{
   };
 }
 
+// A short probe may expire before the child can initialize Node and write a counter.
+function observeRuntimeSpawns(executablePath: string): ChildProcess[] {
+  const children: ChildProcess[] = [];
+  const observe = (message: unknown) => {
+    const child = (message as { process: ChildProcess }).process;
+    child.once('spawn', () => {
+      if (child.spawnfile === executablePath) children.push(child);
+    });
+  };
+  subscribe('child_process', observe);
+  onTestFinished(() => { unsubscribe('child_process', observe); });
+  return children;
+}
+
 async function writeFakeRuntimeExecutable(dir: string): Promise<string> {
   const scriptPath = path.join(dir, 'fake-runtime.cjs');
   await fs.writeFile(scriptPath, `#!/usr/bin/env node
@@ -162,7 +177,6 @@ const statusFile = process.env.REDEVEN_TEST_STATUS_FILE;
 const counterFile = process.env.REDEVEN_TEST_STATUS_COUNTER_FILE;
 const statusPayloadFile = process.env.REDEVEN_TEST_STATUS_PAYLOAD_FILE;
 const inventoryFile = process.env.REDEVEN_TEST_PROCESS_INVENTORY_FILE;
-const commandCounterFile = process.env.REDEVEN_TEST_PROCESS_COMMAND_COUNTER_FILE;
 
 function commandDelayMs(name) {
   const key = name === 'desktop-runtime-inventory'
@@ -174,11 +188,6 @@ function commandDelayMs(name) {
 }
 
 function runCommand(name, callback) {
-  if (commandCounterFile) {
-    const counters = fs.existsSync(commandCounterFile) ? readJSON(commandCounterFile) : {};
-    counters[name] = Number(counters[name] || 0) + 1;
-    writeJSON(commandCounterFile, counters);
-  }
   const delayMs = commandDelayMs(name);
   if (delayMs > 0) {
     setTimeout(callback, delayMs);
@@ -447,7 +456,7 @@ describe('runtimeProcess', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'redeven-runtime-process-'));
     const stateRoot = path.join(dir, 'state');
     const executablePath = await writeFakeRuntimeExecutable(dir);
-    const commandCounterFile = path.join(dir, 'command-counters.json');
+    const children = observeRuntimeSpawns(executablePath);
     try {
       const attached = await attachManagedRuntimeFromStatus({
         executablePath,
@@ -456,15 +465,12 @@ describe('runtimeProcess', () => {
         env: {
           REDEVEN_TEST_INVENTORY_DELAY_MS: '1650',
           REDEVEN_TEST_STATUS_DELAY_MS: '300',
-          REDEVEN_TEST_PROCESS_COMMAND_COUNTER_FILE: commandCounterFile,
         },
       });
 
       expect(attached).toBeNull();
-      expect(JSON.parse(await fs.readFile(commandCounterFile, 'utf8'))).toEqual({
-        'desktop-runtime-inventory': 1,
-        'desktop-runtime-status': 1,
-      });
+      expect(children.map(child => child.spawnargs[1])).toEqual(['desktop-runtime-inventory', 'desktop-runtime-status']);
+      expect(children[1].killed).toBe(true);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }
@@ -533,21 +539,19 @@ describe('runtimeProcess', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'redeven-runtime-process-'));
     const stateRoot = path.join(dir, 'state');
     const executablePath = await writeFakeRuntimeExecutable(dir);
-    const commandCounterFile = path.join(dir, 'command-counters.json');
+    const children = observeRuntimeSpawns(executablePath);
     try {
-      await writeJSON(commandCounterFile, {});
       await expect(inspectLocalManagedRuntimeProcesses({
         executablePath,
         stateRoot,
         env: {
           ...process.env,
           REDEVEN_TEST_INVENTORY_DELAY_MS: '1500',
-          REDEVEN_TEST_PROCESS_COMMAND_COUNTER_FILE: commandCounterFile,
         },
         timeoutMs: 500,
       })).rejects.toThrow('Runtime process command "desktop-runtime-inventory" timed out after 500 ms.');
-      const counters = JSON.parse(await fs.readFile(commandCounterFile, 'utf8')) as Record<string, number>;
-      expect(counters['desktop-runtime-inventory'] ?? 0).toBeLessThanOrEqual(1);
+      expect(children.map(child => child.spawnargs[1])).toEqual(['desktop-runtime-inventory']);
+      expect(children[0].killed).toBe(true);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }
@@ -958,6 +962,7 @@ describe('runtimeProcess', () => {
     const statusFile = path.join(dir, 'status.json');
     const inventoryFile = path.join(dir, 'inventory.json');
     const executablePath = await writeFakeRuntimeExecutable(dir);
+    const children = observeRuntimeSpawns(executablePath);
     let launch: Awaited<ReturnType<typeof startManagedRuntime>> | null = null;
     try {
       launch = await startManagedRuntime({
@@ -966,7 +971,7 @@ describe('runtimeProcess', () => {
         stateRoot,
         env: {
           REDEVEN_TEST_STATUS_FILE: statusFile,
-          REDEVEN_TEST_STATUS_DELAY_MS: '1_000',
+          REDEVEN_TEST_STATUS_DELAY_MS: '1000',
           REDEVEN_TEST_PROCESS_INVENTORY_FILE: inventoryFile,
         },
         tempRoot: dir,
@@ -975,6 +980,9 @@ describe('runtimeProcess', () => {
         runtimeStabilityPollMs: 10,
       });
       expect(launch.kind).toBe('ready');
+      const probes = children.filter(child => child.spawnargs[1] === 'desktop-runtime-status');
+      expect(probes).toHaveLength(2);
+      expect(probes[1].killed).toBe(true);
       if (launch.kind === 'ready') {
         expect(launch.spawned).toBe(true);
       }
