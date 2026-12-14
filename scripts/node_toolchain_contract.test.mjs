@@ -28,6 +28,20 @@ test("every GitHub Node setup reads .node-version", () => {
   }
 });
 
+test("release jobs provision Corepack before enabling pnpm on Node 26", () => {
+  const jobs = source(".github/workflows/release.yml").split(/^  [a-z][a-z0-9-]*:$/m);
+  const consumers = jobs.filter(job => /\bpnpm\b|corepack enable/.test(job));
+  assert.equal(consumers.length, 3);
+  for (const job of consumers) {
+    const setup = job.indexOf("node-version-file: .node-version");
+    const install = job.search(/npm install --global corepack@\d+\.\d+\.\d+\s*\n/);
+    const enable = job.indexOf("corepack enable");
+    assert.ok(setup >= 0 && install > setup && enable > install);
+    const pnpm = job.search(/\bpnpm\b/);
+    assert.ok(pnpm < 0 || pnpm > enable);
+  }
+});
+
 test("all first-party Node packages require only Node 26", () => {
   for (const path of [
     "desktop/package.json",

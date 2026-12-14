@@ -3002,7 +3002,7 @@ SOFTWARE.
 | github.com/jedisct1/go-minisign | v0.0.0-20230811132847-661be99b8267 | MIT | Runtime | https://pkg.go.dev/github.com/jedisct1/go-minisign@v0.0.0-20230811132847-661be99b8267 | Detected from LICENSE. |
 | github.com/JohannesKaufmann/dom | v0.3.1 | MIT | Runtime | https://pkg.go.dev/github.com/JohannesKaufmann/dom@v0.3.1 | Detected from LICENSE. |
 | github.com/JohannesKaufmann/html-to-markdown/v2 | v2.5.2 | MIT | Runtime | https://pkg.go.dev/github.com/JohannesKaufmann/html-to-markdown/v2@v2.5.2 | Detected from LICENSE. |
-| github.com/klauspost/compress | v1.20.1 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/klauspost/compress@v1.20.1 | Detected from LICENSE. |
+| github.com/klauspost/compress | v1.20.5 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/klauspost/compress@v1.20.5 | Detected from LICENSE. |
 | github.com/klauspost/pgzip | v1.2.6 | MIT | Runtime | https://pkg.go.dev/github.com/klauspost/pgzip@v1.2.6 | Detected from LICENSE. |
 | github.com/libp2p/go-buffer-pool | v0.0.2 | MIT | Runtime | https://pkg.go.dev/github.com/libp2p/go-buffer-pool@v0.0.2 | Detected from LICENSE, LICENSE-BSD. |
 | github.com/libp2p/go-yamux/v5 | v5.1.0 | MPL-2.0 | Runtime | https://pkg.go.dev/github.com/libp2p/go-yamux/v5@v5.1.0 | Detected from LICENSE, LICENSE-BSD. |
@@ -4065,12 +4065,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Sparkle 2.9.4
+## Sparkle 2.9.5
 
-Redeven Desktop includes Sparkle 2.9.4 for signed macOS in-app updates. Sparkle
+Redeven Desktop includes Sparkle 2.9.5 for signed macOS in-app updates. Sparkle
 is distributed under the MIT License. The release package also retains the
 upstream Sparkle third-party notices for its bundled bsdiff, sais-lite, and
-Ed25519 components. Source: https://github.com/sparkle-project/Sparkle/tree/2.9.4
+Ed25519 components. Source: https://github.com/sparkle-project/Sparkle/tree/2.9.5
 
 Copyright (c) 2006-2013 Andy Matuschak.
 Copyright (c) 2009-2013 Elgato Systems GmbH.

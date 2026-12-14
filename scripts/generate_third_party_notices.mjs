@@ -814,12 +814,21 @@ ${notice.text}
 }
 
 function renderSparkleNotices() {
-  return `## Sparkle 2.9.4
+  const updater = path.join(repoRoot, 'desktop/native/macos-updater');
+  const manifest = fs.readFileSync(path.join(updater, 'Package.swift'), 'utf8');
+  const lock = JSON.parse(fs.readFileSync(path.join(updater, 'Package.resolved'), 'utf8'));
+  const sparkle = lock.pins.find(pin => pin.identity === 'sparkle');
+  const version = sparkle?.state?.version;
+  if (!version || sparkle.location !== 'https://github.com/sparkle-project/Sparkle'
+    || !manifest.includes(`.package(url: "${sparkle.location}", exact: "${version}")`)) {
+    throw new Error('Sparkle notices require matching manifest and lock versions.');
+  }
+  return `## Sparkle ${version}
 
-Redeven Desktop includes Sparkle 2.9.4 for signed macOS in-app updates. Sparkle
+Redeven Desktop includes Sparkle ${version} for signed macOS in-app updates. Sparkle
 is distributed under the MIT License. The release package also retains the
 upstream Sparkle third-party notices for its bundled bsdiff, sais-lite, and
-Ed25519 components. Source: https://github.com/sparkle-project/Sparkle/tree/2.9.4
+Ed25519 components. Source: ${sparkle.location}/tree/${version}
 
 Copyright (c) 2006-2013 Andy Matuschak.
 Copyright (c) 2009-2013 Elgato Systems GmbH.

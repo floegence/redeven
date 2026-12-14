@@ -9,6 +9,8 @@ const noticeInputs = new Set([
   'THIRD_PARTY_NOTICES.md',
   'go.mod',
   'go.sum',
+  'desktop/native/macos-updater/Package.swift',
+  'desktop/native/macos-updater/Package.resolved',
   '.githooks/pre-commit',
   'scripts/check_staged_third_party_notices.mjs',
   'scripts/check_go_version_consistency.mjs',
