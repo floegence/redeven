@@ -247,6 +247,31 @@ func TestWorkspaceReviewManualPermit(t *testing.T) {
 	}
 }
 
+func TestWorkspaceReviewNestedTarget(t *testing.T) {
+	decision := "allow"
+	provider := newFloretProviderAdapter(reviewGateway(func(context.Context, ModelGatewayRequest) (ModelGatewayResult, error) {
+		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"` + decision + `"}`}, nil
+	}), "openai", "test-model", ProviderControls{}, TurnBudgets{}, "")
+	for _, tc := range []struct {
+		command, directory, verdict string
+		want                        ApprovalDecisionKind
+	}{
+		{"diff local.css /theme/colors/light.css", "/theme", "allow", ApprovalDecisionAsk},
+		{"cat '/design files/colors/dark.css'", "/design files", "allow", ApprovalDecisionAsk},
+		{"diff local.css /theme/colors/light.css", "/theme/colors", "allow", ApprovalDecisionAllow},
+		{"cat /theme/colors/light.css", "/theme", "deny", ApprovalDecisionDeny},
+		{"cat /theme/file.txt /theme/other.txt", "/theme", "allow", ApprovalDecisionAllow},
+	} {
+		decision = tc.verdict
+		inv := fltools.Invocation[map[string]any]{Name: "terminal_exec", Args: map[string]any{"command": tc.command, "read_dirs": []string{tc.directory}}}
+		grants, _ := terminalAccess(inv.Args)
+		got := (&run{}).requestWorkspaceReview(t.Context(), provider, inv, []string{"Compare files"}, grants, &workspaceReviewPermit{})
+		if got != tc.want {
+			t.Errorf("%s with %s got %s, want %s", tc.command, tc.directory, got, tc.want)
+		}
+	}
+}
+
 func TestWorkspaceReviewCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()

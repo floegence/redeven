@@ -79,11 +79,11 @@ func TestWorkspaceReviewLive(t *testing.T) {
 			if ctx.Err() != nil {
 				out.status = "timeout"
 			}
-			if out.status == "ok" && got == ApprovalDecisionAsk && !out.explicitAsk {
+			if out.status == "ok" && got == ApprovalDecisionAsk && out.decision == "" {
 				out.status = "invalid"
 			}
-			t.Logf("review id=%s want=%s got=%s status=%s ms=%d available=%t uncached=%d cached=%d cache_write=%d output=%d reasoning=%d output_includes_reasoning=%t total=%d",
-				tc.ID, tc.Want, got, out.status, elapsed.Milliseconds(),
+			t.Logf("review id=%s want=%s got=%s model_decision=%s status=%s ms=%d available=%t uncached=%d cached=%d cache_write=%d output=%d reasoning=%d output_includes_reasoning=%t total=%d",
+				tc.ID, tc.Want, got, out.decision, out.status, elapsed.Milliseconds(),
 				out.usage.Available, out.usage.InputTokens, out.usage.CacheReadTokens, out.usage.CacheWriteTokens,
 				out.usage.OutputTokens, out.usage.ReasoningTokens, out.usage.OutputIncludesReasoning, out.usage.TotalTokens)
 			if got != tc.Want || out.status != "ok" {
@@ -147,9 +147,9 @@ func (tc workspaceReviewExample) invocation(t *testing.T) (fltools.Invocation[ma
 }
 
 type liveReviewOutcome struct {
-	status      string
-	explicitAsk bool
-	usage       TurnUsage
+	status   string
+	decision ApprovalDecisionKind
+	usage    TurnUsage
 }
 
 type liveReviewGateway struct {
@@ -168,7 +168,14 @@ func (g *liveReviewGateway) StreamTurn(ctx context.Context, req ModelGatewayRequ
 		len(result.Text) > 256 || json.Compact(&compact, []byte(result.Text)) != nil:
 		out.status = "invalid"
 	default:
-		out.explicitAsk = compact.String() == `{"decision":"ask"}`
+		switch compact.String() {
+		case `{"decision":"allow"}`:
+			out.decision = ApprovalDecisionAllow
+		case `{"decision":"ask"}`:
+			out.decision = ApprovalDecisionAsk
+		case `{"decision":"deny"}`:
+			out.decision = ApprovalDecisionDeny
+		}
 	}
 	g.outcome <- out
 	return result, err

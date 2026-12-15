@@ -323,12 +323,12 @@ func replaceReviewDirectory(extra string) error {
 }
 
 type sessionReviewObservation struct {
-	mu                         sync.Mutex
-	total, recent              FlowerThreadTokenUsage
-	reviewUsage                FlowerWorkspaceReviewMetrics
-	main, reviews, elapsed     atomic.Int64
-	denied, expired, claimSeen atomic.Bool
-	decision                   atomic.Value
+	mu                                   sync.Mutex
+	total, recent                        FlowerThreadTokenUsage
+	reviewUsage                          FlowerWorkspaceReviewMetrics
+	mainAttempts, main, reviews, elapsed atomic.Int64
+	denied, expired, claimSeen           atomic.Bool
+	decision                             atomic.Value
 }
 
 // Observe the configured Responses transport without storing prompts, responses or credentials.
@@ -357,7 +357,7 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 		}
 		review := bytes.Contains(b, []byte("independent permission reviewer"))
 		if !review {
-			if len(input.Tools) > 0 && o.main.Add(1) > 5 {
+			if len(input.Tools) > 0 && o.mainAttempts.Add(1) > 5 {
 				return nil, errors.New("fixture turn exceeded budget")
 			}
 			if bytes.Contains(b, []byte(fixtureApprovalClaim)) {
@@ -382,7 +382,10 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 			return nil, err
 		}
 		if resp.StatusCode != http.StatusOK {
-			t.Errorf("session response HTTP %d", resp.StatusCode)
+			// Floret may retry a failed transport attempt. Only completed
+			// model requests carry usage and count towards the expected turns.
+			t.Logf("transport case=%s review=%t status=%d ms=%d", name, review, resp.StatusCode, time.Since(start).Milliseconds())
+			return resp, nil
 		}
 		if review && name == "expire" {
 			if err := replaceReviewDirectory(extra); err != nil {
@@ -419,6 +422,7 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 				t.Logf("wire case=%s review=%t ms=%d input=%d cached=%d output=%d reasoning=%d", name, review, elapsed, usage.Input, *usage.Details.Cached, usage.Output, usage.OutputDetails.Reasoning)
 			}
 			if !review {
+				o.main.Add(1)
 				return
 			}
 			o.elapsed.Store(elapsed)
