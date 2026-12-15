@@ -1133,6 +1133,10 @@ html:not(.dark) .redeven-endpoint-qr-panel {
 
 /* Destinations use an ink line. Filters keep a smaller neutral selection so
  * the create action is the only solid accent in the toolbar. */
+.redeven-center-navigation {
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
 .redeven-console-tab {
   position: relative;
   cursor: pointer;
@@ -1182,26 +1186,19 @@ html:not(.dark) .redeven-endpoint-qr-panel {
     0 0 0 4px var(--ring);
 }
 
-/* ── Header separator ── */
-
-.redeven-header-separator {
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-  margin-bottom: 1rem;
-}
-
 .redeven-center-filters {
   min-width: 0;
-  padding-block: .375rem;
 }
 
 @media (max-width: 639px) {
+  .redeven-center-filters:has(.redeven-provider-pill) { padding-bottom: .5rem; }
   .redeven-center-tabs { gap: .125rem; }
   .redeven-console-tab { padding-inline: .375rem; }
-  .redeven-center-filters { padding-block: 0 .625rem; }
-  .redeven-center-filters:empty { display: none; }
+  .redeven-center-filters:empty,
+  .redeven-center-filters:has(> .hidden:only-child) { display: none; }
 }
 
-html:not(.dark) .redeven-header-separator {
+html:not(.dark) .redeven-center-navigation {
   border-bottom-color: color-mix(in srgb, var(--redeven-welcome-rail-border) 82%, transparent);
 }
 
@@ -3794,7 +3791,7 @@ html.dark .redeven-gateway-mark {
     --redeven-welcome-card-border: color-mix(in srgb, var(--foreground) 9%, var(--card));
     --redeven-welcome-rail-border: var(--floe-surface-divider);
 
-    .redeven-header-separator {
+    .redeven-center-navigation {
       border-color: var(--floe-surface-divider);
     }
   }

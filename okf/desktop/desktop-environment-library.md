@@ -7,7 +7,7 @@ reviewed_at: "2026-12-14"
 ---
 # Summary
 
-Welcome projects registration owners into stable Environment cards. Title/description/search/refresh/create lead; categories carry counts, cards Runtime/window state. Snapshot errors appear only when present, without empty reserved rows. Current runtime health takes precedence over stale window reports. Registration identity owns edits and removal independently of current visual placement.
+Welcome projects registration owners into stable Environment cards. The title, description, search, refresh and create actions follow destination tabs. Categories carry counts and cards show Runtime and window state. Snapshot errors appear only when present, without empty reserved rows. Current runtime health takes precedence over stale window reports. Registration identity owns edits and removal independently of current visual placement.
 
 # Contract
 

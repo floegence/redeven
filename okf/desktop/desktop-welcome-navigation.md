@@ -3,7 +3,7 @@ type: UI Contract
 title: Desktop Welcome navigation
 tags: [desktop, welcome, flower, navigation]
 lifecycle: contract
-reviewed_at: "2026-11-05"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Welcome navigation is local and immediate, independent of IPC/Runtime preparatio
 # Contract
 
 Header/logo/sidebar/context actions select locally. Health/progress cannot override selection; Main captures navigation after async reads to fence stale destinations. Environments/Redeven Cloud/Gateways render immediately. Hiding/disposal cancels motion without replay; [library](desktop-environment-library.md#library) owns cards. Environments/Flower mount on first use and persist; filesystem identity uses environment ID, Runtime start identity and session key, never probe times.
+
+Destination tabs precede the page title and actions. Filters wrap independently. Switching views, opening Gateway management and showing startup issues keep each tab and its underline at the same height.
 
 Gateway management is an in-shell detail page; All Gateways restores search/filter/scroll/focus. Global navigation retains its context; [Gateway interactions](../gateway/gateway-desktop-interactions.md) owns enrollment/recovery.
 
@@ -30,4 +32,4 @@ Navigation grants no Runtime authority. [Ask Flower](../ui/flower-activity-compa
 
 # Evidence
 
-App.tsx owns navigation. check-welcome-popup-motion.mjs samples directions, bounds, stable layers, entrance/exit/reversal and reduced motion at desktop/narrow light/dark. DesktopOverlayMotion.client.test.tsx covers input revocation/draft retention/completion. check-office-preview.mjs covers real Electron file-protocol selection, nested dismissal, responsive controls and retained document identity.
+App.tsx owns navigation. check-welcome-toolbar.mjs and check-gateway-visual-layout.mjs compare tab positions across destinations and Gateway detail transitions. check-welcome-popup-motion.mjs samples directions, bounds, stable layers, entrance/exit/reversal and reduced motion at desktop/narrow light/dark. DesktopOverlayMotion.client.test.tsx covers input revocation/draft retention/completion. check-office-preview.mjs covers real Electron file-protocol selection, nested dismissal, responsive controls and retained document identity.

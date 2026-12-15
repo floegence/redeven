@@ -329,7 +329,7 @@ describe('DesktopWelcomeShell', () => {
     );
     const surfaceStart = appSrc.indexOf('function ConnectEnvironmentSurface(');
     const surfaceHeaderStart = appSrc.indexOf('<header class="redeven-header-separator', surfaceStart);
-    const surfaceHeaderEnd = appSrc.indexOf('<div class="flex flex-col gap-3', surfaceHeaderStart);
+    const surfaceHeaderEnd = appSrc.indexOf('</header>', surfaceHeaderStart);
     const surfaceHeader = appSrc.slice(surfaceHeaderStart, surfaceHeaderEnd);
 
     expect(trailingActions).not.toContain('redeven-desktop-update-button');

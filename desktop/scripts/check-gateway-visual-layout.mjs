@@ -58,10 +58,14 @@ try {
         await document.fonts.ready;
       }, { dark, largeText });
       const button = (scope, key) => scope.getByRole('button', { name: i18n.t(key), exact: true });
-      await button(page, 'environmentCenter.gatewaysSection').click();
+      const gatewayTab = button(page.locator('.redeven-center-tabs'), 'environmentCenter.gatewaysSection');
+      await gatewayTab.waitFor();
+      const tabBounds = await gatewayTab.boundingBox();
+      await gatewayTab.click();
       const cards = page.locator('.redeven-gateway-card');
       const card = cards.first();
       await card.waitFor();
+      assert.deepEqual(await gatewayTab.boundingBox(), tabBounds, `${caseID}: Gateway filters keep navigation in place`);
       await settleVisuals(page);
       await page.screenshot({ path: output + '/' + caseID + '-list.png', fullPage: true });
       if (locale === 'zh-CN' && !touch && !largeText) {
@@ -143,6 +147,12 @@ try {
       await button(card, 'gatewayExperience.manage').click();
       const workspace = page.locator('[data-gateway-management-page]');
       await workspace.waitFor();
+      assert.deepEqual(await gatewayTab.boundingBox(), tabBounds, `${caseID}: opening management keeps navigation in place`);
+      await page.locator('.redeven-console-tab').nth(1).click();
+      assert.deepEqual(await gatewayTab.boundingBox(), tabBounds, `${caseID}: switching to Cloud keeps navigation in place`);
+      await gatewayTab.click();
+      await workspace.waitFor();
+      assert.deepEqual(await gatewayTab.boundingBox(), tabBounds, `${caseID}: returning to management keeps navigation in place`);
       const trigger = workspace.locator('[data-floe-dropdown-trigger]');
       const triggerBounds = await trigger.boundingBox();
       assert.ok(Math.abs(triggerBounds.width - triggerBounds.height) <= 1 && triggerBounds.height >= manage.height, 'Management menu is a complete square control');
@@ -187,6 +197,7 @@ try {
       ]) {
         await page.evaluate(snapshot => window.settingsFixture.publish(snapshot), { ...snapshot, gateway_sources: [variant] });
         await card.waitFor();
+        assert.deepEqual(await gatewayTab.boundingBox(), tabBounds, `${caseID}: hiding Gateway filters keeps navigation in place`);
         if (width >= 1280) assert.ok((await card.boundingBox()).width <= width * .6, 'A single Gateway retains compact column sizing');
         assert.equal(await card.evaluate(element => element.scrollWidth > element.clientWidth + 1), false, 'Long names and connection states fit');
         const enrollments = card.locator('.redeven-gateway-enrollment-actions');

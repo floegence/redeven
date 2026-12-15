@@ -7830,7 +7830,99 @@ function ConnectEnvironmentSurface(props: Readonly<{
     <div class="redeven-welcome-surface h-full min-h-0 w-full min-w-0 overflow-auto bg-background">
       <main id="redeven-desktop-main" class="w-full px-4 py-5 sm:px-6 lg:px-8">
         <div class="mx-auto w-full redeven-welcome-shell">
-          <header class="redeven-header-separator space-y-3">
+          <header class="redeven-header-separator mb-4 flex flex-col gap-3">
+            <div class="redeven-center-navigation flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div class="redeven-center-tabs flex flex-wrap items-center gap-1.5 self-start">
+                <For each={ENVIRONMENT_CENTER_TABS}>
+                  {(tab) => (
+                    <button
+                      type="button"
+                      class="redeven-console-tab"
+                      data-active={props.activeTab === tab.value}
+                      aria-pressed={props.activeTab === tab.value}
+                      onClick={() => selectTab(tab.value)}
+                    >
+                      {props.i18n.t(tab.labelKey)}
+                    </button>
+                  )}
+                </For>
+              </div>
+              <div class="redeven-center-filters flex flex-wrap items-center gap-1" hidden={props.activeTab === 'gateways' && !!props.managedGatewayID}>
+                <Show when={props.activeTab === 'environments'}>
+                  <>
+                    <button
+                      type="button"
+                      class="redeven-provider-pill"
+                      data-active={props.librarySourceFilter === ''}
+                      aria-pressed={props.librarySourceFilter === ''}
+                      onClick={() => props.setLibrarySourceFilter('')}
+                    >
+                      {props.i18n.t('environmentCenter.allFilter')} ({layoutReferenceEnvironmentCount()})
+                    </button>
+                    <For each={sourceFilterOptions()}>
+                      {(option) => (
+                        <button
+                          type="button"
+                          class="redeven-provider-pill"
+                          data-active={props.librarySourceFilter === option.value}
+                          aria-pressed={props.librarySourceFilter === option.value}
+                          onClick={() => props.setLibrarySourceFilter(option.value)}
+                        >
+                          {option.label} ({option.count})
+                        </button>
+                      )}
+                    </For>
+                    <Show when={activeNonCategoryFilterChipLabel() !== ''}>
+                      <button
+                        type="button"
+                        class="redeven-runtime-chip"
+                        data-active="true"
+                        aria-pressed="true"
+                        onClick={() => props.setLibrarySourceFilter('')}
+                      >
+                        <X class="h-3 w-3" />
+                        {activeNonCategoryFilterChipLabel()}
+                      </button>
+                    </Show>
+                  </>
+                </Show>
+                <Show when={props.activeTab === 'control_planes'}>
+                  <div class="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span>{props.i18n.t('environmentCenter.providersCount', { count: props.controlPlanes.length })}</span>
+                    <span class="text-border">·</span>
+                    <span>{props.i18n.t('environmentCenter.environmentsCount', { count: controlPlaneEnvironmentCount() })}</span>
+                  </div>
+                </Show>
+                <Show when={props.activeTab === 'gateways'}>
+                  <>
+                    <Show when={totalGatewaySourceCount() > 1 || props.gatewaySourceFilter !== ''}>
+                      <Dropdown
+                        align="end" triggerClass="redeven-gateway-filter"
+                        triggerAriaLabel={props.i18n.t('environmentCenter.gatewayFilter')}
+                        trigger={<>
+                          <span>{gatewayFilterOptions().find(option => option.value === props.gatewaySourceFilter)?.label ?? props.i18n.t('gatewayExperience.allGateways')}</span>
+                          <ChevronDown aria-hidden="true" />
+                        </>}
+                        value={props.gatewaySourceFilter || 'all'}
+                        items={() => [
+                          { id: 'all', label: props.i18n.t('gatewayExperience.allGateways') },
+                          ...gatewayFilterOptions().map(option => ({ id: option.value, label: option.label })),
+                        ]}
+                        onSelect={id => props.setGatewaySourceFilter(id === 'all' ? '' : id)}
+                      />
+                    </Show>
+                    <div class="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
+                      <span>{props.i18n.t('environmentCenter.gatewaysCount', { count: props.gatewaySources.length })}</span>
+                      <Show when={visibleGatewaySourceCount() !== totalGatewaySourceCount()}>
+                        <span class="text-border">·</span>
+                        <span>{props.i18n.t('environmentCenter.shownCount', { count: visibleGatewaySourceCount() })}</span>
+                      </Show>
+                    </div>
+                  </>
+                </Show>
+              </div>
+            </div>
+
             <div class="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between" hidden={props.activeTab === 'gateways' && !!props.managedGatewayID}>
               <div class="min-w-0 space-y-1">
                 <h1 class="text-base font-semibold tracking-normal text-foreground">{props.i18n.t(headerCopy().titleKey)}</h1>
@@ -7916,98 +8008,6 @@ function ConnectEnvironmentSurface(props: Readonly<{
                     </DesktopTooltip>
                   </Show>
                 </div>
-              </div>
-            </div>
-
-            <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-              <div class="redeven-center-tabs flex flex-wrap items-center gap-1.5">
-                <For each={ENVIRONMENT_CENTER_TABS}>
-                  {(tab) => (
-                    <button
-                      type="button"
-                      class="redeven-console-tab"
-                      data-active={props.activeTab === tab.value}
-                      aria-pressed={props.activeTab === tab.value}
-                      onClick={() => selectTab(tab.value)}
-                  >
-                      {props.i18n.t(tab.labelKey)}
-                    </button>
-                  )}
-                </For>
-              </div>
-              <div class="redeven-center-filters flex flex-wrap items-center gap-1" hidden={props.activeTab === 'gateways' && !!props.managedGatewayID}>
-                <Show when={props.activeTab === 'environments'}>
-                  <>
-                    <button
-                      type="button"
-                      class="redeven-provider-pill"
-                      data-active={props.librarySourceFilter === ''}
-                      aria-pressed={props.librarySourceFilter === ''}
-                      onClick={() => props.setLibrarySourceFilter('')}
-                    >
-                      {props.i18n.t('environmentCenter.allFilter')} ({layoutReferenceEnvironmentCount()})
-                    </button>
-                    <For each={sourceFilterOptions()}>
-                      {(option) => (
-                        <button
-                          type="button"
-                          class="redeven-provider-pill"
-                          data-active={props.librarySourceFilter === option.value}
-                          aria-pressed={props.librarySourceFilter === option.value}
-                          onClick={() => props.setLibrarySourceFilter(option.value)}
-                        >
-                          {option.label} ({option.count})
-                        </button>
-                      )}
-                    </For>
-                    <Show when={activeNonCategoryFilterChipLabel() !== ''}>
-                      <button
-                        type="button"
-                        class="redeven-runtime-chip"
-                        data-active="true"
-                        aria-pressed="true"
-                        onClick={() => props.setLibrarySourceFilter('')}
-                      >
-                        <X class="h-3 w-3" />
-                        {activeNonCategoryFilterChipLabel()}
-                      </button>
-                    </Show>
-                  </>
-                </Show>
-                <Show when={props.activeTab === 'control_planes'}>
-                  <div class="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span>{props.i18n.t('environmentCenter.providersCount', { count: props.controlPlanes.length })}</span>
-                    <span class="text-border">·</span>
-                    <span>{props.i18n.t('environmentCenter.environmentsCount', { count: controlPlaneEnvironmentCount() })}</span>
-                  </div>
-                </Show>
-                <Show when={props.activeTab === 'gateways'}>
-                  <>
-                    <Show when={totalGatewaySourceCount() > 1 || props.gatewaySourceFilter !== ''}>
-                      <Dropdown
-                        align="end" triggerClass="redeven-gateway-filter"
-                        triggerAriaLabel={props.i18n.t('environmentCenter.gatewayFilter')}
-                        trigger={<>
-                          <span>{gatewayFilterOptions().find(option => option.value === props.gatewaySourceFilter)?.label ?? props.i18n.t('gatewayExperience.allGateways')}</span>
-                          <ChevronDown aria-hidden="true" />
-                        </>}
-                        value={props.gatewaySourceFilter || 'all'}
-                        items={() => [
-                          { id: 'all', label: props.i18n.t('gatewayExperience.allGateways') },
-                          ...gatewayFilterOptions().map(option => ({ id: option.value, label: option.label })),
-                        ]}
-                        onSelect={id => props.setGatewaySourceFilter(id === 'all' ? '' : id)}
-                      />
-                    </Show>
-                    <div class="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
-                      <span>{props.i18n.t('environmentCenter.gatewaysCount', { count: props.gatewaySources.length })}</span>
-                      <Show when={visibleGatewaySourceCount() !== totalGatewaySourceCount()}>
-                        <span class="text-border">·</span>
-                        <span>{props.i18n.t('environmentCenter.shownCount', { count: visibleGatewaySourceCount() })}</span>
-                      </Show>
-                    </div>
-                  </>
-                </Show>
               </div>
             </div>
           </header>
