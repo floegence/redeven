@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-15: Align [Flower status groups](ui/flower-thread-sidebar.md#conversation-header) and keep conversation files in a separate footer while the groups scroll.
+
 - 2026-12-15: Specify [shared reading recovery](ui/flower-streaming-stability.md#shared-conversation-presentation) and verify tool settlement without switching conversations.
 
 - 2026-12-14: Share the [Flower heading reveal](ui/flower-activity-interaction.md#thinking-and-motion) across turn, tool and sequence rows. Preserve unchanged text and reveal the chevron last.

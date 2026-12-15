@@ -8,7 +8,7 @@ import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import { createI18nHelpers } from './i18n/createI18n';
 import { loadEnvAppDictionary, type EnvAppTranslationKey } from './i18n/locales';
-import { checkFlowerComputationOwnership, TestFlowerSurface, adapter, deferred, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { checkFlowerComputationOwnership, TestFlowerSurface, adapter, deferred, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { GlobalFlowerContextMenu } from '../../../../flower_ui/src/GlobalFlowerContextMenu';
 import { DEFAULT_FLOWER_SURFACE_COPY as labels } from '../../../../flower_ui/src/copy';
 import { sideConversationAdapter, type SideConversationAdapter } from '../../../../flower_ui/src/sideConversation';
@@ -1971,12 +1971,68 @@ it('opens a side conversation directly from a clipped status row and keeps the p
   expect(document.activeElement).toBe(root.querySelector('.flower-thread-status-toggle'));
 });
 
-it('pages side conversations inside the status card and animates only arriving rows', async () => {
-  await page.viewport(1600, 900);
+async function chineseStatusCopy() {
   const locale = 'zh-CN';
   const helpers = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
-  const copy = createLocalizedFlowerSurfaceCopy({locale, t: (key, params) => helpers.t(key as EnvAppTranslationKey, params),
-    tn: (key, count, params) => helpers.tn(key as EnvAppTranslationKey, count, params)});
+  return createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => helpers.t(key as EnvAppTranslationKey, params),
+    tn: (key, count, params) => helpers.tn(key as EnvAppTranslationKey, count, params) });
+}
+
+it('separates conversation files from the scrolling status groups and aligns their headings', async () => {
+  await page.viewport(1680, 960);
+  const copy = await chineseStatusCopy();
+  const subagents = ['OKF Budget Review', 'Knowledge Budget Review and Validation', 'Codex Side Chat'].map((name, index) =>
+    subagentSummary({ parent_thread_id: 'project', thread_id: 'agent-' + index, task_name: name,
+      status: index === 0 ? 'failed' : index === 1 ? 'completed' : 'canceled', updated_at_ms: 10 - index }));
+  const parent = thread({ thread_id: 'project', persistent_side_threads: 'create', subagents });
+  const children = [thread({ thread_id: 'checks', title: '当前对话的工作是否经过了实际环境中的验收？' }),
+    thread({ thread_id: 'progress', title: '当前对话的工作完成了吗？' })];
+  const side: SideConversationAdapter = { list: async () => ({ threads: children }), reading: reader, open: vi.fn(), start: vi.fn(),
+    send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn() };
+  const loadTaskFiles = vi.fn<NonNullable<FlowerSurfaceAdapter['loadTaskFiles']>>(async () => ({
+    files: [], working: [], working_path: '', working_files: 0, working_bytes: 0, working_truncated: false, can_clean: false, state_in_workspace: false,
+  }));
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [parent], loadThread: async () => liveBootstrap(parent),
+    sideConversations: side, loadTaskFiles }, { copy, focusThreadRequest: { request_id: 'groups', thread_id: parent.thread_id } });
+  root.style.height = '100vh';
+  await openThreadStatus(root);
+  const card = root.querySelector<HTMLElement>('.flower-status-card')!;
+  await waitFor(() => card.querySelectorAll('.flower-status-side-row').length === 2 && card.querySelectorAll('[data-flower-subagent-row]').length === 3);
+  const files = card.querySelector<HTMLButtonElement>(`button[aria-label="${copy.taskFiles.title}"]`)!;
+  const tasks = card.querySelector<HTMLElement>('.flower-status-subagents')!;
+  expect(files.getBoundingClientRect().top).toBeGreaterThan(tasks.getBoundingClientRect().bottom);
+  expect(getComputedStyle(files.closest('footer')!).borderTopWidth).toBe('1px');
+  const longName = tasks.querySelectorAll<HTMLElement>('.flower-subagent-dropdown-name')[1]!;
+  expect(longName.scrollWidth).toBeGreaterThan(longName.clientWidth);
+  expect(getComputedStyle(longName).textOverflow).toBe('clip');
+  expect(getComputedStyle(longName.firstElementChild!).maskImage).toContain('linear-gradient');
+  const headings = [...card.querySelectorAll('h3')];
+  expect(headings.map(heading => heading.querySelector('small')?.textContent)).toEqual(['2', '3']);
+  for (const heading of headings) {
+    const text = heading.querySelector('span')!, count = heading.querySelector('small')!;
+    expect(count.getBoundingClientRect().left - text.getBoundingClientRect().right).toBeCloseTo(6, 1);
+    expect(text.getBoundingClientRect().left).toBeCloseTo(files.querySelector('svg')!.getBoundingClientRect().left, 1);
+    expect(getComputedStyle(text).fontWeight).toBe(getComputedStyle(headings[1]!).fontWeight);
+  }
+  await waitFor(() => !card.getAnimations({ subtree: true }).length);
+  await page.screenshot({ element: root.querySelector('.flower-status-float')!, path: '__screenshots__/status-groups-zh.png' });
+  const groups = card.querySelector<HTMLElement>('.flower-status-groups')!;
+  root.style.height = '430px';
+  await waitFor(() => groups.scrollHeight > groups.clientHeight);
+  const top = files.getBoundingClientRect().top;
+  groups.scrollTop = groups.scrollHeight;
+  expect(groups.scrollTop).toBeGreaterThan(0);
+  expect(files.getBoundingClientRect().top).toBe(top);
+  expect(loadTaskFiles).not.toHaveBeenCalled();
+  await userEvent.click(files);
+  await waitFor(() => !!document.querySelector('.flower-task-files-viewport'));
+  expect(loadTaskFiles.mock.calls[0]?.[0]).toBe(parent.thread_id);
+  expect(side.open).not.toHaveBeenCalled();
+});
+
+it('pages side conversations inside the status card and animates only arriving rows', async () => {
+  await page.viewport(1600, 900);
+  const copy = await chineseStatusCopy();
   const parent = thread({ persistent_side_threads: 'existing_only' });
   const first = thread({ thread_id: 'first', title: '检查工作目录权限' });
   const second = thread({ thread_id: 'second', title: '确认视频理解功能在各个平台上的验收结果与安装步骤' });
@@ -1995,11 +2051,11 @@ it('pages side conversations inside the status card and animates only arriving r
   const more = () => root.querySelector<HTMLButtonElement>('.flower-status-side-more');
   await waitFor(() => !!more() && rows()[0]?.offsetHeight >= 28);
   const original = rows()[0]!;
-  const heading = root.querySelector('.flower-side-trigger')!;
+  const files = root.querySelector('.flower-status-footer .flower-status-shortcut')!;
   const left = (element: Element, selector: string) => element.querySelector(selector)!.getBoundingClientRect().left;
   const expectAligned = (row: Element) => {
-    expect(left(row, 'svg')).toBeCloseTo(left(heading, 'svg'), 1);
-    expect(left(row, 'span')).toBeCloseTo(left(heading, 'span'), 1);
+    expect(left(row, 'svg')).toBeCloseTo(left(files, 'svg'), 1);
+    expect(left(row, 'span')).toBeCloseTo(left(files, 'span'), 1);
   };
   expectAligned(original);
   expectAligned(more()!);
@@ -2030,7 +2086,6 @@ it('pages side conversations inside the status card and animates only arriving r
   await waitFor(() => !more());
   expect(document.activeElement).toBe(rows()[1]);
   expectAligned(rows()[1]!);
-  expectAligned(root.querySelector('.flower-status-card > .flower-status-shortcut')!);
   expect(side.open).not.toHaveBeenCalled();
   expect(root.querySelector('.flower-side-conversation')).toBeNull();
   await page.screenshot({ element: root.querySelector('.flower-status-float')!, path: '__screenshots__/side-status-zh.png' });

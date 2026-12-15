@@ -14844,7 +14844,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               >
                 <SubagentAvatar threadID={item().threadID} />
                 <span class="flower-subagent-dropdown-copy">
-                  <span class="flower-subagent-dropdown-name">{title()}</span>
+                  <span class="flower-subagent-dropdown-name" classList={{ 'flower-thread-card-title': kind === 'status' }}>
+                    {kind === 'status' ? <span class="flower-thread-card-title-text">{title()}</span> : title()}
+                  </span>
                   <Show when={kind !== 'status' && description()}>
                     {(value) => <span class="flower-subagent-dropdown-description">{value()}</span>}
                   </Show>
@@ -14888,7 +14890,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     onCleanup(() => setStatusInventoryMounted(false));
     return <Show when={selectedChildCount() > 0}>
       <section class="flower-status-subagents" data-flower-subagent-count={selectedChildCount()}>
-        <h3>{subagentsCopy().title}<small>{selectedChildCount()}</small></h3>
+        <h3><span>{subagentsCopy().title}</span><small>{selectedChildCount()}</small></h3>
         {subagentList('status', () => subagentsCopy().title, preview)}
         <Show when={!selectedSubagentItems().length && childDirectory()?.busy}><p role="status">{copy().chat.history.loading}</p></Show>
         <Show when={canExpand()}>
@@ -16795,25 +16797,25 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     <Show when={!pendingThreadSelection() && statusThread()} keyed>{thread =>
       <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()}
         layout={statusLayout} suspended={settingsPresent()} shortcuts={statusShortcuts()}
+        onOpenFiles={props.adapter.loadTaskFiles ? openThreadFiles : undefined}
         childLabel={selectedChildCount() ? subagentsCopy().activity.agentsCount(String(selectedChildCount())) : undefined}>
         <Show when={sideParent()}>
-          <div class="flower-status-side-actions">
-            <button ref={sideLauncher} type="button" class="flower-status-shortcut flower-side-trigger" aria-label={copy().threadList.sideChats} aria-expanded={sideChats.active()}
-              onClick={event => sideChats.openList(event.currentTarget)}>
-              <Workflow aria-hidden="true"/><span>{copy().threadList.sideChats}</span>
-              <Show when={sideChats.count()}><small>{sideChats.count()}</small></Show>
-            </button>
-            <Show when={sideCanCreate()}>
-              <button type="button" class="flower-header-icon-button" aria-label={copy().threadList.newSideChat} title={copy().threadList.newSideChat}
-                onClick={event => sideChats.openDraft(undefined, event.currentTarget)}><Plus class="h-3.5 w-3.5" aria-hidden="true"/></button>
-            </Show>
-          </div>
-          {sideChats.statusRows()}
-        </Show>
-        <Show when={props.adapter.loadTaskFiles}>
-          <button type="button" class="flower-status-shortcut" aria-label={copy().taskFiles.title} aria-haspopup="dialog" onClick={openThreadFiles}>
-            <Folder aria-hidden="true"/><span>{copy().taskFiles.title}</span>
-          </button>
+          <section class="flower-status-side">
+            <div class="flower-status-side-actions">
+              <h3>
+                <button ref={sideLauncher} type="button" class="flower-side-trigger" aria-label={copy().threadList.sideChats} aria-expanded={sideChats.active()}
+                  onClick={event => sideChats.openList(event.currentTarget)}>
+                  <span>{copy().threadList.sideChats}</span>
+                  <Show when={sideChats.count()}><small>{sideChats.count()}</small></Show>
+                </button>
+              </h3>
+              <Show when={sideCanCreate()}>
+                <button type="button" class="flower-header-icon-button" aria-label={copy().threadList.newSideChat} title={copy().threadList.newSideChat}
+                  onClick={event => sideChats.openDraft(undefined, event.currentTarget)}><Plus class="h-3.5 w-3.5" aria-hidden="true"/></button>
+              </Show>
+            </div>
+            {sideChats.statusRows()}
+          </section>
         </Show>
         <StatusSubagents/>
       </FlowerThreadStatusCard>

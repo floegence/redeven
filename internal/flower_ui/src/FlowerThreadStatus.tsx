@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack, type JSX } from 'solid-js';
-import { Check, Copy, Terminal } from '@floegence/floe-webapp-core/icons';
+import { Check, ChevronRight, Copy, Folder, Terminal } from '@floegence/floe-webapp-core/icons';
 import { Button, FloatingWindow, createFloatingPresence } from '@floegence/floe-webapp-core/ui';
 import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
 import { createFlowerMotionPreference } from './flowerMotionPreference';
@@ -61,7 +61,7 @@ function RunningCommandList(props: {
   const reducedMotion = createFlowerMotionPreference();
   return <section class="flower-status-commands" aria-hidden={!props.commands.length}>
     <StatusDisclosure open={props.commands.length > 0} initialOpen={untrack(live).size > 0} reducedMotion={reducedMotion}>
-      <div class="flower-status-commands-heading"><h3>{props.label}<small>{props.count}</small></h3></div>
+      <div class="flower-status-commands-heading"><h3><span>{props.label}</span><small>{props.count}</small></h3></div>
     </StatusDisclosure>
     <StatusRows items={live()} reducedMotion={reducedMotion}>{(command, id) =>
       <button type="button" class="flower-status-row" title={command().command} aria-haspopup="dialog"
@@ -256,6 +256,7 @@ export function FlowerThreadStatusCard(props: StatusProps & {
   layout?: ReturnType<typeof createFlowerStatusLayout>;
   suspended?: boolean;
   shortcuts?: boolean;
+  onOpenFiles?: () => void;
   childLabel?: string;
 }) {
   const register = props.layout?.registerToggle ?? props.registerToggle;
@@ -384,12 +385,21 @@ export function FlowerThreadStatusCard(props: StatusProps & {
     <Show when={presence.mounted() && panelInGutter() === inGutter()}><div ref={panel} id={panelID} class="flower-status-panel" data-presence={panelState()} inert={!open()}>
       <h2 class="flower-status-heading">{props.copy.threadStatus.title}</h2>
       <div class="flower-status-card">
-      <Show when={failed()}><button onClick={refresh}>{props.copy.threadStatus.failed} · {props.copy.taskFiles.retry}</button></Show>
-      <RunningCommandList commands={commands()} label={props.copy.threadStatus.commands} count={displayedCount()} elapsed={elapsed} select={(command, button) => {
-        commandTrigger = button;
-        setSelected({ ...command }); setWindowOpen(true);
-      }}/>
-      {props.children}
+        <div class="flower-status-groups">
+          <Show when={failed()}><button onClick={refresh}>{props.copy.threadStatus.failed} · {props.copy.taskFiles.retry}</button></Show>
+          <RunningCommandList commands={commands()} label={props.copy.threadStatus.commands} count={displayedCount()} elapsed={elapsed} select={(command, button) => {
+            commandTrigger = button;
+            setSelected({ ...command }); setWindowOpen(true);
+          }}/>
+          {props.children}
+        </div>
+        <Show when={props.onOpenFiles}>
+          <footer class="flower-status-footer">
+            <button type="button" class="flower-status-shortcut" aria-label={props.copy.taskFiles.title} aria-haspopup="dialog" onClick={props.onOpenFiles}>
+              <Folder aria-hidden="true"/><span>{props.copy.taskFiles.title}</span><ChevronRight aria-hidden="true"/>
+            </button>
+          </footer>
+        </Show>
       </div>
     </div></Show>
   </aside><Show when={selected()} keyed>{command => <CommandWindow {...props} command={command} open={windowOpen()} close={closeWindow} refresh={refresh}

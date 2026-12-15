@@ -229,9 +229,7 @@ it('reads the exact selected command even before the process produces any output
 it('keeps the toggle anchored while its panel fades, reverses and respects reduced motion', async () => {
   const host = document.createElement('div');
   document.body.append(host);
-  const dispose = render(() => <FlowerThreadStatusCard thread="thread" busy={false} writable={false} copy={copy} adapter={adapter()}>
-    <button class="flower-status-shortcut">Conversation files</button>
-  </FlowerThreadStatusCard>, host);
+  const dispose = render(() => <FlowerThreadStatusCard thread="thread" busy={false} writable={false} copy={copy} adapter={adapter()} onOpenFiles={vi.fn()} />, host);
   const media = commands as unknown as { emulateMediaPreferences: (options: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
   const panel = () => host.querySelector<HTMLElement>('.flower-status-panel');
   const toggle = host.querySelector<HTMLButtonElement>('.flower-thread-status-toggle')!;
@@ -276,9 +274,7 @@ it('moves neighboring content continuously as commands arrive, finish and return
     await Promise.resolve();
   };
   const surface = { ...adapter(true), listRunningCommands: async () => inventory };
-  const dispose = render(() => <FlowerThreadStatusCard thread="parent" adapter={surface} copy={copy} writable busy={busy()}>
-    <button class="flower-status-shortcut">Files</button>
-  </FlowerThreadStatusCard>, host);
+  const dispose = render(() => <FlowerThreadStatusCard thread="parent" adapter={surface} copy={copy} writable busy={busy()} onOpenFiles={vi.fn()} />, host);
   const files = host.querySelector('button.flower-status-shortcut')!;
   const card = host.querySelector<HTMLElement>('.flower-status-card')!;
   const top = () => files.getBoundingClientRect().top - card.getBoundingClientRect().top;
