@@ -89,6 +89,25 @@ it('accepts a newer authorized opening while the previous page is being rejected
   expect(displayed()).toEqual(['fresh', 2, 'success']);
 });
 
+it.each([
+  { status: 409, code: 'flower_reading_cursor_invalid' },
+  { status: 404, code: 'flower_reading_node_unavailable' },
+].flatMap(error => ['before', 'after'].map(timing => ({ ...error, timing }))))('replaces an obsolete boundary with a newer delta arriving $timing $status', async ({ status, code, timing }) => {
+  const { read, publish, session, displayed } = await reader();
+  read.mockRejectedValueOnce({ status, code });
+  publish('obsolete');
+  if (timing === 'after') {
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(read).toHaveBeenCalledOnce();
+    expect(session.failure()).toMatchObject({ status, code });
+  }
+  publish('fresh');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(session.failure()).toBeUndefined();
+  expect(displayed()).toEqual(['fresh', 2, 'success']);
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
 it('keeps denied reads actionable without retrying on deltas or replacing the last complete page', async () => {
   const { read, publish, session, displayed } = await reader();
   const denied = Object.assign(new Error('Denied'), { status: 403 });

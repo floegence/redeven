@@ -6,6 +6,11 @@ import type { ThreadReadingPublication } from './threadCache';
 
 type ReadingDemand = Readonly<{ leaf: string; live: boolean; page?: ReadingPage }>;
 
+function invalidReadingBoundary(error: unknown) {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === 'flower_reading_cursor_invalid' || code === 'flower_reading_node_unavailable';
+}
+
 export function activeFlowerReadingExecution(thread?: FlowerThreadSnapshot) {
   return thread?.active_run_id && thread.active_run_id === thread.current_execution?.run_id ? thread.current_execution : undefined;
 }
@@ -141,6 +146,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
       }
     }
     if (!leaf || owner.observed() === leaf) return;
+    if (owner.prepared && invalidReadingBoundary(untrack(owner.failure))) owner.setFailure(undefined);
     const authorizedPage = page?.leaf_id === leaf ? page : undefined;
     if (authorizedPage) owner.document.cancelRefresh();
     owner.pending = { leaf, live, page: authorizedPage };
@@ -155,7 +161,13 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
       while (current() === owner && owner.pending && owner.document.canRefresh()) {
         const expected: ReadingDemand = owner.pending;
         if (expected.leaf === owner.document.leaf()) { owner.pending = undefined; return; }
-        const result = await owner.document.refresh(scroll.followingLatest(), activeExecution(owner.threadID), expected.page, expected.live);
+        let result;
+        try {
+          result = await owner.document.refresh(scroll.followingLatest(), activeExecution(owner.threadID), expected.page, expected.live);
+        } catch (error) {
+          if (owner.pending !== expected && invalidReadingBoundary(error)) continue;
+          throw error;
+        }
         if (current() !== owner) return;
         if (owner.pending !== expected || result === false) continue;
         if (result === true) { owner.pending = undefined; return; }

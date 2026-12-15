@@ -13,6 +13,7 @@ export const continuityTests = Object.freeze({
     'src/welcome/gatewaySourceOverlayState.test.ts',
   ],
   client: [
+    '../internal/flower_ui/src/flowerReadingSession.client.test.ts',
     'src/welcome/DesktopSettingsDialog.client.test.tsx',
     'src/welcome/EnvironmentRelation.client.test.tsx',
     'src/welcome/DesktopActionPopover.client.test.tsx',
