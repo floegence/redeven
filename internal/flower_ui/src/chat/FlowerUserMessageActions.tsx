@@ -2,7 +2,7 @@ import { Check, Clock, Copy, Eye, FileText, Pencil } from '@floegence/floe-webap
 import { Show, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import { writeTextToClipboard } from '../clipboard';
 import type { FlowerSurfaceCopy } from '../copy';
-import { formatMessageTime } from './FlowerQueuedMessage';
+import { FlowerMessageTime } from '../FlowerMessageTime';
 
 export type UserEditActions = {
   request: () => void;
@@ -24,7 +24,6 @@ export function FlowerUserMessageActions(props: {
   copyPending?: boolean; formatted: boolean; toggle?: () => void; formatPending?: boolean;
   editing?: UserEditActions; onError: (error: unknown) => void; children?: JSX.Element;
 }) {
-  const time = createMemo(() => formatMessageTime(props.createdAt));
   const [copied, setCopied] = createSignal(false), [loading, setLoading] = createSignal(false);
   const lifetime = new AbortController();
   let timer: number | undefined;
@@ -51,7 +50,7 @@ export function FlowerUserMessageActions(props: {
   };
   const request = () => editing()?.request();
   return <div class="flower-message-action-row flower-message-action-row-user" onPointerEnter={request} onFocusIn={request} onPointerDown={request}>
-    <Show when={time()}>{value => <time class="flower-message-time" datetime={new Date(props.createdAt).toISOString()}>{value()}</time>}</Show>
+    <FlowerMessageTime class="flower-message-time" timestamp={props.createdAt} />
     <Show when={original() || props.copyPending}><button type="button" class="flower-message-action flower-message-copy-button flower-message-copy-button-user"
       data-copied={copied()} disabled={!original() || loading()} aria-busy={loading()} aria-label={copyLabel()} title={copyLabel()} onClick={() => void copy()}>
       <Copy class="flower-message-copy-icon flower-message-copy-icon-idle h-3.5 w-3.5"/><Check class="flower-message-copy-icon flower-message-copy-icon-copied h-3.5 w-3.5"/>

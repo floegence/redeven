@@ -2,7 +2,7 @@ import '../index.css';
 import './flower-feature.css';
 
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { DEFAULT_FLOWER_SURFACE_COPY as labels } from '../../../../flower_ui/src/copy';
 import { streamingFixture } from '../../../../flower_ui/testing/streamingFixture';
 import {
@@ -23,6 +23,112 @@ function complete(fixture: ReturnType<typeof streamingFixture>) {
     items: current.items?.map(item => ({ ...item, live: false })),
   });
 }
+
+it('reveals only the hovered or keyboard-focused toolbar without moving a scrolled transcript', async () => {
+  await page.viewport(1050, 800);
+  const fixture = streamingFixture(10, 0);
+  const current = fixture.current();
+  fixture.replace({ ...current, view_version: current.view_version + 1, queue: [],
+    items: current.items?.map(item => item.id === 'message-8' ? { ...item, text: 'Short question' } : item) });
+  complete(fixture);
+  const runtime = renderSurfaceWithAdapterProps(fixture.adapter, {
+    focusThreadRequest: { request_id: 'toolbars', thread_id: fixture.thread.thread_id },
+  });
+  runtime.style.height = '700px';
+  await waitFor(() => Boolean(runtime.querySelector('.flower-answer-actions')));
+  const viewport = runtime.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  await waitFor(() => viewport.scrollTop > 0 && !viewport.hasAttribute('data-flower-tail-preparing'));
+  await document.fonts.ready;
+  const user = viewport.querySelector<HTMLElement>('[data-flower-message-id="message-8"]')!;
+  const answer = viewport.querySelector<HTMLElement>('[data-flower-message-id="streaming-tail"]')!;
+  const userBody = user.querySelector<HTMLElement>('.flower-message-bubble-user')!;
+  const answerBody = answer.querySelector<HTMLElement>('.flower-message-bubble-assistant h1')!;
+  const bars = [user.querySelector('.flower-message-action-row-user')!, answer.querySelector('.flower-answer-actions')!];
+  const controls = bars.map(bar => [...bar.querySelectorAll('time, button')]);
+  expect(controls.map(elements => elements.length)).toEqual([3, 4]);
+  const copy = user.querySelector<HTMLButtonElement>('.flower-message-copy-button')!;
+  const outside = runtime.querySelector<HTMLElement>('.flower-composer')!;
+  await userEvent.hover(outside);
+  const geometry = () => [viewport.scrollTop, viewport.scrollHeight, ...[user, answer, userBody, answerBody, ...bars].flatMap(el => {
+    const { top, height } = el.getBoundingClientRect();
+    return [top, height];
+  })];
+  const before = geometry();
+  const check = async (shown: 'user' | 'answer' | 'neither') => {
+    await expect.poll(() => controls.map(elements => elements.map(el => el.checkVisibility({ opacityProperty: true }))))
+      .toEqual([controls[0].map(() => shown === 'user'), controls[1].map(() => shown === 'answer')]);
+    expect(geometry()).toEqual(before);
+  };
+  await check('neither');
+  await page.screenshot({ element: runtime, path: '__screenshots__/flower-answer-actions-idle.png' });
+  await userEvent.hover(user, { position: { x: 5, y: 10 } });
+  await check('neither');
+  await userEvent.hover(userBody);
+  await check('user');
+  await userEvent.hover(user, { position: { x: user.clientWidth - 20, y: userBody.offsetHeight + 2 } });
+  await check('user');
+  await userEvent.hover(copy);
+  await check('user');
+  await page.screenshot({ element: runtime, path: '__screenshots__/flower-answer-actions-user.png' });
+  await userEvent.hover(answerBody);
+  await check('answer');
+  await userEvent.hover(bars[1].querySelector('time')!);
+  await check('answer');
+  await page.screenshot({ element: runtime, path: '__screenshots__/flower-answer-actions-reply.png' });
+  await userEvent.hover(outside);
+  await check('neither');
+  await userEvent.hover(bars[0].querySelector('time')!);
+  await check('user');
+  await userEvent.click(user.querySelector('button[aria-pressed]')!);
+  await userEvent.hover(outside);
+  await check('neither');
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(document.activeElement).toBe(copy);
+  await check('user');
+  await userEvent.keyboard('{Tab}{Tab}');
+  expect(document.activeElement).toBe(answer.querySelector('.flower-message-copy-button'));
+  await check('answer');
+});
+
+it.each([320, 1050])('shows local dates across midnight on both message action rows at %i px', async width => {
+  await page.viewport(width, 800);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  vi.setSystemTime(new Date(2026, 0, 1, 23, 59, 59, 900));
+  const sent = new Date(2025, 11, 31, 23, 59, 59);
+  const ended = new Date(2026, 0, 1, 0, 0, 1);
+  const snapshot = thread({ created_at_ms: sent.getTime(), interaction_at_ms: sent.getTime(), turns: [{
+    turn_id: 'turn', run_id: 'run', started_at: sent.toISOString(), ended_at: ended.toISOString(),
+    outcome: 'completed', elapsed_ms: 2000, waiting_ms: 0, work_duration_ms: 2000, final_item_ids: ['answer'], final_boundary_complete: true,
+  }], messages: [
+    { id: 'request', turn_id: 'turn', run_id: 'run', role: 'user', content: 'What changed?', status: 'complete', created_at_ms: sent.getTime() },
+    { id: 'answer', turn_id: 'turn', run_id: 'run', role: 'assistant', content: 'The calendar year changed.', status: 'complete', created_at_ms: sent.getTime() },
+  ] });
+  const view = liveBootstrap(snapshot);
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [snapshot],
+    loadThread: async () => ({ ...view, current: { ...view.current, items: view.current.items?.map(item => ({ ...item, created_at: sent.toISOString() })) } }),
+  }, { focusThreadRequest: { request_id: 'dates', thread_id: snapshot.thread_id } });
+  await waitFor(() => Boolean(runtime.querySelector('.flower-message-time') && runtime.querySelector('.flower-answer-time')));
+  await document.fonts.ready;
+  const times = [...runtime.querySelectorAll<HTMLTimeElement>('.flower-message-time, .flower-answer-time')];
+  expect(times.map(time => time.dateTime)).toEqual([sent.toISOString(), ended.toISOString()]);
+  expect(times.map(time => time.innerText)).toEqual(['25-12-31 23:59', '00:00']);
+  expect(times.map(time => time.title)).toEqual([sent.toLocaleString(), ended.toLocaleString()]);
+  vi.setSystemTime(new Date(2026, 0, 2, 0, 0, 1));
+  await expect.poll(() => times.map(time => time.innerText)).toEqual(['25-12-31 23:59', '01-01 00:00']);
+  for (const time of times) {
+    const bounds = time.getBoundingClientRect();
+    expect(bounds.width).toBeGreaterThan(0);
+    expect(bounds.left).toBeGreaterThanOrEqual(0);
+    expect(bounds.right).toBeLessThanOrEqual(width);
+  }
+  const touch = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
+  await touch.emulateTouchInput(true);
+  onTestFinished(() => touch.emulateTouchInput(false));
+  const actions = runtime.querySelectorAll('.flower-message-action-row-user > :is(time, button), .flower-answer-actions :is(time, button)');
+  await expect.poll(() => [...actions].every(el => el.checkVisibility({ opacityProperty: true }))).toBe(true);
+  await page.screenshot({ element: runtime, path: `__screenshots__/flower-message-dates-${width}.png` });
+});
 
 it('copies a continuous native selection across inline code and both message action rows', async () => {
   await page.viewport(1050, 800);

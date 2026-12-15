@@ -165,6 +165,7 @@ for (const embedded of [false, true]) {
     expect(pending()).toHaveLength(1);
     const status = document.querySelector('[data-flower-steering-status="pending"]');
     expect(status?.closest('.flower-message-action-row-user')).not.toBeNull();
+    expect(status!.checkVisibility({ opacityProperty: true })).toBe(true);
     await page.screenshot({ element: host, path: `__screenshots__/flower-steering-${embedded ? 'canvas' : 'full'}.png` });
   });
 

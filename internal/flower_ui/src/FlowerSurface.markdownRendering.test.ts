@@ -232,8 +232,7 @@ describe('FlowerSurface markdown rendering boundary', () => {
     const answer = fs.readFileSync(path.join(path.dirname(surfacePath), 'FlowerFinalAnswerFooter.tsx'), 'utf8');
     expect(src).toContain('<FlowerUserMessageActions id={message().id} createdAt={message().created_at_ms}');
     expect(src).toContain('<FlowerFinalAnswerFooter answer={finalAnswer?.()} message={message()}');
-    expect(user).toContain('formatMessageTime(props.createdAt)');
-    expect(user).toContain('flower-message-time');
+    expect(user).toContain('<FlowerMessageTime class="flower-message-time" timestamp={props.createdAt}');
     expect(user).toContain('props.labels.copyOriginal');
     expect(user).toContain('writeTextToClipboard(text)');
     expect(user).toContain('data-copied={copied()}');

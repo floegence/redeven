@@ -7,7 +7,7 @@ import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, un
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
 import { Check, ChevronLeft, Copy, ExternalLink, Pencil, Plus, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
 import { FlowerSideResizeHandle } from './FlowerSideResizeHandle';
-import { fmtFlowerShortTime } from './threads/FlowerThreadList';
+import { fmtFlowerShortTime } from './flowerTimestamp';
 import { flowerInteractionTime } from './threads/threadListModel';
 import type { FlowerAttachmentStagingScope, FlowerSurfaceAdapter, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import { createFlowerAttachmentController } from './attachments/createFlowerAttachmentController';
@@ -59,6 +59,7 @@ export function createFlowerSideConversations(options: {
   renderTool?: (row: import('./privateActivityScope').PrivateActivityRow) => import('solid-js').JSX.Element;
   openImage?: (source: FlowerAttachmentPreviewSource) => void;
   clock?: Accessor<number>;
+  today?: Accessor<Date>;
   launcher?: () => HTMLElement | undefined;
   selectionPending?: Accessor<boolean>;
   visible?: Accessor<boolean>;
@@ -821,7 +822,7 @@ export function createFlowerSideConversations(options: {
           <span class="flower-side-row-meta">
             <span class="flower-side-status" data-status={row().status}>{copy().threadList.statuses[row().status]}</span>
             <Show when={message()}>{text => <span class="flower-side-delete-state" role={state()?.status === 'unconfirmed' ? 'alert' : 'status'} aria-live="polite">{text()}</span>}</Show>
-            <Show when={flowerInteractionTime(row())}>{stamp => <time dateTime={new Date(stamp()).toISOString()}>{fmtFlowerShortTime(stamp(), copy().threadList)}</time>}</Show>
+            <Show when={flowerInteractionTime(row())}>{stamp => <time dateTime={new Date(stamp()).toISOString()}>{fmtFlowerShortTime(stamp(), copy().threadList, options.today?.())}</time>}</Show>
           </span>
         </button>
         <Show when={state()?.status === 'unconfirmed'}><Button class="flower-side-delete-refresh" size="sm" variant="ghost" onClick={() => {setProblem('');refreshAll();}}>{copy().threadList.refreshLabel}</Button></Show>

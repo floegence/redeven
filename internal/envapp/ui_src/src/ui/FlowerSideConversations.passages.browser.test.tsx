@@ -640,6 +640,10 @@ it.each([false, true])('places the private answer toolbar only at a confirmed fi
   }
   expect(root.querySelectorAll('.flower-side-transcript .flower-answer-actions')).toHaveLength(1);
   expect(footer!.querySelector('time')?.dateTime).toBe(end);
+  await userEvent.hover(root.querySelector('.flower-side-back')!);
+  await expect.poll(() => getComputedStyle(footer!).opacity).toBe('0');
+  await userEvent.hover(root.querySelector('[data-flower-message-id="answer-b"] p')!);
+  await expect.poll(() => getComputedStyle(footer!).opacity).toBe('1');
   await userEvent.click(footer!.querySelector('.flower-message-copy-button')!);
   await vi.waitFor(() => expect(clipboard).toHaveBeenCalledExactlyOnceWith(full+'\n\nPrivate second segment'));
   await userEvent.click(footer!.querySelector(`[aria-label="${labels.chat.viewOriginal}"]`)!);
@@ -661,7 +665,8 @@ it('shows the private user message time and actions together and previews its ow
   const parent = thread({thread_id: 'parent', persistent_side_threads: 'create'});
   const child = thread({thread_id: 'private-question', title: 'Private question'});
   const original = '**Private**  question';
-  const node = {...messageNode('user:private', original), item: {kind: 'user' as const, canonical_ordinal: 1, text: original}};
+  const node = {...messageNode('user:private', original), created_at: new Date(2020, 0, 5, 19, 3).toISOString(),
+    item: {kind: 'user' as const, canonical_ordinal: 1, text: original}};
   const canonical = {item_id: node.key.id, input_fingerprint: 'private-input', storage_generation: 'private-generation',
     turn_id: 'turn-a', prompt: original, reference_ids: [], references: [], attachments: [], revision_request_key: 'previous'};
   const prepare = vi.fn(async () => canonical), edit = vi.fn(async () => {});
@@ -699,9 +704,14 @@ it('shows the private user message time and actions together and previews its ow
   const footer = row.querySelector('.flower-message-action-row-user');
   expect(footer).not.toBeNull();
   expect(footer!.querySelector('time')?.dateTime).toBe(node.created_at);
+  expect(footer!.querySelector('time')?.innerText).toBe('20-01-05 19:03');
   const copy = footer!.querySelector<HTMLButtonElement>('.flower-message-copy-button-user')!;
   const toggle = footer!.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
   const pencil = footer!.querySelector<HTMLButtonElement>('[data-flower-message-edit]')!;
+  await userEvent.hover(root.querySelector('.flower-side-back')!);
+  await expect.poll(() => getComputedStyle(copy).opacity).toBe('0');
+  await userEvent.hover(row.querySelector('.flower-message-bubble-user')!);
+  await expect.poll(() => getComputedStyle(copy).opacity).toBe('1');
   expect(pencil).not.toBeNull(); expect(prepare).not.toHaveBeenCalled();
   const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
   onTestFinished(() => clipboard.mockRestore());

@@ -12,6 +12,7 @@ import { recoverHistoryRead } from './historyReadRecovery';
 import { historyReadingSelection } from './historyReadingWindow';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import { retainKeyedItems } from './presentationIdentity';
+import { FlowerMessageTime } from './FlowerMessageTime';
 
 type ParentEventReader = (threadID: string, query: FlowerParentEventQuery, signal?: AbortSignal) => Promise<FlowerParentEventPage>;
 
@@ -660,10 +661,6 @@ export function ParentEventRow(props: Readonly<{
     const release = props.retainBody?.(props.event.id);
     if (release) onCleanup(release);
   }));
-  const time = () => {
-    const date = new Date(props.event.received_at);
-    return Number.isFinite(date.getTime()) ? date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
-  };
   return <article class="flower-parent-event" data-parent-event={props.event.id} data-parent-event-kind={props.event.kind}>
     <div class="flower-parent-event-heading">
       <SubagentAvatar threadID={props.event.source_thread_id} class="flower-parent-event-avatar" />
@@ -683,7 +680,7 @@ export function ParentEventRow(props: Readonly<{
           {parentEventLabel(props.event, props.copy)}
         </span>
       </Show>
-      <time dateTime={props.event.received_at}>{time()}</time>
+      <FlowerMessageTime timestamp={props.event.received_at} />
     </div>
     <Show when={report()}>
       <div class="flower-parent-event-report">

@@ -25,6 +25,10 @@ Sent text and answered receipts use `floe-well-on-plane` with 4% foreground mix,
 
 Root and side conversations place the user message time, Copy original, Markdown preview/original toggle and available edit/version actions in a single right-aligned row, without a More menu. Copy always reads authored text, including the complete scoped body for paged history. Format only complete text. Pending sends cannot authorize history edits.
 
+User messages, queued turns, final answers and SubAgent events show local 24-hour time (`HH:mm`). At local midnight, earlier messages gain `MM-DD` or `YY-MM-DD` for other years. Hover reveals the full local timestamp. Keep the original instant in `datetime` and omit missing or invalid times.
+
+On hover-capable fine pointers, reveal user and final-answer actions and their timestamps while hovering the message or its toolbar, or when a control has visible keyboard focus. Preserve the toolbar hit area, tab order and layout at rest. Touch controls, delivery status and recovery stay visible. Respect reduced motion.
+
 ## Completed assistant answers
 
 Root and private transcripts show one action row under the last text segment of a confirmed final answer. Copy, View original and HTML export use all final segments in order. View original opens a selectable plain-text dialog over the formatted reply. Copy Markdown preserves authored whitespace and fences, joining final segments with a blank line. Escape returns focus to the trigger. Deferred bodies and export citations are read through the displayed conversation. The time on the right is the turn end, falling back to the message time if unavailable. Show Fork only when authorized: a private side conversation is not a source for an ordinary fork.

@@ -1,5 +1,6 @@
 import { createSignal, onCleanup, Show, type Component, type JSX } from 'solid-js';
 import { Check, Download, GitBranchPlus } from 'lucide-solid';
+import { FlowerMessageTime } from './FlowerMessageTime';
 
 export const FlowerAnswerActions: Component<{
   copyButton: JSX.Element;
@@ -20,8 +21,6 @@ export const FlowerAnswerActions: Component<{
   const [exported, setExported] = createSignal(false);
   let reset: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => { disposed = true; if (reset !== undefined) clearTimeout(reset); });
-  const date = () => new Date(props.timestamp);
-  const validTime = () => props.timestamp > 0 && Number.isFinite(date().getTime());
   return <div class="flower-answer-actions">
     <div class="flower-answer-action-buttons">
       {props.copyButton}
@@ -46,6 +45,6 @@ export const FlowerAnswerActions: Component<{
         </button>
       </Show>
     </div>
-    <Show when={validTime()}><time class="flower-answer-time" dateTime={date().toISOString()} title={date().toLocaleString()}>{date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time></Show>
+    <FlowerMessageTime class="flower-answer-time" timestamp={props.timestamp} />
   </div>;
 };

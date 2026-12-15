@@ -132,7 +132,9 @@ import {
   inspectFlowerText,
   replaceFlowerTextSelection,
 } from './attachments/flowerAttachmentModel';
-import { FlowerQueuedMessage, formatMessageTime } from './chat/FlowerQueuedMessage';
+import { FlowerQueuedMessage } from './chat/FlowerQueuedMessage';
+import { flowerMessageDate } from './flowerTimestamp';
+import { FlowerToday } from './FlowerMessageTime';
 import { FlowerUserMessageActions } from './chat/FlowerUserMessageActions';
 import { FlowerUserMessageBody } from './chat/FlowerUserMessageBody';
 import { hasVisibleFlowerText } from './authoredText';
@@ -3600,6 +3602,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [viewerBaselineEpoch, setViewerBaselineEpoch] = createSignal<number>();
   const sidebarFront = createFlowerFrontRows(sidebarListItems, () => props.threadListPreferenceScope ?? props.adapter.runtime.runtime_id,
     () => props.threadListPreferenceStorage, () => viewerBaselineEpoch() !== undefined && threadListState() === 'ready');
+  const today = createMemo(() => sidebarFront().now);
   let publishedIslandEpoch: number | undefined;
   const islandRows = createMemo<readonly FlowerIslandRow[]>(() => {
     if (!props.onIslandRows || viewerBaselineEpoch() === undefined) return [];
@@ -5737,7 +5740,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     && selectedThread()?.persistent_side_threads && !selectedThread()?.parent_thread_id && !selectedThread()?.tessiven_canvas_id ? selectedThreadID() || '' : '');
   const sideCanCreate = () => !pendingThreadSelection() && !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
   let sideLauncher: HTMLButtonElement | undefined;
-  const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy, presentRunError, clock: activityClockNow,
+  const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy, presentRunError, clock: activityClockNow, today,
     activityReads, visible: readPresentationVisible, selectionPending: () => !!pendingThreadSelection(),
     renderTool: row => <PrivateActivityScope.Provider value={row}>{activityRow(row.messageID, () => 0, row.timeline, row.item, row.scroll, undefined, row.node ? {
       identity: detailDisclosureKey(row.threadID, 'tool', row.messageID()), node: row.node, get reader() { return row.reader; },
@@ -14286,7 +14289,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const blockKeys = createMemo(() => blocks().map((block) => block.key));
     const blocksByKey = createMemo(() => new Map(blocks().map((block) => [block.key, block] as const)));
     const streamingBlockKey = createMemo(() => activeCursor() ? lastContentBlockKey(blocks()) : '');
-    const messageTime = createMemo(() => formatMessageTime(message().created_at_ms));
     const pendingDelivery = createMemo(() => !reading && message().role === 'user' && !message().turn_id
       ? composerPreviews().find(value => `user:${value.requestId}` === message().id) : undefined);
     const finalItem = createMemo(() => {
@@ -14470,7 +14472,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 )}
                 hasReferences={Boolean(contextDisplay())}
               />
-              <Show when={copyText() || messageTime()}>
+              <Show when={copyText() || flowerMessageDate(message().created_at_ms)}>
                 <Show when={message().rule_sources?.length}><details class="text-xs text-muted-foreground"><summary>{copy().settings.globalRules.turn}</summary>
                   <ul><For each={message().rule_sources}>{doc => <li class="break-words"><code>{doc.source}</code> · {doc.scope === 'personal' ? copy().settings.globalRules.title : doc.scope} · {doc.status === 'complete' ? copy().settings.globalRules.complete : doc.status === 'unreadable' ? copy().settings.globalRules.unreadable : copy().settings.globalRules.pending}</li>}</For></ul>
                 </details></Show>
@@ -17254,6 +17256,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   );
 
   return (
+    <FlowerToday.Provider value={today}>
     <main
       id={props.islandOverlay ? 'redeven-flower-island-surface' : 'redeven-flower-surface'}
       ref={(node) => {
@@ -17676,5 +17679,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       </Show>
       </Show>
     </main>
+    </FlowerToday.Provider>
   );
 };

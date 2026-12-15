@@ -3,6 +3,7 @@ import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCl
 import { cn } from '@floegence/floe-webapp-core';
 import { Plus, Search } from '@floegence/floe-webapp-core/icons';
 
+import { fmtFlowerShortTime } from '../flowerTimestamp';
 import type { FlowerThreadListCopy } from '../copy';
 import type { FlowerCompanionThreadListItem } from '../flowerCompanionPresence';
 import { filterFlowerThreadItems, flowerInteractionTime, flowerThreadIndicator, groupFlowerThreadItems, type FlowerThreadGroup } from './threadListModel';
@@ -28,21 +29,6 @@ export function groupFlowerThreadSwitcherItems(
 ): FlowerThreadGroup[] {
   const groups = groupFlowerThreadItems(filterFlowerThreadItems(items, ''), front?.fronts, front?.now);
   return query.trim() ? groups.map(group => ({ ...group, threads: filterFlowerThreadItems(group.threads, query) })).filter(group => group.threads.length) : groups;
-}
-
-function fmtUpdatedTime(ms: number, copy: FlowerThreadListCopy): string {
-  if (!ms) return '';
-  const diff = Math.max(0, Date.now() - ms);
-  const minutes = Math.floor(diff / 60_000);
-  const hours = Math.floor(minutes / 60);
-  const days = Math.floor(hours / 24);
-  if (days > 7) {
-    return new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric' }).format(new Date(ms));
-  }
-  if (days > 0) return copy.days(days);
-  if (hours > 0) return copy.hours(hours);
-  if (minutes > 0) return copy.minutes(minutes);
-  return copy.now;
 }
 
 export type FlowerThreadSwitcherProps = Readonly<{
@@ -129,7 +115,7 @@ export const FlowerThreadSwitcher: Component<FlowerThreadSwitcherProps> = (props
     if (indicator.actionRequired || indicator.visual === 'wave') return indicator.title;
     if (queuedTurnCount(item) > 0) return props.copy.queued;
     if (groupKind === 'pinned') return props.copy.threadList.pinnedBadge;
-    return fmtUpdatedTime(flowerInteractionTime(item), props.copy.threadList);
+    return fmtFlowerShortTime(flowerInteractionTime(item), props.copy.threadList, props.front?.now);
   };
 
   return (

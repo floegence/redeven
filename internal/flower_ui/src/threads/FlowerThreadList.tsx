@@ -20,6 +20,7 @@ import { FlowerDirectoryMenuItems, type FlowerDirectoryMenuAction, type FlowerDi
 import type { FlowerThreadListCopy, FlowerThreadTimeGroup } from '../copy';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../copy';
 import type { FlowerSurfaceAdapter, FlowerThreadListItem } from '../contracts/flowerSurfaceContracts';
+import { fmtFlowerShortTime, formatElapsedTime } from '../flowerTimestamp';
 import { createStatusTimes } from './threadStatusTimes';
 import { comparePinnedFlowerThreads, filterFlowerThreadItems, flowerDirectoryName, flowerThreadIndicator, groupFlowerThreadItems, groupFlowerThreadsByDirectory, moveFlowerDirectory, FLOWER_DIRECTORY_PAGE_SIZE, type FlowerThreadGroup } from './threadListModel';
 import { canForkThreadItem, canPinThreadItem, canRenameThreadItem, canStopThreadItem } from './threadListActions';
@@ -43,25 +44,8 @@ function timeGroupLabel(group: TimeGroup, copy: FlowerThreadListCopy): string {
   return copy.groups[group] ?? copy.groups.older;
 }
 
-export function fmtFlowerShortTime(
-  ms: number,
-  copy: FlowerThreadListCopy = DEFAULT_FLOWER_SURFACE_COPY.threadList,
-): string {
-  if (!ms) return '';
-  const diff = Date.now() - ms;
-  const minutes = Math.floor(diff / 60_000);
-  const hours = Math.floor(minutes / 60);
-  const days = Math.floor(hours / 24);
-  if (days > 7) {
-    return new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric' }).format(new Date(ms));
-  }
-  if (days > 0) return copy.days(days);
-  if (hours > 0) return copy.hours(hours);
-  if (minutes > 0) return copy.minutes(minutes);
-  return copy.now;
-}
-
 export type FlowerThreadCardProps = Readonly<{
+  today?: Date;
   timingLabel?: string;
   directoryLabel?: string;
   item: FlowerThreadListItem;
@@ -201,7 +185,7 @@ export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
       <div class="flower-thread-card-trailing" data-has-timestamp={!indicator().actionRequired && !progressLabel() ? 'true' : undefined}>
         <div class="flower-thread-card-summary" aria-hidden="true">
           <Show when={indicator().actionRequired} fallback={
-            <span class="flower-thread-card-time" data-progress={progressLabel() ? 'true' : undefined} title={progressLabel() || props.timingLabel || (flowerInteractionTime(props.item) ? new Date(flowerInteractionTime(props.item)).toLocaleString() : undefined)}>{props.item.summary_unavailable ? copy().statuses.read_only : progressLabel() || props.timingLabel || fmtFlowerShortTime(flowerInteractionTime(props.item), copy())}</span>
+            <span class="flower-thread-card-time" data-progress={progressLabel() ? 'true' : undefined} title={progressLabel() || props.timingLabel || (flowerInteractionTime(props.item) ? new Date(flowerInteractionTime(props.item)).toLocaleString() : undefined)}>{props.item.summary_unavailable ? copy().statuses.read_only : progressLabel() || props.timingLabel || fmtFlowerShortTime(flowerInteractionTime(props.item), copy(), props.today)}</span>
           }>
             <span class="flower-thread-card-action-indicator" title={indicator().ariaStatus}>
               <Show when={props.item.status === 'waiting_approval'} fallback={<MessageSquare class="flower-thread-card-action-icon" />}>
@@ -452,8 +436,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
     minute();
     const since = statusTimes().get(threadID);
     if (since === undefined) return copy().statuses.running;
-    const days = Math.floor((Date.now() - since) / 86_400_000);
-    return days > 0 ? copy().days(days) : fmtFlowerShortTime(since, copy());
+    return formatElapsedTime(since, copy());
   };
   const itemByID = createMemo(() => new Map(props.items.map((item) => [item.thread_id, item] as const)));
   const pinnedItems = createMemo(() => props.items.filter(item => item.pinned).sort(comparePinnedFlowerThreads));
@@ -1089,6 +1072,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
               const threadID = key.slice(7);
               const item = createMemo<FlowerThreadListItem>((previous) => itemByID().get(threadID) ?? previous!);
               return <FlowerThreadCard
+                today={props.front?.now}
                 timingLabel={runDuration(threadID)}
                 directoryLabel={statusFilter() ? directoryLabel(flowerThreadProjectDirectory(item())) : undefined}
                 item={item()}
@@ -1185,7 +1169,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
                     <Show when={indicator().visual === 'dot'}><span class="flower-workspace-unread" /></Show>
                     <Show when={indicator().actionRequired}><Show when={item().status === 'waiting_approval'} fallback={<MessageSquare class="h-3 w-3" />}><ShieldCheck class="h-3 w-3" /></Show></Show>
                   </span>
-                  <span class="flower-workspace-thread-title">{item().title}</span><span class="flower-workspace-thread-time">{item().summary_unavailable ? copy().statuses.read_only : fmtFlowerShortTime(flowerInteractionTime(item()), copy())}</span>
+                  <span class="flower-workspace-thread-title">{item().title}</span><span class="flower-workspace-thread-time">{item().summary_unavailable ? copy().statuses.read_only : fmtFlowerShortTime(flowerInteractionTime(item()), copy(), props.front?.now)}</span>
                 </button>
                 <Show when={props.canPin && props.onMenuAction && canPinThreadItem(item())}><button type="button" class="flower-workspace-thread-pin" aria-label={`${item().pinned ? copy().unpin : copy().pin}: ${item().title}`}
                   title={item().pinned ? copy().unpin : copy().pin} aria-pressed={item().pinned} disabled={props.pinBusy} onClick={() => togglePin(item(), undefined, true)}>

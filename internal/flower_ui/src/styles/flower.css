@@ -4266,6 +4266,39 @@
   padding: 0 0.16rem;
 }
 
+/* Opacity keeps the toolbar space, pointer targets and tab order intact. */
+@media (hover: hover) and (pointer: fine) {
+  .flower-message-action-row-user:not(.flower-queued-turn-meta) {
+    position: relative;
+  }
+
+  /* Bridge the flex gap so the pointer can travel from the bubble to the controls. */
+  .flower-message-action-row-user:not(.flower-queued-turn-meta)::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: var(--flower-message-block-gap);
+  }
+
+  /* The user stack spans the column. Only its content and toolbar should react.
+     Leave delivery feedback and recovery controls visible alongside the actions. */
+  .flower-message-block-stack-user:not(:has(
+    :is(.flower-message-bubble, .flower-message-image, .flower-message-file, .flower-message-resource, .flower-comment-original):hover
+  )) > .flower-message-action-row-user:not(.flower-queued-turn-meta, :hover, :has(:focus-visible))
+    > :is(.flower-message-time, .flower-message-action),
+  .flower-message-block-stack-assistant:not(:hover) .flower-answer-actions:not(:has(:focus-visible)) {
+    opacity: 0;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .flower-message-action-row-user > .flower-message-time,
+  .flower-answer-actions {
+    transition: opacity 120ms ease;
+  }
+}
+
 /* User media and resources live outside the text-only message bubble. */
 .flower-message-images,
 .flower-message-resources {
@@ -4474,7 +4507,10 @@
   color: currentColor;
   font-size: 0.6875rem;
   font-weight: 450;
-  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: end;
+  word-break: keep-all;
 }
 
 .flower-message-action {
@@ -5570,7 +5606,8 @@ button.flower-composer-context-source:focus-visible,
   width: 100%;
   min-width: 0;
   flex-direction: column;
-  gap: 0.375rem;
+  --flower-message-block-gap: 0.375rem;
+  gap: var(--flower-message-block-gap);
   word-break: break-word;
   overflow-wrap: anywhere;
 }
@@ -11149,8 +11186,8 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-parent-event button:disabled { cursor: default; opacity: 0.5; }
 .flower-parent-event-source:is(button):hover, .flower-parent-event-action:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
 .flower-parent-event-heading time { flex-shrink: 0; white-space: nowrap; color: var(--flower-reading-secondary); font-variant-numeric: tabular-nums; }
-.flower-parent-event-status { display: inline-flex; flex-shrink: 0; align-items: center; gap: 0.25rem; white-space: nowrap; color: var(--flower-reading-secondary); }
-.flower-parent-event-status svg { width: 0.75rem; height: 0.75rem; color: currentColor; }
+.flower-parent-event-status { display: inline-flex; flex-shrink: 0; align-items: center; gap: 0.25rem; max-width: 40%; overflow-wrap: anywhere; color: var(--flower-reading-secondary); }
+.flower-parent-event-status svg { flex-shrink: 0; width: 0.75rem; height: 0.75rem; color: currentColor; }
 .flower-parent-event[data-parent-event-kind='failed'] .flower-parent-event-status,
 .flower-parent-event[data-parent-event-kind='timed_out'] .flower-parent-event-status { color: var(--flower-reading-error); }
 .flower-parent-event[data-parent-event-kind='completed'] .flower-parent-event-status { color: var(--flower-reading-success); }
@@ -11169,7 +11206,7 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-parent-event-reading>span { flex: 1 1 15rem; min-width: 0; overflow-wrap: anywhere; }
 @container (max-width: 16rem) {
   .flower-parent-event-heading { flex-wrap: wrap; }
-  .flower-parent-event-status { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .flower-parent-event-status { max-width: 100%; }
 }
 @media (max-width: 639px) {
   .flower-parent-event-type { display: none; }

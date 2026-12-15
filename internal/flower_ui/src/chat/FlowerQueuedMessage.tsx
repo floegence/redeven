@@ -1,14 +1,7 @@
 import { Show, type Accessor, type JSX } from 'solid-js';
 import type { FlowerRenderableMessageBlock, FlowerTimelineEntry } from '../flowerTimelineProjection';
+import { FlowerMessageTime } from '../FlowerMessageTime';
 import { FlowerUserMessageBody } from './FlowerUserMessageBody';
-
-const messageTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-export function formatMessageTime(createdAtMs: number): string {
-  const value = Math.floor(Number(createdAtMs ?? 0));
-  if (!Number.isFinite(value) || value <= 0) return '';
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? messageTimeFormatter.format(date) : '';
-}
 
 type Attachment = Extract<FlowerRenderableMessageBlock, { type: 'image' | 'file' }>;
 
@@ -36,7 +29,7 @@ export function FlowerQueuedMessage(props: {
       <FlowerUserMessageBody blocks={props.entry.blocks} renderBlock={renderBlock} references={props.references} hasReferences={Boolean(props.hasReferences)} />
       <div class="flower-message-action-row flower-message-action-row-user flower-queued-turn-meta">
         <span class="flower-queued-turn-state">{props.label}</span>
-        <Show when={formatMessageTime(turn().created_at_ms)}>{time => <time class="flower-message-time" datetime={new Date(turn().created_at_ms).toISOString()}>{time()}</time>}</Show>
+        <FlowerMessageTime class="flower-message-time" timestamp={turn().created_at_ms} />
       </div>
     </div>
   </div>;

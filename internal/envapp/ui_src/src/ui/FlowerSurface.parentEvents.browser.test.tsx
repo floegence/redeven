@@ -419,6 +419,9 @@ it('does not retry a denied report or a collapsed transient request', async () =
 it.each([292, 420, 960])('keeps event timestamps next to their content with one source action at %s px', async width => {
   // A narrow companion can also sit inside a wide desktop viewport.
   await page.viewport(width === 292 ? 320 : 1100, 850);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2027, 0, 1));
+  onTestFinished(() => { vi.useRealTimers(); });
   const host = document.createElement('div'); host.style.width = width + 'px'; document.body.append(host);
   const onOpenSource = vi.fn();
   const [name, setName] = createSignal('US Culture Sports');
@@ -437,6 +440,8 @@ it.each([292, 420, 960])('keeps event timestamps next to their content with one 
       expect(box.left - previous.right).toBeGreaterThanOrEqual(0);
       expect(box.left - previous.right).toBeLessThanOrEqual(8);
       expect(time.getAttribute('datetime')).toBe(event('inline').received_at);
+      expect(time.title).toBe(new Date(event('inline').received_at).toLocaleString());
+      expect(time.innerText).toMatch(/^26-10-\d{2} \d{2}:\d{2}$/);
       expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
     }
   };
@@ -713,6 +718,9 @@ it('ignores a late body after changing the parent and retries demanded details o
 
 it('keeps report actions readable and non-overlapping in every shipped locale', async () => {
   await page.viewport(320, 780);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2027, 0, 1));
+  onTestFinished(() => { vi.useRealTimers(); });
   for (const locale of SUPPORTED_LOCALES) {
     const i18n = createTestI18nHelpers(locale);
     const localized = createLocalizedFlowerSurfaceCopy({ locale,

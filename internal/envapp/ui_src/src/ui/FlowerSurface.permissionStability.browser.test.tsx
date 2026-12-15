@@ -22,8 +22,8 @@ function applyTheme(theme: string) {
   for (const [name, value] of Object.entries(preset.semanticTokens ?? {})) if (value) root.style.setProperty(name, value);
 }
 
-async function mount(width = 1280, copy?: ReturnType<typeof createLocalizedFlowerSurfaceCopy>) {
-  await page.viewport(width, 850);
+async function mount(width = 1280, copy?: ReturnType<typeof createLocalizedFlowerSurfaceCopy>, height = 850) {
+  await page.viewport(width, height);
   document.documentElement.dataset.floeSurfaceStyle = 'soft-neumorphic';
   const threads = new Map(['thread-1', 'thread-2'].map((id, index) => [id, thread({
     thread_id: id, title: index ? 'Review branch' : 'Deploy plan', updated_at_ms: index + 2,
@@ -54,7 +54,7 @@ async function mount(width = 1280, copy?: ReturnType<typeof createLocalizedFlowe
     }),
   };
   const host = renderSurfaceWithAdapterProps(client, { copy, layout: true, focusThreadRequest: { request_id: 'permission-stability', thread_id: 'thread-1' } });
-  host.style.cssText = 'width:100%;height:800px';
+  host.style.cssText = `width:100%;height:${height - 50}px`;
   await waitFor(() => host.textContent?.includes('Message 29') === true);
   await document.fonts.ready;
   for (let i = 0; i < 5; i++) await frame();
@@ -193,7 +193,9 @@ it('removes popup travel when reduced motion is requested', async () => {
 
 it.each(['paper', 'porcelain-dark'])('keeps surrounding pixels stable while the permission popup opens in %s', async theme => {
   applyTheme(theme);
-  const host = await mount();
+  // Match the Chromium runner so Vitest does not resample header icons and
+  // hairlines through a fractional iframe transform during layer changes.
+  const host = await mount(1280, undefined, 720);
   const editor = host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
   await userEvent.fill(editor, 'Preserve the writing surface. 保留草稿与选择。');
   for (let i = 0; i < 10; i++) await frame();

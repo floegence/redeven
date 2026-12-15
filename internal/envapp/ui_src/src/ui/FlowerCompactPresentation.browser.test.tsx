@@ -1,11 +1,12 @@
 import '../index.css';
 import './flower-feature.css';
 
-import { For } from 'solid-js';
+import { createSignal, For } from 'solid-js';
 import { render } from 'solid-js/web';
 import { commands, page, userEvent } from 'vitest/browser';
 import { afterEach, expect, it, vi } from 'vitest';
-import { FlowerThreadCard, fmtFlowerShortTime } from '../../../../flower_ui/src/threads/FlowerThreadList';
+import { FlowerThreadCard } from '../../../../flower_ui/src/threads/FlowerThreadList';
+import { fmtFlowerShortTime, formatElapsedTime } from '../../../../flower_ui/src/flowerTimestamp';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import { thread } from './FlowerSurface.navigation.testHarness';
 
@@ -16,6 +17,27 @@ afterEach(async () => {
   dispose?.(); host?.remove();
   document.documentElement.style.removeProperty('font-size');
   await media.emulateTouchInput(false);
+});
+
+it('dates history by local calendar day even when midnight was only minutes ago', () => {
+  const copy = DEFAULT_FLOWER_SURFACE_COPY.threadList;
+  const sent = new Date(2025, 11, 31, 23, 58);
+  const [today, setToday] = createSignal(sent);
+  const item = { ...thread({ created_at_ms: sent.getTime() }), pinned: false, preview: '' };
+  const now = vi.spyOn(Date, 'now').mockReturnValue(sent.getTime() + 60_000);
+  try {
+    host = document.body.appendChild(document.createElement('div'));
+    dispose = render(() => <FlowerThreadCard item={item} active={false} today={today()} copy={copy} onSelect={vi.fn()} />, host);
+    const time = host.querySelector('.flower-thread-card-time')!;
+    expect(time.textContent).toBe(copy.minutes(1));
+    now.mockReturnValue(new Date(2026, 0, 1, 0, 5).getTime());
+    setToday(new Date(Date.now()));
+    expect(time.textContent).toBe('25-12-31');
+    expect(formatElapsedTime(sent.getTime(), copy)).toBe(copy.minutes(7));
+    expect(fmtFlowerShortTime(new Date(2025, 11, 30, 23, 58).getTime(), copy, sent)).toBe('12-30');
+  } finally {
+    now.mockRestore();
+  }
 });
 
 it('shows complete timestamps on narrow rows without moving titles on hover', async () => {
@@ -29,7 +51,7 @@ it('shows complete timestamps on narrow rows without moving titles on hover', as
   const copy = { ...DEFAULT_FLOWER_SURFACE_COPY.threadList,
     minutes: (count: number) => `${count} 分钟前`, hours: (count: number) => `${count} 小时前`, days: (count: number) => `${count} 天前`,
   };
-  const items = [4 * 60_000, 59 * 60_000, 23 * 3600_000, 6 * 86400_000, 9 * 86400_000].map((age, index) => ({
+  const items = [4 * 60_000, 59 * 60_000, 23 * 3600_000, 6 * 86400_000, 9 * 86400_000, 370 * 86400_000].map((age, index) => ({
     ...thread({ thread_id: `time-${index}`, title: 'A long title that yields space to the full timestamp', created_at_ms: Date.now() - age }), pinned: false, preview: '',
   }));
   dispose = render(() => <For each={items}>{item => <FlowerThreadCard

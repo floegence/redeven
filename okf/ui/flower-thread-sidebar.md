@@ -57,6 +57,8 @@ Single-line search has independent clear and exclusive removable attention/runni
 
 Confirmed send/queue/explicit retry/resume/decision advances one navigation timestamp. Replays keep original; historical default creation. Group by local midnight. Keep relative order of surviving first six unpinned in today/each directory; insert newcomers first. Remember only front IDs in host preference scope. Search filters this order.
 
+Sidebar, switcher, workspace and side conversation rows show relative times for today, `MM-DD` for other days this year and `YY-MM-DD` for other years. Running durations measure elapsed time across midnight.
+
 Filter authorized directories/pins without acknowledging reads. Freeze scoped root IDs five minutes and reauthorize each page. Baseline and fresh page share order. For active runs, action/running filters read bounded canonical pages (≤3 concurrent); elapsed from matching turn, verified decisions oldest first. Missing time never hides status. Close cancels.
 
 Use accessible icon selector at local width ≤18rem (22.5 coarse), labels elsewhere. Directory shows full path, batches of six, reset on collapse. Pin-only directory allows New without changing default. One summary pass includes unloaded collapsed work; no header polls/history. Floe disclosure 280ms; departing rows immediately inert/hidden. Reversal retains identity; respect reduced motion and user scroll.
