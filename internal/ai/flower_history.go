@@ -94,6 +94,7 @@ type FlowerHistorySequenceGap struct {
 }
 
 type FlowerHistoryRequest struct {
+	CommittedOnly   bool                            `json:"committed_only,omitempty"`
 	ReadingTail     bool                            `json:"reading_tail,omitempty"`
 	OutlineLeaf     string                          `json:"outline_leaf,omitempty"`
 	SkipFolded      string                          `json:"skip_folded,omitempty"`

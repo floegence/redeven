@@ -11,6 +11,7 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
@@ -75,6 +76,34 @@ func TestFlowerCurrentEnvelopesUseThePublicProjection(t *testing.T) {
 	}
 	if current.Queue[0].SupplementalContext[0].Text != "private-queued-secret" || current.Interactions[0].Resolution.Input["password"] != "private-input-secret" {
 		t.Fatal("public projection mutated the original runtime view")
+	}
+}
+
+type unavailableInputWindow struct {
+	flruntime.ThreadService
+	reads int
+}
+
+func (source *unavailableInputWindow) SubscribeWindowUpdates(context.Context, threadquery.Scope) (*flruntime.ThreadUpdateSubscription, error) {
+	source.reads++
+	return nil, flruntime.ErrThreadUpdateInvalidated
+}
+
+func TestAcceptedInputReceiptWithoutPresentation(t *testing.T) {
+	service := newSendTurnTestServiceWithActivation(t, true)
+	meta := testSendTurnMeta()
+	thread, err := service.CreateThread(t.Context(), meta, "Receipt", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := &unavailableInputWindow{ThreadService: service.threadRuntime}
+	service.threadRuntime = source
+	receipt := service.presentInputReceipt(t.Context(), meta, SubmitRequestUserInputResponseResponse{
+		Kind: "accepted", ConsumedWaitingPromptID: "answer", Current: flruntime.ThreadView{ThreadID: identity.ThreadID(thread.ThreadID), ViewVersion: 12},
+	})
+	encoded, err := json.Marshal(receipt)
+	if err != nil || source.reads != 1 || string(encoded) != `{"kind":"accepted","consumed_waiting_prompt_id":"answer"}` {
+		t.Fatalf("accepted input depended on a presentation: %s %v, reads=%d", encoded, err, source.reads)
 	}
 }
 

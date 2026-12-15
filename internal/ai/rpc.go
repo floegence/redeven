@@ -58,13 +58,7 @@ type aiSubmitRequestUserInputResponseReq struct {
 	Options  RunOptions               `json:"options"`
 }
 
-type aiSubmitRequestUserInputResponseResp struct {
-	PublicCurrent           json.RawMessage      `json:"-"`
-	Kind                    string               `json:"kind"`
-	ConsumedWaitingPromptID string               `json:"consumed_waiting_prompt_id,omitempty"`
-	AppliedPermissionType   string               `json:"applied_permission_type,omitempty"`
-	Current                 flruntime.ThreadView `json:"current"`
-}
+type aiSubmitRequestUserInputResponseResp = SubmitRequestUserInputResponseResponse
 
 type aiStopThreadReq struct {
 	StopThreadRequest
@@ -185,17 +179,7 @@ func RegisterRPCServiceProviderWithAccessGate(r *sessionrpc.Router, meta *sessio
 		if err != nil {
 			return nil, toAIRPCError(err)
 		}
-		public, err := service.MarshalFlowerHistoryCurrent(leaseCtx, meta, resp.Current.ThreadID.String())
-		if err != nil {
-			return nil, toAIRPCError(err)
-		}
-		return &aiSubmitRequestUserInputResponseResp{
-			PublicCurrent:           public,
-			Kind:                    strings.TrimSpace(resp.Kind),
-			ConsumedWaitingPromptID: strings.TrimSpace(resp.ConsumedWaitingPromptID),
-			AppliedPermissionType:   strings.TrimSpace(resp.AppliedPermissionType),
-			Current:                 resp.Current,
-		}, nil
+		return &resp, nil
 	})
 
 	accessgate.RegisterTyped[aiStopThreadReq, aiStopThreadResp](r, TypeID_AI_STOP_THREAD, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *aiStopThreadReq) (*aiStopThreadResp, error) {

@@ -65,6 +65,10 @@ func TestServerFlowerHistoryAcceptsCompleteReadingSelection(t *testing.T) {
 		return value
 	}
 	page := read(ai.FlowerHistoryRequest{Limit: 150})
+	snapshot := read(ai.FlowerHistoryRequest{ReadingTail: true, CommittedOnly: true})
+	if snapshot.Data.Current.ThreadID.String() != thread.ThreadID || snapshot.Data.Current.ViewVersion != 0 || snapshot.Data.Window.ReadingPage == nil || len(snapshot.Data.Window.ReadingPage.Nodes) == 0 {
+		t.Fatal("committed history must be readable without a live watermark")
+	}
 	missingObserver := performServerRequest(server, http.MethodPost, path, origin, `{"observer_id":"closed-reader","reading_revision":1,"reading_tail":true}`)
 	var failure apiResp
 	if err := json.Unmarshal(missingObserver.Body.Bytes(), &failure); err != nil || missingObserver.Code != http.StatusConflict || failure.ErrorCode != "flower_history_observer_unavailable" {

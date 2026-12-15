@@ -709,11 +709,32 @@ func (s *Service) validateTypedSendReplay(meta *session.Meta, input RunInput, or
 }
 
 func (s *Service) SubmitRequestUserInputResponse(ctx context.Context, meta *session.Meta, req SubmitRequestUserInputResponseRequest) (SubmitRequestUserInputResponseResponse, error) {
-	if s == nil {
-		return SubmitRequestUserInputResponseResponse{}, errors.New("nil service")
-	}
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	receipt, err := s.admitInputResponse(ctx, meta, req)
+	if err != nil {
+		return SubmitRequestUserInputResponseResponse{}, err
+	}
+	return s.presentInputReceipt(ctx, meta, receipt), nil
+}
+
+func (s *Service) presentInputReceipt(ctx context.Context, meta *session.Meta, receipt SubmitRequestUserInputResponseResponse) SubmitRequestUserInputResponseResponse {
+	public, err := s.MarshalFlowerHistoryCurrent(ctx, meta, receipt.Current.ThreadID.String())
+	if err != nil {
+		if s.log != nil {
+			s.log.Warn("ai: input accepted without a reading window", "thread_id", receipt.Current.ThreadID.String(), "invalidated", errors.Is(err, flruntime.ErrThreadUpdateInvalidated))
+		}
+		receipt.Current = flruntime.ThreadView{}
+	} else {
+		receipt.PublicCurrent = public
+	}
+	return receipt
+}
+
+func (s *Service) admitInputResponse(ctx context.Context, meta *session.Meta, req SubmitRequestUserInputResponseRequest) (SubmitRequestUserInputResponseResponse, error) {
+	if s == nil {
+		return SubmitRequestUserInputResponseResponse{}, errors.New("nil service")
 	}
 	if err := requireRWX(meta); err != nil {
 		return SubmitRequestUserInputResponseResponse{}, err

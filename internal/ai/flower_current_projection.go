@@ -183,7 +183,7 @@ func (r SendUserTurnResponse) MarshalJSON() ([]byte, error) {
 
 func (r SubmitRequestUserInputResponseResponse) MarshalJSON() ([]byte, error) {
 	public := r.PublicCurrent
-	if public == nil {
+	if public == nil && r.Current.ViewVersion > 0 {
 		var err error
 		public, err = flowerCurrentJSON(r.Current)
 		if err != nil {
@@ -193,7 +193,7 @@ func (r SubmitRequestUserInputResponseResponse) MarshalJSON() ([]byte, error) {
 	type wire SubmitRequestUserInputResponseResponse
 	return json.Marshal(struct {
 		wire
-		Current json.RawMessage `json:"current"`
+		Current json.RawMessage `json:"current,omitempty"`
 	}{wire(r), public})
 }
 
@@ -226,22 +226,6 @@ func (r aiSendUserTurnResp) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		wire
 		Current json.RawMessage `json:"current,omitempty"`
-	}{wire(r), public})
-}
-
-func (r aiSubmitRequestUserInputResponseResp) MarshalJSON() ([]byte, error) {
-	public := r.PublicCurrent
-	if public == nil {
-		var err error
-		public, err = flowerCurrentJSON(r.Current)
-		if err != nil {
-			return nil, err
-		}
-	}
-	type wire aiSubmitRequestUserInputResponseResp
-	return json.Marshal(struct {
-		wire
-		Current json.RawMessage `json:"current"`
 	}{wire(r), public})
 }
 

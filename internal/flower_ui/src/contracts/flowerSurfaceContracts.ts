@@ -1010,7 +1010,7 @@ export type FlowerHistoryPage = Pick<FlowerThreadSnapshot, 'context_compactions'
   has_before: boolean; has_after: boolean; items: readonly FlowerRuntimeCurrentItem[]; turns?: readonly FlowerRuntimeTurn[] }>;
 
 export type FlowerFoldedRange = Readonly<{ thread_id: string; leaf_id: string; turn_id: string; run_id: string; first_item_id: string; last_item_id: string; first_ordinal: number; last_ordinal: number; counts: Readonly<{ tool: number; thinking: number; assistant: number }>; activity: Readonly<{ error: number; success: number }> }>;
-export type FlowerHistoryRequest = Readonly<{ reading_tail?: boolean; outline_leaf?: string; skip_folded?: 'turn' | 'tools'; retain_item_ids?: readonly string[]; anchor_offset?: number; item_ids?: readonly string[]; anchor_id?: string; direction?: 'before' | 'after' | 'around'; limit?: number; observer_id?: string; reading_revision?: number }>;
+export type FlowerHistoryRequest = Readonly<{ reading_tail?: boolean; committed_only?: boolean; outline_leaf?: string; skip_folded?: 'turn' | 'tools'; retain_item_ids?: readonly string[]; anchor_offset?: number; item_ids?: readonly string[]; anchor_id?: string; direction?: 'before' | 'after' | 'around'; limit?: number; observer_id?: string; reading_revision?: number }>;
 // Field sources freeze decoded UTF-8 independently of subsequent live growth.
 export type FlowerActivityField = Readonly<{
   path: string; kind: 'object' | 'array' | 'string' | 'scalar';

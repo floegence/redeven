@@ -28,10 +28,10 @@ export function recoverableHistoryRead(error: unknown): boolean {
   const failure = error as { status?: number; code?: string } | null;
   if (!failure) return false;
   if (failure.status !== undefined && failure.status > 0) return failure.status === 408 || failure.status === 429 || failure.status >= 500 && failure.status <= 599;
-  return ['transport', 'network_error', 'connection_closed', 'transport_unavailable', 'timeout', 'operation_failed', 'closed', 'going_away', 'history_source_changed'].includes(failure.code ?? '');
+  return ['transport', 'network_error', 'connection_closed', 'transport_unavailable', 'timeout', 'operation_failed', 'closed', 'going_away', 'history_source_changed', 'flower_history_rebuilding'].includes(failure.code ?? '');
 }
 
-export async function recoverHistoryRead<T>(read: (attempt: number) => Promise<T>, signal: AbortSignal): Promise<T> {
+export async function recoverHistoryRead<T>(read: (attempt: number) => Promise<T>, signal: AbortSignal, onRetry?: (error: unknown) => void): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     signal.throwIfAborted();
     try {
@@ -41,6 +41,7 @@ export async function recoverHistoryRead<T>(read: (attempt: number) => Promise<T
     } catch (error) {
       signal.throwIfAborted();
       if (!recoverableHistoryRead(error)) throw error;
+      onRetry?.(error);
       const delay = historyReadRetryDelay(attempt);
       await new Promise<void>((resolve, reject) => {
         const cancel = () => { clearTimeout(timer); signal.removeEventListener('abort', cancel); reject(signal.reason); };
@@ -54,6 +55,6 @@ export async function recoverHistoryRead<T>(read: (attempt: number) => Promise<T
 
 // Reads remain owned by their visible demand until it is cancelled. Elapsed
 // time cannot establish transport failure while the session remains alive.
-export function recoverHistoryRequest<T>(read: (signal: AbortSignal) => Promise<T>, timeoutMessage: string, signal: AbortSignal): Promise<T> {
-  return recoverHistoryRead(() => withFlowerReadDeadline(read, timeoutMessage, signal, 0), signal);
+export function recoverHistoryRequest<T>(read: (signal: AbortSignal) => Promise<T>, timeoutMessage: string, signal: AbortSignal, onRetry?: (error: unknown) => void): Promise<T> {
+  return recoverHistoryRead(() => withFlowerReadDeadline(read, timeoutMessage, signal, 0), signal, onRetry);
 }

@@ -1740,6 +1740,17 @@ func (g *Server) writeAIStopReceipt(w http.ResponseWriter, meta *session.Meta, t
 	writeJSON(w, http.StatusOK, apiResp{OK: true, Data: resp})
 }
 
+func writeFlowerHistoryError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, ai.ErrFlowerHistoryObserverUnavailable):
+		writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: err.Error(), ErrorCode: "flower_history_observer_unavailable"})
+	case errors.Is(err, flruntime.ErrThreadUpdateInvalidated), errors.Is(err, flruntime.ErrThreadUpdateOverflow):
+		writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "Reading observation is unavailable", ErrorCode: "flower_history_rebuilding"})
+	default:
+		writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
+	}
+}
+
 func aiThreadActionHTTPStatus(err error) int {
 	switch {
 	case err == nil:
@@ -5724,11 +5735,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			}
 			detail, err := aiSvc.GetFlowerThreadHistory(r.Context(), meta, threadID, *input)
 			if err != nil {
-				if errors.Is(err, ai.ErrFlowerHistoryObserverUnavailable) {
-					writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: err.Error(), ErrorCode: "flower_history_observer_unavailable"})
-					return
-				}
-				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
+				writeFlowerHistoryError(w, err)
 				return
 			}
 			view, err := g.buildAIFlowerThreadDetailEnvelope(r.Context(), meta, detail)
@@ -5843,11 +5850,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				resp, err = aiSvc.GetFlowerSubagentHistory(r.Context(), meta, threadID, childID, ai.FlowerHistoryRequest{ReadingTail: true})
 			}
 			if err != nil {
-				status := http.StatusBadRequest
-				if errors.Is(err, sql.ErrNoRows) {
-					status = http.StatusNotFound
-				}
-				writeJSON(w, status, apiResp{OK: false, Error: err.Error()})
+				writeFlowerHistoryError(w, err)
 				return
 			}
 			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"detail": resp}})
@@ -6334,11 +6337,6 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				} else {
 					writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
 				}
-				return
-			}
-			resp.PublicCurrent, err = aiSvc.MarshalFlowerHistoryCurrent(r.Context(), meta, resp.Current.ThreadID.String())
-			if err != nil {
-				writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: err.Error()})
 				return
 			}
 			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: resp})

@@ -9,7 +9,7 @@ import { liveStream, publishedTranscript } from './FlowerSurface.publishedTransc
 
 const paint = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 
-it.each(['receipt-first', 'page-first', 'late-error', 'earlier-question', 'secret', 'remote-resolution'])('shows the submitted answer once in an expanded paged process (%s)', async order => {
+it.each(['receipt-first', 'accepted-without-view', 'page-first', 'late-error', 'earlier-question', 'secret', 'remote-resolution'])('shows the submitted answer once in an expanded paged process (%s)', async order => {
   await page.viewport(1280, 900);
   const seed = thread({ thread_id: `paged-reply-${order}`, messages: [] });
   const execution = { turn_id: 'ongoing-turn', run_id: 'ongoing-run' };
@@ -44,12 +44,18 @@ it.each(['receipt-first', 'page-first', 'late-error', 'earlier-question', 'secre
   const receipt = deferred<FlowerSubmitInputReceipt>();
   const submitInput = vi.fn(() => receipt.promise);
   let readingRevision: number | undefined;
+  let repairReads = 0;
+  let connections = 0;
   const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], submitInput,
     loadHistory: (id, request, signal) => {
       if (request.observer_id) readingRevision = request.reading_revision;
+      if (resolved && request.observer_id && order === 'accepted-without-view' && ++repairReads <= 2) {
+        return Promise.reject({ status: 503, code: 'flower_history_rebuilding' });
+      }
       return history().loadHistory(id, request, signal);
     }, reading: { ...history().reading, page: (...args) => history().reading.page(...args) },
     async *connectLiveStream(input) {
+      connections++;
       yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'reply-observer', summaries: [seed] };
       yield* stream.connect(input);
     },
@@ -102,11 +108,18 @@ it.each(['receipt-first', 'page-first', 'late-error', 'earlier-question', 'secre
       }
     }
     resolved = true;
-    const current = await snapshot();
-    stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: readingRevision });
+    if (order === 'accepted-without-view') {
+      receipt.resolve({ thread_id: seed.thread_id, consumed_prompt_id: promptID });
+      await waitFor(() => repairReads === 3, 5000);
+      expect(connections).toBe(1);
+      expect(root.querySelector('.flower-thread-sync-error, [data-flower-sync-state="reconnecting"]')).toBeNull();
+    } else {
+      const current = await snapshot();
+      stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: readingRevision });
+    }
     await waitFor(() => rows().some(row => row.closest('[data-flower-reading-node]') && row.innerText.includes(visibleAnswer)), 3000);
     if (order === 'late-error') receipt.reject(new Error('Reply lost'));
-    else if (sampling && order !== 'receipt-first') acknowledge();
+    else if (sampling && order !== 'receipt-first' && order !== 'accepted-without-view') acknowledge();
     await paint(); await paint();
     expect(rows()).toHaveLength(1);
     expect(rows()[0].getAttribute('data-flower-message-status')).toBe('complete');

@@ -29,6 +29,8 @@ declare global {
       releaseBaseline: () => void;
       releaseFirstPage: () => void;
       invalidatePeerSummary: () => void;
+      invalidateReading: () => void;
+      publishRecoveredReply: () => void;
       disconnectStream: () => void;
       refreshHealth: () => void;
       publishHTML: (text: string, generating: boolean) => void;
@@ -58,6 +60,8 @@ const activeTail = new URLSearchParams(location.search).has('active-tail');
 const sendLatest = new URLSearchParams(location.search).has('send-latest');
 const summaryIsolation = new URLSearchParams(location.search).has('summary-isolation');
 let invalidPeerSummary = false;
+let unavailableReadings = 0;
+const unavailableReading = () => ({ ok: false, failureKind: 'response', error: { status: 503, code: 'flower_history_rebuilding', message: 'Reading observation is unavailable' } } as const);
 let readingInterest: FlowerHistoryRequest = {};
 let goal: FlowerGoal = { version: 1, text: 'Confirm the release and preserve every requirement.', actor: 'user', status: 'active' };
 let releaseGoalRead: ((fail: boolean) => void) | undefined;
@@ -93,6 +97,24 @@ const fixture = window.navigationFixture = {
   invalidatePeerSummary() {
     invalidPeerSummary = true;
     for (const frame of flowerLiveWireFixture({ schema_version: 3, kind: 'summary.batch', summaries: [peerSummary(), thread] }, 'peer-update'))
+      receiveStream?.({ stream_id: receiveStreamID, kind: 'chunk', chunk: new TextEncoder().encode('data: ' + frame.data + '\n\n') });
+  },
+  invalidateReading() {
+    unavailableReadings = 2;
+    for (const frame of flowerLiveWireFixture({ schema_version: 3, kind: 'thread.batch', thread_id: thread.thread_id,
+      reading_revision: readingInterest.reading_revision, history_invalidated: { thread_id: thread.thread_id } }, 'local-invalidation'))
+      receiveStream?.({ stream_id: receiveStreamID, kind: 'chunk', chunk: new TextEncoder().encode('data: ' + frame.data + '\n\n') });
+  },
+  publishRecoveredReply() {
+    const base = current.view_version;
+    const sent = current.items!.find(item => item.id === 'sent-reply')!;
+    const text = ' Live after local recovery.';
+    current = { ...current, view_version: base + 1, items: current.items!.map(item => item === sent ? { ...item, text: sent.text + text } : item) };
+    const update = { thread_id: thread.thread_id, turn_id: current.turn_id, run_id: current.run_id, base_version: base, view_version: current.view_version,
+      facts: { activity: 'active', queue_count: 0, run_progress: current.run_progress },
+      items: [{ kind: 'append', item_id: sent.id, append: { offset_bytes: new TextEncoder().encode(sent.text).length, text } }] };
+    for (const frame of flowerLiveWireFixture({ schema_version: 3, kind: 'thread.batch', thread_id: thread.thread_id,
+      reading_revision: readingInterest.reading_revision, update }, 'recovered-reading'))
       receiveStream?.({ stream_id: receiveStreamID, kind: 'chunk', chunk: new TextEncoder().encode('data: ' + frame.data + '\n\n') });
   },
   disconnectStream() { receiveStream?.({ stream_id: receiveStreamID, kind: 'end' }); },
@@ -151,6 +173,11 @@ if (sendLatest) current = { ...current, items: Array.from({ length: 330 }, (_, i
   id: `history-${index}`, ordinal: index + 1, kind: 'assistant', turn_id: 'navigation-turn', run_id: 'navigation-run',
   text: `Historical response ${index}\n\nA paragraph for reading earlier conversation messages.`,
 })) };
+function publishedReading(view: FlowerRuntimeCurrentView) {
+  const { window, turns, ...draft } = mediaReadingView(view);
+  const metadata = Object.fromEntries((turns ?? []).map(({ turn_id, ...turn }) => [turn_id, turn]));
+  return { current: draft, window: { ...window, reading_page: { ...window.reading_page, turns: metadata } } };
+}
 function selectReadingWindow(input: FlowerHistoryRequest): FlowerRuntimeCurrentView {
   const items = current.items ?? [];
   const anchor = input.anchor_id ? items.findIndex(item => item.id === input.anchor_id) : items.length;
@@ -214,9 +241,10 @@ const settings: DesktopWelcomeRuntime['settings'] = {
     }
     if (route === 'ai/threads') return { ok: true, data: { threads: [thread] } };
     if (route === 'ai/storage-generation') return { ok: true, data: { storage_generation: 'a'.repeat(32) } };
+    if (summaryIsolation && route === 'ai/threads/peer-thread/history' && invalidPeerSummary) return unavailableReading();
     if (summaryIsolation && route === 'ai/threads/peer-thread/history') return { ok: true, data: {
-      thread: peerSummary(), current: { thread_id: 'peer-thread', view_version: 1, activity: 'idle', last_outcome: 'completed',
-        items: [{ id: 'peer-answer', ordinal: 1, kind: 'assistant', turn_id: 'peer-turn', run_id: 'peer-run', text: 'The peer has completed.' }], queue: [], interactions: [] },
+      thread: peerSummary(), ...publishedReading({ thread_id: 'peer-thread', view_version: 1, activity: 'idle', last_outcome: 'completed',
+        items: [{ id: 'peer-answer', ordinal: 1, kind: 'assistant', turn_id: 'peer-turn', run_id: 'peer-run', text: 'The peer has completed.' }], queue: [], interactions: [] }),
     } };
     if (summaryIsolation && route === 'ai/threads/peer-thread/history-release') return { ok: true, data: {} };
     if (summaryIsolation && route === 'ai/threads/peer-thread/read') return { ok: true, data: { read_status: thread.read_status } };
@@ -238,7 +266,16 @@ const settings: DesktopWelcomeRuntime['settings'] = {
       if (sendLatest || summaryIsolation) {
         const input = request.body as FlowerHistoryRequest ?? {};
         fixture.historyRequests.push(input);
+        if (input.observer_id && unavailableReadings > 0) {
+          unavailableReadings--;
+          return unavailableReading();
+        }
         if (input.observer_id) readingInterest = input;
+        if (summaryIsolation) {
+          const view = publishedReading(current);
+          if (input.committed_only) view.current.view_version = 0;
+          return { ok: true, data: { thread, ...view } };
+        }
         return { ok: true, data: { thread, current: selectReadingWindow(input) } };
       }
       fixture.goalReads++;
@@ -271,12 +308,13 @@ const settings: DesktopWelcomeRuntime['settings'] = {
       fixture.turnRequests.push(request.body);
       if (summaryIsolation) {
         const input = request.body as { client_request_id: string; input: { text: string } };
-        current = { ...current, view_version: current.view_version + 1, last_outcome: 'completed',
-          turns: [...current.turns ?? [], { turn_id: 'sent-turn', run_id: 'sent-run', started_at: '2026-10-23T12:02:00Z', ended_at: '2026-10-23T12:02:01Z',
-            outcome: 'completed', elapsed_ms: 1000, waiting_ms: 0, work_duration_ms: 1000, intermediate_item_ids: [], final_item_ids: ['sent-reply'], final_boundary_complete: true }],
+        Object.assign(thread, { run_status: 'running', active_run_id: 'sent-run', run_id: 'sent-run', turn_id: 'sent-turn',
+          run_progress: { phase: 'streaming', turn_id: 'sent-turn', run_id: 'sent-run' } });
+        current = { ...current, view_version: current.view_version + 1, last_outcome: undefined, activity: 'active',
+          turn_id: 'sent-turn', run_id: 'sent-run', run_progress: { phase: 'streaming' },
           items: [...current.items ?? [],
           { id: `user:${input.client_request_id}`, ordinal: 3, kind: 'user', turn_id: 'sent-turn', run_id: 'sent-run', text: input.input.text },
-          { id: 'sent-reply', ordinal: 4, kind: 'assistant', turn_id: 'sent-turn', run_id: 'sent-run', text: 'Command received.' }] };
+          { id: 'sent-reply', ordinal: 4, kind: 'assistant', turn_id: 'sent-turn', run_id: 'sent-run', text: 'Command received.', live: true }] };
         return { ok: true, data: { client_request_id: input.client_request_id, thread_id: thread.thread_id } };
       }
       if (sendLatest) {

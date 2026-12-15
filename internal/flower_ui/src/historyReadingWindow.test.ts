@@ -4,7 +4,8 @@ import { createHistoryReadAhead, HISTORY_EDGE_MARGIN_PX, historyFoldedNavigation
 describe('continuous reading interest', () => {
   it('reads the same requested window without reusing a lost observer or jumping to latest', () => {
     const observer = { observer_id: 'closed', reading_revision: 3 };
-    expect(snapshotHistorySelection(observer)).toEqual({ reading_tail: true });
+    expect(snapshotHistorySelection(observer)).toEqual({ reading_tail: true, committed_only: true });
+    expect(snapshotHistorySelection({ ...observer, reading_tail: true })).toEqual({ reading_tail: true, committed_only: true });
     for (const window of [{ anchor_id: 'anchor', direction: 'before', limit: 40 }, { item_ids: ['first', 'third'] }, { outline_leaf: 'leaf', anchor_offset: 3 }] as const) {
       expect(snapshotHistorySelection({ ...observer, ...window })).toEqual(window);
     }

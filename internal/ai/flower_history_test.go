@@ -68,6 +68,7 @@ func TestFlowerHistoryInlineBudgetOnlyForObservedTail(t *testing.T) {
 
 type flowerHistoryNoFullView struct {
 	flruntime.ThreadService
+	flruntime.ThreadReadingOpener
 	flruntime.ThreadReadingObserver
 	flruntime.ThreadReadingControlReader
 	flruntime.ThreadReadingControlPageReader
@@ -295,7 +296,8 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 	// Install the guard before activation starts workers. Only fixture setup
 	// may read the complete view; history reads keep the same runtime owner.
 	svc.threadRuntime = flowerHistoryNoFullView{
-		ThreadService: runtime, ThreadFactsSource: runtime.(flruntime.ThreadFactsSource),
+		ThreadReadingOpener: runtime.(flruntime.ThreadReadingOpener),
+		ThreadService:       runtime, ThreadFactsSource: runtime.(flruntime.ThreadFactsSource),
 		ThreadReadingObserver: runtime.(flruntime.ThreadReadingObserver), ThreadReadingControlReader: runtime.(flruntime.ThreadReadingControlReader),
 		ThreadReadingControlPageReader: runtime.(flruntime.ThreadReadingControlPageReader),
 		ThreadReadingUsageReader:       runtime.(flruntime.ThreadReadingUsageReader), ThreadReadingToolLinkReader: runtime.(flruntime.ThreadReadingToolLinkReader),
@@ -393,6 +395,18 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 	}
 	allowFullView.Store(false)
 	if opening {
+		var snapshot FlowerHistoryRequest
+		if err := json.Unmarshal([]byte(`{"reading_tail":true,"committed_only":true}`), &snapshot); err != nil {
+			t.Fatal(err)
+		}
+		committed, err := svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, snapshot)
+		if err != nil || committed.Current.ViewVersion != 0 || len(committed.Current.Items) != 0 || committed.Window.ReadingPage == nil || len(committed.Window.ReadingPage.Nodes) == 0 {
+			t.Fatalf("committed opening must not claim an actor watermark or drafts: %v", err)
+		}
+		snapshot.ObserverID, snapshot.ReadingRevision = "observer", 1
+		if _, err := svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, snapshot); !errors.Is(err, threadquery.ErrInvalidQuery) {
+			t.Fatalf("snapshot accepted observer ownership: %v", err)
+		}
 		controls, err := svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, FlowerHistoryRequest{ReadingTail: true})
 		if err != nil || controls.Window == nil || controls.Window.LeafID == "" || controls.Window.ReadingPage == nil || len(controls.Window.ReadingPage.Nodes) == 0 || controls.Window.ReadingPage.LeafID != controls.Window.LeafID || len(controls.Current.Items) != 0 || controls.Window.OpeningPage != nil || len(controls.Window.SequenceGaps) != 0 || controls.Current.ViewVersion == 0 {
 			t.Fatalf("reading controls hydrated committed members or lost authority: %v", err)
@@ -886,6 +900,30 @@ func TestFlowerHistoryPressureRecoveryNeverReadsFullView(t *testing.T) {
 	}
 	if envelope.HistoryInvalidated == nil || envelope.ReadingRevision != 1 {
 		t.Fatal("missing bounded recovery notice")
+	}
+}
+
+func TestFlowerHistoryInvalidatedPendingReadStaysLocal(t *testing.T) {
+	for _, revision := range []uint64{0, 3} {
+		service := &Service{}
+		pending := &flowerHistoryPending{revision: 4, result: make(chan flowerHistoryReadResult, 1)}
+		subscriber := &flowerLiveSubscriber{history: flowerHistoryInterest{revision: revision, requested: 4, pending: pending}, subagentHistory: flowerHistoryInterest{revision: 7, threadID: "child"}}
+		invalidateFlowerHistoryInterestLocked(service, subscriber, &subscriber.history, "thread", "")
+		select {
+		case result := <-pending.result:
+			if !errors.Is(result.err, flruntime.ErrThreadUpdateInvalidated) {
+				t.Fatalf("pending read lost its recovery classification: %v", result.err)
+			}
+		default:
+			t.Fatal("pending read stranded")
+		}
+		wantNotices := 0
+		if revision > 0 {
+			wantNotices = 1
+		}
+		if subscriber.closed || subscriber.subagentHistory.threadID != "child" || len(subscriber.queue) != wantNotices {
+			t.Fatalf("invalidated unrelated interest or published an unowned revision: %d", revision)
+		}
 	}
 }
 

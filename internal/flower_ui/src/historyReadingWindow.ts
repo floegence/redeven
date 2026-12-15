@@ -5,9 +5,14 @@ export const HISTORY_READING_ITEMS = 150;
 export const HISTORY_READING_BYTES = 448 * 1024;
 export const HISTORY_PAGE_ITEMS = 40;
 export const HISTORY_EDGE_MARGIN_PX = 960;
-export function snapshotHistorySelection(input: FlowerHistoryRequest): FlowerHistoryRequest {
+export function historyWindowSelection(input: FlowerHistoryRequest): FlowerHistoryRequest {
   const { observer_id: _observer, reading_revision: _revision, ...window } = input;
   return Object.keys(window).length ? window : { reading_tail: true };
+}
+
+export function snapshotHistorySelection(input: FlowerHistoryRequest): FlowerHistoryRequest {
+  const selection = historyWindowSelection(input);
+  return selection.reading_tail ? { ...selection, committed_only: true } : selection;
 }
 
 export function createHistoryReadAhead() {

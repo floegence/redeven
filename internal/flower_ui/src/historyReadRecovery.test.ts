@@ -45,6 +45,15 @@ describe('history read recovery', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('recovers a typed observation failure without an HTTP status', async () => {
+    vi.useFakeTimers();
+    const read = vi.fn().mockRejectedValueOnce({ code: 'flower_history_rebuilding' }).mockResolvedValue('live');
+    const pending = recoverHistoryRead(read, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await pending).toBe('live');
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it('retains demand past repeated failures and recovers without a manual action', async () => {
     vi.useFakeTimers();
     const read = vi.fn().mockRejectedValue({ status: 429 });
@@ -73,7 +82,7 @@ describe('history read recovery', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it.each([{ status: 401, code: 'transport' }, { status: 403, code: 'operation_failed' }, { status: 404, code: 'timeout' }, { status: 423, code: 'closed' }, { code: 'resource_exhausted' }, new TypeError('invalid source')])('does not retry authority or protocol errors', async error => {
+  it.each([{ status: 401, code: 'transport' }, { status: 403, code: 'operation_failed' }, { status: 403, code: 'flower_history_rebuilding' }, { status: 404, code: 'timeout' }, { status: 423, code: 'closed' }, { code: 'resource_exhausted' }, new TypeError('invalid source')])('does not retry authority or protocol errors', async error => {
     const read = vi.fn().mockRejectedValue(error);
     await expect(recoverHistoryRead(read, new AbortController().signal)).rejects.toBe(error);
     expect(read).toHaveBeenCalledOnce();

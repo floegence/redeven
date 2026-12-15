@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -23,6 +24,27 @@ import (
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
 )
+
+func TestFlowerHistoryErrorRecoveryScope(t *testing.T) {
+	for _, test := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{errors.Join(flruntime.ErrThreadUpdateInvalidated, errors.New("private projection cause")), 503, "flower_history_rebuilding"},
+		{flruntime.ErrThreadUpdateOverflow, 503, "flower_history_rebuilding"},
+		{ai.ErrFlowerHistoryObserverUnavailable, 409, "flower_history_observer_unavailable"},
+		{errors.New("permission denied"), 403, ""},
+		{errors.New("invalid history window"), 400, ""},
+	} {
+		recorder := httptest.NewRecorder()
+		writeFlowerHistoryError(recorder, test.err)
+		var response apiResp
+		if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil || recorder.Code != test.status || response.ErrorCode != test.code || bytes.Contains(recorder.Body.Bytes(), []byte("private projection cause")) {
+			t.Fatalf("history response: %d %s", recorder.Code, recorder.Body)
+		}
+	}
+}
 
 func TestServer_AIThreadInputResponseUsesURLThreadID(t *testing.T) {
 	t.Parallel()

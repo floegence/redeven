@@ -57,6 +57,9 @@ func (interest *flowerHistoryInterest) lock(ctx context.Context) (func(), error)
 }
 
 func (s *Service) readFlowerHistoryForObserver(ctx context.Context, meta *session.Meta, scope threadquery.Scope, request FlowerHistoryRequest, input flruntime.ThreadWindowInput) (flruntime.ThreadView, *FlowerHistoryWindow, error) {
+	if request.CommittedOnly && (!request.ReadingTail || request.ObserverID != "" || request.ReadingRevision != 0) {
+		return flruntime.ThreadView{}, nil, threadquery.ErrInvalidQuery
+	}
 	if request.ReadingTail && (request.SkipFolded != "" || request.OutlineLeaf != "" || request.AnchorOffset != 0 || request.AnchorID != "" || request.Direction != "" || request.Limit != 0 || request.ItemIDs != nil || request.RetainItemIDs != nil) {
 		return flruntime.ThreadView{}, nil, threadquery.ErrInvalidQuery
 	}
@@ -69,7 +72,7 @@ func (s *Service) readFlowerHistoryForObserver(ctx context.Context, meta *sessio
 	opening := request.isOpening()
 	if request.ObserverID == "" {
 		if request.ReadingTail {
-			current, window, sub, err := s.openFlowerReading(ctx, ctx, meta, scope, input.ThreadID, request.ParentThreadID)
+			current, window, sub, err := s.openFlowerReading(ctx, ctx, meta, scope, input.ThreadID, request)
 			if sub != nil {
 				sub.Close()
 			}
@@ -202,16 +205,19 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 	go func() {
 		defer s.serviceWorkers.Done()
 		defer sub.Close()
+		invalidate := func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if !subscriber.closed && interest.subscription == sub {
+				invalidateFlowerHistoryInterestLocked(s, subscriber, interest, threadID, parentID)
+			}
+		}
 		selectedItems := make(map[string]flruntime.ThreadItem)
 		for {
 			update, err := sub.Next(observerCtx)
 			if err != nil {
 				if observerCtx.Err() == nil {
-					s.mu.Lock()
-					if interest.subscription == sub {
-						invalidateFlowerHistoryInterestLocked(s, subscriber, interest, threadID, parentID)
-					}
-					s.mu.Unlock()
+					invalidate()
 				}
 				return
 			}
@@ -237,12 +243,7 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 			// Authorization is refreshed for every delivered read observation.
 			scope, settings, err := s.flowerHistoryAccess(observerCtx, &metaCopy, threadID)
 			if err != nil || parentID != "" && settings.ParentThreadID != parentID {
-				s.mu.Lock()
-				if interest.subscription == sub {
-					subscriber.closeErr = ErrFlowerLiveSync
-					closeFlowerLiveSubscriberLocked(s, subscriber, flowerLiveSubscriberCloseRuntime)
-				}
-				s.mu.Unlock()
+				invalidate()
 				return
 			}
 			if settings.EndpointID != metaCopy.EndpointID {
@@ -253,20 +254,12 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 			if update.Window != nil && update.Window.Value != nil {
 				baseline, bounds = flowerHistoryCurrent(update)
 				if parentID != "" && (bounds.Summary == nil || bounds.Summary.ParentThreadID.String() != parentID || bounds.Summary.ID.String() != threadID) {
-					s.mu.Lock()
-					if interest.subscription == sub {
-						invalidateFlowerHistoryInterestLocked(s, subscriber, interest, threadID, parentID)
-					}
-					s.mu.Unlock()
+					invalidate()
 					return
 				}
 				if correlated && pending != nil && !pending.readingTail {
 					if err := flowerHistorySequenceGaps(observerCtx, s.threadRuntime, scope, update, bounds); err != nil {
-						s.mu.Lock()
-						if interest.subscription == sub {
-							invalidateFlowerHistoryInterestLocked(s, subscriber, interest, threadID, parentID)
-						}
-						s.mu.Unlock()
+						invalidate()
 						return
 					}
 				}
@@ -321,7 +314,7 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 			}
 			evidence, err := s.flowerHistoryComputerEvidence(observerCtx, scope, flruntime.ThreadView{ThreadID: identity.ThreadID(threadID), ViewVersion: update.ViewVersion, Interactions: interactions}, bounds)
 			if err != nil {
-				s.fenceFlowerLiveEndpoint(metaCopy.EndpointID)
+				invalidate()
 				return
 			}
 			if evidence != nil {
@@ -336,6 +329,10 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 			}
 			envelope.updateEvidence = evidence
 			batch := newFlowerLiveEncodedBatch(envelope)
+			if batch.err != nil {
+				invalidate()
+				return
+			}
 			s.mu.Lock()
 			if !subscriber.closed && interest.subscription == sub {
 				enqueueFlowerLiveSubscriberLocked(s, subscriber, batch)
@@ -380,14 +377,18 @@ type FlowerHistoryRelease struct {
 	Subagent        bool   `json:"subagent,omitempty"`
 }
 
-func clearFlowerHistoryInterestLocked(s *Service, subscriber *flowerLiveSubscriber, interest *flowerHistoryInterest, child bool) {
+func (interest *flowerHistoryInterest) failPendingLocked(err error) {
 	if interest.pending != nil {
 		select {
-		case interest.pending.result <- flowerHistoryReadResult{err: context.Canceled}:
+		case interest.pending.result <- flowerHistoryReadResult{err: err}:
 		default:
 		}
 		interest.pending = nil
 	}
+}
+
+func clearFlowerHistoryInterestLocked(s *Service, subscriber *flowerLiveSubscriber, interest *flowerHistoryInterest, child bool) {
+	interest.failPendingLocked(context.Canceled)
 	if !child {
 		delete(subscriber.workspaceFacts, identity.ThreadID(interest.threadID))
 	}
@@ -419,7 +420,11 @@ func clearFlowerHistoryInterestLocked(s *Service, subscriber *flowerLiveSubscrib
 // A failed bounded interest cannot invalidate unrelated workspace facts.
 func invalidateFlowerHistoryInterestLocked(s *Service, subscriber *flowerLiveSubscriber, interest *flowerHistoryInterest, threadID, parentID string) {
 	revision := interest.revision
+	interest.failPendingLocked(flruntime.ErrThreadUpdateInvalidated)
 	clearFlowerHistoryInterestLocked(s, subscriber, interest, parentID != "")
+	if revision == 0 {
+		return
+	}
 	notice := newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamThreadBatch, ThreadID: threadID, ReadingRevision: revision, HistoryInvalidated: &FlowerHistoryInvalidation{ThreadID: threadID, ParentThreadID: parentID}})
 	notice.route = flowerLiveRoute{threadID: threadID, wireID: threadID, subagent: parentID != ""}
 	appendFlowerLiveQueuedBatchLocked(s, subscriber, notice)

@@ -27,7 +27,15 @@ app.enableSandbox(); app.whenReady().then(() => new BrowserWindow({width:1280,he
   const page = await application.firstWindow();
   page.setDefaultTimeout(15000);
   const errors = [];
+  page.on('console', message => { if (message.type() === 'error') console.error(message.text()); });
   page.on('pageerror', error => errors.push(error.message));
+  await session.defer('Capture the interrupted Flower check', async () => {
+    if (page.isClosed()) return;
+    await page.screenshot({ path: path.join(output, 'failure.png') });
+    const state = await page.evaluate(() => ({ requests: window.navigationFixture?.requests, streams: window.navigationFixture?.streams,
+      readings: window.navigationFixture?.historyRequests, controls: Array.from(document.querySelectorAll('[data-flower-composer-control]'), control => control.className) }));
+    await writeFile(path.join(output, 'failure.json'), JSON.stringify({ state, errors }, null, 2));
+  }, { phase: 'release' });
   await page.addInitScript(snapshot => { window.navigationSnapshot = { ...snapshot, navigation_revision: 1 }; }, snapshot);
   await page.goto(new URL('flower-navigation.html?summary-isolation&settled-history', preview.url).href);
   await page.getByRole('button', { name: 'Flower', exact: true }).click();
@@ -38,14 +46,17 @@ app.enableSandbox(); app.whenReady().then(() => new BrowserWindow({width:1280,he
   };
   const composer = page.locator('.flower-composer-content textarea').first();
   await select('peer-thread');
+  await page.getByText('The peer has completed.', { exact: true }).filter({ visible: true }).waitFor();
   await composer.fill('Draft on the completed conversation');
   await page.evaluate(() => window.navigationFixture.invalidatePeerSummary());
-  await page.locator('[data-flower-composer-control="read_only"]').first().waitFor();
+  await page.locator('[data-flower-composer-control="read_only"]').filter({ visible: true }).waitFor();
   assert.equal(await composer.isEditable(), false);
   await select('navigation-thread');
+  await page.locator('.flower-chat-transcript:not([data-flower-tail-preparing]) [data-flower-reading-item="density-reading"]').waitFor();
   await composer.fill('One explicit submission');
   await page.locator('[data-flower-primary-action="send"]').click();
-  await page.locator('[data-flower-message-id="sent-reply"]').waitFor({ state: 'attached' });
+  const waitForReply = text => page.locator('[data-flower-message-id="sent-reply"]').filter({ hasText: text, visible: true }).waitFor();
+  await waitForReply('Command received.');
   const draft = 'Keep this draft through the reconnect';
   await composer.fill(draft);
   const counters = () => page.evaluate(() => ({ streams: window.navigationFixture.streams, turns: window.navigationFixture.turnRequests,
@@ -58,6 +69,28 @@ app.enableSandbox(); app.whenReady().then(() => new BrowserWindow({width:1280,he
   assert.ok(before.turns[0].client_request_id);
   assert.equal(before.turns[0].input.text, 'One explicit submission');
   assert.equal(before.mutations.length, 1);
+  await page.evaluate(() => {
+    window.syncInterruptions = [];
+    const watch = new MutationObserver(() => {
+      const notice = document.querySelector('.flower-thread-sync-error, [data-flower-sync-state="reconnecting"], [data-flower-sync-state="failed"]');
+      if (notice) window.syncInterruptions.push(notice.textContent);
+    });
+    watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-flower-sync-state'] });
+    window.stopWatchingSync = () => watch.disconnect();
+    window.navigationFixture.invalidateReading();
+  });
+  await page.waitForFunction(count => window.navigationFixture.historyRequests.filter(request => request.observer_id).length >= count + 3, before.observers.length);
+  await page.evaluate(() => window.navigationFixture.publishRecoveredReply());
+  await waitForReply('Live after local recovery.');
+  assert.deepEqual(await page.evaluate(() => { window.stopWatchingSync(); return window.syncInterruptions; }), []);
+  assert.equal(await composer.inputValue(), draft);
+  assert.equal(await composer.isEditable(), true);
+  assert.equal(await page.locator('.flower-thread-sync-error, [data-flower-sync-state="reconnecting"]').count(), 0);
+  const repaired = await counters();
+  assert.equal(repaired.streams, 1);
+  assert.deepEqual(repaired.observers.slice(before.observers.length), ['observer-1', 'observer-1', 'observer-1']);
+  assert.deepEqual(repaired.mutations, before.mutations);
+  await page.screenshot({ path: path.join(output, 'local-recovery.png') });
   await page.evaluate(() => window.navigationFixture.disconnectStream());
   await page.waitForFunction(() => window.navigationFixture.historyRequests.some(request => request.observer_id === 'observer-2'));
   await page.waitForFunction(() => document.querySelector('.flower-composer-content textarea')?.matches(':read-write') && !document.querySelector('[data-flower-sync-state]'));
@@ -75,5 +108,6 @@ app.enableSandbox(); app.whenReady().then(() => new BrowserWindow({width:1280,he
   await session.closeElectron(application);
   await session.writeEvidence(path.join(output, 'summary-isolation.json'), { status: 'passed', platform: process.platform, streams: after.streams,
     observers: [...new Set(after.observers)], explicitSubmissions: before.turns.length, additionalMutations: after.mutations.length - before.mutations.length,
-    peerReadOnly: true, draftPreserved: true, editableAfterReconnect: true });
+    peerReadOnly: true, draftPreserved: true, failedLocalReads: 2, localRecoveryStreams: repaired.streams,
+    receivedLiveReplyAfterRepair: true, editableAfterReconnect: true });
 });

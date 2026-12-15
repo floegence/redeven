@@ -194,6 +194,49 @@ it('ignores a late snapshot after leaving the conversation', async () => {
   } finally { pending.resolve(); disposeRenderedSurface(surface); }
 });
 
+it.each(['committed first', 'live first'])('recovers a cold reading independently of its one committed snapshot (%s)', async order => {
+  const selected = thread({ thread_id: 'rebuilding' });
+  const resume = deferred<void>();
+  const base = adapter();
+  let observed = 0;
+  let previewSignal: AbortSignal | undefined;
+  const history = vi.fn(async (_id: string, request: FlowerHistoryRequest, signal: AbortSignal) => {
+    if (request.observer_id && ++observed <= 2) throw { status: 503, code: 'flower_history_rebuilding' };
+    if (request.committed_only) previewSignal = signal;
+    if (order === 'live first' ? request.committed_only : request.observer_id) await resume.promise;
+    const text = request.committed_only ? 'Committed reply' : 'Live reply';
+    const view = liveBootstrap(thread({ ...selected, updated_at_ms: 4, messages: [...selected.messages,
+      { id: 'reply', turn_id: 'turn-1', role: 'assistant', content: text, status: 'complete', created_at_ms: 2 }],
+    }), request.committed_only ? 0 : 7);
+    const window = { leaf_id: text, has_before: false, has_after: false, first_item_id: 'm1', last_item_id: 'reply' };
+    return { thread: { ...view.thread, history_window: window }, current: { ...view.current, window } };
+  });
+  const connect = vi.fn(async function* ({ signal }: FlowerLiveStreamConnectInput): AsyncGenerator<FlowerLiveStreamEnvelope> {
+    yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'same', summaries: [selected] };
+    if (!signal.aborted) await new Promise<void>(done => signal.addEventListener('abort', () => done(), { once: true }));
+  });
+  const surface = renderSurfaceWithAdapterProps({ ...base, listThreads: async () => [selected], loadHistory: history, connectLiveStream: connect },
+    { focusThreadRequest: { request_id: 'open-rebuilding', thread_id: selected.thread_id } });
+  try {
+    if (order === 'committed first') {
+      await waitFor(() => surface.textContent?.includes('Committed reply') === true);
+      expect(surface.textContent).toContain('Read-only snapshot');
+    } else {
+      await waitFor(() => surface.textContent?.includes('Live reply') === true, 5000);
+      expect(previewSignal?.aborted).toBe(true);
+    }
+    resume.resolve();
+    await waitFor(() => surface.textContent?.includes('Live reply') === true, 5000);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(surface.querySelector('.flower-thread-sync-error, [data-flower-sync-state="reconnecting"]')).toBeNull();
+    expect(surface.textContent).not.toContain('Committed reply');
+    expect(surface.textContent).not.toContain('Read-only snapshot');
+    expect(history.mock.calls.filter(([, request]) => !request.observer_id).map(([, request]) => request)).toEqual([{ reading_tail: true, committed_only: true }]);
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(base.launchTurn).not.toHaveBeenCalled();
+  } finally { resume.resolve(); disposeRenderedSurface(surface); }
+});
+
 it.each(['snapshot first', 'ready first'])('recovers a lost selected observer, fencing the independent snapshot (%s)', async order => {
   const selected = thread({ thread_id: 'lost-observer' });
   const refresh = deferred<void>(), snapshot = deferred<void>(), ready = deferred<void>(), baseline = deferred<void>();
