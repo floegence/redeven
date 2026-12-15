@@ -187,9 +187,22 @@ it('moves the reading column and composer together without moving the history an
     expect(viewport.scrollWidth).toBe(viewport.clientWidth);
     return rect.left;
   };
+  // Slow frames can span the entire slide. Sample the same instant on every track.
+  const pauseSlide = () => {
+    const slides = root.getAnimations({ subtree: true }).filter(animation =>
+      animation instanceof CSSTransition && animation.transitionProperty === 'translate');
+    for (const slide of slides) {
+      slide.pause();
+      slide.currentTime = 50;
+    }
+    return slides;
+  };
   for (const opening of [false, true]) {
     const positions = [sample()];
     toggle().click();
+    const slides = pauseSlide();
+    positions.push(sample());
+    for (const slide of slides) slide.play();
     const start = performance.now();
     do {
       await new Promise(requestAnimationFrame);
@@ -239,12 +252,7 @@ it('moves the reading column and composer together without moving the history an
   await waitFor(() => visible('second-35') && !!toggle());
   const centered = sample();
   toggle().click();
-  const slides = root.getAnimations({ subtree: true }).filter(animation =>
-    animation instanceof CSSTransition && animation.transitionProperty === 'translate');
-  for (const slide of slides) {
-    slide.pause();
-    slide.currentTime = 50;
-  }
+  const slides = pauseSlide();
   const midway = sample();
   expect(midway).toBeLessThan(centered - 1);
   node('[data-thread-id="first"] .flower-thread-card-select-button').click();
