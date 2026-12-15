@@ -157,6 +157,29 @@ describe('Flower scroll tail controller', () => {
     controller.dispose();
   });
 
+  it.each([0, 4, -4])('paces a new paragraph while the viewport changes by %i pixels', resize => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false });
+    const metrics = createViewport();
+    controller.bind(metrics.viewport);
+    controller.flushLayout();
+    const line = 36;
+    Object.defineProperty(metrics.viewport, 'clientHeight', { value: 100 + resize });
+    metrics.setScrollHeight(500 + line);
+    controller.measureAfterLayout();
+    const steps = [];
+    for (let index = 0; index < 20; index++) {
+      const before = metrics.scrollTop();
+      raf.flushFrame();
+      steps.push(metrics.scrollTop() - before);
+    }
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...steps)).toBeLessThanOrEqual((line - resize) * 0.14);
+    expect(metrics.scrollTop()).toBe(400 + line - resize);
+    expect(raf.pending()).toBe(0);
+    controller.dispose();
+  });
+
   it('follows a new text line over several frames without repeating layout work', () => {
     const raf = createRafHarness();
     let notifications = 0;

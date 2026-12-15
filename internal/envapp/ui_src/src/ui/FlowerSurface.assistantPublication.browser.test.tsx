@@ -8,6 +8,106 @@ import { fixtureChunk, liveStream, publishedItem, publishedTranscript } from './
 
 const paint = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 
+it.each(['advance', 'invalidate'])('paces a hydrated reply through streaming and finalizing before completion (%s)', async route => {
+  await page.viewport(1180, 900);
+  const seed = thread({ thread_id: 'streamed-answer', messages: [], updated_at_ms: Date.parse('2026-12-07T18:00:00Z') });
+  const execution = { turn_id: 'turn', run_id: 'run' };
+  const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, ...execution, revision: 1, created_at: '2026-12-07T18:00:00Z' };
+  const question = publishedItem({ id: 'question', kind: 'user', ordinal: 2, canonical_ordinal: 2, ...execution, text: 'What did you find?' });
+  let answer = Array.from({ length: 42 }, (_, index) => 'Analysis paragraph ' + index + '. ' + 'Some longer text. '.repeat(3)).join('\n\n');
+  const body = () => ({ run_id: 'run', source_id: 'reply', field: 'content', bytes: answer.length, preview_bytes: 512 });
+  const draft = { id: 'reply', kind: 'assistant' as const, ordinal: 3, ...execution, live: true, text: answer.slice(0, 512), body: body() };
+  const reading = deferred<void>(), release = deferred<void>();
+  let version = 1, leaf = 'writing', revision: number | undefined;
+  const older = publishedItem({ id: 'earlier', kind: 'assistant', ordinal: 1, canonical_ordinal: 1, text: 'Past work.\n\n'.repeat(34) }, true);
+  const history = () => publishedTranscript(seed, [older, question, leaf === 'writing' ? process : publishedItem({ ...draft, text: answer, body: undefined, canonical_ordinal: 3 }, true)], 0, {
+    leaf, current: { ...execution, view_version: version, items: [],
+      ...(leaf === 'done' ? { activity: 'idle', last_outcome: 'completed' } : { activity: 'active', run_progress: { phase: 'streaming' } }) },
+    children: new Map([['turn', []]]),
+    beforeRead: async () => { if (leaf !== 'writing') { reading.resolve(); await release.promise; } },
+  });
+  const live = liveStream((await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current);
+  live.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: [seed] });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], connectLiveStream: live.connect,
+    async loadHistory(id, request, signal) {
+      if (request.observer_id) revision = request.reading_revision;
+      if (leaf !== 'writing') { reading.resolve(); await release.promise; }
+      return history().loadHistory(id, request, signal);
+    },
+    loadHistoryItem: async () => { throw new Error('Expected incremental text'); },
+    loadHistoryBody: async (id, request) => fixtureChunk(id, request, answer),
+    reading: { ...history().reading, page: (...args) => history().reading.page(...args) } }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  root.style.height = '680px';
+  const paragraph = () => [...root.querySelectorAll<HTMLElement>('[data-flower-message-id="reply"] p')].at(-1);
+  await expect.poll(() => root.querySelector('[data-flower-reading-item="question"]')).toBeTruthy();
+  const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  const atTail = () => viewport.scrollTop > 0 && viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1;
+  await expect.poll(atTail, { timeout: 5000 }).toBe(true);
+  for (const kind of ['add', 'replace'] as const) {
+    const item = kind === 'add' ? { ...draft, body: undefined, text: answer.slice(0, 180) } : draft;
+    live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, reading_revision: revision, update: {
+      thread_id: seed.thread_id, ...execution, base_version: version, view_version: ++version, reading_leaf: leaf,
+      facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } }, items: [{ kind, item_id: draft.id, item }],
+    } });
+    await expect.poll(() => paragraph()?.textContent?.trimEnd()).toBe((kind === 'add' ? item.text : answer).split('\n\n').at(-1)!.trimEnd());
+    await expect.poll(atTail, { timeout: 5000 }).toBe(true);
+  }
+  const publish = (next: string) => {
+    leaf = next;
+    live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, reading_revision: revision, update: {
+      thread_id: seed.thread_id, ...execution, base_version: version, view_version: ++version, reading_leaf: route === 'advance' ? next : 'writing',
+      reading_changed: next !== 'writing', facts: next === 'done' ? { activity: 'idle', queue_count: 0, last_outcome: 'completed' }
+        : { activity: 'active', queue_count: 0, run_progress: { phase: next === 'writing' ? 'streaming' : 'finalizing' } },
+      items: next === 'writing' ? [{ kind: 'body', item_id: draft.id, body: body() }] : next === 'sealed' ? [{ kind: 'remove', item_id: draft.id }] : [],
+    } });
+  };
+  const frames: { copies: number; offset: number; visible: boolean }[] = [];
+  let frame = 0;
+  const sample = () => {
+    const copies = [...viewport.querySelectorAll('p')].filter(node => node.textContent === 'Last line');
+    const bounds = viewport.getBoundingClientRect(), rect = copies[0]?.getBoundingClientRect();
+    frames.push({ copies: copies.length, offset: viewport.scrollTop, visible: Boolean(rect?.height && rect.bottom > bounds.top && rect.top < bounds.bottom) });
+    frame = requestAnimationFrame(sample);
+  };
+  try {
+    for (const addition of ['First line', 'Second line', 'Last line']) {
+      const offsets = [viewport.scrollTop];
+      const before = viewport.clientHeight;
+      const resize = new MutationObserver(() => {
+        if (paragraph()?.textContent !== addition) return;
+        resize.disconnect();
+        root.style.height = addition === 'Second line' ? '684px' : '680px';
+      });
+      resize.observe(viewport, { subtree: true, childList: true, characterData: true });
+      answer += '\n\n' + addition;
+      publish('writing');
+      for (let index = 0; index < 70; index++) {
+        await paint(); offsets.push(viewport.scrollTop);
+        if (paragraph()?.textContent === addition && atTail()) break;
+      }
+      resize.disconnect();
+      expect(paragraph()?.textContent).toBe(addition);
+      expect(atTail()).toBe(true);
+      if (addition !== 'First line') expect(Math.abs(viewport.clientHeight - before)).toBe(4);
+      expect(offsets).toEqual([...offsets].sort((left, right) => left - right));
+      expect.soft(new Set(offsets).size).toBeGreaterThan(4);
+    }
+    sample();
+    publish('sealed');
+    await reading.promise;
+    await paint(); await paint();
+    expect.soft(paragraph()?.textContent).toBe('Last line');
+    publish('done');
+    await paint(); await paint();
+    expect.soft(paragraph()?.textContent).toBe('Last line');
+    release.resolve();
+    await expect.poll(() => root.querySelector('[data-flower-reading-item="reply"]')?.textContent).toContain('Last line');
+    await paint(); await paint();
+    expect(frames.filter(point => point.copies !== 1 || !point.visible)).toEqual([]);
+    expect(Math.min(...frames.map(point => point.offset))).toBeGreaterThanOrEqual(frames[0].offset - 1);
+  } finally { release.resolve(); cancelAnimationFrame(frame); }
+});
+
 it.each([
   { width: 1200, transport: 'delta', long: false }, { width: 390, transport: 'delta', long: false },
   { width: 1200, transport: 'snapshot', long: true }, { width: 390, transport: 'snapshot', long: false },

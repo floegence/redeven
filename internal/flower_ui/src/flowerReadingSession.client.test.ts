@@ -1,6 +1,8 @@
-import { createRoot, createSignal } from 'solid-js';
+import { batch, createRoot, createSignal } from 'solid-js';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { createFlowerReadingSession } from './flowerReadingSession';
+import { createFlowerReadingTail } from './flowerReadingTail';
+import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import { createFlowerScrollTailController } from './flowerScrollTail';
 import { readingRoot, type FlowerReadingTransport, type ReadingKey, type ReadingPage } from './flowerReadingDocument';
 
@@ -41,6 +43,31 @@ async function reader() {
   const displayed = () => [document.leaf(), document.rows(readingRoot)[0]?.revision, document.rows(processKey)[0]?.tool?.status];
   return { read, publish, select, session, displayed, document };
 }
+
+it.each(['withdrawal', 'opening', 'generation', 'selection'])('bounds the last visible draft by its authorized %s', async boundary => {
+  const { session, publish, select, read } = await reader();
+  const entry: FlowerTimelineEntry = { type: 'message', key: 'draft', message: { ...execution, id: 'draft', thread_id: 'thread',
+    role: 'assistant', live: true, status: 'streaming', content: 'Visible', created_at_ms: 1 },
+    blocks: [{ type: 'content', key: 'body', block_index: 0, block_type: 'markdown', content: 'Visible' }] };
+  const [entries, update] = createSignal<FlowerTimelineEntry[]>([entry]);
+  const tail = createRoot(dispose => {
+    onTestFinished(dispose);
+    return createFlowerReadingTail(session, () => ({ current_execution: { ...execution, status: 'running' } }), entries);
+  });
+  expect(tail()).toEqual([entry]);
+  batch(() => {
+    session.publish({ threadID: 'thread', leaf: 'running', changed: boundary !== 'withdrawal' }, true);
+    update([]);
+  });
+  if (boundary !== 'withdrawal') {
+    publish('running');
+    expect(tail()).toEqual([entry]);
+    if (boundary === 'selection') select('other');
+    else publish('running', boundary === 'generation' ? 2 : 1);
+  }
+  expect(tail()).toEqual([]);
+  expect(read).not.toHaveBeenCalled();
+});
 
 it('resamples the whole open document after a failed child read and coalesces intervening leaves', async () => {
   const { read, publish, displayed, session } = await reader();

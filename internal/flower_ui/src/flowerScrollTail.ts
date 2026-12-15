@@ -4,6 +4,7 @@ import { hasSelectedRange } from './flowerSelection';
 export const FLOWER_TRANSCRIPT_NEAR_BOTTOM_THRESHOLD_PX = 96;
 export const FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS = 220;
 const HISTORY_WHEEL_CONTINUITY_MS = 160;
+const LINE_RESPONSE_MS = 46;
 const GROWTH_RESPONSE_MS = 38;
 const SEND_RESPONSE_MS = 26;
 const GROWTH_SPEED_PX_PER_MS = 0.96;
@@ -111,7 +112,7 @@ export function createFlowerScrollTailController(
   let layoutNotificationPending = false;
   let presentationHidden = false;
   let immediateTail = true;
-  let growthScroll: { bottom: number; position: number; velocity: number; send?: boolean; timestamp?: number; frameInterval?: number } | undefined;
+  let growthScroll: { bottom: number; position: number; velocity: number; response: number; send?: boolean; timestamp?: number; frameInterval?: number } | undefined;
   let growthScrollEvent = false;
   let pendingScroll: Readonly<{ smooth?: boolean; force?: boolean; arrival?: boolean; send?: boolean }> | undefined;
   let lastLayoutLive = false;
@@ -358,7 +359,7 @@ export function createFlowerScrollTailController(
     motion.timestamp = timestamp;
     const remaining = motion.bottom - motion.position;
     const speedLimit = Math.max(GROWTH_SPEED_PX_PER_MS, remaining / GROWTH_BACKLOG_MS, motion.velocity);
-    const response = motion.send ? SEND_RESPONSE_MS : GROWTH_RESPONSE_MS;
+    const response = motion.send ? SEND_RESPONSE_MS : motion.response;
     const decay = Math.exp(-elapsed / response);
     const slope = remaining / response - motion.velocity;
     const step = remaining - (remaining + slope * elapsed) * decay;
@@ -466,7 +467,7 @@ export function createFlowerScrollTailController(
         if (progress >= 1) smoothScroll = undefined;
       } else {
         smoothScroll = undefined;
-        const growing = viewportHeight === knownViewportHeight && scrollHeight >= knownScrollHeight
+        const growing = viewportWidth === knownViewportWidth && scrollHeight >= knownScrollHeight
           && (growthScroll || scrollHeight > knownScrollHeight);
         const animateGrowth = paceGrowth && !automaticFold && !presentationHidden && !options.preparing?.()
           && !options.reducedMotionPreferred() && bottom > scrollTop && (sending || !immediateTail && growing);
@@ -474,8 +475,10 @@ export function createFlowerScrollTailController(
           // A shorter published row can clamp native scrollTop before the
           // retained tail is installed. Restore the in-flight position now.
           nextTop = Math.max(scrollTop, replyPosition?.top ?? 0);
-          if (growthScroll) growthScroll.bottom = bottom;
-          else growthScroll = { bottom, position: nextTop, velocity: 0, send: sending, timestamp: sending ? timestamp : undefined };
+          if (growthScroll) {
+            if (bottom > growthScroll.bottom) growthScroll.response = GROWTH_RESPONSE_MS;
+            growthScroll.bottom = bottom;
+          } else growthScroll = { bottom, position: nextTop, velocity: 0, response: LINE_RESPONSE_MS, send: sending, timestamp: sending ? timestamp : undefined };
         } else { growthScroll = undefined; nextTop = bottom; }
       }
       // Explicit return may animate through retained reading room. Release it

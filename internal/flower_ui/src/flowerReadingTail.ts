@@ -16,7 +16,7 @@ export function belongsInReadingTail(entry: FlowerTimelineEntry): boolean {
 }
 
 export function createFlowerReadingTail(session: ReturnType<typeof createFlowerReadingSession>,
-  thread: Accessor<FlowerThreadSnapshot | undefined | null>, liveEntries: Accessor<readonly FlowerTimelineEntry[]>) {
+  thread: Accessor<Pick<FlowerThreadSnapshot, 'current_execution' | 'run_progress'> | undefined | null>, liveEntries: Accessor<readonly FlowerTimelineEntry[]>) {
   let priorDraft: { document: ReturnType<typeof createFlowerReadingDocument>; generation: number; leaf: string; turnID: string; runID: string; messages: AssistantRow[] } | undefined;
   return createMemo(() => {
     const entries = liveEntries();
@@ -37,9 +37,15 @@ export function createFlowerReadingTail(session: ReturnType<typeof createFlowerR
     if (previous && retry?.replaced_attempt_epoch === undefined && !retry?.replaced_attempt_id
       && previous.messages.some((entry, index) => entry.key !== messages[index]?.key)) {
       const incoming = new Map(entries.map(entry => [entry.key, entry]));
-      const expected = owner.observed();
-      const awaitingPage = expected && expected !== leaf && previous.leaf === leaf;
-      const keep = previous.messages.filter(entry => !incoming.has(entry.key) && (awaitingPage || owner.document.awaitingText(execution, entry.message.id)));
+      const pending = owner.pending();
+      const awaitingPage = pending !== undefined && pending !== 'opening' && pending.leaf !== leaf;
+      const keep = previous.messages.filter(entry => {
+        if (incoming.has(entry.key)) return false;
+        if (entry.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking')) {
+          return owner.document.awaitingText(execution, entry.message.id, awaitingPage || pending === 'opening');
+        }
+        return awaitingPage && previous.leaf === leaf;
+      });
       if (keep.length) {
         const retained = new Set(keep);
         const prefix = previous.messages.flatMap(entry => {

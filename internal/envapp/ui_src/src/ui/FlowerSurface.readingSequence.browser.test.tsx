@@ -52,6 +52,7 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
   const loadHistory: NonNullable<FlowerSurfaceAdapter['loadHistory']> = (id, request, signal) => {
     if (id === parentID) return emptyParent.loadHistory(id, request, signal);
     if (request.observer_id) revision = request.reading_revision;
+    if (hold && heldParent === 'opening') return hold.promise.then(() => history().loadHistory(id, request, signal));
     return history().loadHistory(id, request, signal);
   };
   const reading = { ...history().reading, page: read };
@@ -110,19 +111,20 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
   const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle')];
   await expect.poll(() => Boolean(revision && (waitForSequence ? buttons().length : read.mock.calls.some(([, request]) => request.parent.kind === 'process')))).toBe(true);
   const turnButton = () => root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+  const setHistory = (next: ReturnType<typeof publishedTranscript>) => { publication = next; };
   const show = async (next: ReturnType<typeof publishedTranscript>) => {
-    publication = next;
+    setHistory(next);
     const current = await snapshot();
     stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: pane === 'subagent' ? parentID : seed.thread_id,
       reading_revision: revision, window: current.window, ...(pane === 'subagent' ? { subagent_current: current } : { current }) });
     await paint();
   };
-  return { root, buttons, turnButton, read, show, seed, reopen, hold: (parent = 'process') => { heldParent = parent; return (hold = deferred<void>()); }, async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf, asDelta = false) {
+  return { root, buttons, turnButton, read, setHistory, show, seed, reopen, hold: (parent = 'process') => { heldParent = parent; return (hold = deferred<void>()); }, async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf, asDelta = false, changed = false) {
     const previous = items;
     version++; leaf = nextLeaf; items = next;
     const current = await snapshot();
     const change: FlowerRuntimeUpdate = { thread_id: seed.thread_id, turn_id: 'turn', run_id: 'run', base_version: version - 1, view_version: version,
-      reading_leaf: leaf, facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } },
+      reading_leaf: leaf, reading_changed: changed, facts: { activity: 'active', queue_count: 0, run_progress: { phase: changed ? 'finalizing' : 'streaming' } },
       items: [...previous.filter(item => !next.some(candidate => candidate.id === item.id)).map(item => ({ kind: 'remove' as const, item_id: item.id })),
         ...next.map(item => ({ kind: previous.some(prior => prior.id === item.id) ? 'replace' as const : 'add' as const, item_id: item.id, item }))] };
     const observed = asDelta ? pane === 'subagent' ? { subagent_update: change } : { update: change }
@@ -363,6 +365,77 @@ it.each(['main', 'private', 'subagent'])('keeps each live tool sequence after in
 });
 
 const readingPanes = ['main', 'private', 'subagent'] as const;
+
+it('keeps the reply visible when an earlier page lands between removal and publication', async () => {
+  const draft = { ...thought, kind: 'assistant' as const, id: 'answer', text: 'Latest paragraph.' };
+  const children = new Map<string, ReadingNode[]>([['turn', []]]);
+  const { root, read, publish } = await openTurn(children, () => process, false, [draft]);
+  const copies = () => [...root.querySelectorAll('p')].filter(node => node.textContent === draft.text).length;
+  await expect.poll(copies).toBe(1);
+  const sampled = deferred<void>(), intermediate = deferred<void>(), final = deferred<void>(), requested = deferred<void>();
+  const load = read.getMockImplementation()!;
+  read.mockImplementation(async (...args) => {
+    const page = await load(...args);
+    if (page.leaf_id === 'previous' && page.parent.kind === 'process') { sampled.resolve(); await intermediate.promise; }
+    if (page.leaf_id === 'published') { requested.resolve(); await final.promise; }
+    return page;
+  });
+  try {
+    await publish([draft], 'previous', true);
+    await sampled.promise;
+    children.set('turn', [text(draft.id, draft.text, 2)]);
+    await publish([], 'published', true);
+    expect(copies()).toBe(1);
+    intermediate.resolve();
+    await requested.promise;
+    await paint();
+    expect.soft(copies()).toBe(1);
+    final.resolve();
+    await expect.poll(() => root.querySelector('[data-flower-reading-item="answer"] p')?.textContent).toBe(draft.text);
+    expect(copies()).toBe(1);
+  } finally { intermediate.resolve(); final.resolve(); }
+});
+
+it.each(readingPanes)('keeps the last paragraph visible across a delayed reading opening in %s', async pane => {
+  const draft = { ...thought, kind: 'assistant' as const, id: 'answer', text: 'Final paragraph.' };
+  const { root, seed, hold, publish, setHistory } = await openTurn(new Map([['turn', []]]), () => process, false, [draft], undefined, pane);
+  const visible = () => [...root.querySelectorAll('p')].filter(node => node.textContent === draft.text && node.getBoundingClientRect().height > 0).length;
+  await expect.poll(visible).toBe(1);
+  const opening = hold('opening');
+  const counts: number[] = [];
+  let frame = requestAnimationFrame(function observe() { counts.push(visible()); frame = requestAnimationFrame(observe); });
+  try {
+    await publish([], 'initial', true, true);
+    await paint();
+    expect(visible()).toBe(1);
+    setHistory(publishedTranscript(seed, [text(draft.id, draft.text, 2)], 0, { leaf: 'complete', current: {
+      view_version: 3, activity: 'idle', last_outcome: 'completed', turn_id: 'turn', run_id: 'run', items: [],
+    } }));
+    opening.resolve();
+    await expect.poll(() => root.querySelector('[data-flower-reading-item="answer"] p')?.textContent, { timeout: 3000 }).toBe(draft.text);
+    await paint();
+    expect(new Set(counts)).toEqual(new Set([1]));
+  } finally { opening.resolve(); cancelAnimationFrame(frame); }
+});
+
+it.each(readingPanes)('paces successive streamed paragraphs in %s', async pane => {
+  const { viewport, atLatest, publish } = await openStreamingTools(pane);
+  const draft = { ...thought, kind: 'assistant' as const, id: 'answer', ordinal: 14, text: 'First paragraph.' };
+  await publish([draft], 'initial', true);
+  await expect.poll(() => viewport.innerText).toContain(draft.text);
+  await expect.poll(atLatest).toBe(true);
+  const positions = [viewport.scrollTop];
+  await publish([{ ...draft, text: draft.text + '\n\nNext paragraph.' }], 'initial', true);
+  for (let index = 0; index < 70; index++) {
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    positions.push(viewport.scrollTop);
+    if (atLatest() && viewport.innerText.includes('Next paragraph.')) break;
+  }
+  expect(viewport.innerText).toContain('Next paragraph.');
+  expect(atLatest()).toBe(true);
+  expect(new Set(positions).size).toBeGreaterThan(4);
+  expect(positions).toEqual([...positions].sort((left, right) => left - right));
+});
 
 it.each(readingPanes.flatMap(pane => ['quiet', 'overtaken'].map(mode => ({ pane, mode }))))(
   'recovers published tool status after a page failure in $pane ($mode)', async ({ pane, mode }) => {

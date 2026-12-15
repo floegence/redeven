@@ -53,13 +53,13 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     // after a fresh authorized opening, never retained private content.
     const key = privateKey?.(threadID) ?? threadID;
     const saved = bookmarks.get(key)?.window;
-    const [observed, setObserved] = createSignal('');
+    const [pending, setPending] = createSignal<ReadingDemand | 'opening'>();
     const document = createFlowerReadingDocument(threadID, (request, signal) => api.page(threadID, request, signal),
       () => { if (!retired) notify(value => value + 1); }, key => protectedNode(scroll.viewport(), key), () => scroll.preserveLayoutAnchor(), saved);
     onCleanup(() => { retired = true; document.dispose(); });
     const [failure, setFailure] = createSignal<unknown>();
     return { threadID, key, document, api, opening: undefined as ReadingPage | undefined, interruptedTurn: undefined as ReturnType<typeof interruptedOpeningTurn>, initialAnchor: undefined as ReadingKey | undefined,
-      preparing: false, observed, setObserved, failure, setFailure, pending: undefined as ReadingDemand | undefined,
+      preparing: false, observed: '', failure, setFailure, pending, setPending,
       refreshing: false, restored: false, prepared: Boolean(saved) };
   });
   const failure = () => current()?.failure();
@@ -136,44 +136,49 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
         owner.interruptedTurn = interruptedOpeningTurn(page, opening);
         void open();
       } else if (page.generation > owner.document.generation()) {
-        owner.pending = undefined;
-        owner.setObserved('');
+        owner.setPending(undefined);
+        owner.observed = '';
         owner.document.acceptOpening(page);
         owner.setFailure(undefined);
       } else if (untrack(owner.failure)) {
         owner.setFailure(undefined);
-        owner.setObserved('');
+        owner.observed = '';
       }
     }
-    if (!leaf || owner.observed() === leaf) return;
+    if (!leaf || owner.observed === leaf) {
+      if (page && untrack(owner.pending) === 'opening') owner.setPending(undefined);
+      else if (!page && publication.changed && !untrack(owner.pending)) owner.setPending('opening');
+      return;
+    }
+    owner.observed = leaf;
     if (owner.prepared && invalidReadingBoundary(untrack(owner.failure))) owner.setFailure(undefined);
     const authorizedPage = page?.leaf_id === leaf ? page : undefined;
     if (authorizedPage) owner.document.cancelRefresh();
-    owner.pending = { leaf, live, page: authorizedPage };
-    owner.setObserved(leaf);
+    owner.setPending({ leaf, live, page: authorizedPage });
     void synchronize(owner);
   };
   async function synchronize(owner: NonNullable<ReturnType<typeof current>>) {
-    if (!owner.prepared || owner.refreshing || !owner.pending || untrack(owner.failure)) return;
+    if (!owner.prepared || owner.refreshing || untrack(owner.failure)) return;
     owner.refreshing = true;
     try {
       let superseded: string | undefined;
-      while (current() === owner && owner.pending && owner.document.canRefresh()) {
-        const expected: ReadingDemand = owner.pending;
-        if (expected.leaf === owner.document.leaf()) { owner.pending = undefined; return; }
+      while (current() === owner && owner.document.canRefresh()) {
+        const expected = untrack(owner.pending);
+        if (!expected || expected === 'opening') return;
+        if (expected.leaf === owner.document.leaf()) { owner.setPending(undefined); return; }
         let result;
         try {
           result = await owner.document.refresh(scroll.followingLatest(), activeExecution(owner.threadID), expected.page, expected.live);
         } catch (error) {
-          if (owner.pending !== expected && invalidReadingBoundary(error)) continue;
+          if (owner.pending() !== expected && invalidReadingBoundary(error)) continue;
           throw error;
         }
         if (current() !== owner) return;
-        if (owner.pending !== expected || result === false) continue;
-        if (result === true) { owner.pending = undefined; return; }
+        if (owner.pending() !== expected || result === false) continue;
+        if (result === true) { owner.setPending(undefined); return; }
         if (result.from === superseded) throw new Error('Reading pages returned a superseded journal leaf.');
         superseded = result.from;
-        owner.pending = { leaf: result.to, live: expected.live };
+        owner.setPending({ leaf: result.to, live: expected.live });
       }
     } catch (error) { if (current() === owner) owner.setFailure(error); }
     finally { owner.refreshing = false; }
