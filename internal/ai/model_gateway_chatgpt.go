@@ -157,12 +157,6 @@ func (p *openAIProvider) prepareResponsesHistory(req ModelGatewayRequest, items 
 	if req.Compaction && previous != nil {
 		// Only Floret can verify the original binding. The candidate and directive
 		// are new messages, never part of the provider's prior visible output.
-		projector, ok := any(options).(interface {
-			PrepareCompaction([]json.RawMessage, []json.RawMessage, []json.RawMessage, *flprovider.State) (*flprovider.ResponsesHistory, error)
-		})
-		if !ok {
-			return nil, &providerValidationError{code: responseHistoryPreparationFailed}
-		}
 		render := func(messages []Message) ([]json.RawMessage, error) {
 			input, _, err := buildOpenAIResponsesInput(messages, aliases, false)
 			if err != nil {
@@ -178,7 +172,7 @@ func (p *openAIProvider) prepareResponsesHistory(req ModelGatewayRequest, items 
 		if err != nil {
 			return nil, err
 		}
-		history, err := projector.PrepareCompaction(canonical, consumed, fragmented, previous)
+		history, err := options.PrepareCompaction(canonical, consumed, fragmented, previous)
 		if err != nil {
 			return nil, &providerValidationError{code: responseHistoryPreparationFailed, cause: err}
 		}

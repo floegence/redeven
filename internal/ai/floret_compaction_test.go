@@ -96,14 +96,6 @@ func TestCompactionResponsesNativeWire(t *testing.T) {
 	q.Messages = append(q.Messages, msg("user", "task-summary"))
 	q.Budgets.MaxOutputToken = 20000
 	q.Compaction = true
-	if !canonicalWriterAvailable() {
-		if handle, err := p.prepareTurn(t.Context(), q); err == nil {
-			handle.Close()
-			t.Fatal("unverified native state accepted by legacy runtime")
-		}
-		t.Log("legacy runtime rejected unverified native state")
-		return
-	}
 	for _, official := range []bool{true, false} {
 		p.officialOpenAI = official
 		proto := prepare(q)
@@ -227,9 +219,6 @@ func TestCompactionCannotChangeToolDecisionOrContinuation(t *testing.T) {
 }
 
 func TestHostedCompactionThroughFlowerRuntime(t *testing.T) {
-	if !canonicalWriterAvailable() {
-		t.Skip("requires the Floret canonical summary preparer")
-	}
 	var sent atomic.Int32
 	bodies := make(chan frozenWireFields, 8)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
