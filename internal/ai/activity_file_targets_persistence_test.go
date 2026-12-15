@@ -17,12 +17,11 @@ import (
 	"github.com/floegence/floret/v7/storage"
 	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
-	"github.com/floegence/redeven/internal/config"
 )
 
 func TestHistoricalFileTargetsSurviveCanonicalCompactionForkAndRestart(t *testing.T) {
 	ctx := t.Context()
-	svc := newTestService(t, &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{ID: "openai", Name: "OpenAI", Type: "openai", Models: []config.AIProviderModel{{ModelName: "gpt-5-mini"}}}}})
+	svc := newSendTurnTestServiceWithActivation(t, true)
 	meta := testSendTurnMeta()
 	var executions atomic.Int32
 	answer := func(text string) florettest.Step {

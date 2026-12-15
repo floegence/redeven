@@ -14,7 +14,6 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
-	"github.com/floegence/redeven/internal/config"
 )
 
 func TestFileActivityTargetsConfirmedExecution(t *testing.T) {
@@ -119,7 +118,7 @@ func (r *fileTargetQueryRuntime) Read(_ context.Context, scope threadquery.Scope
 func TestHydrateFileActivityTargetsExactCanonicalIdentity(t *testing.T) {
 	for _, toolName := range []string{"file_read", "file.edit"} {
 		t.Run(toolName, func(t *testing.T) {
-			svc := newTestService(t, &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{ID: "openai", Name: "OpenAI", Type: "openai", Models: []config.AIProviderModel{{ModelName: "gpt-5-mini"}}}}})
+			svc := newSendTurnTestServiceWithActivation(t, true)
 			meta := testSendTurnMeta()
 			thread, err := svc.CreateThread(t.Context(), meta, "Files", "", "", svc.agentHomeDir)
 			if err != nil {
@@ -195,7 +194,7 @@ func TestReadFileRPCNavigationDoesNotAcceptWhitespaceOrTruncatedPaths(t *testing
 }
 
 func TestHistoricalFileTargetsReauthorizeEveryCanonicalRead(t *testing.T) {
-	svc := newTestService(t, &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{ID: "openai", Name: "OpenAI", Type: "openai", Models: []config.AIProviderModel{{ModelName: "gpt-5-mini"}}}}})
+	svc := newSendTurnTestServiceWithActivation(t, true)
 	meta := testSendTurnMeta()
 	thread, err := svc.CreateThread(t.Context(), meta, "Files", "", "", svc.agentHomeDir)
 	if err != nil {
@@ -221,7 +220,7 @@ func TestHistoricalFileTargetsReauthorizeEveryCanonicalRead(t *testing.T) {
 func TestHistoricalFileTargetsValidateEveryResultChunk(t *testing.T) {
 	for _, invalid := range []bool{false, true} {
 		t.Run(fmt.Sprint(invalid), func(t *testing.T) {
-			svc := newTestService(t, &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{ID: "openai", Name: "OpenAI", Type: "openai", Models: []config.AIProviderModel{{ModelName: "gpt-5-mini"}}}}})
+			svc := newSendTurnTestServiceWithActivation(t, true)
 			meta := testSendTurnMeta()
 			thread, err := svc.CreateThread(t.Context(), meta, "Files", "", "", svc.agentHomeDir)
 			if err != nil {
