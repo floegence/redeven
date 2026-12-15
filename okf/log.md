@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-15: Separate [reading recovery](ui/flower-failure-recovery.md#live-reading-recovery) from workspace transport and command admission.
+
 - 2026-12-15: Refresh the [provider catalog](ai/provider-api-catalog-review.md) with Floret v7.163.0 and document Flash 1214, inherited labels and retained model preferences.
 
 - 2026-12-15: Align [Flower status groups](ui/flower-thread-sidebar.md#conversation-header) and keep conversation files in a separate footer while the groups scroll.
