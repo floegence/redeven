@@ -1350,7 +1350,9 @@ vi.mock('./pages/CodespacesPresentation', () => ({ CodespacesPageSkeleton: () =>
 vi.mock('./pages/EnvCodespacesPage', () => ({ EnvCodespacesPage: () => <div>activity main</div> }));
 vi.mock('./pages/EnvPortForwardsPage', () => ({ EnvPortForwardsPage: () => <div>activity main</div> }));
 vi.mock('./apps/AppCreationWorkspace', () => ({
-  AppCreationWorkspace: (props: { renderFlower: (options: any) => JSX.Element }) => <div data-testid="plugin-creation-workspace">{props.renderFlower({})}</div>,
+  AppCreationWorkspace: (props: { renderFlower: (options: { transcriptVisible: boolean }) => JSX.Element }) => (
+    <div data-testid="plugin-creation-workspace">{props.renderFlower({ transcriptVisible: true })}</div>
+  ),
 }));
 vi.mock('./pages/EnvAIPage', () => ({
   EnvAIPage: (props: {
