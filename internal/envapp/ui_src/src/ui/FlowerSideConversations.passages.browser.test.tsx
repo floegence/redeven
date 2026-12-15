@@ -628,6 +628,7 @@ it('remembers the side pane independently when switching to a conversation with 
   await waitFor(() => pane()?.textContent?.includes('Tide chart') === true);
   await select(empty.thread_id);
   expect(trigger()!.getAttribute('aria-expanded')).toBe('false');
+  expect(root.querySelector('.flower-status-side-row')).toBeNull();
   expect(pane()).toBeNull();
   expect(root.querySelector('.flower-component-main[data-side-open]')).toBeNull();
   await userEvent.click(trigger()!);
@@ -1898,6 +1899,126 @@ it('settles the reading column once when the private pane crosses the status doc
     expect(settled.left).toBeCloseTo(settled.composer);
     if (!opening) expect(settled).toEqual(original);
   }
+});
+
+it('opens a side conversation directly from a clipped status row and keeps the parent selected', async () => {
+  await page.viewport(2240, 900);
+  const parent = thread({ persistent_side_threads: 'create' });
+  const survey = thread({ thread_id: 'survey', title: 'Harbor survey' });
+  const tide = thread({ thread_id: 'tide', title: 'Tide chart for the harbor entrance and the entire northern coastline' });
+  const list = vi.fn(async () => ({ threads: [survey, tide] }));
+  const open = vi.fn<SideConversationAdapter['open']>(async (_parent, id) => {
+    const child = id === tide.thread_id ? tide : survey;
+    return published(child, [messageNode('answer', 'Reading ' + child.title)]);
+  });
+  const side: SideConversationAdapter = {
+    list, open, reading: reader, start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn(),
+    async *connect(_parent, id, signal) {
+      yield { schema_version: 3, kind: 'ready', observer_id: id, baseline_complete: true };
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+    },
+  };
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [parent], loadThread: async () => liveBootstrap(parent),
+    sideConversations: side, loadTaskFiles: vi.fn() }, { focusThreadRequest: { request_id: 'status', thread_id: parent.thread_id } });
+  root.style.height = '100vh';
+  await openThreadStatus(root);
+  const rows = () => [...root.querySelectorAll<HTMLButtonElement>('.flower-status-side-row')];
+  await waitFor(() => root.querySelector('.flower-side-trigger small')?.textContent === '2');
+  expect(rows().map(row => row.textContent)).toEqual([survey.title, tide.title]);
+  const [first, second] = rows();
+  const slot = second!.querySelector<HTMLElement>('.flower-thread-card-title')!;
+  expect(second!.querySelector('svg')!.getBoundingClientRect().right).toBeLessThan(slot.getBoundingClientRect().left);
+  expect(slot.scrollWidth).toBeGreaterThan(slot.clientWidth);
+  expect(getComputedStyle(slot).textOverflow).toBe('clip');
+  expect(getComputedStyle(slot).whiteSpace).toBe('nowrap');
+  expect(getComputedStyle(slot).overflow).toBe('hidden');
+  expect(getComputedStyle(slot.firstElementChild!).maskImage).toContain('linear-gradient');
+  expect(second!.offsetHeight).toBe(first!.offsetHeight);
+  expect(open).not.toHaveBeenCalled();
+  await page.screenshot({ element: root.querySelector('.flower-status-float')!, path: '__screenshots__/side-status-rows.png' });
+  await userEvent.click(second!);
+  const answer = () => root.querySelector('.flower-side-message p')?.textContent;
+  await waitFor(() => answer() === 'Reading ' + tide.title);
+  expect(root.querySelector('.flower-side-list')).toBeNull();
+  expect(root.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id')).toBe(parent.thread_id);
+  expect(second!.getAttribute('aria-current')).toBe('true');
+  expect(document.activeElement).toBe(root.querySelector('.flower-side-back'));
+  const composer = () => root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
+  composer().value = 'Check low tide';
+  composer().dispatchEvent(new Event('input', { bubbles: true }));
+  await userEvent.click(second!);
+  expect(open).toHaveBeenCalledTimes(1);
+  first!.focus();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => answer() === 'Reading ' + survey.title);
+  expect(composer().value).toBe('');
+  expect(open.mock.calls.map(([owner, child]) => [owner, child])).toEqual([[parent.thread_id, 'tide'], [parent.thread_id, 'survey']]);
+  expect(list).toHaveBeenCalledTimes(1);
+  await userEvent.click(root.querySelector('.flower-side-close')!);
+  await waitFor(() => !root.querySelector('.flower-side-conversation'));
+  expect(document.activeElement).toBe(first);
+
+  await page.viewport(720, 800);
+  await motion.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  await waitFor(() => root.querySelector('.flower-status-float')?.getAttribute('data-placement') === 'sheet');
+  await openThreadStatus(root);
+  await userEvent.click(rows()[1]!);
+  await waitFor(() => answer() === 'Reading ' + tide.title);
+  expect(composer().value).toBe('Check low tide');
+  expect(root.querySelector('.flower-side-conversation')!.getAnimations()).toHaveLength(0);
+  expect(root.querySelector('.flower-thread-status-toggle')?.getAttribute('aria-expanded')).toBe('false');
+  await userEvent.click(root.querySelector('.flower-side-close')!);
+  expect(document.activeElement).toBe(root.querySelector('.flower-thread-status-toggle'));
+});
+
+it('pages side conversations inside the status card and animates only arriving rows', async () => {
+  await page.viewport(1600, 900);
+  const locale = 'zh-CN';
+  const helpers = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
+  const copy = createLocalizedFlowerSurfaceCopy({locale, t: (key, params) => helpers.t(key as EnvAppTranslationKey, params),
+    tn: (key, count, params) => helpers.tn(key as EnvAppTranslationKey, count, params)});
+  const parent = thread({ persistent_side_threads: 'existing_only' });
+  const first = thread({ thread_id: 'first', title: '检查工作目录权限' });
+  const second = thread({ thread_id: 'second', title: '确认视频理解功能在各个平台上的验收结果与安装步骤' });
+  const next = deferred<{ threads: typeof first[] }>();
+  const list = vi.fn<SideConversationAdapter['list']>()
+    .mockResolvedValueOnce({ threads: [first], next_cursor: 'next' })
+    .mockRejectedValueOnce(new Error('Page unavailable'))
+    .mockReturnValueOnce(next.promise);
+  const side: SideConversationAdapter = { list, reading: reader, open: vi.fn(), start: vi.fn(), send: vi.fn(), stop: vi.fn(),
+    remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn() };
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [parent], loadThread: async () => liveBootstrap(parent),
+    sideConversations: side, loadTaskFiles: vi.fn() }, { copy, focusThreadRequest: { request_id: 'page', thread_id: parent.thread_id } });
+  root.style.height = '100vh';
+  await openThreadStatus(root);
+  const rows = () => [...root.querySelectorAll<HTMLButtonElement>('.flower-status-side-row')];
+  const more = () => root.querySelector<HTMLButtonElement>('.flower-status-side-more');
+  await waitFor(() => !!more() && rows()[0]?.offsetHeight >= 28);
+  const original = rows()[0]!;
+  expect(root.querySelector('.flower-status-side-actions .flower-header-icon-button')).toBeNull();
+  await userEvent.click(more()!);
+  expect(list.mock.lastCall?.slice(0, 2)).toEqual([parent.thread_id, 'next']);
+  await waitFor(() => more()?.textContent === copy.taskFiles.retry);
+  more()!.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(list.mock.lastCall?.slice(0, 2)).toEqual([parent.thread_id, 'next']);
+  next.resolve({ threads: [second] });
+  await waitFor(() => rows().length === 2);
+  const arrival = rows()[1]!.closest('.flower-status-disclosure')!;
+  await waitFor(() => arrival.getAnimations().length > 0);
+  const animation = arrival.getAnimations()[0]!;
+  animation.pause();
+  animation.currentTime = Number(animation.effect!.getTiming().duration) / 2;
+  expect(arrival.getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(arrival.getBoundingClientRect().height).toBeLessThan(original.offsetHeight);
+  expect(rows()[0]).toBe(original);
+  animation.finish();
+  await waitFor(() => arrival.getBoundingClientRect().height === original.offsetHeight);
+  await waitFor(() => !more());
+  expect(document.activeElement).toBe(rows()[1]);
+  expect(side.open).not.toHaveBeenCalled();
+  expect(root.querySelector('.flower-side-conversation')).toBeNull();
+  await page.screenshot({ element: root.querySelector('.flower-status-float')!, path: '__screenshots__/side-status-zh.png' });
 });
 
 it('keeps the status card in the message viewport and opens private conversations from it', async () => {

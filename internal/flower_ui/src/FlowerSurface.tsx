@@ -16816,6 +16816,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 onClick={event => sideChats.openDraft(undefined, event.currentTarget)}><Plus class="h-3.5 w-3.5" aria-hidden="true"/></button>
             </Show>
           </div>
+          {sideChats.statusRows()}
         </Show>
         <Show when={props.adapter.loadTaskFiles}>
           <button type="button" class="flower-status-shortcut" aria-label={copy().taskFiles.title} aria-haspopup="dialog" onClick={openThreadFiles}>

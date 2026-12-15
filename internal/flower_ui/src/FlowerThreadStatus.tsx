@@ -25,38 +25,50 @@ export function StatusDisclosure(props: { open: boolean; children: JSX.Element; 
   </div>;
 }
 
-function RunningCommandList(props: {
-  commands: readonly FlowerRunningCommand[]; label: string; count: number; elapsed: (started: number) => string;
-  select: (command: FlowerRunningCommand, button: HTMLButtonElement) => void;
+// Keep each row mounted through its exit. A refresh can reverse the motion
+// without replacing a focused button or replaying the initial panel entrance.
+export function StatusRows<T>(props: {
+  items: ReadonlyMap<string, T>;
+  reducedMotion: () => boolean;
+  children: (item: () => T, id: string) => JSX.Element;
 }) {
-  const live = createMemo(() => new Map(props.commands.map(command => [command.process_id, command])));
-  const initial = new Set(untrack(live).keys());
+  const initial = new Set(untrack(() => props.items).keys());
   const [visibleIDs, setVisibleIDs] = createSignal([...initial]);
-  const reducedMotion = createFlowerMotionPreference();
   createEffect(() => {
-    const current = live();
+    const current = props.items;
     setVisibleIDs(previous => {
       const next = [...current.keys()];
       previous.forEach((id, index) => { if (!current.has(id)) next.splice(index, 0, id); });
       return previous.length === next.length && previous.every((id, index) => id === next[index]) ? previous : next;
     });
   });
+  return <For each={visibleIDs()}>{id => {
+    const current = createMemo(() => props.items.get(id));
+    const item = createMemo<T>(previous => current() ?? previous, untrack(current)!);
+    const initialOpen = initial.delete(id);
+    return <StatusDisclosure open={current() !== undefined} initialOpen={initialOpen} reducedMotion={props.reducedMotion}
+      afterExit={() => setVisibleIDs(previous => previous.filter(key => key !== id))}>
+      {props.children(item, id)}
+    </StatusDisclosure>;
+  }}</For>;
+}
+
+function RunningCommandList(props: {
+  commands: readonly FlowerRunningCommand[]; label: string; count: number; elapsed: (started: number) => string;
+  select: (command: FlowerRunningCommand, button: HTMLButtonElement) => void;
+}) {
+  const live = createMemo(() => new Map(props.commands.map(command => [command.process_id, command])));
+  const reducedMotion = createFlowerMotionPreference();
   return <section class="flower-status-commands" aria-hidden={!props.commands.length}>
-    <StatusDisclosure open={props.commands.length > 0} initialOpen={initial.size > 0} reducedMotion={reducedMotion}>
+    <StatusDisclosure open={props.commands.length > 0} initialOpen={untrack(live).size > 0} reducedMotion={reducedMotion}>
       <div class="flower-status-commands-heading"><h3>{props.label}<small>{props.count}</small></h3></div>
     </StatusDisclosure>
-    <For each={visibleIDs()}>{id => {
-      const current = createMemo(() => live().get(id));
-      const command = createMemo<FlowerRunningCommand>(previous => current() ?? previous, untrack(current)!);
-      const initialOpen = initial.delete(id);
-      return <StatusDisclosure open={Boolean(current())} initialOpen={initialOpen} reducedMotion={reducedMotion}
-        afterExit={() => setVisibleIDs(previous => previous.filter(key => key !== id))}>
-        <button type="button" class="flower-status-row" title={command().command} aria-haspopup="dialog"
-          onClick={event => { const value = current(); if (value) props.select(value, event.currentTarget); }}>
-          <Terminal/><span>{command().command}</span><time>{props.elapsed(command().started_at_ms)}</time>
-        </button>
-      </StatusDisclosure>;
-    }}</For>
+    <StatusRows items={live()} reducedMotion={reducedMotion}>{(command, id) =>
+      <button type="button" class="flower-status-row" title={command().command} aria-haspopup="dialog"
+        onClick={event => { const value = live().get(id); if (value) props.select(value, event.currentTarget); }}>
+        <Terminal/><span>{command().command}</span><time>{props.elapsed(command().started_at_ms)}</time>
+      </button>
+    }</StatusRows>
   </section>;
 }
 
@@ -347,7 +359,9 @@ export function FlowerThreadStatusCard(props: StatusProps & {
   createEffect(() => { if (inGutter() && register) setLocalOpen(false); });
   createEffect(() => {
     if (inGutter() || !open()) return;
-    const shell = floating.closest('.flower-chat-shell');
+    // The side pane is a sibling of the chat shell. Following a shortcut
+    // into it should dismiss the temporary sheet, including on narrow screens.
+    const shell = floating.closest('.flower-component-main') ?? floating.closest('.flower-chat-shell');
     if (!shell) return;
     const dismiss = (event: Event) => {
       const path = event.composedPath();

@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-14: Document direct side conversation navigation from the [Flower status card](ui/flower-thread-sidebar.md#conversation-header).
+
 - 2026-12-14: Document live [scroll following](ui/flower-streaming-stability.md#shared-conversation-presentation) during tool inspection and downward input.
 
 - 2026-12-14: Share Flower timeline, scrolling, live updates and body reads across conversation readers. Gate embedded read receipts on actual presentation.
