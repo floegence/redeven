@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-15: Guard [reply continuity](ui/flower-streaming-stability.md#incremental-owners) across delayed publication, overtaken reads and simultaneous line and viewport growth.
+
 - 2026-12-15: Adopt Floret v7.164.0 for [foreground summary progress and tool permissions](ai/model-context-usage-and-compaction.md#foreground-summary).
 
 - 2026-12-15: Document [side conversation workspace selection](ai/flower-thread-fork-coordination.md#parent-scoped-membership), draft recovery and exact replay during terminal activity.
