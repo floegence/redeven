@@ -49,7 +49,7 @@ func (s ConversationPreferenceScope) validate() error {
 func readConversationPreferences(ctx context.Context, q interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }, scope ConversationPreferenceScope) (ConversationPreferences, error) {
-	p := ConversationPreferences{ReasoningByModel: map[string]string{}}
+	p := ConversationPreferences{ComposerPredictions: true, ReasoningByModel: map[string]string{}}
 	var reasoningJSON string
 	err := q.QueryRowContext(ctx, `SELECT model_id, working_dir, reasoning_by_model_json, revision, composer_predictions FROM ai_conversation_preferences WHERE namespace_public_id = ? AND endpoint_id = ? AND user_public_id = ?`, scope.NamespacePublicID, scope.EndpointID, scope.UserPublicID).Scan(&p.ModelID, &p.WorkingDir, &reasoningJSON, &p.Revision, &p.ComposerPredictions)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -168,4 +168,27 @@ func migrateComposerPredictionPreference(tx *sql.Tx) error {
 		return err
 	}
 	return verifyProductSchemaVersion(tx, 23)
+}
+
+func addDefaultOnComposerPredictions(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE ai_conversation_preferences ADD COLUMN composer_predictions INTEGER NOT NULL DEFAULT 1 CHECK(composer_predictions IN (0,1))`)
+	return err
+}
+
+func migrateThreadstoreV23ToV24(tx *sql.Tx) error {
+	if err := verifyProductSchemaVersion(tx, 23); err != nil {
+		return err
+	}
+	// v23 stored the same zero for untouched defaults and explicit opt-outs.
+	// Apply the new default once and invalidate stale revisions only for changed rows.
+	if _, err := tx.Exec(`UPDATE ai_conversation_preferences SET revision = revision + 1 WHERE composer_predictions = 0`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`ALTER TABLE ai_conversation_preferences DROP COLUMN composer_predictions`); err != nil {
+		return err
+	}
+	if err := addDefaultOnComposerPredictions(tx); err != nil {
+		return err
+	}
+	return verifyProductSchemaVersion(tx, 24)
 }

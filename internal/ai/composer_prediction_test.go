@@ -145,14 +145,8 @@ func TestLiveComposerPrediction(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if !prefs.ComposerPredictions {
-						if off, err := svc.PredictComposer(ctx, meta, th.ThreadID, req); err != nil || off.Suggestion != nil {
-							t.Fatal("expected default opt-out")
-						}
-						enabled := true
-						if _, err := svc.PatchConversationPreferences(ctx, meta, ConversationPreferencePatch{ExpectedRevision: &prefs.Revision, ComposerPredictions: &enabled}); err != nil {
-							t.Fatal(err)
-						}
+					if !prefs.ComposerPredictions || prefs.Revision != 0 {
+						t.Fatal("expected predictions enabled without a preference write")
 					}
 					stale := req
 					stale.ExpectedRunID += "-stale"
@@ -245,8 +239,7 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 				return d.Current.Activity == flruntime.ThreadActivityIdle && d.Current.LastOutcome != nil
 			})
 			req := ComposerPredictionRequest{sent.TurnID, d.Current.RunID.String(), d.Thread.SettingsRevision}
-			enabled := true
-			prefs, err := svc.PatchConversationPreferences(ctx, &meta, ConversationPreferencePatch{ComposerPredictions: &enabled, ExpectedRevision: new(int64)})
+			prefs, err := svc.GetConversationPreferences(ctx, &meta)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -274,7 +267,7 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 				t.Fatal("duplicate request admitted")
 			}
 			if revoke {
-				enabled = false
+				enabled := false
 				if _, err := svc.PatchConversationPreferences(ctx, &meta, ConversationPreferencePatch{ComposerPredictions: &enabled, ExpectedRevision: &prefs.Revision}); err != nil {
 					t.Fatal(err)
 				}

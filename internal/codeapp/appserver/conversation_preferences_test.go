@@ -43,14 +43,14 @@ func TestServer_ConversationPreferencesPermissionsStrictJSONAndConflict(t *testi
 		data, _ := envelope["data"].(map[string]any)
 		return data
 	}
-	if data := request(http.MethodGet, "", http.StatusOK); data["revision"] != float64(0) || data["composer_predictions"] != false {
+	if data := request(http.MethodGet, "", http.StatusOK); data["revision"] != float64(0) || data["composer_predictions"] != true {
 		t.Fatalf("initial=%v", data)
 	}
 	for _, body := range []string{`{"expected_revision":0,"unknown":true}`, `{"expected_revision":0} {}`, `{"model_id":"deepseek/deepseek-v4-flash"}`, `{"expected_revision":null,"model_id":"deepseek/deepseek-v4-flash"}`, `{"expected_revision":0}`} {
 		request(http.MethodPatch, body, http.StatusBadRequest)
 	}
 	data := request(http.MethodPatch, `{"expected_revision":0,"model_id":"deepseek/deepseek-v4-flash"}`, http.StatusOK)
-	if data["revision"] != float64(1) || data["model_id"] != "deepseek/deepseek-v4-flash" {
+	if data["revision"] != float64(1) || data["composer_predictions"] != true || data["model_id"] != "deepseek/deepseek-v4-flash" {
 		t.Fatalf("saved=%v", data)
 	}
 	request(http.MethodPatch, `{"expected_revision":0,"model_id":"deepseek/deepseek-v4-flash"}`, http.StatusConflict)
@@ -92,7 +92,7 @@ func TestServer_ConversationPreferencesPermissionsStrictJSONAndConflict(t *testi
 	request(http.MethodGet, "", http.StatusOK)
 	request(http.MethodPatch, `{"expected_revision":1,"model_id":"deepseek/deepseek-v4-flash"}`, http.StatusForbidden)
 	meta.UserPublicID = "bob"
-	if data := request(http.MethodGet, "", http.StatusOK); data["revision"] != float64(0) || data["model_id"] != nil || data["composer_predictions"] != false {
+	if data := request(http.MethodGet, "", http.StatusOK); data["revision"] != float64(0) || data["model_id"] != nil || data["composer_predictions"] != true {
 		t.Fatalf("cross-user preference=%v", data)
 	}
 	meta.CanRead = false

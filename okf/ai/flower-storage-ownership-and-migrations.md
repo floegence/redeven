@@ -3,7 +3,7 @@ type: Storage Contract
 title: Flower storage ownership and migrations
 tags: [ai, storage, sqlite, migrations, floret]
 lifecycle: contract
-reviewed_at: "2026-11-30"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -21,7 +21,7 @@ Stop freezes displayed `turn_id`, `run_id`, `client_request_id` across both host
 
 [Agent Plugins](flower-agent-plugins.md) own product schema-1 registry/snapshots/installs and schema-4 SecretsStore refs, not history.
 
-Product schema 22→23 adds a checked `composer_predictions` flag to [personal preferences](../ui/flower-conversation-preferences.md). Existing owners keep their model, directory, reasoning and revision with predictions off. The generated suggestion and attempt history stay transient.
+Product schema 22→23 adds a checked `composer_predictions` flag to [personal preferences](../ui/flower-conversation-preferences.md). Version 23 stored both the original default and an explicit opt-out as zero. Migration 23→24 switches the default to on and enables all existing owners once, advancing only changed revisions. Model, directory and reasoning stay intact. Subsequent opt-outs persist. The generated suggestion and attempt history stay transient.
 
 ## Thread directories
 

@@ -13,7 +13,7 @@ import (
 const (
 	threadstoreSchemaKind           = "ai_threadstore_product_v1"
 	threadstoreMinimumSchemaVersion = 1
-	threadstoreCurrentSchemaVersion = 23
+	threadstoreCurrentSchemaVersion = 24
 )
 
 // CurrentSchemaVersion returns the product-only threadstore schema version.
@@ -58,6 +58,7 @@ func threadstoreSchemaSpecWithPendingInputMigration(ctx context.Context, migrate
 			{FromVersion: 20, ToVersion: 21, Apply: migrateSidePrincipal},
 			{FromVersion: 21, ToVersion: 22, Apply: migrateWorkspacePermission},
 			{FromVersion: 22, ToVersion: 23, Apply: migrateComposerPredictionPreference},
+			{FromVersion: 23, ToVersion: 24, Apply: migrateThreadstoreV23ToV24},
 		},
 		Verify: verifyThreadstoreSchema,
 	}
@@ -131,7 +132,7 @@ CREATE INDEX idx_ai_thread_settings_endpoint_pinned_created ON ai_thread_setting
 		addPinRankColumnTx,
 		addComputerAccessColumnTx,
 		createConversationPreferencesTableTx,
-		addComposerPredictionPreference,
+		addDefaultOnComposerPredictions,
 		addExecutionConfigurationTx,
 		addThreadWorkspaceTx,
 		dropExecutionWorkspaceModeTx,

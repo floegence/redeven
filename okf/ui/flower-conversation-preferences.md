@@ -19,7 +19,7 @@ Env App Settings → Flower exposes personal defaults separately from the runtim
 
 ## Message suggestions
 
-Personal `composer_predictions` defaults to false. Enabling it permits an additional billable request to the current model after a visible ordinary root Turn completes. An empty, editable composer waits 300 ms. An existing draft, attachments, references, menu, active Goal, queue or pending interaction suppresses it. Historical opens never initiate sampling. Typing, composition, navigation and settings changes invalidate late results.
+Personal `composer_predictions` defaults to true, including before the first preference write. A visible ordinary root Turn can trigger one additional billable request to the current model on completion. Disabling suggestions in Flower settings persists across restarts and unrelated preference changes. An empty, editable composer waits 300 ms. An existing draft, attachments, references, menu, active Goal, queue or pending interaction suppresses it. Historical opens never initiate sampling. Typing, composition, navigation and settings changes invalidate late results.
 
 `POST /_redeven_proxy/api/ai/threads/{thread}/composer-prediction` requires full session access, the expected TurnID, RunID and settings revision. The service verifies the owner preference and current execution around a tool-free Floret v7.162.0 `ThreadSampler` call, with an eight-second deadline and up to 256 output tokens. The latest 256 attempt identities are held in memory. The response echoes both IDs and carries one plain line or null. Suggestions never enter history or drafts automatically. Tab or a tap inserts editable text, Escape dismisses it, and Send remains explicit.
 

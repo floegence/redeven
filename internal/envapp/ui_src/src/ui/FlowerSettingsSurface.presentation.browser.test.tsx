@@ -621,20 +621,22 @@ it('ignores a saved-account response when the trusted binding changes while the 
   expect(host.textContent).not.toContain('stale@example.com');
 });
 
-it('saves suggestions as a personal opt-in and rolls back a rejected toggle', async () => {
+it('allows opting out of default suggestions and rolls back a rejected toggle', async () => {
   const { savePredictions, saveModel, copy } = await mount('zh-CN', 390, false, {
-    ...settings(), conversation_preferences: { revision: 0, reasoning_by_model: {} },
+    ...settings(), conversation_preferences: { revision: 0, composer_predictions: true, reasoning_by_model: {} },
   });
   const toggle = [...host.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(button => button.textContent === copy.settings.composerPredictionsLabel)!;
-  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
   expect(document.getElementById(toggle.getAttribute('aria-describedby')!)?.textContent).toBe(copy.settings.composerPredictionsDisclosure);
+  expect(savePredictions).not.toHaveBeenCalled();
   savePredictions.mockRejectedValueOnce(new Error('Conflict'));
   await userEvent.click(toggle);
   await expect.poll(() => host.querySelector('[role="alert"]')?.textContent).toBe('Conflict');
-  expect(toggle.getAttribute('aria-checked')).toBe('false');
-  await userEvent.click(toggle);
-  await expect.poll(() => toggle.getAttribute('aria-checked')).toBe('true');
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
   await userEvent.click(toggle);
   await expect.poll(() => toggle.getAttribute('aria-checked')).toBe('false');
+  await userEvent.click(toggle);
+  await expect.poll(() => toggle.getAttribute('aria-checked')).toBe('true');
+  expect(savePredictions.mock.calls).toEqual([[false], [false], [true]]);
   expect(saveModel).not.toHaveBeenCalled();
 });
