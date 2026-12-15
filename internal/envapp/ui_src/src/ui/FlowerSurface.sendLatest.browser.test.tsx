@@ -140,25 +140,17 @@ it('animates a newly submitted message without animating loaded history', async 
   const messageID = `user:${fixture.launch.mock.calls[0][0].client_request_id}`;
   await waitFor(() => Boolean(fixture.root.querySelector(`[data-flower-message-id="${messageID}"][data-flower-message-arrival]`)), 3000);
   const arrivingMessage = fixture.root.querySelector<HTMLElement>(`[data-flower-message-id="${messageID}"]`)!;
-  expect(getComputedStyle(arrivingMessage).animationName).toBe('flower-message-arrival');
-  expect(Number(getComputedStyle(arrivingMessage).opacity)).toBeGreaterThan(0.7);
-  const [arrivalAnimation] = arrivingMessage.getAnimations();
-  expect(arrivalAnimation).toBeDefined();
-  const arrivalDuration = Number(arrivalAnimation!.effect?.getComputedTiming().duration);
-  expect(arrivalDuration).toBeGreaterThanOrEqual(360);
-  arrivalAnimation!.pause();
-  await arrivalAnimation!.ready;
-  arrivalAnimation!.currentTime = arrivalDuration / 2;
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  const midpointStyle = getComputedStyle(arrivingMessage);
-  const midpointOffset = new DOMMatrixReadOnly(midpointStyle.transform).m42;
-  expect(midpointOffset).toBeGreaterThan(2);
-  expect(midpointOffset).toBeLessThan(6);
-  expect(Number(midpointStyle.opacity)).toBeGreaterThan(0.78);
-  expect(Number(midpointStyle.opacity)).toBeLessThan(1);
-  await arrivalAnimation!.finish();
-  await arrivalAnimation!.finished;
-  expect(getComputedStyle(arrivingMessage).opacity).toBe('1');
+  const bubble = arrivingMessage.querySelector<HTMLElement>('.flower-message-bubble-user')!;
+  expect(getComputedStyle(arrivingMessage).animationName).toBe('none');
+  const style = getComputedStyle(bubble);
+  expect(style.animationName).toBe('flower-message-arrival');
+  expect(style.animationDuration).toBe('0.16s');
+  expect(style.transform).toBe('none');
+  expect(Number(style.opacity)).toBeGreaterThanOrEqual(0.88);
+  await waitFor(() => !arrivingMessage.hasAttribute('data-flower-message-arrival'));
+  expect(arrivingMessage.isConnected).toBe(true);
+  expect(getComputedStyle(bubble).opacity).toBe('1');
+  expect(getComputedStyle(bubble).transform).toBe('none');
 });
 
 it('respects reduced motion for newly submitted messages', async () => {
@@ -169,7 +161,8 @@ it('respects reduced motion for newly submitted messages', async () => {
     const messageID = `user:${fixture.launch.mock.calls[0][0].client_request_id}`;
     await waitFor(() => Boolean(fixture.root.querySelector(`[data-flower-message-id="${messageID}"][data-flower-message-arrival]`)), 3000);
     const arrivingMessage = fixture.root.querySelector<HTMLElement>(`[data-flower-message-id="${messageID}"]`)!;
-    expect(getComputedStyle(arrivingMessage).animationName).toBe('none');
+    expect(getComputedStyle(arrivingMessage.querySelector('.flower-message-bubble-user')!).animationName).toBe('none');
+    expect(fixture.viewport().scrollHeight - fixture.viewport().clientHeight - fixture.viewport().scrollTop).toBeLessThanOrEqual(1);
   } finally {
     await motionPreferences.emulateMediaPreferences({ reducedMotion: 'no-preference' });
   }
@@ -183,7 +176,8 @@ it('keeps forced-color messages static when they arrive', async () => {
     const messageID = `user:${fixture.launch.mock.calls[0][0].client_request_id}`;
     await waitFor(() => Boolean(fixture.root.querySelector(`[data-flower-message-id="${messageID}"][data-flower-message-arrival]`)), 3000);
     const arrivingMessage = fixture.root.querySelector<HTMLElement>(`[data-flower-message-id="${messageID}"]`)!;
-    expect(getComputedStyle(arrivingMessage).animationName).toBe('none');
+    expect(getComputedStyle(arrivingMessage.querySelector('.flower-message-bubble-user')!).animationName).toBe('none');
+    expect(fixture.viewport().scrollHeight - fixture.viewport().clientHeight - fixture.viewport().scrollTop).toBeLessThanOrEqual(1);
   } finally {
     await motionPreferences.emulateMediaPreferences({ forcedColors: 'none' });
   }

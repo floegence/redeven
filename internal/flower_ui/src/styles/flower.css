@@ -3951,13 +3951,14 @@
 }
 
 @keyframes flower-message-arrival {
-  from { opacity: 0.78; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0.89; }
+  to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .flower-message-row[data-flower-message-arrival] {
-    animation: flower-message-arrival 380ms cubic-bezier(0.35, 0.3, 0.65, 1) both;
+  /* Scrolling owns all translation. Keep the toolbar and text at their layout positions. */
+  .flower-message-row[data-flower-message-arrival] :is(.flower-message-bubble-user, .flower-message-images, .flower-message-resources) {
+    animation: flower-message-arrival var(--flower-arrival-duration) cubic-bezier(0.2, 0.8, 0.2, 1) var(--flower-arrival-delay) backwards;
   }
 }
 

@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn submission, outbox and input recall
 tags: [ui, flower, composer, commands]
 lifecycle: contract
-reviewed_at: "2026-12-09"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -29,7 +29,9 @@ Idle Enter and explicit queue use bounded Floret admission. The product verifies
 
 Freeze text/refs/files before storage/HTTP and paint pending row immediately. One ordered outbox supports overlap. Consume only submitting draft. Live confirmation releases next command and overrides late receipt/error. Keep one row/section identity through publication, staged preview and reserved image geometry. Applied steering needs no label; queued work stays in dock.
 
-New transcript rows for explicit composer sends, structured-answer receipts, and Send now use one gentle 380ms fade-and-rise with an 8px travel. Keep the first frame readable and motion understated but perceptible; never delay content or apply arrival motion to history, reloads or later delivery-state changes. Honor reduced motion and forced colors with a static arrival.
+`createFlowerSendMotion` gives explicit sends, Send now, private questions, child guidance and structured answers one 160 ms opacity transition on the bubble and attachments. Preview and published rows share a deadline by request identity. Keep history, toolbars and later delivery updates static. Reduced motion and forced colors skip the transition.
+
+`flowerScrollTail` owns vertical movement across all hosts. Pace the net distance after the composer shrinks, retarget the same motion as the reply grows, and correct native scroll clamping before painting a shorter settled reply. Reveal structured answers on the first paint. User scrolling interrupts follow.
 
 For Send now use same transcript/outbox bound to original thread/item, never launch a new message. Hide dock duplicate while pending; preserve refs/files. Dismissing failed local row reveals remaining canonical item. Rejection/uncertainty retains input and exact per-row Retry (explicit queue in dock). 5xx grants neither rejection nor new ID. Copy/restore/remove do not send. Localize unavailable workspace without paths. Prepare canonical authority once; full model history gates execution, not paint.
 

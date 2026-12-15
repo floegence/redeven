@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import { readingIdentity, readingRoot, createFlowerReadingDocument, type FlowerReadingTransport, type ReadingChoices, type ReadingExecution, type ReadingKey, type ReadingPage } from './flowerReadingDocument';
-import type { FlowerScrollTailController } from './flowerScrollTail';
+import type { FlowerScrollTailController, FlowerTailScrollOptions } from './flowerScrollTail';
 import type { FlowerRuntimeCurrentView, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 
 export function activeFlowerReadingExecution(thread?: FlowerThreadSnapshot) {
@@ -181,13 +181,13 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     scroll.preserveLayoutAnchor(target);
     return true;
   };
-  const latest = async (smooth: boolean, failed: (error: unknown) => void) => {
+  const latest = async (motion: FlowerTailScrollOptions, failed: (error: unknown) => void) => {
     const owner = current();
     const moved = scroll.userInterruptionRevision();
     const stillRequested = () => current() === owner && moved === scroll.userInterruptionRevision();
     try {
       if (owner) await owner.document.latest(activeExecution(owner.threadID), stillRequested);
-      if (stillRequested()) scroll.scrollToBottom({ smooth });
+      if (stillRequested()) scroll.scrollToBottom(motion);
     } catch (error) { if (current() === owner && !(error instanceof DOMException && error.name === 'AbortError')) failed(error); }
   };
   const hasWindow = (id: string) => Boolean(endpoint && endpoint === transport() && scope === authority() && bookmarks.get(id)?.window);

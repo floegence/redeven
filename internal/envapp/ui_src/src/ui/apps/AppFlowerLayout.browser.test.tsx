@@ -142,7 +142,8 @@ it('acknowledges a warm Studio update only after returning from the mobile previ
   }));
   const stream = liveStream(liveBootstrap(seed, 7).current);
   stream.envelope({schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [seed]});
-  const runtime = {...canvasFlowerAdapter(), markThreadRead, loadThread: async () => liveBootstrap(seed, seed.updated_at_ms),
+  const launchTurn = vi.fn(canvasFlowerAdapter().launchTurn);
+  const runtime = {...canvasFlowerAdapter(), launchTurn, markThreadRead, loadThread: async () => liveBootstrap(seed, seed.updated_at_ms),
     connectLiveStream: stream.connect, listThreads: async () => [seed]};
   dispose = render(() => {
     const coordinator = createFlowerComposerDraftCoordinator();
@@ -151,7 +152,7 @@ it('acknowledges a warm Studio update only after returning from the mobile previ
       draftCoordinator={coordinator} draftID="new" visible canManage onBack={() => {}} onSaved={() => {}} onInstalled={() => {}}
       renderFlower={options => {
         begin = () => options.embeddedConversation.onSubmit?.();
-        const embedded = Object.create(options.embeddedConversation, { threadID: {get: id} });
+        const embedded = Object.create(options.embeddedConversation, { threadID: {get: id}, onDraftPresence: {value: undefined} });
         return <div class="ai-readiness-boundary h-full min-h-0" data-embedded="true"><div class="h-full min-h-0" data-ai-readiness-content>
           <FlowerSurface adapter={runtime} draftCoordinator={coordinator} embeddedConversation={embedded}
             engaged transcriptVisible={options.transcriptVisible} notify={() => {}} />
@@ -180,4 +181,13 @@ it('acknowledges a warm Studio update only after returning from the mobile previ
   await expect.element(page.getByRole('dialog', {name: 'Subagents', exact: true})).toBeVisible();
   await userEvent.keyboard('{Escape}');
   expect(transcript.checkVisibility()).toBe(true);
+  await page.getByRole('textbox').fill('Add a timer to the preview');
+  await userEvent.keyboard('{Enter}');
+  const bubble = transcript.querySelector('[data-flower-message-arrival] .flower-message-bubble-user')!;
+  expect(bubble.textContent).toContain('Add a timer to the preview');
+  expect(getComputedStyle(bubble).animationName).toBe('flower-message-arrival');
+  expect(getComputedStyle(bubble).transform).toBe('none');
+  await expect.poll(() => launchTurn.mock.calls.length).toBe(1);
+  expect(launchTurn.mock.calls[0][0].thread_id).toBe(seed.thread_id);
+  expect(transcript.scrollWidth).toBeLessThanOrEqual(transcript.clientWidth);
 });

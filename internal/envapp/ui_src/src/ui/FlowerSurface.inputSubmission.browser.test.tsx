@@ -98,7 +98,7 @@ it('returns to the ordinary composer while a structured answer awaits its receip
   expect(responseReceipt?.textContent).toContain('staging');
   const arrivingResponse = responseReceipt?.closest<HTMLElement>('[data-flower-message-arrival]');
   expect(arrivingResponse).not.toBeNull();
-  expect(getComputedStyle(arrivingResponse!).animationName).toBe('flower-message-arrival');
+  expect(getComputedStyle(responseReceipt!).animationName).toBe('flower-message-arrival');
   expect(s.submitInput).toHaveBeenCalledExactlyOnceWith({
     thread_id: s.waiting.thread_id,
     prompt_id: request.prompt_id,

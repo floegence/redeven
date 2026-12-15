@@ -231,6 +231,52 @@ describe('Flower scroll tail controller', () => {
     controller.dispose();
   });
 
+  it.each([8, 16, 32])('paces the net send distance after a multiline composer shrinks at %s ms cadence', interval => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, reducedMotionPreferred: () => false });
+    const metrics = createViewport();
+    controller.bind(metrics.viewport);
+    raf.flushAll();
+    controller.scrollToBottom({ send: true });
+    metrics.setScrollHeight(680);
+    Object.defineProperty(metrics.viewport, 'clientHeight', { value: 190 });
+    let previous = metrics.scrollTop();
+    for (let elapsed = 0; elapsed < 280; elapsed += interval) {
+      raf.flushFrame(interval);
+      const delta = metrics.scrollTop() - previous;
+      expect(delta).toBeGreaterThanOrEqual(0);
+      expect(delta).toBeLessThanOrEqual(interval);
+      previous = metrics.scrollTop();
+    }
+    expect(previous).toBe(490);
+    expect(raf.pending()).toBe(0);
+    controller.dispose();
+  });
+
+  it('corrects native clamping before painting a settled reply during a send', () => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, reducedMotionPreferred: () => false });
+    const metrics = createViewport();
+    controller.bind(metrics.viewport);
+    raf.flushAll();
+    controller.scrollToBottom({ send: true });
+    metrics.setScrollHeight(590);
+    while (metrics.scrollTop() < 480 && raf.pending()) raf.flushFrame();
+    const position = metrics.scrollTop();
+    expect(position).toBeLessThan(490);
+    controller.preserveReplyPosition();
+    metrics.setScrollHeight(578);
+    metrics.setScrollTop(478);
+    controller.flushLayout();
+    expect(metrics.scrollTop()).toBe(position);
+    controller.onWheel({ target: metrics.viewport, deltaY: -80 } as unknown as WheelEvent);
+    const interrupted = metrics.scrollTop();
+    raf.flushAll();
+    expect(metrics.scrollTop()).toBe(interrupted);
+    expect(controller.followingLatest()).toBe(false);
+    controller.dispose();
+  });
+
   it.each([8, 16])('does not catch up a missed growth frame in a single jump at %s ms cadence', interval => {
     const raf = createRafHarness();
     const controller = createFlowerScrollTailController({ smoothContentGrowth: true, reducedMotionPreferred: () => false,

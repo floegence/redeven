@@ -147,7 +147,7 @@ describe('Flower queued send now', () => {
     expect(first.isConnected).toBe(false);
     expect(pendingMessage(runtime)?.textContent).toContain('Send the first task');
     expect(pendingMessage(runtime)?.dataset.flowerMessageArrival).toBe('');
-    expect(getComputedStyle(pendingMessage(runtime)!).animationName).toBe('flower-message-arrival');
+    expect(getComputedStyle(pendingMessage(runtime)!.querySelector('.flower-message-bubble-user')!).animationName).toBe('flower-message-arrival');
     expect(second).toBeDisabled();
     expect(deleteSecond).toBeDisabled();
     const row = pendingMessage(runtime);

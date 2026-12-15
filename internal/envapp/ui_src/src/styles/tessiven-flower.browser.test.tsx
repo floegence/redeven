@@ -661,6 +661,9 @@ it('keeps late acceptance bound to its original canvas and resumes the accepted 
   await expect.element(editor()).toBeVisible();
   await editor().fill('Inspect commerce');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const pending = document.querySelector('.flower-message-bubble-user')!;
+  expect(getComputedStyle(pending).animationName).toBe('flower-message-arrival');
+  expect(getComputedStyle(pending).transform).toBe('none');
   await expect.poll(() => runtime.sent.mock.calls.length).toBe(1);
   runtime.setRequest({ selection: { canvas_id: 'analytics', version_id: 1, object_refs: [] }, labels: {}, nonce: 1 });
   await editor().fill('Unsaved analytics draft');

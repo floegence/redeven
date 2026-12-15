@@ -553,6 +553,9 @@ it.each([
   }
   await userEvent.click(editor);
   await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  const bubble = document.querySelector(".automation-flower-window .flower-message-bubble-user")!;
+  expect(getComputedStyle(bubble).animationName).toBe(reduced ? "none" : "flower-message-arrival");
+  expect(getComputedStyle(bubble).transform).toBe("none");
   await expect.poll(() => vi.mocked(base.launchTurn).mock.calls.length).toBe(1);
   expect(vi.mocked(base.launchTurn).mock.calls[0][0].thread_id).toBe("news-design");
   await expect.poll(() => document.querySelector(".automation-flower-window textarea")).toBe(editor);
@@ -898,6 +901,7 @@ it.each([{ theme: "light", width: 1440 }, { theme: "dark", width: 1440 }, { them
   await expect.poll(() => transcript().scrollTop).toBeLessThan(beforeWheel - 100);
   expect(document.querySelectorAll('.automation-run-inspector [data-flower-activity-item-id]').length).toBeGreaterThan(0);
   expect(document.querySelector('.automation-run-inspector textarea')).toBeNull();
+  expect(transcript().querySelector('[data-flower-message-arrival]')).toBeNull();
   const viewport = transcript();
   setRun(value => ({ ...structuredClone(value), revision: 2 }));
   await expect.poll(transcript).toBe(viewport);

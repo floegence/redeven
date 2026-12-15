@@ -53,10 +53,17 @@ describe('Subagent immediate guidance controls', () => {
     expect(buttons('second').every(button => !button.disabled)).toBe(true);
     expect(call.mock.calls[0]).toEqual([detail.summary.parent_thread_id, detail.summary.thread_id, expect.objectContaining({ action: 'steer_queue', item_id: 'first', expected_input_fingerprint: 'fingerprint-first' })]);
     expect(runtime.querySelector<HTMLButtonElement>('[data-flower-primary-action="stop"]')?.disabled).toBe(false);
-    pending.resolve({ ...detail, current: { ...detail.current, view_version: 8, queue: detail.current.queue!.slice(1), items: detail.current.items!.map(item => ({ ...item, steering: { status: 'applied' as const } })) } });
+    const id = `steer:subagent-input:${call.mock.calls[0][2].client_request_id}`;
+    const applied = detail.current.items!.map(item => ({ ...item, steering: { status: 'applied' as const } }));
+    pending.resolve({ ...detail, current: { ...detail.current, view_version: 8, queue: detail.current.queue!.slice(1),
+      items: [...applied, { ...applied[0], id, text: 'Instruction first', ordinal: 2 }] } });
     await waitFor(() => !document.querySelector('[data-flower-subagent-input-id="first"]'));
     expect(document.querySelector('.flower-subagent-detail-window')).toBe(window);
     expect(window.querySelector('.flower-steering-status')).toBeNull();
+    const bubble = window.querySelector(`[data-flower-message-id="${id}"] .flower-message-bubble-user`)!;
+    expect(getComputedStyle(bubble).animationName).toBe('flower-message-arrival');
+    expect(getComputedStyle(bubble).transform).toBe('none');
+    expect(message?.hasAttribute('data-flower-message-arrival')).toBe(false);
     expect(window.textContent).not.toContain('Added to context');
     expect(window.querySelector('[data-flower-message-id="guide"]')).toBe(message);
     expect(message?.textContent).toContain('Prioritize original sources');

@@ -1,3 +1,4 @@
+import type { createFlowerSendMotion } from './flowerSendMotion';
 import { flowerLatestUserMessageID } from './composer/flowerInputHistory';
 import { createFlowerToolHeadings } from './flowerToolHeadings';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type Accessor } from 'solid-js';
@@ -47,6 +48,7 @@ export function FlowerSideReading(props: {
   onError: (error: unknown) => void;
   runtimeID: string; clock: Accessor<number>;
   receipt: FlowerTimelineReceipt;
+  sendMotion: ReturnType<typeof createFlowerSendMotion>;
   scroll: FlowerScrollTailController; tail:(marker:HTMLElement|undefined)=>void; published:(requestKey:string)=>void;
 }) {
   const { session, execution } = props;
@@ -114,10 +116,13 @@ export function FlowerSideReading(props: {
     const settled = () => isSettledPassage(message(), node?.());
     const edge = (direction: 'before' | 'after') => reading && bodies.readingBoundary(reading, props.scroll, direction, props.visible);
     return <div class={`flower-side-message flower-message-row flower-message-row-${message().role}`} data-role={message().role} data-flower-message-id={message().id}
-      ref={() => { if (node) createEffect(() => {
-        const item = node(), key = admittedMessageRequestKey(item.item?.kind,item.key.id);
-        if (key && (message().content || message().blocks?.some(block => block.type === 'image' || block.type === 'file') || range()?.parts.some(part => part.text))) props.published(key);
-      }); }}>
+      ref={element => {
+        if (message().role === 'user') props.sendMotion.bind(element, message().id);
+        if (node) createEffect(() => {
+          const item = node(), key = admittedMessageRequestKey(item.item?.kind, item.key.id);
+          if (key && (message().content || message().blocks?.some(block => block.type === 'image' || block.type === 'file') || range()?.parts.some(part => part.text))) props.published(key);
+        });
+      }}>
       <Show when={message().role === 'user' && props.editScope?.editing(message().id)} fallback={
       <div class={`flower-message-block-stack flower-message-block-stack-${message().role}`}>
       <For each={message().blocks?.filter(block => block.type === 'image')}>{block => props.renderImage(block.src, block.alt || props.copy.attachments.preview, message().id)}</For>

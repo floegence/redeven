@@ -427,6 +427,50 @@ function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly Re
   return root;
 }
 
+it('paces a private send through the receipt without moving the bubble relative to history', async () => {
+  await page.viewport(1200, 850);
+  const child = thread({thread_id: 'private-send-motion'});
+  const answer = messageNode('answer', Array.from({length: 60}, (_, i) => `History paragraph ${i}`).join('\n\n'));
+  const receipt = deferred<void>();
+  const send = vi.fn<SideConversationAdapter['send']>(() => receipt.promise);
+  const root = mountPrivateReader(child, [answer], reader(), {send});
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  await expect.poll(() => root.textContent).toContain('History paragraph 59');
+  const viewport = root.querySelector<HTMLElement>('.flower-side-transcript')!;
+  const history = viewport.querySelector<HTMLElement>('[data-flower-reading-item="answer"]')!;
+  const field = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
+  await userEvent.fill(field, 'Summarize those paragraphs');
+  const distance = () => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+  await waitFor(() => viewport.scrollTop > 100 && distance() <= 1);
+  const positions = [viewport.scrollTop];
+  const gaps: number[] = [];
+  let frame = 0;
+  const sample = () => {
+    positions.push(viewport.scrollTop);
+    const bubble = viewport.querySelector('.flower-message-bubble-user');
+    if (bubble) gaps.push(bubble.getBoundingClientRect().top - history.getBoundingClientRect().bottom);
+    frame = requestAnimationFrame(sample);
+  };
+  try {
+    sample();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => send.mock.calls.length === 1);
+    const pending = viewport.querySelector('.flower-message-bubble-user')!;
+    expect(getComputedStyle(pending).animationName).toBe('flower-message-arrival');
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    receipt.resolve();
+    await waitFor(() => !pending.isConnected && distance() <= 1 && viewport.scrollTop > positions[0]);
+    expect(viewport.querySelectorAll('.flower-message-row-user')).toHaveLength(1);
+    expect(gaps.length).toBeGreaterThan(2);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(1);
+    for (let i = 1; i < positions.length; i++) {
+      expect(positions[i] - positions[i - 1]).toBeGreaterThanOrEqual(-1);
+      expect(positions[i] - positions[i - 1]).toBeLessThanOrEqual(32);
+    }
+  } finally { cancelAnimationFrame(frame); }
+});
+
 it('retains the private reader through reconnect and restores its position after returning from the list', async () => {
   await page.viewport(1200, 850);
   const child = thread({thread_id: 'private-reconnect'});
@@ -1346,6 +1390,7 @@ it('keeps the admitted first question in the child until its published user row 
   await userEvent.click(root.querySelector('.flower-side-compose-actions button:last-child')!);
   await waitFor(() => start.mock.calls.length === 1);
   const status = () => root.querySelector('.flower-side-conversation .flower-model-status-indicator');
+  expect(getComputedStyle(root.querySelector('.flower-side-transcript .flower-message-bubble-user')!).animationName).toBe('flower-message-arrival');
   expect(status()?.textContent).toContain(copy.chat.pendingSending);
   expect(status()?.hasAttribute('data-flower-progress-run-id')).toBe(false);
   const indicator = status()!.getBoundingClientRect();

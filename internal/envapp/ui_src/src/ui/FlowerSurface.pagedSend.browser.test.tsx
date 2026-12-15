@@ -51,7 +51,18 @@ it.each([false, true])('keeps the visible paragraph stable through Enter and sho
   const screenY = () => anchor.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
   const positions: number[] = [];
   let frame = 0;
-  const sample = () => { positions.push(screenY()); frame = requestAnimationFrame(sample); };
+  const gaps: number[] = [];
+  const opacities: number[] = [];
+  const previous = viewport.querySelector<HTMLElement>('[data-flower-message-id="old-23"]')!;
+  const sample = () => {
+    positions.push(screenY());
+    const bubble = viewport.querySelector<HTMLElement>('.flower-message-bubble-user');
+    if (bubble) {
+      gaps.push(bubble.getBoundingClientRect().top - previous.getBoundingClientRect().bottom);
+      opacities.push(Number(getComputedStyle(bubble).opacity));
+    }
+    frame = requestAnimationFrame(sample);
+  };
   try {
     const editor = root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
     await userEvent.fill(editor, 'Hello');
@@ -88,6 +99,14 @@ it.each([false, true])('keeps the visible paragraph stable through Enter and sho
     if (!reading) {
       const bottomGap = viewport.getBoundingClientRect().bottom - rendered()!.getBoundingClientRect().bottom;
       expect(bottomGap).toBeLessThan(110);
+      expect(gaps.length).toBeGreaterThan(3);
+      expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(1);
+      for (let index = 1; index < positions.length; index++) {
+        expect(positions[index - 1] - positions[index]).toBeLessThanOrEqual(32);
+      }
+      for (let index = 1; index < opacities.length; index++) {
+        expect(opacities[index]).toBeGreaterThanOrEqual(opacities[index - 1] - 0.001);
+      }
     }
     let minimum = positions[0];
     for (const position of positions) {

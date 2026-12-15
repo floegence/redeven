@@ -91,6 +91,7 @@ import { FLOE_HOT_INTERACTION_ATTR, secureRandomUUID, useOverlayMask } from '@fl
 import { FlowerKeyedList } from './FlowerKeyedList';
 import { FlowerApprovalLabel, FlowerApprovalRow, FlowerApprovalDecisionActions, FlowerApprovalScope, approvalScopeIDs } from './FlowerApprovalRow';
 import { createFlowerPresentationQueue } from './flowerPresentationQueue';
+import { createFlowerSendMotion } from './flowerSendMotion';
 import { createFlowerMotionPreference } from './flowerMotionPreference';
 import { retainEqualValue, retainKeyedItems } from './presentationIdentity';
 import { consumeFlowerComposerInput } from './composer/consumeFlowerComposerInput';
@@ -941,16 +942,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [admittedPreviews, setAdmittedPreview] = createStore<Record<string, TransportOutboxEntry | undefined>>({});
   type InputPreview = { entry: Extract<FlowerTimelineEntry, { type: 'message' }>; delivery: 'sending' | 'accepted' | 'unknown' | 'failed'; interruption: number };
   const [inputPreviews, setInputPreview] = createStore<Record<string, InputPreview | undefined>>({});
-  const submittedMessageArrivalIDs = new Set<string>();
-  const markSubmittedMessageArrival = (messageID: string) => {
-    if (submittedMessageArrivalIDs.size >= 64) {
-      const oldestMessageID = submittedMessageArrivalIDs.values().next().value;
-      if (oldestMessageID) submittedMessageArrivalIDs.delete(oldestMessageID);
-    }
-    submittedMessageArrivalIDs.add(messageID);
-    queueMicrotask(() => submittedMessageArrivalIDs.delete(messageID));
-  };
-  onCleanup(() => submittedMessageArrivalIDs.clear());
+  const sendMotion = createFlowerSendMotion();
   const previewKey = (threadID: string, requestKey: string) => JSON.stringify([threadID, requestKey]);
   const [stoppingThreadIDs, setStoppingThreadIDs] = createSignal<ReadonlySet<string>>(new Set());
   const stopThreadRequests = new Map<string, Promise<void>>();
@@ -4370,6 +4362,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         outboxOperations.delete(entry.requestId);
         if (readingTransport() && nextCache.selectedId === threadID && entry.presentation === 'composer' && !entry.operation && !entry.parentThreadId) {
           const requestKey = outboxRequestKey(entry, threadID);
+          sendMotion.transfer(entry.requestId, requestKey);
           if (!current?.queue?.some(turn => turn.request_key === requestKey)) {
             setAdmittedPreview(previewKey(threadID, requestKey), { ...entry, threadId: threadID, delivery: 'accepted', terminalError: undefined, deliveryError: undefined });
           }
@@ -4754,15 +4747,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const queuedTurn = JSON.parse(JSON.stringify(turn)) as FlowerQueuedTurn;
     setQueuedTurnReorder(null);
     followLatestThread();
-    markSubmittedMessageArrival(`user:${requestID}`);
+    sendMotion.begin(`user:${requestID}`);
     setTransportOutbox(outbox => outbox.put({
       requestId: requestID, threadId: threadID, presentation: 'composer', queuedTurn,
       input: { client_request_id: requestID, thread_id: threadID, prompt: queuedTurn.prompt, submission_mode: 'steer', context_action: queuedTurn.context_action },
       attachmentLabels: turn.attachments?.map(attachment => attachment.name) ?? [],
       createdAtMs: Date.now(), delivery: 'pending',
     }));
-    scrollTranscriptToBottom({ smooth: false });
-    requestTranscriptAnimationFrame(() => scrollTranscriptToBottom({ smooth: false }));
     requestComposerFocus();
   };
   const setThreadDetailLoading = (threadID: string, loading: boolean) => {
@@ -5455,7 +5446,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const threadID = selectedThreadID();
     const sequence = threadLoadSequence;
     if (mainReading.current()) {
-      void returnToLatest(false, false);
+      void mainReading.latest({ send: true }, error => notifyThreadActionError(getErrorMessage(error)));
       return;
     }
     const needsWindow = threadID && props.adapter.loadHistory && needsLatestWindow();
@@ -5475,8 +5466,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         void requestThreadDetail(threadID, 'user_action', true);
       };
     }
-    transcriptScroll.startFollowing();
-    transcriptScroll.measureAfterLayout();
+    transcriptScroll.scrollToBottom({ send: true });
     if (needsWindow) {
       const interruption = transcriptScroll.userInterruptionRevision();
       void requestThreadDetail(threadID, 'user_action', true).then(() => {
@@ -7514,6 +7504,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return active?.parentThreadID === selected.parentThreadID && active.childThreadID === selected.childThreadID
         && active.generation === selected.generation && epoch === liveTransport.connectionEpoch();
     };
+    if (action !== 'remove_queue' && requestID !== previous?.requestID) {
+      // The child publishes guidance under the operation's request key. Keep
+      // an open historical interval anchored until the reader chooses Latest.
+      sendMotion.begin(`user:subagent-input:${requestID}`);
+      if (subagentDetailScroll.followingLatest()) subagentDetailScroll.scrollToBottom({ send: true });
+    }
     setSubagentInputCommands((commands) => ({ ...commands, [key]: command }));
     try {
       const detail = await readDetail(() => operate(selected.parentThreadID, selected.childThreadID, {
@@ -7889,7 +7885,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         let durableOutbox = transportOutbox();
         const submittedFiles = launchController.localFiles().filter(file => consumedAttachmentLocalIDs.includes(file.local_id));
         submittedImages().capture(clientRequestID, readyItems, submittedFiles);
-        if (presentation === 'composer') markSubmittedMessageArrival(`user:${clientRequestID}`);
+        if (presentation === 'composer') {
+          sendMotion.begin(`user:${clientRequestID}`);
+          const publishedKey = admittedThreadID && launchAdapter.canonicalTurnRequestID?.(admittedThreadID, clientRequestID);
+          if (publishedKey) sendMotion.transfer(clientRequestID, publishedKey);
+        }
         setTransportOutbox((outbox) => {
           durableOutbox = outbox.put({
             presentation, preparation: 'pending',
@@ -8521,7 +8521,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const updateTranscriptNearBottom = () => {
     transcriptScroll.onScroll();
   };
-  const scrollTranscriptToBottom = (options: Readonly<{ smooth?: boolean }> = {}) => transcriptScroll.scrollToBottom(options);
   const returnToLatest = async (child = false, smooth = true) => {
     const session = child ? childReading : mainReading;
     if (!props.adapter.reading && props.adapter.loadHistory) {
@@ -8548,7 +8547,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         }
       }
     }
-    await session.latest(smooth, error => notifyThreadActionError(getErrorMessage(error)));
+    await session.latest({ smooth }, error => notifyThreadActionError(getErrorMessage(error)));
   };
 
   const measureTranscriptNearBottomAfterLayout = () => transcriptScroll.measureAfterLayout();
@@ -11683,14 +11682,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const message: FlowerChatMessage = { id: messageID, thread_id: threadID, role: 'user', status: 'sending',
       created_at_ms: Date.now(), content: inputResponseVisibleText(block), blocks: [block] };
     const interruption = transcriptScroll.userInterruptionRevision();
-    markSubmittedMessageArrival(messageID);
+    sendMotion.begin(messageID);
     setInputPreview(key, { entry: { type: 'message', key: `message:${messageID}`, message, blocks: contentBlocksFromMessage(threadID, message) },
       delivery: 'sending', interruption });
     const submittedPreview = inputPreviews[key]?.entry;
     queueMicrotask(() => {
       if (surfaceDisposed || selectedThreadID() !== threadID || inputPreviews[key]?.entry !== submittedPreview
         || transcriptScroll.userInterruptionRevision() !== interruption) return;
-      transcriptScroll.scrollToBottom({ smooth: false });
+      // The submitted answer replaces a decision panel. It must be visible
+      // on the first paint, including when a previous page is still installed.
+      transcriptScroll.scrollToBottom();
       if (!transcriptScroll.followingLatest()) {
         const viewport = transcriptScroll.viewport();
         const row = viewport?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(messageID)}"]`);
@@ -14276,7 +14277,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     media: ReturnType<typeof createThreadMedia>,
   ) => {
     const message = createMemo(() => entry().message);
-    const messageArrival = message().role === 'user' && submittedMessageArrivalIDs.delete(message().id);
     const [formattedUser, setFormattedUser] = createSignal(false);
     const reading = useReadingMessageOwner();
     const activeCursor = createMemo(() => (
@@ -14403,6 +14403,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           data-flower-message-id={message().id}
           ref={element => {
             transcriptMessageCopy.set(element, copyText);
+            if (message().role === 'user') sendMotion.bind(element, message().id);
             if (reading && viewportScope === transcriptScroll) createEffect(() => {
               const item = reading.node;
               const requestKey = admittedMessageRequestKey(item.item?.kind, item.key.id);
@@ -14424,7 +14425,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               };
             });
           }}
-          data-flower-message-arrival={messageArrival ? '' : undefined}
           data-flower-message-role={message().role}
           data-flower-message-status={message().status}
           data-flower-pending-message={pendingDelivery()?.requestId}
