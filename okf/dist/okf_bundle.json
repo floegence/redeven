@@ -8632,7 +8632,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-25",
+        "reviewed_at": "2026-12-15",
         "tags": [
           "authorization",
           "floret",
@@ -8643,7 +8643,7 @@
         "title": "Flower canonical thread queries",
         "type": "Integration Contract"
       },
-      "body_length": 3552,
+      "body_length": 3959,
       "summary": "Flower exposes three read-only tools, not Floret's full query API: `thread_query` finds readable conversations and ordered records, `content_read` pages a supplied byte range, and `tool_output_search` searches one retained output. A saved reference identifies content but never grants access to it.",
       "sections": [
         {
@@ -8657,8 +8657,8 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "## Retained tool sources\nUse `content_read` only for insufficient previews. Supply exactly `source`, inclusive `start_byte`, exclusive `end_byte`, both UTF-8 rune boundaries. Return continuous `text` (≤8,000 bytes) and a complete `next_read` or null; no handle table, cursor cache or query snapshot. Head/tail previews identify the retained gap; hits provide context ranges. End of range, source completeness, preview omission and execution are independent.\n\n`tool_output_search` matches a case-sensitive literal (1–256 UTF-8 bytes) within one reference, never across threads. Default 20/max 32 hits, scan ≤1 MiB per call; continue at the returned offset.\n\n## Authorization owner\nAll three tools use explicit membership, not the `thread_` prefix. Rebuild readable scope from session read permission, user, endpoint and namespace on every page/read, including canvas/automation restrictions. Check exact reference-thread membership; params and refs grant nothing. Changed scope invalidates frozen cursors; start a new query. [Side runs](flower-thread-fork-coordination.md#parent-scoped-membership) can query themselves, not current parent history.\n\n## Historical results and presentation\nSaved previews survive restart/ref expiry. Historical aggregate rendering serves immutable exchanges only; `threads.aggregate` has no registration or dispatch. Show intent and explicitly opened bounded previews, never private query contents in Activity snapshots.\n\n## Storage and execution\nUse public Floret APIs, never SQL or reconstructed records. Canonical storage owns source locators/metadata. Browse one thread's ordered metadata; read full content on demand. No product full-text index, startup or background indexing. Upstream compatibility filters/index declarations are not model capabilities.",
-          "char_count": 1790
+          "body": "## Retained tool sources\nUse `content_read` only for insufficient previews. Copy `source`, inclusive `start_byte` and exclusive `end_byte` at UTF-8 rune boundaries. An optional user-facing `description` names the purpose and known file. Strip it before decoding the range. Return continuous `text` (≤8,000 bytes) and a complete `next_read` or null. Head/tail previews identify the retained gap and hits provide context ranges. End of range, source completeness, preview omission and execution are independent.\n\n`tool_output_search` matches a case-sensitive literal (1–256 UTF-8 bytes) within one reference, never across threads. Default 20/max 32 hits, scan ≤1 MiB per call; continue at the returned offset.\n\n## Authorization owner\nAll three tools use explicit membership, not the `thread_` prefix. Rebuild readable scope from session read permission, user, endpoint and namespace on every page/read, including canvas/automation restrictions. Check exact reference-thread membership; params and refs grant nothing. Changed scope invalidates frozen cursors; start a new query. [Side runs](flower-thread-fork-coordination.md#parent-scoped-membership) can query themselves, not current parent history.\n\n## Historical results and presentation\nSaved previews survive restart/ref expiry. Historical aggregate rendering serves immutable exchanges only; `threads.aggregate` has no registration or dispatch. Show intent and explicitly opened bounded previews, never private query contents in Activity snapshots.\n\nActivity distinguishes saved command output, tool output and conversation history. [Expanded reads](../../internal/ai/thread_tool_preview.go) show the saved page and can identify the original command through the same authorized thread’s exact host work and tool call. Missing provenance leaves the page readable. Never infer file paths from output text.\n\n## Storage and execution\nUse public Floret APIs, never SQL or reconstructed records. Canonical storage owns source locators/metadata. Browse one thread's ordered metadata; read full content on demand. No product full-text index, startup or background indexing. Upstream compatibility filters/index declarations are not model capabilities.",
+          "char_count": 2197
         },
         {
           "id": "evidence",
@@ -26838,5 +26838,5 @@
       ]
     }
   ],
-  "source_sha256": "4e3082851f5a6185e63aa0f232ee95183aa8cac6f3e886cd57032766ace27e21"
+  "source_sha256": "32839964770a95fea9abd1ad832debdb767b8f17a9b592da857ffd4aa1557c55"
 }

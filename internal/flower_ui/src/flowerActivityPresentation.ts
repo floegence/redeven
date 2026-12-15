@@ -1543,7 +1543,15 @@ function structuredTitle(item: FlowerActivityItem, words: FlowerToolActivityCopy
   const action = TOOL_ACTIONS[tool];
   const target = item.target_refs?.find(ref => ref.kind === 'computer_target' || ref.kind === 'computer_control' || ref.kind === 'computer_frame');
   const label = trimString(item.label);
-  if (tool === 'content_read') return { kind: 'plain', text: 'Content Read' };
+  if (tool === 'content_read') {
+    const operation = payloadValue(item.payload, 'operation');
+    const action = operation === 'read_command_output' ? words.readSavedCommandOutput
+      : operation === 'read_tool_output' ? words.readSavedToolOutput
+      : operation === 'read_conversation' ? words.readConversationHistory : words.readSavedContent;
+    const intent = label && !/^content[ _]read$/iu.test(label) && !/(?:field|output):v1:/iu.test(label)
+      && !isApprovalLifecycleText(label) ? label : '';
+    return { kind: 'plain', text: [action, intent].filter(Boolean).join(' · ') };
+  }
   if (tool === 'thread_query' || tool === 'thread_read') {
     const prefix = tool === 'thread_query' ? 'Thread Query' : 'Thread Read';
     const intent = label && label !== tool && !isApprovalLifecycleText(label) ? label : '';
@@ -1653,7 +1661,7 @@ function presentationForStructured(item: FlowerActivityItem, copy?: FlowerActivi
   const interruption = computerObservationInterruption(item);
   if (interruption) meta = {not_dispatched:words.computerNotDispatched,output:words.computerOutputLimitReached,budget:words.computerBudgetExhausted,read_failed:words.computerActionReadFailed,effect_confirmed:words.computerActionObservedUnavailable,prepared:words.computerPreparedOnly,partial_input:words.computerInputIncomplete,unavailable:words.computerObservationUnavailable}[interruption];
   if (uncertain) meta = words.effectUncertain;
-  const missingPresenter = ['thread_query', 'thread_read', 'threads.aggregate', 'computer_list_targets',
+  const missingPresenter = ['thread_query', 'content_read', 'thread_read', 'threads.aggregate', 'computer_list_targets',
     'tessiven_list_runtimes', 'tessiven_inspect_runtime', 'tessiven_manage_runtime', 'tessiven_inspect_resource', 'tessiven_manage_instance'].includes(item.tool_name ?? '');
   if (missingPresenter) {
     const secondaryInputs = new Set(['object', 'limit', 'group_by', 'roles', 'statuses', 'version', 'expected_version', 'before']);

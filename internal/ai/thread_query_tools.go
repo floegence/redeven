@@ -28,9 +28,7 @@ type threadBrowseInput struct {
 func builtInThreadQueryToolDefinitions() []ToolDef {
 	str := map[string]any{"type": "string"}
 	add := func(name, description string, properties map[string]any, required []string) ToolDef {
-		if name != "content_read" {
-			properties["description"] = map[string]any{"type": "string", "minLength": 1, "maxLength": 160, "description": "User-facing intent in the user's language; omit IDs and private excerpts."}
-		}
+		properties["description"] = map[string]any{"type": "string", "minLength": 1, "maxLength": 160, "description": "User-facing intent in the user's language; omit IDs and private excerpts."}
 		schema := map[string]any{"type": "object", "properties": properties, "additionalProperties": false, "required": required}
 		return ToolDef{Name: name, Description: description, InputSchema: toolSchemaRaw(schema), Visibility: ToolVisibilitySharedReadonly, Capabilities: []ToolCapabilityClass{ToolCapabilityReadonlyLocal}, Source: "builtin", Namespace: "builtin.threads", Priority: 100}
 	}
@@ -41,7 +39,11 @@ func builtInThreadQueryToolDefinitions() []ToolDef {
 			"title":     map[string]any{"type": "string", "description": "Optional literal, case-insensitive title fragment; only for threads."},
 			"limit":     map[string]any{"type": "integer", "minimum": 1, "maximum": 200}, "cursor": str,
 		}, []string{}),
-		add("content_read", "Read one page of saved text. Use the read object supplied by a preview, query or search match. Skip when the preview is sufficient. For more, pass next_read unchanged.", map[string]any{"source": map[string]any{"type": "string", "minLength": 1, "maxLength": 32768, "description": "Saved text source from read or next_read."}, "start_byte": map[string]any{"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Inclusive UTF-8 byte position."}, "end_byte": map[string]any{"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Exclusive UTF-8 byte position, not a length."}}, []string{"source", "start_byte", "end_byte"}),
+		add("content_read", "Read saved text if a preview is insufficient. Copy read or next_read unchanged (UTF-8 bytes, end exclusive). Describe the purpose and filename if known.", map[string]any{
+			"source":     map[string]any{"type": "string", "minLength": 1, "maxLength": 32768},
+			"start_byte": map[string]any{"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+			"end_byte":   map[string]any{"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+		}, []string{"source", "start_byte", "end_byte"}),
 		add("tool_output_search", "Find a case-sensitive UTF-8 literal within one retained output:v1: source. No regex or cross-thread index. Each call scans at most 1 MiB; continue at next_offset with the same ref and literal.", map[string]any{"ref": str, "literal": map[string]any{"type": "string", "minLength": 1, "maxLength": 256}, "offset": map[string]any{"type": "integer", "minimum": 0}, "max_matches": map[string]any{"type": "integer", "minimum": 1, "maximum": 32}}, []string{"ref", "literal"}),
 	}
 }
@@ -126,11 +128,8 @@ func (s *Service) execThreadQueryTool(ctx context.Context, meta *session.Meta, n
 	}
 	reader, queryAvailable := s.threadRuntime.(flruntime.ThreadQueryReader)
 	decode := func(out any) error {
-		queryArgs := args
-		if isThreadQueryTool(name) && name != "content_read" {
-			queryArgs = cloneAnyMap(args)
-			delete(queryArgs, "description")
-		}
+		queryArgs := cloneAnyMap(args)
+		delete(queryArgs, "description")
 		raw, err := json.Marshal(queryArgs)
 		if err != nil {
 			return err

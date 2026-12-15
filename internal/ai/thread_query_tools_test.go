@@ -29,6 +29,9 @@ func (r *threadQueryRecordingRuntime) Query(_ context.Context, _ threadquery.Sco
 func (r *threadQueryRecordingRuntime) Read(context.Context, threadquery.Scope, threadquery.ReadInput) (threadquery.ReadPage, error) {
 	return threadquery.ReadPage{}, nil
 }
+func (r *threadQueryRecordingRuntime) ReadQueryContent(context.Context, threadquery.Scope, threadquery.ContentRange) (threadquery.ContentPage, error) {
+	return threadquery.ContentPage{}, nil
+}
 func (r *threadQueryRecordingRuntime) Aggregate(context.Context, threadquery.Scope, threadquery.AggregateInput) (threadquery.AggregatePage, error) {
 	panic("aggregation must never be dispatched")
 }
@@ -227,10 +230,12 @@ func TestThreadQueryInvocationDescription(t *testing.T) {
 	svc := newSendTurnTestServiceWithActivation(t, true)
 	meta := testSendTurnMeta()
 	svc.threadRuntime = &threadQueryRecordingRuntime{ThreadService: svc.threadRuntime}
-	for _, name := range []string{"thread_query", "thread_read"} {
+	for _, name := range []string{"thread_query", "thread_read", "content_read"} {
 		args := map[string]any{"description": "Find recent release discussions", "object": "threads"}
 		if name == "thread_read" {
 			args = map[string]any{"description": "Read the release plan", "ref": "expired"}
+		} else if name == "content_read" {
+			args = map[string]any{"description": "Check the release plan", "source": "field:v1:private", "start_byte": 0, "end_byte": 42}
 		}
 		_, err := svc.execThreadQueryTool(t.Context(), meta, name, args)
 		if err != nil {
@@ -269,14 +274,13 @@ func TestThreadQueryDescriptionSchemas(t *testing.T) {
 			if err := validator.Validate(args); err != nil {
 				t.Fatal(err)
 			}
-			for _, key := range []string{"description", "offset", "cursor", "ref", "max_bytes"} {
+			for _, key := range []string{"offset", "cursor", "ref", "max_bytes"} {
 				args[key] = "unexpected"
 				if validator.Validate(args) == nil {
 					t.Fatalf("accepted %s", key)
 				}
 				delete(args, key)
 			}
-			continue
 		} else if def.Name == "tool_output_search" {
 			args = map[string]any{"ref": "output:v1:fixture", "literal": "needle"}
 		}

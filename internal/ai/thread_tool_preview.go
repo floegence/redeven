@@ -129,7 +129,54 @@ func (s *Service) ReadFlowerToolPreview(ctx context.Context, meta *session.Meta,
 	if req.Offset != 0 || !(isThreadQueryTool(toolnames.Historical(result.ToolName)) || result.ToolName == "threads.aggregate") {
 		return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
 	}
-	return threadToolPreview(result)
+	preview, err := threadToolPreview(result)
+	if err == nil && result.ToolName == "content_read" {
+		if command := s.savedReadCommand(ctx, reader, req.ThreadID, result.Arguments); command != "" {
+			preview.Inputs, _ = boundedThreadPreviewRows([]fltools.StructuredActivityRow{{
+				Title: "source_command", Content: command, Format: fltools.StructuredActivityRowFormatText,
+			}}, 1)
+		}
+	}
+	return preview, err
+}
+
+// The saved page stands on its own. Resolve only the originating command in
+// this authorized thread, without rereading output or following foreign refs.
+func (s *Service) savedReadCommand(ctx context.Context, reader flruntime.ThreadToolResultReader, threadID, arguments string) string {
+	var input threadquery.ContentRange
+	if json.Unmarshal([]byte(arguments), &input) != nil {
+		return ""
+	}
+	ref, err := fltools.ParseOutputReference(input.Source)
+	if err != nil || ref.Kind != "host_work" || ref.ThreadID.String() != threadID {
+		return ""
+	}
+	work, ok := s.threadRuntime.(flruntime.ThreadHostWorkService)
+	if !ok {
+		return ""
+	}
+	jobs, err := work.ListHostWork(ctx, ref.ThreadID)
+	if err != nil {
+		return ""
+	}
+	for _, job := range jobs {
+		if job.WorkID != ref.ID || !job.StreamingOutput || job.ToolName != "terminal_exec" {
+			continue
+		}
+		origin, found, err := reader.LookupToolResult(ctx, flruntime.LookupToolResultInput{
+			ThreadID: ref.ThreadID, TurnID: job.TurnID, RunID: job.RunID, ToolCallID: job.ToolCallID,
+		})
+		if err != nil || !found || origin.ToolName != job.ToolName {
+			return ""
+		}
+		var args struct {
+			Command string `json:"command"`
+		}
+		if json.Unmarshal([]byte(origin.Arguments), &args) == nil {
+			return strings.TrimSpace(args.Command)
+		}
+	}
+	return ""
 }
 
 func (s *Service) terminalPreviewRetention(ctx context.Context, req FlowerToolPreviewRequest, ref fltools.OutputReference, initial *flruntime.ToolOutputRetention) (*flruntime.ToolOutputRetention, error) {
@@ -317,8 +364,13 @@ func threadToolPreview(result flruntime.ThreadToolResult) (FlowerToolPreview, er
 		if err := json.Unmarshal(envelope.Data, &page); err != nil {
 			return preview, ErrFlowerToolPreviewNotFound
 		}
+		// One read is already a bounded page. Let the disclosure expand the
+		// full page instead of clipping it again to a search-result snippet.
 		preview.HasMore = page.NextRead != nil
-		preview.Rows = append(preview.Rows, row("body", page.Text))
+		preview.Rows = append(preview.Rows, row("", page.Text))
+		if len(page.Text) <= contentReadPageBytes {
+			return preview, nil
+		}
 	case "thread_read":
 		var page threadquery.ReadPage
 		if err := json.Unmarshal(envelope.Data, &page); err != nil {

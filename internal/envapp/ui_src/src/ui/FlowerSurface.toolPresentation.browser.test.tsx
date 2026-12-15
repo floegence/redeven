@@ -9,7 +9,10 @@ import { flowerToolMotion } from '../../../../flower_ui/src/flowerToolMotion';
 import { FlowerActivityPreview } from '../../../../flower_ui/src/FlowerActivityPreview';
 import { FlowerActivityRows } from '../../../../flower_ui/src/FlowerActivityRows';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
-import { activityItem, activityTimeline, adapter, liveBootstrap, renderSurfaceWithAdapter, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
+import { activityItem, activityTimeline, adapter, liveBootstrap, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import type { EnvAppTranslationKey } from './i18n/locales';
+import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 
 it('animates every tool type and restores static glyphs at settlement', async () => {
   await page.viewport(1100, 1000);
@@ -390,6 +393,66 @@ it('loads saved thread tool details only on expansion and keeps the preview comp
     await page.screenshot({ element: surface, path: `__screenshots__/flower-thread-preview-${width}.png` });
     expect(surface.scrollWidth).toBeLessThanOrEqual(surface.clientWidth + 1);
   }
+});
+
+it('shows the saved command and filename in a localized content read', async () => {
+  await page.viewport(1280, 800);
+  const i18n = createTestI18nHelpers('zh-CN');
+  const copy = createLocalizedFlowerSurfaceCopy({
+    locale: 'zh-CN', t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
+    tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params),
+  });
+  const seed = thread({ thread_id: 'saved-output', title: '核对用量字段', messages: [{
+    id: 'message', turn_id: 'turn', role: 'assistant', status: 'complete', content: '', created_at_ms: 2,
+    blocks: [activityTimeline({ thread_id: 'saved-output', turn_id: 'turn', run_id: 'run', items: [
+      activityItem({ item_id: 'saved', tool_id: 'read', tool_name: 'content_read', renderer: 'structured',
+        label: '核对 agent_contracts.go 中的用量字段', payload: { operation: 'read_command_output', rows_provided: true } }),
+    ] })],
+  }] });
+  const command = "sed -n '40,48p' internal/ai/agent_contracts.go";
+  const text = '  Available bool\n  InputTokens int64\n  OutputTokens int64\n  ReasoningTokens int64';
+  const loadToolPreview = vi.fn(async () => ({ tool_name: 'content_read', has_more: false,
+    inputs: [{ title: 'source_command', content: command, format: 'text' as const }], rows: [{ content: text, format: 'text' as const }] }));
+  const surface = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [seed],
+    loadThread: async () => liveBootstrap(seed, 1), loadToolPreview }, { copy });
+  surface.style.height = '100dvh';
+  await waitFor(() => Boolean(surface.querySelector('[data-thread-id="saved-output"] button')));
+  surface.querySelector<HTMLButtonElement>('[data-thread-id="saved-output"] button')!.click();
+  await waitFor(() => Boolean(surface.querySelector('[data-flower-disclosure-trigger]')));
+  const row = surface.querySelector<HTMLElement>('[data-flower-activity-item-id="saved"]')!;
+  expect(row.textContent).toContain('查看命令输出 · 核对 agent_contracts.go 中的用量字段');
+  expect(loadToolPreview).not.toHaveBeenCalled();
+  row.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!.click();
+  await expect.poll(() => row.dataset.state, { timeout: 3000 }).toBe('open');
+  await expect.poll(() => row.querySelector('dd')?.textContent).toContain(command);
+  expect(row.querySelector('dt')?.textContent).toBe('原命令');
+  expect(row.textContent).not.toMatch(/Content Read|content_read|body|source_command/);
+  const results = row.querySelector<HTMLElement>('[data-activity-section="results"]')!;
+  results.querySelector<HTMLButtonElement>('button')!.click();
+  expect(results.querySelector('.flower-activity-preview-text')?.textContent).toBe(text);
+  const title = row.querySelector<HTMLElement>('.flower-activity-inline-title-target')!;
+  const details = row.querySelector<HTMLElement>('.flower-activity-inline-details')!;
+  const checkSingleLine = () => {
+    expect(getComputedStyle(title).whiteSpace).toBe('nowrap');
+    expect(getComputedStyle(title).textOverflow).toBe('ellipsis');
+    expect(getComputedStyle(title).overflowX).toBe('hidden');
+    expect(title.clientHeight).toBeLessThanOrEqual(Math.ceil(parseFloat(getComputedStyle(title).lineHeight)));
+    expect(getComputedStyle(row.querySelector('.flower-activity-inline-copy')!).flexDirection).toBe('row');
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+  };
+  for (const width of [1280, 390, 320]) {
+    await page.viewport(width, 800);
+    await waitFor(() => details.clientHeight >= details.scrollHeight - 1);
+    checkSingleLine();
+    if (width <= 390) expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
+    const source = row.querySelector<HTMLElement>('dd .flower-activity-preview-text')!;
+    expect(source.scrollHeight).toBeLessThanOrEqual(source.clientHeight + 1);
+    await page.screenshot({ element: surface, path: `__screenshots__/flower-content-read-${width}.png` });
+  }
+  row.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!.click();
+  await waitFor(() => row.dataset.state === 'closed');
+  checkSingleLine();
+  expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
 });
 
 it('lets the user retry a failed saved preview without replacing canonical tool status', async () => {

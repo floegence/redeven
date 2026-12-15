@@ -3,7 +3,7 @@ type: Integration Contract
 title: Flower canonical thread queries
 tags: [flower, floret, tools, authorization, queries]
 lifecycle: contract
-reviewed_at: "2026-11-25"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -17,7 +17,7 @@ Flower exposes three read-only tools, not Floret's full query API: `thread_query
 # Boundaries
 
 ## Retained tool sources
-Use `content_read` only for insufficient previews. Supply exactly `source`, inclusive `start_byte`, exclusive `end_byte`, both UTF-8 rune boundaries. Return continuous `text` (≤8,000 bytes) and a complete `next_read` or null; no handle table, cursor cache or query snapshot. Head/tail previews identify the retained gap; hits provide context ranges. End of range, source completeness, preview omission and execution are independent.
+Use `content_read` only for insufficient previews. Copy `source`, inclusive `start_byte` and exclusive `end_byte` at UTF-8 rune boundaries. An optional user-facing `description` names the purpose and known file. Strip it before decoding the range. Return continuous `text` (≤8,000 bytes) and a complete `next_read` or null. Head/tail previews identify the retained gap and hits provide context ranges. End of range, source completeness, preview omission and execution are independent.
 
 `tool_output_search` matches a case-sensitive literal (1–256 UTF-8 bytes) within one reference, never across threads. Default 20/max 32 hits, scan ≤1 MiB per call; continue at the returned offset.
 
@@ -26,6 +26,8 @@ All three tools use explicit membership, not the `thread_` prefix. Rebuild reada
 
 ## Historical results and presentation
 Saved previews survive restart/ref expiry. Historical aggregate rendering serves immutable exchanges only; `threads.aggregate` has no registration or dispatch. Show intent and explicitly opened bounded previews, never private query contents in Activity snapshots.
+
+Activity distinguishes saved command output, tool output and conversation history. [Expanded reads](../../internal/ai/thread_tool_preview.go) show the saved page and can identify the original command through the same authorized thread’s exact host work and tool call. Missing provenance leaves the page readable. Never infer file paths from output text.
 
 ## Storage and execution
 Use public Floret APIs, never SQL or reconstructed records. Canonical storage owns source locators/metadata. Browse one thread's ordered metadata; read full content on demand. No product full-text index, startup or background indexing. Upstream compatibility filters/index declarations are not model capabilities.

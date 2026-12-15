@@ -1084,6 +1084,9 @@ func floretActivityForToolCall(toolName string, args map[string]any) *fltools.Ac
 	}
 	if structured, ok := activity.Payload.(fltools.StructuredActivityPayload); ok {
 		structured.Inputs = structuredToolInputs(toolName, args, spec)
+		if toolName == "content_read" {
+			applyContentReadIntent(activity, &structured, args, nil)
+		}
 		if toolName == "automation_read_definition" && args["view"] == "changes" {
 			structured.Operation = "read_edit_receipt"
 		}
@@ -1485,6 +1488,9 @@ func floretActivityForToolResult(r *run, result ToolResult) (*fltools.ActivityPr
 	if structured, ok := activity.Payload.(fltools.StructuredActivityPayload); ok {
 		if toolName == "thread_query" || toolName == "thread_read" {
 			activity.Label = activityPresentationLabel(anyToString(result.activityInput["description"]))
+		}
+		if toolName == "content_read" {
+			applyContentReadIntent(activity, &structured, result.activityInput, r)
 		}
 		structured.Inputs = structuredToolInputs(toolName, result.activityInput, spec)
 		if toolName == "automation_read_definition" {

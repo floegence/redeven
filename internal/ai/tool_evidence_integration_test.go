@@ -23,10 +23,12 @@ import (
 // Exercise the advertised tools through Service dispatch and the next provider
 // request. Calling execThreadQueryTool directly would miss routing failures.
 func TestToolEvidenceAtProviderBoundary(t *testing.T) {
-	for _, mode := range []string{"retained_search", "running_process"} {
+	for _, mode := range []string{"retained_search", "retained_search_with_intent", "running_process"} {
 		t.Run(mode, func(t *testing.T) {
 			workspace := t.TempDir()
 			const needle = "MIDDLE-EVIDENCE-世界"
+			const commandIntent = "Read evidence fixture"
+			const readIntent = "Check the match in source.txt"
 			source := strings.Repeat("prefix ", 3000) + needle + strings.Repeat(" suffix", 3000)
 			if err := os.WriteFile(filepath.Join(workspace, "source.txt"), []byte(source), 0600); err != nil {
 				t.Fatal(err)
@@ -68,7 +70,7 @@ func TestToolEvidenceAtProviderBoundary(t *testing.T) {
 						// running state is deterministic regardless of machine speed.
 						command, yield = "while [ ! -f release ]; do sleep 0.01; done; printf 'OBSERVED-7319'", 100
 					}
-					call("terminal_exec", map[string]any{"command": command, "cwd": workspace, "description": "Read evidence fixture", "yield_ms": yield})
+					call("terminal_exec", map[string]any{"command": command, "cwd": workspace, "description": commandIntent, "yield_ms": yield})
 					return
 				}
 				payload := localFeedbackWireResult(t, body, lastCall)
@@ -120,7 +122,11 @@ func TestToolEvidenceAtProviderBoundary(t *testing.T) {
 						return
 					}
 					match := matches[0].(map[string]any)
-					call("content_read", match["read"].(map[string]any))
+					read := match["read"].(map[string]any)
+					if mode == "retained_search_with_intent" {
+						read["description"] = readIntent
+					}
+					call("content_read", read)
 				case 4:
 					if !strings.Contains(anyToString(data["text"]), needle) || data["next_read"] != nil {
 						t.Errorf("source read differs from matched evidence: %#v", data)
@@ -162,7 +168,33 @@ func TestToolEvidenceAtProviderBoundary(t *testing.T) {
 					if !verified.Load() || *view.LastOutcome != flruntime.TurnOutcomeCompleted {
 						t.Fatal("tool loop ended without reading the evidence")
 					}
-					break
+					if mode == "running_process" {
+						return
+					}
+					want := commandIntent
+					if mode == "retained_search_with_intent" {
+						want = readIntent
+					}
+					index := slices.IndexFunc(view.Items, func(item flruntime.ThreadItem) bool {
+						return item.Activity != nil && item.Activity.ToolName == "content_read"
+					})
+					if index < 0 {
+						t.Fatal("missing saved read Activity")
+					}
+					item := view.Items[index]
+					activity := publicActivityItem(*item.Activity)
+					public, err := json.Marshal(activity)
+					if err != nil || activity.Presentation == nil || activity.Presentation.Label != want || !strings.Contains(string(public), "read_command_output") || strings.Contains(string(public), needle) || strings.Contains(string(public), "output:v1:") {
+						t.Fatalf("unexpected saved read Activity: %s %v", public, err)
+					}
+					preview, err := svc.ReadFlowerToolPreview(ctx, meta, FlowerToolPreviewRequest{
+						ThreadID: thread.ThreadID, TurnID: item.TurnID.String(), RunID: item.RunID.String(), ToolCallID: activity.ToolID,
+					})
+					if err != nil || len(preview.Inputs) != 1 || preview.Inputs[0].Title != "source_command" || preview.Inputs[0].Content != "cat source.txt" ||
+						len(preview.Rows) != 1 || preview.Rows[0].Title != "" || !strings.Contains(preview.Rows[0].Content, needle) {
+						t.Fatalf("missing source or saved page: %+v %v", preview, err)
+					}
+					return
 				}
 				select {
 				case <-ctx.Done():

@@ -8938,16 +8938,6 @@ button.flower-chat-md-link {
     display: none;
   }
 
-  .flower-activity-inline-copy {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.08rem;
-  }
-
-  .flower-activity-inline-title {
-    width: 100%;
-  }
-
   .flower-activity-inline-detail-line {
     grid-template-columns: 1fr;
     gap: 0.125rem;
@@ -13525,6 +13515,18 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-thread-tool-inputs dt { color: var(--flower-reading-secondary); overflow-wrap: anywhere; }
 .flower-thread-tool-inputs dd { margin: 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .flower-thread-tool-inputs .flower-activity-detail-notice { display: block; }
+.flower-thread-tool-preview[data-command-output] .flower-thread-tool-inputs > div {
+  grid-template-columns: fit-content(35%) minmax(0, 1fr);
+  gap: 0.625rem;
+}
+.flower-thread-tool-preview[data-command-output] dd .flower-activity-preview-row { padding: 0; }
+.flower-thread-tool-preview[data-command-output] .flower-activity-preview-text { font-family: var(--font-mono); }
+@media (max-width: 480px) {
+  .flower-thread-tool-preview[data-command-output] .flower-thread-tool-inputs > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.125rem;
+  }
+}
 
 .flower-subagent-inputs { margin-top: 1rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.75rem; }
 .flower-subagent-inputs h3 { font-size: 0.75rem; font-weight: 600; color: var(--muted-foreground); }

@@ -36,6 +36,11 @@ export const toolActivityEnUS = {
   "previewRole": "Role",
   "previewStatus": "Status",
   "previewTool": "Tool",
+  "readSavedContent": "Read saved content",
+  "readSavedCommandOutput": "Read saved command output",
+  "readSavedToolOutput": "Read saved tool output",
+  "readConversationHistory": "Read conversation history",
+  "originalCommand": "Original command",
   "previewGroupBy": "Group by",
 
   "previewLoading": "Loading details…",

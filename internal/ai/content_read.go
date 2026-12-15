@@ -12,6 +12,8 @@ import (
 	fltools "github.com/floegence/floret/v7/tools"
 )
 
+const contentReadPageBytes = 8000
+
 func (s *Service) readOutputRange(ctx context.Context, scope threadquery.Scope, in threadquery.ContentRange) (threadquery.ContentPage, error) {
 	var empty threadquery.ContentPage
 	ref, err := fltools.ParseOutputReference(in.Source)
@@ -28,7 +30,7 @@ func (s *Service) readOutputRange(ctx context.Context, scope threadquery.Scope, 
 	read := func(at int64, n int) (flruntime.ToolOutputPage, error) {
 		return output.ReadToolOutput(ctx, flruntime.ToolOutputReadInput{ThreadID: ref.ThreadID, Ref: in.Source, Offset: at, MaxBytes: max(4, n)})
 	}
-	n := int(min(8000, in.EndByte-in.StartByte))
+	n := int(min(contentReadPageBytes, in.EndByte-in.StartByte))
 	p, err := read(in.StartByte, n)
 	if err != nil {
 		return empty, err

@@ -11,6 +11,31 @@ import (
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 )
 
+// Keep the locator and saved text out of Activity. Only reuse a command's
+// public intent when the exact process belongs to the current conversation.
+func applyContentReadIntent(activity *fltools.ActivityPresentation, payload *fltools.StructuredActivityPayload, args map[string]any, r *run) {
+	source := anyToString(args["source"])
+	intent := strings.TrimSpace(anyToString(args["description"]))
+	ref, err := fltools.ParseOutputReference(source)
+	switch {
+	case err == nil && ref.Kind == "host_work":
+		payload.Operation = "read_command_output"
+		if intent == "" && r != nil && ref.ThreadID.String() == r.threadID {
+			if process, err := r.terminalProcessForTool(ref.ID); err == nil {
+				intent = process.Snapshot().Description
+			}
+		}
+	case err == nil && ref.Kind == "artifact":
+		payload.Operation = "read_tool_output"
+	case strings.HasPrefix(source, "field:v1:"):
+		payload.Operation = "read_conversation"
+	}
+	if strings.Contains(intent, "output:v1:") || strings.Contains(intent, "field:v1:") {
+		intent = ""
+	}
+	activity.Label = activityPresentationLabel(intent)
+}
+
 // Map product tool facts directly to the published presentation contract. Code
 // must not pass through the smaller generic metadata/string projection first.
 func structuredToolInputs(toolName string, args map[string]any, spec aitools.ToolPresentationSpec) []fltools.StructuredActivityRow {

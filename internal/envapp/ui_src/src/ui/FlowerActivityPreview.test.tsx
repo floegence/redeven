@@ -2,6 +2,7 @@
 import { render } from 'solid-js/web';
 import { afterEach, expect, it } from 'vitest';
 import { FlowerActivityPreview } from '../../../../flower_ui/src/FlowerActivityPreview';
+import { FlowerThreadToolPreview } from '../../../../flower_ui/src/FlowerThreadToolPreview';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import { presentFlowerActivityItem, type FlowerActivityDetailBlock } from '../../../../flower_ui/src/flowerActivityPresentation';
 
@@ -13,6 +14,18 @@ const mount = (block: Extract<FlowerActivityDetailBlock, { kind: 'structured_row
   disposers.push(render(() => <FlowerActivityPreview block={block} copy={DEFAULT_FLOWER_SURFACE_COPY.chat} />, host));
   return host;
 };
+
+it('identifies the original command and hides the old body field on saved reads', () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  disposers.push(render(() => <FlowerThreadToolPreview copy={DEFAULT_FLOWER_SURFACE_COPY.chat} loading={false} failed={false} retry={() => {}}
+    preview={{ tool_name: 'content_read', inputs: [{ title: 'source_command', content: 'cat agent_contracts.go', format: 'text' }],
+      rows: [{ title: 'body', content: '  InputTokens int64', format: 'text' }], has_more: true }} />, host));
+  expect(host.querySelector('dt')?.textContent).toBe('Original command');
+  expect(host.querySelector('dd')?.textContent).toBe('cat agent_contracts.go');
+  expect(host.querySelector('.flower-activity-preview-title')).toBeNull();
+  expect(host.querySelector('[data-activity-section="results"] .flower-activity-preview-text')?.textContent).toBe('  InputTokens int64');
+});
 
 it('shows the search itself without parameter labels or technical options', () => {
   const payload = { inputs: [

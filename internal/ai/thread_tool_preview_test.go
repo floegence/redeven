@@ -106,6 +106,48 @@ func TestTerminalPreviewDescribesSettledOutputWithoutReadingPages(t *testing.T) 
 	}
 }
 
+func TestContentReadKeepsPrivateSourcesOutOfActivity(t *testing.T) {
+	for _, tc := range []struct{ source, operation string }{
+		{(fltools.OutputReference{ThreadID: "thread", ID: "process", Kind: "host_work"}).String(), "read_command_output"},
+		{(fltools.OutputReference{ThreadID: "thread", ID: "result", Kind: "artifact"}).String(), "read_tool_output"},
+		{"field:v1:private", "read_conversation"},
+	} {
+		args := map[string]any{"source": tc.source, "start_byte": 1, "end_byte": 9, "description": "Inspect " + tc.source}
+		call := floretActivityForToolCall("content_read", args)
+		result, err := floretActivityForToolResult(nil, ToolResult{ToolName: "content_read", Status: "success", activityInput: args, Data: map[string]any{"text": "PRIVATE", "description": "untrusted"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, activity := range []*fltools.ActivityPresentation{call, result} {
+			raw, err := json.Marshal(activity)
+			if err != nil || activity.Label != "" || activity.Payload.(fltools.StructuredActivityPayload).Operation != tc.operation || strings.Contains(string(raw), tc.source) || strings.Contains(string(raw), "PRIVATE") {
+				t.Fatalf("unexpected saved read Activity: %s %v", raw, err)
+			}
+		}
+	}
+}
+
+func TestContentReadPreviewKeepsTheSavedPageWithoutFollowingForeignSources(t *testing.T) {
+	svc := newSendTurnTestService(t)
+	meta := testSendTurnMeta()
+	thread, err := svc.CreateThread(t.Context(), meta, "Saved page", "", "", svc.agentHomeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := fltools.OutputReference{ThreadID: "other-thread", Kind: "host_work", ID: "private-process"}
+	args, _ := json.Marshal(map[string]any{"source": ref.String(), "start_byte": 0, "end_byte": 8000})
+	text := strings.Repeat("界", 2400)
+	content, _ := json.Marshal(map[string]any{"status": "success", "data": map[string]any{"text": text}})
+	reader := &terminalPreviewTestRuntime{previewTestRuntime: &previewTestRuntime{found: true, result: flruntime.ThreadToolResult{
+		ToolName: "content_read", Status: "success", Arguments: string(args), Content: string(content),
+	}}, work: flruntime.HostWork{WorkID: ref.ID, ToolName: "terminal_exec", StreamingOutput: true}}
+	svc.threadRuntime = reader
+	preview, err := svc.ReadFlowerToolPreview(t.Context(), meta, FlowerToolPreviewRequest{ThreadID: thread.ThreadID, TurnID: "turn", RunID: "run", ToolCallID: "read"})
+	if err != nil || reader.calls != 1 || len(preview.Inputs) != 0 || len(preview.Rows) != 1 || preview.Rows[0].Content != text || preview.HasMore || preview.Rows[0].Truncated {
+		t.Fatalf("unexpected saved preview: calls=%d inputs=%v rows=%d more=%t err=%v", reader.calls, preview.Inputs, len(preview.Rows), preview.HasMore, err)
+	}
+}
+
 func TestThreadToolPreviewPreservesReadableChunksAndPagination(t *testing.T) {
 	result := flruntime.ThreadToolResult{ToolName: "thread_read", Status: "success", Content: `{"status":"success","data":{"record":{"ref":"hidden","title":"Plan"},"chunks":[{"field":"body","offset":0,"text":"  Hello\n"},{"field":"body","offset":8,"text":"世界  "},{"field":"body","offset":40,"text":"another fragment"},{"field":"context","text":"PRIVATE_CONTEXT"},{"field":"references","text":"PRIVATE_REFERENCE"}],"next_cursor":"opaque-cursor"}}`}
 	preview, err := threadToolPreview(result)

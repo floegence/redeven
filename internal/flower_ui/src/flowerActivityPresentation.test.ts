@@ -2049,9 +2049,14 @@ describe('Goal activity presentation', () => {
 
 
 describe('thread tool intent titles', () => {
-  it('keeps saved source addresses out of read titles', () => {
-    const result = presentFlowerActivityItem(item({ tool_name: 'content_read', renderer: 'structured', label: 'field:v1:private' }));
-    expect(result.title).toEqual({ kind: 'plain', text: 'Content Read' });
+  it.each(['field:v1:private', 'Read output:v1:private', 'content_read', 'Content Read', ''])('keeps historical saved reads readable without exposing %s', label => {
+    const result = presentFlowerActivityItem(item({ tool_name: 'content_read', renderer: 'structured', label }));
+    expect(result.title).toEqual({ kind: 'plain', text: 'Read saved content' });
+  });
+  it.each(['running', 'success', 'error'] as const)('names the saved command output and intent while %s', status => {
+    const result = presentFlowerActivityItem(item({ tool_name: 'content_read', renderer: 'structured', status,
+      label: 'Check usage in agent_contracts.go', payload: { operation: 'read_command_output' } }));
+    expect(result.label).toBe('Read saved command output · Check usage in agent_contracts.go');
   });
   it.each([['thread_query', 'Thread Query'], ['thread_read', 'Thread Read']])('shows the %s invocation description', (tool_name, prefix) => {
     const result = presentFlowerActivityItem(item({ tool_name, renderer: 'structured', label: 'Find recent release discussions' }));
