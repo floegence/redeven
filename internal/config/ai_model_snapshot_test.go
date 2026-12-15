@@ -65,6 +65,32 @@ func TestAllChatGPTDefaultsSurviveConfigurationRestart(t *testing.T) {
 	}
 }
 
+func TestCachedFlashNameFollowsReviewedRevision(t *testing.T) {
+	old, ok := legacyModelPreset("deepseek", "deepseek-flash")
+	if !ok || old.DisplayName != "DeepSeek V4.1 Flash (1017)" {
+		t.Fatal("missing prior Flash snapshot")
+	}
+	p := AIProvider{ID: "brand", Type: "deepseek", ModelSelection: &AIModelSelection{SelectedModels: []string{old.ModelName}}}
+	cfg := &AIConfig{Providers: []AIProvider{p}}
+	for _, tc := range []struct{ cached, want string }{
+		{old.DisplayName, "DeepSeek V4.1 Flash 1214"},
+		{"Account display name", "Account display name"},
+	} {
+		root := t.TempDir()
+		old.DisplayName = tc.cached
+		old.EffectiveContextWindowPercent = 95
+		if err := WriteModelCatalogSnapshot(root, ModelCatalogIdentity(p, ""), []AIProviderModel{old}); err != nil {
+			t.Fatal(err)
+		}
+		resolved := WithLocalModelCatalogs(cfg, root, nil).Providers[0]
+		for _, models := range [][]AIProviderModel{resolved.CatalogModels(), resolved.EffectiveModels()} {
+			if len(models) != 1 || models[0].DisplayName != tc.want || models[0].EffectiveWireModelName() != old.ModelName {
+				t.Fatalf("cached %q resolved to %+v", tc.cached, models)
+			}
+		}
+	}
+}
+
 func TestAllReviewedCatalogDefaultsRefreshCachedInventories(t *testing.T) {
 	for providerType, catalog := range modelCatalog {
 		t.Run(providerType, func(t *testing.T) {

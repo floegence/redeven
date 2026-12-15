@@ -1,6 +1,5 @@
 {
-  "checked_at": "2026-11-10",
-  "provider_checked_at": {"google": "2026-12-09", "openai": "2026-11-25"},
+  "checked_at": "2026-12-15",
   "exclude_pattern": "realtime|(?:^|-)live(?:-|$)|deep-research|computer-use|safeguard|character",
   "exclude": {
     "openai": [
@@ -10,7 +9,10 @@
       "gpt-6-astra-healthcare",
       "gpt-6.1-sol-healthcare",
       "gpt-6.2-astra-healthcare",
-      "gpt-6.2-sol-healthcare"
+      "gpt-6.2-sol-healthcare",
+      "gpt-6-luna-healthcare",
+      "gpt-6.1-terra-healthcare",
+      "gpt-6.3-astra-healthcare"
     ],
     "google": [],
     "xai": [
@@ -33,6 +35,7 @@
       "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
       "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
       "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+      "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
       "https://developers.openai.com/api/docs/guides/latest-model"
     ],
     "anthropic": [
@@ -46,7 +49,7 @@
       "https://ai.google.dev/gemini-api/docs/thought-signatures",
       "https://ai.google.dev/gemini-api/docs/thinking",
       "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-      "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+      "https://ai.google.dev/gemini-api/docs/deprecations",
       "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
       "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
     ],
@@ -66,7 +69,8 @@
     "deepseek": [
       "https://api-docs.deepseek.com/guides/responses_api/",
       "https://api-docs.deepseek.com/guides/thinking_mode",
-      "https://api-docs.deepseek.com/quick_start/pricing"
+      "https://api-docs.deepseek.com/quick_start/pricing",
+      "https://api-docs.deepseek.com/updates/"
     ],
     "qwen": [
       "https://www.alibabacloud.com/help/en/model-studio/models",
@@ -101,6 +105,8 @@
         "default_level": "max"
       }
     },
+    "chatglm/glm-5.4": {"reasoning": {"default_level": "max"}},
+    "chatglm/glm-5.3-flashx-legal": {"reasoning": {"default_level": "max"}},
     "chatglm/glm-5.3": {
       "reasoning": {
         "default_level": "max"
@@ -122,38 +128,7 @@
       },
       "metadata": {
         "status": "",
-        "limit": {
-          "context": 1048576,
-          "output": 393216
-        },
-        "name": "DeepSeek Flash (legacy alias)",
-        "reasoning_options": [
-          {
-            "type": "toggle"
-          },
-          {
-            "type": "effort",
-            "values": [
-              "low",
-              "high",
-              "max"
-            ]
-          }
-        ],
-        "modalities": {
-          "input": [
-            "text",
-            "image"
-          ],
-          "output": [
-            "text"
-          ]
-        }
-      }
-    },
-    "groq/qwen/qwen3.6-27b": {
-      "metadata": {
-        "status": "beta"
+        "name": "DeepSeek Flash (legacy alias)"
       }
     },
     "groq/qwen/qwen3.8-27b": {
@@ -199,41 +174,12 @@
     "deepseek/deepseek-flash": {
       "reasoning": {
         "default_level": "high"
-      },
-      "metadata": {
-        "name": "DeepSeek V4.1 Flash (1017)"
       }
     },
     "deepseek/deepseek-v4-flash-vision-exp": {
       "metadata": {
         "status": "",
-        "limit": {
-          "context": 1048576,
-          "output": 393216
-        },
-        "name": "DeepSeek Flash (legacy Vision alias)",
-        "reasoning_options": [
-          {
-            "type": "toggle"
-          },
-          {
-            "type": "effort",
-            "values": [
-              "low",
-              "high",
-              "max"
-            ]
-          }
-        ],
-        "modalities": {
-          "input": [
-            "text",
-            "image"
-          ],
-          "output": [
-            "text"
-          ]
-        }
+        "name": "DeepSeek Flash (legacy Vision alias)"
       },
       "reasoning": {
         "default_level": "high"
@@ -257,6 +203,7 @@
       }
     },
     "kimi_code/kimi-for-coding-highspeed": {
+      "metadata": {"name": "Kimi K2.7 Code Highspeed"},
       "reasoning": {
         "disable_supported": false
       }
@@ -290,6 +237,7 @@
       }
     },
     "kimi_code/k3-256k": {
+      "metadata": {"status": "", "name": "Kimi K3 256K"},
       "reasoning": {
         "disable_supported": false,
         "supported_levels": [
@@ -312,6 +260,7 @@
       }
     },
     "kimi_code/k3": {
+      "metadata": {"status": "", "limit": {"context": 262144, "output": 131072}},
       "reasoning": {
         "disable_supported": false,
         "supported_levels": [
@@ -320,12 +269,6 @@
           "max"
         ],
         "default_level": "high"
-      },
-      "metadata": {
-        "limit": {
-          "context": 262144,
-          "output": 131072
-        }
       }
     },
     "anthropic/claude-fable-5-2": {
@@ -374,6 +317,28 @@
     }
   },
   "web_search": [
+    {
+      "provider": "openai",
+      "models": ["gpt-6.3-astra"],
+      "status": "supported",
+      "mode": "openai_responses_builtin",
+      "source_urls": ["https://developers.openai.com/api/docs/models/gpt-6.3-astra"],
+      "source_checked_at": "2026-12-15"
+    },
+    {
+      "provider": "chatglm",
+      "models": ["glm-5.4", "glm-5.3-flashx-legal", "glm-4-32b-0414-128k"],
+      "status": "not_integrated",
+      "source_urls": ["https://docs.z.ai/guides/llm/glm-5.4", "https://docs.z.ai/guides/vlm/glm-5.3-flash", "https://docs.z.ai/guides/overview/pricing"],
+      "source_checked_at": "2026-12-15"
+    },
+    {
+      "provider": "qwen",
+      "models": ["qwen4-max", "qwen4-35b-a3b"],
+      "status": "not_integrated",
+      "source_urls": ["https://www.alibabacloud.com/help/en/model-studio/web-search"],
+      "source_checked_at": "2026-12-15"
+    },
     {
       "provider": "openai",
       "models": ["gpt-6.2-astra", "gpt-6.2-sol"],

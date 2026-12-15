@@ -3,46 +3,41 @@ type: Provider Compatibility Review
 title: Provider API and catalog review
 tags: [ai, models, providers, compatibility]
 lifecycle: active_evidence
-reviewed_at: "2026-12-09"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Runtime/Web/Desktop/iOS share an authenticated reviewed catalog. The November 25 Google/OpenAI refresh uses the November 10 base for other providers. Refresh preserves selections and conversation identities; audio/video/embeddings and specialized products remain outside this catalog.
+Flower exposes 99 reviewed presets across ten providers through the Runtime model directory. The December 15 refresh uses the same [pinned source](../../scripts/model-catalog/upstream.json) as [Floret v7.163.0](https://github.com/floegence/floret/tree/v7.163.0). Redeven also qualifies OpenAI Responses models and the Kimi Code subscription.
 
 # Contract
 
-The [shipped catalog](../../internal/config/model_catalog.generated.json) records exact IDs, context/output limits, modalities and effort controls. [Review overrides](../../scripts/model-catalog/overrides.json) distinguish provider-specific review dates and exclusions. Selection is explicit: an advertised model or capability is not account entitlement.
+The [shipped catalog](../../internal/config/model_catalog.generated.json) records exact IDs, limits, modalities and effort controls. [Overrides](../../scripts/model-catalog/overrides.json) record review sources, exclusions and search decisions. The [directory](model-directory-and-selection.md) owns selection, connection scope and availability. [ChatGPT admission](chatgpt-account-lifecycle.md#local-admission) intersects account inventory with reviewed capabilities. OpenRouter discovers tool-capable models and Ollama discovers installed models and serving capabilities.
 
-Choose the reviewed transport for the intended capability. OpenAI function tools on Astra/Sol 6.1/Terra require Responses. Anthropic uses native Messages with SDK origin excluding `/v1`; Gemini uses native Interactions, retaining signed thought/function history in opaque state and original tool-call IDs. DeepSeek Flash/official aliases accept images, Pro is text-only; Responses does not enable built-in search. Qwen uses compatible Chat, Responses for qualified search. Moonshot K3/K3.1 uses mandatory thinking, no fixed sampling; Kimi Code is a distinct subscription transport. Z.ai keeps persisted `chatglm` identity. xAI/Groq use supported Chat; explicit previews stay previews. OpenRouter discovers tool-capable entries; Ollama discovers serving context/tools. Preserve custom endpoint declarations.
+## December 15 catalog review
 
-## October catalog refresh
-upstream.json retains baseline/provider hashes. [ChatGPT admission](chatgpt-account-lifecycle.md#local-admission) intersects account inventory with reviewed capabilities.
+Six presets joined the selectable catalog. Nineteen deprecated presets left it, covering Claude Opus 4.5, Gemini 4 Argon, Groq Qwen 3.6, older Qwen models and Moonshot K2. Retain exact saved identities and validate their preferences against [historical presets](../../internal/config/model_catalog_legacy.json). The Floret Moonshot default for unspecified models is now Kimi K3.1 Pro. Redeven preserves explicit selections.
 
-## November catalog refresh
+- [DeepSeek V4.1 Flash 1214](deepseek-responses.md) uses the existing Flash ID and both official aliases. The display revision follows the provider release.
+- [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) uses Responses for function tools and hosted search, with 1,050,000 context and 128,000 output tokens. Fixed effort choices are low, medium, high, xhigh and max. Persistent reasoning has a separate protocol. Astra/Sol 6.2 and [Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) retain Responses tools.
+- [Z.ai](https://docs.z.ai/guides/overview/migrate-to-glm-new) retains the stored provider ID `chatglm`. GLM-5.4 and GLM-5.3-FlashX-Legal require reasoning with low, high or max effort and default to max. GLM-4-32B-0414-128K exposes no effort control. GLM-5.2 supports Off via `thinking.type=disabled`.
+- [Qwen4 Max and 35B-A3B](https://www.alibabacloud.com/help/en/model-studio/deep-thinking) use compatible Chat with mutually exclusive effort and token budget. Search requires separate qualification on Responses. Search is disabled for the new Qwen and GLM presets.
 
-November 25 (Floret 7.123.0) refreshed only Google/OpenAI. [Pinned sources](../../scripts/model-catalog/upstream.json) retain both the raw source digest and November 10 base. GPT-6.2 Astra/Sol use Responses tools/search, 1,050,000 context, 128,000 output and low through max, no Off. Gemini 4 Neon/Hydrogen accept text/images, share 1,048,576 context with 65,536 foreground output and low through xhigh, default high, no Off. Long decode and native grounding are unqualified. See [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking) and [GPT-6.2 protocol](https://developers.openai.com/api/docs/guides/latest-model).
+## Provider protocols
 
-Four general-purpose entries joined and 20 deprecated presets left selectable inventory. This does not replace saved IDs or promote retired presets to enabled custom models; retain the separate exact 25-row legacy migration inventory. The earlier review qualified [Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) tools via Responses, [Fable](https://platform.claude.com/docs/en/build-with-claude/effort) always-on adaptive effort and [GLM 5.2](https://docs.z.ai/guides/capabilities/thinking-mode) Off via `thinking.type=disabled`. Grok 4.3/4.5 do not advertise xhigh when mapped to high. Kimi Code K3.1 Pro/Highspeed default high, Moonshot API max. [Qwen4 Max Preview](https://www.alibabacloud.com/help/en/model-studio/token-plan-personal-overview) is Token Plan only. No refresh enables unintegrated provider search or changes credentials/endpoints.
+Anthropic uses Messages with the SDK origin excluding `/v1`. [Fable](https://platform.claude.com/docs/en/build-with-claude/effort) uses always-on adaptive effort. xAI and Groq use Chat. Grok 4.3/4.5 expose high as the highest distinct effort.
 
-## December Google protocol update
+Google uses native Interactions with provider-side storage disabled. Only the exact official `/v1beta/openai` root normalizes to `/v1beta`. Preserve custom roots, original function-call IDs and signed thought history in opaque Floret state. Reject unsupported Chat controls before dispatch. [Gemini 4 Neon and Hydrogen](https://ai.google.dev/gemini-api/docs/thinking) accept text and images with 1,048,576 context, 65,536 foreground output and low through xhigh effort, default high. Long decode and native grounding are unqualified.
 
-December 9 retains the reviewed model inventory while switching Google's provider route to the native Interactions API. Only the exact official `/v1beta/openai` root normalizes to `/v1beta`; custom roots are preserved. Local tools use native function calls/results, signed thought history is replayed from opaque Floret state, and provider-side interaction storage remains disabled. Unsupported Chat-only controls are rejected before dispatch.
+## Kimi subscriptions and API
 
-## Kimi review on October 24
-October23 K3.1 release is qualified by Floret7.83.0 catalog/output/reasoning/tool replay and downstream public-gateway adoption. Six subscription IDs:K3/K3.1 Plus/Moderato default262144;Pro/Allegretto may select1048576/Highspeed. Offline refresh proves no credentials/entitlement/quota.
+[Moonshot API](https://platform.kimi.com/docs/models) K3/K3.1 requires thinking and omits fixed sampling. K3.1 Pro defaults to max effort. [Kimi Code](https://www.kimi.com/code/docs/kimi-code/models.html) uses a separate subscription and defaults K3.1 Pro and Highspeed to high. All six subscription IDs remain available for selection on December 15. Kimi schedules `k3` and `k3-256k` retirement for December 18, 2026 at 20:00 UTC+8. `kimi-for-coding` identifies K2.8 Preview and `kimi-for-coding-highspeed` identifies K2.7 Code Highspeed.
 
-Native Responses replays canonical reasoning/messages/tool pairs, no response-ID continuation/invented IDs. Client=Redeven. Quota/policy429 stops retry; transient overload honors Retry-After. Kimi owns personal interactive membership/key/billing; new model family starts new conversation. Native search unintegrated. Live qualification needs eligible user key; fixtures cover routing/tools/reasoning/images/usage/cancel/errors.
-
-Sources: [models](https://www.kimi.com/code/docs/kimi-code/models.html), [membership](https://www.kimi.com/code/docs/kimi-code/membership.html), [errors](https://www.kimi.com/code/docs/kimi-code/error-reference.html), [policy](https://www.kimi.com/code/docs/kimi-code/community-guidelines.html), [platform](https://platform.kimi.com/docs/guide/kimi-k3-1-pro-quickstart), [Responses](https://platform.kimi.com/docs/api/responses.md).
+Kimi Code uses native [Responses](https://platform.kimi.com/docs/api/responses.md) with client Redeven. Replay canonical reasoning, messages and tool pairs with original IDs. K3.1 Pro and K3 default to 262,144 context. Eligible tiers can select 1,048,576 or Highspeed. Quota and policy errors stop retries. Transient overload honors Retry-After. Use a fresh conversation when switching model family. See [membership](https://www.kimi.com/code/docs/kimi-code/membership.html), [errors](https://www.kimi.com/code/docs/kimi-code/error-reference.html) and [policy](https://www.kimi.com/code/docs/kimi-code/community-guidelines.html).
 
 # Boundaries
 
-Qualify upstream before published GOWORK=off consumption, no sibling/copies. Host owns credentials/subscriptions/selection/regional endpoints; supplier search alone cannot enable it. Runtime owns routing/projection; native Anthropic/Google preserve authentication/pagination, compatible providers use supported inventories. Unknown identity requires explicit adapter capabilities. [Directory](model-directory-and-selection.md) owns deadlines/scope isolation.
+Qualify upstream before consuming the published module with `GOWORK=off`. Redeven owns credentials, subscriptions, regional endpoints and model selection. Explicit adapter capabilities govern unfamiliar IDs. Account entitlements and live quota require a provider account.
 
 # Evidence
 
-scripts/model-catalog/upstream.json retains pinned projection/SHA256. Model
-gateway tests verify Terra tools, Fable/Gemini effort and GLM Off at the final
-wire boundary; server_model_catalog_test.go verifies current model facts in the
-authenticated HTTP response. Selection/restart and model settings/menu tests
-protect user preferences. Kimi Code tests retain wire/replay/quota coverage.
+[Generator tests](../../scripts/model-catalog/test_generate.py) check source refresh, search review and subscription limits. [Gateway tests](../../internal/ai/model_gateway_reasoning_test.go) inspect serialized effort controls. [HTTP tests](../../internal/codeapp/appserver/server_model_catalog_test.go) inspect authenticated directory defaults. [Browser tests](../../internal/envapp/ui_src/src/ui/FlowerSurface.modelMenu.browser.test.tsx) exercise model selection for new and existing conversations.

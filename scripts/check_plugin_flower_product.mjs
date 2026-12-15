@@ -20,7 +20,7 @@ if (![binaryRoot, reportRoot, sourceProfile, packageFile].every((value) => value
   );
 }
 const report = {
-  scope: 'Actual Redeven binary, HTTP loopback Local UI, installed user plugin, official Flower and DeepSeek V4.1 Flash (1017)',
+  scope: 'Actual Redeven binary, HTTP loopback Local UI, installed user plugin, official Flower and deepseek-flash',
   passed: false,
   assertions: [],
 };

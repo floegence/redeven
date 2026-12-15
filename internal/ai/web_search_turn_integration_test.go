@@ -30,6 +30,8 @@ func TestWebSearchTurnSurfaceReachesProvider(t *testing.T) {
 		braveKey                                                              bool
 	}{
 		{name: "openai", provider: "openai", model: "gpt-5.5", toolType: "web_search", path: "/responses"},
+		{name: "astra_63", provider: "openai", model: "gpt-6.3-astra", toolType: "web_search", path: "/responses"},
+		{name: "flash_1214", provider: "deepseek", model: "deepseek-flash", functionName: "web_search_pages", path: "/responses"},
 		{name: "vision", provider: "deepseek", model: "deepseek-v4-flash-vision-exp", functionName: "web_search_pages", path: "/responses"},
 		{name: "fetch_only", provider: "openai_compatible", model: "custom", searchMode: "openai_builtin", path: "/responses"},
 		{name: "flash", provider: "deepseek", model: "deepseek-v4-flash", functionName: "web_search_pages", path: "/responses"},

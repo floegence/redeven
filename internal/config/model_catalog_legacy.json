@@ -715,6 +715,68 @@
       },
       "release_date": "2025-09-29",
       "status": ""
+    },
+    {
+      "context_window": 200000,
+      "display_name": "Claude Opus 4.5",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 64000,
+      "model_name": "claude-opus-4-5-20251101",
+      "reasoning_capability": {
+        "budget_shape": "anthropic_thinking_budget_tokens",
+        "disable_supported": true,
+        "fixture": "anthropic_output_config_effort",
+        "kind": "effort_budget",
+        "min_budget_tokens": 1024,
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://platform.claude.com/docs/en/models/overview",
+          "https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking",
+          "https://platform.claude.com/docs/en/build-with-claude/effort"
+        ],
+        "supported_levels": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "wire_shape": "anthropic_output_config_effort"
+      },
+      "release_date": "2025-11-24",
+      "status": ""
+    },
+    {
+      "context_window": 200000,
+      "display_name": "Claude Opus 4.5 (latest)",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 64000,
+      "model_name": "claude-opus-4-5",
+      "reasoning_capability": {
+        "budget_shape": "anthropic_thinking_budget_tokens",
+        "disable_supported": true,
+        "fixture": "anthropic_output_config_effort",
+        "kind": "effort_budget",
+        "min_budget_tokens": 1024,
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://platform.claude.com/docs/en/models/overview",
+          "https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking",
+          "https://platform.claude.com/docs/en/build-with-claude/effort"
+        ],
+        "supported_levels": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "wire_shape": "anthropic_output_config_effort"
+      },
+      "release_date": "2025-11-24",
+      "status": ""
     }
   ],
   "moonshot": [
@@ -749,6 +811,103 @@
         "level": "default"
       },
       "note_key": "moonshot_kimi_k26"
+    },
+    {
+      "context_window": 262144,
+      "display_name": "Kimi K2.7 Code HighSpeed",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 262144,
+      "model_name": "kimi-k2.7-code-highspeed",
+      "reasoning_capability": {
+        "fixture": "kimi_thinking_type",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "always_on",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://platform.kimi.com/docs/models",
+          "https://platform.kimi.com/docs/guide/kimi-k3-quickstart",
+          "https://platform.kimi.com/docs/guide/use-reasoning-effort",
+          "https://platform.kimi.com/docs/guide/kimi-k3-1-pro-quickstart",
+          "https://platform.kimi.com/docs/api/models-overview"
+        ],
+        "wire_shape": "kimi_thinking_type"
+      },
+      "release_date": "2026-06-12",
+      "status": ""
+    },
+    {
+      "context_window": 262144,
+      "display_name": "Kimi K2.7 Code",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 262144,
+      "model_name": "kimi-k2.7-code",
+      "reasoning_capability": {
+        "fixture": "kimi_thinking_type",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "always_on",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://platform.kimi.com/docs/models",
+          "https://platform.kimi.com/docs/guide/kimi-k3-quickstart",
+          "https://platform.kimi.com/docs/guide/use-reasoning-effort",
+          "https://platform.kimi.com/docs/guide/kimi-k3-1-pro-quickstart",
+          "https://platform.kimi.com/docs/api/models-overview"
+        ],
+        "wire_shape": "kimi_thinking_type"
+      },
+      "release_date": "2026-06-12",
+      "status": ""
+    },
+    {
+      "context_window": 262144,
+      "display_name": "Kimi K2.6",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 262144,
+      "model_name": "kimi-k2.6",
+      "reasoning_capability": {
+        "disable_supported": true,
+        "fixture": "kimi_thinking_type",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://platform.kimi.com/docs/models",
+          "https://platform.kimi.com/docs/guide/kimi-k3-quickstart",
+          "https://platform.kimi.com/docs/guide/use-reasoning-effort",
+          "https://platform.kimi.com/docs/guide/kimi-k3-1-pro-quickstart",
+          "https://platform.kimi.com/docs/api/models-overview"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "kimi_thinking_type"
+      },
+      "release_date": "2026-04-20",
+      "status": ""
     }
   ],
   "chatglm": [
@@ -891,6 +1050,39 @@
         "level": "high"
       },
       "note_key": "deepseek_v4_flash"
+    },
+    {
+      "context_window": 1048576,
+      "display_name": "DeepSeek V4.1 Flash (1017)",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 393216,
+      "model_name": "deepseek-flash",
+      "reasoning_capability": {
+        "default_level": "high",
+        "disable_supported": true,
+        "fixture": "deepseek_responses_reasoning_effort",
+        "history_replay_requirements": [
+          "reasoning.content"
+        ],
+        "kind": "effort",
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://api-docs.deepseek.com/guides/responses_api/",
+          "https://api-docs.deepseek.com/guides/thinking_mode",
+          "https://api-docs.deepseek.com/quick_start/pricing"
+        ],
+        "supported_levels": [
+          "low",
+          "high",
+          "max"
+        ],
+        "wire_shape": "deepseek_responses_reasoning_effort"
+      },
+      "release_date": "2026-10-17",
+      "status": ""
     }
   ],
   "qwen": [
@@ -1498,6 +1690,367 @@
       "model_name": "qwen-vl-plus",
       "release_date": "2024-01-25",
       "status": ""
+    },
+    {
+      "context_window": 1000000,
+      "display_name": "Qwen3.5 Flash",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 65536,
+      "model_name": "qwen3.5-flash",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "max_budget_tokens": 81920,
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2026-02-23",
+      "status": ""
+    },
+    {
+      "context_window": 262144,
+      "display_name": "Qwen3.5 35B-A3B",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 65536,
+      "model_name": "qwen3.5-35b-a3b",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2026-02-23",
+      "status": ""
+    },
+    {
+      "context_window": 262144,
+      "display_name": "Qwen3.5 27B",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 65536,
+      "model_name": "qwen3.5-27b",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2026-02-23",
+      "status": ""
+    },
+    {
+      "context_window": 262144,
+      "display_name": "Qwen3.5 122B-A10B",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 65536,
+      "model_name": "qwen3.5-122b-a10b",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2026-02-23",
+      "status": ""
+    },
+    {
+      "context_window": 1000000,
+      "display_name": "Qwen3.5 Plus",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 65536,
+      "model_name": "qwen3.5-plus",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2026-02-16",
+      "status": ""
+    },
+    {
+      "context_window": 262144,
+      "display_name": "Qwen3.5 397B-A17B",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 65536,
+      "model_name": "qwen3.5-397b-a17b",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2026-02-15",
+      "status": ""
+    },
+    {
+      "context_window": 262144,
+      "display_name": "Qwen3-VL Plus",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 32768,
+      "model_name": "qwen3-vl-plus",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2025-09-23",
+      "status": ""
+    },
+    {
+      "context_window": 1000000,
+      "display_name": "Qwen3 Coder Flash",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 65536,
+      "model_name": "qwen3-coder-flash",
+      "release_date": "2025-07-28",
+      "status": ""
+    },
+    {
+      "context_window": 1000000,
+      "display_name": "Qwen Flash",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 32768,
+      "model_name": "qwen-flash",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2025-07-28",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen3-VL 30B-A3B",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 32768,
+      "model_name": "qwen3-vl-30b-a3b",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2025-04",
+      "status": ""
+    },
+    {
+      "context_window": 32768,
+      "display_name": "Qwen Max",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 8192,
+      "model_name": "qwen-max",
+      "release_date": "2024-04-03",
+      "status": ""
+    },
+    {
+      "context_window": 1000000,
+      "display_name": "Qwen Plus",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 32768,
+      "model_name": "qwen-plus",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2024-01-25",
+      "status": ""
     }
   ],
   "openrouter": [
@@ -1609,6 +2162,36 @@
         "level": "medium"
       },
       "note_key": "groq_gpt_oss"
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen3.6 27B",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 16384,
+      "model_name": "qwen%2Fqwen3.6-27b",
+      "reasoning_capability": {
+        "disable_supported": true,
+        "fixture": "openai_chat_reasoning_effort",
+        "kind": "effort",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-11-10",
+        "source_urls": [
+          "https://console.groq.com/docs/models",
+          "https://console.groq.com/docs/reasoning"
+        ],
+        "supported_levels": [
+          "off"
+        ],
+        "wire_shape": "openai_chat_reasoning_effort"
+      },
+      "release_date": "2026-04-22",
+      "status": "beta",
+      "wire_model_name": "qwen/qwen3.6-27b"
     }
   ],
   "ollama": [
@@ -1792,6 +2375,42 @@
         "wire_shape": "gemini_openai_thinking_budget"
       },
       "release_date": "2025-06-17",
+      "status": ""
+    },
+    {
+      "context_window": 1048576,
+      "display_name": "Gemini 4 Argon",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 32768,
+      "model_name": "gemini-4-argon",
+      "reasoning_capability": {
+        "fixture": "google_interactions_thinking_level",
+        "kind": "effort",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-12-09",
+        "source_urls": [
+          "https://ai.google.dev/gemini-api/docs/get-started",
+          "https://ai.google.dev/gemini-api/docs/streaming",
+          "https://ai.google.dev/gemini-api/docs/thought-signatures",
+          "https://ai.google.dev/gemini-api/docs/thinking",
+          "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
+          "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+          "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+          "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
+        ],
+        "supported_levels": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "wire_shape": "google_interactions_thinking_level"
+      },
+      "release_date": "2026-10-13",
       "status": ""
     }
   ]

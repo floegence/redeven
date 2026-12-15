@@ -9,6 +9,7 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { createLocalizedFlowerSurfaceCopy, type FlowerSurfaceTranslator } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import type { FlowerModelDirectory, FlowerSettingsSnapshot } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import { backendModelsForProviderType } from '../../../../flower_ui/testing/providerCatalogFixture';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 import { SUPPORTED_LOCALES } from './i18n/localeMeta';
 import type { EnvAppTranslationKey } from './i18n/locales';
@@ -228,9 +229,11 @@ it.each(SUPPORTED_LOCALES)('keeps the %s picker compact, readable, and keyboard 
 
 it.each([1280, 1024, 768, 390, 320].flatMap(width => [false, true].map(existing => ({ width, existing }))))('keeps picker position, rows and exit stable at $width px (existing thread: $existing)', async ({ width, existing }) => {
   await page.viewport(width, 900);
+  const flash = backendModelsForProviderType('deepseek').find(model => model.model_name === 'deepseek-flash')!;
+  expect(flash.display_name).toBe('DeepSeek V4.1 Flash 1214');
   const initial: FlowerSettingsSnapshot = { ...settingsSnapshot(), model_profile: { schema_version: 1, current_model_id: 'gateway/short', providers: [
     { id: 'gateway', name: 'Gateway', type: 'openai', models: [{ model_name: 'short', display_name: 'Sol' }] },
-    { id: 'deepseek', name: 'DeepSeek', type: 'deepseek', models: [{ model_name: 'deepseek-v4-flash', display_name: 'DeepSeek V4.1 Flash (1017)', reasoning_capability: { kind: 'effort', supported_levels: ['high'], default_level: 'high', disable_supported: true } }] },
+    { id: 'deepseek', name: 'DeepSeek', type: 'deepseek', models: [flash] },
   ] }, provider_secrets: ['gateway', 'deepseek'].map(provider_id => ({ provider_id, provider_api_key_configured: true, web_search_api_key_configured: false })) };
   let snapshot = initial;
   let conversation = thread({ model_id: 'gateway/short' });
@@ -251,7 +254,7 @@ it.each([1280, 1024, 768, 390, 320].flatMap(width => [false, true].map(existing 
   await waitFor(() => surface.querySelector('.flower-model-reasoning-model-label')?.textContent?.includes('Sol') === true);
   let originalLeft: number | undefined;
   let originalOrder: string[] | undefined;
-  for (const name of ['DeepSeek V4.1 Flash (1017)', 'Sol', 'DeepSeek V4.1 Flash (1017)', 'Sol']) {
+  for (const name of [flash.display_name!, 'Sol', flash.display_name!, 'Sol']) {
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     const trigger = await composerModelTrigger(surface);
     await waitFor(() => !trigger.disabled);
@@ -281,6 +284,8 @@ it.each([1280, 1024, 768, 390, 320].flatMap(width => [false, true].map(existing 
     }
     expect(menu.isConnected).toBe(false);
     await waitFor(() => surface.querySelector('.flower-model-reasoning-model-label')?.textContent?.includes(name) === true);
+    const savedID = existing ? conversation.model_id : snapshot.model_profile?.current_model_id;
+    expect(savedID).toBe(name === 'Sol' ? 'gateway/short' : 'deepseek/deepseek-flash');
     await waitFor(() => document.activeElement === document.querySelector('button.flower-model-reasoning-model-trigger') || document.activeElement === surface.querySelector('.flower-composer-more-button'));
   }
 });

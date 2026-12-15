@@ -36,8 +36,8 @@ func TestModelDirectoryPublishesBackendDefaultsWithoutConfiguredProviders(t *tes
 		}
 		count += len(got)
 	}
-	if count != 112 || len(directory.Models) != 0 || len(directory.Sources) != 0 {
-		t.Fatalf("defaults must describe 112 models without configuring a source: %d, %+v", count, directory)
+	if count != 99 || len(directory.Models) != 0 || len(directory.Sources) != 0 {
+		t.Fatalf("want 99 presets without configuring a source, got %d presets, %d models and %d sources", count, len(directory.Models), len(directory.Sources))
 	}
 }
 

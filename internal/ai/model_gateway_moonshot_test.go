@@ -657,7 +657,7 @@ func TestMoonshotProvider_StreamTurn_ToolCallHistoryKeepsReasoningContent(t *tes
 				"id":      "chatcmpl_reasoning_1",
 				"object":  "chat.completion.chunk",
 				"created": 125,
-				"model":   "kimi-k2.6",
+				"model":   "kimi-k3.1-pro",
 				"choices": []any{
 					map[string]any{
 						"index":         0,
@@ -684,7 +684,7 @@ func TestMoonshotProvider_StreamTurn_ToolCallHistoryKeepsReasoningContent(t *tes
 				"id":      "chatcmpl_reasoning_1",
 				"object":  "chat.completion.chunk",
 				"created": 125,
-				"model":   "kimi-k2.6",
+				"model":   "kimi-k3.1-pro",
 				"choices": []any{
 					map[string]any{
 						"index":         0,
@@ -697,7 +697,7 @@ func TestMoonshotProvider_StreamTurn_ToolCallHistoryKeepsReasoningContent(t *tes
 				"id":      "chatcmpl_reasoning_1",
 				"object":  "chat.completion.chunk",
 				"created": 125,
-				"model":   "kimi-k2.6",
+				"model":   "kimi-k3.1-pro",
 				"choices": []any{},
 				"usage": map[string]any{
 					"prompt_tokens":     30,
@@ -741,7 +741,7 @@ func TestMoonshotProvider_StreamTurn_ToolCallHistoryKeepsReasoningContent(t *tes
 				"id":      "chatcmpl_reasoning_2",
 				"object":  "chat.completion.chunk",
 				"created": 126,
-				"model":   "kimi-k2.6",
+				"model":   "kimi-k3.1-pro",
 				"choices": []any{
 					map[string]any{
 						"index":         0,
@@ -757,7 +757,7 @@ func TestMoonshotProvider_StreamTurn_ToolCallHistoryKeepsReasoningContent(t *tes
 				"id":      "chatcmpl_reasoning_2",
 				"object":  "chat.completion.chunk",
 				"created": 126,
-				"model":   "kimi-k2.6",
+				"model":   "kimi-k3.1-pro",
 				"choices": []any{
 					map[string]any{
 						"index":         0,
@@ -770,7 +770,7 @@ func TestMoonshotProvider_StreamTurn_ToolCallHistoryKeepsReasoningContent(t *tes
 				"id":      "chatcmpl_reasoning_2",
 				"object":  "chat.completion.chunk",
 				"created": 126,
-				"model":   "kimi-k2.6",
+				"model":   "kimi-k3.1-pro",
 				"choices": []any{},
 				"usage": map[string]any{
 					"prompt_tokens":     12,
@@ -790,8 +790,8 @@ func TestMoonshotProvider_StreamTurn_ToolCallHistoryKeepsReasoningContent(t *tes
 	}
 
 	firstResult, err := provider.StreamTurn(context.Background(), ModelGatewayRequest{
-		Model:            "kimi-k2.6",
-		ProviderControls: ProviderControls{ReasoningCapability: config.AIReasoningCapabilityForModel("moonshot", "kimi-k2.6")},
+		Model:            "kimi-k3.1-pro",
+		ProviderControls: ProviderControls{ReasoningCapability: config.AIReasoningCapabilityForModel("moonshot", "kimi-k3.1-pro")},
 		Messages: []Message{
 			{Role: "user", Content: []ContentPart{{Type: "text", Text: "check load"}}},
 		},
@@ -828,9 +828,9 @@ func TestMoonshotProvider_StreamTurn_ToolCallHistoryKeepsReasoningContent(t *tes
 	history = append(history, Message{Role: "user", Content: []ContentPart{{Type: "text", Text: "continue"}}})
 
 	secondResult, err := provider.StreamTurn(context.Background(), ModelGatewayRequest{
-		Model:            "kimi-k2.6",
+		Model:            "kimi-k3.1-pro",
 		Messages:         history,
-		ProviderControls: ProviderControls{ReasoningCapability: config.AIReasoningCapabilityForModel("moonshot", "kimi-k2.6")},
+		ProviderControls: ProviderControls{ReasoningCapability: config.AIReasoningCapabilityForModel("moonshot", "kimi-k3.1-pro")},
 	}, nil)
 	if err != nil {
 		t.Fatalf("second StreamTurn: %v", err)

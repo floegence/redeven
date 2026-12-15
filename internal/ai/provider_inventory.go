@@ -62,9 +62,8 @@ func discoverProviderInventory(ctx context.Context, in ModelCatalogRequest, clie
 		if !known {
 			m = config.AIProviderModel{ModelName: config.AIModelLocalName(id), WireModelName: id, Status: "needs_configuration"}
 		}
-		if name != "" {
-			m.DisplayName = name
-		}
+		// A snapshot owns only the name supplied by this endpoint.
+		m.DisplayName = name
 		if contextWindow > 0 {
 			m.ContextWindow = contextWindow
 		}

@@ -20,17 +20,17 @@ func TestResolver_Resolve_UsesCuratedNativeModelMetadata(t *testing.T) {
 		wantOutput int
 	}{
 		{
-			name:       "moonshot_kimi_k2_6",
+			name:       "moonshot_kimi_k3_1_pro",
 			provider:   config.AIProvider{ID: "moonshot", Type: "moonshot"},
-			modelID:    "moonshot/kimi-k2.6",
-			wantCtx:    262144,
-			wantOutput: 262144,
+			modelID:    "moonshot/kimi-k3.1-pro",
+			wantCtx:    1048576,
+			wantOutput: 1048576,
 		},
 		{
 			name:       "glm_5_1",
 			provider:   config.AIProvider{ID: "glm", Type: "chatglm"},
 			modelID:    "glm/glm-5.1",
-			wantCtx:    200000,
+			wantCtx:    202752,
 			wantOutput: 131072,
 		},
 		{

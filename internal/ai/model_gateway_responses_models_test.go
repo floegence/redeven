@@ -19,6 +19,7 @@ func TestOpenAIModelsUseResponsesWithToolsAndReviewedEffort(t *testing.T) {
 		{"gpt-6.1-terra", config.AIReasoningLevelMax},
 		{"gpt-6.2-sol", config.AIReasoningLevelMax},
 		{"gpt-6.2-astra", config.AIReasoningLevelMax},
+		{"gpt-6.3-astra", config.AIReasoningLevelMax},
 	} {
 		t.Run(tc.model+"/"+string(tc.level), func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

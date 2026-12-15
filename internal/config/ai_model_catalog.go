@@ -258,7 +258,7 @@ func (p AIProvider) WithDiscoveredModels(models []AIProviderModel) AIProvider {
 		// Inventories own availability. The shipped catalog owns reviewed
 		// defaults, so an older snapshot cannot pin missing or stale capabilities.
 		reviewed.ModelName = discovered.ModelName
-		if discovered.DisplayName != "" {
+		if discovered.DisplayName != "" && !inheritedLegacyDisplayName(p.Type, discovered) {
 			reviewed.DisplayName = discovered.DisplayName
 		}
 		if p.Type == "google" {

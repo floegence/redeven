@@ -369,7 +369,7 @@ func TestAIConfigValidate_CuratedNativeProviderModels(t *testing.T) {
 		baseURL   string
 		wantError bool
 	}{
-		{name: "moonshot_current", typ: "moonshot", models: []string{"kimi-k2.6"}, baseURL: "https://api.moonshot.cn/v1"},
+		{name: "moonshot_current", typ: "moonshot", models: []string{"kimi-k3.1-pro"}, baseURL: "https://api.moonshot.cn/v1"},
 		{name: "moonshot_legacy_removed", typ: "moonshot", models: []string{"kimi-k2.5"}, baseURL: "https://api.moonshot.cn/v1", wantError: true},
 		{name: "glm_current", typ: "chatglm", models: []string{"glm-5.2", "glm-5.1"}, baseURL: "https://api.z.ai/api/paas/v4/"},
 		{name: "glm_tool_capable", typ: "chatglm", models: []string{"glm-4.5"}, baseURL: "https://api.z.ai/api/paas/v4/"},

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -79,16 +80,20 @@ func TestModelDirectoryBaselineDoesNotContactDynamicProvider(t *testing.T) {
 			for _, expected := range []struct {
 				provider, model string
 				context, output int
-				checkedAt       string
 			}{
-				{"openai", "gpt-6.1-terra", 1050000, 128000, "2026-11-25"},
-				{"openai", "gpt-6.2-sol", 1050000, 128000, "2026-11-25"},
-				{"openai", "gpt-6.2-astra", 1050000, 128000, "2026-11-25"},
-				{"anthropic", "claude-fable-5-2", 1000000, 128000, "2026-11-10"},
-				{"google", "gemini-4-argon", 1048576, 32768, "2026-12-09"},
-				{"google", "gemini-4-carbon", 1048576, 32768, "2026-12-09"},
-				{"google", "gemini-4-neon", 1048576, 65536, "2026-12-09"},
-				{"google", "gemini-4-hydrogen", 1048576, 65536, "2026-12-09"},
+				{"openai", "gpt-6.1-terra", 1050000, 128000},
+				{"openai", "gpt-6.2-sol", 1050000, 128000},
+				{"openai", "gpt-6.2-astra", 1050000, 128000},
+				{"openai", "gpt-6.3-astra", 1050000, 128000},
+				{"anthropic", "claude-fable-5-2", 1000000, 128000},
+				{"google", "gemini-4-carbon", 1048576, 32768},
+				{"google", "gemini-4-neon", 1048576, 65536},
+				{"google", "gemini-4-hydrogen", 1048576, 65536},
+				{"deepseek", "deepseek-flash", 1048576, 393216},
+				{"chatglm", "glm-5.4", 1000000, 131072},
+				{"chatglm", "glm-5.3-flashx-legal", 1000000, 131072},
+				{"qwen", "qwen4-max", 1000000, 262144},
+				{"qwen", "qwen4-35b-a3b", 1000000, 262144},
 			} {
 				found := false
 				for _, model := range response.Data.Directory.Defaults[expected.provider] {
@@ -96,7 +101,10 @@ func TestModelDirectoryBaselineDoesNotContactDynamicProvider(t *testing.T) {
 						continue
 					}
 					found = true
-					if int(model.ContextWindow) != expected.context || int(model.MaxOutputTokens) != expected.output || model.ReasoningCapability.SourceCheckedAt != expected.checkedAt {
+					if model.ModelName == "deepseek-flash" && (model.DisplayName != "DeepSeek V4.1 Flash 1214" || !slices.Contains(model.InputModalities, "image") || model.WebSearch.Status != "available") {
+						t.Errorf("missing Flash revision or capability: %+v", model)
+					}
+					if int(model.ContextWindow) != expected.context || int(model.MaxOutputTokens) != expected.output || model.ReasoningCapability.SourceCheckedAt != "2026-12-15" {
 						t.Errorf("wrong user-visible model facts: %+v", model)
 					}
 				}

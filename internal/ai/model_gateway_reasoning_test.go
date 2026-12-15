@@ -335,6 +335,7 @@ func TestApplyResponsesReasoningQwenExplicitOnAndEffort(t *testing.T) {
 	}{
 		{"qwen3.6-plus", config.AIReasoningLevelOn, `"enable_thinking":true`},
 		{"qwen3.8-flash", config.AIReasoningLevelXHigh, `"reasoning":{"effort":"xhigh"}`},
+		{"qwen4-max", config.AIReasoningLevelXHigh, `"reasoning":{"effort":"xhigh"}`},
 	} {
 		t.Run(tc.model, func(t *testing.T) {
 			var params oresponses.ResponseNewParams
@@ -352,10 +353,49 @@ func TestApplyResponsesReasoningQwenExplicitOnAndEffort(t *testing.T) {
 	}
 }
 
+func TestCurrentCatalogChatEffortReachesWire(t *testing.T) {
+	for _, tc := range []struct {
+		provider, model string
+		level           config.AIReasoningLevel
+	}{
+		{"chatglm", "glm-5.4", config.AIReasoningLevelLow},
+		{"chatglm", "glm-5.3-flashx-legal", config.AIReasoningLevelMax},
+		{"qwen", "qwen4-max", config.AIReasoningLevelXHigh},
+		{"qwen", "qwen4-35b-a3b", config.AIReasoningLevelHigh},
+	} {
+		t.Run(tc.model, func(t *testing.T) {
+			params := openai.ChatCompletionNewParams{Model: oshared.ChatModel(tc.model)}
+			if err := applyChatReasoning(&params, ProviderControls{
+				ReasoningCapability: config.AIReasoningCapabilityForModel(tc.provider, tc.model),
+				ReasoningSelection:  config.AIReasoningSelection{Level: tc.level},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			payload := mustMarshalPayload(t, params)
+			if !strings.Contains(payload, `"reasoning_effort":"`+string(tc.level)+`"`) || strings.Contains(payload, `"thinking_budget"`) {
+				t.Fatalf("incorrect effort: %s", payload)
+			}
+		})
+	}
+}
+
+func TestSavedKimiToggleUsesExplicitCapability(t *testing.T) {
+	var params openai.ChatCompletionNewParams
+	capability := config.AIReasoningCapability{Kind: "toggle", WireShape: "kimi_thinking_type", SupportedLevels: []string{"on"}, DisableSupported: true}
+	if err := applyChatReasoning(&params, ProviderControls{
+		ReasoningCapability: capability,
+		ReasoningSelection:  config.AIReasoningSelection{Level: config.AIReasoningLevelOn},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if payload := mustMarshalPayload(t, params); !strings.Contains(payload, `"thinking":{"type":"enabled"}`) {
+		t.Fatalf("wrong Kimi toggle: %s", payload)
+	}
+}
+
 func TestApplyChatReasoningExplicitOnForBooleanProviders(t *testing.T) {
 	for _, tc := range []struct{ provider, model, expected string }{
 		{"qwen", "qwen3.6-plus", `"enable_thinking":true`},
-		{"moonshot", "kimi-k2.6", `"thinking":{"type":"enabled"}`},
 		{"chatglm", "glm-5.1", `"thinking":{"type":"enabled"}`},
 	} {
 		t.Run(tc.provider, func(t *testing.T) {

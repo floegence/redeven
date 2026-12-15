@@ -230,7 +230,7 @@ func TestComputerReliabilityDeepSeek(t *testing.T) {
 		}
 	}
 	if provider.ID == "" || model.ContextWindow == 0 || model.EffectiveWireModelName() != "deepseek-flash" {
-		t.Fatal("configured DeepSeek V4.1 Flash (1017) required; substitutions are not accepted")
+		t.Fatal("configured deepseek-flash required")
 	}
 	key, found, err := settings.NewSecretsStore(filepath.Join(sourceRoot, "secrets.json")).GetAIProviderAPIKey(provider.ID)
 	if err != nil || !found || key == "" {
@@ -861,7 +861,7 @@ func TestComputerReliabilityDeepSeek(t *testing.T) {
 						}
 					}
 				}
-				report := map[string]any{"scope": "production-service-real-deepseek-isolated-chromium", "model": model.ModelName, "wire_model": model.EffectiveWireModelName(), "display_model": "DeepSeek V4.1 Flash (1017)", "elapsed_ms": time.Since(start).Milliseconds(), "requests": recorder.snapshot(), "exports": exports.Load(), "other_account_requests": otherAccount.Load(), "submissions": submissions.Load(), "focused": focused.Load(), "entered": entered.Load(), "repeat": repeat}
+				report := map[string]any{"scope": "production-service-real-deepseek-isolated-chromium", "model": model.ModelName, "wire_model": model.EffectiveWireModelName(), "display_model": model.DisplayName, "elapsed_ms": time.Since(start).Milliseconds(), "requests": recorder.snapshot(), "exports": exports.Load(), "other_account_requests": otherAccount.Load(), "submissions": submissions.Load(), "focused": focused.Load(), "entered": entered.Load(), "repeat": repeat}
 				report["tool_calls"], report["tool_errors"], report["final_text"] = toolCalls, toolErrors, finalText
 				report["script_errors"], report["confirmed_tool_facts"] = scriptErrors, confirmedToolFacts
 				report["pointer_clicks"] = pointerClicks.Load()

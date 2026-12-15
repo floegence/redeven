@@ -44,7 +44,7 @@ app.whenReady().then(() => new BrowserWindow({ width: 1280, height: 900, useCont
     await page.waitForFunction(width => window.innerWidth === width, width);
     const cycles = [];
     let trigger;
-    for (const model of ['DeepSeek V4.1 Flash (1017)', 'Sol', 'DeepSeek V4.1 Flash (1017)', 'Sol']) {
+    for (const model of ['DeepSeek V4.1 Flash 1214', 'Sol', 'DeepSeek V4.1 Flash 1214', 'Sol']) {
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       trigger = page.locator('button.flower-model-reasoning-model-trigger').filter({ visible: true });
       if (await trigger.count() === 0) await page.locator('.flower-composer-more-button').click();

@@ -10,7 +10,10 @@ const model = (name: string): FlowerProviderModel => ({ model_name: name, contex
 describe('reviewed defaults across every provider', () => {
   for (const [type, names] of [
     ['google', ['gemini-4-neon', 'gemini-4-hydrogen']],
-    ['openai', ['gpt-6.2-astra', 'gpt-6.2-sol']],
+    ['openai', ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol']],
+    ['deepseek', ['deepseek-flash']],
+    ['chatglm', ['glm-5.4', 'glm-5.3-flashx-legal', 'glm-4-32b-0414-128k']],
+    ['qwen', ['qwen4-max', 'qwen4-35b-a3b']],
   ] as const) {
     it(`offers the new ${type} models without changing the saved selection`, () => {
       const defaults = backendModelsForProviderType(type);

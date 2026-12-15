@@ -66,6 +66,8 @@ class SearchDeclarationTests(unittest.TestCase):
                 self.assertEqual(model['reasoning_capability']['source_checked_at'], self.rules['checked_at'])
         subscription = {model['model_name']: model for model in actual['providers']['kimi_code']}
         self.assertEqual(len(subscription), 6)
+        self.assertEqual(subscription['kimi-for-coding-highspeed']['display_name'], 'Kimi K2.7 Code Highspeed')
+        self.assertEqual(subscription['kimi-for-coding']['display_name'], 'Kimi K2.8 Preview')
         self.assertEqual(subscription['k3.1-pro']['context_window'], 262144)
         self.assertFalse(subscription['k3.1-pro']['reasoning_capability']['disable_supported'])
         self.assertEqual(subscription['k3.1-pro']['reasoning_capability']['supported_levels'], ['low', 'high', 'max'])
@@ -80,6 +82,17 @@ class SearchDeclarationTests(unittest.TestCase):
         self.assertEqual(older['kind'], 'always_on')
         self.assertEqual(older['wire_shape'], 'google_interactions_default')
         self.assertNotIn('budget', older)
+
+    def test_flash_follows_upstream_revision_before_legacy_aliases(self):
+        upstream = self.data['providers']['deepseek']['deepseek-flash']
+        upstream['name'] = 'Flash next revision'
+        models = generator.generate(self.data, self.rules)['providers']['deepseek']
+        self.assertEqual(models[0]['model_name'], 'deepseek-flash')
+        self.assertEqual(models[0]['display_name'], upstream['name'])
+        for alias in ['deepseek-v4-flash', 'deepseek-v4-flash-vision-exp']:
+            entry = next(m for m in models if m['model_name'] == alias)
+            for field in ['context_window', 'max_output_tokens', 'input_modalities']:
+                self.assertEqual(entry[field], models[0][field])
 
     def test_deepseek_review_is_owned_upstream(self):
         self.assertFalse(any(g['provider'] == 'deepseek' for g in self.rules['web_search']))

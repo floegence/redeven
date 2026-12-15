@@ -113,8 +113,63 @@ func TestRetiredCurrentModelIsPreservedButUnavailable(t *testing.T) {
 	}
 }
 
-func TestNovemberRetiredPresetsRemainReadableAcrossStartup(t *testing.T) {
+func TestRetiredPresetReasoningSurvivesStartup(t *testing.T) {
+	for _, tc := range []struct {
+		name, provider, model, wire string
+		level                       AIReasoningLevel
+		custom, invalid             bool
+	}{
+		{"valid effort", "google", "gemini-4-argon", "", AIReasoningLevelMedium, false, false},
+		{"saved toggle", "moonshot", "kimi-k2.6", "", AIReasoningLevelOn, false, false},
+		{"unsupported effort", "google", "gemini-4-argon", "", AIReasoningLevelMax, false, true},
+		{"another wire ID", "google", "gemini-4-argon", "other", AIReasoningLevelMedium, false, true},
+		{"custom model", "google", "gemini-4-argon", "", AIReasoningLevelMedium, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.json")
+			model := AIProviderModel{ModelName: tc.model, WireModelName: tc.wire, DefaultReasoningSelection: AIReasoningSelection{Level: tc.level}}
+			selection := &AIModelSelection{SelectedModels: []string{tc.model}}
+			if tc.custom {
+				model.ContextWindow = 64000
+				selection.CustomModels = []AIProviderModel{model}
+			} else {
+				selection.ModelOverrides = []AIProviderModel{model}
+			}
+			cfg := &Config{AI: &AIConfig{CurrentModelID: "brand/" + tc.model, Providers: []AIProvider{{ID: "brand", Type: tc.provider, BaseURL: "https://example.test/v1", ModelSelection: selection}}}}
+			raw, err := json.Marshal(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			next, err := LoadForStartup(path)
+			if tc.invalid {
+				if err == nil {
+					t.Fatal("accepted an effort without a matching capability")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved := next.AI.Providers[0].ModelSelection.ModelOverrides[0]
+			if next.AI.CurrentModelID != cfg.AI.CurrentModelID || next.AI.IsAllowedModelID(cfg.AI.CurrentModelID) || saved.DefaultReasoningSelection.Level != tc.level || !saved.ReasoningCapability.IsZero() {
+				t.Fatalf("lost inactive model preferences: %+v", next.AI)
+			}
+		})
+	}
+}
+
+func TestRetiredPresetsRemainReadableAcrossStartup(t *testing.T) {
 	for _, tc := range []struct{ provider, model string }{
+		{"qwen", "qwen3.5-plus"},
+		{"qwen", "qwen-flash"},
+		{"anthropic", "claude-opus-4-5"},
+		{"moonshot", "kimi-k2.6"},
+		{"moonshot", "kimi-k2.7-code"},
+		{"google", "gemini-4-argon"},
+		{"groq", "qwen%2Fqwen3.6-27b"},
 		{"qwen", "qwen3.6-max-preview"},
 		{"qwen", "qwen3-coder-plus"},
 		{"anthropic", "claude-sonnet-4-5"},

@@ -22,6 +22,48 @@ var legacyModelCatalog = func() map[string][]AIProviderModel {
 	return out
 }()
 
+// Use the original explicit preset when migrating a full model list.
+func legacyModelPreset(providerType, name string) (AIProviderModel, bool) {
+	for _, preset := range legacyModelCatalog[providerType] {
+		if preset.ModelName == name {
+			return preset, true
+		}
+	}
+	return AIProviderModel{}, false
+}
+
+// Older inventories copied shipped names even when the endpoint only returned IDs.
+func inheritedLegacyDisplayName(providerType string, m AIProviderModel) bool {
+	old, ok := legacyModelPreset(providerType, m.ModelName)
+	return ok && old.DisplayName == m.DisplayName && old.EffectiveWireModelName() == m.EffectiveWireModelName() &&
+		old.ReasoningCapability.Fixture == m.ReasoningCapability.Fixture && m.ReasoningCapability.SourceCheckedAt != "" &&
+		m.ReasoningCapability.SourceCheckedAt <= old.ReasoningCapability.SourceCheckedAt
+}
+
+// A retired preset may leave only an effort in a sparse override. Validate
+// against the published controls without enabling the model or persisting them.
+func (p AIProvider) reasoningForValidation(providerType string, m AIProviderModel) AIReasoningCapability {
+	capability := m.EffectiveReasoningCapability(providerType)
+	if !capability.IsZero() || m.DefaultReasoningSelection.IsZero() {
+		return capability
+	}
+	if p.ModelSelection != nil && !slices.ContainsFunc(p.ModelSelection.ModelOverrides, func(override AIProviderModel) bool {
+		return override.ModelName == m.ModelName
+	}) {
+		return capability
+	}
+	if _, current := AIModelCatalogEntry(providerType, m.EffectiveWireModelName()); current {
+		return capability
+	}
+	for _, old := range legacyModelCatalog[providerType] {
+		if old.ModelName == m.ModelName && (m.WireModelName == "" || old.EffectiveWireModelName() == m.WireModelName) &&
+			ValidateAIReasoningSelection(old.ReasoningCapability, m.DefaultReasoningSelection) == nil {
+			return old.ReasoningCapability
+		}
+	}
+	return capability
+}
+
 // ModelCatalogResolver reads authenticated inventory without changing a provider.
 type ModelCatalogResolver func(AIProvider) ([]AIProviderModel, error)
 
@@ -121,13 +163,9 @@ func migrateAIModelSelection(cfg *AIConfig, discover ...ModelCatalogResolver) bo
 			// An explicit old list already records intent. Never expand it during upgrade.
 			for _, m := range p.Models {
 				selection.SelectedModels = append(selection.SelectedModels, m.ModelName)
-				old, known := AIModelCatalogEntry(p.Type, m.ModelName)
-				for _, preset := range legacyModelCatalog[p.Type] {
-					if preset.ModelName == m.ModelName {
-						old = preset
-						known = true
-						break
-					}
+				old, known := legacyModelPreset(p.Type, m.ModelName)
+				if !known {
+					old, known = AIModelCatalogEntry(p.Type, m.ModelName)
 				}
 				if known || p.Type == "ollama" || p.Type == "openrouter" {
 					override := aiModelDifference(m, old)

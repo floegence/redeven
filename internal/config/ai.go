@@ -501,14 +501,7 @@ func (p *AIModelProfile) Validate() error {
 			}
 			modelNames[name] = struct{}{}
 			if provider.ModelSelection == nil && (t == "moonshot" || t == "chatglm" || t == "deepseek" || t == "qwen") {
-				known := IsCuratedNativeAIProviderModel(t, name)
-				for _, old := range legacyModelCatalog[t] {
-					if old.ModelName == name {
-						known = true
-						break
-					}
-				}
-				if !known {
+				if _, legacy := legacyModelPreset(t, name); !legacy && !IsCuratedNativeAIProviderModel(t, name) {
 					return fmt.Errorf("providers[%d].models[%d]: unsupported %s model %q", i, j, t, name)
 				}
 			}
@@ -541,7 +534,7 @@ func (p *AIModelProfile) Validate() error {
 			if err := validateAIInputModalities(m.InputModalities); err != nil {
 				return fmt.Errorf("providers[%d].models[%d]: invalid input_modalities: %w", i, j, err)
 			}
-			reasoningCapability := m.EffectiveReasoningCapability(t)
+			reasoningCapability := provider.reasoningForValidation(t, m)
 			if err := ValidateAIProviderReasoningCapability(t, reasoningCapability); err != nil {
 				return fmt.Errorf("providers[%d].models[%d]: %w", i, j, err)
 			}

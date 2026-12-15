@@ -54,10 +54,26 @@ func (s *Service) DiscoverModelCatalog(ctx context.Context, in ModelCatalogReque
 		}
 		in.APIKey = key
 	}
-	if s.modelCatalogs == nil {
-		return s.discoverProviderCatalog(ctx, in)
+	discover := s.discoverProviderCatalog
+	if s.modelCatalogs != nil {
+		discover = s.modelCatalogs.sync
 	}
-	return s.modelCatalogs.sync(ctx, in)
+	result, err := discover(ctx, in)
+	if err != nil {
+		return ModelCatalogResponse{}, err
+	}
+	// Apply presentation defaults after synchronization, on a private copy of
+	// the shared result. ID-only inventories must follow future catalog names.
+	result.Models = slices.Clone(result.Models)
+	for i, m := range result.Models {
+		if m.DisplayName != "" {
+			continue
+		}
+		if reviewed, ok := config.AIModelCatalogEntry(in.Type, m.EffectiveWireModelName()); ok {
+			result.Models[i].DisplayName = reviewed.DisplayName
+		}
+	}
+	return result, nil
 }
 
 func (s *Service) discoverProviderCatalog(ctx context.Context, in ModelCatalogRequest) (ModelCatalogResponse, error) {

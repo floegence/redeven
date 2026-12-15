@@ -356,6 +356,6 @@ func loadTerminalBenchmarkProfile(t *testing.T) (config.AIProvider, config.AIPro
 			return p, m, key
 		}
 	}
-	t.Fatal("configured provider does not expose DeepSeek V4.1 Flash (1017)")
+	t.Fatal("configured provider does not expose deepseek-flash")
 	return config.AIProvider{}, config.AIProviderModel{}, ""
 }

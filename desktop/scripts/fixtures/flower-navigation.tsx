@@ -200,7 +200,7 @@ const settings: DesktopWelcomeRuntime['settings'] = {
     if (route === 'ai/models' && modelPickerMode) return { ok: true, data: modelDirectoryWireFixture({ ai: { current_model_id: 'gateway/short' } }, { models: [
       { id: 'gateway/short', label: 'Gateway / Sol', provider_name: 'Gateway', provider_type: 'openai', model_name: 'short', display_name: 'Sol' },
       { id: 'cc-switch/short', label: 'CC-Switch / Sol', provider_name: 'CC-Switch', provider_type: 'openai_compatible', model_name: 'short', state: 'unavailable', reason: 'provider_disabled' },
-      { id: 'deepseek/deepseek-v4-flash', label: 'DeepSeek / DeepSeek V4.1 Flash (1017)', provider_name: 'DeepSeek', provider_type: 'deepseek', model_name: 'deepseek-v4-flash', display_name: 'DeepSeek V4.1 Flash (1017)',
+      { id: 'deepseek/deepseek-flash', label: 'DeepSeek / DeepSeek V4.1 Flash 1214', provider_name: 'DeepSeek', provider_type: 'deepseek', model_name: 'deepseek-flash', display_name: 'DeepSeek V4.1 Flash 1214',
         reasoning_capability: { kind: 'effort', supported_levels: ['high'], default_level: 'high', disable_supported: true } },
     ] }) };
     if (route === 'ai/models') return { ok: true, data: modelDirectoryWireFixture({ ai: { current_model_id: 'fixture/gpt-4.1' } }, { models: [

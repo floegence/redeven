@@ -10,6 +10,25 @@ import (
 	"github.com/floegence/redeven/internal/config"
 )
 
+func TestProviderInventoryCachesOnlyReportedDisplayNames(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"data":[{"id":"deepseek-flash"},{"id":"deepseek-v4-pro","display_name":"Account Pro"}]}`))
+	}))
+	defer server.Close()
+	p := config.AIProvider{ID: "brand", Type: "deepseek", BaseURL: server.URL}
+	svc := &Service{}
+	root := t.TempDir()
+	svc.modelCatalogs = newModelCatalogManager(root, nil, svc.discoverProviderCatalog, nil)
+	reply, err := svc.DiscoverModelCatalog(t.Context(), providerCatalogRequest(p, ""))
+	if err != nil || len(reply.Models) != 2 || reply.Models[0].DisplayName != "DeepSeek V4.1 Flash 1214" || reply.Models[1].DisplayName != "Account Pro" {
+		t.Fatalf("model discovery: %+v %v", reply, err)
+	}
+	cached, err := config.ReadModelCatalogSnapshot(root, config.ModelCatalogIdentity(p, ""))
+	if err != nil || len(cached) != 2 || cached[0].DisplayName != "" || cached[1].DisplayName != "Account Pro" {
+		t.Fatalf("snapshot pinned a shipped name: %+v %v", cached, err)
+	}
+}
+
 func TestProviderInventoryGatewayMetadataSurvivesResolutionAndRestart(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
