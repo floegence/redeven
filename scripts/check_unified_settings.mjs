@@ -35,7 +35,7 @@ assert.match(read('internal/envapp/ui_src/src/ui/apps/AppCenterView.tsx'), /visi
 // IMPORTANT: This inventory enumerates product-owned durable configuration.
 // Session actions and direct view shortcuts keep their established owner.
 const settings = read('internal/envapp/ui_src/src/ui/pages/settings/EnvSettingsDialog.tsx');
-assert.match(settings, /<SettingsDialog closeOnBackdropClick /);
+assert.match(settings, /<SettingsDialog\b[^>]*\scloseOnBackdropClick(?=\s|>)/);
 assert.match(host, /closeOnBackdropClick=\{props.closeOnBackdropClick \?\? false\}/);
 for (const panel of ['TerminalSettingsPanel', 'ContainerSettingsPanel', 'ConversationDefaultsSettings', 'BrowserDisplaySettings', 'AppearanceSettings', 'AppSettingsPanel']) assert.match(settings, new RegExp('<' + panel + '[ >]'));
 assert.match(read('internal/envapp/ui_src/src/ui/pages/settings/AppearanceSettings.tsx'), /<WorkbenchAppearanceSettings/);

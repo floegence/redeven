@@ -548,6 +548,14 @@ it('opens user-only pixels for canonical takeover without submitting typing as c
   expect(setComputerViewer).toHaveBeenCalledTimes(viewerCallsAfterDispose);
 });
 
+async function expandCaptureSequence() {
+  const toggle = () => document.querySelector<HTMLButtonElement>('.flower-chat-transcript .flower-tool-sequence-toggle');
+  await waitFor(() => toggle()?.getAttribute('aria-expanded') === 'false');
+  expect(document.querySelector('.flower-activity-image-thumbnail')).toBeNull();
+  toggle()!.click();
+  await waitFor(() => toggle()?.getAttribute('aria-expanded') === 'true');
+}
+
 it.each([1440, 390])('shows compact historical screenshot thumbnails with saved-image preview at %s px', async (width) => {
   await page.viewport(width, 1000);
   const threadID = 'historical-computer-frame';
@@ -580,6 +588,7 @@ it.each([1440, 390])('shows compact historical screenshot thumbnails with saved-
   document.querySelector<HTMLButtonElement>('[data-floe-floating-window-control="close"]')!.click();
   await waitFor(() => document.querySelector('.flower-computer-stage') === null);
   const row = (index: number) => document.querySelector<HTMLElement>(`[data-flower-activity-item-id="history-frame-${index}"]`);
+  await expandCaptureSequence();
   const wheel = commands as unknown as { wheelScrollRegion: (request: { regionSelector: string; targetSelector: string; deltaY: number }) => Promise<unknown> };
   const revealPreview = (index: number) => wheel.wheelScrollRegion({
     regionSelector: '.flower-chat-transcript',
@@ -661,6 +670,11 @@ it.each([false, true])('retires semantic viewing at completion and reopens only 
   expect(view).not.toHaveBeenCalled();
   expect(document.querySelector('.flower-computer-stage')).toBeNull();
   expect(document.querySelector('.flower-computer-entry')?.textContent).toContain('Running in background');
+  if (savedCapture) {
+    await expandCaptureSequence();
+    await waitFor(() => document.querySelector<HTMLImageElement>('[data-flower-activity-item-id="earlier-capture"] .chat-media-image')?.naturalWidth === 1);
+    expect(loadComputerFrame).toHaveBeenCalledWith(expect.objectContaining({ thread_id: threadID, resource_ref: earlierCapture }));
+  }
   document.querySelector<HTMLButtonElement>('.flower-computer-entry')!.click();
   await waitFor(() => document.querySelector<HTMLImageElement>('.flower-computer-stage img')?.naturalWidth === 1);
   expect(view).toHaveBeenCalledWith(expect.objectContaining({ target_id: 'browser-main', resource_ref: savedCapture ? earlierCapture : undefined }));
