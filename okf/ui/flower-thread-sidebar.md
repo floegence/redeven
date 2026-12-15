@@ -23,6 +23,8 @@ The desktop header uses a 32px row, 12px title and 28px actions (44px for touch)
 
 The conversation header or companion island owns one status button. Omit it when there are no actions, tasks, commands or errors. A closed button shows the command count or a child-task indicator. The panel provides side conversations, files and background commands. Each [subagent](flower-subagent-detail.md) row opens its detail directly. Embedded hosts own their action layout.
 
+Show the host’s file and side conversation shortcuts with the first submitted message. Keep the message and composer aligned through receipt or live confirmation. Files and command reads require the confirmed ThreadID. Enable side conversations only when the parent grants access. Remove provisional controls if the send fails.
+
 When the chat viewport fits the full reading column, status card, trailing inset and two 2rem margins, center the column between navigation and the card. Undock below 1.5rem per side to avoid oscillation while resizing. Measure on inline resize only. Keep the wide disclosure choice and column position through selection and replacement of the status button. Reserve space for known actions before command inventory loads. Each thread owns its controls and restores an open dock at full opacity. A manual toggle moves the transcript, composer, notices and Latest together over 200 ms, preserving line breaks, selection and vertical position. Reduced motion settles immediately.
 
 In compact layouts, center the column across the chat and open a temporary sheet above the composer on request. Reading, moving focus outside the sheet, clicking elsewhere in the chat or switching conversations dismisses it. Down Arrow enters the panel and Escape restores button focus.
@@ -83,6 +85,6 @@ Keep loaded side-conversation rows visible while refreshing the same parent and 
 
 # Evidence
 
-`FlowerSurface.replyLoading.browser.test.tsx` checks first-message hit testing, frame-by-frame stability, responsive placement and refresh. `FlowerThreadStatus.browser.test.tsx` checks the companion island, empty inventory, switching, keyboard focus, reversible motion and command access.
+`FlowerSurface.transportDelivery.browser.test.tsx` checks first-send geometry, shortcut availability and rejection. `FlowerSurface.replyLoading.browser.test.tsx` checks hit testing, frame-by-frame stability, responsive placement and refresh. `FlowerThreadStatus.browser.test.tsx` checks the companion island, empty inventory, switching, keyboard focus, reversible motion and command access.
 
 FlowerThreadList.directory.browser.test.tsx covers native pointer/touch/cancel/disclosure/focus/pins/locales/persistence, both painted label layers, breakpoint resize and interrupted selection; FlowerSurface.mobile covers deferred reveal. FlowerSideConversations.passages.browser.test.tsx covers retaining remaining rows during delayed refresh after deletion. check_flower_sidebar_responsiveness.mjs verifies production Electron compact native/painted labels, motion/minification/reduced motion/resize/one save/content/no extra fetch. check_flower_directory_persistence.mjs verifies restart and ephemeral partitions. Context-action browser/Electron checks cover immediate menus/edit/exact copy; runners clean owned resources.

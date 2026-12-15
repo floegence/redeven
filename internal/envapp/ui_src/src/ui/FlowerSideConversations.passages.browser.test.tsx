@@ -531,7 +531,7 @@ it('retains the private reader through reconnect and restores its position after
 });
 
 it.each(['closed', 'draft', 'list', 'detail'])('keeps a new conversation’s first send in the main pane (previous pane: %s)', async previousPane => {
-  await page.viewport(1440, 840);
+  await page.viewport(previousPane === 'closed' ? 1920 : 1440, 840);
   const previous = thread({thread_id: 'previous', persistent_side_threads: 'create'});
   const created = thread({thread_id: 'new-parent', persistent_side_threads: 'create'});
   const previousHistory = publishedTranscript(previous, [], 0);
@@ -580,10 +580,16 @@ it.each(['closed', 'draft', 'list', 'detail'])('keeps a new conversation’s fir
   expect(launch.thread_id).toBeFalsy();
   expect(launch.prompt).toBe('Hello');
   expect(pane()).toBeNull();
+  if (previousPane === 'closed') {
+    expect(trigger()?.disabled).toBe(true);
+    expect(root.querySelector('.flower-status-side-row')).toBeNull();
+    trigger()!.click();
+    expect(pane()).toBeNull();
+  }
   receipt.resolve({client_request_id: launch.client_request_id, thread_id: created.thread_id,
     current: {thread_id: created.thread_id, view_version: 1, activity: 'idle'}});
   await openThreadStatus(root);
-  await waitFor(() => !!trigger() && root.textContent!.includes('Hello from the new conversation'));
+  await waitFor(() => trigger()?.disabled === false && root.textContent!.includes('Hello from the new conversation'));
   expect(trigger()!.getAttribute('aria-expanded')).toBe('false');
   expect(pane()).toBeNull();
   expect(root.querySelector('.flower-component-main[data-side-open]')).toBeNull();

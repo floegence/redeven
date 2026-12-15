@@ -1,6 +1,6 @@
 import '../index.css';
 import './flower-feature.css';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { createFlowerComposerDraftCoordinator } from '../../../../flower_ui/src';
 import type { FlowerAttachmentCapability, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentView, FlowerSurfaceAdapter, FlowerTurnLaunchReceipt } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
@@ -101,6 +101,86 @@ it('paints the submitted message before storage preparation or HTTP completes', 
   s.receipt(0);
   await waitFor(() => !s.runtime.querySelector('.flower-message-send-spinner'));
   expect(s.runtime.querySelector('.flower-chat-transcript')?.textContent).toContain('Preparing input');
+});
+
+it.each(['receipt', 'current'])('keeps the first message and composer beside the status card through %s confirmation', async confirmation => {
+  await page.viewport(1920, 900);
+  const generation = deferred<string>();
+  const listRunningCommands = vi.fn(async (_threadID: string) => []);
+  const loadTaskFiles = vi.fn();
+  const s = await setup({ newThread: true, generation: generation.promise, overrides: { loadTaskFiles, listRunningCommands } });
+  s.runtime.style.height = '850px';
+  const files = () => s.runtime.querySelector<HTMLButtonElement>('.flower-status-shortcut[aria-haspopup="dialog"]');
+  await document.fonts.ready;
+  const composer = s.runtime.querySelector<HTMLElement>('.flower-composer')!;
+  const stack = s.runtime.querySelector<HTMLElement>('.flower-transcript-stack')!;
+  await waitFor(() => stack.getBoundingClientRect().left === composer.getBoundingClientRect().left);
+  expect(s.runtime.querySelector('.flower-thread-status-toggle')).toBeNull();
+  const text = 'Weather in Changsha';
+  s.type(text);
+  s.submit();
+  await new Promise(requestAnimationFrame);
+  const id = s.runtime.querySelector<HTMLElement>('[data-flower-pending-message]')!.dataset.flowerMessageId!;
+  const bubble = () => s.runtime.querySelector<HTMLElement>(`[data-flower-message-id="${id}"] .flower-message-bubble-user`);
+  const right = bubble()!.getBoundingClientRect().right;
+  const left = composer.getBoundingClientRect().left;
+  const panel = s.runtime.querySelector<HTMLElement>('.flower-status-panel')!;
+  expect(getComputedStyle(panel).opacity).toBe('1');
+  expect(panel.getBoundingClientRect().left).toBeGreaterThan(right);
+  let maxShift = 0, frame = 0;
+  const sample = () => {
+    maxShift = Math.max(maxShift, Math.abs((bubble()?.getBoundingClientRect().right ?? 0) - right),
+      Math.abs(composer.getBoundingClientRect().left - left));
+    frame = requestAnimationFrame(sample);
+  };
+  sample();
+  onTestFinished(() => cancelAnimationFrame(frame));
+  expect(files()?.disabled).toBe(true);
+  files()!.click();
+  expect(loadTaskFiles).not.toHaveBeenCalled();
+  expect(listRunningCommands).not.toHaveBeenCalled();
+  expect(s.launch).not.toHaveBeenCalled();
+  generation.resolve('b'.repeat(32));
+  await waitFor(() => s.launch.mock.calls.length === 1);
+  if (confirmation === 'receipt') s.receipt(0);
+  else s.emit({ thread_id: s.initial.thread_id, view_version: 2, activity: 'active', turn_id: 'turn', run_id: 'run',
+    run_progress: { phase: 'waiting_response' },
+    items: [{ id, kind: 'user', ordinal: 1, turn_id: 'turn', run_id: 'run', text }] });
+  await waitForCommittedSelection(s.runtime, s.initial.thread_id);
+  if (confirmation === 'current') s.receipt(0);
+  await new Promise(requestAnimationFrame);
+  console.info('First message layout', { confirmation, right, left, maxShift });
+  expect(maxShift).toBeLessThanOrEqual(1);
+  expect(files()?.disabled).toBe(false);
+  expect(new Set(listRunningCommands.mock.calls.map(([id]) => id))).toEqual(new Set([s.initial.thread_id]));
+});
+
+it('respects a collapsed wide status card when starting another conversation', async () => {
+  await page.viewport(1920, 900);
+  const s = await setup({ overrides: { loadTaskFiles: vi.fn() } });
+  const toggle = () => s.runtime.querySelector<HTMLButtonElement>('.flower-thread-status-toggle');
+  await waitFor(() => toggle()?.getAttribute('aria-expanded') === 'true');
+  toggle()!.click();
+  s.runtime.querySelector<HTMLButtonElement>('.flower-new-chat-button')!.click();
+  await waitFor(() => !toggle());
+  s.type('Another conversation'); s.submit();
+  await waitFor(() => s.launch.mock.calls.length === 1);
+  expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+  expect(s.runtime.querySelector('.flower-status-panel')).toBeNull();
+  s.receipt(0);
+  await waitForCommittedSelection(s.runtime, s.initial.thread_id);
+  expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('keeps the compact status sheet closed and drops the provisional shortcuts on rejection', async () => {
+  const s = await setup({ newThread: true, overrides: { loadTaskFiles: vi.fn() } });
+  s.type('Start a conversation'); s.submit();
+  await waitFor(() => s.launch.mock.calls.length === 1);
+  expect(s.runtime.querySelector('.flower-thread-status-toggle')?.getAttribute('aria-expanded')).toBe('false');
+  expect(s.runtime.querySelector('.flower-status-panel')).toBeNull();
+  s.requests[0].reject(flowerTurnAdmissionError('rejected', new Error('Rejected')));
+  await waitFor(() => s.rows()[0]?.dataset.flowerTransportDelivery === 'failed');
+  expect(s.runtime.querySelector('.flower-thread-status-toggle')).toBeNull();
 });
 
 it('paints a send within 100 ms while preserving one thousand retained history rows', async () => {
@@ -244,6 +324,7 @@ it('restores a failed request only into an empty draft', async () => {
 it('binds successive new-chat input to the accepted conversation', async () => {
   const s = await setup({ newThread: true }); s.type('Create conversation'); s.submit();
   await waitFor(() => s.launch.mock.calls.length === 1);
+  expect(s.runtime.querySelector('.flower-thread-status-toggle')).toBeNull();
   s.type('Continue conversation'); s.submit();
   expect(s.rows()).toHaveLength(0);
   expect(s.launch.mock.calls[0][0].thread_id).toBeUndefined();

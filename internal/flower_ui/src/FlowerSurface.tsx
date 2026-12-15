@@ -16789,22 +16789,28 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       id: action.id, label: action.label(), icon: action.icon, disabled: action.disabled?.(), run: action.run,
     })));
 
-  const statusThread = () => conversationToolsVisible() && (transcriptVisible() || settingsPresent()) && selectedThreadID();
-  const statusShortcuts = () => Boolean(sideParent() || props.adapter.loadTaskFiles);
-  const statusLayout = createFlowerStatusLayout(pendingThreadSelection, () => Boolean(statusThread() && (statusShortcuts() || selectedChildCount())));
+  // The first message is visible before a receipt identifies its thread. Show the
+  // host's shortcuts with that message, but wait for the parent to authorize them.
+  const statusSideShortcut = () => Boolean(sideParent() || (props.adapter.sideConversations && readingAuthorized()
+    && (selectedComposerPendingSend() || acceptedComposerSettings() || selectedThread()?.settings_revision === 0)));
+  const statusShortcuts = () => Boolean(props.adapter.loadTaskFiles || statusSideShortcut());
+  const statusSession = () => conversationToolsVisible() && (transcriptVisible() || settingsPresent())
+    && (selectedThreadID() || (selectedComposerPendingSend() && statusShortcuts() && pendingDraftKey()));
+  const statusLayout = createFlowerStatusLayout(pendingThreadSelection, () => Boolean(statusSession() && (statusShortcuts() || selectedChildCount())));
   const statusToggle = statusLayout.toggle;
   const threadStatusCard = () => (
-    <Show when={!pendingThreadSelection() && statusThread()} keyed>{thread =>
-      <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()}
+    <Show when={!pendingThreadSelection() && statusSession()} keyed>{session =>
+      <FlowerThreadStatusCard thread={isPendingDraftKey(session) ? '' : session} busy={selectedThreadLiveStatus() === 'running'}
+        writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()}
         layout={statusLayout} suspended={settingsPresent()} shortcuts={statusShortcuts()}
         onOpenFiles={props.adapter.loadTaskFiles ? openThreadFiles : undefined}
         childLabel={selectedChildCount() ? subagentsCopy().activity.agentsCount(String(selectedChildCount())) : undefined}>
-        <Show when={sideParent()}>
+        <Show when={statusSideShortcut()}>
           <section class="flower-status-side">
             <div class="flower-status-side-actions">
               <h3>
                 <button ref={sideLauncher} type="button" class="flower-side-trigger" aria-label={copy().threadList.sideChats} aria-expanded={sideChats.active()}
-                  onClick={event => sideChats.openList(event.currentTarget)}>
+                  disabled={!sideParent()} onClick={event => sideChats.openList(event.currentTarget)}>
                   <span>{copy().threadList.sideChats}</span>
                   <Show when={sideChats.count()}><small>{sideChats.count()}</small></Show>
                 </button>
@@ -16814,7 +16820,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   onClick={event => sideChats.openDraft(undefined, event.currentTarget)}><Plus class="h-3.5 w-3.5" aria-hidden="true"/></button>
               </Show>
             </div>
-            {sideChats.statusRows()}
+            <Show when={sideParent()}>{sideChats.statusRows()}</Show>
           </section>
         </Show>
         <StatusSubagents/>

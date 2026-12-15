@@ -299,7 +299,7 @@ export function FlowerThreadStatusCard(props: StatusProps & {
     revision();
     const busy = props.busy, thread = props.thread, reader = props.adapter.listRunningCommands;
     const expanded = open();
-    if (!reader || props.adapter.canMutate === false) return;
+    if (!thread || !reader || props.adapter.canMutate === false) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const controller = new AbortController();
     const read = async () => {
@@ -395,7 +395,7 @@ export function FlowerThreadStatusCard(props: StatusProps & {
         </div>
         <Show when={props.onOpenFiles}>
           <footer class="flower-status-footer">
-            <button type="button" class="flower-status-shortcut" aria-label={props.copy.taskFiles.title} aria-haspopup="dialog" onClick={props.onOpenFiles}>
+            <button type="button" class="flower-status-shortcut" aria-label={props.copy.taskFiles.title} aria-haspopup="dialog" disabled={!props.thread} onClick={props.onOpenFiles}>
               <Folder aria-hidden="true"/><span>{props.copy.taskFiles.title}</span><ChevronRight aria-hidden="true"/>
             </button>
           </footer>

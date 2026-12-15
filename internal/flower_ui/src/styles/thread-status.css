@@ -118,12 +118,13 @@
   font-variant-numeric: tabular-nums;
 }
 .flower-status-card button { border-radius: .375rem; padding: .1875rem .375rem; font: inherit; cursor: pointer; transition: background-color 120ms ease-out; }
-.flower-status-card button:hover { background: var(--muted); }
+.flower-status-card button:enabled:hover { background: var(--muted); }
+.flower-status-card :is(.flower-side-trigger, .flower-status-shortcut):disabled { color: var(--muted-foreground); cursor: default; }
 .flower-status-float button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .flower-status-side-actions { display: flex; align-items: center; }
 .flower-status-side-actions h3 { flex: 1; min-width: 0; padding: 0; }
 .flower-status-side-actions .flower-side-trigger { width: 100%; }
-.flower-status-card .flower-side-trigger:is(:hover, :focus-visible) { color: var(--foreground); }
+.flower-status-card .flower-side-trigger:enabled:is(:hover, :focus-visible) { color: var(--foreground); }
 .flower-status-footer { flex: none; margin-inline: .375rem; padding-block: .25rem .375rem; border-top: 1px solid var(--status-line); }
 .flower-status-footer .flower-status-shortcut { min-height: max(32px, 2rem); font-weight: 500; }
 .flower-status-footer .flower-status-shortcut > svg:last-child { width: .75rem; height: .75rem; }
@@ -137,8 +138,8 @@
 .flower-status-side-row:disabled { opacity: .55; cursor: default; }
 @media (prefers-reduced-motion: no-preference) {
   .flower-status-footer .flower-status-shortcut > svg:last-child { transition: translate 160ms cubic-bezier(.22,.8,.24,1); }
-  .flower-status-footer button:is(:hover, :focus-visible) > svg:last-child { translate: 2px 0; }
-  .flower-status-footer:dir(rtl) button:is(:hover, :focus-visible) > svg:last-child { translate: -2px 0; }
+  .flower-status-footer button:enabled:is(:hover, :focus-visible) > svg:last-child { translate: 2px 0; }
+  .flower-status-footer:dir(rtl) button:enabled:is(:hover, :focus-visible) > svg:last-child { translate: -2px 0; }
   .flower-status-side-row > svg { transition: color 140ms ease-out, transform 160ms cubic-bezier(.22,.8,.24,1); }
   .flower-status-side-row:enabled:active > svg { transform: scale(.9); }
 }
