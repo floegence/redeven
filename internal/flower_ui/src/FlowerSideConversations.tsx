@@ -454,7 +454,7 @@ export function createFlowerSideConversations(options: {
     const p = place(), adapter = options.adapter().sideConversations; reload();
     if (!p?.child || !active() || !adapter) {setLoading(false); return;}
     setLoading(true);
-    const reader = observeSideConversation(adapter, p.parent, p.child, (view, live, page) => {
+    const reader = observeSideConversation(adapter, p.parent, p.child, (view, live, publication) => {
       if (!current(p)) return;
       const key = draftKey(p), sent = submissions.get(key), command = sent?.next;
       if (sent && command && view.current.thread_id === p.child && observedTurnRequestKeys(view.current).has(command.client_request_id)) {
@@ -468,8 +468,7 @@ export function createFlowerSideConversations(options: {
       }
       timeline.observe(live);
       setDetail(view);
-      if (page) reading.acceptOpening(page, view.current);
-      reading.observe(view.thread.thread_id, view.leaf, live);
+      reading.publish(publication, live);
       setLoading(false);
     }, error => {
       if (!current(p)) return;

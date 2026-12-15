@@ -17,6 +17,7 @@ export async function offerDragInput(start, duration, offer, now, sleep) {
   }
 }
 export const fastTests = Object.freeze([
+  'flowerReadingSession.client.test.ts', 'historyReadRecovery.test.ts',
   'flowerSyncDiagnostics.client.test.ts', 'readingObservationRecovery.test.ts', 'liveTransport.test.ts', 'runtimeThreadRecord.test.ts', 'runtimeThreadRecord.client.test.ts', 'composer/flowerInputHistory.client.test.ts', 'runtimeCurrentView.stability.test.ts', 'flowerTimelineProjection.test.ts', 'flowerLiveFrameQueue.test.ts', 'threadCache.test.ts',
   'historySequenceCompletion.test.ts', 'historyBodyLoader.test.ts', 'historyBodyLayout.client.test.ts', 'historyWindowRetention.test.ts', 'historyReadingWindow.test.ts', 'historyReadingGeometry.client.test.ts', 'flowerTurnDisclosure.test.ts', 'flowerScrollTail.test.ts',
   'flowerTurnPresentation.test.ts', 'flowerToolSequences.test.ts', 'flowerToolSequences.client.test.ts', 'flowerToolSequenceLayout.client.test.ts', 'flowerPresentationSubscriptions.client.test.ts', 'flowerActivityTitleReveal.client.test.ts', 'flowerComputerActivities.client.test.ts', 'flowerMotionPreference.client.test.ts', 'chat/markdown/streamingMarkdownModel.test.ts',

@@ -1,5 +1,6 @@
 import type { FlowerActivityItem, FlowerCompactionCapacity, FlowerCompactionPressure, FlowerCompactionRequestSnapshot, FlowerHistoryBodyChunk, FlowerHistoryBodyRequest, FlowerParentEvent, FlowerRuntimeCurrentItem, FlowerRuntimeTurn, FlowerSubagentSummary } from './contracts/flowerSurfaceContracts';
 import { retainEqualValue } from './presentationIdentity';
+import { recoverHistoryRead } from './historyReadRecovery';
 
 export type ReadingKey = Readonly<{ kind: '' | 'item' | 'process' | 'sequence' | 'receipt' | 'compaction'; id: string }>;
 export type ReadingExecution = Readonly<{ turn_id: string; run_id: string }>;
@@ -140,13 +141,15 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     for (const id of retained.collapsed) collapsed.add(id);
     for (const [id, value] of retained.disclosures) disclosures.set(id, value);
   }
-  function interruptNavigation() { navigation?.abort(); navigation = undefined; refreshing?.abort(); refreshing = undefined; }
+  function cancelRefresh() { refreshing?.abort(); refreshing = undefined; }
+  function interruptNavigation() { navigation?.abort(); navigation = undefined; cancelRefresh(); }
   function releaseNavigation(control: AbortController) {
     if (navigation !== control) return;
     navigation = undefined;
     if (!disposed) changed();
   }
   const canRefresh = () => !disposed && Boolean(generation) && !navigation && ![...opened.values()].some(list => list.pending);
+  const readPage = (request: ReadingRequest, signal: AbortSignal) => recoverHistoryRead(() => load(request, signal), signal);
 
   function forgetDisclosure(id: string) {
     disclosures.delete(id);
@@ -236,7 +239,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     const promise = Promise.resolve().then(async () => {
       if (controller.signal.aborted) return;
       try {
-        const page = await load(request, controller.signal);
+        const page = await readPage(request, controller.signal);
         if (!controller.signal.aborted) { beforePublish(); receive(list, request, page); if (!generation) leaf = page.leaf_id; generation = page.generation; }
       } catch (error) {
         if (!controller.signal.aborted) throw error;
@@ -297,7 +300,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     const control = new AbortController();
     navigation = control;
     try {
-      const location = await locate(threadID, key, control.signal);
+      const location = await recoverHistoryRead(() => locate(threadID, key, control.signal), control.signal);
       control.signal.throwIfAborted();
       if (location.thread_id !== threadID || !sameKey(location.key, key) || !Number.isSafeInteger(location.generation) || location.generation < 1
         || !Array.isArray(location.ancestors) || location.ancestors.length > 2) throw new Error('Invalid reading location.');
@@ -307,7 +310,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       for (const target of path) {
         if (!target.id || !sameKey(parent, readingRoot) && !container(parent) || replacement.has(readingIdentity(target))) throw new Error('Invalid reading path.');
         const request: ReadingRequest = { parent, start_at: target, direction: 'after', limit: 40, generation: location.generation };
-        const page = await load(request, control.signal);
+        const page = await readPage(request, control.signal);
         control.signal.throwIfAborted();
         const list = siblings(owner);
         receive(list, request, page, location.generation);
@@ -337,7 +340,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     const text: ReadingKey | undefined = assistantID ? { kind: 'item', id: assistantID } : undefined;
     const pageAt = async (parent: ReadingKey, direction: Direction, owner?: Siblings, start?: ReadingKey, initial?: ReadingPage) => {
       const request: ReadingRequest = { parent, direction, generation: page.generation, limit: 40, start_at: start };
-      const result = initial ?? await load(request, control.signal);
+      const result = initial ?? await readPage(request, control.signal);
       control.signal.throwIfAborted();
       const list = siblings(owner);
       receive(list, request, result, page.generation);
@@ -364,11 +367,11 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
 
   async function refresh(followLatest = false, active?: ReadingExecution, tailPage?: ReadingPage, live = false) {
     if (!canRefresh()) return false;
-    refreshing?.abort();
+    cancelRefresh();
     const controller = new AbortController(); refreshing = controller;
-    const prepared = new Map<Siblings, Siblings>();
-    let sampledLeaf: string | undefined;
-    try {
+    const sample = async (attempt: number) => {
+      const prepared = new Map<Siblings, Siblings>();
+      let sampledLeaf: string | undefined;
       for (const [id, list] of opened) {
         if (!list.initialized || list.pending) continue;
         const [kind, item] = JSON.parse(id) as [ReadingKey['kind'], string];
@@ -386,7 +389,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         let received = 0;
         do {
           const request: ReadingRequest = { parent, direction, generation, ...boundary, limit: 40 };
-          const page: ReadingPage = atTail && !list.owner && !boundary && tailPage ? tailPage : await load(request, controller.signal);
+          const page: ReadingPage = !attempt && atTail && !list.owner && !boundary && tailPage ? tailPage : await load(request, controller.signal);
           controller.signal.throwIfAborted();
           sampledLeaf ??= page.leaf_id;
           if (sampledLeaf !== page.leaf_id) return { from: sampledLeaf, to: page.leaf_id };
@@ -441,8 +444,10 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       }
       leaf = sampledLeaf ?? leaf;
       changed();
-      return true;
-    } catch (error) { if (!controller.signal.aborted) throw error; return false; }
+      return true as const;
+    };
+    try { return await recoverHistoryRead(sample, controller.signal); }
+    catch (error) { if (!controller.signal.aborted) throw error; return false; }
     finally { if (refreshing === controller) refreshing = undefined; }
   }
 
@@ -464,7 +469,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     const control = new AbortController(); navigation = control;
     try {
       const request: ReadingRequest = { parent: target.key, direction: 'before', limit: 40, generation };
-      const page = await load(request, control.signal);
+      const page = await readPage(request, control.signal);
       control.signal.throwIfAborted();
       if (!stillRequested()) return;
       const next = siblings(target.list.owner);
@@ -544,7 +549,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     },
     initial: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.initial,
     read,
-    canRefresh, refresh,
+    canRefresh, refresh, cancelRefresh,
     awaitingText(execution: ReadingExecution, itemID: string) {
       for (const parent of [readingRoot, { kind: 'process' as const, id: execution.turn_id }]) {
         const row = opened.get(readingIdentity(parent))?.rows.find(row => row.key.kind === 'item' && row.key.id === itemID);

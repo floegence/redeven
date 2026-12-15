@@ -306,6 +306,7 @@ import {
   type ThreadView,
   type ThreadObservation,
   type ThreadViewAcceptance,
+  type ThreadReadingPublication,
 } from './threadCache';
 import {
   admittedMessageRequestKey,
@@ -1670,7 +1671,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     },
   ));
   const childReading = createFlowerReadingSession(activeSubagentID, readingTransport, subagentDetailScroll, () => props.adapter.runtime.runtime_id, activeReadingExecution);
-  const observeReading = (child: boolean, id: string, leaf: string | undefined, live: boolean) => (child ? childReading : mainReading).observe(id, leaf, live);
+  const publishReading = (child: boolean, publication: ThreadReadingPublication | undefined, live: boolean) => {
+    (child ? childReading : mainReading).publish(publication, live);
+    if (publication?.changed) refreshReadingObservation(publication.threadID, child, false);
+  };
   const closeSubagentOverlays = (preserveThreadState = false) => {
     const active = untrack(activeSubagentDetail);
     if (active && !preserveThreadState) forgetSubagentDetail(active.parentThreadID, active.childThreadID);
@@ -4495,13 +4499,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     try {
       const summary = threadCache().summaries.get(threadID);
       const cache = threadCache();
-      let runtimeCurrent = current;
-      if (current?.window?.reading_page) {
-        const { reading_page: _readingPage, ...window } = current.window;
-        runtimeCurrent = { ...current, window };
-      }
       const options = {
-        current: runtimeCurrent,
+        current,
         snapshot: readMode === 'snapshot',
         observation,
         preserveSummary: source === 'summary_update'
@@ -4535,10 +4534,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     let nextCache = runtimeState === 'stale' ? result.cache : reconcileRuntimeObservation(current, result.cache, threadID);
     for (const observation of result.observations ?? []) nextCache = reconcileRuntimeObservation(observation, nextCache, threadID);
     setThreadCache(nextCache);
-    if (runtimeState !== 'stale' && current?.window?.reading_page) {
-      (threadID === activeSubagentID() ? childReading : mainReading).acceptOpening(current.window.reading_page, current);
-    }
-    if (runtimeState === 'accepted') observeReading(threadID === activeSubagentID(), threadID, current?.window?.leaf_id, liveReceipt);
+    publishReading(threadID === activeSubagentID(), result.reading, liveReceipt);
     if (observation && runtimeState === 'accepted') readingScroll.flushLayout();
     if (readMode === 'history' && observation && runtimeState !== 'stale') acceptHistoryReading(observation.revision);
     const detailConverged = runtimeState !== 'stale' && !needsThreadDetail(threadID);
@@ -6723,8 +6719,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         };
         if (received.accepted) {
           settlingScroll?.preserveReplyPosition();
-          observeReading(childReading, update.thread_id, update.reading_leaf, !restoring);
-          if (update.reading_changed) refreshReadingObservation(update.thread_id, childReading, false);
+          publishReading(childReading, received.reading, !restoring);
           recordTimelineReceipt(update.thread_id, !restoring);
           (childReading ? childObservationRecovery : rootObservationRecovery).healthy();
         }

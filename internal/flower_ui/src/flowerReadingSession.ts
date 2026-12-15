@@ -2,6 +2,9 @@ import { createEffect, createMemo, createSignal, onCleanup, untrack, type Access
 import { readingIdentity, readingRoot, createFlowerReadingDocument, type FlowerReadingTransport, type ReadingChoices, type ReadingExecution, type ReadingKey, type ReadingPage } from './flowerReadingDocument';
 import type { FlowerScrollTailController, FlowerTailScrollOptions } from './flowerScrollTail';
 import type { FlowerRuntimeCurrentView, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
+import type { ThreadReadingPublication } from './threadCache';
+
+type ReadingDemand = Readonly<{ leaf: string; live: boolean; page?: ReadingPage }>;
 
 export function activeFlowerReadingExecution(thread?: FlowerThreadSnapshot) {
   return thread?.active_run_id && thread.active_run_id === thread.current_execution?.run_id ? thread.current_execution : undefined;
@@ -32,7 +35,6 @@ function protectedNode(viewport: HTMLElement | undefined, key: ReadingKey) {
 
 export function createFlowerReadingSession(thread: Accessor<string>, transport: Accessor<FlowerReadingTransport | undefined>, scroll: FlowerScrollTailController, authority: Accessor<unknown>, activeExecution: (threadID: string) => ReadingExecution | undefined, privateKey?: (threadID: string) => string) {
   const [revision, notify] = createSignal(0);
-  const [failure, setFailure] = createSignal<unknown>();
   const bookmarks = new Map<string, { generation: number; window?: ReturnType<ReturnType<typeof createFlowerReadingDocument>['retain']>; choices: ReadingChoices; anchor?: { key: ReadingKey; offset: number } }>();
   let scope: unknown, endpoint: FlowerReadingTransport | undefined;
   const current = createMemo(() => {
@@ -50,10 +52,12 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     const document = createFlowerReadingDocument(threadID, (request, signal) => api.page(threadID, request, signal),
       () => { if (!retired) notify(value => value + 1); }, key => protectedNode(scroll.viewport(), key), () => scroll.preserveLayoutAnchor(), saved);
     onCleanup(() => { retired = true; document.dispose(); });
-    setFailure(undefined);
+    const [failure, setFailure] = createSignal<unknown>();
     return { threadID, key, document, api, opening: undefined as ReadingPage | undefined, interruptedTurn: undefined as ReturnType<typeof interruptedOpeningTurn>, initialAnchor: undefined as ReadingKey | undefined,
-      preparing: false, observed, setObserved, pending: '', live: false, refreshing: false, restored: false, prepared: Boolean(saved) };
+      preparing: false, observed, setObserved, failure, setFailure, pending: undefined as ReadingDemand | undefined,
+      refreshing: false, restored: false, prepared: Boolean(saved) };
   });
+  const failure = () => current()?.failure();
   const remember = () => {
     const owner = current(), viewport = scroll.viewport();
     if (!owner || !owner.prepared) return;
@@ -83,8 +87,9 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     return true;
   };
   const open = async () => {
-    const owner = current(); setFailure(undefined);
+    const owner = current();
     if (!owner || owner.preparing) return;
+    owner.setFailure(undefined);
     if (owner.prepared) return synchronize(owner);
     if (!owner.opening && !owner.document.ready()) return;
     if (privateKey && owner.opening && owner.opening.generation !== bookmarks.get(owner.key)?.generation) bookmarks.delete(owner.key);
@@ -110,57 +115,57 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
       if (current() !== owner) return;
       owner.prepared = true; notify(value => value + 1);
     }
-    catch (error) { if (current() === owner) setFailure(error); }
+    catch (error) { if (current() === owner) owner.setFailure(error); }
     finally { owner.preparing = false; }
   };
-  const acceptOpening = (page: ReadingPage, snapshot: FlowerRuntimeCurrentView) => {
+  const publish = (publication: ThreadReadingPublication | undefined, live: boolean) => {
+    if (!publication) return;
     const owner = current();
-    if (!owner || owner.threadID !== page.thread_id) return;
-    if (owner.prepared) {
-      if (page.generation > owner.document.generation()) {
+    if (!owner || owner.threadID !== publication.threadID) return;
+    const { opening, leaf } = publication;
+    const page = opening?.window?.reading_page;
+    if (opening && page) {
+      if (page.thread_id !== owner.threadID || page.generation < owner.document.generation()) return;
+      if (!owner.prepared) {
+        owner.opening = page;
+        owner.interruptedTurn = interruptedOpeningTurn(page, opening);
+        void open();
+      } else if (page.generation > owner.document.generation()) {
+        owner.pending = undefined;
+        owner.setObserved('');
         owner.document.acceptOpening(page);
-        setFailure(undefined);
-        owner.setObserved(''); owner.pending = ''; owner.opening = undefined;
-        return;
+        owner.setFailure(undefined);
+      } else if (untrack(owner.failure)) {
+        owner.setFailure(undefined);
+        owner.setObserved('');
       }
-      owner.opening = page.leaf_id !== owner.document.leaf() ? page : undefined;
-      return;
     }
-    owner.opening = page;
-    owner.interruptedTurn = interruptedOpeningTurn(page, snapshot);
-    if (!owner.prepared) void open();
+    if (!leaf || owner.observed() === leaf) return;
+    const authorizedPage = page?.leaf_id === leaf ? page : undefined;
+    if (authorizedPage) owner.document.cancelRefresh();
+    owner.pending = { leaf, live, page: authorizedPage };
+    owner.setObserved(leaf);
+    void synchronize(owner);
   };
   async function synchronize(owner: NonNullable<ReturnType<typeof current>>) {
-    if (untrack(failure) || owner.refreshing || !owner.pending || !owner.document.ready()) return;
-    if (owner.pending === owner.document.leaf()) { owner.pending = ''; return; }
+    if (!owner.prepared || owner.refreshing || !owner.pending || untrack(owner.failure)) return;
     owner.refreshing = true;
     try {
       let superseded: string | undefined;
       while (current() === owner && owner.pending && owner.document.canRefresh()) {
-        const expected = owner.pending;
-        const opening = owner.opening?.leaf_id === expected ? owner.opening : undefined;
-        if (opening) owner.opening = undefined;
-        const result = await owner.document.refresh(scroll.followingLatest(), activeExecution(owner.threadID), opening, owner.live);
+        const expected: ReadingDemand = owner.pending;
+        if (expected.leaf === owner.document.leaf()) { owner.pending = undefined; return; }
+        const result = await owner.document.refresh(scroll.followingLatest(), activeExecution(owner.threadID), expected.page, expected.live);
         if (current() !== owner) return;
-        if (owner.pending !== expected) {
-          if (owner.pending === owner.document.leaf()) owner.pending = '';
-          continue;
-        }
-        if (result === false) continue;
-        if (result === true) { owner.pending = ''; return; }
+        if (owner.pending !== expected || result === false) continue;
+        if (result === true) { owner.pending = undefined; return; }
         if (result.from === superseded) throw new Error('Reading pages returned a superseded journal leaf.');
         superseded = result.from;
-        owner.pending = result.to;
+        owner.pending = { leaf: result.to, live: expected.live };
       }
-    } catch (error) { if (current() === owner) setFailure(error); }
+    } catch (error) { if (current() === owner) owner.setFailure(error); }
     finally { owner.refreshing = false; }
   }
-  const observe = (id: string, leaf: string | undefined, live = false) => {
-    const owner = current();
-    if (!leaf || !owner || owner.threadID !== id || owner.observed() === leaf) return;
-    owner.pending = leaf; owner.live = live; owner.setObserved(leaf);
-    void synchronize(owner);
-  };
   createEffect(() => {
     revision();
     const owner = current();
@@ -191,5 +196,5 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     } catch (error) { if (current() === owner && !(error instanceof DOMException && error.name === 'AbortError')) failed(error); }
   };
   const hasWindow = (id: string) => Boolean(endpoint && endpoint === transport() && scope === authority() && bookmarks.get(id)?.window);
-  return { current, revision, failure, open, latest, acceptOpening, reveal, observe, remember, restorePosition, hasWindow, forget: (id: string) => bookmarks.delete(id) };
+  return { current, revision, failure, open, latest, publish, reveal, remember, restorePosition, hasWindow, forget: (id: string) => bookmarks.delete(id) };
 }

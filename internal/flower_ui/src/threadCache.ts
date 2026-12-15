@@ -36,8 +36,16 @@ export type ThreadView = Readonly<{
 
 export type ThreadViewAcceptance = 'accepted' | 'unchanged' | 'stale';
 
+export type ThreadReadingPublication = Readonly<{
+  threadID: string;
+  leaf?: string;
+  opening?: FlowerRuntimeCurrentView;
+  changed?: boolean;
+}>;
+
 export type ThreadViewReceiveResult = Readonly<{
   cache: ThreadCache;
+  reading?: ThreadReadingPublication;
   state: ThreadViewAcceptance;
   runtimeState: ThreadViewAcceptance;
   activityState: ThreadViewAcceptance;
@@ -240,7 +248,7 @@ export type ThreadCache = {
     options?: ViewReceiveOptions,
   ): ThreadViewReceiveResult;
   receiveCurrent(view: ThreadDetailView, options?: ViewReceiveOptions): ThreadViewReceiveResult;
-  receiveUpdate(update: FlowerRuntimeUpdate, options?: Readonly<{ observation?: ThreadObservation }>): Readonly<{ cache: ThreadCache; observation?: FlowerRuntimeCurrentView; accepted: boolean }>;
+  receiveUpdate(update: FlowerRuntimeUpdate, options?: Readonly<{ observation?: ThreadObservation }>): Readonly<{ cache: ThreadCache; observation?: FlowerRuntimeCurrentView; accepted: boolean; reading?: ThreadReadingPublication }>;
   updateDetailAdjuncts(id: string, update: (thread: ThreadDetail) => ThreadDetail): ThreadCache;
   updateSummaryAdjuncts(id: string, update: (thread: ThreadDetail) => ThreadDetail): ThreadCache;
   evict(id: string): ThreadCache;
@@ -361,6 +369,11 @@ function createCache(
       activityState: 'stale',
       settingsState: 'stale',
     };
+    const opening = options?.current?.window?.reading_page ? options.current : undefined;
+    if (opening?.window) {
+      const { reading_page: _page, ...window } = opening.window;
+      options = { ...options, current: { ...opening, window } };
+    }
     const stored = views.get(id)?.view;
     const priorRuntime = views.get(id)?.runtime;
     const windowOwner = options?.current?.window ? options.observation : undefined;
@@ -381,6 +394,8 @@ function createCache(
     const ownershipChanged = admitted && windowOwner && (windowOwner.epoch !== previousOwner?.epoch
       || windowOwner.revision !== previousOwner?.revision || windowOwner.slot !== previousOwner?.slot);
     const runtimeState = classified === 'unchanged' && options?.current?.window && (reads.has(id) || ownershipChanged) ? 'accepted' : classified;
+    let reading: ThreadReadingPublication | undefined = runtimeState !== 'stale' && (opening || runtimeState === 'accepted' && options?.current?.window?.leaf_id)
+      ? { threadID: id, leaf: options?.current?.window?.leaf_id, opening } : undefined;
     if (options?.current?.window && priorRuntime) recordFlowerWindowAdmission(priorRuntime, {
       source: options.observation ? 'observed' : 'independent', admitted,
       previousVersion: current?.version ?? 0, candidateVersion: view.version,
@@ -418,6 +433,7 @@ function createCache(
     const state = snapshotOnly !== previousSnapshot || summaryChanged || navigationChanged || readChanged || contentRevision !== current?.contentRevision ? 'accepted' : aggregateAcceptance(runtimeState, activityState, settingsState, titleState);
     if (state !== 'accepted') return {
       cache,
+      reading,
       state,
       runtimeState,
       activityState,
@@ -462,12 +478,14 @@ function createCache(
       for (const update of pending) {
         const received = acceptedCache.receiveUpdate(update);
         acceptedCache = received.cache;
+        if (received.reading) reading = { threadID: id, opening, leaf: received.reading.leaf ?? reading?.leaf, changed: reading?.changed || received.reading.changed };
         if (received.observation) observations.push(received.observation);
       }
       if (owner) reads.set(id, owner);
     }
     return {
       cache: acceptedCache,
+      reading,
       observations,
       state,
       runtimeState,
@@ -606,14 +624,16 @@ function createCache(
       try { applied = entry.runtime.apply(base, update); }
       catch (error) { throw captureFlowerWindowAdmission(error, entry.runtime); }
       if (!applied) return { cache, accepted: false };
+      const reading = update.reading_leaf || update.reading_changed
+        ? { threadID: update.thread_id, leaf: update.reading_leaf, changed: update.reading_changed } : undefined;
       if (observed && owner && applied.loadedTailRevision !== undefined && applied.loadedTailRevision > (entry.view.contentRevision ?? 0)) {
         const next = new Map(views);
         next.set(update.thread_id, { ...entry, view: { ...entry.view, get version() { return entry.runtime!.version; }, contentRevision: applied.loadedTailRevision } });
-        return { cache: createCache(selectedId, summaries, next, clock, reads, retainedIDs), observation: applied.observation, accepted: true };
+        return { cache: createCache(selectedId, summaries, next, clock, reads, retainedIDs), observation: applied.observation, accepted: true, reading };
       }
       // Indexed records publish their own affected fields. Workspace selection,
       // summaries and cache membership did not change.
-      return { cache, observation: applied.observation, accepted: true };
+      return { cache, observation: applied.observation, accepted: true, reading };
     },
     updateDetailAdjuncts(id, update) {
       const threadID = id.trim();

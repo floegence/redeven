@@ -863,12 +863,14 @@ describe('ThreadCache native baseline reads', () => {
     let cache = createThreadCache().replaceSummary(thread('a', 1, ''));
     expect(cache.receiveUpdate(update).accepted).toBe(false);
     const release = cache.beginRuntimeRead('a');
-    cache = cache.receiveUpdate({ ...update, base_version: 1, view_version: 2 }).cache;
-    cache = cache.receiveUpdate(update).cache;
+    cache = cache.receiveUpdate({ ...update, base_version: 1, view_version: 2, reading_leaf: 'obsolete' }).cache;
+    cache = cache.receiveUpdate({ ...update, reading_leaf: 'successor', reading_changed: true }).cache;
     const initial = { ...thread('a', 1, ''), status: 'running' as const, messages: [{ id: 'answer', role: 'assistant' as const, content: 'text', status: 'streaming' as const, live: true, active_cursor: true, created_at_ms: 1, turn_id: 'turn', run_id: 'run' }] };
     const received = cache.receiveView({ thread: initial, version: 2 }, { current }); cache = received.cache;
     expect(cache.views.get('a')?.version).toBe(3); expect(cache.views.get('a')?.thread.messages[0].content).toBe('text!');
-    expect(received.observations).toHaveLength(1); release();
+    expect(received.observations).toHaveLength(1);
+    expect(received.reading).toMatchObject({ threadID: 'a', leaf: 'successor', changed: true });
+    release();
     cache = cache.invalidateRuntimeVersions(); const releaseOld = cache.beginRuntimeRead('a'); cache.receiveUpdate(update);
     cache = cache.invalidateRuntimeVersions(); releaseOld();
     expect(cache.receiveView({ thread: initial, version: 2 }, { current }).cache.views.get('a')?.version).toBe(2);

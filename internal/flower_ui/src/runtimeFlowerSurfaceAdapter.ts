@@ -1,5 +1,6 @@
 import type { FlowerTaskFiles, FlowerTaskMaterials, FlowerTaskMaterial } from "./contracts/flowerSurfaceContracts";
 import { flowerTurnAdmissionError } from './flowerTurnAdmission';
+import { historyTransportRead } from './historyReadRecovery';
 import { mapFlowerStopReceipt, mapFlowerStopScope } from './flowerStopScope';
 import { sideConversationAdapter, type SideAttachmentHost, type SideRequest } from './sideConversation';
 import { isComputerSafetyAssistanceKind } from './computerAssistance';
@@ -959,22 +960,4 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     Object.defineProperty(adapter, key, { enumerable: true, get: () => mutations.has(key) && options.canMutate === false ? undefined : guarded });
   }
   return adapter;
-}
-
-// Normalize only rejected transport calls. Decoding and presentation execute
-// outside this boundary, so their TypeErrors never enter automatic retries.
-async function historyTransportRead<T>(read: () => Promise<T>, signal: AbortSignal): Promise<T> {
-  signal.throwIfAborted();
-  try {
-    const result = await read();
-    signal.throwIfAborted();
-    return result;
-  } catch (error) {
-    signal.throwIfAborted();
-    const failure = error as { code?: unknown; status?: unknown; failureKind?: unknown } | null;
-    if (error instanceof TypeError && !failure?.code && !failure?.status || failure?.failureKind === 'transport_unknown') {
-      throw Object.assign(new Error('Flower history transport is unavailable.', { cause: error }), { code: 'transport' });
-    }
-    throw error;
-  }
 }

@@ -1,5 +1,21 @@
 import { FlowerReadDeadlineError, withFlowerReadDeadline } from './requestDeadline';
 
+export async function historyTransportRead<T>(read: () => Promise<T>, signal: AbortSignal): Promise<T> {
+  signal.throwIfAborted();
+  try {
+    const result = await read();
+    signal.throwIfAborted();
+    return result;
+  } catch (error) {
+    signal.throwIfAborted();
+    const failure = error as { code?: unknown; status?: unknown; failureKind?: unknown } | null;
+    if (error instanceof TypeError && !failure?.code && !failure?.status || failure?.failureKind === 'transport_unknown') {
+      throw Object.assign(new Error('Flower history transport is unavailable.', { cause: error }), { code: 'transport' });
+    }
+    throw error;
+  }
+}
+
 const HISTORY_READ_RETRY_DELAYS = [200, 600, 1200, 2500, 5000, 10000] as const;
 
 // Bound pressure, not the lifetime of a still-authorized visible read.

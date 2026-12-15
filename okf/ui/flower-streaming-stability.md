@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower streaming stability
 tags: [flower, streaming, performance, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -14,6 +14,10 @@ Indexed ThreadCache and incremental Markdown update only affected text and DOM. 
 Validate references on definition change, replacement or removal. Long disclosures animate ≤12 process rows at each end and retain all owners. Observe tool visibility only for requested details or inline fields. Release on close or unmount.
 
 ## Shared conversation presentation
+
+[ThreadCache](../../internal/flower_ui/src/threadCache.ts) emits reading work only for admitted openings and updates, including buffered successors. One [session](../../internal/flower_ui/src/flowerReadingSession.ts) per authorized reader coalesces newer leaves. A replacement opening cancels obsolete refresh work; ordinary deltas do not restart the backoff. Retry transient reads under the existing cancellation signal. Resample all open pages together after failure, never publish partial groups or reuse a failed sample's cursors. Keep denial and invalid data actionable without automatic retry. Recovery reads history only, never commands.
+
+Verify [quiet and overtaken failures](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx) in the main, private and SubAgent readers. Before navigation, the tool identity, terminal duration and answer must already match reopening. [Session checks](../../internal/flower_ui/src/flowerReadingSession.client.test.ts) cover failed child pages, cancellation and denied reads.
 
 While following live output, downward input can advance the animation. Opening a tool group holds its title for inspection. Closing it restores the previous follow intent unless scrolling away or selecting text interrupted the inspection. At the live edge the viewport follows the collapsing group without reserving space below it. [Browser coverage](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx)
 

@@ -1,7 +1,7 @@
 import '../index.css';
 import './flower-feature.css';
 import { expect, it, vi } from 'vitest';
-import { createRoot } from 'solid-js';
+import { createRoot, createSignal } from 'solid-js';
 import { createFlowerReadingSession } from '../../../../flower_ui/src/flowerReadingSession';
 import { createFlowerScrollTailController } from '../../../../flower_ui/src/flowerScrollTail';
 import { cdp, commands, page, userEvent } from 'vitest/browser';
@@ -36,24 +36,27 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
   const parentID = 'parent';
   const summary = subagentSummary({ thread_id: seed.thread_id, parent_thread_id: parentID });
   const parent = thread({ thread_id: parentID, persistent_side_threads: 'create', messages: [], ...(pane === 'subagent' && { subagents: [summary] }) });
-  const emptyParent = publishedTranscript(parent, [], 0);
+  const emptyParent = publishedTranscript(parent, pane === 'main' ? [text('peer', 'Other conversation.', 1)] : [], 0);
   let publication: ReturnType<typeof publishedTranscript> | undefined;
   const history = () => publication ?? publishedTranscript(seed, [turn()], 0, { leaf, children, current: { activity: 'active', run_progress: { phase: 'streaming' }, turn_id: 'turn', run_id: 'run', view_version: version, items },
     turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } } });
   const snapshot = async () => (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
   const stream = liveStream(await snapshot());
-  stream.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: [pane === 'subagent' ? parent : seed] });
+  const ready = () => stream.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: pane === 'main' ? [seed, parent] : [pane === 'subagent' ? parent : seed] });
+  ready();
   const read = vi.fn<FlowerReadingTransport['page']>(async (...args) => {
     if (args[1].parent.kind === 'process') await firstPage;
     if (hold && args[1].parent.kind === heldParent) await hold.promise;
     return (args[0] === seed.thread_id ? history() : emptyParent).reading.page(...args);
   });
   const loadHistory: NonNullable<FlowerSurfaceAdapter['loadHistory']> = (id, request, signal) => {
+    if (id === parentID) return emptyParent.loadHistory(id, request, signal);
     if (request.observer_id) revision = request.reading_revision;
     return history().loadHistory(id, request, signal);
   };
   const reading = { ...history().reading, page: read };
-  const mount = renderSurfaceWithAdapterProps(pane === 'main' || embedded ? { ...adapter(true), ...fields, canMutate: pane !== 'automation-run', listThreads: async () => [seed], connectLiveStream: stream.connect, loadHistory, reading }
+  const [focus, setFocus] = createSignal({ request_id: 'select', thread_id: pane === 'main' ? seed.thread_id : parent.thread_id });
+  const mount = renderSurfaceWithAdapterProps(pane === 'main' || embedded ? { ...adapter(true), ...fields, canMutate: pane !== 'automation-run', listThreads: async () => pane === 'main' ? [seed, parent] : [seed], connectLiveStream: stream.connect, loadHistory, reading }
     : pane === 'subagent' ? { ...adapter(true), listThreads: async () => [parent], connectLiveStream: stream.connect, loadHistory: emptyParent.loadHistory, reading,
       async loadSubagentDetail(_parent, id, request, signal) { return subagentDetail({ summary, current: (await loadHistory(id, request!, signal!)).current }); } }
     : { ...adapter(), ...emptyParent, listThreads: async () => [parent], sideConversations: {
@@ -68,7 +71,7 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
           <div class="flower-chat-main">{parts.conversation}</div>
         </div>,
       },
-    } : { focusThreadRequest: { request_id: 'select', thread_id: pane === 'main' ? seed.thread_id : parent.thread_id } });
+    } : { get focusThreadRequest() { return focus(); } });
   mount.style.height = '720px';
   const click = async (selector: string) => {
     await expect.poll(() => mount.querySelector(selector)).toBeTruthy();
@@ -84,7 +87,26 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
     await click('[data-flower-subagent-row="0"]');
     await expect.poll(() => mount.ownerDocument.querySelector('[data-flower-subagent-detail="open"]')).toBeTruthy();
   }
-  const root = pane === 'subagent' ? mount.ownerDocument.querySelector<HTMLElement>('[data-flower-subagent-detail="open"]')! : mount;
+  const surface = () => pane === 'subagent' ? mount.ownerDocument.querySelector<HTMLElement>('[data-flower-subagent-detail="open"]') : mount;
+  const root = surface()!;
+  const reopen = async () => {
+    if (pane === 'main') {
+      setFocus({ request_id: 'away', thread_id: parentID });
+      await expect.poll(() => mount.innerText).toContain('Other conversation.');
+      setFocus({ request_id: 'back', thread_id: seed.thread_id });
+    } else if (pane === 'private') {
+      await click('.flower-side-back');
+      ready();
+      await click('.flower-side-row');
+    } else {
+      await userEvent.click(page.getByRole('button', { name: 'Close', exact: true }));
+      await expect.poll(surface).toBeNull();
+      await openThreadStatus(mount);
+      await click('[data-flower-subagent-row="0"]');
+    }
+    await expect.poll(() => surface()?.querySelector('.flower-tool-sequence-toggle')).toBeTruthy();
+    return surface()!;
+  };
   const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle')];
   await expect.poll(() => Boolean(revision && (waitForSequence ? buttons().length : read.mock.calls.some(([, request]) => request.parent.kind === 'process')))).toBe(true);
   const turnButton = () => root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
@@ -95,7 +117,7 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
       reading_revision: revision, window: current.window, ...(pane === 'subagent' ? { subagent_current: current } : { current }) });
     await paint();
   };
-  return { root, buttons, turnButton, read, show, seed, hold: (parent = 'process') => { heldParent = parent; return (hold = deferred<void>()); }, async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf, asDelta = false) {
+  return { root, buttons, turnButton, read, show, seed, reopen, hold: (parent = 'process') => { heldParent = parent; return (hold = deferred<void>()); }, async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf, asDelta = false) {
     const previous = items;
     version++; leaf = nextLeaf; items = next;
     const current = await snapshot();
@@ -340,6 +362,58 @@ it.each(['main', 'private', 'subagent'])('keeps each live tool sequence after in
     .toEqual(calls.slice(2).map(call => JSON.stringify(['item', call.id])));
 });
 
+const readingPanes = ['main', 'private', 'subagent'] as const;
+
+it.each(readingPanes.flatMap(pane => ['quiet', 'overtaken'].map(mode => ({ pane, mode }))))(
+  'recovers published tool status after a page failure in $pane ($mode)', async ({ pane, mode }) => {
+    const id = 'tool:turn:inspect', started = Date.now() - 9000;
+    const note = text('note', 'Checking the results.', 1);
+    const group = (done: boolean): ReadingNode => ({ ...sequence('first', 2), revision: done ? 2 : 1, sequence_previews: [{
+      ...tool(id, done ? 'success' : 'running').tool!, item_id: id, description: 'Inspect last', started_at_unix_ms: started,
+      ...(done && { ended_at_unix_ms: started + 5000 }),
+    }] });
+    const children = new Map([['turn', [note, group(false)]]]);
+    const { root, buttons, publish, read, reopen } = await openTurn(children, () => ({ ...process, tool_count: 2 }), true, [], undefined, pane);
+    const heading = buttons()[0];
+    const busy = () => Boolean(heading.querySelector('[data-floe-progress-shimmer]'));
+    const duration = () => heading.querySelector('.flower-activity-inline-duration')?.textContent;
+    await expect.poll(busy).toBe(true);
+    const response = deferred<never>(), requested = deferred<void>();
+    read.mockImplementationOnce(() => { requested.resolve(); return response.promise; });
+    const answer = { ...thought, kind: 'assistant' as const, id: 'answer', ordinal: 4, text: 'Fresh answer' };
+    children.set('turn', [note, group(true)]);
+    await publish([answer], 'result', true);
+    await requested.promise;
+    if (mode === 'overtaken') await publish([{ ...answer, text: 'Fresh answer extended' }], 'newer', true);
+    await expect.poll(() => root.innerText).toContain(mode === 'quiet' ? answer.text : 'Fresh answer extended');
+    const reads = read.mock.calls.length;
+    response.reject(Object.assign(new Error('Temporarily unavailable'), { status: 503 }));
+    await paint();
+    if (mode === 'overtaken') await publish([{ ...answer, text: 'Fresh answer complete' }], 'latest');
+    await expect.poll(duration, { timeout: 2500 }).toBe('5s');
+    expect(busy()).toBe(false);
+    expect(buttons()).toHaveLength(1);
+    expect(buttons()[0]).toBe(heading);
+    expect(root.querySelector('.flower-transcript-flow > .flower-history-gap-button')).toBeNull();
+    expect(root.querySelectorAll('[data-flower-message-id="answer"]')).toHaveLength(1);
+    expect(root.innerText).toContain(mode === 'quiet' ? answer.text : 'Fresh answer complete');
+    expect(read.mock.calls.length - reads).toBeLessThanOrEqual(2);
+    const visibleState = (host: HTMLElement) => ({
+      groups: [...host.querySelectorAll('.flower-tool-sequence-toggle')].map(button => ({
+        ids: [...button.querySelectorAll<HTMLElement>('[data-flower-sequence-preview]')].map(item => item.dataset.flowerSequencePreview),
+        time: button.querySelector('.flower-activity-inline-duration')?.textContent,
+        busy: Boolean(button.querySelector('[data-floe-progress-shimmer]')),
+      })),
+      answers: [...host.querySelectorAll('[data-flower-message-id="answer"] p')].map(paragraph => paragraph.textContent),
+    });
+    const stayed = visibleState(root);
+    expect(stayed.groups).toEqual([{ ids: [id], time: '5s', busy: false }]);
+    expect(stayed.answers).toHaveLength(1);
+    const returned = await reopen();
+    await expect.poll(() => visibleState(returned)).toEqual(stayed);
+  },
+);
+
 it('settles an observed leaf when navigation releases the reading document without another update', async () => {
   const target = thread({ thread_id: 'navigation', messages: [] });
   const before = publishedTranscript(target, [tool('cmd', 'running')], 0, { leaf: 'started' });
@@ -352,9 +426,9 @@ it('settles an observed leaf when navigation releases the reading document witho
   });
   try {
     const { current } = await before.loadHistory(target.thread_id, { reading_tail: true }, AbortSignal.timeout(5000));
-    session.acceptOpening(current.window!.reading_page!, current);
+    session.publish({ threadID: target.thread_id, opening: current, leaf: 'started' }, false);
     const navigation = session.reveal({ kind: 'item', id: 'missing' });
-    session.observe(target.thread_id, 'finished', true);
+    session.publish({ threadID: target.thread_id, leaf: 'finished' }, true);
     await paint();
     locating.reject(new Error('Target not found'));
     await expect(navigation).rejects.toThrow('Target not found');

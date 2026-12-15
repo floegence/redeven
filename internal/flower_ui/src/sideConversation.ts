@@ -1,3 +1,4 @@
+import { historyTransportRead } from './historyReadRecovery';
 import { buildFlowerMessageEditHTTPBody } from './flowerTurnAdmission';
 import type { FlowerMessageEditDraft, FlowerMessageEditInput, FlowerMessageEditHistory, FlowerAttachmentStagingScope, FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerStopThreadInput, FlowerSurfaceAdapter, FlowerThreadSnapshot, FlowerThreadView } from './contracts/flowerSurfaceContracts';
 import type { FlowerReadingTransport } from './flowerReadingDocument';
@@ -95,7 +96,7 @@ export function sideConversationAdapter(
       const post = <T>(id: string, action: string, input: unknown, signal: AbortSignal): Promise<T> => {
         signal.throwIfAborted();
         if (id !== child) throw new Error('Unexpected side reading destination.');
-        return request<T>('POST', `${path}/${action}`, input, undefined, signal);
+        return historyTransportRead(() => request<T>('POST', `${path}/${action}`, input, undefined, signal), signal);
       };
       return {
         page: (id, input, signal) => post(id, 'reading-page', input, signal),

@@ -157,6 +157,18 @@ function adapterOptions(
 }
 
 describe('runtime Flower surface adapter read state', () => {
+  it.each(['workspace', 'private'])('classifies page transport failures without masking access errors in %s', async pane => {
+    const denied = Object.assign(new Error('Not authorized'), { status: 403 });
+    const request = vi.fn().mockRejectedValueOnce(new TypeError('Offline')).mockRejectedValueOnce(denied);
+    const adapter = createRuntimeFlowerSurfaceAdapter(adapterOptions({
+      sideRequest: request, reading: { children: vi.fn(), locate: vi.fn(), details: vi.fn(), page: request },
+    }));
+    const reader = pane === 'private' ? adapter.sideConversations!.reading('parent', 'child') : adapter.reading!;
+    const read = () => reader.page('child', { parent: { kind: '', id: '' }, direction: 'before', limit: 40 }, new AbortController().signal);
+    await expect(read()).rejects.toMatchObject({ code: 'transport' });
+    await expect(read()).rejects.toBe(denied);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
   it('retains ranked highlights from later pages only for their own parent', async () => {
     const child = { parent_thread_id: 'parent', thread_id: 'a', task_name: 'Task', title: 'Task', title_status: 'ready' as const,
       title_generation: 1, status: 'completed', can_send_input: false, can_close: false, can_interrupt: false };

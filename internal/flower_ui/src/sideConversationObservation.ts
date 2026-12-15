@@ -5,14 +5,14 @@ import { createFlowerPresentationQueue } from './flowerPresentationQueue';
 import { createLiveTransport } from './liveTransport';
 import { applyFlowerRuntimeCurrentView } from './runtimeCurrentView';
 import type { SideConversationAdapter } from './sideConversation';
-import { createThreadCache, type ThreadObservation } from './threadCache';
+import { createThreadCache, type ThreadObservation, type ThreadReadingPublication } from './threadCache';
 
 export type SideDetail = Pick<FlowerThreadView, 'thread' | 'current'> & {observation: ThreadObservation; opening: ReadingPage; leaf: string; openingActivityRevision: number};
 
 // One mounted side transcript owns one observer, with its own root reading
 // slot. Closing the stream releases that slot without cancelling a turn.
 export function observeSideConversation(api: SideConversationAdapter, parent: string, child: string,
-  publish: (view: SideDetail, live: boolean, page?: ReadingPage) => void, failed: (error: unknown) => void, pending: () => void) {
+  publish: (view: SideDetail, live: boolean, reading?: ThreadReadingPublication) => void, failed: (error: unknown) => void, pending: () => void) {
   const connect = api.connect;
   if (!connect) { failed(new Error('Side conversation observation is unavailable.')); return {close() {}}; }
   const live = createLiveTransport<FlowerLiveStreamEnvelope>();
@@ -21,9 +21,10 @@ export function observeSideConversation(api: SideConversationAdapter, parent: st
   let attempt: AbortSignal;
   let current: SideDetail['current'] | undefined;
   let opening: ReadingPage | undefined, leaf = '', openingActivityRevision = 0;
-  const show = (live = false, page?: ReadingPage) => {
+  const show = (live = false, reading?: ThreadReadingPublication) => {
     const thread = cache.views.get(child)?.thread;
-    if (opening && current && thread && observer) publish({current, thread, observation:observer, opening, leaf, openingActivityRevision}, live, page);
+    if (reading?.leaf) leaf = reading.leaf;
+    if (opening && current && thread && observer) publish({current, thread, observation:observer, opening, leaf, openingActivityRevision}, live, reading);
   };
   const receive = (thread: FlowerThreadSnapshot, next: FlowerRuntimeCurrentView, detail: boolean) => batch(() => {
     const page = next.window?.reading_page;
@@ -34,9 +35,8 @@ export function observeSideConversation(api: SideConversationAdapter, parent: st
     cache = result.cache;
     if (result.runtimeState === 'stale') { show(); return; }
     current = next;
-    if (result.runtimeState === 'accepted' && next.window?.leaf_id) leaf = next.window.leaf_id;
     if (detail && page) { opening = page; openingActivityRevision = thread.read_status.snapshot.activity_revision; }
-    show(!detail, page);
+    show(!detail, result.reading);
   });
   const read = async (target: ThreadObservation) => {
     const signal = attempt;
@@ -65,16 +65,15 @@ export function observeSideConversation(api: SideConversationAdapter, parent: st
       if (base) receive(applyFlowerRuntimeCurrentView(base, next, frame), next, false);
     } else if (frame.update) {
       const update = frame.update;
-      const accepted = batch(() => {
+      const changed = batch(() => {
         const result = cache.receiveUpdate(update, {observation: observer});
         cache = result.cache;
         if (!result.accepted) return false;
-        if (update.reading_leaf) leaf = update.reading_leaf;
         if (result.observation) current = result.observation;
-        show(true);
-        return true;
+        show(true, result.reading);
+        return result.reading?.changed;
       });
-      if (accepted && update.reading_changed) {
+      if (changed) {
         observer = {...observer, revision: observer.revision + 1};
         requested = observer;
       }
