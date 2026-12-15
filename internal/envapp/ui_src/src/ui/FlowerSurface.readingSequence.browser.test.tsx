@@ -26,7 +26,9 @@ const occurrence = (call: string, ordinal: number, status: 'running' | 'success'
 };
 
 async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process, waitForSequence = true, initialItems: FlowerRuntimeCurrentItem[] = [], firstPage?: Promise<void>, pane = 'main', fields?: Pick<FlowerSurfaceAdapter, 'loadActivityStructure' | 'loadActivityValue'>) {
-  const seed = thread({ thread_id: 'reading-sequence', messages: [] });
+  const embedded = !['main', 'private', 'subagent'].includes(pane);
+  const canvas = pane === 'tessiven' ? 'canvas' : undefined;
+  const seed = thread({ thread_id: 'reading-sequence', messages: [], updated_at_ms: Date.parse(process.created_at), tessiven_canvas_id: canvas });
   let version = 1, leaf = 'initial', revision: number | undefined;
   let items = initialItems;
   let hold: ReturnType<typeof deferred<void>> | undefined;
@@ -35,7 +37,8 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
   const summary = subagentSummary({ thread_id: seed.thread_id, parent_thread_id: parentID });
   const parent = thread({ thread_id: parentID, persistent_side_threads: 'create', messages: [], ...(pane === 'subagent' && { subagents: [summary] }) });
   const emptyParent = publishedTranscript(parent, [], 0);
-  const history = () => publishedTranscript(seed, [turn()], 0, { leaf, children, current: { activity: 'active', run_progress: { phase: 'streaming' }, turn_id: 'turn', run_id: 'run', view_version: version, items },
+  let publication: ReturnType<typeof publishedTranscript> | undefined;
+  const history = () => publication ?? publishedTranscript(seed, [turn()], 0, { leaf, children, current: { activity: 'active', run_progress: { phase: 'streaming' }, turn_id: 'turn', run_id: 'run', view_version: version, items },
     turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } } });
   const snapshot = async () => (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
   const stream = liveStream(await snapshot());
@@ -50,14 +53,20 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
     return history().loadHistory(id, request, signal);
   };
   const reading = { ...history().reading, page: read };
-  const mount = renderSurfaceWithAdapterProps(pane === 'main' ? { ...adapter(true), ...fields, listThreads: async () => [seed], connectLiveStream: stream.connect, loadHistory, reading }
+  const mount = renderSurfaceWithAdapterProps(pane === 'main' || embedded ? { ...adapter(true), ...fields, canMutate: pane !== 'automation-run', listThreads: async () => [seed], connectLiveStream: stream.connect, loadHistory, reading }
     : pane === 'subagent' ? { ...adapter(true), listThreads: async () => [parent], connectLiveStream: stream.connect, loadHistory: emptyParent.loadHistory, reading,
       async loadSubagentDetail(_parent, id, request, signal) { return subagentDetail({ summary, current: (await loadHistory(id, request!, signal!)).current }); } }
     : { ...adapter(), ...emptyParent, listThreads: async () => [parent], sideConversations: {
       list: async () => ({ threads: [seed] }), open: (_parent, id, req, signal) => loadHistory(id, req, signal), connect: (_parent, _id, signal) => stream.connect({ signal }),
       reading: () => ({ ...reading, loadHistoryBody: async () => { throw new Error('All fixture bodies are inline'); } }),
       start: vi.fn(), stop: vi.fn(), send: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn(),
-    } }, { focusThreadRequest: { request_id: 'select', thread_id: pane === 'main' ? seed.thread_id : parent.thread_id } });
+    } }, embedded ? {
+      presentation: 'companion', engaged: true, transcriptVisible: true,
+      embeddedConversation: {
+        scope: pane + ':canvas', threadID: seed.thread_id, tessivenCanvasID: canvas, allowFork: pane !== 'plugin-creation',
+        render: parts => <div class="flower-surface flower-surface-companion"><div class="flower-chat-main">{parts.conversation}</div></div>,
+      },
+    } : { focusThreadRequest: { request_id: 'select', thread_id: pane === 'main' ? seed.thread_id : parent.thread_id } });
   mount.style.height = '720px';
   const click = async (selector: string) => {
     await expect.poll(() => mount.querySelector(selector)).toBeTruthy();
@@ -77,7 +86,14 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
   const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle')];
   await expect.poll(() => Boolean(revision && (waitForSequence ? buttons().length : read.mock.calls.some(([, request]) => request.parent.kind === 'process')))).toBe(true);
   const turnButton = () => root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
-  return { root, buttons, turnButton, read, hold: (parent = 'process') => { heldParent = parent; return (hold = deferred<void>()); }, async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf, asDelta = false) {
+  const show = async (next: ReturnType<typeof publishedTranscript>) => {
+    publication = next;
+    const current = await snapshot();
+    stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: pane === 'subagent' ? parentID : seed.thread_id,
+      reading_revision: revision, window: current.window, ...(pane === 'subagent' ? { subagent_current: current } : { current }) });
+    await paint();
+  };
+  return { root, buttons, turnButton, read, show, seed, hold: (parent = 'process') => { heldParent = parent; return (hold = deferred<void>()); }, async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf, asDelta = false) {
     const previous = items;
     version++; leaf = nextLeaf; items = next;
     const current = await snapshot();
@@ -91,6 +107,54 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
     await paint();
   } };
 }
+
+it.each(['main', 'private', 'subagent', 'automation', 'automation-run', 'tessiven', 'plugin-creation'])(
+  'keeps earlier progress and tools out of the next response in %s', async pane => {
+    const progress = { ...thought, kind: 'assistant' as const, id: 'progress', ordinal: 1, text: 'Inspecting the first request' };
+    const calls = [occurrence('a', 2, 'success'), occurrence('b', 3)];
+    const children = new Map<string, ReadingNode[]>([['turn', []]]);
+    const { root, buttons, show, seed } = await openTurn(children, () => process, true, [progress, ...calls], undefined, pane);
+    await expect.poll(() => root.innerText).toContain(progress.text);
+    expect(buttons()).toHaveLength(1);
+
+    const answer = { ...text('answer', 'First answer', 4), item: { kind: 'assistant', text: 'First answer', canonical_ordinal: 4, final: true } } as const;
+    const prior = [{ ...process, tool_count: 2 }, answer];
+    children.set('turn', [text(progress.id, progress.text, 1), sequence(calls[0].id, 2)]);
+    children.set(calls[0].id, calls.map(call => tool(call.id)));
+    const timing = { started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 };
+    const completed = { ...timing, run_id: 'run', outcome: 'completed' as const, ended_at: process.created_at, final_boundary_complete: true };
+    await show(publishedTranscript(seed, prior, 0, { children, leaf: 'settled', turns: { turn: completed },
+      current: { view_version: 2, activity: 'idle', turn_id: 'turn', run_id: 'run', last_outcome: 'completed', items: [] } }));
+    await expect.poll(() => root.innerText).toContain('First answer');
+
+    const execution = { turn_id: 'second', run_id: 'next-run' };
+    const question: ReadingNode = { ...process, ...execution, key: { kind: 'item', id: 'follow-up' },
+      item: { kind: 'user', text: 'Follow-up question', canonical_ordinal: 5 } };
+    const reply = { ...progress, ...execution, id: 'next-answer', ordinal: 6, text: 'Second answer' };
+    const followUp = (streaming: boolean) => publishedTranscript(seed, [...prior, question], 0, {
+      children, leaf: 'next-send', turns: { turn: completed, second: { ...timing, run_id: execution.run_id } },
+      current: { ...execution, view_version: streaming ? 4 : 3, activity: 'active', items: streaming ? [reply] : [],
+        run_progress: { phase: streaming ? 'streaming' : 'waiting_response' } },
+    });
+    const verifyTail = () => {
+      const marker = root.querySelector('[data-flower-message-id="follow-up"]')!;
+      const tail = document.createRange();
+      tail.selectNodeContents(root);
+      tail.setStartAfter(marker);
+      const content = tail.cloneContents();
+      expect(content.textContent).not.toContain(progress.text);
+      expect(content.textContent).not.toContain('First answer');
+      expect(content.querySelector('.flower-tool-sequence-toggle, [data-flower-activity-status]')).toBeNull();
+      expect(root.querySelectorAll('[data-flower-message-id="answer"]')).toHaveLength(1);
+    };
+    await show(followUp(false));
+    await expect.poll(() => root.querySelector('[data-flower-message-id="follow-up"]')).toBeTruthy();
+    verifyTail();
+    await show(followUp(true));
+    await expect.poll(() => root.innerText).toContain(reply.text);
+    verifyTail();
+  },
+);
 
 it.each(['main', 'private', 'subagent'])('keeps each live tool sequence after intermediate prose through settlement in %s', async pane => {
   const children = new Map<string, ReadingNode[]>([['turn', []]]);

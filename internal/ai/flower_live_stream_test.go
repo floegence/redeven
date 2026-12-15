@@ -111,6 +111,158 @@ func TestFlowerLiveEncodingFailureRetainsCauseAndLogsSafeCurrentContext(t *testi
 	}
 }
 
+func newFlowerActivityTestAgent(t *testing.T, gateway testFloretGatewayFunc, tool tools.Tool) *flruntime.Agent {
+	t.Helper()
+	agent, err := flruntime.NewAgent(flconfig.AgentConfig{
+		Profile: flconfig.AgentProfile{ID: "activity-assistant", Name: "Activity assistant"}, SystemPrompt: "Inspect, then answer.",
+		Context: flconfig.ContextPolicy{ContextWindowTokens: flconfig.DefaultContextWindowTokens},
+	}, gateway, flruntime.WithAgentTools(tool), flruntime.WithAgentEffectAuthorization(flruntime.EffectAuthorizationGateFunc(
+		func(ctx context.Context, request flruntime.EffectAuthorizationRequest, effect flruntime.AuthorizedEffect) (flruntime.EffectDispatchResult, error) {
+			return effect(ctx, flruntime.EffectAuthorizationProof{
+				EffectAttemptID: request.EffectAttemptID, RequestFingerprint: request.RequestFingerprint,
+				ThreadID: request.ThreadID, TurnID: request.TurnID, RunID: request.RunID, ToolCallID: request.ToolCallID,
+				PolicyRevision: "test-policy", AuditReference: "test-audit", AuditHash: "test-audit-hash", AuthorizedAt: time.Now().UTC(),
+			})
+		})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return agent
+}
+
+func TestFlowerReadingKeepsSettledDraftsOutOfNextSend(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	state := t.TempDir()
+	open := func() *Service {
+		return newSendTurnTestServiceWithActivation(t, false, func(opts *Options) { opts.StateDir = state })
+	}
+	meta := testSendTurnMeta()
+	creator := open()
+	thread, err := creator.CreateThread(ctx, meta, "Reading across sends", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Selecting an existing thread opens a bounded reader without a full view.
+	if err := creator.Close(); err != nil {
+		t.Fatal(err)
+	}
+	svc := open()
+	progress := make(chan flprovider.Event, 3)
+	answer := make(chan flprovider.Event, 2)
+	next := make(chan flprovider.Event, 2)
+	streams := []chan flprovider.Event{progress, answer, next}
+	var calls atomic.Int32
+	tool := tools.Define[struct{}](tools.Definition{
+		Name: "inspect", ReadOnly: true, InputSchema: tools.StrictObject(nil, nil),
+		Permission: tools.PermissionSpec{Mode: tools.PermissionAllow},
+	}, nil, nil, func(context.Context, tools.Invocation[struct{}]) (tools.Result, error) {
+		return tools.Result{Text: "Inspected."}, nil
+	})
+	agent := newFlowerActivityTestAgent(t, func(context.Context, flprovider.Request) (<-chan flprovider.Event, error) {
+		index := int(calls.Add(1)) - 1
+		if index >= len(streams) {
+			return nil, errors.New("unexpected provider request")
+		}
+		return streams[index], nil
+	}, tool)
+	send := func(key string) flruntime.ThreadCommandAck {
+		t.Helper()
+		req := SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: key, Options: RunOptions{PermissionType: "approval_required"}}
+		svc.floretEffects.put(identity.ThreadID(thread.ThreadID), key, floretEffectRequest{agent: agent, meta: *meta, req: req})
+		ack, err := svc.admitTypedUserInput(ctx, req, flruntime.UserInput{Text: key})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ack
+	}
+	sub, err := svc.SubscribeFlowerLiveStream(ctx, meta, FlowerLiveStreamRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sub.Close()
+	observe := func(revision uint64) flruntime.ThreadView {
+		t.Helper()
+		detail, err := svc.GetFlowerThreadHistory(ctx, meta, thread.ThreadID, FlowerHistoryRequest{
+			ObserverID: sub.subscriber.observerID, ReadingRevision: revision, ReadingTail: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return detail.Current
+	}
+	current := observe(1)
+	advance := func(revision uint64) {
+		t.Helper()
+		for {
+			frame := nextFlowerLiveStreamFrame(t, sub)
+			var envelope FlowerLiveStreamEnvelope
+			if err := json.Unmarshal(frame.Data, &envelope); err != nil {
+				t.Fatal(err)
+			}
+			if envelope.ThreadID != thread.ThreadID || envelope.ReadingRevision != revision || envelope.FactsOnly {
+				continue
+			}
+			if envelope.Current != nil {
+				current = *envelope.Current
+			} else if envelope.Update != nil {
+				applyFlowerTestUpdate(t, &current, *envelope.Update)
+			}
+			return
+		}
+	}
+	first := send("inspect-first")
+	progress <- flprovider.Event{Type: flprovider.EventDelta, Text: "Previous progress"}
+	progress <- flprovider.Event{Type: flprovider.EventToolCalls, ToolCalls: []flprovider.ToolCall{
+		{ID: "a", Name: "inspect", Args: "{}"}, {ID: "b", Name: "inspect", Args: "{}"}, {ID: "c", Name: "inspect", Args: "{}"},
+	}}
+	progress <- flprovider.Event{Type: flprovider.EventDone, Reason: "tool_calls"}
+	close(progress)
+	answer <- flprovider.Event{Type: flprovider.EventDelta, Text: "Previous answer"}
+	answer <- flprovider.Event{Type: flprovider.EventDone, Reason: "stop"}
+	close(answer)
+	for current.RunID != first.RunID || current.LastOutcome == nil {
+		advance(1)
+	}
+	if *current.LastOutcome != flruntime.TurnOutcomeCompleted || len(current.Items) != 0 {
+		t.Errorf("settled reading has outcome %s and %d live drafts", *current.LastOutcome, len(current.Items))
+	}
+	second := send("continue-second")
+	current = observe(2)
+	if current.RunID != second.RunID || current.Activity != flruntime.ThreadActivityActive || len(current.Items) != 0 {
+		t.Errorf("waiting for second response: run=%s activity=%s drafts=%d", current.RunID, current.Activity, len(current.Items))
+	}
+	next <- flprovider.Event{Type: flprovider.EventDelta, Text: "Current answer"}
+	for !flowerTestHasText(current, "Current answer") {
+		advance(2)
+	}
+	if len(current.Items) != 1 || current.Items[0].RunID != second.RunID {
+		t.Errorf("expected only the second response, got %d drafts", len(current.Items))
+	}
+	next <- flprovider.Event{Type: flprovider.EventDone, Reason: "stop"}
+	close(next)
+	for current.Activity != flruntime.ThreadActivityIdle {
+		advance(2)
+	}
+	if len(current.Items) != 0 || current.LastOutcome == nil || *current.LastOutcome != flruntime.TurnOutcomeCompleted {
+		t.Fatal("second response did not settle cleanly")
+	}
+	detail, err := svc.GetFlowerThreadDetail(ctx, meta, thread.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := detail.Current.Items
+	if len(items) != 8 || items[1].Text != "Previous progress" || items[5].Text != "Previous answer" ||
+		items[6].Text != "continue-second" || items[7].Text != "Current answer" {
+		t.Fatal("committed conversation lost or duplicated a message")
+	}
+	for _, item := range items[2:5] {
+		if item.Kind != flruntime.ThreadItemTool || item.RunID != first.RunID {
+			t.Fatalf("tool %q did not stay in the first run", item.ID)
+		}
+	}
+}
+
 func TestFlowerWorkspaceStreamEncodesActivityUpdatesThroughFinalAnswer(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -158,20 +310,7 @@ func TestFlowerWorkspaceStreamEncodesActivityUpdatesThroughFinalAnswer(t *testin
 		close(events)
 		return events, nil
 	})
-	agent, err := flruntime.NewAgent(flconfig.AgentConfig{
-		Profile: flconfig.AgentProfile{ID: "activity-assistant", Name: "Activity assistant"}, SystemPrompt: "Inspect, then answer.",
-		Context: flconfig.ContextPolicy{ContextWindowTokens: flconfig.DefaultContextWindowTokens},
-	}, gateway, flruntime.WithAgentTools(tool), flruntime.WithAgentEffectAuthorization(flruntime.EffectAuthorizationGateFunc(
-		func(ctx context.Context, request flruntime.EffectAuthorizationRequest, effect flruntime.AuthorizedEffect) (flruntime.EffectDispatchResult, error) {
-			return effect(ctx, flruntime.EffectAuthorizationProof{
-				EffectAttemptID: request.EffectAttemptID, RequestFingerprint: request.RequestFingerprint,
-				ThreadID: request.ThreadID, TurnID: request.TurnID, RunID: request.RunID, ToolCallID: request.ToolCallID,
-				PolicyRevision: "test-policy", AuditReference: "test-audit", AuditHash: "test-audit-hash", AuthorizedAt: time.Now().UTC(),
-			})
-		})))
-	if err != nil {
-		t.Fatal(err)
-	}
+	agent := newFlowerActivityTestAgent(t, gateway, tool)
 	const requestKey = "request-activity-stream"
 	svc.floretEffects.put(identity.ThreadID(thread.ThreadID), requestKey, floretEffectRequest{agent: agent, meta: *meta,
 		req: SendUserTurnRequest{Options: RunOptions{PermissionType: "approval_required"}}})
