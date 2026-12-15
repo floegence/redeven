@@ -4,8 +4,9 @@ import { FlowerProgressIndicator } from './chat/FlowerProgressIndicator';
 import { flowerRunProgress } from './flowerLiveProgress';
 import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor, type JSX } from 'solid-js';
+import { Dynamic } from 'solid-js/web';
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
-import { Check, ChevronLeft, Copy, ExternalLink, Pencil, Plus, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
+import { Activity, AlertCircle, Check, CheckCircle, ChevronLeft, CircleStop, Copy, ExternalLink, Eye, MessageSquare, Pencil, Plus, Refresh, ShieldCheck, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
 import { FlowerSideResizeHandle } from './FlowerSideResizeHandle';
 import { fmtFlowerShortTime } from './flowerTimestamp';
 import { flowerInteractionTime } from './threads/threadListModel';
@@ -52,6 +53,27 @@ type SideDraft = { question: string; passages: readonly DraftPassage[]; quotes: 
 type Location = Readonly<{ parent: string; child: string | null }>;
 type SidePendingPresentation = Readonly<{ parent: string; child: string; title: string; host: FlowerSurfaceAdapter }>;
 type SideDeletionStatus = Readonly<{ parent: string; child: string; title: string; host: FlowerSurfaceAdapter; status: 'deleting' | 'unconfirmed' | 'not_deleted' | 'confirmed' | 'conflict' }>;
+
+const sideStatusIcons = {
+  idle: MessageSquare, running: Activity, waiting_user: MessageSquare, waiting_approval: ShieldCheck,
+  failed: AlertCircle, success: CheckCircle, canceled: CircleStop, read_only: Eye, syncing: Refresh,
+};
+
+function SideRowContent(props: {
+  title: string;
+  status: FlowerThreadSnapshot['status'] | 'syncing';
+  label: string;
+  children?: JSX.Element;
+}) {
+  return <>
+    <span class="flower-side-row-icon" data-status={props.status} aria-hidden="true"><Dynamic component={sideStatusIcons[props.status]} /></span>
+    <span class="flower-side-row-title" title={props.title}>{props.title}</span>
+    <span class="flower-side-row-meta">
+      <span class="flower-side-status" data-status={props.status}>{props.label}</span>
+      {props.children}
+    </span>
+  </>;
+}
 
 export function createFlowerSideConversations(options: {
   parent: Accessor<string>; parentModel: Accessor<string>; canCreate: Accessor<boolean>; adapter: Accessor<FlowerSurfaceAdapter>; copy: Accessor<FlowerSurfaceCopy>;
@@ -811,29 +833,33 @@ export function createFlowerSideConversations(options: {
       <ul aria-label={copy().threadList.sideChats}>
         <For each={visiblePendingPresentations()}>{presentation => <li data-side-sync-pending="" data-side-id={presentation.child}>
           <button type="button" class="flower-side-row" onClick={() => openRow(presentation.child)}>
-            <span class="flower-side-row-title" title={presentation.title}>{presentation.title}</span>
-            <span class="flower-side-row-meta"><span class="flower-side-status" data-status="syncing">{copy().threadList.sideSyncing}</span></span>
+            <SideRowContent title={presentation.title} status="syncing" label={copy().threadList.sideSyncing} />
           </button>
         </li>}</For>
-        <For each={[...rowsByID().keys()]}>{(id, index) => <Show when={rowsByID().get(id)}>{row => {
+        <For each={[...rowsByID().keys()]}>{id => <Show when={rowsByID().get(id)}>{row => {
           const state = () => deletionStatusFor(options.parent(), id, options.adapter());
           const busy = () => state()?.status === 'deleting';
           const message = () => state() && sideDeletionMessage(state()!, row().status === 'running');
           const deleteDisabled = () => busy() || state()?.status === 'unconfirmed' || state()?.status === 'confirmed' || state()?.status === 'conflict';
-          return <li data-side-id={id} aria-busy={busy()} style={{'--side-delay': `${Math.min(index(), 4) * 42}ms`}}>
-        <button type="button" class="flower-side-row" disabled={busy()} onClick={() => openRow(id)}>
-          <span class="flower-side-row-title" title={row().title}>{row().title || copy().threadList.untitled}</span>
-          <span class="flower-side-row-meta">
-            <span class="flower-side-status" data-status={row().status}>{copy().threadList.statuses[row().status]}</span>
-            <Show when={message()}>{text => <span class="flower-side-delete-state" role={state()?.status === 'unconfirmed' ? 'alert' : 'status'} aria-live="polite">{text()}</span>}</Show>
-            <Show when={flowerInteractionTime(row())}>{stamp => <time dateTime={new Date(stamp()).toISOString()}>{fmtFlowerShortTime(stamp(), copy().threadList, options.today?.())}</time>}</Show>
-          </span>
-        </button>
-        <Show when={state()?.status === 'unconfirmed'}><Button class="flower-side-delete-refresh" size="sm" variant="ghost" onClick={() => {setProblem('');refreshAll();}}>{copy().threadList.refreshLabel}</Button></Show>
-        <Show when={options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button flower-side-delete" aria-label={copy().threadList.deleteMenuAction} aria-description={[row().title || copy().threadList.untitled, message()].filter(Boolean).join('. ')}
-          title={copy().threadList.deleteMenuAction} disabled={deleteDisabled()} aria-busy={busy()}
-          onClick={() => requestDelete(id, row().title || copy().threadList.untitled)}><Trash class="h-3.5 w-3.5"/></button></Show>
-      </li>;
+          const title = () => row().title || copy().threadList.untitled;
+          return <li data-side-id={id} aria-busy={busy()}>
+            <button type="button" class="flower-side-row" disabled={busy()} onClick={() => openRow(id)}>
+              <SideRowContent title={title()} status={row().status} label={copy().threadList.statuses[row().status]}>
+                <Show when={flowerInteractionTime(row())}>{stamp => <time dateTime={new Date(stamp()).toISOString()}>{fmtFlowerShortTime(stamp(), copy().threadList, options.today?.())}</time>}</Show>
+                <Show when={message()}>{text => <span class="flower-side-delete-state" role={state()?.status === 'unconfirmed' ? 'alert' : 'status'} aria-live="polite">{text()}</span>}</Show>
+              </SideRowContent>
+            </button>
+            <Show when={options.adapter().canMutate !== false}>
+              <button type="button" class="flower-header-icon-button flower-side-delete" aria-label={copy().threadList.deleteMenuAction}
+                aria-description={[title(), message()].filter(Boolean).join('. ')} title={copy().threadList.deleteMenuAction}
+                disabled={deleteDisabled()} aria-busy={busy()} onClick={() => requestDelete(id, title())}>
+                <Trash class="h-3.5 w-3.5"/>
+              </button>
+            </Show>
+            <Show when={state()?.status === 'unconfirmed'}>
+              <Button class="flower-side-delete-refresh" size="sm" variant="ghost" onClick={() => {setProblem('');refreshAll();}}>{copy().threadList.refreshLabel}</Button>
+            </Show>
+          </li>;
         }}</Show>}</For>
       </ul>
       <Show when={cursor()}><Button size="sm" variant="ghost" disabled={moreBusy()} onClick={() => void more()}>{copy().threadList.sideMore}</Button></Show>

@@ -222,7 +222,10 @@ it('keeps child rows stable across refresh and returns focus to the selected row
   const rows = () => [...root.querySelectorAll<HTMLElement>('.flower-side-list li[data-side-id]')];
   await waitFor(() => rows().length === 2);
   const originalRows = rows();
-  expect(getComputedStyle(originalRows[0]!).animationName).toContain('flower-side-row-arrive');
+  for (const row of originalRows) {
+    expect(row.getAnimations()).toHaveLength(0);
+    expect(getComputedStyle(row).opacity).toBe('1');
+  }
   await page.screenshot({path:'__screenshots__/side-index.png'});
   await motion.emulateMediaPreferences({reducedMotion:'reduce'});
   expect(getComputedStyle(originalRows[0]!).animationName).toBe('none');
@@ -1533,8 +1536,11 @@ it.each(['light', 'dark'] as const)('reads long Chinese branch titles at 300px i
   const helpers = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
   const copy = createLocalizedFlowerSurfaceCopy({locale, t: (key, params) => helpers.t(key as EnvAppTranslationKey, params),
     tn: (key, count, params) => helpers.tn(key as EnvAppTranslationKey, count, params)});
-  const titles = ['当前 thread 的工作是否经过了实际环境中的端到端验收？', '当前 thread 的工作完成了吗？'];
-  const children = titles.map((title, i) => thread({thread_id: `branch-${i}`, title, status: 'failed', created_at_ms: Date.now() - (i + 1) * 3_600_000}));
+  const children = [
+    thread({thread_id: 'branch-0', title: '当前 thread 的工作是否经过了实际环境中的端到端验收？', status: 'running', created_at_ms: Date.now() - 120_000}),
+    thread({thread_id: 'branch-1', title: '确认其他智能体是否已添加 observe 工具', status: 'success', created_at_ms: Date.now() - 3_600_000}),
+    thread({thread_id: 'branch-2', title: '检查浏览器连接', status: 'failed', created_at_ms: Date.now() - 86_400_000}),
+  ];
   const api: SideConversationAdapter = {list: async () => ({threads:children}), reading:reader, start:vi.fn(), open:vi.fn(), send:vi.fn(),
     stop:vi.fn(), remove:vi.fn(), reviewDeletion:vi.fn(), deleteFamily:vi.fn()};
   const host = {...adapter(), sideConversations:api};
@@ -1543,7 +1549,7 @@ it.each(['light', 'dark'] as const)('reads long Chinese branch titles at 300px i
     panel.openList(root); return panel.body();
   }, root);
   onTestFinished(() => { dispose(); root.remove(); });
-  await waitFor(() => root.querySelectorAll('.flower-side-row').length === 2);
+  await waitFor(() => root.querySelectorAll('.flower-side-row').length === children.length);
   root.querySelector('.flower-side-conversation')!.getAnimations().forEach(animation => animation.finish());
   const title = root.querySelector<HTMLElement>('.flower-side-row [title]')!;
   const action = root.querySelector<HTMLElement>('.flower-side-delete')!;
@@ -1553,6 +1559,11 @@ it.each(['light', 'dark'] as const)('reads long Chinese branch titles at 300px i
   expect(action.getBoundingClientRect().right).toBeGreaterThanOrEqual(title.getBoundingClientRect().right);
   expect(root.scrollWidth).toBe(root.clientWidth);
   await page.screenshot({path:`__screenshots__/side-index-zh-${mode}.png`});
+  await page.viewport(416, 320);
+  await page.screenshot({path:`__screenshots__/side-list-${mode}.png`});
+  action.focus();
+  await waitFor(() => getComputedStyle(action).opacity === '1');
+  expect(root.scrollWidth).toBe(root.clientWidth);
 });
 
 it('restores a child and its draft only for its parent and deletes a listed child by identity', async () => {
@@ -1818,6 +1829,59 @@ it('discards a late first-page response after switching parent conversations', a
   firstRead.resolve({threads:[first]}); await firstRead.promise;
   await new Promise(resolve=>requestAnimationFrame(resolve));
   expect(root.querySelector('.flower-side-row-title')?.textContent).toBe(second.title);
+});
+
+it('settles the reading column once when the private pane crosses the status dock threshold', async () => {
+  await page.viewport(1490, 900);
+  const parent = thread({ persistent_side_threads: 'create', status: 'running' });
+  const history = publishedTranscript(parent, [messageNode('reply', 'Investigate this report. '.repeat(180))], 0);
+  const side: SideConversationAdapter = { reading: reader, list: async () => ({ threads: [] }), start: vi.fn(), open: vi.fn(),
+    send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn() };
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), ...history, sideConversations: side, loadTaskFiles: vi.fn(), listThreads: async () => [parent] },
+    { focusThreadRequest: { request_id: 'geometry', thread_id: parent.thread_id } });
+  root.style.height = '100vh';
+  const node = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+  await waitFor(() => !!node('.flower-side-trigger') && !!node('[data-flower-message-id="reply"]'));
+  await document.fonts.ready;
+  const stack = node('.flower-transcript-stack');
+  const composer = node('.flower-composer');
+  const main = node('.flower-chat-main');
+  await waitFor(() => main.dataset.statusLayout === 'docked' && Math.abs(stack.getBoundingClientRect().left - composer.getBoundingClientRect().left) < 1);
+  const geometry = () => ({
+    left: stack.getBoundingClientRect().left, composer: composer.getBoundingClientRect().left,
+    width: stack.offsetWidth, main: main.offsetWidth,
+  });
+  const original = geometry();
+  for (const opening of [true, false]) {
+    node(opening ? '.flower-side-trigger' : '.flower-side-close').click();
+    const pane = node('.flower-side-conversation');
+    const transitions = pane.getAnimations() as CSSTransition[];
+    expect(transitions.map(animation => animation.transitionProperty)).toEqual(['transform']);
+    const slide = transitions[0]!;
+    slide.pause();
+    const duration = Number(slide.effect!.getTiming().duration);
+    const width = pane.offsetWidth;
+    const positions: number[] = [];
+    const samples = [];
+    // Seek the real transition so even slow frames exercise the dock threshold.
+    for (let step = 0; step < 8; step++) {
+      slide.currentTime = duration * step / 8;
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      expect(pane.offsetWidth).toBe(width);
+      positions.push(pane.getBoundingClientRect().left);
+      samples.push(geometry());
+    }
+    slide.finish();
+    await waitFor(() => opening ? !!node('.flower-side-compose textarea') : !node('.flower-side-conversation'));
+    expect(main.dataset.statusLayout).toBe(opening ? undefined : 'docked');
+    expect(positions).toEqual([...positions].sort((a, b) => opening ? b - a : a - b));
+    expect(positions[0]).not.toBe(positions.at(-1));
+    const settled = geometry();
+    expect(samples).toEqual(samples.map(() => settled));
+    expect(settled.left).toBeCloseTo(settled.composer);
+    if (!opening) expect(settled).toEqual(original);
+  }
 });
 
 it('keeps the status card in the message viewport and opens private conversations from it', async () => {
