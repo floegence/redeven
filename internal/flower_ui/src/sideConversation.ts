@@ -5,6 +5,7 @@ import type { FlowerReadingTransport } from './flowerReadingDocument';
 
 export type SidePassage = Readonly<{ item_id: string; source_sha256: string; reuse_snapshot?: boolean; label: string; text: string }>;
 export type SideFirstInput = Readonly<{
+  context_only?: true;
   nonce: string; question: string; storage_generation: string; staging_scope_id: string;
   passages: readonly SidePassage[]; attachment_ids: readonly string[];
 }>;
@@ -27,7 +28,8 @@ export async function sideFirstMessageKey(publicID: string): Promise<string> {
 // its attachment order must never change a retry of an uncertain submission.
 export async function freezeSideTurn(parent: string, input: SideFirstInput): Promise<FrozenSideTurn> {
   const frozen = { ...input, passages: Object.freeze(input.passages.map(p => Object.freeze({ ...p }))), attachment_ids: Object.freeze([...input.attachment_ids]) };
-  const fields = ['flower.side-turn.v1', frozen.nonce, parent, frozen.storage_generation, frozen.question, frozen.staging_scope_id,
+  const domain = frozen.context_only ? ['flower.side-turn.v2', 'context_only'] : ['flower.side-turn.v1'];
+  const fields = [...domain, frozen.nonce, parent, frozen.storage_generation, frozen.question, frozen.staging_scope_id,
     String(frozen.passages.length), ...frozen.passages.flatMap(p => [p.item_id, p.source_sha256, String(p.reuse_snapshot === true), p.label, p.text]), String(frozen.attachment_ids.length), ...frozen.attachment_ids];
   const encoder = new TextEncoder();
   const encoded = fields.map(field => encoder.encode(field));
@@ -40,7 +42,7 @@ export async function freezeSideTurn(parent: string, input: SideFirstInput): Pro
     offset += 8 + field.byteLength;
   }
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return Object.freeze({ ...frozen, client_request_id: 'side1-' + Array.from(digest, b => b.toString(16).padStart(2, '0')).join('') });
+  return Object.freeze({ ...frozen, client_request_id: (frozen.context_only ? 'side2-' : 'side1-') + Array.from(digest, b => b.toString(16).padStart(2, '0')).join('') });
 }
 
 export type SideConversationAdapter = Readonly<{

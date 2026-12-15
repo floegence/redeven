@@ -5754,6 +5754,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const sideCanCreate = () => !pendingThreadSelection() && !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
   let sideLauncher: HTMLButtonElement | undefined;
   const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy, presentRunError, clock: activityClockNow, today,
+    contextOnlyAvailable: () => selectedThread()?.side_context_only === true,
+    showParentStatus: (): void => {
+      const trigger = statusToggle();
+      if (!trigger) return;
+      // In a narrow window the side pane occupies the whole conversation.
+      if (!trigger.getClientRects().length) sideChats.close();
+      if (trigger.getAttribute('aria-expanded') === 'false') trigger.click();
+      trigger.focus({preventScroll:true});
+    },
     activityReads, visible: readPresentationVisible, selectionPending: () => !!pendingThreadSelection(),
     renderTool: row => <PrivateActivityScope.Provider value={row}>{activityRow(row.messageID, () => 0, row.timeline, row.item, row.scroll, undefined, row.node ? {
       identity: detailDisclosureKey(row.threadID, 'tool', row.messageID()), node: row.node, get reader() { return row.reader; },

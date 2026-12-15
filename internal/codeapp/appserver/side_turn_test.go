@@ -24,9 +24,13 @@ import (
 )
 
 // Independent wire client: hash byte-framed fields, not serialized JSON.
-func sideWireCommand(t *testing.T, parent, nonce, question string, passages []ai.SideTurnPassage) (string, string) {
+func sideWireCommand(t *testing.T, parent, nonce, question string, passages []ai.SideTurnPassage, contextOnly bool) (string, string) {
 	t.Helper()
-	fields := []string{"flower.side-turn.v1", nonce, parent, "", question, "", strconv.Itoa(len(passages))}
+	prefix, fields := "side1-", []string{"flower.side-turn.v1"}
+	if contextOnly {
+		prefix, fields = "side2-", []string{"flower.side-turn.v2", "context_only"}
+	}
+	fields = append(fields, nonce, parent, "", question, "", strconv.Itoa(len(passages)))
 	for _, p := range passages {
 		fields = append(fields, p.ItemID, p.SourceSHA256, strconv.FormatBool(p.ReuseSnapshot), p.Label, p.Text)
 	}
@@ -35,12 +39,26 @@ func sideWireCommand(t *testing.T, parent, nonce, question string, passages []ai
 		h.Write(binary.BigEndian.AppendUint64(nil, uint64(len(field))))
 		io.WriteString(h, field)
 	}
-	key := "side1-" + hex.EncodeToString(h.Sum(nil))
-	b, err := json.Marshal(ai.StartSideTurnRequest{Nonce: nonce, ClientRequestID: key, Question: question, Passages: passages})
+	key := prefix + hex.EncodeToString(h.Sum(nil))
+	b, err := json.Marshal(ai.StartSideTurnRequest{ContextOnly: contextOnly, Nonce: nonce, ClientRequestID: key, Question: question, Passages: passages})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return key, string(b)
+}
+
+func TestSideWorkspaceBusyResponse(t *testing.T) {
+	w := httptest.NewRecorder()
+	writeAIUserTurnError(w, ai.ErrSideParentWorkspaceBusy)
+	var response apiResp
+	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil || w.Code != http.StatusConflict || response.ErrorCode != "SIDE_PARENT_WORKSPACE_BUSY" {
+		t.Fatalf("workspace busy: %d %s", w.Code, w.Body)
+	}
+	w = httptest.NewRecorder()
+	writeAIUserTurnError(w, ai.ErrThreadBusy)
+	if strings.Contains(w.Body.String(), "SIDE_PARENT_WORKSPACE_BUSY") {
+		t.Fatal("generic busy released the frozen request")
+	}
 }
 
 func TestServerSideTurnParentScope(t *testing.T) {
@@ -138,7 +156,7 @@ func TestServerSideTurnParentScope(t *testing.T) {
 		return r.Body.String()
 	}
 	base := parent.ThreadID + "/side"
-	if detail := call("GET", parent.ThreadID, "rw", "", 200); !strings.Contains(detail, `"persistent_side_threads":"create"`) {
+	if detail := call("GET", parent.ThreadID, "rw", "", 200); !strings.Contains(detail, `"persistent_side_threads":"create"`) || !strings.Contains(detail, `"side_context_only":true`) {
 		t.Fatal("parent did not advertise creation")
 	}
 	call("GET", base, "ro", "", 200)
@@ -150,7 +168,7 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	for _, b := range []string{`{"extra":1}`, `{} {}`, `{"staging_scope_id":"not-in-headers"}`} {
 		call("POST", base+"/start", "rw", b, 400)
 	}
-	key, b := sideWireCommand(t, parent.ThreadID, "nonce-test", question, nil)
+	key, b := sideWireCommand(t, parent.ThreadID, "nonce-test", question, nil, false)
 	link := filepath.Join(opts.StateDir, "task-files", parent.ThreadID, "scratch", "LICENSE")
 	if err := os.Symlink("missing", link); err != nil {
 		t.Fatal(err)
@@ -340,7 +358,7 @@ func TestServerSideTurnParentScope(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	for i := range passages {
-		_, frozen := sideWireCommand(t, parent.ThreadID, "changed-test", question, passages)
+		_, frozen := sideWireCommand(t, parent.ThreadID, "changed-test", question, passages, false)
 		raw := call("POST", base+"/start", "rw", frozen, 409)
 		var rejected struct {
 			ErrorCode string `json:"error_code"`
@@ -356,7 +374,8 @@ func TestServerSideTurnParentScope(t *testing.T) {
 		}
 		passages[i].ReuseSnapshot = true
 	}
-	_, frozen := sideWireCommand(t, parent.ThreadID, "confirmed-test", question, passages)
+	_, frozen := sideWireCommand(t, parent.ThreadID, "confirmed-test", question, passages, true)
+	call("POST", base+"/start", "rw", strings.Replace(frozen, `"context_only":true`, `"context_only":false`, 1), 409)
 	newAck := call("POST", base+"/start", "rw", frozen, 202)
 	var sibling struct{ Data sideTurnAdmission }
 	if err := json.Unmarshal([]byte(newAck), &sibling); err != nil || sibling.Data.ChildID == "" || sibling.Data.ChildID == ack.ChildID {
@@ -392,7 +411,7 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	}
 	call("DELETE", siblingPath+"?force=true", "otheruser", "", 404)
 	call("DELETE", other.ThreadID+"/side/"+sibling.Data.ChildID+"?force=true", "rw", "", 404)
-	_, third := sideWireCommand(t, parent.ThreadID, "individual-delete", question, nil)
+	_, third := sideWireCommand(t, parent.ThreadID, "individual-delete", question, nil, false)
 	var single struct{ Data sideTurnAdmission }
 	if err := json.Unmarshal([]byte(call("POST", base+"/start", "rw", third, 202)), &single); err != nil || single.Data.ChildID == "" {
 		t.Fatal("missing receipt", err)
@@ -402,13 +421,13 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	if err := service.UpdateConfig(&nextConfig, func() error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if detail := call("GET", parent.ThreadID, "rw", "", 200); !strings.Contains(detail, `"persistent_side_threads":"existing_only"`) {
+	if detail := call("GET", parent.ThreadID, "rw", "", 200); !strings.Contains(detail, `"persistent_side_threads":"existing_only"`) || strings.Contains(detail, `"side_context_only"`) {
 		t.Fatal("rollout did not advertise existing access")
 	}
 	if detail := call("GET", child, "rw", "", 200); strings.Contains(detail, `"persistent_side_threads"`) {
 		t.Fatal("child advertised nested side conversations")
 	}
-	_, disabled := sideWireCommand(t, parent.ThreadID, "disabled-first", question, nil)
+	_, disabled := sideWireCommand(t, parent.ThreadID, "disabled-first", question, nil, false)
 	if raw := call("POST", base+"/start", "rw", disabled, 403); !strings.Contains(raw, "SIDE_CREATION_DISABLED") {
 		t.Fatal("missing rollout response", raw)
 	}

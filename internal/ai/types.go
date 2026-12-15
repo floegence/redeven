@@ -206,6 +206,7 @@ type ThreadView struct {
 	ContextCompactions    []FlowerContextCompaction     `json:"context_compactions,omitempty"`
 	TimelineDecorations   []FlowerTimelineDecoration    `json:"timeline_decorations,omitempty"`
 	FlowerActivity        FlowerThreadReadSnapshot      `json:"-"`
+	SideContextOnly       bool                          `json:"side_context_only,omitempty"`
 	PersistentSideThreads string                        `json:"persistent_side_threads,omitempty"`
 }
 
@@ -279,6 +280,7 @@ type CreateThreadResponse struct {
 
 type ForkThreadRequest struct {
 	sideThread           bool
+	sideContextOnly      bool
 	sidePassages         []SideTurnPassage
 	validateSideDraft    func() error
 	pluginConversationID string

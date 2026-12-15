@@ -18,6 +18,11 @@ import (
 )
 
 func TestSideFirstTurnClaimsOnlyItsOrderedDraftUploads(t *testing.T) {
+	t.Run("copy", func(t *testing.T) { testSideDraftUploads(t, false) })
+	t.Run("context-only", func(t *testing.T) { testSideDraftUploads(t, true) })
+}
+
+func testSideDraftUploads(t *testing.T, contextOnly bool) {
 	s := newRealtimeTestService(t, time.Millisecond)
 	s.mu.Lock()
 	cfg := *s.cfg
@@ -33,7 +38,7 @@ func TestSideFirstTurnClaimsOnlyItsOrderedDraftUploads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := StartSideTurnRequest{Question: "Read these in order.", Nonce: "ordered-fixture"}
+	req := StartSideTurnRequest{Question: "Read these in order.", Nonce: "ordered-fixture", ContextOnly: contextOnly}
 	scope, err := s.CreateUploadStagingScope(ctx, owner, "side-draft:"+p.ThreadID+":"+req.Nonce)
 	if err != nil {
 		t.Fatal(err)
@@ -65,6 +70,17 @@ func TestSideFirstTurnClaimsOnlyItsOrderedDraftUploads(t *testing.T) {
 		}
 	}
 	req.ClientRequestID = req.boundRequestID(p.ThreadID)
+	if !contextOnly {
+		release, err := s.taskFiles.acquire(ctx, p.ThreadID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = s.StartSideTurn(ctx, meta, p.ThreadID, req)
+		release()
+		if !errors.Is(err, ErrSideParentWorkspaceBusy) {
+			t.Fatalf("expected rejection before claiming uploads: %v", err)
+		}
+	}
 	ack, err := s.StartSideTurn(ctx, meta, p.ThreadID, req)
 	if err != nil {
 		t.Fatal(err)

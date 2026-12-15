@@ -173,6 +173,18 @@ describe('Flower input response message contract', () => {
   });
 });
 
+it('enables a fresh side workspace only for an explicit creation capability', () => {
+  const map = (mode: string, capability?: unknown) => mapFlowerThread({
+    thread_id: 'parent', title: '', title_status: '', title_generation: 0, run_status: 'idle',
+    created_at_unix_ms: 1, updated_at_unix_ms: 1, persistent_side_threads: mode, side_context_only: capability,
+    read_status: { is_unread: false, snapshot: { activity_revision: 1 }, read_state: { last_seen_activity_revision: 1 } },
+  }, [], { runtimeID: 'runtime', runtimeKind: 'local_environment', sourceLabel: 'Local', targetLabels: [] });
+  expect(map('create', true).side_context_only).toBe(true);
+  expect(map('create').side_context_only).toBeUndefined();
+  expect(map('create', 'true').side_context_only).toBeUndefined();
+  expect(map('existing_only', true).side_context_only).toBeUndefined();
+});
+
 describe('mapFlowerThread title contract', () => {
   it('rejects a running summary without canonical run progress', () => {
     expect(() => mapFlowerThread({

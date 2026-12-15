@@ -54,13 +54,13 @@ func (s *Service) reviewSideFamilyLocked(ctx context.Context, meta *session.Meta
 			}
 			defer base.Close()
 			origin := taskForkSource{ThreadID: parent, SideRequestKey: member.unpublishedKey, SideUserHash: sideUserHash(sideCreator(meta))}
-			ready, err := matchesForkTaskSnapshot(base, member.id, origin)
+			snapshot, err := ownedForkTaskSnapshot(base, member.id, origin)
 			if err != nil {
 				return sql.ErrNoRows
 			}
-			if !ready {
-				ready, err = matchesForkTaskSnapshot(base, forkTaskStagingName(parent, member.unpublishedKey), origin)
-				if err != nil || !ready {
+			if snapshot == nil {
+				snapshot, err = ownedForkTaskSnapshot(base, forkTaskStagingName(parent, member.unpublishedKey), origin)
+				if err != nil || snapshot == nil {
 					return sql.ErrNoRows
 				}
 			}

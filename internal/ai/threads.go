@@ -119,6 +119,7 @@ func (s *Service) threadSettingsView(ctx context.Context, th *threadstore.Thread
 		RunStatus:             string(RunStateIdle),
 		ReasoningSelection:    reasoningSelection,
 		PersistentSideThreads: sideMode,
+		SideContextOnly:       sideMode == "create",
 		// Model capability is live catalog state. Read projections preserve the
 		// stored selection and let the current model catalog decorate it in UI.
 		ReasoningCapability: config.AIReasoningCapability{},
@@ -652,6 +653,7 @@ func (s *Service) unavailableThreadSummary(ctx context.Context, settings *thread
 	}
 	view.RunStatus = "read_only"
 	view.PersistentSideThreads = ""
+	view.SideContextOnly = false
 	code := "summary_read_failed"
 	if errors.Is(cause, flruntime.ErrAuthorityCorrupt) {
 		code = "authority_corrupt"
@@ -1319,12 +1321,13 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 			return nil, err
 		}
 		defer unlock()
+	} else {
+		releaseFiles, err := s.taskFiles.freeze(ctxOrBackground(ctx), sourceThreadID)
+		if err != nil {
+			return nil, err
+		}
+		defer releaseFiles()
 	}
-	releaseFiles, err := s.taskFiles.freeze(ctxOrBackground(ctx), sourceThreadID)
-	if err != nil {
-		return nil, err
-	}
-	defer releaseFiles()
 	input := flruntime.ForkThreadInput{
 		ReferenceHistory: req.sideThread,
 		SourceThreadID:   identity.ThreadID(sourceThreadID), SourceItemID: strings.TrimSpace(req.SourceItemID), RequestKey: flruntime.RequestKey(clientRequestID),
@@ -1351,6 +1354,7 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	if req.sideThread {
 		origin.SideRequestKey = clientRequestID
 		origin.SideUserHash = sideUserHash(sideCreator(meta))
+		origin.ContextOnly = req.sideContextOnly
 	}
 	if !found {
 		if err := s.checkSidePassages(ctx, meta, sourceThreadID, req.sidePassages); err != nil {
@@ -1361,7 +1365,18 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 				return nil, err
 			}
 		}
-		if s.taskFilesProcessesBusy(endpointID, sourceThreadID) {
+		// The family and edit locks serialize side admission. Only a new copy
+		// needs the parent's files. Replays use their original staged workspace.
+		if req.sideThread && !origin.ContextOnly {
+			release, idle := s.taskFiles.tryFreeze(sourceThreadID)
+			if !idle {
+				return nil, ErrSideParentWorkspaceBusy
+			}
+			defer release()
+			if s.taskFilesProcessesBusy(endpointID, sourceThreadID) {
+				return nil, ErrSideParentWorkspaceBusy
+			}
+		} else if !req.sideThread && s.taskFilesProcessesBusy(endpointID, sourceThreadID) {
 			return nil, ErrThreadBusy
 		}
 		var discard func()
@@ -1386,7 +1401,11 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	if err != nil {
 		return nil, err
 	}
-	releaseTarget, err := s.taskFiles.freeze(ctxOrBackground(ctx), current.ThreadID.String())
+	// A published side replay only reads membership under the family lock.
+	// Its child may already be running a tool. An unpublished child has no
+	// file users yet, but still needs exclusion against cleanup and rename.
+	requireIdle := !req.sideThread || !found
+	releaseTarget, err := s.taskFiles.reserve(ctxOrBackground(ctx), current.ThreadID.String(), requireIdle)
 	if err != nil {
 		return nil, err
 	}
@@ -1428,6 +1447,9 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	forked := *source
 	forked.ThreadID = current.ThreadID.String()
 	if req.sideThread {
+		if req.sideContextOnly {
+			forked.WorkingDir, forked.WorkingDirBound = "", false
+		}
 		forked.SideOfThreadID = sourceThreadID
 		forked.SideUserPublicID = sideCreator(meta)
 		forked.InteractionAtUnixMs = 0

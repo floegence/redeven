@@ -20,6 +20,7 @@ import (
 )
 
 var ErrSideCreationDisabled = errors.New("new side conversations are disabled")
+var ErrSideParentWorkspaceBusy = errors.New("the parent workspace is in use")
 var ErrSideWorkingFilesNotPrepared = errors.New("side conversation not created: could not prepare working files")
 
 func (s *Service) sideCreationEnabled() bool {
@@ -255,6 +256,8 @@ func (s *Service) sideForkUploads(ctx context.Context, meta *session.Meta, sourc
 }
 
 type StartSideTurnRequest struct {
+	// Omitted by existing clients, whose requests always include a file copy.
+	ContextOnly       bool              `json:"context_only,omitempty"`
 	ClientRequestID   string            `json:"client_request_id"`
 	Nonce             string            `json:"nonce"`
 	StorageGeneration string            `json:"storage_generation,omitempty"`
@@ -306,7 +309,15 @@ func (req StartSideTurnRequest) boundRequestID(parent string) string {
 		h.Write(length[:])
 		h.Write([]byte(v))
 	}
-	for _, v := range []string{"flower.side-turn.v1", req.Nonce, parent, req.StorageGeneration, req.Question, req.StagingScopeID, strconv.Itoa(len(req.Passages))} {
+	prefix := "side1-"
+	if req.ContextOnly {
+		prefix = "side2-"
+		field("flower.side-turn.v2")
+		field("context_only")
+	} else {
+		field("flower.side-turn.v1")
+	}
+	for _, v := range []string{req.Nonce, parent, req.StorageGeneration, req.Question, req.StagingScopeID, strconv.Itoa(len(req.Passages))} {
 		field(v)
 	}
 	for _, p := range req.Passages {
@@ -320,7 +331,7 @@ func (req StartSideTurnRequest) boundRequestID(parent string) string {
 	for _, id := range req.AttachmentIDs {
 		field(id)
 	}
-	return "side1-" + hex.EncodeToString(h.Sum(nil))
+	return prefix + hex.EncodeToString(h.Sum(nil))
 }
 
 func (req StartSideTurnRequest) frozenInput(parent string) (RunInput, error) {
@@ -570,7 +581,10 @@ func (s *Service) StartSideTurn(ctx context.Context, meta *session.Meta, parent 
 		return empty, err
 	}
 	defer unlock()
-	fork := ForkThreadRequest{sideThread: true, sidePassages: req.Passages, ClientRequestID: sideRequestKey("fork", req.ClientRequestID)}
+	fork := ForkThreadRequest{
+		sideThread: true, sideContextOnly: req.ContextOnly, sidePassages: req.Passages,
+		ClientRequestID: sideRequestKey("fork", req.ClientRequestID),
+	}
 	draftTarget := "side-draft:" + parent + ":" + req.Nonce
 	if len(req.AttachmentIDs) != 0 || req.StagingScopeID != "" || req.StagingCapability != "" {
 		if len(req.AttachmentIDs) == 0 || req.StagingScopeID == "" || req.StagingCapability == "" || !validUploadStagingTargetID(draftTarget) {

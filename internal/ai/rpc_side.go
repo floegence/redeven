@@ -102,6 +102,8 @@ func registerSideMethod[Req any, Resp any](router *sessionrpc.Router, method uin
 				return nil, &sessionrpc.Error{Code: 601601, Message: strconv.Itoa(changed.Index)}
 			case errors.Is(err, ErrSideCreationDisabled):
 				return nil, &sessionrpc.Error{Code: 601602, Message: "new side conversations are disabled"}
+			case errors.Is(err, ErrSideParentWorkspaceBusy):
+				return nil, &sessionrpc.Error{Code: 601604, Message: err.Error()}
 			case errors.Is(err, ErrSideWorkingFilesNotPrepared):
 				return nil, &sessionrpc.Error{Code: 601603, Message: err.Error()}
 			case errors.Is(err, ErrFlowerStorageRestored), errors.Is(err, flruntime.ErrThreadBusy), errors.Is(err, ErrThreadWorkspaceUnavailable):

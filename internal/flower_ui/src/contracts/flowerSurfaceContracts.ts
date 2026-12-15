@@ -833,6 +833,7 @@ export type FlowerThreadSummary = Omit<FlowerThreadSnapshot, 'read_status'> & { 
 
 export type FlowerThreadSnapshot = Readonly<{
   persistent_side_threads?: 'create' | 'existing_only';
+  side_context_only?: boolean;
   interaction_at_ms?: number;
   tessiven_canvas_id?: string;
   /** Settings-only placeholder; zero timestamps mean unavailable, never epoch time. */

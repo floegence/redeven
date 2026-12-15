@@ -76,7 +76,17 @@ func TestSideRPCParentCatalog(t *testing.T) {
 	reader.ChannelID, reader.CanWrite, reader.CanExecute = "ro-channel", false, false
 	first := map[string]any{"parent_id": parent.ThreadID, "turn": start}
 	call(reader, TypeID_AI_START_SIDE_TURN, first, 403)
+	release, err := s.taskFiles.acquire(ctx, parent.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	call(*meta, TypeID_AI_START_SIDE_TURN, first, 601604)
+	start.ContextOnly = true
+	start.ClientRequestID = start.boundRequestID(parent.ThreadID)
+	first["turn"] = start
 	frozen := call(*meta, TypeID_AI_START_SIDE_TURN, first, 0)
+	release()
 	var admission SideTurnAdmission
 	if err := json.Unmarshal(frozen, &admission); err != nil || admission.ParentID != parent.ThreadID || admission.ChildID == "" || admission.FirstTurnAck.ClientRequestID != start.ClientRequestID || admission.FirstTurnAck.TurnID == "" || bytes.Contains(frozen, []byte(`"current"`)) {
 		t.Fatalf("admission: %s, %v", frozen, err)

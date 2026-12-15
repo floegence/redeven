@@ -326,7 +326,12 @@ func waitForFlowerLiveUsage(t *testing.T, usage <-chan FlowerContextUsage) Flowe
 
 func waitForFloretThreadIdle(t *testing.T, service flruntime.ThreadService, threadID identity.ThreadID) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	timeout := 2 * time.Second
+	if raceDetectorEnabled {
+		// Instrumented SQLite transactions can take several seconds to settle.
+		timeout = 15 * time.Second
+	}
+	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
 		view, err := service.View(t.Context(), threadID)
 		if err != nil {

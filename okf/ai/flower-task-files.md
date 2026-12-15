@@ -3,7 +3,7 @@ type: AI Runtime Contract
 title: Flower working files and deliverables
 tags: [flower, files, tools, storage, permissions]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -23,7 +23,9 @@ Prepare scratch before publishing settings. `.workspace-owner` and `workspace_re
 
 ## Fork and recovery
 
-Copy current scratch even for historical cuts. External finals/projects stay shared. Replace owner/Fork markers; map scratch-relative paths with bounded ancestor access, not history rewriting. Gate source admission/cleanup and drain or reject unreaped processes. Preserve executable bits; verify identity, size, time and tree. Copy relative symlinks as links after staging files and directories. Resolve each through the staged root before publication; reject absolute, escaping, dangling and cyclic links. Reject hard links and special files. Publish by complete rename only. Exact canonical retry retains destination edits. Recheck ownership on removal. Gated 50-name sweeps skip in-flight work and reap unadmitted stages/marked Forks without settings, except matching staged/renamed [recoverable side forks](flower-thread-fork-coordination.md#parent-scoped-membership). Retain ownership markers and descendant files during source cleanup.
+Context-only side conversations stage just their provenance, then prepare fresh scratch as cwd without inheriting a project binding or reading the parent's working tree. The model sees inherited paths and terminal IDs as historical references.
+
+Ordinary Fork and explicit side copies copy current scratch even for historical cuts. External finals/projects stay shared. Replace owner/Fork markers; map scratch-relative paths with bounded ancestor access, not history rewriting. Gate source admission/cleanup and drain or reject unreaped processes. Preserve executable bits; verify identity, size, time and tree. Copy relative symlinks as links after staging files and directories. Resolve each through the staged root before publication; reject absolute, escaping, dangling and cyclic links. Reject hard links and special files. Publish by complete rename only. Exact canonical retry retains destination edits. Recheck ownership on removal. Gated 50-name sweeps skip in-flight work and reap unadmitted stages/marked Forks without settings, except matching staged/renamed [recoverable side forks](flower-thread-fork-coordination.md#parent-scoped-membership). Retain ownership markers and descendant files during source cleanup.
 
 ## Delivery and discovery
 

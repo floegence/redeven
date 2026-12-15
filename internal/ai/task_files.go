@@ -105,7 +105,7 @@ func (m *taskFileManager) reserve(ctx context.Context, id string, requireIdle bo
 	}
 }
 
-// Recovery skips active work instead of making one busy thread block the sweep.
+// Side copies and recovery sweeps must not wait for a running tool.
 func (m *taskFileManager) tryFreeze(id string) (func(), bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

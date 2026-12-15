@@ -15,6 +15,7 @@ import (
 const taskForkSourceFile = ".fork-source.json"
 
 type taskForkSource struct {
+	ContextOnly    bool   `json:"context_only,omitempty"`
 	ThreadID       string `json:"thread_id"`
 	SourceItemID   string `json:"source_item_id,omitempty"`
 	SideRequestKey string `json:"side_request_key,omitempty"`
@@ -34,14 +35,14 @@ func stageForkTaskFiles(ctx context.Context, state, sourceID, requestKey, item s
 
 func stageForkSnapshot(ctx context.Context, state, requestKey string, origin taskForkSource, owned bool) (*os.Root, string, func(), error) {
 	sourceID := origin.ThreadID
-	var err error
-	if owned {
-		_, err = existingTaskFiles(state, sourceID)
-	} else {
-		_, err = prepareTaskFiles(state, sourceID)
-	}
-	if err != nil {
-		return nil, "", nil, err
+	if !origin.ContextOnly {
+		if owned {
+			if _, err := existingTaskFiles(state, sourceID); err != nil {
+				return nil, "", nil, err
+			}
+		} else if _, err := prepareTaskFiles(state, sourceID); err != nil {
+			return nil, "", nil, err
+		}
 	}
 	base, err := openTaskFilesParent(state, false)
 	if err != nil {
@@ -62,52 +63,9 @@ func stageForkSnapshot(ctx context.Context, state, requestKey string, origin tas
 		return fail(err)
 	}
 	defer dst.Close()
-	src, err := openTaskDirectory(base, sourceID, false)
-	if err != nil {
-		return fail(err)
-	}
-	defer src.Close()
-	before, err := src.Stat(".")
-	if err != nil {
-		return fail(err)
-	}
-	observed := map[string]os.FileInfo{".": before}
-	if err = forEachTaskWorkingFile(ctx, src, func(name string) error { return copyTaskTree(ctx, src, dst, name, observed) }); err != nil {
-		return fail(fmt.Errorf("copy fork working files: %w", err))
-	}
-	// Install relative links only after copying the real tree. No file writes
-	// traverse a copied link. Resolve each link through the *staged* root
-	// before publishing provenance: excluded files cannot become targets.
-	for name, info := range observed {
-		if info.Mode()&os.ModeSymlink == 0 {
-			continue
-		}
-		if err := ctx.Err(); err != nil {
+	if !origin.ContextOnly {
+		if err := copyForkWorkingFiles(ctx, base, dst, sourceID); err != nil {
 			return fail(err)
-		}
-		target, err := src.Readlink(name)
-		if err != nil {
-			return fail(err)
-		}
-		if target == "" || filepath.IsAbs(target) || filepath.VolumeName(target) != "" || os.IsPathSeparator(target[0]) {
-			return fail(fmt.Errorf("working file link must be relative: %s", name))
-		}
-		if err := dst.Symlink(target, name); err != nil {
-			return fail(err)
-		}
-	}
-	for name, before := range observed {
-		if err = ctx.Err(); err != nil {
-			return fail(err)
-		}
-		after, e := src.Lstat(name)
-		if e != nil || !sameTaskFile(before, after) {
-			return fail(fmt.Errorf("working file changed while forking: %s", name))
-		}
-		if before.Mode()&os.ModeSymlink != 0 {
-			if _, err := dst.Stat(name); err != nil {
-				return fail(fmt.Errorf("working file link must resolve inside the copied workspace: %s", name))
-			}
 		}
 	}
 	encoded, err := json.Marshal(origin)
@@ -132,6 +90,58 @@ func stageForkSnapshot(ctx context.Context, state, requestKey string, origin tas
 	return base, staging, cleanup, nil
 }
 
+func copyForkWorkingFiles(ctx context.Context, base, dst *os.Root, sourceID string) error {
+	src, err := openTaskDirectory(base, sourceID, false)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	before, err := src.Stat(".")
+	if err != nil {
+		return err
+	}
+	observed := map[string]os.FileInfo{".": before}
+	if err = forEachTaskWorkingFile(ctx, src, func(name string) error { return copyTaskTree(ctx, src, dst, name, observed) }); err != nil {
+		return fmt.Errorf("copy fork working files: %w", err)
+	}
+	// Install relative links only after copying the real tree. No file writes
+	// traverse a copied link. Resolve each link through the *staged* root
+	// before publishing provenance: excluded files cannot become targets.
+	for name, info := range observed {
+		if info.Mode()&os.ModeSymlink == 0 {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		target, err := src.Readlink(name)
+		if err != nil {
+			return err
+		}
+		if target == "" || filepath.IsAbs(target) || filepath.VolumeName(target) != "" || os.IsPathSeparator(target[0]) {
+			return fmt.Errorf("working file link must be relative: %s", name)
+		}
+		if err := dst.Symlink(target, name); err != nil {
+			return err
+		}
+	}
+	for name, before := range observed {
+		if err = ctx.Err(); err != nil {
+			return err
+		}
+		after, e := src.Lstat(name)
+		if e != nil || !sameTaskFile(before, after) {
+			return fmt.Errorf("working file changed while forking: %s", name)
+		}
+		if before.Mode()&os.ModeSymlink != 0 {
+			if _, err := dst.Stat(name); err != nil {
+				return fmt.Errorf("working file link must resolve inside the copied workspace: %s", name)
+			}
+		}
+	}
+	return nil
+}
+
 func publishForkTaskFiles(ctx context.Context, base *os.Root, staging, sourceID, targetID, item string) error {
 	if !taskFileComponent(targetID) || sourceID == targetID {
 		return errors.New("invalid fork file identity")
@@ -154,29 +164,45 @@ func publishedForkTaskFiles(base *os.Root, sourceID, targetID, item string) (boo
 }
 
 func matchesForkTaskSnapshot(base *os.Root, targetID string, expected taskForkSource) (bool, error) {
-	info, err := base.Lstat(targetID)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
+	previous, err := ownedForkTaskSnapshot(base, targetID, expected)
+	if err != nil || previous == nil {
 		return false, err
 	}
+	if previous.ContextOnly != expected.ContextOnly {
+		return false, errors.New("fork workspace mode mismatch")
+	}
+	return true, nil
+}
+
+func ownedForkTaskSnapshot(base *os.Root, targetID string, expected taskForkSource) (*taskForkSource, error) {
+	info, err := base.Lstat(targetID)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
 	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return false, errors.New("invalid fork working directory")
+		return nil, errors.New("invalid fork working directory")
 	}
 	root, err := openTaskDirectory(base, targetID, false)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	defer root.Close()
 	previous, err := readTaskForkSource(root)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	if previous == nil || *previous != expected {
-		return false, errors.New("fork working file identity mismatch")
+	if previous == nil {
+		return nil, errors.New("missing fork working file identity")
 	}
-	return true, nil
+	// Family deletion checks the owner and exact request for either mode.
+	expected.ContextOnly = previous.ContextOnly
+	if *previous != expected {
+		return nil, errors.New("fork working file identity mismatch")
+	}
+	return previous, nil
 }
 
 // Replay uses only the copy prepared before the canonical fork. There is no
@@ -268,6 +294,9 @@ func taskForkContext(space taskFileSpace) (string, error) {
 	source, err := readTaskForkSource(root)
 	if err != nil || source == nil {
 		return "", err
+	}
+	if source.ContextOnly {
+		return "- This side conversation started with the parent's conversation context and a fresh scratch directory. Parent working files and terminal processes were not inherited. Treat their paths and process IDs as historical references.", nil
 	}
 	// Preserve ancestor task-root-relative paths, including nested forks.
 	return "- Fork working files: independent copies of files available when this fork was created from thread " + source.ThreadID + ". These are current files, not a historical filesystem snapshot. Inherited paths under each ancestor's task-files/<ThreadID>/ root map by relative path to the current task root, including paths from earlier ancestors. Existing scratch and other subdirectories keep their names. Ancestor task directories are outside this task's authority. Files outside the task directories remain at their existing shared locations.", nil

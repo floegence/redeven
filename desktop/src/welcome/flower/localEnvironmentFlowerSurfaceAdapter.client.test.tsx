@@ -2,6 +2,7 @@ import { createDownloadManager } from '../../../../internal/envapp/ui_src/src/ui
 import type { DesktopDownloadWriteRequest } from '../../shared/desktopDownloadIPC';
 import { modelDirectoryWireFixture } from '../../../../internal/envapp/ui_src/src/test/modelDirectoryWireFixture';
 import { resolveFlowerProviderModels } from '../../../../internal/flower_ui/src/settings/modelSelection';
+import { freezeSideTurn } from '../../../../internal/flower_ui/src/sideConversation';
 import { flowerLiveWireFixture } from '../../../../internal/flower_ui/src/test/flowerLiveWireFixture';
 import { EventEmitter } from 'node:events';
 import type { WebContents } from 'electron';
@@ -185,6 +186,25 @@ function bridgeWithMainReadOwnership(bridge: DesktopSettingsBridge): DesktopSett
 }
 
 describe('Local Environment Flower surface adapter', () => {
+  it('carries the side workspace choice and typed busy response through the same runtime', async () => {
+    const bridge = bridgeFor(() => detailView({persistent_side_threads: 'create', side_context_only: true}));
+    const adapter = createLocalEnvironmentFlowerSurfaceAdapter(bridge, {runtimeEnvironmentID: 'env-test', sideRuntimeStartedAt: 42});
+    const view = await adapter.loadThread('thread-1', new AbortController().signal);
+    expect(view.thread.side_context_only).toBe(true);
+    const input = {nonce: 'draft', question: 'Explain the terminal output.', storage_generation: '', staging_scope_id: '', passages: [], attachment_ids: []};
+    const copy = await freezeSideTurn('thread-1', input);
+    const error = {status: 409, code: 'SIDE_PARENT_WORKSPACE_BUSY', message: 'Workspace in use'};
+    const request = vi.mocked(bridge.requestRuntimeFlower);
+    request.mockResolvedValueOnce({ok: false, failureKind: 'response', error});
+    await expect(adapter.sideConversations!.start('thread-1', copy)).rejects.toMatchObject(error);
+    const fresh = await freezeSideTurn('thread-1', {...input, context_only: true});
+    const receipt = {parent_id: 'thread-1', child_id: 'child', first_turn_ack: {client_request_id: fresh.client_request_id, kind: 'start'}};
+    request.mockResolvedValueOnce({ok: true, data: receipt});
+    await expect(adapter.sideConversations!.start('thread-1', fresh)).resolves.toEqual(receipt);
+    const target = {method: 'POST', path: '/_redeven_proxy/api/ai/threads/thread-1/side/start', environment_id: 'env-test', expected_runtime_started_at_unix_ms: 42};
+    expect(request.mock.calls.slice(-2)).toEqual([[{...target, body: copy}], [{...target, body: fresh}]]);
+  });
+
   it('preserves a history observer conflict and reads the snapshot from the same environment without a command', async () => {
     const bridge = bridgeFor(() => detailView());
     const adapter = createLocalEnvironmentFlowerSurfaceAdapter(bridge, { runtimeEnvironmentID: 'env-selected' });

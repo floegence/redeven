@@ -1472,6 +1472,7 @@ export function mapFlowerThreadSummary(raw: unknown, messages: readonly FlowerCh
     model_id: trim(record.model_id),
     working_dir: trim(record.working_dir),
     project_dir: trim(record.project_dir),
+    ...(!unavailable && record.persistent_side_threads === 'create' && record.side_context_only === true ? { side_context_only: true } : {}),
     ...(!unavailable && (record.persistent_side_threads === 'create' || record.persistent_side_threads === 'existing_only') ? { persistent_side_threads: record.persistent_side_threads } : {}),
     ...(trim(record.tessiven_canvas_id) ? { tessiven_canvas_id: trim(record.tessiven_canvas_id) } : {}),
     ...(Number(record.pinned_at_unix_ms ?? 0) > 0 ? { pinned_at_ms: Math.floor(Number(record.pinned_at_unix_ms)) } : {}),

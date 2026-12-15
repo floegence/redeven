@@ -1,5 +1,6 @@
 import { fromWireAIStopThreadResponse, toWireAIStopThreadRequest } from './ai';
 import { RpcError } from '@floegence/floe-webapp-protocol';
+import { freezeSideTurn } from '../../../../../../../flower_ui/src/sideConversation';
 import { decodeSideAdmission, decodeSideFollowUp, throwSideStartFailure } from './sideConversation';
 import { decodeSideDetail } from './sidePresentation';
 import { redevenV1TypeIds } from '../typeIds';
@@ -11,6 +12,18 @@ import {
 } from './ai';
 
 describe('Redeven v1 AI codec', () => {
+  it('matches the Go first-turn request keys for UTF-8 drafts in both workspace modes', async () => {
+    const draft = {
+      nonce:'nonce', storage_generation:'gen', question:'Explain 🌧', staging_scope_id:'scope',
+      passages:[{item_id:'item', source_sha256:'a'.repeat(64), reuse_snapshot:true, label:'Quote', text:'长沙'}],
+      attachment_ids:['file-b', 'file-a'],
+    };
+    const copy = await freezeSideTurn('parent', draft);
+    const fresh = await freezeSideTurn('parent', {...draft, context_only:true});
+    expect(copy.client_request_id).toBe('side1-b08995ce1d84bf4f18f5b9a481ea691895650624c360e5bbd8e6896ec9a3571e');
+    expect(fresh.client_request_id).toBe('side2-a62e4f777ff24bcfd77d0c341d4a132f9a58c2b7f78bf4d250969066e1fb7718');
+  });
+
   it('binds side receipts and history to the requested destination', () => {
     const ack = {client_request_id:'first', kind:'start', turn_id:'turn'};
     const receipt = {parent_id:'parent', child_id:'child', first_turn_ack:ack};
@@ -25,6 +38,7 @@ describe('Redeven v1 AI codec', () => {
     const failure = (code: number, message: string) => new RpcError({typeId:redevenV1TypeIds.ai.startSideTurn,code,message});
     expect(() => throwSideStartFailure(failure(601601,'1'), 2)).toThrow(expect.objectContaining({status:409,code:'SIDE_PASSAGE_CHANGED',data:{passage_index:1}}));
     expect(() => throwSideStartFailure(failure(601602,''), 2)).toThrow(expect.objectContaining({status:403,code:'SIDE_CREATION_DISABLED'}));
+    expect(() => throwSideStartFailure(failure(601604,'busy'), 0)).toThrow(expect.objectContaining({status:409,code:'SIDE_PARENT_WORKSPACE_BUSY'}));
     expect(() => throwSideStartFailure(failure(601603,'copy failed'), 0)).toThrow(expect.objectContaining({status:409,code:'SIDE_WORKING_FILES_NOT_PREPARED',message:'copy failed'}));
     for (const error of [failure(601601,'2'), failure(601601,'01'), failure(409,'1'), new Error('SIDE_PASSAGE_CHANGED')]) {
       expect(() => throwSideStartFailure(error, 2)).toThrow(error);

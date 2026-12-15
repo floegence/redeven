@@ -3,13 +3,16 @@ package ai
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -63,6 +66,239 @@ func TestUnpublishedSideForkIsNotAnOrdinaryOrphan(t *testing.T) {
 	id, found, err := s.threadRuntime.(flruntime.ThreadForkReader).LookupFork(ctx, input)
 	if err != nil || !found || id != side.ThreadID {
 		t.Fatalf("original side fork no longer recoverable: %s %v %v", id, found, err)
+	}
+}
+
+// The UI codec uses the same UTF-8 request vectors for both workspace modes.
+func TestSideWorkspaceRequestIdentity(t *testing.T) {
+	req := StartSideTurnRequest{
+		Nonce: "nonce", StorageGeneration: "gen", Question: "Explain 🌧", StagingScopeID: "scope",
+		Passages:      []SideTurnPassage{{ItemID: "item", SourceSHA256: strings.Repeat("a", 64), ReuseSnapshot: true, Label: "Quote", Text: "长沙"}},
+		AttachmentIDs: []string{"file-b", "file-a"},
+	}
+	if got := req.boundRequestID("parent"); got != "side1-b08995ce1d84bf4f18f5b9a481ea691895650624c360e5bbd8e6896ec9a3571e" {
+		t.Fatalf("legacy copy request changed: %s", got)
+	}
+	req.ContextOnly = true
+	if got := req.boundRequestID("parent"); got != "side2-a62e4f777ff24bcfd77d0c341d4a132f9a58c2b7f78bf4d250969066e1fb7718" {
+		t.Fatalf("context-only request changed: %s", got)
+	}
+}
+
+func TestSideCopyRejectsBusyParentWithoutWaiting(t *testing.T) {
+	server := newRealtimeTestServer(t, 0)
+	s := openRealtimeTestService(t, t.TempDir(), server.URL)
+	defer s.Close()
+	s.mu.Lock()
+	cfg := *s.cfg
+	cfg.SideThreadCreationEnabled = new(true)
+	s.cfg = &cfg
+	s.mu.Unlock()
+	ctx, meta := t.Context(), testSendTurnMeta()
+	parent, err := s.CreateThread(ctx, meta, "Parent", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := StartSideTurnRequest{Nonce: "copy-busy", Question: "Explain the output.", StorageGeneration: s.storageGeneration}
+	request.ClientRequestID = request.boundRequestID(parent.ThreadID)
+	release, err := s.taskFiles.acquire(ctx, parent.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	bounded, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	_, err = s.StartSideTurn(bounded, meta, parent.ThreadID, request)
+	if !errors.Is(err, ErrSideParentWorkspaceBusy) || bounded.Err() != nil {
+		t.Fatalf("expected immediate rejection while the parent tool holds its files, got %v", err)
+	}
+	release()
+	process, err := s.terminalProcessManager().Start(terminalProcessStartRequest{
+		ProcessID: "tp-held", EndpointID: meta.EndpointID, CatalogEndpointID: meta.EndpointID,
+		ThreadID: parent.ThreadID, RunID: "run-held", TurnID: "turn-held", ToolID: "terminal", ToolName: "terminal_exec",
+		Command: "read response", CwdAbs: parent.WorkingDir, Shell: "/bin/sh", Env: os.Environ(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.StartSideTurn(bounded, meta, parent.ThreadID, request); !errors.Is(err, ErrSideParentWorkspaceBusy) {
+		t.Fatalf("unreaped terminal without active read: %v", err)
+	}
+	if _, err := process.Terminate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	ack, err := s.StartSideTurn(ctx, meta, parent.ThreadID, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	releaseAgain, err := s.taskFiles.acquire(ctx, parent.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer releaseAgain()
+	releaseChild, err := s.taskFiles.acquire(ctx, ack.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer releaseChild()
+	replayCtx, stop := context.WithTimeout(ctx, 2*time.Second)
+	defer stop()
+	if replay, err := s.StartSideTurn(replayCtx, meta, parent.ThreadID, request); err != nil || replay.SideAdmission(parent.ThreadID) != ack.SideAdmission(parent.ThreadID) {
+		t.Fatalf("existing receipt blocked by a later file operation: %+v, %v", replay, err)
+	}
+}
+
+func TestSideContextDuringTerminalRead(t *testing.T) {
+	var calls atomic.Int32
+	childInputs := make(chan string, 3)
+	processID := make(chan string, 1)
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		if defs, _ := body["tools"].([]any); len(defs) > 0 {
+			raw, _ := json.Marshal(body["input"])
+			input := string(raw)
+			switch {
+			case strings.Contains(input, "private-question-938") || strings.Contains(input, "private-followup-572"):
+				childInputs <- input
+			case calls.Add(1) == 1:
+				writeEncodingIntegrationCall(w, "terminal_exec", "interactive", `{"command":"printf 'captured-%s' 4321; read response","description":"Wait for input","yield_ms":300}`)
+				return
+			case calls.Load() == 2:
+				result := localFeedbackWireResult(t, body, "interactive")
+				data, _ := result["data"].(map[string]any)
+				id, _ := data["process_id"].(string)
+				if id == "" || data["last_seq"] == nil {
+					t.Error("missing terminal process id or sequence")
+					return
+				}
+				processID <- id
+				args, _ := json.Marshal(map[string]any{"process_id": id, "after_seq": data["last_seq"]})
+				writeEncodingIntegrationCall(w, "terminal_read", "waiting", string(args))
+				return
+			}
+		}
+		writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "Recorded.")
+	}))
+	defer provider.Close()
+	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
+	opts.Config.SideThreadCreationEnabled = new(true)
+	s, err := NewService(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	meta := testSendTurnMeta()
+	parent, err := s.CreateThread(ctx, meta, "Parent", "openai/gpt-5-mini", "full_access", opts.AgentHomeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parentSpace, err := existingTaskFiles(opts.StateDir, parent.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(parentSpace.Scratch, "private.txt"), []byte("parent"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: parent.ThreadID, ClientRequestID: "parent-request", Input: RunInput{Text: "parent-question-731"}, Options: RunOptions{ToolAllowlist: []string{"terminal_exec", "terminal_read"}, PermissionType: "full_access"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		s.taskFiles.mu.Lock()
+		reading := calls.Load() == 2 && s.taskFiles.active[parent.ThreadID] > 0
+		s.taskFiles.mu.Unlock()
+		if reading && s.taskFilesProcessesBusy(meta.EndpointID, parent.ThreadID) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("terminal read did not start, provider calls=%d", calls.Load())
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	bounded, stop := context.WithTimeout(ctx, 3*time.Second)
+	defer stop()
+	req := StartSideTurnRequest{Question: "private-question-938", Nonce: "busy-parent", StorageGeneration: s.storageGeneration}
+	req.ClientRequestID = req.boundRequestID(parent.ThreadID)
+	if _, err := s.StartSideTurn(bounded, meta, parent.ThreadID, req); !errors.Is(err, ErrSideParentWorkspaceBusy) {
+		t.Fatalf("copy while terminal is reading: %v", err)
+	}
+	if _, found, err := s.threadRuntime.(flruntime.ThreadForkReader).LookupFork(ctx, flruntime.ForkThreadInput{SourceThreadID: identity.ThreadID(parent.ThreadID), ReferenceHistory: true, RequestKey: flruntime.RequestKey(sideRequestKey("fork", req.ClientRequestID))}); err != nil || found {
+		t.Fatalf("rejected copy created a fork: %v %v", found, err)
+	}
+	req.ContextOnly = true
+	if _, err := s.StartSideTurn(bounded, meta, parent.ThreadID, req); !errors.Is(err, ErrTurnIdempotencyConflict) {
+		t.Fatalf("changed mode accepted with copy request key: %v", err)
+	}
+	req.ClientRequestID = req.boundRequestID(parent.ThreadID)
+	ack, err := s.StartSideTurn(bounded, meta, parent.ThreadID, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replay, err := s.StartSideTurn(bounded, meta, parent.ThreadID, req); err != nil || replay.SideAdmission(parent.ThreadID) != ack.SideAdmission(parent.ThreadID) {
+		t.Fatalf("replay changed: %+v %v", replay, err)
+	}
+	space, err := existingTaskFiles(opts.StateDir, ack.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(space.Scratch, "private.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("child inherited a working file: %v", err)
+	}
+	select {
+	case input := <-childInputs:
+		for _, marker := range []string{"parent-question-731", "private-question-938", "fresh scratch directory", "captured-4321", "Working directory: " + space.Scratch} {
+			if !strings.Contains(input, marker) {
+				t.Errorf("missing %q in child provider input", marker)
+			}
+		}
+	case <-ctx.Done():
+		t.Fatal("missing child provider request")
+	}
+	if !s.taskFilesProcessesBusy(meta.EndpointID, parent.ThreadID) || s.taskFilesProcessesBusy(meta.EndpointID, ack.ThreadID) {
+		t.Fatal("terminal ownership changed")
+	}
+	if _, err := s.terminalProcessManager().Write(<-processID, "finished\n"); err != nil {
+		t.Fatal(err)
+	}
+	waitForFloretThreadIdle(t, s.threadRuntime, identity.ThreadID(parent.ThreadID))
+	waitForFloretThreadIdle(t, s.threadRuntime, identity.ThreadID(ack.ThreadID))
+	if _, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: parent.ThreadID, ClientRequestID: "later-parent", Input: RunInput{Text: "later-parent-message-674"}}); err != nil {
+		t.Fatal(err)
+	}
+	waitForFloretThreadIdle(t, s.threadRuntime, identity.ThreadID(parent.ThreadID))
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := NewService(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if replay, err := reopened.StartSideTurn(ctx, meta, parent.ThreadID, req); err != nil || replay.SideAdmission(parent.ThreadID) != ack.SideAdmission(parent.ThreadID) {
+		t.Fatalf("context-only restart replay: %+v %v", replay, err)
+	}
+	bound, err := reopened.OpenSideThread(ctx, meta, parent.ThreadID, ack.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reopened.SendUserTurn(bound, meta, SendUserTurnRequest{ThreadID: ack.ThreadID, ClientRequestID: "later-child", Input: RunInput{Text: "private-followup-572"}}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case input := <-childInputs:
+		if strings.Contains(input, "later-parent-message-674") || !strings.Contains(input, "private-followup-572") || !strings.Contains(input, "captured-4321") {
+			t.Error("child lost its original context or ingested later parent history")
+		}
+	case <-ctx.Done():
+		t.Fatal("missing child continuation")
 	}
 }
 
@@ -336,7 +572,7 @@ func TestSideFirstTurnReplayAcrossRestart(t *testing.T) {
 	}
 	// A canonical but unpublished child participates in the same review.
 	key := sideRequestKey("fork", "interrupted-sibling")
-	extra := taskForkSource{ThreadID: parent.ThreadID, SideRequestKey: key, SideUserHash: sideUserHash(meta.UserPublicID)}
+	extra := taskForkSource{ContextOnly: true, ThreadID: parent.ThreadID, SideRequestKey: key, SideUserHash: sideUserHash(meta.UserPublicID)}
 	base, _, _, err = stageForkSnapshot(ctx, dir, key, extra, true)
 	if err != nil {
 		t.Fatal(err)
