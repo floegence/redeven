@@ -339,7 +339,9 @@
   opacity: 0;
   transition: opacity 100ms ease-out, background-color 100ms ease-out;
 }
-.git-workspace-tree__row:is(:hover, :focus-within, .git-browser-selection-surface) .git-workspace-tree__actions button,
+.git-workspace-tree__row:hover .git-workspace-tree__actions button,
+.git-workspace-tree__row:focus-within .git-workspace-tree__actions button,
+.git-workspace-tree__row.git-browser-selection-surface .git-workspace-tree__actions button,
 .git-workspace-tree__actions button[aria-busy='true'] { opacity: 1; }
 .git-workspace-tree__recovery { display: flex; align-items: center; gap: 6px; padding: 8px; font-size: 12px; color: var(--muted-foreground); }
 @media (hover: none) { .git-workspace-tree__actions button { opacity: 1; } }

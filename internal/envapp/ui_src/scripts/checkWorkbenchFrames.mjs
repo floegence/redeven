@@ -284,6 +284,9 @@ async function qualify() {
         control = page.locator(`[data-activity-more-open="${id}"]:visible`);
       }
       await measureSwitch(id, control, content, visit);
+      if (id === 'ports' || id === 'apps') {
+        assert(await content.evaluate(input => input === input.ownerDocument.activeElement), `${id} did not focus its input on ${visit} visit`);
+      }
       if (id === 'apps') await show(rail('terminal'), terminal);
     }
   }

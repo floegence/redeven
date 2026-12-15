@@ -62,6 +62,19 @@ export default defineConfig({
       },
     },
   }, solid({ babel: { compact: true } }), tailwindcss(), chunkModuleManifest(), pdfAssetsPlugin()],
+  css: {
+    postcss: {
+      plugins: [{
+        // Tailwind inlines Floe's chat styles. A :focus-within inside :is() before
+        // a descendant combinator makes WebKit invalidate the retained canvas.
+        postcssPlugin: 'floe-local-chat-focus',
+        Rule(rule) {
+          if (!/^\.chat-message-item:is\(:hover,\s*:focus-within\) \.chat-message-footer$/.test(rule.selector)) return;
+          rule.selector = '.chat-message-item:hover .chat-message-footer, .chat-message-item:focus-within .chat-message-footer';
+        },
+      }],
+    },
+  },
   resolve: {
     alias: [
       { find: /^@floegence\/redevplugin-ui\/(plugin|agent-conversation)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/@floegence/redevplugin-ui/dist/$1.js') },

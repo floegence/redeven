@@ -1440,7 +1440,8 @@
 .flower-side-status[data-status="syncing"] { --status-ink: var(--primary); }
 .flower-side-row-meta time { font-variant-numeric: tabular-nums; }
 .flower-side-list .flower-side-delete { position: absolute; inset-inline-end: .25rem; bottom: .25rem; width: 2.5rem; height: 2.5rem; color: var(--muted-foreground); opacity: .64; transition: color 150ms ease, background-color 150ms ease, opacity 150ms ease; }
-.flower-side-list li:is(:hover,:focus-within) .flower-side-delete { opacity: 1; }
+.flower-side-list li:hover .flower-side-delete,
+.flower-side-list li:focus-within .flower-side-delete { opacity: 1; }
 .flower-side-delete:is(:hover,:focus-visible) { color: var(--error); background: color-mix(in srgb, var(--error) 9%, transparent); }
 .flower-side-detail { display: contents; }
 .flower-side-detail[data-first-entry] { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: min(56vh, 34rem); justify-content: center; gap: .75rem; padding: clamp(.75rem, 5cqi, 2.5rem); overflow: auto; }
@@ -6334,8 +6335,10 @@ button.flower-chat-md-link {
   pointer-events: none;
 }
 
-.flower-approval-command:is(:hover, :focus-within) .flower-approval-copy-btn,
-.flower-approval-card .flower-approval-body:is(:hover, :focus-within) .flower-approval-copy-btn,
+.flower-approval-command:hover .flower-approval-copy-btn,
+.flower-approval-command:focus-within .flower-approval-copy-btn,
+.flower-approval-card .flower-approval-body:hover .flower-approval-copy-btn,
+.flower-approval-card .flower-approval-body:focus-within .flower-approval-copy-btn,
 .flower-approval-copy-btn[data-copied='true'] {
   opacity: 1;
   pointer-events: auto;
@@ -7854,9 +7857,15 @@ button.flower-chat-md-link {
 }
 
 @media (hover: hover) {
-  .flower-workspace-approved ~ .flower-activity-detail-section .flower-activity-terminal-header:not(:hover, :focus-within) [data-copied='false'] {
+  .flower-workspace-approved ~ .flower-activity-detail-section .flower-activity-terminal-header [data-copied='false'] {
     opacity: 0;
     pointer-events: none;
+  }
+
+  .flower-workspace-approved ~ .flower-activity-detail-section .flower-activity-terminal-header:hover [data-copied='false'],
+  .flower-workspace-approved ~ .flower-activity-detail-section .flower-activity-terminal-header:focus-within [data-copied='false'] {
+    opacity: 1;
+    pointer-events: auto;
   }
 }
 
