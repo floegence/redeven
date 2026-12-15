@@ -110,12 +110,14 @@ it.each(['receipt', 'current'])('keeps the first message and composer beside the
   const loadTaskFiles = vi.fn();
   const s = await setup({ newThread: true, generation: generation.promise, overrides: { loadTaskFiles, listRunningCommands } });
   s.runtime.style.height = '850px';
+  const toggle = () => s.runtime.querySelector<HTMLButtonElement>('.flower-thread-status-toggle');
+  const panel = () => s.runtime.querySelector<HTMLElement>('.flower-status-panel');
   const files = () => s.runtime.querySelector<HTMLButtonElement>('.flower-status-shortcut[aria-haspopup="dialog"]');
   await document.fonts.ready;
   const composer = s.runtime.querySelector<HTMLElement>('.flower-composer')!;
   const stack = s.runtime.querySelector<HTMLElement>('.flower-transcript-stack')!;
   await waitFor(() => stack.getBoundingClientRect().left === composer.getBoundingClientRect().left);
-  expect(s.runtime.querySelector('.flower-thread-status-toggle')).toBeNull();
+  expect(toggle()).toBeNull();
   const text = 'Weather in Changsha';
   s.type(text);
   s.submit();
@@ -124,13 +126,17 @@ it.each(['receipt', 'current'])('keeps the first message and composer beside the
   const bubble = () => s.runtime.querySelector<HTMLElement>(`[data-flower-message-id="${id}"] .flower-message-bubble-user`);
   const right = bubble()!.getBoundingClientRect().right;
   const left = composer.getBoundingClientRect().left;
-  const panel = s.runtime.querySelector<HTMLElement>('.flower-status-panel')!;
-  expect(getComputedStyle(panel).opacity).toBe('1');
-  expect(panel.getBoundingClientRect().left).toBeGreaterThan(right);
+  const cardLeft = panel()!.getBoundingClientRect().left;
+  const toggleLeft = toggle()!.getBoundingClientRect().left;
+  expect(getComputedStyle(panel()!).opacity).toBe('1');
+  expect(cardLeft).toBeGreaterThan(right);
   let maxShift = 0, frame = 0;
   const sample = () => {
-    maxShift = Math.max(maxShift, Math.abs((bubble()?.getBoundingClientRect().right ?? 0) - right),
-      Math.abs(composer.getBoundingClientRect().left - left));
+    maxShift = Math.max(maxShift,
+      Math.abs((bubble()?.getBoundingClientRect().right ?? 0) - right),
+      Math.abs(composer.getBoundingClientRect().left - left),
+      Math.abs((panel()?.getBoundingClientRect().left ?? 0) - cardLeft),
+      Math.abs((toggle()?.getBoundingClientRect().left ?? 0) - toggleLeft));
     frame = requestAnimationFrame(sample);
   };
   sample();
@@ -149,7 +155,7 @@ it.each(['receipt', 'current'])('keeps the first message and composer beside the
   await waitForCommittedSelection(s.runtime, s.initial.thread_id);
   if (confirmation === 'current') s.receipt(0);
   await new Promise(requestAnimationFrame);
-  console.info('First message layout', { confirmation, right, left, maxShift });
+  console.info('First message layout', { confirmation, right, left, cardLeft, toggleLeft, maxShift });
   expect(maxShift).toBeLessThanOrEqual(1);
   expect(files()?.disabled).toBe(false);
   expect(new Set(listRunningCommands.mock.calls.map(([id]) => id))).toEqual(new Set([s.initial.thread_id]));

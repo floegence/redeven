@@ -16755,12 +16755,18 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const taskMaterialSourceAction = createMemo(() => mainReading.current() ? showTaskMaterialSource : undefined);
   const openThreadFiles = () => { setTaskFilesInitialView('files'); setTaskFilesOpen(true); };
   const openThreadSubagents = (source: HTMLElement) => { subagentTriggerRef = source; openSubagents(); };
+  // Use the same layout for the header and the card from the first visible
+  // message. Only a confirmed thread can supply commands or enable shortcuts.
+  const statusSideShortcut = () => Boolean(sideParent() || (props.adapter.sideConversations && readingAuthorized()
+    && (selectedComposerPendingSend() || acceptedComposerSettings() || selectedThread()?.settings_revision === 0)));
+  const statusShortcuts = () => Boolean(props.adapter.loadTaskFiles || statusSideShortcut());
+  const conversationActionKey = () => selectedThreadID() || (selectedComposerPendingSend() && statusShortcuts() && pendingDraftKey());
   const connectionAction = { id: 'connections', visible: () => Boolean(!headerIsland() && computerUseEnabled() && selectedThreadID() && props.adapter.computerManagement),
     label: () => copy().computer.title, icon: () => <Link class="h-4 w-4" aria-hidden="true" />,
     run: () => setComputerDialog('settings') };
   const settingsAction = { id: 'settings', visible: () => props.modelManagement !== false, label: () => copy().chat.settingsLabel,
     icon: () => headerIsland() ? <IslandGlyph kind="settings"/> : <Settings class="h-4 w-4" aria-hidden="true" />, run: openSettings };
-  const headerMoreActions = createMemo(() => presentation() === 'full' && selectedThreadID() && !props.embeddedConversation
+  const headerMoreActions = createMemo(() => presentation() === 'full' && conversationActionKey() && !props.embeddedConversation
     ? [connectionAction, settingsAction].filter(action => action.visible()) : []);
   const headerActionDefinitions: readonly (Omit<FlowerConversationAction, 'label' | 'disabled'> & {
     visible: Accessor<boolean>;
@@ -16789,13 +16795,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       id: action.id, label: action.label(), icon: action.icon, disabled: action.disabled?.(), run: action.run,
     })));
 
-  // The first message is visible before a receipt identifies its thread. Show the
-  // host's shortcuts with that message, but wait for the parent to authorize them.
-  const statusSideShortcut = () => Boolean(sideParent() || (props.adapter.sideConversations && readingAuthorized()
-    && (selectedComposerPendingSend() || acceptedComposerSettings() || selectedThread()?.settings_revision === 0)));
-  const statusShortcuts = () => Boolean(props.adapter.loadTaskFiles || statusSideShortcut());
-  const statusSession = () => conversationToolsVisible() && (transcriptVisible() || settingsPresent())
-    && (selectedThreadID() || (selectedComposerPendingSend() && statusShortcuts() && pendingDraftKey()));
+  const statusSession = () => conversationToolsVisible() && (transcriptVisible() || settingsPresent()) && conversationActionKey();
   const statusLayout = createFlowerStatusLayout(pendingThreadSelection, () => Boolean(statusSession() && (statusShortcuts() || selectedChildCount())));
   const statusToggle = statusLayout.toggle;
   const threadStatusCard = () => (
