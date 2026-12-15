@@ -44,6 +44,7 @@
   color: var(--primary);
   background: color-mix(in srgb, var(--primary) 10%, transparent);
 }
+.redeven-gateway-onboarding-choices > button > .redeven-gateway-mark:first-child { padding: .5625rem; }
 .redeven-gateway-onboarding-choices > button > svg:last-child { width: 1rem; height: 1rem; color: var(--muted-foreground); }
 .redeven-gateway-onboarding-choices > button > span { font-size: var(--floe-type-control); font-weight: 400; line-height: 1.55; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .redeven-gateway-onboarding-choices strong { display: block; color: var(--foreground); margin-bottom: .2rem; font-weight: 600; font-size: var(--floe-type-body); }

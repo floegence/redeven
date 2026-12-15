@@ -4,6 +4,7 @@ import {RuntimeCloudConnections} from './RuntimeCloudConnections';
 import { DesktopTargetFeedback } from './DesktopTargetFeedback';
 import { runtimeGatewayAccessPresentation } from '../shared/runtimeGatewayAccessPresentation';
 import { RuntimeGatewayConnectionsDialog } from './RuntimeGatewayConnectionsDialog';
+import { GatewayMark } from './GatewayMark';
 
 import type { RuntimeServiceCloudLinkBinding } from '../shared/runtimeService';
 import type { RuntimeGatewayAttachment } from '../shared/runtimeService';
@@ -125,7 +126,7 @@ const environmentAccessIcons = {
   provider_environment: Cloud,
   ssh_environment: Terminal,
   wsl_environment: Terminal,
-  gateway_environment: Link,
+  gateway_environment: () => <GatewayMark monochrome />,
   external_local_ui: Link,
 };
 
@@ -630,7 +631,7 @@ export function EnvironmentCardsPanel(
     const items = createMemo(() => memberIDs().map(ownerID => {
       if (ownerID === gatewayTabID()) return {id:ownerID, domId:tabID(ownerID), panelId:panelID(ownerID), label:props.i18n.t('environmentCenter.accessTabs.gateway'), fullName:props.i18n.t('gatewayConnections.tab'), icon:(
         <span class="redeven-owner-tab-icon" role="img" title={props.i18n.t('gatewayConnections.tab')} aria-label={props.i18n.t('environmentCenter.accessTabStatus', { name: props.i18n.t('gatewayConnections.tab'), status: props.i18n.t(`gatewayMembership.${gatewayMember()?.phase ?? 'not_joined'}`) })}>
-          <Link aria-hidden="true" />
+          <GatewayMark monochrome />
         </span>
       )};
       const entry = () => projectedEntriesByID()[ownerID]!;

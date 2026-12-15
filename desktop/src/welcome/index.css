@@ -3094,10 +3094,10 @@ pre,
   height: 2.75rem;
   border-radius: .875rem;
   color: var(--primary);
-  background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 18%, var(--card)), color-mix(in srgb, var(--primary) 6%, var(--card)));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 14%, transparent), inset 0 2px 1px rgb(255 255 255 / .12);
+  background: linear-gradient(145deg, color-mix(in srgb, #5499ff 12%, var(--card)), color-mix(in srgb, #866eff 10%, var(--card)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 10%, transparent);
 }
-.redeven-gateway-card__mark > svg { width: 1.625rem; height: 1.625rem; color: inherit; }
+.redeven-gateway-card__mark > svg { width: 64%; height: 64%; }
 .redeven-gateway-card__actions { padding: 0 var(--gateway-inset) 1.125rem; }
 .redeven-gateway-enrollment-actions {
   display: grid;
@@ -3152,11 +3152,24 @@ pre,
 .redeven-gateway-card__identity-text { flex: 1; min-width: 0; }
 
 .redeven-gateway-mark {
+  --gateway-front-light: #279ff5;
+  --gateway-front-shadow: #5146eb;
+  --gateway-side-light: #9669ff;
+  --gateway-side-shadow: #4431c6;
   display: block;
   width: 1.5rem;
   height: 1.5rem;
   flex: 0 0 auto;
-  color: inherit;
+}
+html.dark .redeven-gateway-mark {
+  --gateway-front-light: #97e3ff;
+  --gateway-front-shadow: #7086ff;
+  --gateway-side-light: #dbc1ff;
+  --gateway-side-shadow: #9876ff;
+}
+:root[data-floe-theme-features~='high-contrast'] .redeven-gateway-mark > path { fill: currentColor; }
+@media (forced-colors: active) {
+  .redeven-gateway-mark > path { fill: currentColor; }
 }
 
 .redeven-gateway-card__connection {
@@ -3288,8 +3301,15 @@ pre,
     border-color: color-mix(in srgb, var(--primary) 22%, var(--border));
     box-shadow: 0 4px 8px rgb(12 23 52 / .035), 0 10px 24px rgb(12 23 52 / .05);
   }
-  .redeven-gateway-card__mark path:last-child { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
-  .redeven-gateway-card__identity:has(button:is(:hover, :focus-visible)) .redeven-gateway-card__mark path:last-child { transform: translateX(2px); }
+  .redeven-gateway-mark__door {
+    transform-box: fill-box;
+    transform-origin: left center;
+    transition: transform 200ms cubic-bezier(.2,.8,.2,1);
+  }
+  .redeven-gateway-card__identity:has(button:is(:hover, :focus-visible)) .redeven-gateway-mark__door,
+  .redeven-gateway-onboarding-choices > button:enabled:is(:hover, :focus-visible) .redeven-gateway-mark__door {
+    transform: scaleX(.7) skewY(-8deg);
+  }
 }
 
 .redeven-gateway-permission__control {

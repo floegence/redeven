@@ -106,6 +106,7 @@ try {
      return elements.map(element=>({width:element.getBoundingClientRect().width,height:element.getBoundingClientRect().height,rem}));
     });
     assert.equal(icons.length,3);
+    assert.equal(await card.getByRole('tab').nth(2).locator('[data-gateway-mark]').count(),1,'Gateway uses its own mark in the access tabs');
     assert.ok(icons.every(icon=>Math.abs(icon.width-icon.rem*.875)<.5 && Math.abs(icon.height-icon.rem*.875)<.5),JSON.stringify(icons));
     const bounds=await card.boundingBox();
     for(const tab of await card.getByRole('tab').all()) {
@@ -150,7 +151,7 @@ try {
     const join=page.getByRole('dialog');await join.waitFor();
     assert.equal(await join.getByRole('button',{name:i18n.t('gatewayJoin.connectAndContinue'),exact:true})
      .evaluate(button=>!!button.closest('.redeven-gateway-connect-stage')),true,'connect stays with its guidance');
-    assert.deepEqual(await join.locator('.redeven-gateway-join-actions button').allTextContents(),[i18n.t('common.cancel')]);
+    assert.deepEqual(await join.locator('.redeven-gateway-join-actions').getByRole('button').allTextContents(),[i18n.t('common.cancel')]);
     const initialLayout=await wizardLayout(join);
     await assertWizardTypography(join);
     await holdAction(page);
