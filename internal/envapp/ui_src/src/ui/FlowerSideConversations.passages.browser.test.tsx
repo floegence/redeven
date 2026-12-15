@@ -1995,6 +1995,14 @@ it('pages side conversations inside the status card and animates only arriving r
   const more = () => root.querySelector<HTMLButtonElement>('.flower-status-side-more');
   await waitFor(() => !!more() && rows()[0]?.offsetHeight >= 28);
   const original = rows()[0]!;
+  const heading = root.querySelector('.flower-side-trigger')!;
+  const left = (element: Element, selector: string) => element.querySelector(selector)!.getBoundingClientRect().left;
+  const expectAligned = (row: Element) => {
+    expect(left(row, 'svg')).toBeCloseTo(left(heading, 'svg'), 1);
+    expect(left(row, 'span')).toBeCloseTo(left(heading, 'span'), 1);
+  };
+  expectAligned(original);
+  expectAligned(more()!);
   expect(root.querySelector('.flower-status-side-actions .flower-header-icon-button')).toBeNull();
   await userEvent.click(more()!);
   expect(list.mock.lastCall?.slice(0, 2)).toEqual([parent.thread_id, 'next']);
@@ -2002,11 +2010,16 @@ it('pages side conversations inside the status card and animates only arriving r
   more()!.focus();
   await userEvent.keyboard('{Enter}');
   expect(list.mock.lastCall?.slice(0, 2)).toEqual([parent.thread_id, 'next']);
+  // Deliver the page on a frame boundary and sample the next layout frame
+  // before the short entrance animation can finish between timer polls.
+  await new Promise(requestAnimationFrame);
   next.resolve({ threads: [second] });
-  await waitFor(() => rows().length === 2);
+  await next.promise;
+  await new Promise(requestAnimationFrame);
+  expect(rows()).toHaveLength(2);
   const arrival = rows()[1]!.closest('.flower-status-disclosure')!;
-  await waitFor(() => arrival.getAnimations().length > 0);
   const animation = arrival.getAnimations()[0]!;
+  expect(animation).toBeDefined();
   animation.pause();
   animation.currentTime = Number(animation.effect!.getTiming().duration) / 2;
   expect(arrival.getBoundingClientRect().height).toBeGreaterThan(0);
@@ -2016,6 +2029,8 @@ it('pages side conversations inside the status card and animates only arriving r
   await waitFor(() => arrival.getBoundingClientRect().height === original.offsetHeight);
   await waitFor(() => !more());
   expect(document.activeElement).toBe(rows()[1]);
+  expectAligned(rows()[1]!);
+  expectAligned(root.querySelector('.flower-status-card > .flower-status-shortcut')!);
   expect(side.open).not.toHaveBeenCalled();
   expect(root.querySelector('.flower-side-conversation')).toBeNull();
   await page.screenshot({ element: root.querySelector('.flower-status-float')!, path: '__screenshots__/side-status-zh.png' });

@@ -6,7 +6,7 @@ import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
-import { Check, ChevronLeft, Copy, ExternalLink, Pencil, Plus, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
+import { Check, ChevronDown, ChevronLeft, Copy, ExternalLink, Pencil, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
 import { CircleAlert, CircleCheck, CircleStop, Eye, LoaderCircle, MessageCircle, MessageCircleReply, ShieldQuestionMark } from 'lucide-solid';
 import { FlowerThreadWave } from './FlowerThreadWave';
 import { StatusDisclosure, StatusRows } from './FlowerThreadStatus';
@@ -842,9 +842,10 @@ export function createFlowerSideConversations(options: {
       </button>
     }</StatusRows>
     <StatusDisclosure open={hasListAction()} initialOpen={untrack(hasListAction)} reducedMotion={reducedMotion}>
-      <button type="button" class="flower-status-overflow flower-status-side-more" aria-disabled={moreBusy()} aria-busy={moreBusy()}
+      <button type="button" class="flower-status-shortcut flower-status-side-more" aria-disabled={moreBusy()} aria-busy={moreBusy()}
         title={listError() || undefined} onClick={event => cursor() ? void more(event.currentTarget) : refreshList()}>
-        {listError() ? copy().taskFiles.retry : moreBusy() ? copy().threadList.sideSyncing : copy().threadList.sideMore}
+        <Show when={listError()} fallback={<ChevronDown aria-hidden="true"/>}><Refresh aria-hidden="true"/></Show>
+        <span>{listError() ? copy().taskFiles.retry : moreBusy() ? copy().threadList.sideSyncing : copy().threadList.sideMore}</span>
       </button>
     </StatusDisclosure>
   </>;

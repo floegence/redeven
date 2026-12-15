@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation sidebar
 tags: [flower, sidebar, navigation, pins, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -27,7 +27,7 @@ When the chat viewport fits the full reading column, status card, trailing inset
 
 In compact layouts, center the column across the chat and open a temporary sheet above the composer on request. Reading, moving focus outside the sheet, clicking elsewhere in the chat or switching conversations dismisses it. Down Arrow enters the panel and Escape restores button focus.
 
-The status card lists the selected parent’s side conversations beneath the heading. Each row pairs a chat icon with one line of text, using the sidebar fade at the clipping edge. Activating a row opens that child directly in the [private pane](adaptive-desktop-layout.md) and keeps the parent selected. The card and pane share list pages and ThreadIDs. Rows enter and leave in place with the same motion as commands. The heading opens the full list and the plus starts a draft when allowed.
+The status card lists the selected parent’s side conversations beneath the heading. Chat icons and single-line titles align with the heading and file shortcut. Long titles use the sidebar fade at the clipping edge. Activating a row opens that child directly in the [private pane](adaptive-desktop-layout.md) and keeps the parent selected. The card and pane share list pages and ThreadIDs. Rows enter and leave in place with the same motion as commands. The heading opens the full list and the plus starts a draft when allowed.
 
 Opening an empty, confirmed list focuses the first-message composer when creation is allowed. Loading, errors and pending synchronization have distinct states. Send starts the child. If the result is unknown, explicit retry reuses the frozen first request. Full-list rows keep their ThreadID identity across refreshes, and Back restores focus to the selected row if present. Each pairs a status icon with a title of up to three lines, status text and recency. The delete control appears on hover or keyboard focus and stays visible on touchscreens. Rows and the composer move with the pane as a unit.
 

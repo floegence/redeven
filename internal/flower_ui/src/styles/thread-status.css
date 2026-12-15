@@ -102,8 +102,7 @@
 .flower-status-shortcut, .flower-status-row { display: flex; width: 100%; align-items: center; gap: .4375rem; min-height: max(28px, 1.75rem); text-align: start; }
 .flower-status-shortcut > svg, .flower-status-row > svg { flex: none; width: .8125rem; height: .8125rem; color: var(--muted-foreground); }
 .flower-status-shortcut > span:first-of-type, .flower-status-row > span { flex: 1; min-width: 0; }
-.flower-status-card .flower-status-side-row { padding-inline-start: 1.25rem; }
-.flower-status-card .flower-status-side-more { padding-inline-start: 2.5rem; font-size: .6875rem; }
+.flower-status-card .flower-status-side-more { color: var(--muted-foreground); }
 .flower-status-card .flower-status-side-row[aria-current] { background: color-mix(in srgb, var(--primary) 12%, transparent); }
 .flower-status-side-row:is(:hover, :focus-visible, [aria-current]) > svg { color: var(--primary); }
 .flower-status-side-row:disabled { opacity: .55; cursor: default; }
