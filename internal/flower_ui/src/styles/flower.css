@@ -1968,6 +1968,8 @@
   padding: 0.25rem;
 }
 
+.flower-composer-more-row[hidden] { display: none; }
+
 .flower-composer-more-row:focus-within {
   background: color-mix(in srgb, var(--primary) 6%, transparent);
 }
@@ -2772,8 +2774,8 @@
 }
 
 .flower-permission-menu {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   width: max-content;
   min-width: min(12rem, calc(100vw - 2rem));
   max-width: 100%;
@@ -2785,6 +2787,49 @@
   border-radius: var(--floe-radius-panel);
   background: var(--floe-plane-float);
   padding: 0.3125rem;
+}
+
+.flower-composer-more-panel > .flower-permission-menu {
+  width: 100%;
+  min-width: 0;
+  max-height: calc(var(--floe-anchored-layer-max-height, 50dvh) - 0.7rem - 2px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.flower-permission-back {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding-inline: 0.625rem;
+  color: var(--muted-foreground);
+  font-size: var(--floe-type-supporting);
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+  border-radius: var(--floe-radius-control);
+}
+.flower-permission-back:is(:active, :focus-visible) { background: var(--muted); color: var(--foreground); }
+
+.flower-permission-description {
+  flex: none;
+  max-height: min(6rem, 22dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  margin: 0 0.625rem 0.5rem;
+  color: var(--muted-foreground);
+  font-size: var(--floe-type-supporting);
+  line-height: 1.5;
+}
+
+.flower-permission-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 0.125rem;
 }
 
 .flower-workspace-settings {
@@ -13034,6 +13079,15 @@ button.flower-attachment-preview-trigger:disabled {
 }
 
 @media (max-width: 767px), (pointer: coarse) {
+  /* Make the label and whitespace part of the same touch target. */
+  .flower-composer-more-row[data-flower-composer-more-item='permission'] { position: relative; }
+  .flower-composer-more-row .flower-permission-selector { position: static; }
+  .flower-composer-more-row button.flower-permission-trigger:enabled::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
   .flower-composer-more-control .flower-permission-trigger,
   .flower-permission-menu-item,
   .flower-workspace-settings {

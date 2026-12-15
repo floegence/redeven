@@ -321,6 +321,13 @@ it.each([
   const bounds = menu.getBoundingClientRect();
   expect(bounds.left).toBeGreaterThanOrEqual(0);
   expect(bounds.right).toBeLessThanOrEqual(width);
+  if (width === 320) {
+    await userEvent.keyboard('{End}');
+    await waitFor(() => Boolean(menu.querySelector('.flower-permission-description')));
+    expect(document.querySelector('.flower-permission-tooltip')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    expect(menu.querySelector('.flower-permission-description')).toBeNull();
+  }
   await userEvent.keyboard('{Escape}');
   await expect.poll(() => document.activeElement).toBe(trigger);
   expect(document.querySelector('.flower-permission-menu:not([inert])')).toBeNull();

@@ -69,6 +69,8 @@ describe('Flower mobile navigation', () => {
     expect(label.scrollWidth).toBe(label.clientWidth);
     await userEvent.click(permission);
     const menu = document.querySelector<HTMLElement>('.flower-permission-menu')!;
+    expect(panel.contains(menu)).toBe(true);
+    expect(document.querySelector('.flower-permission-menu-layer')).toBeNull();
     const bounds = menu.getBoundingClientRect();
     expect(bounds.left).toBeGreaterThanOrEqual(0);
     expect(bounds.right).toBeLessThanOrEqual(width);

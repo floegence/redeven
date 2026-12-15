@@ -30,7 +30,10 @@ export function createPermissionHint() {
     if (visible()) timer = setTimeout(hide, 140);
   };
   const startPress = (event: PointerEvent, mode: FlowerPermissionType) => {
-    hide();
+    // Keep an inline preview in place until the new gesture resolves. Removing
+    // it on pointer down can move another option under the release point.
+    cancelTimer();
+    press = undefined;
     suppressClick = !event.isPrimary;
     if (event.pointerType === 'mouse' || !event.isPrimary) return;
     press = event;

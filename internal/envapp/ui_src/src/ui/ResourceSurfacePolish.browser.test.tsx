@@ -134,7 +134,8 @@ it.each([{ width: 320, viewport: 320 }, { width: 544, viewport: 544 }, { width: 
   expect(resolveWorkbenchWheelRouting({ target: menu, disablePanZoom: false, selectedWidgetId: 'permission-widget' }).kind).toBe('local_surface');
   await userEvent.keyboard('{End}');
   await expect.poll(() => document.activeElement).toBe(menu.querySelector('[data-permission-type=full_access]'));
-  const hint = () => runtime.querySelector<HTMLElement>('.flower-permission-tooltip');
+  const hintSelector = viewport < 768 ? '.flower-permission-description' : '.flower-permission-tooltip';
+  const hint = () => runtime.querySelector<HTMLElement>(hintSelector);
   await expect.poll(() => hint()?.textContent).toBe(longDescription);
   const panel = hint()!;
   expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
@@ -143,7 +144,7 @@ it.each([{ width: 320, viewport: 320 }, { width: 544, viewport: 544 }, { width: 
   const wheel = commands as unknown as {
     wheelScrollRegion: (request: { regionSelector: string; deltaY: number }) => Promise<{ before: number; after: number }>;
   };
-  const { before, after } = await wheel.wheelScrollRegion({ regionSelector: '.flower-permission-tooltip', deltaY: 150 });
+  const { before, after } = await wheel.wheelScrollRegion({ regionSelector: hintSelector, deltaY: 150 });
   expect(after).toBeGreaterThan(before);
   expect(resolveWorkbenchWheelRouting({ target: panel, disablePanZoom: false, selectedWidgetId: 'permission-widget' }).kind).toBe('local_surface');
   await userEvent.keyboard('{Escape}');
