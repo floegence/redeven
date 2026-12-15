@@ -324,7 +324,8 @@ describe('bounded Flower history', () => {
     disconnect.resolve();
     await waitFor(() => attempts === 2 && history.mock.calls.length === 2);
     expect(history.mock.calls[0][1]).toMatchObject({ observer_id: 'observer-1', reading_revision: expect.any(Number) });
-    expect(history.mock.calls[1][1]).toEqual({ reading_tail: true });
+    expect(history.mock.calls[0][1].committed_only).toBeUndefined();
+    expect(history.mock.calls[1][1]).toEqual({ reading_tail: true, committed_only: true });
     expect(root.querySelector('.flower-history-message .flower-message-bubble')).toBe(bubble);
     expect(root.querySelector('.flower-thread-loading')).toBeNull();
     ready.resolve();
@@ -332,6 +333,7 @@ describe('bounded Flower history', () => {
     await new Promise(resolve => setTimeout(resolve, 100));
     expect(history).toHaveBeenCalledTimes(3);
     expect(history.mock.calls[2][1]).toMatchObject({ observer_id: 'observer-2', reading_revision: expect.any(Number) });
+    expect(history.mock.calls[2][1].committed_only).toBeUndefined();
     expect(root.querySelector('.flower-history-message .flower-message-bubble')).toBe(bubble);
     expect(root.querySelector('textarea')).toBe(editor);
     expect(editor.value).toBe('Preserve this unsent draft');
