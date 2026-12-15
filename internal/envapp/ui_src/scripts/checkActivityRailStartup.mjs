@@ -36,7 +36,7 @@ try {
       await trustBuiltDistWebTransport(page, tls);
       if (scenario === 'unknown') await page.route('**/api/local/access/status', async route => { await identity.promise; await route.continue(); });
       if (scenario === 'locked') await page.route('**/api/local/access/status', route => route.fulfill({ json: { password_required: true, unlocked: false } }));
-      await page.addInitScript(({ environment, pin, order, benchmark, scenario }) => {
+      await page.addInitScript(({ environment, benchmark, scenario }) => {
         if (scenario === 'unknown') {
           sessionStorage.setItem('redeven_env_public_id', 'previous');
           localStorage.setItem('redeven.app-dock-pins:previous', JSON.stringify({ schemaVersion: 2, activityInventoryKeys: ['instance:previous-target'], workbenchInventoryKeys: [] }));
@@ -86,7 +86,7 @@ try {
           globalThis.requestAnimationFrame(sampleFrame);
         };
         globalThis.requestAnimationFrame(sampleFrame);
-      }, { environment, pin, order, benchmark, scenario });
+      }, { environment, benchmark, scenario });
       const entry = new URL('_redeven_proxy/env/', runtime.baseURL).href;
       const item = id => page.locator(`nav [data-floe-bar-key="${id}"]`);
       for (const cycle of scenario === 'ready' || scenario === 'mixed' ? ['cold', 'reload'] : ['cold']) {

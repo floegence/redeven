@@ -47,7 +47,9 @@ it.each([401, 403, 423, 426])('never starts independent history after a terminal
   const base = adapter();
   const loadHistory = vi.fn(async () => liveBootstrap(thread(), 1));
   const root = renderSurfaceWithAdapterProps({ ...base, loadHistory,
-    async *connectLiveStream(): AsyncGenerator<FlowerLiveStreamEnvelope> { throw Object.assign(new Error('terminal'), { status }); },
+    async *connectLiveStream(): AsyncGenerator<FlowerLiveStreamEnvelope> {
+      yield Promise.reject(Object.assign(new Error('terminal'), { status }));
+    },
   }, {});
   try {
     await waitFor(() => Boolean(root.querySelector('.flower-warmup-panel button')));

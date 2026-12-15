@@ -61,9 +61,9 @@ const select = async label => {
 const save = async () => {
   const validation = await dialog().evaluateHandle(element => {
     const messages = [];
-    const observer = new MutationObserver(records => {
+    const observer = new globalThis.MutationObserver(records => {
       for (const record of records) for (const node of record.addedNodes) {
-        if (node instanceof Element && node.matches('p[aria-live]')) messages.push(node.textContent);
+        if (node instanceof globalThis.Element && node.matches('p[aria-live]')) messages.push(node.textContent);
       }
     });
     observer.observe(element, {childList:true, subtree:true});

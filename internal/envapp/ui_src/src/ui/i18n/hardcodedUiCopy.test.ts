@@ -48,6 +48,19 @@ const VISIBLE_ATTRIBUTES = new Set([
 ]);
 
 const EXCEPTIONS: readonly Exception[] = [
+  { file: 'src/ui/automation/AutomationTaskResult.tsx', kind: 'text', text: 'JSON Schema', reason: 'Standard schema language name for the editable document.' },
+  { file: 'src/ui/automation/AutomationTaskResult.tsx', kind: 'aria-label', text: 'JSON Schema', reason: 'Standard schema language name for the editable document.' },
+  { file: 'src/ui/widgets/TerminalThemeStudio.tsx', kind: 'text', text: 'zsh', reason: 'Literal shell or Git transcript in the terminal color preview.' },
+  { file: 'src/ui/widgets/TerminalThemeStudio.tsx', kind: 'text', text: '~/redeven', reason: 'Literal shell or Git transcript in the terminal color preview.' },
+  { file: 'src/ui/widgets/TerminalThemeStudio.tsx', kind: 'text', text: 'git status -sb', reason: 'Literal shell or Git transcript in the terminal color preview.' },
+  { file: 'src/ui/widgets/TerminalThemeStudio.tsx', kind: 'text', text: '## main', reason: 'Literal shell or Git transcript in the terminal color preview.' },
+  { file: 'src/ui/widgets/TerminalThemeStudio.tsx', kind: 'text', text: 'theme.json', reason: 'Literal shell or Git transcript in the terminal color preview.' },
+  { file: 'src/ui/widgets/TerminalThemeStudio.tsx', kind: 'text', text: 'A palette.json', reason: 'Literal shell or Git transcript in the terminal color preview.' },
+  { file: 'src/ui/widgets/TerminalThemeStudio.tsx', kind: 'aria-label', text: 'HEX', reason: 'Standard hexadecimal color notation accepted by the field.' },
+  { file: '../../flower_ui/src/FlowerWorkspaceAccess.tsx', kind: 'expression', text: 'registry.npmjs.org:443', reason: 'Literal hostname and port example.' },
+  { file: '../../flower_ui/src/chat/markdown/FlowerSVGCodePreview.tsx', kind: 'text', text: 'SVG', reason: 'Standard vector image format identifier.' },
+  { file: '../../flower_ui/src/settings/FlowerGlobalRules.tsx', kind: 'text', text: 'AGENTS.md', reason: 'Exact name of the editable rules file.' },
+  { file: '../../flower_ui/src/settings/FlowerGlobalRules.tsx', kind: 'expression', text: '{} (AGENTS.md)', reason: 'Localized field label followed by the literal rules filename.' },
   { file: 'src/ui/pages/EnvPortForwardsPage.tsx', kind: 'text', text: 'SHA-256', reason: 'Standard content-digest algorithm identifier beside the reviewed package hash.' },
   { file: '../../tessiven_ui/src/TessivenDocumentDialog.tsx', kind: 'text', text: 'YAML', reason: 'Standard document format identifier.' },
   { file: 'src/ui/automation/AutomationArtifacts.tsx', kind: 'text', text: 'SHA-256', reason: 'Standard content-digest algorithm identifier paired with the retained artifact hash.' },
@@ -142,7 +155,6 @@ const EXCEPTIONS: readonly Exception[] = [
   { file: 'src/ui/pages/ManagedServiceSettingsDrawer.tsx', kind: 'expression', text: 'service-data', reason: 'Literal managed-container named-volume example.' },
   { file: 'src/ui/pages/ManagedServiceSettingsDrawer.tsx', kind: 'expression', text: 'rw,noexec,nosuid,nodev,size=536870912', reason: 'Literal tmpfs mount-options example.' },
   { file: 'src/ui/pages/ManagedServiceSettingsDrawer.tsx', kind: 'placeholder', text: '/workspace', reason: 'Literal managed-container target-path example.' },
-  { file: 'src/ui/pages/ManagedServiceSettingsDrawer.tsx', kind: 'text', text: 'RO', reason: 'Standard read-only mount-mode abbreviation.' },
   { file: 'src/ui/pages/ManagedServiceSettingsDrawer.tsx', kind: 'placeholder', text: 'bridge', reason: 'Docker network-mode enum literal.' },
   { file: 'src/ui/pages/ManagedServiceSettingsDrawer.tsx', kind: 'placeholder', text: 'private', reason: 'Container namespace-mode enum literal.' },
   { file: 'src/ui/pages/ManagedServiceSettingsDrawer.tsx', kind: 'placeholder', text: 'NET_ADMIN', reason: 'Linux capability enum literal.' },

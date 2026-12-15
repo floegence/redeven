@@ -5,6 +5,7 @@ import { Show, createEffect, createSignal, onCleanup, type JSX } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFlowerComposerDraftCoordinator } from '../../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 import { EnvAIPage, type EnvAIPageProps } from './EnvAIPage';
+import { resolveUIStorage } from '../services/uiStorage';
 import { bindSessionHTTP } from '../services/sessionHTTP';
 import { automationFileNavigation } from '../automation/automationFiles';
 import type { Run } from '../automation/api';
@@ -1019,7 +1020,14 @@ export function registerEnvAIPageSendTests() {
           const entries = personalValue('shell').library;
           expect(entries).toHaveLength(1); expect(entries[0].document).toEqual(palette);
         }
-      } finally { dispose(); mocks.fetchLocalApiJSONMock.mockImplementation(original); for (const key of Object.keys(localStorage)) if (key.startsWith(namespace)) localStorage.removeItem(key); }
+      } finally {
+        dispose();
+        mocks.fetchLocalApiJSONMock.mockImplementation(original);
+        const storage = resolveUIStorage();
+        for (const key of storage.keys()) {
+          if (key.startsWith(namespace)) storage.removeItem(key);
+        }
+      }
     });
 
     it('shows live streaming output when transcript persistence has not caught up', async () => {
