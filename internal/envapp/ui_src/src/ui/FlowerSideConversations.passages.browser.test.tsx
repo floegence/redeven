@@ -1398,7 +1398,13 @@ it('keeps the admitted first question in the child until its published user row 
   const parent = thread({thread_id:'ordinary-parent',persistent_side_threads:'create',messages:[],status:'running',active_run_id:'parent-run',
     run_progress:{phase:'waiting_response',run_id:'parent-run',turn_id:'parent-turn'}});
   const base = adapter(), parentSend = vi.fn(base.launchTurn);
-  const host = {...base,listThreads:async()=>[parent],loadThread:async()=>liveBootstrap(parent),launchTurn:parentSend,sideConversations:api};
+  const host = {
+    ...base, listThreads: async () => [parent], loadThread: async () => liveBootstrap(parent), launchTurn: parentSend,
+    sideConversations: api, loadTaskFiles: vi.fn(),
+    listRunningCommands: async () => ['pnpm build', 'pnpm test'].map((command, index) => ({
+      command, process_id: String(index), run_id: 'parent-run', started_at_ms: Date.now() - 4000, latest_seq: 0,
+    })),
+  };
   const root = document.createElement('div'); document.body.append(root);
   root.lang = locale;
   root.style.height = '100vh';
@@ -1431,6 +1437,10 @@ it('keeps the admitted first question in the child until its published user row 
   expect(status()!.contains(document.elementFromPoint(indicator.x + indicator.width / 2, indicator.y + indicator.height / 2))).toBe(true);
   await page.screenshot({path:'__screenshots__/private-first-send-progress-zh.png'});
   await openThreadStatus(root);
+  const panel = root.querySelector<HTMLElement>('.flower-status-panel')!;
+  await waitFor(() => getComputedStyle(panel).opacity === '1' && panel.querySelectorAll('.flower-status-row').length === 2);
+  expect(panel.getBoundingClientRect().top).toBeCloseTo(root.querySelector('.flower-chat-header')!.getBoundingClientRect().bottom + 8, 0);
+  await page.screenshot({ path: '__screenshots__/status-split-zh.png' });
   await userEvent.click(newSide());
   expect(start).toHaveBeenCalledTimes(1);
   receipt.resolve({parent_id:parent.thread_id, child_id:child.thread_id, first_turn_ack:{client_request_id:start.mock.calls[0]![1].client_request_id,kind:'start',turn_id:'turn-a',run_id:'run-a'}});
@@ -1875,6 +1885,7 @@ it('settles the reading column once when the private pane crosses the status doc
     width: stack.offsetWidth, main: main.offsetWidth,
   });
   const original = geometry();
+  const dockTop = node('.flower-status-float').getBoundingClientRect().top;
   for (const opening of [true, false]) {
     node(opening ? '.flower-side-trigger' : '.flower-side-close').click();
     const pane = node('.flower-side-conversation');
@@ -1903,7 +1914,15 @@ it('settles the reading column once when the private pane crosses the status doc
     const settled = geometry();
     expect(samples).toEqual(samples.map(() => settled));
     expect(settled.left).toBeCloseTo(settled.composer);
-    if (!opening) expect(settled).toEqual(original);
+    if (opening) {
+      await userEvent.click(node('.flower-thread-status-toggle'));
+      await waitFor(() => node('.flower-status-panel')?.dataset.presence === 'open');
+      const floating = node('.flower-status-float');
+      expect(floating.dataset.placement).toBe('sheet');
+      expect(floating.getBoundingClientRect().right).toBeLessThan(pane.getBoundingClientRect().left);
+      expect(geometry()).toEqual(settled);
+    } else expect(settled).toEqual(original);
+    expect(node('.flower-status-float').getBoundingClientRect().top).toBeCloseTo(dockTop, 0);
   }
 });
 
@@ -2130,9 +2149,9 @@ it('keeps the status card in the message viewport and opens private conversation
   expect(header.querySelector('.flower-side-trigger, .flower-status-subagents, [aria-label="Conversation files"]')).toBeNull();
   expect(getComputedStyle(card).position).toBe('absolute');
   const bounds = region.getBoundingClientRect(), floating = card.getBoundingClientRect();
-  expect(floating.top).toBeGreaterThanOrEqual(region.querySelector('.flower-transcript-stack')!.getBoundingClientRect().bottom);
-  expect(bounds.bottom - floating.bottom).toBeGreaterThanOrEqual(0);
-  expect(bounds.bottom - floating.bottom).toBeLessThan(20);
+  expect(floating.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom);
+  expect(floating.top - bounds.top).toBeCloseTo(8, 0);
+  expect(floating.bottom).toBeLessThanOrEqual(bounds.bottom);
   expect(bounds.right - floating.right).toBeGreaterThanOrEqual(0);
   expect(bounds.right - floating.right).toBeLessThan(20);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');

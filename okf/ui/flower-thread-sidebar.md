@@ -27,7 +27,7 @@ Show the host’s file and side conversation shortcuts with the first submitted 
 
 When the chat viewport fits the full reading column, status card, trailing inset and two 2rem margins, center the column between navigation and the card. Undock below 1.5rem per side to avoid oscillation while resizing. Measure on inline resize only. Keep the wide disclosure choice and column position through selection and replacement of the status button. Reserve space for known actions before command inventory loads. Each thread owns its controls and restores an open dock at full opacity. A manual toggle moves the transcript, composer, notices and Latest together over 200 ms, preserving line breaks, selection and vertical position. Reduced motion settles immediately.
 
-In compact layouts, center the column across the chat and open a temporary sheet above the composer on request. Reading, moving focus outside the sheet, clicking elsewhere in the chat or switching conversations dismisses it. Down Arrow enters the panel and Escape restores button focus.
+Anchor the status card 0.5rem below the top of the main transcript in both layouts, including when the private pane is open. In compact layouts, center the reading column and show the card on request as a temporary overlay. Reading, moving focus outside the overlay, clicking elsewhere in the chat or switching conversations dismisses it. Down Arrow enters the panel and Escape restores button focus.
 
 Background commands, side conversations and subagents scroll together below the status title. Each group uses a muted heading with its count beside the label. A separate footer keeps the selected parent’s Conversation files action visible as the groups scroll.
 

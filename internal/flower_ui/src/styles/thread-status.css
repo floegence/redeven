@@ -42,11 +42,7 @@
   font-size: .71875rem;
   line-height: 1.45;
 }
-.flower-status-float[data-placement='sheet'] {
-  inset-block-start: auto;
-  inset-block-end: .75rem;
-  z-index: 4;
-}
+.flower-status-float[data-placement='sheet'] { z-index: 4; }
 @container flower-chat (max-width: 30rem) {
   .flower-status-float[data-placement='sheet'] {
     inset-inline: 1rem;
@@ -65,7 +61,6 @@
   transition: transform 170ms cubic-bezier(.2,.8,.2,1), opacity 150ms ease-out;
 }
 .flower-status-panel:is([data-presence='entering'], [data-presence='exiting']) { opacity: 0; transform: translateY(-3px); }
-:where(.flower-status-float[data-placement='sheet']) .flower-status-panel:is([data-presence='entering'], [data-presence='exiting']) { transform: translateY(4px); }
 .flower-status-panel[data-presence='exiting'] { transition-duration: 130ms; pointer-events: none; }
 .flower-status-heading {
   display: flex;

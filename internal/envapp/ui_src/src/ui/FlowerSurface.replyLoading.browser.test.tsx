@@ -12,7 +12,7 @@ import { publishedItem, publishedTranscript } from './FlowerSurface.publishedTra
 const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 afterEach(() => document.documentElement.classList.remove('dark'));
 
-it.each([320, 390, 1280, 1920])('keeps status clear of short conversations without vertical movement at %i px', async width => {
+it.each([320, 390, 1280, 1920])('opens status below the header without shifting short conversations at %i px', async width => {
   await page.viewport(width, 860);
   const touch = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
   if (width <= 390) {
@@ -58,7 +58,9 @@ it.each([320, 390, 1280, 1920])('keeps status clear of short conversations witho
     expect(bubble.top - transcript.getBoundingClientRect().top).toBeLessThanOrEqual(26);
     expect(bubble.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom);
     expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth + 1);
-    expect(prompt.contains(document.elementFromPoint(bubble.right - 14, bubble.top + bubble.height / 2))).toBe(true);
+    if (!expanded() || width === 1920) {
+      expect(prompt.contains(document.elementFromPoint(bubble.right - 14, bubble.top + bubble.height / 2))).toBe(true);
+    }
     expect(maxShift).toBeLessThanOrEqual(1);
   };
   const capture = async (state: string) => {
@@ -81,8 +83,11 @@ it.each([320, 390, 1280, 1920])('keeps status clear of short conversations witho
   await frames();
   const bounds = panel()!.getBoundingClientRect();
   const lane = stack.getBoundingClientRect();
-  expect(bounds.left >= lane.right + 7 || bounds.top >= lane.bottom + 7, 'status clear of transcript').toBe(true);
+  expect(panel()!.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + 16))).toBe(true);
+  expect(bounds.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom);
+  expect(bounds.top - transcript.getBoundingClientRect().top).toBeCloseTo(8, 0);
   if (width === 1920) {
+    expect(bounds.left).toBeGreaterThanOrEqual(lane.right + 7);
     expect(Math.abs(lane.left - transcript.getBoundingClientRect().left - (bounds.left - lane.right))).toBeLessThanOrEqual(1);
   }
   expect(bounds.right).toBeLessThanOrEqual(transcript.getBoundingClientRect().right);
@@ -96,7 +101,7 @@ it.each([320, 390, 1280, 1920])('keeps status clear of short conversations witho
   check();
   await userEvent.click(toggle);
   await waitFor(expanded);
-  await userEvent.click(prompt);
+  await userEvent.click(transcript, { position: { x: 8, y: transcript.clientHeight - 16 } });
   expect(expanded()).toBe(width === 1920);
   check();
   if (width === 390) {
@@ -114,7 +119,7 @@ it.each([320, 390, 1280, 1920])('keeps status clear of short conversations witho
     await waitFor(() => !!panel() && getComputedStyle(panel()!).opacity === '1');
     root.style.width = '680px';
     await waitFor(() => !expanded());
-    expect(panel(), 'a disappearing gutter card must not flash above the composer').toBeNull();
+    expect(panel(), 'a disappearing gutter card must not reopen as an overlay').toBeNull();
     expect(expanded()).toBe(false);
     expect(header.querySelector('.flower-thread-status-toggle')).toBe(toggle);
     check();

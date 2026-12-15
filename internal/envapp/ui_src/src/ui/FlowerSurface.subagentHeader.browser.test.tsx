@@ -21,6 +21,8 @@ it('shows settled tasks by name and opens the failed child in one action', async
   runtime.style.height = '800px';
   await openThreadStatus(runtime);
   await waitFor(() => runtime.querySelectorAll('.flower-status-card [data-flower-subagent-row]').length === 3);
+  const panel = runtime.querySelector<HTMLElement>('.flower-status-panel')!;
+  await waitFor(() => getComputedStyle(panel).opacity === '1' && getComputedStyle(panel).transform === 'none');
   const rows = [...runtime.querySelectorAll<HTMLButtonElement>('.flower-status-card [data-flower-subagent-row]')];
   expect(rows.map(row => row.textContent)).toEqual(['Release Notes', 'Benchmarks', 'Source Check']);
   for (const row of rows) {
@@ -37,7 +39,6 @@ it('shows settled tasks by name and opens the failed child in one action', async
   expect(rows[0]!.getAttribute('aria-label')).toContain('Failed');
   expect(document.querySelector('.flower-subagents-dropdown')).toBeNull();
   expect(loadSubagentDetail).not.toHaveBeenCalled();
-  await waitFor(() => getComputedStyle(runtime.querySelector('.flower-status-panel')!).opacity === '1');
   await page.screenshot({ element: runtime.querySelector('.flower-status-float')!, path: '__screenshots__/subagent-header/inline-tasks.png' });
   const touch = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
   await touch.emulateTouchInput(true);
