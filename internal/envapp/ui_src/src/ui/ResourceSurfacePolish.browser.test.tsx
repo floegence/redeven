@@ -11,18 +11,19 @@ import { WebServicesHeader } from './pages/WebServicesPresentation';
 import { HostApplicationsHeader } from './pages/HostApplicationsPresentation';
 import { createLocalizedFlowerSurfaceCopy, type FlowerSurfaceTranslator } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import type { EnvAppTranslationKey } from './i18n/locales';
-import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
+import { createTestI18nHelpers, dictionaries } from './i18n/locales/testDictionaries';
 import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
-it.each(['zh-CN', 'en-US', 'de-DE'] as const)('wraps the complete %s permission description inside the compact menu', async locale => {
+it.each(Object.keys(dictionaries) as Array<keyof typeof dictionaries>)('reveals complete %s permission descriptions only on demand', async locale => {
   await page.viewport(1280, 800);
   const i18n = createTestI18nHelpers(locale);
   const translator: FlowerSurfaceTranslator = { locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params), tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) };
-  const selected = thread({ messages: [], permission_type: 'approval_required' });
+  const copy = createLocalizedFlowerSurfaceCopy(translator);
+  const selected = thread({ messages: [], permission_type: 'workspace' });
   const runtime = renderSurfaceWithAdapterProps({ ...adapter(true),
     workspaceAccess: async () => ({ directory: '/projects/app', scratch: '/scratch', backend: 'Seatbelt', available: true, grants: [] }),
     listThreads: async () => [selected], loadThread: async () => liveBootstrap(selected), setThreadPermissionType: async () => liveBootstrap(selected) },
-    { copy: createLocalizedFlowerSurfaceCopy(translator), focusThreadRequest: { request_id: 'permission-wrap', thread_id: selected.thread_id } });
+    { copy, focusThreadRequest: { request_id: 'permission-wrap', thread_id: selected.thread_id } });
   runtime.setAttribute('data-floe-dialog-surface-host', 'true');
   runtime.setAttribute('data-floe-surface-portal-layer', 'true');
   Object.assign(runtime.style, { position: 'relative', width: '1200px', height: '700px' });
@@ -31,17 +32,30 @@ it.each(['zh-CN', 'en-US', 'de-DE'] as const)('wraps the complete %s permission 
   await userEvent.click(trigger);
   await document.fonts.ready;
   const menu = runtime.querySelector<HTMLElement>('.flower-permission-menu')!;
+  await waitFor(() => menu.dataset.floatingPresence === 'open');
+  await Promise.all(menu.getAnimations().map(animation => animation.finished));
   await page.screenshot({ element: menu, path: `__screenshots__/resource-permission-${locale}.png` });
-  console.info('Permission geometry', JSON.stringify({ locale, width: menu.clientWidth, scrollWidth: menu.scrollWidth, whiteSpace: getComputedStyle(menu.querySelector('.flower-permission-menu-description')!).whiteSpace }));
+  const options = [...menu.querySelectorAll<HTMLButtonElement>('[role=option]')];
   expectSingleLineButtonLabels(menu);
-  expect(menu.querySelectorAll('[role=option]')).toHaveLength(4);
-  expect(menu.querySelector('button .flower-permission-menu-description')).toBeNull();
-  expect.soft(menu.scrollWidth).toBeLessThanOrEqual(menu.clientWidth);
-  for (const description of menu.querySelectorAll<HTMLElement>('.flower-permission-menu-description')) {
-    expect.soft(description.scrollWidth).toBeLessThanOrEqual(description.clientWidth);
-    expect.soft(getComputedStyle(description).whiteSpace).toBe('normal');
-    expect.soft(getComputedStyle(description).fontSize).toBe('11px');
+  expect(options).toHaveLength(4);
+  expect(menu.querySelectorAll('.flower-permission-menu-check')).toHaveLength(1);
+  expect(menu.innerText.split('\n').filter(Boolean)).toEqual(options.map(item => item.innerText));
+  expect(menu.scrollWidth).toBeLessThanOrEqual(menu.clientWidth);
+  const tooltip = () => runtime.querySelector<HTMLElement>('.flower-permission-tooltip[role=tooltip]');
+  expect(tooltip()).toBeNull();
+  for (const option of options) {
+    const value = copy.settings.permissionTypes[option.dataset.permissionType as keyof typeof copy.settings.permissionTypes];
+    expect(option.innerText).toBe(value.label);
+    const label = option.querySelector<HTMLElement>('.flower-permission-menu-label')!;
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
+    expect(document.getElementById(option.getAttribute('aria-describedby')!)?.textContent).toBe(value.description);
+    await userEvent.hover(option);
+    await expect.poll(() => tooltip()?.textContent).toBe(value.description);
+    expect(tooltip()!.scrollWidth).toBeLessThanOrEqual(tooltip()!.clientWidth);
+    expect(tooltip()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(menu.getBoundingClientRect().top);
   }
+  await userEvent.unhover(options.at(-1)!);
+  await expect.poll(() => tooltip()).toBeNull();
   runtime.setAttribute('data-redeven-workbench-widget-root', 'true');
   runtime.setAttribute('data-redeven-workbench-widget-id', 'permission-widget');
   expect(resolveWorkbenchWheelRouting({ target: menu, disablePanZoom: false, selectedWidgetId: 'permission-widget' }).kind).toBe('local_surface');
@@ -114,14 +128,27 @@ it.each([{ width: 320, viewport: 320 }, { width: 544, viewport: 544 }, { width: 
     expect.soft(rect.left).toBeGreaterThanOrEqual(bounds.left);
     expect.soft(rect.right).toBeLessThanOrEqual(bounds.right);
     expect.soft(menu.scrollWidth).toBeLessThanOrEqual(menu.clientWidth);
-    expect.soft(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
+    expect.soft(menu.innerText).not.toContain(longDescription);
     expect.soft(document.querySelector('.flower-permission-menu')).toBe(menu);
   }
-  expect(menu.textContent).toContain(longDescription);
   expect(resolveWorkbenchWheelRouting({ target: menu, disablePanZoom: false, selectedWidgetId: 'permission-widget' }).kind).toBe('local_surface');
   await userEvent.keyboard('{End}');
-  await expect.poll(() => document.activeElement).toBe(menu.querySelector('.flower-permission-menu-entry:last-child button'));
-  expect(menu.scrollTop).toBeGreaterThan(0);
+  await expect.poll(() => document.activeElement).toBe(menu.querySelector('[data-permission-type=full_access]'));
+  const hint = () => runtime.querySelector<HTMLElement>('.flower-permission-tooltip');
+  await expect.poll(() => hint()?.textContent).toBe(longDescription);
+  const panel = hint()!;
+  expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
+  expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+  expect(panel.getBoundingClientRect().right).toBeLessThanOrEqual(runtime.getBoundingClientRect().right);
+  const wheel = commands as unknown as {
+    wheelScrollRegion: (request: { regionSelector: string; deltaY: number }) => Promise<{ before: number; after: number }>;
+  };
+  const { before, after } = await wheel.wheelScrollRegion({ regionSelector: '.flower-permission-tooltip', deltaY: 150 });
+  expect(after).toBeGreaterThan(before);
+  expect(resolveWorkbenchWheelRouting({ target: panel, disablePanZoom: false, selectedWidgetId: 'permission-widget' }).kind).toBe('local_surface');
+  await userEvent.keyboard('{Escape}');
+  expect(hint()).toBeNull();
+  expect(menu.inert).toBe(false);
   await userEvent.keyboard('{Escape}');
   expect(document.activeElement).toBe(trigger);
 });

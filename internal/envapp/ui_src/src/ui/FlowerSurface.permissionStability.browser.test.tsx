@@ -3,6 +3,9 @@ import './flower-feature.css';
 import { afterEach, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
+import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
+import type { EnvAppTranslationKey } from './i18n/locales';
+import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 import { adapter, renderSurfaceWithAdapterProps, settingsSnapshot, thread, liveBootstrap, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
@@ -11,7 +14,15 @@ afterEach(() => {
   root.removeAttribute('data-floe-surface-style'); root.removeAttribute('data-floe-shell-theme');
   root.removeAttribute('style'); root.classList.remove('dark', 'light');
 });
-async function mount(width = 1280) {
+function applyTheme(theme: string) {
+  const preset = builtInShellThemePresets.find(value => value.name === theme)!;
+  const root = document.documentElement;
+  root.classList.add(preset.mode === 'dark' ? 'dark' : 'light');
+  root.dataset.floeShellTheme = theme;
+  for (const [name, value] of Object.entries(preset.semanticTokens ?? {})) if (value) root.style.setProperty(name, value);
+}
+
+async function mount(width = 1280, copy?: ReturnType<typeof createLocalizedFlowerSurfaceCopy>) {
   await page.viewport(width, 850);
   document.documentElement.dataset.floeSurfaceStyle = 'soft-neumorphic';
   const threads = new Map(['thread-1', 'thread-2'].map((id, index) => [id, thread({
@@ -42,7 +53,7 @@ async function mount(width = 1280) {
       return liveBootstrap(next, ++revision);
     }),
   };
-  const host = renderSurfaceWithAdapterProps(client, { layout: true, focusThreadRequest: { request_id: 'permission-stability', thread_id: 'thread-1' } });
+  const host = renderSurfaceWithAdapterProps(client, { copy, layout: true, focusThreadRequest: { request_id: 'permission-stability', thread_id: 'thread-1' } });
   host.style.cssText = 'width:100%;height:800px';
   await waitFor(() => host.textContent?.includes('Message 29') === true);
   await document.fonts.ready;
@@ -181,11 +192,7 @@ it('removes popup travel when reduced motion is requested', async () => {
 });
 
 it.each(['paper', 'porcelain-dark'])('keeps surrounding pixels stable while the permission popup opens in %s', async theme => {
-  const preset = builtInShellThemePresets.find(value => value.name === theme)!;
-  const root = document.documentElement;
-  root.classList.add(preset.mode === 'dark' ? 'dark' : 'light');
-  root.dataset.floeShellTheme = theme;
-  for (const [name, value] of Object.entries(preset.semanticTokens ?? {})) if (value) root.style.setProperty(name, value);
+  applyTheme(theme);
   const host = await mount();
   const editor = host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
   await userEvent.fill(editor, 'Preserve the writing surface. 保留草稿与选择。');
@@ -259,6 +266,52 @@ it.each([1280, 390])('keeps mode icons synchronized through keyboard selection a
   }
 });
 
+it.each([320, 390])('previews permissions on long press and switches only on a new tap at %ipx', async width => {
+  const touch = commands as unknown as {
+    emulateTouchInput: (enabled: boolean) => Promise<void>;
+    clickVisibleControl: (selector: string, input: 'touch' | 'long-press') => Promise<void>;
+  };
+  await touch.emulateTouchInput(true);
+  try {
+    applyTheme(width === 320 ? 'paper' : 'porcelain-dark');
+    const locale = 'zh-CN';
+    const i18n = createTestI18nHelpers(locale);
+    const copy = createLocalizedFlowerSurfaceCopy({
+      locale,
+      t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
+      tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params),
+    });
+    await mount(width, copy);
+    await touch.clickVisibleControl('.flower-composer-more-button', 'touch');
+    const trigger = '.flower-composer-more-panel .flower-permission-trigger';
+    await waitFor(() => Boolean(document.querySelector(trigger)));
+    await touch.clickVisibleControl(trigger, 'touch');
+    const menu = document.querySelector<HTMLElement>('.flower-permission-menu')!;
+    await waitFor(() => menu.dataset.floatingPresence === 'open');
+    await Promise.all(menu.getAnimations().map(animation => animation.finished));
+    const selector = '.flower-permission-menu [data-permission-type=workspace]';
+    const workspace = menu.querySelector<HTMLButtonElement>(selector)!;
+    expect(workspace.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await touch.clickVisibleControl(selector, 'long-press');
+    await frame();
+    expect(menu.querySelector('[aria-selected=true]')?.getAttribute('data-permission-type')).toBe('full_access');
+    expect(menu.inert).toBe(false);
+    const tooltip = document.querySelector<HTMLElement>('.flower-permission-tooltip')!;
+    expect(tooltip?.textContent).toBe(copy.settings.permissionTypes.workspace.description);
+    const bounds = tooltip.getBoundingClientRect();
+    expect(bounds.left).toBeGreaterThanOrEqual(0);
+    expect(bounds.right).toBeLessThanOrEqual(width);
+    expect(bounds.bottom).toBeLessThanOrEqual(menu.getBoundingClientRect().top);
+    await page.screenshot({ path: `__screenshots__/permission-long-press-${width}.png` });
+    await touch.clickVisibleControl(selector, 'touch');
+    await waitFor(() => !menu.isConnected);
+    expect(document.querySelector(trigger)?.getAttribute('data-permission-type')).toBe('workspace');
+    expect(tooltip.isConnected).toBe(false);
+  } finally {
+    await touch.emulateTouchInput(false);
+  }
+});
+
 async function openWorkspaceSettings(keyboard = false) {
   const trigger = () => document.querySelector<HTMLButtonElement>('button.flower-permission-trigger[data-permission-type="workspace"]:enabled');
   const more = () => document.querySelector<HTMLButtonElement>('.flower-composer-more-button');
@@ -274,6 +327,11 @@ async function openWorkspaceSettings(keyboard = false) {
   const settings = menu.querySelector<HTMLButtonElement>('.flower-workspace-settings')!;
   expect(settings.getAttribute('aria-label')).toBe('Workspace access');
   expect(settings.closest('[role="listbox"]')).toBeNull();
+  const row = menu.querySelector('[aria-selected=true]')!.getBoundingClientRect();
+  const gear = settings.getBoundingClientRect();
+  expect(gear.left).toBeGreaterThanOrEqual(row.right);
+  expect(gear.top).toBeCloseTo(row.top, 0);
+  expect(gear.bottom).toBeCloseTo(row.bottom, 0);
   expect(menu.scrollWidth).toBeLessThanOrEqual(menu.clientWidth + 1);
   if (keyboard) {
     await userEvent.tab({ shift: true });

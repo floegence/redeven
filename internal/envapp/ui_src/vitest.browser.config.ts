@@ -916,7 +916,7 @@ export default mergeConfig(viteConfig, defineConfig({
           const after = await region.evaluate((element) => element.scrollTop);
           return { before, after };
         },
-        clickVisibleControl: async ({ page }, selector: string, input: 'mouse' | 'touch') => {
+        clickVisibleControl: async ({ page }, selector: string, input: 'mouse' | 'touch' | 'long-press') => {
           const frame = await frameForSelector(page, selector);
           const bounds = await frame.locator(selector).boundingBox();
           if (!bounds) throw new Error('Control has no visible bounds');
@@ -927,6 +927,7 @@ export default mergeConfig(viteConfig, defineConfig({
             const session = touchSessions.get(page);
             if (!session) throw new Error('Enable touch emulation before mounting the fixture');
             await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+            if (input === 'long-press') await page.waitForTimeout(600);
             await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           }
         },

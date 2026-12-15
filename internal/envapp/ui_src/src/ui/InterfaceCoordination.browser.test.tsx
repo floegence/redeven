@@ -76,10 +76,10 @@ it.each([
   await waitFor(() => Boolean(runtime.querySelector('.flower-model-reasoning-model-trigger')));
   await document.fonts.ready;
   expect.soft(runtime.querySelector('.flower-thread-list-heading p')).toBeNull();
-  for (const selector of ['.flower-permission-trigger', '.flower-model-reasoning-control']) {
+  for (const [selector, height] of [['.flower-permission-trigger', 24], ['.flower-model-reasoning-control', 28]] as const) {
     const control = runtime.querySelector<HTMLElement>(selector)!;
     if (touch) expect.soft(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    else expect.soft(control.getBoundingClientRect().height).toBe(24);
+    else expect.soft(control.getBoundingClientRect().height).toBe(height);
     expect.soft(getComputedStyle(control).fontSize).toBe(touch ? '12px' : '10px');
     await expect.poll(() => getComputedStyle(control).backgroundColor).toMatch(/(?:,\s*0|\/\s*0)\)$/);
     expect.soft(getComputedStyle(control).borderTopWidth).toBe('0px');
@@ -95,28 +95,33 @@ it.each([
   await page.screenshot({ element: composer, path: `__screenshots__/composer-minimal-${permissionType}-${touch ? 'touch' : 'desktop'}.png` });
   const name = trigger.getAttribute('aria-label');
   await userEvent.click(trigger);
-  await waitFor(() => Boolean(document.querySelector('.flower-model-menu')));
+  await waitFor(() => document.querySelector<HTMLElement>('.flower-model-menu')?.dataset.floatingPresence === 'open');
   const menu = document.querySelector<HTMLElement>('.flower-model-menu')!;
-  expect.soft(menu.getBoundingClientRect().width).toBeLessThanOrEqual(272);
-  expect.soft(getComputedStyle(menu.querySelector('.flower-model-menu-name')!).fontSize).toBe(touch ? '12px' : '10px');
+  await Promise.all(menu.getAnimations().map(animation => animation.finished));
+  expect.soft(menu.getBoundingClientRect().width).toBe(320);
+  expect.soft(getComputedStyle(menu.querySelector('.flower-model-menu-name')!).fontSize).toBe('12px');
   for (const control of menu.querySelectorAll('.flower-model-menu-item, .flower-model-menu-close, .flower-model-menu-footer button, input')) {
     expect.soft(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(touch ? 44 : 24);
   }
-  expect.soft(getComputedStyle(menu.querySelector('input')!).fontSize).toBe(touch ? '16px' : '10px');
+  expect.soft(getComputedStyle(menu.querySelector('input')!).fontSize).toBe(touch ? '16px' : '12px');
   await page.screenshot({ element: runtime, path: `__screenshots__/coordination-composer${touch ? '-touch' : ''}.png` });
   await userEvent.keyboard('{Escape}');
-  expect(document.activeElement).toBe(trigger);
+  await expect.poll(() => document.activeElement).toBe(trigger);
   expect(trigger.getAttribute('aria-label')).toBe(name);
   const permission = runtime.querySelector<HTMLButtonElement>('.flower-permission-trigger')!;
   await userEvent.click(permission);
-  const permissionMenu = runtime.querySelector<HTMLElement>('.flower-permission-menu')!;
+  await waitFor(() => document.querySelector<HTMLElement>('.flower-permission-menu')?.dataset.floatingPresence === 'open');
+  const permissionMenu = document.querySelector<HTMLElement>('.flower-permission-menu')!;
+  await Promise.all(permissionMenu.getAnimations().map(animation => animation.finished));
   expect(permissionMenu.getBoundingClientRect().width).toBeLessThanOrEqual(256);
-  expect(getComputedStyle(permissionMenu.querySelector('.flower-permission-menu-label')!).fontSize).toBe(touch ? '12px' : '11px');
-  for (const item of permissionMenu.querySelectorAll('.flower-permission-menu-entry')) {
+  expect(getComputedStyle(permissionMenu.querySelector('.flower-permission-menu-label')!).fontSize).toBe('12px');
+  const options = permissionMenu.querySelectorAll('[role=option]');
+  expect(options.length).toBeGreaterThanOrEqual(3);
+  for (const item of options) {
     expect(item.getBoundingClientRect().height).toBeGreaterThanOrEqual(touch ? 44 : 28);
   }
   await userEvent.keyboard('{Escape}');
-  expect(document.activeElement).toBe(permission);
+  await expect.poll(() => document.activeElement).toBe(permission);
 });
 
 it.each([false, true])('fits four choices into a compact reply surface and preserves selection, touch=%s', async touch => {

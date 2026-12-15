@@ -55,12 +55,12 @@ it.each([390, 1280])('repairs only the current thread from the disabled model tr
   editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: true }));
   expect(document.querySelector('.flower-model-menu')).toBeNull();
   await userEvent.keyboard('{Enter}');
-  await waitFor(() => Boolean(document.querySelector('.flower-model-menu:not([inert]) input')));
+  await waitFor(() => document.activeElement?.matches('.flower-model-menu[data-floating-presence="open"] input') === true);
   expect(document.querySelector('button.flower-model-reasoning-model-trigger')?.textContent).toContain('Disabled');
   expect(document.querySelector('.flower-model-menu-group-label')?.textContent).toBe('FlowNode');
   const choices = document.querySelectorAll<HTMLButtonElement>('.flower-model-menu-item');
   expect(choices).toHaveLength(1);
-  choices[0].click();
+  await userEvent.click(choices[0]);
   expect(setThreadModel).toHaveBeenCalledWith(conversation.thread_id, enabled.id);
   expect(submit.disabled).toBe(true);
   response.resolve(liveBootstrap({ ...conversation, model_id: enabled.id, settings_revision: (conversation.settings_revision ?? 0) + 1, updated_at_ms: conversation.updated_at_ms + 1 }, conversation.updated_at_ms + 1));

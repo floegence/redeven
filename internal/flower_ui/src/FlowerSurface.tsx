@@ -4,6 +4,7 @@ import { createFlowerToolHeadings, formatActivityDuration, thinkingDisclosureTim
 import { belongsInReadingTail } from './flowerReadingTail';
 import { deepActiveElement, composedEventTarget } from '@floegence/floe-webapp-core';
 import { applyFlowerChildChange, type FlowerChildChange } from './flowerChildDirectory';
+import { createPermissionHint } from './composer/createPermissionHint';
 import { createMessageEditAvailability } from './composer/createMessageEditAvailability';
 import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
 import { FlowerReadingBody, FlowerReadingMessage, useReadingMessageOwner } from './FlowerReadingMessage';
@@ -3032,6 +3033,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   createEffect(() => {
     if (workspaceAccessThread() !== selectedThreadID() || composerPermissionType() !== 'workspace') setWorkspaceAccessThread(undefined);
   });
+  const permissionHint = createPermissionHint();
   const permissionOptionID = (permissionType: FlowerPermissionType) => `flower-composer-permission-${permissionType}`;
   const clampPermissionMenuIndex = (index: number): number => {
     const count = permissionOptions().length;
@@ -3042,15 +3044,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setPermissionMenuActiveIndex(index >= 0 ? index : 0);
   };
   const permissionMenuItems = () => Array.from(permissionMenuRef?.querySelectorAll<HTMLButtonElement>('.flower-permission-menu-item:not(:disabled)') ?? []);
-  const focusPermissionMenuItem = (index: number) => {
+  const focusPermissionMenuItem = (index: number, preview = true) => {
     const nextIndex = clampPermissionMenuIndex(index);
     setPermissionMenuActiveIndex(nextIndex);
     queueMicrotask(() => {
-      const item = permissionMenuItems().find((button) => button.dataset.permissionType === permissionOptions()[nextIndex]);
-      item?.focus();
+      const mode = permissionOptions()[nextIndex];
+      const item = permissionMenuItems().find(button => button.dataset.permissionType === mode);
+      if (!mode || !item || !permissionMenuOpen()) return;
+      item.focus();
+      if (preview) permissionHint.show(mode);
     });
   };
   const closePermissionMenu = (restoreFocus = false) => {
+    permissionHint.hide();
     setPermissionMenuOpen(false);
     if (restoreFocus) queueMicrotask(() => { if (!permissionMenuOpen()) permissionTrigger()?.focus({ preventScroll: true }); });
   };
@@ -3121,7 +3127,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (composerOverflowControlIDs().includes('permission')) setComposerMoreOpen(true);
     setPermissionMenuIndexForType(permissionType);
     setPermissionMenuOpen(true);
-    queueMicrotask(() => requestAnimationFrame(() => { if (permissionMenuOpen()) focusPermissionMenuItem(permissionMenuActiveIndex()); }));
+    queueMicrotask(() => requestAnimationFrame(() => { if (permissionMenuOpen()) focusPermissionMenuItem(permissionMenuActiveIndex(), false); }));
   };
   createEffect(() => {
     const available = !surfaceReadOnly() && settingsReady();
@@ -3301,11 +3307,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
   const handlePermissionMenuKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closePermissionMenu(true);
-      return;
-    }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       focusPermissionMenuItem(permissionMenuActiveIndex() + 1);
@@ -3717,14 +3718,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const onPointerDown = (event: PointerEvent) => {
       const target = composedEventTarget(event) as Node | null;
       if (!target) return;
-      if (permissionTrigger()?.contains(target) || permissionMenuRef?.contains(target)) return;
+      if (permissionTrigger()?.contains(target) || permissionMenuRef?.contains(target) || permissionHint.contains(target)) return;
       closePermissionMenu(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      closePermissionMenu(true);
+      if (permissionHint.visible()) permissionHint.hide();
+      else closePermissionMenu(true);
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
@@ -4110,7 +4112,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
     const onPointerDown = (event: PointerEvent) => {
       const target = composedEventTarget(event) as Node | null;
-      if (composerMoreTrigger()?.contains(target) || composerMorePanelRef?.contains(target) || modelMenuRef?.contains(target) || permissionMenuRef?.contains(target) || reasoningMenuRef?.contains(target)) return;
+      if (composerMoreTrigger()?.contains(target) || composerMorePanelRef?.contains(target) || modelMenuRef?.contains(target) || permissionMenuRef?.contains(target) || permissionHint.contains(target) || reasoningMenuRef?.contains(target)) return;
       closeComposerMore(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -4121,7 +4123,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     };
     const onFocusIn = (event: FocusEvent) => {
       const target = composedEventTarget(event) as Node | null;
-      if (composerMoreTrigger()?.contains(target) || composerMorePanelRef?.contains(target) || modelMenuRef?.contains(target) || permissionMenuRef?.contains(target) || reasoningMenuRef?.contains(target)) return;
+      if (composerMoreTrigger()?.contains(target) || composerMorePanelRef?.contains(target) || modelMenuRef?.contains(target) || permissionMenuRef?.contains(target) || permissionHint.contains(target) || reasoningMenuRef?.contains(target)) return;
       closeComposerMore(false);
     };
     document.addEventListener('pointerdown', onPointerDown, true);
@@ -15422,6 +15424,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         onAnchorDisconnect={() => closePermissionMenu(false)} data-flower-floating-layer="true">
         <div
           ref={permissionMenuRef}
+          style={{ 'grid-template-rows': `repeat(${permissionOptions().length}, auto)` }}
           class="flower-permission-menu floe-floating-presence floe-floating-menu"
           data-floe-surface="floating"
           data-floating-presence={permissionMenuPresence.state()}
@@ -15429,25 +15432,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           inert={permissionMenuPresence.exiting()}
           data-floe-local-interaction-surface="true"
         >
-          <div class="flower-permission-menu-caption">
-            <span aria-hidden="true">{copy().chat.permissionSelectorLabel}</span>
-            <Show when={composerPermissionInteractive() && composerPermissionType() === 'workspace' && selectedThreadID() && props.adapter.workspaceAccess}>
-              <button
-                type="button"
-                class="flower-workspace-settings"
-                title={copy().settings.workspaceManage}
-                aria-label={copy().settings.workspaceManage}
-                aria-haspopup="dialog"
-                onClick={() => {
-                  closePermissionMenu();
-                  closeComposerMore(false);
-                  setWorkspaceAccessThread(selectedThreadID());
-                }}
-              >
-                <Settings class="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </Show>
-          </div>
+          <Show when={composerPermissionInteractive() && composerPermissionType() === 'workspace' && selectedThreadID() && props.adapter.workspaceAccess}>
+            <button
+              type="button"
+              class="flower-workspace-settings"
+              style={{ 'grid-row': String(permissionOptions().indexOf('workspace') + 1) }}
+              title={copy().settings.workspaceManage}
+              aria-label={copy().settings.workspaceManage}
+              aria-haspopup="dialog"
+              onClick={() => {
+                closePermissionMenu();
+                closeComposerMore(false);
+                setWorkspaceAccessThread(selectedThreadID());
+              }}
+            >
+              <Settings class="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </Show>
           <div
             id="flower-composer-permission-menu"
             role="listbox"
@@ -15460,35 +15461,56 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 const itemCopy = createMemo(() => copy().settings.permissionTypes[permissionType]);
                 const selected = createMemo(() => composerPermissionType() === permissionType);
                 return (
-                  <div class="flower-permission-menu-entry">
+                  <>
                     <button
                       id={permissionOptionID(permissionType)}
                       type="button"
                       role="option"
                       tabIndex={permissionMenuActiveIndex() === index() ? 0 : -1}
                       data-permission-type={permissionType}
+                      data-preview={permissionHint.visible() === permissionType || undefined}
                       aria-selected={selected()}
                       aria-describedby={`${permissionOptionID(permissionType)}-description`}
                       class={cn('flower-permission-menu-item', selected() && 'flower-permission-menu-item-active')}
-                      onMouseEnter={() => setPermissionMenuActiveIndex(index())}
+                      onPointerEnter={event => {
+                        if (event.pointerType !== 'mouse') return;
+                        setPermissionMenuActiveIndex(index());
+                        permissionHint.hover(permissionType);
+                      }}
+                      onPointerLeave={permissionHint.leave}
+                      onPointerDown={event => permissionHint.startPress(event, permissionType)}
+                      onPointerMove={permissionHint.movePress}
+                      onPointerUp={permissionHint.endPress}
+                      onPointerCancel={permissionHint.hide}
+                      onContextMenu={event => event.preventDefault()}
                       onFocus={() => setPermissionMenuActiveIndex(index())}
-                      onClick={() => void updateComposerPermissionType(permissionType)}
+                      onBlur={() => { if (permissionHint.visible() === permissionType) permissionHint.hide(); }}
+                      onClick={event => { if (permissionHint.shouldSelect(event)) void updateComposerPermissionType(permissionType); }}
                     >
-                      <span class="flower-permission-menu-row">
-                        <Dynamic component={FLOWER_PERMISSION_ICONS[permissionType]} class="flower-permission-menu-icon" aria-hidden="true" />
-                        <span class="flower-permission-menu-label">{itemCopy().label}</span>
-                        <Show when={selected()}>
-                          <Check class="flower-permission-menu-check" aria-hidden="true" />
-                        </Show>
-                      </span>
+                      <Dynamic component={FLOWER_PERMISSION_ICONS[permissionType]} class="flower-permission-menu-icon" aria-hidden="true" />
+                      <span class="flower-permission-menu-label">{itemCopy().label}</span>
+                      <Show when={selected()}>
+                        <Check class="flower-permission-menu-check" aria-hidden="true" />
+                      </Show>
                     </button>
-                    <span id={`${permissionOptionID(permissionType)}-description`} class="flower-permission-menu-description">{itemCopy().description}</span>
-                  </div>
+                    <span hidden id={`${permissionOptionID(permissionType)}-description`}>{itemCopy().description}</span>
+                  </>
                 );
               }}
             </For>
           </div>
         </div>
+        <Show when={permissionHint.visible()}>
+          {mode => (
+            <SurfaceAnchoredLayer anchor={permissionMenuRef} gap={6} onAnchorDisconnect={permissionHint.hide}
+              style={{ width: '18rem', 'z-index': 'calc(var(--flower-layer-subagent-dropdown, 120) + 3)' }} data-flower-floating-layer="true">
+              <div ref={permissionHint.setPanel} role="tooltip" class="flower-access-tooltip flower-permission-tooltip"
+                onPointerEnter={permissionHint.cancelTimer} onPointerLeave={permissionHint.leave}>
+                {copy().settings.permissionTypes[mode()].description}
+              </div>
+            </SurfaceAnchoredLayer>
+          )}
+        </Show>
       </SurfaceAnchoredLayer>
     </Show>
   );
