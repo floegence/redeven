@@ -72,7 +72,7 @@ export function createFlowerToolHeadings(copy: Accessor<FlowerSurfaceCopy>, live
   const argumentPreviewHeading = (block: Accessor<FlowerToolCallPreviewBlock>, confirmed = livePresentationConfirmed) => {
     const Icon = () => <span class="flower-activity-inline-icon"><FlowerToolIcon toolName={block().call.name} running={confirmed()} reducedMotion={reducedMotionPreferred()} /></span>;
     const Title = () => {
-      const reveal = useFlowerActivityTitleReveal(() => flowerToolCallPreviewIdentity(block().call));
+      const reveal = useFlowerActivityTitleReveal(() => flowerToolCallPreviewIdentity(block().call), undefined, () => block().call.preview?.display_name);
       return <span ref={reveal.bind} class="flower-activity-inline-title" data-floe-progress-shimmer={confirmed() && !reveal.revealing() ? 'text' : undefined}>
         <span class="flower-activity-inline-title-verb">{historicalToolName(block().call.name ?? '') === 'goal_manage' ? copy().chat.goalTitle : copy().chat.outputProgress.proposedEdit}</span>
         <Show when={block().call.preview?.display_name}>{name => <span class="flower-activity-inline-title-target" title={name()}>{name()}</span>}</Show>
@@ -95,7 +95,7 @@ export function createFlowerToolHeadings(copy: Accessor<FlowerSurfaceCopy>, live
     );
   };
 
-  const renderToolHeading = (heading: Accessor<FlowerActivityItem>, present: (item: FlowerActivityItem) => FlowerActivityPresentation, bindTitle?: (el: HTMLElement, id: Accessor<string>) => void, confirmed = livePresentationConfirmed) => {
+  const renderToolHeading = (heading: Accessor<FlowerActivityItem>, present: (item: FlowerActivityItem) => FlowerActivityPresentation, confirmed = livePresentationConfirmed) => {
     const presented = createMemo(() => present(heading()));
     const active = () => heading().status === 'running' && confirmed();
     const webOperation = () => { const title = presented().title; return title.kind === 'web_search' ? title.operation : undefined; };
@@ -104,7 +104,7 @@ export function createFlowerToolHeadings(copy: Accessor<FlowerSurfaceCopy>, live
       if (start && (end || active())) return formatActivityDuration((end || activityClockNow()) - start);
     };
     return <><span class="flower-activity-inline-icon"><FlowerToolIcon toolName={heading().tool_name} webOperation={webOperation()} running={active()} reducedMotion={reducedMotionPreferred()} /></span>
-      <span ref={element => bindTitle?.(element, () => heading().item_id)} class="flower-activity-inline-title" data-floe-progress-shimmer={active() ? 'text' : undefined}>{activityTitle(presented().title, presented().fileVerbLabel)}</span>
+      <span class="flower-activity-inline-title" data-floe-progress-shimmer={active() ? 'text' : undefined}>{activityTitle(presented().title, presented().fileVerbLabel)}</span>
       <Show when={presented().title.kind === 'web_search' && presented().meta}>{meta => <span class="flower-activity-inline-detail">{meta()}</span>}</Show>
       {changeStats(() => presented().changeStats, active)}
       <Show when={duration()}>{elapsed => <span class="flower-activity-inline-duration">{elapsed()}</span>}</Show></>;

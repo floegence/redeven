@@ -1,10 +1,11 @@
-import { Show, createEffect, createMemo, createSignal, on, onCleanup, untrack, type Accessor } from 'solid-js';
+import { Show, createEffect, createMemo, createSignal, onCleanup, type Accessor } from 'solid-js';
 import { ChevronRight } from '@floegence/floe-webapp-core/icons';
 import type { FlowerThreadStatus } from './contracts/flowerSurfaceContracts';
 import type { FlowerTurnProcessCopy } from './copy';
 import { flowerDurationParts, type FlowerTurnProcess } from './flowerTurnPresentation';
 import { flowerTurnElapsedMS, type FlowerTurnClockSample } from './flowerTurnClock';
 import { bindFlowerFoldSpace } from './flowerFoldMotion';
+import { bindFlowerHeading } from './flowerHeadingFocus';
 import { FlowerFoldStats, flowerFoldText } from './FlowerFoldStats';
 
 export function FlowerTurnHeader(props: Readonly<{
@@ -77,63 +78,20 @@ export function FlowerTurnHeader(props: Readonly<{
   const label = () => [headerStatus(), timeLabel(), details()].filter(Boolean).join(' · ');
   const timingDetail = () => terminal() ? props.copy.timingDetail(duration(props.group.turn!.work_duration_ms), duration(props.group.turn!.waiting_ms)) : undefined;
   let text!: HTMLSpanElement;
-  let revision = 0;
-  let pending = false;
-  const [motion, setMotion] = createSignal<Animation>();
-  const finishMotion = () => {
-    revision++;
-    pending = false;
-    untrack(motion)?.cancel();
-    setMotion(undefined);
-  };
-  // Keep one complete, readable label. Motion only softens its contrast; it
-  // never erases, clips, duplicates or queues text, and ticks do not replay it.
-  createEffect(on(phase, (current, previous) => {
-    if ((!previous && terminal()) || !['running', 'completed'].includes(current) || previous === 'reconnecting'
-      || !props.animate() || props.reducedMotion() || !props.visible() || !props.connected()) { finishMotion(); return; }
-    // A fast reply or rapid transition inherits the in-flight entrance. Never
-    // reset visible text to transparent or queue another animation behind it.
-    if (pending || untrack(motion)) return;
-    pending = true;
-    const request = ++revision;
-    queueMicrotask(() => {
-      if (request !== revision) return;
-      pending = false;
-      if (!text.isConnected || document.hidden || !props.animate() || props.reducedMotion()
-        || !props.visible() || !props.connected() || header.contains(document.activeElement)) { finishMotion(); return; }
-      const rect = text.getBoundingClientRect();
-      const viewport = props.viewport()?.getBoundingClientRect();
-      if (!rect.width || !rect.height || rect.bottom <= Math.max(0, viewport?.top ?? 0)
-        || rect.top >= Math.min(window.innerHeight, viewport?.bottom ?? window.innerHeight)) { finishMotion(); return; }
-      const animation = text.animate([{ opacity: previous ? 0.88 : 0.68 }, { opacity: 1 }],
-        { duration: previous ? 160 : 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
-      setMotion(animation);
-      void animation.finished.then(() => { if (request === revision) finishMotion(); }, () => {});
-    });
-  }));
-  createEffect(() => {
-    if (motion() && (!props.animate() || props.reducedMotion() || !props.visible() || !props.connected())) finishMotion();
+  // Elapsed clock ticks update the visible value without replaying the heading.
+  const finishMotion = bindFlowerHeading(() => text, {
+    change: () => terminal() ? label() : phase() === 'reconnecting' ? 'running' : phase(),
+    enabled: () => props.animate() && !props.reducedMotion() && props.visible() && props.connected()
+      && (phase() === 'running' || phase() === 'completed'),
+    arriving: !terminal(), viewport: props.viewport,
   });
-  createEffect(() => {
-    if (!motion()) return;
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const preferenceChanged = () => { if (media.matches) finishMotion(); };
-    const visibilityChanged = () => { if (document.hidden) finishMotion(); };
-    media.addEventListener('change', preferenceChanged);
-    document.addEventListener('visibilitychange', visibilityChanged);
-    onCleanup(() => {
-      media.removeEventListener('change', preferenceChanged);
-      document.removeEventListener('visibilitychange', visibilityChanged);
-    });
-  });
-  onCleanup(finishMotion);
   // One JSX owner survives the non-interactive label becoming a native button.
   // Moving this node retains text identity and the active animation.
   const content = <span class="flower-turn-header-label">
     <span ref={text} class="flower-turn-header-text">
       <span class="flower-turn-header-status" aria-live={terminal() ? 'off' : 'polite'}>{headerStatus()}</span>
       <Show when={timeLabel()}><span class="flower-turn-header-time">{headerStatus() && ' · '}{timeLabel()}</span></Show>
-      <Show when={details()}><span class="flower-turn-header-details">{(headerStatus() || timeLabel()) && ' · '}<FlowerFoldStats turn fields={fields()} expanded={() => props.expanded} enabled={() => props.animate() && props.visible() && !props.reducedMotion()} /></span></Show>
+      <Show when={details()}><span class="flower-turn-header-details">{(headerStatus() || timeLabel()) && ' · '}<FlowerFoldStats turn fields={fields()} /></span></Show>
     </span>
   </span>;
   return <div ref={node => {

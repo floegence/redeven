@@ -11,6 +11,8 @@ it('settles existing reveals when motion is reduced and never replays arrivals a
   vi.stubGlobal('document', { hidden: false, addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal('window', { matchMedia: () => undefined });
   const node = { closest: () => null, classList: { contains: () => false }, isConnected: true, remove() {} } as unknown as HTMLElement;
+  node.getAnimations = () => [];
+  node.setAttribute = vi.fn();
   node.getClientRects = () => [{ width: 100, height: 20 }] as unknown as DOMRectList;
   node.getBoundingClientRect = () => ({ width: 100, height: 20 }) as DOMRect;
   node.animate = (() => {

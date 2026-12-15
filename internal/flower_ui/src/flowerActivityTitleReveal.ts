@@ -1,35 +1,14 @@
-import { createContext, createMemo, createEffect, createSignal, mapArray, onCleanup, onMount, untrack, useContext, type Accessor } from 'solid-js';
+import { createContext, createEffect, createMemo, createSignal, mapArray, onCleanup, onMount, untrack, useContext, type Accessor } from 'solid-js';
 import { readPresentationValue } from './presentationIdentity';
 import type { FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import { flowerActivityIdentity } from './flowerActivityIdentity';
 import { flowerToolCallPreviewIdentity } from './toolCallPreview';
-import { animateFlowerFoldLabel } from './flowerFoldMotion';
+import { animateFlowerFocus, bindFlowerHeading, transferFlowerFocus } from './flowerHeadingFocus';
 
 // A bounded visual reveal, never a queue in front of incoming runtime facts.
-const MAX_REVEAL_MS = 360;
 const FRESH_WINDOW_MS = 450;
 const titleEntranceSelector = '.flower-tool-sequence-preview, .flower-activity-inline-line, .flower-thinking-toggle';
-
-function animateTitle(node: HTMLElement, width: number) {
-  const steps = Math.max(6, Math.min(32, Math.ceil(width / 9)));
-  return node.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }],
-    { duration: Math.min(MAX_REVEAL_MS, 120 + steps * 8), easing: `steps(${steps}, end)`, fill: 'backwards' });
-}
-
-export function bindReadingTitle(node: HTMLElement, identity: Accessor<string>, claim: (id: string) => boolean, enabled: Accessor<boolean>) {
-  onMount(() => {
-    const key = createMemo(identity);
-    createEffect(() => {
-      const fresh = claim(key());
-      if (!enabled() || !fresh || window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden || !node.animate || node.closest('[inert], [hidden], .flower-reading-fold, .flower-turn-activity-preview')) return;
-      const width = node.getBoundingClientRect().width;
-      if (!width) return;
-      const animation = animateTitle(node, width);
-      onCleanup(() => animation.cancel());
-    });
-  });
-}
 
 export function createFlowerActivityTitleReveal(options: {
   thread: Accessor<FlowerThreadSnapshot | null | undefined>;
@@ -140,11 +119,12 @@ export function createFlowerActivityTitleReveal(options: {
   });
   onCleanup(finishAll);
   return {
+    enabled: () => options.liveConfirmed() && !options.reducedMotion(),
     revealingEntries(): ReadonlySet<string> {
       revision();
       return new Set([...animations.values()].map(active => active.entryKey));
     },
-    reveal(key: string, node: HTMLElement, report: (revealing: boolean) => void): () => void {
+    reveal(key: string, node: HTMLElement, report: (revealing: boolean) => void, urgent = false): () => void {
       const pending = arrivals();
       const trigger = node.closest<HTMLElement>(titleEntranceSelector) ?? node;
       const release = () => {
@@ -159,7 +139,7 @@ export function createFlowerActivityTitleReveal(options: {
       if (existing) {
         existing.report(false);
         existing.node = node;
-        (existing.animation.effect as KeyframeEffect).target = node;
+        transferFlowerFocus(existing.animation, node);
         (existing.entrance.effect as KeyframeEffect).target = trigger;
         existing.report = report;
         report(true);
@@ -169,7 +149,7 @@ export function createFlowerActivityTitleReveal(options: {
       const deadline = arrival?.deadline ?? 0;
       // Claim once even when hidden, so opening old disclosures never replays.
       if (arrival) arrival.deadline = 0;
-      if (deadline <= performance.now() || !options.liveConfirmed() || options.reducedMotion()
+      if (urgent || deadline <= performance.now() || !options.liveConfirmed() || options.reducedMotion()
         || document.hidden || !untrack(() => options.isVisible(key)) || node.closest('[inert]') || !node.getClientRects().length || !node.animate) {
         report(false);
         return () => {};
@@ -178,7 +158,8 @@ export function createFlowerActivityTitleReveal(options: {
       if (width <= 0) { report(false); return () => {}; }
       report(true);
       const folded = trigger.classList.contains('flower-tool-sequence-preview');
-      const animation = folded ? animateFlowerFoldLabel(node) : animateTitle(node, width);
+      // This entrance holds the automatic fold. Keep its existing time budget.
+      const animation = animateFlowerFocus(node, width, 0, 360);
       // Keep the complete row measurable and accessible while placement and
       // both viewport owners make room. Nothing paints at the stale position.
       animation.pause();
@@ -211,15 +192,16 @@ export function createFlowerActivityTitleReveal(options: {
 
 export const FlowerActivityTitleRevealContext = createContext<ReturnType<typeof createFlowerActivityTitleReveal>>();
 
-export function useFlowerActivityTitleReveal(key: Accessor<string>, urgent: Accessor<boolean> = () => false) {
+export function useFlowerActivityTitleReveal(key: Accessor<string>, urgent: Accessor<boolean> = () => false, change?: Accessor<unknown>) {
   const context = useContext(FlowerActivityTitleRevealContext);
   const [revealing, setRevealing] = createSignal(true);
   return {
     revealing,
     bind: (node: HTMLElement) => {
       let release: (() => void) | undefined;
+      if (context && change) bindFlowerHeading(() => node, { change, enabled: () => context.enabled() && !urgent() });
       onMount(() => {
-        release = context?.reveal(key(), node, setRevealing);
+        release = context?.reveal(key(), node, setRevealing, urgent());
         if (!context) setRevealing(false);
       });
       createEffect(() => {

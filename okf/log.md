@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-14: Share the [Flower heading reveal](ui/flower-activity-interaction.md#thinking-and-motion) across turn, tool and sequence rows. Preserve unchanged text and reveal the chevron last.
+
 - 2026-12-14: Document direct side conversation navigation from the [Flower status card](ui/flower-thread-sidebar.md#conversation-header).
 
 - 2026-12-14: Document live [scroll following](ui/flower-streaming-stability.md#shared-conversation-presentation) during tool inspection and downward input.

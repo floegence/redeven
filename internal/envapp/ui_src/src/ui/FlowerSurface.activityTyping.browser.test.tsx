@@ -1,7 +1,7 @@
 import '../index.css';
 import './flower-feature.css';
 import { afterEach, expect, it, vi } from 'vitest';
-import { commands, page } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { startHotInteraction } from '@floegence/floe-webapp-core';
 import { renderThinkingComponent } from './flowerThinkingComponent.testHarness';
 import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerToolCallPreview, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
@@ -104,8 +104,7 @@ const heading = (root: HTMLElement, source?: HTMLElement | null) => {
   return key ? root.querySelector<HTMLElement>(`[data-flower-sequence-preview="${CSS.escape(key)}"]`) ?? source : source;
 };
 const title = (root: HTMLElement, id: string) => heading(root, row(root, id))?.querySelector<HTMLElement>('.flower-activity-inline-title');
-const reveals = (node: HTMLElement) => node.getAnimations().filter(animation =>
-  animation.id === 'flower-fold-label' || (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'clipPath' in frame));
+const reveals = (node: HTMLElement) => node.getAnimations().filter(animation => animation.id === 'flower-heading-focus');
 afterEach(async () => { await media.emulateMediaPreferences({ reducedMotion: 'no-preference' }); });
 
 it.each([false, true])('settles title and icon motion during shared manipulation without replaying old arrivals (child=%s)', async child => {
@@ -312,6 +311,34 @@ it('continues a fast tool title on its replacement result button', async () => {
   expect(resultTitle.hasAttribute('data-floe-progress-shimmer')).toBe(false);
 });
 
+it('focuses a changed filename on the same call from its first changed grapheme', async () => {
+  const { root, push } = await mount([]);
+  const update = (name: string) => {
+    const preview: FlowerToolCallPreview = { thread_id: 'typing', turn_id: 'turn', run_id: 'run', logical_request_id: 'request',
+      attempt_id: 'attempt', attempt_epoch: 0, call_id: 'edit', name: 'file_apply_patch', arguments_complete: false,
+      preview: { display_name: name, additions: 2 } };
+    push([], [preview]);
+  };
+  update('video/👩🏽‍💻.ts');
+  const selector = '[data-flower-tool-call-id="edit"] .flower-activity-inline-title';
+  await waitFor(() => Boolean(root.querySelector(selector)));
+  const label = root.querySelector<HTMLElement>(selector)!;
+  await Promise.all(reveals(label).map(animation => animation.finished));
+  update('video/👩🏽‍🔬.ts');
+  await waitFor(() => label.textContent!.includes('👩🏽‍🔬'));
+  const motion = reveals(label)[0];
+  expect(motion).toBeDefined();
+  motion.pause();
+  const filename = label.querySelector('.flower-activity-inline-title-target')!;
+  const prefix = document.createRange();
+  prefix.setStart(filename.firstChild!, 0);
+  prefix.setEnd(filename.firstChild!, 'video/'.length);
+  expect(parseFloat(getComputedStyle(label).getPropertyValue('--flower-focus-start')))
+    .toBeCloseTo(prefix.getBoundingClientRect().right - label.getBoundingClientRect().left, 0);
+  expect(root.querySelector(selector)).toBe(label);
+  motion.finish();
+});
+
 it('starts tool shimmer only after the complete title reveal', async () => {
   const { root, push } = await mount();
   push([tool('history', 'success'), tool('running')]);
@@ -352,18 +379,20 @@ it('finishes the first tool title even when an empty conversation completes in o
   await waitFor(() => Boolean(title(root, 'only')));
   const label = title(root, 'only')!;
   expect(reveals(label)).toHaveLength(1);
-  expect(reveals(label)[0].effect!.getTiming().easing).toMatch(/^steps\(/);
+  expect(reveals(label)[0].effect!.getTiming().easing).toMatch(/^cubic-bezier\(/);
+  expect(getComputedStyle(label, '::after').backdropFilter).toContain('blur');
+  expect(getComputedStyle(label.closest('button')!.querySelector('.flower-activity-inline-chevron')!).opacity).toBe('0');
   expect(label.closest('[inert]')).toBeNull();
   await Promise.all(reveals(label).map(animation => animation.finished));
   await expect.poll(() => root.querySelector('.flower-turn-summary-button')?.getAttribute('aria-expanded')).toBe('false');
 });
 
-it('allows manual folding during typing while deferring automatic completion folding', async () => {
+it('allows manual folding during focus motion while deferring automatic completion folding', async () => {
   const { root, push } = await mount();
   push([tool('history'), tool('last')]);
   await waitFor(() => Boolean(title(root, 'last')));
   const label = title(root, 'last')!;
-  root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!.click();
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!);
   const animation = reveals(label)[0];
   expect(animation).toBeDefined();
   animation.pause();
@@ -371,12 +400,13 @@ it('allows manual folding during typing while deferring automatic completion fol
   await waitFor(() => row(root, 'last').dataset.flowerActivityStatus === 'success');
   expect(reveals(label)).toEqual([animation]);
   expect(label.closest('[inert]')).toBeNull();
-  root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!.click();
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!);
   expect(label.closest('[inert]')).not.toBeNull();
   animation.finish();
   await expect.poll(() => reveals(label).length).toBe(0);
   expect(root.querySelector('.flower-tool-sequence-toggle')?.getAttribute('aria-expanded')).toBe('false');
-  // The explicit interaction keeps the parent disclosure available for reading.
+  // The native click keeps focus on the trigger through the delayed parent fold.
+  expect(document.activeElement).toBe(root.querySelector('.flower-tool-sequence-toggle'));
   await expect.poll(() => root.querySelector('.flower-turn-summary-button')?.getAttribute('aria-expanded')).toBe('true');
 });
 
@@ -500,7 +530,7 @@ it('previews the failed tool rather than hidden reasoning and counts failures on
   await expect.poll(() => title(root, 'failed')!.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })).toBe(true);
 });
 
-it('types the first public tool after hidden reasoning in an empty conversation before shimmering', async () => {
+it('focuses the first public tool after hidden reasoning in an empty conversation before shimmering', async () => {
   const { root, push } = await mount([]);
   push([{ id: 'first-thinking', kind: 'thinking', text: 'Reason through the first step.',
     live: true, turn_id: 'turn', run_id: 'run', ordinal: 1 }, tool('first-public')]);

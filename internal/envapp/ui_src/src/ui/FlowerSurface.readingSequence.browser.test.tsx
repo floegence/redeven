@@ -112,6 +112,72 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
 
 const livePanes = ['main', 'private', 'subagent', 'automation', 'automation-run', 'tessiven', 'plugin-creation'];
 
+it.each(livePanes)('keeps the common prefix clear and reveals the disclosure last in %s', async pane => {
+  await page.viewport(1180, 900);
+  const started = Date.now() - 1200;
+  const file = (name: string, ordinal: number) => {
+    const item = occurrence(name, ordinal);
+    return { ...item, activity: { ...item.activity!, started_at_unix_ms: started } };
+  };
+  const previous = file('frames.go', 3);
+  const { buttons, publish } = await openTurn(new Map([['turn', [text('intro', 'Checking', 1), sequence('earlier', 2)]]]),
+    () => process, true, [previous], undefined, pane);
+  const button = buttons()[0];
+  if (pane === 'subagent') {
+    const panel = button.closest<HTMLElement>('[data-floe-geometry-surface="floating-window"]')!;
+    await expect.poll(() => panel.dataset.floatingPresence).toBe('open');
+    await Promise.all(panel.getAnimations().map(animation => animation.finished));
+  }
+  await document.fonts.ready;
+  const chevron = button.querySelector('.flower-tool-sequence-chevron')!;
+  const focus = () => button.getAnimations({ subtree: true }).find(animation => animation.id === 'flower-heading-focus');
+  expect(focus()).toBeUndefined();
+  const baseline = () => button.querySelector<HTMLElement>('.flower-activity-inline-title')!.offsetTop;
+  const top = baseline();
+  const height = button.offsetHeight;
+  await publish([file('frames_test.go', 4)]);
+  expect(button.textContent).toContain('Inspect frames_test.go');
+  const animation = focus()!;
+  expect(animation).toBeDefined();
+  animation.pause();
+  animation.currentTime = Number(animation.effect!.getTiming().duration) * 0.45;
+  const target = (animation.effect as KeyframeEffect).target!;
+  const title = button.querySelector('.flower-activity-inline-title-target')!;
+  const prefix = document.createRange();
+  prefix.setStart(title.firstChild!, 0);
+  prefix.setEnd(title.firstChild!, title.textContent!.indexOf('_test'));
+  const boundary = prefix.getBoundingClientRect().right - target.getBoundingClientRect().left;
+  expect(parseFloat(getComputedStyle(target).getPropertyValue('--flower-focus-start'))).toBeCloseTo(boundary, 0);
+  expect(getComputedStyle(target, '::after').backdropFilter).toContain('blur');
+  expect(getComputedStyle(chevron).opacity).toBe('0');
+  if (pane === 'main' && import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') {
+    await page.screenshot({ element: button, path: '__screenshots__/flower-focus-midpoint.png' });
+  }
+  expect(baseline()).toBe(top);
+  expect(button.offsetHeight).toBe(height);
+  await publish([file('frames_test.go', 4)]);
+  expect(focus()).toBe(animation);
+  const edge = () => parseFloat(getComputedStyle(target).getPropertyValue('--flower-focus-edge'));
+  const painted = edge();
+  await publish([file('frames_test.go extended', 5)]);
+  expect(focus()).toBe(animation);
+  expect(edge()).toBeCloseTo(painted, 0);
+  expect(getComputedStyle(chevron).opacity).toBe('0');
+  expect(button.textContent).toContain('frames_test.go extended');
+  animation.currentTime = Number(animation.effect!.getTiming().duration) * 0.9;
+  await publish([file('frames_tests.go', 6)]);
+  const edited = button.querySelector('.flower-activity-inline-title-target')!;
+  prefix.setStart(edited.firstChild!, 0);
+  prefix.setEnd(edited.firstChild!, edited.textContent!.indexOf('s.go'));
+  expect(parseFloat(getComputedStyle(target).getPropertyValue('--flower-focus-start')))
+    .toBeCloseTo(prefix.getBoundingClientRect().right - target.getBoundingClientRect().left, 0);
+  expect(getComputedStyle(chevron).opacity).toBe('0');
+  focus()!.finish();
+  await expect.poll(() => getComputedStyle(chevron).opacity).toBe('1');
+  expect(button.querySelector('[data-flower-focus]')).toBeNull();
+  expect(buttons()[0]).toBe(button);
+});
+
 async function openStreamingTools(pane: string) {
   await page.viewport(1180, 900);
   const prose = (id: string, count: number) => Array.from({ length: count }, (_, i) => id + ' paragraph ' + i).join('\n\n');
@@ -418,23 +484,29 @@ it('updates the count without repainting unchanged turn fields or moving the tit
   await publish([occurrence('one', 1), occurrence('two', 2)]);
   expect(header.querySelector('[data-flower-stat="calls"]')).toBe(calls);
   expect(calls.textContent).toContain('2 tool calls');
-  expect(calls.getAnimations({ subtree: true }).some(animation => animation.id === 'flower-fold-label')).toBe(true);
+  const label = header.querySelector('.flower-turn-header-label')!;
+  const chevron = header.querySelector('.flower-turn-summary-chevron')!;
+  const focus = () => label.getAnimations().find(animation => animation.id === 'flower-heading-focus')!;
+  expect(focus()).toBeDefined();
+  expect(getComputedStyle(chevron).opacity).toBe('0');
   expect(status.getAnimations()).toHaveLength(0);
-  expect(status.parentElement!.getAnimations()).toHaveLength(0);
   expect(status.getBoundingClientRect().top).toBeCloseTo(top, 1);
   const nine = Array.from({ length: 9 }, (_, index) => occurrence(`tool-${index}`, index + 1));
   await publish(nine);
   expect(calls.textContent).toContain('9 tool calls');
   const digit = calls.querySelector('span')!;
-  await Promise.all(digit.getAnimations().map(animation => animation.finished));
+  await focus().finished;
   await publish([...nine, occurrence('tenth', 10)]);
   expect(calls.querySelector('span')).toBe(digit);
   expect(digit.textContent).toBe('10');
-  expect(digit.getAnimations().map(animation => animation.id)).toEqual(['flower-fold-label']);
+  expect(focus()).toBeDefined();
+  expect(parseFloat(getComputedStyle(label).getPropertyValue('--flower-focus-start'))).toBeCloseTo(digit.getBoundingClientRect().left - label.getBoundingClientRect().left, 0);
   expect(status.getAnimations()).toHaveLength(0);
   expect(calls.getAnimations()).toHaveLength(0);
   expect(status.getBoundingClientRect().top).toBeCloseTo(top, 1);
-  expect(header.querySelector('.flower-turn-summary-chevron')!.getAnimations().some(animation => animation.id === 'flower-heading-edge')).toBe(true);
+  expect(getComputedStyle(chevron).opacity).toBe('0');
+  focus().finish();
+  await expect.poll(() => getComputedStyle(chevron).opacity).toBe('1');
 });
 
 it('keeps the focused tool control but rejects an earlier revision that finishes after the new detail', async () => {
@@ -502,6 +574,7 @@ it('makes room progressively for the first live folded turn preview', async () =
   const before = row.getBoundingClientRect().height;
   await publish([occurrence('first', 3)]);
   expect(root.querySelector('.flower-turn-activity-preview')?.textContent).toContain('Inspect first');
+  expect(root.querySelector('.flower-turn-activity-preview [data-flower-focus]')).not.toBeNull();
   const growth = motionWith(row, 'height');
   expect(growth, 'the following content should travel through intermediate positions').toBeDefined();
   growth!.pause(); growth!.currentTime = 0;
@@ -514,7 +587,7 @@ it('makes room progressively for the first live folded turn preview', async () =
   expect(turnButton()).toBe(button);
 });
 
-it.each([['turn', 'main'], ['sequence', 'main'], ['turn', 'private'], ['sequence', 'private']])('softens a live %s heading replacement in %s without blanking it or replaying a clock update', async (kind, pane) => {
+it.each([['turn', 'main'], ['sequence', 'main'], ['turn', 'private'], ['sequence', 'private']])('focuses a live %s heading replacement in %s without blanking it or replaying a clock update', async (kind, pane) => {
   const children = new Map([['turn', [...(kind === 'sequence' ? [text('intro', 'Checking', 1)] : []), sequence('earlier', 2)]]]);
   const { root, buttons, turnButton, publish } = await openTurn(children, () => process, kind === 'sequence', [occurrence('first', 3)], undefined, pane);
   const button = kind === 'sequence' ? buttons()[0] : turnButton();
@@ -522,7 +595,7 @@ it.each([['turn', 'main'], ['sequence', 'main'], ['turn', 'private'], ['sequence
   await expect.poll(() => heading()?.textContent).toContain('Inspect first');
   const transition = () => heading().getAnimations({ subtree: true }).find(animation => {
     const effect = animation.effect as KeyframeEffect;
-    return effect.target?.contains(heading().querySelector('.flower-activity-inline-title')) && effect.getKeyframes().some(frame => 'opacity' in frame);
+    return effect.target?.contains(heading().querySelector('.flower-activity-inline-title')) && animation.id === 'flower-heading-focus';
   });
   expect(transition()).toBeUndefined();
   const baseline = () => heading().querySelector('.flower-activity-inline-title')!.getBoundingClientRect().top;
@@ -553,6 +626,9 @@ it.each(['turn', 'sequence'])('introduces the new live %s disclosure progressive
   expect(get()).toBeFalsy();
   await publish([occurrence('first', 2), occurrence('second', 3)]);
   const button = get(), row = button.closest<HTMLElement>('[data-flower-reading-node]')!;
+  const focus = button.getAnimations({ subtree: true }).find(animation => animation.id === 'flower-heading-focus');
+  expect(focus).toBeDefined();
+  expect(getComputedStyle(button.querySelector('.flower-turn-summary-chevron, .flower-tool-sequence-chevron')!).opacity).toBe('0');
   const growth = row.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'height' in frame));
   expect(growth).toHaveLength(kind === 'turn' ? 2 : 1);
   for (const animation of growth) { animation.pause(); animation.currentTime = 0; }
@@ -566,7 +642,7 @@ it.each(['turn', 'sequence'])('introduces the new live %s disclosure progressive
   expect(button.getAttribute('aria-expanded')).toBe('true');
   await userEvent.click(button);
   expect(button.getAttribute('aria-expanded')).toBe('false');
-  expect(row.querySelector('.flower-reading-fold')!.getAnimations({ subtree: true }).filter(animation => animation.id === 'flower-fold-label' || (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'height' in frame))).toEqual([]);
+  expect(row.querySelector('.flower-reading-fold')!.getAnimations({ subtree: true }).filter(animation => animation.id === 'flower-heading-focus' || (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'height' in frame))).toEqual([]);
 });
 
 it('honors reduced motion during a folded transition and on subsequent arrivals', async () => {
@@ -582,7 +658,7 @@ it('honors reduced motion during a folded transition and on subsequent arrivals'
     await expect.poll(() => growth.playState).toBe('idle');
     await publish([occurrence('second', 4)]);
     expect(row.textContent).toContain('Inspect second');
-    expect(row.getAnimations({ subtree: true }).some(animation => animation.id === 'flower-fold-label')).toBe(false);
+    expect(row.getAnimations({ subtree: true }).some(animation => animation.id === 'flower-heading-focus')).toBe(false);
   } finally { await media.emulateMediaPreferences({ reducedMotion: 'no-preference' }); }
 });
 

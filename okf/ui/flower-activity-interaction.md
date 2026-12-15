@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower activity disclosure interaction
 tags: [ai, flower, activity, interaction, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-13"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -39,7 +39,9 @@ Prose and tools in main, child and side conversations share one growth trajector
 
 First/last canonical receipt timing survives history/reconnect/restart/Fork; continuation reopens. The standalone disclosure component distinguishes receipt from compute, <1 ms and Not recorded; never infer totals. CSS petals clockwise/fade over 2.4 s, static on settlement/cancel/disconnect. Reversible open/close 180/140 ms; sequence handoff 260 ms. Ordinary transcripts [omit reasoning](flower-live-timeline.md).
 
-Reveal fresh standalone activity titles once over 168–360 ms (≤32 width-adapted steps). [Folded headings](flower-tool-sequences.md#geometry-and-input) stay readable from the first frame instead. Accessibility and actions are immediate. Reserve room 220 ms, no extension. Scroll interrupts; reduced motion skips. Never delay delivery. Restore/history/reconnect/hidden/>450 ms mounts consume arrival statically. Stable claim and revision/live provenance survive promotion/remount/settlement; new tools in final snapshot may qualify. Auto-fold waits for title motion and reading protection; only prose presentation waits for sequence close. Retain title node/time. Urgent failure/approval immediate. Hide/navigation/dispose clears clipping. No character timers or stored animation facts.
+Turn, tool and [sequence headings](flower-tool-sequences.md#geometry-and-input) share one reveal. Lay out the full accessible text and hit target immediately. Bring the text into focus from left to right. On edits, keep the common grapheme prefix sharp and continue from the current visible edge if a previous edit is still resolving. Fade in the chevron last, after the text is clear. Clock ticks, history, reconnect, manual disclosure and reduced motion skip the reveal.
+
+Fresh activity entrances take at most 360 ms and reserve room over 220 ms. Keep one claim through promotion and settlement. Hidden, restored or late mounts beyond 450 ms consume the claim statically. Auto-fold waits for fresh title motion and reading protection. Only prose presentation waits for sequence close. Deliver failures, approvals and actions immediately. Release motion on hide, navigation and disposal.
 
 # Boundaries
 

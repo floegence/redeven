@@ -84,7 +84,9 @@ it.each([320, 390, 1280])('keeps state changes readable without ghosting, layout
   const animation = fixture.text().getAnimations()[0];
   animation.pause();
   const duration = Number(animation.effect!.getTiming().duration);
-  expect(duration).toBe(180);
+  expect(duration).toBeGreaterThanOrEqual(273);
+  expect(duration).toBeLessThanOrEqual(512);
+  expect(animation.id).toBe('flower-heading-focus');
   expect(animation.effect!.getTiming().easing).toMatch(/^cubic-bezier\(/);
   const geometry = () => [fixture.header.getBoundingClientRect().height, fixture.header.getBoundingClientRect().width,
     fixture.root.querySelector('[data-following]')!.getBoundingClientRect().top];
@@ -106,7 +108,9 @@ it.each([320, 390, 1280])('keeps state changes readable without ghosting, layout
   expect(fixture.header.querySelectorAll('.flower-turn-header-text')).toHaveLength(1);
   expect(fixture.header.textContent).toBe('Completed · Total 1 minute 30 seconds');
   settled.pause();
-  expect(settled.effect!.getTiming().duration).toBe(160);
+  expect(settled.id).toBe('flower-heading-focus');
+  const chevron = fixture.header.querySelector('.flower-turn-summary-chevron')!;
+  expect(getComputedStyle(chevron).opacity).toBe('0');
   for (const progress of [0, 0.1, 0.25, 0.5, 0.75, 1]) {
     settled.currentTime = Number(settled.effect!.getTiming().duration) * progress;
     expect(Number(getComputedStyle(text).opacity)).toBeGreaterThanOrEqual(0.88);
@@ -125,6 +129,7 @@ it.each([320, 390, 1280])('keeps state changes readable without ghosting, layout
   expect(geometry()).toEqual(before);
   expect(fixture.header.scrollWidth).toBeLessThanOrEqual(fixture.header.clientWidth + 1);
   settled.finish();
+  await expect.poll(() => getComputedStyle(chevron).opacity).toBe('1');
   await waitFor(() => fixture.text().getAnimations().length === 0);
   expect(getComputedStyle(fixture.text()).clipPath).toBe('none');
 });

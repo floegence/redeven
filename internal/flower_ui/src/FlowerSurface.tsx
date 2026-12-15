@@ -163,7 +163,7 @@ import { createFlowerStatusLayout, FlowerThreadStatusCard, StatusDisclosure } fr
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
 import { observeHistoryBodyLayout } from './historyBodyLayout';
 import { createHistoryLoadingScope, FlowerHistoryLoading, HistoryLoadingContext, HistoryReadPending } from './FlowerHistoryLoading';
-import { bindReadingTitle, useFlowerActivityTitleReveal } from './flowerActivityTitleReveal';
+import { useFlowerActivityTitleReveal } from './flowerActivityTitleReveal';
 import { createFlowerTurnDisclosureStore } from './flowerTurnDisclosure';
 import type { FlowerComputerStageSessionState, FlowerComputerStageSnapshot } from './FlowerComputerStage';
 import { createFlowerComputerActivities } from './flowerComputerActivities';
@@ -13325,7 +13325,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     item: Accessor<FlowerActivityItem>,
     viewportScope: FlowerScrollTailController,
     media: ReturnType<typeof createThreadMedia> | undefined,
-    committed?: { identity: string; reader: typeof surfaceActivityFields; node: Accessor<ReadingNode>; bindTitle?: (element: HTMLElement) => void },
+    committed?: { identity: string; reader: typeof surfaceActivityFields; node: Accessor<ReadingNode> },
   ) => {
     const privateRow = useContext(PrivateActivityScope);
     const confirmed = privateRow?.confirmed ?? livePresentationConfirmed;
@@ -13565,8 +13565,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     // Keep the title and its arrival animation when results make the row expandable.
     const Icon = () => <span class="flower-activity-inline-icon"><FlowerToolIcon toolName={item().tool_name} source={item().metadata?.source} webOperation={webOperation()} running={confirmed() && displayStatus() === 'running'} reducedMotion={reducedMotionPreferred()} /></span>;
     const Title = () => {
-      const reveal = useFlowerActivityTitleReveal(disclosureKey, () => !['pending', 'running', 'success'].includes(item().status) || Boolean(item().requires_approval || item().approval_state));
-      return <span ref={element => { reveal.bind(element); committed?.bindTitle?.(element); }} class="flower-activity-inline-title" data-floe-progress-shimmer={progressShimmer() && !reveal.revealing() ? 'text' : undefined}>{activityTitle(displayTitle(), presentation().fileVerbLabel)}</span>;
+      const reveal = useFlowerActivityTitleReveal(disclosureKey, () => !['pending', 'running', 'success'].includes(item().status) || Boolean(item().requires_approval || item().approval_state), displayTitle);
+      return <span ref={reveal.bind} class="flower-activity-inline-title" data-floe-progress-shimmer={progressShimmer() && !reveal.revealing() ? 'text' : undefined}>{activityTitle(displayTitle(), presentation().fileVerbLabel)}</span>;
     };
     const Duration = () => <Show when={!reviewing() && duration()}>{value => <span class="flower-activity-inline-duration">{value()}</span>}</Show>;
     const activityRowContent = (
@@ -14711,8 +14711,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       </Show>}
       currentFailure={publishedFailure()} activeExecution={activeReadingExecution(thread()?.thread_id ?? '')}
       published={owner => {
-        const bindTitle = (element: HTMLElement, id: Accessor<string>) => bindReadingTitle(element, id, owner.document.claimTitle,
-          () => visible() && livePresentationConfirmed() && !reducedMotionPreferred());
         const render = (parent: ReadingKey, node: Accessor<ReadingNode>) => {
           if (node().receipt) return timelineEntry(() => ({ type: 'parent_event', key: readingIdentity(node().key), event: node().receipt! }), scroll, thread, media, visible, events);
           if (node().compaction) {
@@ -14728,14 +14726,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             const reader = createMemo(() => pinnedActivityReader(surfaceActivityFields, { parent, generation: owner.document.generation(), revision: revision() }));
             return activityRow(() => node().key.id, () => 0, block, title, scroll, media, {
               identity: detailDisclosureKey(owner.threadID, 'tool', node().key.id), node,
-              bindTitle: element => bindTitle(element, () => node().key.id),
               get reader() { return reader(); },
             });
           }
           return <FlowerReadingMessage threadID={owner.threadID} document={owner.document} parent={parent} node={node()} transport={owner.api} copy={copy().chat} scroll={scroll}
             presentedText={() => presentedText(node())} render={entry => messageEntry(entry, scroll, thread, media)} />;
         };
-        const renderToolHeading = (heading: Accessor<FlowerActivityItem>) => toolHeading(heading, item => presentTool(item, child ? [] : selectedSubagentSummaries() ?? []), bindTitle);
+        const renderToolHeading = (heading: Accessor<FlowerActivityItem>) => toolHeading(heading, item => presentTool(item, child ? [] : selectedSubagentSummaries() ?? []));
         const activity = timelineProps({ preview: argumentPreviewHeading, tool: renderToolHeading,
           entry: entry => timelineEntry(entry, scroll, thread, media, visible, events) });
         return {activity, renderNode: render};

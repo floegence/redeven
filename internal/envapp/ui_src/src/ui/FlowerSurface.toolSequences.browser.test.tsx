@@ -228,6 +228,14 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(root.textContent).not.toContain(thought.text);
     push([...calls, thought, tool('next', 'running')]);
     await expect.poll(titles).toEqual(['Run command: Execute next']);
+    const title = header.querySelector('.flower-activity-inline-title')!;
+    const target = title.querySelector('.flower-activity-inline-title-target')!;
+    const common = document.createRange();
+    common.setStart(target.firstChild!, 0);
+    common.setEnd(target.firstChild!, target.textContent!.indexOf('next'));
+    expect(parseFloat(getComputedStyle(title).getPropertyValue('--flower-focus-start')))
+      .toBeCloseTo(common.getBoundingClientRect().right - title.getBoundingClientRect().left, 0);
+    expect(getComputedStyle(header.querySelector('.flower-tool-sequence-chevron')!).opacity).toBe('0');
     push([...calls, thought, finished('next', 5000)]);
     await expect.poll(() => header.textContent).toContain('4s');
     expect(titles()).toEqual(['Run command: Execute next']);
@@ -345,7 +353,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(header.querySelector('.flower-activity-inline-title')).toBe(lastTitle);
     expect(header.getBoundingClientRect().height).toBe(before.height);
     expect(header.getBoundingClientRect().top).toBeCloseTo(before.top, 1);
-    expect(header.querySelector('.flower-tool-sequence-summary')!.getAnimations().map(animation => animation.id)).toContain('flower-fold-label');
+    expect(header.querySelector('.flower-tool-sequence-summary')!.getAnimations().map(animation => animation.id)).toContain('flower-heading-focus');
     const active = row(root, last.id);
     expect(header.textContent).toContain('Execute last');
     expect(header.querySelector('button')).toBeNull();

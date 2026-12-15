@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn status and process disclosure
 tags: [ui, flower, turns, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-13"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -33,7 +33,7 @@ Keep the question and live answer in place as a direct reply becomes final, incl
 
 Latest follows new process pages only for the current turn/run. Paused readers retain their page. Manually opening historical work starts at the first page. Upward scroll or text selection pauses following. Omit [private reasoning](flower-live-timeline.md) before deciding whether a process has visible members. Publishing reasoning alone creates no heading, inset or gap. Stop resolves and submits one frozen authorized execution, retiring the click on target change.
 
-Keep status, time and counts on one line with tabular digits. Retain fields by meaning, not formatted text. A changing count eases only the digits for 140 ms; it must not pulse the status or replay on a tick. Keep one readable label through wrapper/button changes and fast completion. History, reconnect, restoration, urgency and reduced motion do not replay arrival.
+Keep status, time and counts on one line with tabular digits. Key fields by meaning. Apply the [shared heading reveal](flower-activity-interaction.md#thinking-and-motion) from the first changed digit or status character, preserving the preceding fields. Clock ticks update in place. Keep one readable label through wrapper and button changes and fast completion. Urgent states and direct interaction settle immediately.
 
 Manual inspection updates the control immediately. Expand from the displayed edge to the measured content over 180–360 ms. Reverse from the current presentation, not a cached endpoint. A late member page can change the target after opening; animate that handoff once. Ordinary streaming does not renew the deadline. During playback compensate for isolated missed frames with a bounded time allowance. The transcript owns the only scroll correction. Opening or closing a group must not move a stationary visible trigger more than 1 CSS px.
 

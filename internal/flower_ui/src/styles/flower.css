@@ -7289,6 +7289,8 @@ button.flower-chat-md-link {
   animation-delay: 405ms;
 }
 
+[data-flower-focus] [data-floe-progress-shimmer],
+[data-flower-focus][data-floe-progress-shimmer],
 :is(.flower-tool-sequence-preview, .flower-activity-inline-button):has([data-flower-motion-paused]) [data-floe-progress-shimmer],
 [data-flower-motion-paused] .flower-activity-inline-loader-square,
 :is(.flower-tool-sequence-body, .flower-reading-process-viewport, .flower-turn-row-viewport)[inert] :is([data-floe-progress-shimmer], .flower-activity-inline-loader-square) {
@@ -7404,6 +7406,52 @@ button.flower-chat-md-link {
 .flower-activity-inline-chevron {
   color: currentColor;
   transition: transform 160ms ease;
+}
+
+/* One moving edge over the original, fully laid-out label. The gradient
+   attenuates only its unresolved suffix; the overlay has no hit area. */
+@property --flower-focus-edge {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+[data-flower-focus] {
+  position: relative;
+  --flower-focus-left: max(var(--flower-focus-start), calc(var(--flower-focus-edge) - 24px));
+  --flower-focus-right: max(calc(var(--flower-focus-start) + 1px), calc(var(--flower-focus-edge) + 24px));
+  mask-image: linear-gradient(to right, black var(--flower-focus-left), rgb(0 0 0 / 40%) var(--flower-focus-right));
+}
+[data-flower-focus]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  backdrop-filter: blur(3.4px);
+  mask-image: linear-gradient(to right, transparent var(--flower-focus-left), black var(--flower-focus-right));
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-floe-hot-interaction]) :is(.flower-turn-summary-chevron, .flower-tool-sequence-chevron, .flower-activity-inline-chevron) {
+    transition: transform 150ms ease, opacity 145ms ease var(--flower-focus-delay, 0ms), filter 145ms ease var(--flower-focus-delay, 0ms);
+  }
+  :root:not([data-floe-hot-interaction]) :is(.flower-tool-sequence-toggle, .flower-activity-inline-button):has(.flower-activity-inline-duration, .flower-activity-inline-change-stats) {
+    --flower-focus-delay: 90ms;
+  }
+  :root:not([data-floe-hot-interaction]) :is(.flower-activity-inline-duration, .flower-activity-inline-change-stats) {
+    transition: opacity 90ms ease, filter 90ms ease;
+  }
+  :root:not([data-floe-hot-interaction]) :is(.flower-turn-summary-button, .flower-tool-sequence-toggle, .flower-activity-inline-button):has([data-flower-focus])
+    :is(.flower-turn-summary-chevron, .flower-tool-sequence-chevron, .flower-activity-inline-chevron) {
+    opacity: 0;
+    filter: blur(1.8px);
+    transition-property: transform;
+  }
+  :is(.flower-activity-inline-button, .flower-tool-sequence-preview):has(.flower-activity-inline-title[data-flower-focus])
+    :is(.flower-activity-inline-duration, .flower-activity-inline-change-stats) {
+    opacity: 0.4;
+    filter: blur(3.4px);
+    transition: none;
+  }
 }
 
 :is(.flower-activity-inline-button, .flower-activity-terminal-action-button)[aria-expanded='true'] .flower-activity-inline-chevron {

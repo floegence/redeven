@@ -8,7 +8,7 @@ import type { FlowerTurnDisclosurePolicy } from './flowerTurnPresentation';
 import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import { FlowerFoldStats, flowerFoldText, type FlowerFoldFields } from './FlowerFoldStats';
-import { bindFlowerFoldLabel, bindFlowerHeadingLayout } from './flowerFoldMotion';
+import { bindFlowerHeading } from './flowerHeadingFocus';
 
 export const FlowerToolSequenceContext = createContext<Readonly<{
   previewSlot: (key: string) => HTMLSpanElement | undefined;
@@ -96,10 +96,9 @@ function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: b
   });
   const previewKeys = createMemo(() => props.group.recentToolKey ? [props.group.recentToolKey] : props.group.activeKeys);
   const preview = () => !props.expanded && previewKeys().length > 0;
-  const previewPhase = createMemo(() => !preview() ? 'summary' : props.group.recentToolKey ? 'recent' : `active:${previewKeys().length}`);
+  const summary = () => preview() ? JSON.stringify(previewKeys()) : flowerFoldText(parts());
   return <div class="flower-tool-sequence-header"><button ref={node => {
     button = node;
-    bindFlowerHeadingLayout(node, () => preview() ? JSON.stringify(previewKeys()) : flowerFoldText(parts()), () => context.live() && (preview() || props.expanded));
   }} type="button" class="flower-tool-sequence-toggle" data-flower-disclosure-trigger
     aria-expanded={props.expanded} data-flower-manual-open={props.expanded ? 'true' : undefined}
     aria-controls={context.contentID(props.group.key)} data-flower-loaded-members={props.group.nodeKeys.length}
@@ -107,10 +106,10 @@ function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: b
     aria-label={preview() ? undefined : `${props.expanded ? context.copy().collapseTools : context.copy().expandTools}: ${flowerFoldText(parts())}`}
     onClick={event => { manual = true; context.toggle(props.group, event.currentTarget); }}>
     <Show when={props.expanded}><span class="flower-tool-sequence-rail" aria-hidden="true" title={context.copy().collapseTools} /></Show>
-    <span class="flower-tool-sequence-summary" ref={node => bindFlowerFoldLabel(node, previewPhase, context.live, () => props.expanded)}
+    <span class="flower-tool-sequence-summary" ref={node => bindFlowerHeading(() => node, { change: summary, enabled: context.live, expanded: () => props.expanded })}
       data-preview={preview() ? props.group.recentToolKey ? 'recent' : 'active' : undefined}>
       <Show when={preview()} fallback={<><Layers class="flower-tool-sequence-icon" aria-hidden="true" />
-        <span class="flower-tool-sequence-label"><FlowerFoldStats fields={parts()} enabled={context.live} expanded={() => props.expanded} /></span></>}>
+        <span class="flower-tool-sequence-label"><FlowerFoldStats fields={parts()} /></span></>}>
         <span class="flower-visually-hidden">{context.copy().expandTools}: </span>
         <span class="flower-tool-sequence-current"><For each={previewKeys()}>{(key, index) =>
           <span class="flower-tool-sequence-preview" data-flower-sequence-preview={key} ref={slot => context.bindPreview(key, slot)}>

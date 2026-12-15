@@ -288,7 +288,13 @@ describe('Activity disclosure interaction', () => {
     expect(row.querySelector('.flower-activity-inline-details')).toBeNull();
     const title = row.querySelector<HTMLElement>('.flower-activity-inline-title')!;
     expect(window.getComputedStyle(title, '::after').animationName).toBe('none');
-    expect(window.getComputedStyle(title, '::after').content).toBe('none');
+    const focus = title.getAnimations().find(animation => animation.id === 'flower-heading-focus')!;
+    expect(focus).toBeDefined();
+    expect(getComputedStyle(title, '::after').pointerEvents).toBe('none');
+    expect(getComputedStyle(toggle.querySelector('.flower-activity-inline-chevron')!).opacity).toBe('0');
+    focus.finish();
+    await expect.poll(() => getComputedStyle(title, '::after').content).toBe('none');
+    await expect.poll(() => getComputedStyle(toggle.querySelector('.flower-activity-inline-chevron')!).opacity).toBe('1');
     await userEvent.click(toggle);
     await waitFor(() => row.querySelector('.flower-activity-terminal-command')?.textContent === 'printf READY');
     const finished = { ...running, status: 'success' as const, payload: { ...running.payload, exit_code: 0, output: 'Ready' } };

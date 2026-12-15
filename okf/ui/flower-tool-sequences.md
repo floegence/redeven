@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-13"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -43,9 +43,9 @@ Only explicit opening completes boundaries. If the first node changes, transfer 
 
 Space adjacent visible turn blocks 0.75 rem apart in main and private conversations, including the final reply. An interaction still separates tool groups, but occupies a row only when it shows a receipt or a details control. Turn/reading rows own the gap; parent events and private messages add no outer margins. Keep members compact inside an expanded sequence.
 
-In main and child timelines, a new live disclosure makes room over 220 ms, including its gap. When a folded heading changes or a published group replaces a live tool, retain its baseline and row height. Show the complete new label immediately, easing opacity from 0.82 to 1 over 180 ms. Do not translate the text, type over it, paint another copy or restart on clock ticks. Preserve the button, focus and final hit target. History, paging, manual reopening and reduced motion do not replay arrival. [Turn completion](flower-turn-process-disclosure.md#placement-and-motion)
+A new live disclosure makes room over 220 ms, including its gap. Keep the baseline, height, button and focus stable through preview replacement and publication. Apply the [shared heading reveal](flower-activity-interaction.md#thinking-and-motion) across calls in the same folded row. Each parallel arrival retains its own timing. The chevron waits for all visible titles. Paging and manual reopening display settled labels. [Turn completion](flower-turn-process-disclosure.md#placement-and-motion)
 
-Keep one baseline for parallel calls and localized statistics. Truncate within each field, retain the full accessible label and give failure counts priority. Ease elapsed and chevron offsets independently of the title. Settled and offscreen icons do not run decorative tracks.
+Keep one baseline for parallel calls and localized statistics. Truncate within each field, retain the full accessible label and give failure counts priority. Settled and offscreen icons do not run decorative tracks.
 
 Align the full-width keyboard button with tool and Goal rows. Use a transparent resting surface and regular secondary text for settled work. Place the chevron beside the count, timing or description. Opening emphasizes the total and indents once. One measured viewport reveals all members, including rows moved from other message owners. While waiting for members, retain a known preview at its normal height and announce loading without adding another line. On close release demand immediately, keep the outgoing rows inert until the edge reaches its target, then restore the preview or remove the body. Draw the guide from the summary icon center to the last elbow. Keep its 1.5 rem hit area (2.75 rem touch) clear of controls. Deep fold restores the button to view. Reduced motion is immediate.
 

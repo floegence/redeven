@@ -75,7 +75,7 @@ export function FlowerSideReading(props: {
       subagents: props.copy.subagents, goal: chat, terminal: { runCommand: chat.toolActivityRunCommand, readCommandOutput: chat.toolActivityReadCommandOutput,
         writeCommandInput: chat.toolActivityWriteCommandInput, terminateCommand: chat.toolActivityTerminateCommand } });
   };
-  const heading = (item: Accessor<FlowerActivityItem>, confirmed: Accessor<boolean>) => headings.renderToolHeading(item, present, undefined, confirmed);
+  const heading = (item: Accessor<FlowerActivityItem>, confirmed: Accessor<boolean>) => headings.renderToolHeading(item, present, confirmed);
   const matchesExecution = (turn?: string, run?: string) => !!run && turn === execution()?.turn_id && run === execution()?.run_id;
   const toolRow = (item: Accessor<FlowerActivityItem>, confirmed: Accessor<boolean>) => (
     <div class={`flower-activity-inline-row flower-activity-inline-row-${item().status}`} data-flower-activity-status={item().status}>
