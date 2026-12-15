@@ -429,6 +429,8 @@ it.each([{ width: 1280, slow: true }, { width: 390, slow: true }, { width: 1280,
   const timeLeft = time.getBoundingClientRect().left;
   const priorRequests = prepareMessageEdit.mock.calls.length;
   expect(edit).toBeTruthy();
+  await userEvent.hover(user.querySelector('.flower-message-bubble-user')!);
+  await expect.poll(() => getComputedStyle(edit).opacity).toBe('1');
   const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
   const before = { reply: reply.getBoundingClientRect().top, user: user.getBoundingClientRect().top, scroll: viewport.scrollTop };
   const initialHeight = viewport.scrollHeight;

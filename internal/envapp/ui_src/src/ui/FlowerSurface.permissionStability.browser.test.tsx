@@ -198,6 +198,7 @@ it.each(['paper', 'porcelain-dark'])('keeps surrounding pixels stable while the 
   const host = await mount(1280, undefined, 720);
   const editor = host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
   await userEvent.fill(editor, 'Preserve the writing surface. 保留草稿与选择。');
+  await userEvent.hover(host.querySelector('.flower-permission-trigger')!);
   for (let i = 0; i < 10; i++) await frame();
   const capture = commands as unknown as { capturePermissionOpening: () => Promise<{ frames: { maxChannelDelta: number; changedPixelRatio: number }[] }> };
   const evidence = await capture.capturePermissionOpening();
