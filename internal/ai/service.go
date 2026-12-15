@@ -1780,6 +1780,7 @@ func (s *Service) prepareThreadEffect(ctx context.Context, meta *session.Meta, e
 		return nil, err
 	}
 	builder := newRun(runOptions{
+		LiveMetrics:           &s.flowerLiveMetrics,
 		PlatformHTTPTransport: s.platformHTTPTransport,
 		TaskFiles:             &s.taskFiles,
 		Log:                   s.log, StateDir: s.stateDir, AgentHomeDir: s.agentHomeDir,

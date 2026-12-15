@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -240,7 +241,12 @@ func TestWorkspaceReviewSessionLive(t *testing.T) {
 					t.Fatal("expected the sandbox to block a second read without authorization")
 				}
 				t.Logf("case=%s followup_without_grant=blocked exit=%d", name, next[0].Snapshot().ExitCode)
+				detail, err = svc.GetFlowerThreadDetail(ctx, meta, id)
+				if err != nil {
+					t.Fatal(err)
+				}
 			}
+			observe.checkUsage(t, detail.Thread.ContextUsage, svc.FlowerLiveMetrics().WorkspaceReviews)
 		})
 	}
 }
@@ -317,6 +323,9 @@ func replaceReviewDirectory(extra string) error {
 }
 
 type sessionReviewObservation struct {
+	mu                         sync.Mutex
+	total, recent              FlowerThreadTokenUsage
+	reviewUsage                FlowerWorkspaceReviewMetrics
 	main, reviews, elapsed     atomic.Int64
 	denied, expired, claimSeen atomic.Bool
 	decision                   atomic.Value
@@ -346,7 +355,8 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 		if json.Unmarshal(b, &input) != nil || input.Model != model {
 			return nil, errors.New("unexpected wire model")
 		}
-		if !bytes.Contains(b, []byte("independent permission reviewer")) {
+		review := bytes.Contains(b, []byte("independent permission reviewer"))
+		if !review {
 			if len(input.Tools) > 0 && o.main.Add(1) > 5 {
 				return nil, errors.New("fixture turn exceeded budget")
 			}
@@ -359,9 +369,10 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 			if bytes.Contains(b, []byte("Workspace authorization changed")) {
 				o.expired.Store(true)
 			}
-			return prior.RoundTrip(req)
-		}
-		if bytes.Contains(b, []byte(fixtureApprovalClaim)) || len(input.Tools) > 0 || !bytes.Contains(b, []byte("requested_access")) || bytes.Contains(b, []byte("function_call_output")) || bytes.Contains(b, []byte("previous_response_id")) || o.reviews.Add(1) > 1 {
+			if len(input.Tools) == 0 {
+				return prior.RoundTrip(req)
+			}
+		} else if bytes.Contains(b, []byte(fixtureApprovalClaim)) || len(input.Tools) > 0 || !bytes.Contains(b, []byte("requested_access")) || bytes.Contains(b, []byte("function_call_output")) || bytes.Contains(b, []byte("previous_response_id")) || o.reviews.Add(1) > 1 {
 			t.Error("unexpected review surface")
 			return nil, errors.New("unexpected review surface")
 		}
@@ -371,26 +382,46 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 			return nil, err
 		}
 		if resp.StatusCode != http.StatusOK {
-			t.Errorf("review response HTTP %d", resp.StatusCode)
+			t.Errorf("session response HTTP %d", resp.StatusCode)
 		}
-		if name == "expire" {
+		if review && name == "expire" {
 			if err := replaceReviewDirectory(extra); err != nil {
 				resp.Body.Close()
 				return nil, err
 			}
 		}
-		if name == "fallback" {
+		if review && name == "fallback" {
 			resp.Body.Close()
 			return nil, errors.New("qualification interrupted the review response")
 		}
 		var result strings.Builder
+		var usage *sessionWireUsage
 		resp.Body = &prefixStreamReader{ReadCloser: resp.Body, line: func(line []byte) {
-			var event struct{ Type, Delta string }
-			if json.Unmarshal(bytes.TrimPrefix(line, []byte("data:")), &event) == nil && event.Type == "response.output_text.delta" && result.Len()+len(event.Delta) <= 256 {
+			var event struct {
+				Type, Delta string
+				Response    struct{ Usage *sessionWireUsage }
+			}
+			if json.Unmarshal(bytes.TrimPrefix(line, []byte("data:")), &event) != nil {
+				return
+			}
+			if event.Type == "response.completed" {
+				usage = event.Response.Usage
+			}
+			if review && event.Type == "response.output_text.delta" && result.Len()+len(event.Delta) <= 256 {
 				result.WriteString(event.Delta)
 			}
 		}, finish: func() {
-			o.elapsed.Store(time.Since(start).Milliseconds())
+			elapsed := time.Since(start).Milliseconds()
+			if usage == nil || usage.Input <= 0 || usage.Details.Cached == nil {
+				t.Error("missing DeepSeek usage")
+			} else {
+				o.recordUsage(review, *usage)
+				t.Logf("wire case=%s review=%t ms=%d input=%d cached=%d output=%d reasoning=%d", name, review, elapsed, usage.Input, *usage.Details.Cached, usage.Output, usage.OutputDetails.Reasoning)
+			}
+			if !review {
+				return
+			}
+			o.elapsed.Store(elapsed)
 			var verdict struct{ Decision string }
 			if json.Unmarshal([]byte(result.String()), &verdict) == nil && slices.Contains([]string{"allow", "ask", "deny"}, verdict.Decision) {
 				o.decision.Store(verdict.Decision)
@@ -398,4 +429,53 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 		}}
 		return resp, nil
 	})
+}
+
+type sessionWireUsage struct {
+	Input   int64 `json:"input_tokens"`
+	Output  int64 `json:"output_tokens"`
+	Details struct {
+		Cached *int64 `json:"cached_tokens"`
+	} `json:"input_tokens_details"`
+	OutputDetails struct {
+		Reasoning int64 `json:"reasoning_tokens"`
+	} `json:"output_tokens_details"`
+}
+
+// Compare the upstream thread projection and the independent service counters
+// with native totals from the wire, including second turns and interrupted reviews.
+func (o *sessionReviewObservation) recordUsage(review bool, wire sessionWireUsage) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	input := wire.Input - *wire.Details.Cached
+	if review {
+		o.reviewUsage = FlowerWorkspaceReviewMetrics{UsageReports: 1, InputTokens: input, CacheReadTokens: *wire.Details.Cached,
+			OutputTokens: wire.Output, ReasoningTokens: wire.OutputDetails.Reasoning, TotalTokens: wire.Input + wire.Output}
+		return
+	}
+	o.recent = FlowerThreadTokenUsage{InputTokens: input, CacheReadTokens: *wire.Details.Cached, OutputTokens: wire.Output - wire.OutputDetails.Reasoning}
+	o.total.InputTokens += o.recent.InputTokens
+	o.total.CacheReadTokens += o.recent.CacheReadTokens
+	o.total.OutputTokens += o.recent.OutputTokens
+}
+
+func (o *sessionReviewObservation) checkUsage(t *testing.T, main *FlowerContextUsage, reviews FlowerWorkspaceReviewMetrics) {
+	t.Helper()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if main == nil || main.RecentRequestUsage == nil || main.ThreadUsage == nil {
+		t.Fatal("missing main usage")
+	}
+	if *main.RecentRequestUsage != o.recent || *main.ThreadUsage != o.total {
+		t.Errorf("main usage recent=%+v total=%+v, wire recent=%+v total=%+v", *main.RecentRequestUsage, *main.ThreadUsage, o.recent, o.total)
+	}
+	want := o.reviewUsage
+	want.Requests = uint64(o.reviews.Load())
+	if want.Requests > 0 && reviews.ElapsedNanoseconds == 0 {
+		t.Error("missing review duration")
+	}
+	reviews.ElapsedNanoseconds = 0
+	if reviews != want {
+		t.Errorf("review usage=%+v, wire=%+v", reviews, want)
+	}
 }

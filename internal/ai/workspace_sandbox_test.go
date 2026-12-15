@@ -427,13 +427,13 @@ func TestWorkspaceReviewDecision(t *testing.T) {
 			events <- flprovider.Event{Type: tc.finish, Reason: "stop"}
 		}
 		close(events)
-		if got := workspaceReviewDecision(t.Context(), events); got != tc.want {
+		if got := workspaceReviewDecision(t.Context(), events, &flprovider.Usage{}); got != tc.want {
 			t.Fatalf("%q %q: got %s", tc.text, tc.finish, got)
 		}
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
 	defer cancel()
-	if got := workspaceReviewDecision(ctx, make(chan flprovider.Event)); got != ApprovalDecisionAsk {
+	if got := workspaceReviewDecision(ctx, make(chan flprovider.Event), &flprovider.Usage{}); got != ApprovalDecisionAsk {
 		t.Fatal("timed out review did not request consent")
 	}
 }

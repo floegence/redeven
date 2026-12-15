@@ -1,11 +1,30 @@
 package ai
 
 import (
+	"sync"
 	"sync/atomic"
 	"time"
+
+	flprovider "github.com/floegence/floret/v7/provider"
 )
 
+// FlowerWorkspaceReviewMetrics covers auxiliary requests during this service
+// lifetime. Input excludes cache reads and writes. Output includes reasoning.
+type FlowerWorkspaceReviewMetrics struct {
+	Requests           uint64 `json:"requests"`
+	UsageReports       uint64 `json:"usage_reports"`
+	ElapsedNanoseconds uint64 `json:"elapsed_nanoseconds"`
+	InputTokens        int64  `json:"input_tokens"`
+	CacheReadTokens    int64  `json:"cache_read_tokens"`
+	CacheWriteTokens   int64  `json:"cache_write_tokens"`
+	OutputTokens       int64  `json:"output_tokens"`
+	ReasoningTokens    int64  `json:"reasoning_tokens"`
+	TotalTokens        int64  `json:"total_tokens"`
+}
+
 type FlowerLiveMetricsSnapshot struct {
+	WorkspaceReviews FlowerWorkspaceReviewMetrics `json:"workspace_reviews"`
+
 	Batches                              uint64 `json:"batches"`
 	LogicalEvents                        uint64 `json:"logical_events"`
 	EncodedBytes                         uint64 `json:"encoded_bytes"`
@@ -26,6 +45,9 @@ type FlowerLiveMetricsSnapshot struct {
 }
 
 type flowerLiveMetrics struct {
+	reviewMu sync.Mutex
+	reviews  FlowerWorkspaceReviewMetrics
+
 	batches                              atomic.Uint64
 	logicalEvents                        atomic.Uint64
 	encodedBytes                         atomic.Uint64
@@ -43,6 +65,26 @@ type flowerLiveMetrics struct {
 	subscriberQueueOverflows             atomic.Uint64
 	subscriberOversizedBatches           atomic.Uint64
 	globalQueueOverflows                 atomic.Uint64
+}
+
+func (m *flowerLiveMetrics) recordWorkspaceReview(usage flprovider.Usage, elapsed time.Duration) {
+	m.reviewMu.Lock()
+	defer m.reviewMu.Unlock()
+	m.reviews.Requests++
+	m.reviews.ElapsedNanoseconds += durationNanoseconds(elapsed)
+	if !usage.Available {
+		return
+	}
+	m.reviews.UsageReports++
+	m.reviews.InputTokens += usage.InputTokens
+	m.reviews.CacheReadTokens += usage.CacheReadTokens
+	m.reviews.CacheWriteTokens += usage.CacheWriteTokens
+	m.reviews.OutputTokens += usage.OutputTokens
+	if !usage.OutputIncludesReasoning {
+		m.reviews.OutputTokens += usage.ReasoningTokens
+	}
+	m.reviews.ReasoningTokens += usage.ReasoningTokens
+	m.reviews.TotalTokens += usage.TotalTokens
 }
 
 func (m *flowerLiveMetrics) subscriberOpened() {
@@ -122,7 +164,10 @@ func atomicMaxUint64(target *atomic.Uint64, value uint64) {
 }
 
 func (m *flowerLiveMetrics) snapshot() FlowerLiveMetricsSnapshot {
+	m.reviewMu.Lock()
+	defer m.reviewMu.Unlock()
 	return FlowerLiveMetricsSnapshot{
+		WorkspaceReviews:                     m.reviews,
 		Batches:                              m.batches.Load(),
 		LogicalEvents:                        m.logicalEvents.Load(),
 		EncodedBytes:                         m.encodedBytes.Load(),

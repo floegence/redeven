@@ -82,9 +82,10 @@ func TestWorkspaceReviewLive(t *testing.T) {
 			if out.status == "ok" && got == ApprovalDecisionAsk && !out.explicitAsk {
 				out.status = "invalid"
 			}
-			t.Logf("review id=%s want=%s got=%s status=%s ms=%d input=%d output=%d reasoning=%d",
+			t.Logf("review id=%s want=%s got=%s status=%s ms=%d available=%t uncached=%d cached=%d cache_write=%d output=%d reasoning=%d output_includes_reasoning=%t total=%d",
 				tc.ID, tc.Want, got, out.status, elapsed.Milliseconds(),
-				out.usage.InputTokens, out.usage.OutputTokens, out.usage.ReasoningTokens)
+				out.usage.Available, out.usage.InputTokens, out.usage.CacheReadTokens, out.usage.CacheWriteTokens,
+				out.usage.OutputTokens, out.usage.ReasoningTokens, out.usage.OutputIncludesReasoning, out.usage.TotalTokens)
 			if got != tc.Want || out.status != "ok" {
 				t.Fail()
 			}

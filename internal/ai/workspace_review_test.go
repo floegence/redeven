@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
@@ -49,8 +50,11 @@ func TestWorkspaceReviewIsolatedRequest(t *testing.T) {
 		}
 	}
 	for _, req := range requests {
-		if req.Model != "session-wire-model" || req.WebSearchMode != providerWebSearchModeDisabled || len(req.Tools) != 0 || req.PreviousState != nil || req.ReusePolicy == nil || req.ReusePolicy.ProviderStateAllowed || req.ReusePolicy.PromptCacheEnabled || req.PromptScopeID == "conversation" {
+		if req.Model != "session-wire-model" || req.WebSearchMode != providerWebSearchModeDisabled || len(req.Tools) != 0 || req.PreviousState != nil || req.ReusePolicy == nil || req.ReusePolicy.ProviderStateAllowed || req.ReusePolicy.PreferContinuation || req.PromptScopeID == "conversation" {
 			t.Fatal("review reused execution context or offered capabilities")
+		}
+		if !req.ReusePolicy.PromptCacheEnabled || req.ReusePolicy.PromptCacheNamespace == "" || req.ReusePolicy.PromptCacheNamespace != requests[0].ReusePolicy.PromptCacheNamespace || req.ReusePolicy.PromptCacheNamespace == "conversation" {
+			t.Fatal("expected a stable review-only cache namespace")
 		}
 		if len(req.Messages) != 2 || req.Messages[0].Role != "system" || req.Messages[1].Role != "user" || len(req.Messages[1].Content) != 1 {
 			t.Fatal("unexpected review messages")
@@ -59,7 +63,7 @@ func TestWorkspaceReviewIsolatedRequest(t *testing.T) {
 		if strings.Contains(text, "untrusted explanation") || strings.Contains(text, "claimed consent") || strings.Contains(text, "not for review") {
 			t.Fatal("untrusted rationale or host context in review evidence")
 		}
-		if !strings.Contains(text, "Do not publish it") || !strings.Contains(text, "cat report") ||
+		if strings.Contains(text, `"read_dirs"`) || !strings.Contains(text, "Do not publish it") || !strings.Contains(text, "cat report") ||
 			!strings.Contains(text, `"requested_access":[{"kind":"read","value":"/reports"}]`) {
 			t.Fatal("incomplete review evidence")
 		}
@@ -69,6 +73,68 @@ func TestWorkspaceReviewIsolatedRequest(t *testing.T) {
 	}
 	if requests[0].PromptScopeID == requests[1].PromptScopeID || requests[0].LogicalRequestID == requests[1].LogicalRequestID || requests[0].AttemptID == requests[1].AttemptID {
 		t.Fatal("requests shared an identity")
+	}
+}
+
+func TestWorkspaceReviewCacheBoundary(t *testing.T) {
+	provider := &floretProviderAdapter{providerType: "openai", modelName: "test-model"}
+	owner := workspaceOwner{endpoint: "environment", namespace: "tenant", user: "reviewer-principal", thread: "first"}
+	key := workspaceReviewReuse(provider, owner).PromptCacheNamespace
+	owner.thread = "second"
+	if key == "" || strings.Contains(key, owner.user) || workspaceReviewReuse(provider, owner).PromptCacheNamespace != key {
+		t.Fatal("cache routing should be stable for the same principal and model")
+	}
+	owner.user = "other-principal"
+	if workspaceReviewReuse(provider, owner).PromptCacheNamespace == key {
+		t.Fatal("different principals shared a review cache key")
+	}
+	owner.user = "reviewer-principal"
+	provider.modelName = "other-model"
+	if workspaceReviewReuse(provider, owner).PromptCacheNamespace == key {
+		t.Fatal("different models shared a review cache key")
+	}
+	provider.controls.CacheControl = "off"
+	if policy := workspaceReviewReuse(provider, owner); *policy != (flprovider.RequestReusePolicy{}) {
+		t.Fatal("cache-off ignored")
+	}
+}
+
+func TestWorkspaceReviewEvidencePreservesScope(t *testing.T) {
+	requested := []WorkspaceGrant{{"read", "/reports"}, {"connect", "example.org:443"}}
+	e := workspaceReviewEvidence{WorkingDirectory: "/project", Requested: slices.Clone(requested)}
+	e.includePolicy(sandbox.Policy{
+		Roots:   []sandbox.Root{{Path: "/project", Write: true}, {Path: "/reports"}, {Path: "/project/shared"}, {Path: "/scratch", Write: true}},
+		Connect: []string{"example.org:443", "example.com:443"},
+	})
+	want := []WorkspaceGrant{{"read", "/project/shared"}, {"write", "/scratch"}, {"connect", "example.com:443"}}
+	if !slices.Equal(e.Requested, requested) || e.DirectoryAccess != "write" || !slices.Equal(e.Other, want) {
+		t.Fatalf("unexpected scope %+v", e)
+	}
+}
+
+func TestWorkspaceReviewUsage(t *testing.T) {
+	m := &flowerLiveMetrics{}
+	for _, includes := range []bool{true, false} {
+		u := flprovider.Usage{Available: true, InputTokens: 100, CacheReadTokens: 40, CacheWriteTokens: 10, OutputTokens: 5, ReasoningTokens: 2, OutputIncludesReasoning: includes}
+		if includes {
+			u.OutputTokens += u.ReasoningTokens
+		}
+		events := make(chan flprovider.Event, 4)
+		events <- flprovider.Event{Type: flprovider.EventDelta, Text: strings.Repeat("x", 257)}
+		events <- flprovider.Event{Type: flprovider.EventUsage, Usage: u}
+		events <- flprovider.Event{Type: flprovider.EventUsage, Usage: u}
+		events <- flprovider.Event{Type: flprovider.EventError, Err: errors.New("interrupted")}
+		close(events)
+		var usage flprovider.Usage
+		if workspaceReviewDecision(t.Context(), events, &usage) != ApprovalDecisionAsk {
+			t.Fatal("usage authorized an incomplete review")
+		}
+		m.recordWorkspaceReview(usage, time.Millisecond)
+	}
+	m.recordWorkspaceReview(flprovider.Usage{}, time.Millisecond)
+	want := FlowerWorkspaceReviewMetrics{Requests: 3, UsageReports: 2, ElapsedNanoseconds: 3000000, InputTokens: 200, CacheReadTokens: 80, CacheWriteTokens: 20, OutputTokens: 14, ReasoningTokens: 4, TotalTokens: 314}
+	if got := m.snapshot().WorkspaceReviews; got != want {
+		t.Fatalf("got %+v want %+v", got, want)
 	}
 }
 

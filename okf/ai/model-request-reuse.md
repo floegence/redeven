@@ -22,6 +22,12 @@ identity without sending those values in plaintext. Disabled reuse and
 non-official endpoints do not receive this key. A key-format change creates a
 new provider cache namespace; it does not change canonical conversation state.
 
+## Workspace review
+
+Each [workspace review](tool-permission-runtime.md) uses the active provider with a separate request, scope and attempt. The cache routing hint hashes the review instructions, provider, model and environment principal. An explicit cache-off control suppresses the hint. Providers such as DeepSeek decide prefix hits from the rendered input. The static policy precedes current user instructions and operation evidence. Each request supplies its own complete scope, with permission arguments represented once. Review never consumes conversation state, tools or earlier verdicts.
+
+`Service.FlowerLiveMetrics().WorkspaceReviews` counts requests, elapsed time and native usage reports separately over the service lifetime. Uncached input, cache reads and cache writes are disjoint. Output includes reasoning exactly once. Divide cache reads by the sum of the three input counters for a token-weighted rate when the denominator is positive. Interrupted requests can lack a report. These auxiliary counters do not enter Floret's thread totals, latest request or context pressure.
+
 ## Responses continuation configuration
 `config.AIProvider.EffectiveResponsesContinuation` is the sole provider-level decision. Complete canonical input remains available when the ID is omitted.
 
