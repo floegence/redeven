@@ -293,7 +293,7 @@ func projectFlowerRestored(values []flruntime.RestoredInput) []flowerPublicResto
 func projectFlowerFacts(facts flruntime.ThreadRuntimeFacts, threadID, turnID, runID string, sampledAt time.Time) flowerPublicFacts {
 	out := flowerPublicFacts{Activity: facts.Activity, Attention: facts.Attention, TurnKind: facts.TurnKind, LastOutcome: facts.LastOutcome, Cancellation: facts.Cancellation, RunProgress: facts.RunProgress, QueueCount: facts.QueueCount}
 	out.CanResume = facts.CanResume(identity.ThreadID(threadID), identity.TurnID(turnID), identity.RunID(runID))
-	if facts.RunProgress != nil && facts.RunProgress.Request != nil && !sampledAt.IsZero() {
+	if facts.RunProgress != nil && !sampledAt.IsZero() {
 		out.SampledAtMS = sampledAt.UnixMilli()
 	}
 	if facts.Failure != nil {

@@ -169,7 +169,7 @@ func TestFloretProviderForwardsArgumentFragmentsWithoutParsing(t *testing.T) {
 	adapter := &floretProviderAdapter{}
 	var arguments strings.Builder
 	ends := 0
-	stream := adapter.streamPreparedTurn(t.Context(), flprovider.Request{}, func(_ context.Context, emit func(StreamEvent)) (ModelGatewayResult, error) {
+	stream := adapter.streamPreparedTurn(t.Context(), flprovider.Request{}, false, func(_ context.Context, emit func(StreamEvent)) (ModelGatewayResult, error) {
 		emit(StreamEvent{Type: StreamEventToolCallStart, ToolCall: &PartialToolCall{ID: "call", Name: "inspect"}})
 		for _, delta := range []string{`{"content":"`, `中文\n`, `done"}`} {
 			emit(StreamEvent{Type: StreamEventToolCallDelta, Text: delta, ToolCall: &PartialToolCall{ID: "call", Name: "inspect"}})

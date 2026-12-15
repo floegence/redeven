@@ -39,6 +39,23 @@ function renderIndicator() {
 }
 
 describe('FlowerProgressIndicator', () => {
+  it('times the whole compaction across batches without announcing each second', () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    const { host, setProgress, setLabel } = renderIndicator();
+    const operation = { operation_id: 'op', started_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:04Z', anchor_monotonic_ms: performance.now() - 4000 };
+    setProgress({ kind: 'compacting', runID: 'run-1', compaction: { ...operation, phase: 'waiting', batch: 1 } });
+    setLabel('Waiting for summary');
+    expect(host.textContent).toContain('4 s');
+    vi.advanceTimersByTime(3000);
+    setProgress({ kind: 'compacting', runID: 'run-1', compaction: { ...operation, phase: 'generating', batch: 2 } });
+    setLabel('Generating summary');
+    expect(host.querySelector('[role=status]')?.textContent).toBe('Generating summary');
+    expect(host.querySelector('[aria-live=off]')?.textContent).toContain('7 s');
+    setProgress({ kind: 'preparing', runID: 'run-1' });
+    expect(host.querySelector('[aria-live=off]')).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('keeps one clock while token updates postpone the stall boundary', () => {
     vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
     const { host, setProgress } = renderIndicator();

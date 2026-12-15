@@ -1074,6 +1074,21 @@ func TestDesktopModelSourceExecutesCatalogWireNameWithOptionalEndpointKey(t *tes
 			if err != nil || !sent || result.Text != "ok" {
 				t.Fatalf("Desktop route: %+v, %v", result, err)
 			}
+			compaction := ModelGatewayRequest{
+				Model: snapshot.CurrentModel, Compaction: true, Protocol: "openai-responses",
+				WebSearchMode: providerWebSearchModeOpenAIResponsesBuiltin, Tools: []ToolDef{{Name: "inspect"}},
+				PreviousState: &ModelGatewayState{ID: "old"}, ReusePolicy: &flprovider.RequestReusePolicy{ProviderStateAllowed: true},
+				CompactionConsumed: []Message{{Role: "user"}}, CompactionFragmented: []Message{{Role: "tool"}},
+			}
+			_, resolved, _, err := executor.resolveTurn(t.Context(), compaction)
+			if err != nil || resolved.Protocol != "" || len(resolved.Tools) != 0 || resolved.WebSearchMode != providerWebSearchModeDisabled ||
+				resolved.PreviousState != nil || resolved.ReusePolicy.ProviderStateAllowed || len(resolved.CompactionConsumed)+len(resolved.CompactionFragmented) != 0 {
+				t.Fatalf("Desktop accepted an incompatible summary surface: %v", err)
+			}
+			compaction.ReusePolicy.PreferContinuation = true
+			if _, _, _, err := executor.resolveTurn(t.Context(), compaction); err == nil {
+				t.Fatal("Desktop allowed continuation for a summary")
+			}
 		})
 	}
 }

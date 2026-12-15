@@ -10271,8 +10271,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     measureTranscriptNearBottomAfterLayout();
   });
-  function liveProgressLabel(kind: FlowerLiveProgressKind, retry?: FlowerLiveProgress['retry']): string {
-    return flowerLiveProgressLabel(copy(), retry ? retryNow() : 0, kind, retry);
+  function liveProgressLabel(kind: FlowerLiveProgressKind, retry?: FlowerLiveProgress['retry'], compaction?: FlowerLiveProgress['compaction']): string {
+    return flowerLiveProgressLabel(copy(), retry ? retryNow() : 0, kind, retry, compaction);
   }
   const messageCopyText = (message: FlowerChatMessage, blocks: readonly FlowerRenderableMessageBlock[]) =>
     flowerMessageCopyText(message, blocks, chatCopyValue('inputRequestAnswerHidden', 'Answer hidden'));
@@ -15082,7 +15082,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       syncNotice={workspaceSyncNotice()}
       progressDock={<Show when={subagentDetailRunProgress()}>{(progress) => (
         <div class="flower-subagent-detail-progress">
-          <FlowerProgressIndicator progress={progress()} label={liveProgressLabel(progress().kind, progress().retry)} outputCopy={copy().chat.outputProgress} />
+          <FlowerProgressIndicator progress={progress()} label={liveProgressLabel(progress().kind, progress().retry, progress().compaction)} outputCopy={copy().chat.outputProgress} />
         </div>
       )}</Show>}
       open={subagentDetailOpen() && transcriptVisible()}
@@ -16225,7 +16225,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <FlowerProgressIndicator
               progress={selectedRunProgress()}
               outputCopy={copy().chat.outputProgress}
-              label={selectedRunProgress() ? liveProgressLabel(selectedRunProgress()!.kind, selectedRunProgress()!.retry) : ''}
+              label={selectedRunProgress() ? liveProgressLabel(selectedRunProgress()!.kind, selectedRunProgress()!.retry, selectedRunProgress()!.compaction) : ''}
             />
           </Show>
         </Show>

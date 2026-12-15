@@ -20,6 +20,7 @@ func turnUsageFromOpenAIResponse(usage oresponses.ResponseUsage) (TurnUsage, err
 	out.InputTokensReported = usage.JSON.InputTokens.Valid() || usage.InputTokens > 0
 	out.OutputTokensReported = usage.JSON.OutputTokens.Valid()
 	out.InputTokenScope = "provider_execution"
+	out.CacheReadTokensReported = usage.InputTokensDetails.JSON.CachedTokens.Valid()
 	out.Available = usage.JSON.InputTokens.Valid() || usage.JSON.OutputTokens.Valid() || usage.InputTokens > 0 || usage.OutputTokens > 0
 	if err == nil {
 		err = validateTurnUsage(out)
@@ -57,6 +58,7 @@ func turnUsageFromOpenAICompletion(usage openai.CompletionUsage) (TurnUsage, err
 	out.InputTokensReported = usage.JSON.PromptTokens.Valid() || usage.PromptTokens > 0
 	out.OutputTokensReported = usage.JSON.CompletionTokens.Valid()
 	out.InputTokenScope = "request_input"
+	out.CacheReadTokensReported = typedCacheReadPresent || extra.PromptCacheHitTokens != nil
 	out.Available = usage.JSON.PromptTokens.Valid() || usage.JSON.CompletionTokens.Valid() || usage.PromptTokens > 0 || usage.CompletionTokens > 0
 	if err == nil {
 		err = validateTurnUsage(out)
@@ -106,7 +108,7 @@ func partialUsageFromTurnUsage(usage TurnUsage) *PartialUsage {
 		InputTokensReported:  usage.InputTokensReported, InputTokenScope: usage.InputTokenScope,
 		TotalTokens: usage.TotalTokens, TotalTokensReported: usage.TotalTokensReported, OutputIncludesReasoning: usage.OutputIncludesReasoning, Available: usage.Available,
 		InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens, ReasoningTokens: usage.ReasoningTokens,
-		CacheReadTokens: usage.CacheReadTokens, CacheWriteTokens: usage.CacheWriteTokens,
+		CacheReadTokensReported: usage.CacheReadTokensReported, CacheReadTokens: usage.CacheReadTokens, CacheWriteTokens: usage.CacheWriteTokens,
 	}
 }
 

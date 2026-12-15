@@ -127,14 +127,45 @@ func TestCompactedToolMediaRemainsAvailableToTextModels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	imageCount := 0
+	if len(summary.Messages) == 0 {
+		t.Fatal("empty summary request")
+	}
+	last := summary.Messages[len(summary.Messages)-1]
+	preserved := strings.Contains(last.Text, "Summarize only the preceding conversation")
+	if preserved && (last.Role != flprovider.RoleUser || !strings.Contains(last.Text, locator)) {
+		t.Fatal("writer directive lost the safe image locator")
+	}
+	imageCount, calls := 0, 0
 	for _, message := range summary.Messages {
-		for _, image := range message.Attachments {
-			imageCount++
-			if message.Role != flprovider.RoleUser || image.ResourceRef != attachment.ResourceRef || !strings.Contains(message.Text, locator) || strings.Contains(message.Text, attachment.ResourceRef) {
-				t.Fatalf("summary lost native historical image or safe source label: %+v", message)
+		if strings.Contains(message.Text, attachment.ResourceRef) {
+			t.Fatal("internal image reference leaked into summary text")
+		}
+		for _, call := range message.ToolCalls {
+			if message.Role == flprovider.RoleAssistant && call.ID == "image" && call.Name == "image_read" {
+				calls++
 			}
 		}
+		for _, image := range message.Attachments {
+			// The released writer represents historical images as user input.
+			imageCount++
+			if preserved || message.Role != flprovider.RoleUser || image.ResourceRef != attachment.ResourceRef || !strings.Contains(message.Text, locator) {
+				t.Fatalf("invalid summary image or source label: %+v", message)
+			}
+		}
+		if result := message.ToolResult; result != nil {
+			if strings.Contains(result.Text, attachment.ResourceRef) {
+				t.Fatal("internal image reference leaked into result text")
+			}
+			for _, image := range result.Attachments {
+				imageCount++
+				if !preserved || calls != 1 || message.Role != flprovider.RoleTool || result.CallID != "image" || result.ToolName != "image_read" || image.ResourceRef != attachment.ResourceRef {
+					t.Fatalf("invalid native image exchange: %+v", result)
+				}
+			}
+		}
+	}
+	if preserved && calls != 1 {
+		t.Fatalf("expected one image_read call, got %d", calls)
 	}
 	if imageCount != 1 || len(summary.Tools) != 0 || summary.PreviousState != nil {
 		t.Fatalf("summary image count=%d tools=%d continuation=%v", imageCount, len(summary.Tools), summary.PreviousState)

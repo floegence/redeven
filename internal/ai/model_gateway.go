@@ -137,6 +137,18 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 	if p == nil {
 		return nil, errors.New("nil provider")
 	}
+	if req.Compaction {
+		if req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation {
+			return nil, errors.New("compaction cannot continue a provider response")
+		}
+		chat := req.Protocol == "openai-chat-completions" || (req.Protocol == "" && p.forceChat)
+		if chat || p.googleInteractions != nil || p.chatGPT || p.providerType == "kimi_code" {
+			req.Tools = nil
+			req.WebSearchMode = providerWebSearchModeDisabled
+		} else if !p.officialOpenAI {
+			req.WebSearchMode = providerWebSearchModeDisabled
+		}
+	}
 	if p.googleInteractions != nil {
 		return p.prepareGoogleInteractionsTurn(ctx, req)
 	}
@@ -252,6 +264,9 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 	decorateResponsesParams(&params, req.WebSearchMode, &tools)
 	if len(tools) > 0 {
 		params.Tools = tools
+		if req.Compaction && !p.chatGPT && p.providerType != "kimi_code" {
+			params.ToolChoice.OfToolChoiceMode = param.NewOpt(oresponses.ToolChoiceOptionsNone)
+		}
 	}
 
 	var history *flprovider.ResponsesHistory
@@ -267,7 +282,7 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 		}
 	}
 	if p.providerType != "kimi_code" {
-		history, err = p.prepareResponsesHistory(req, inputItems)
+		history, err = p.prepareResponsesHistory(req, inputItems, aliases)
 		if err != nil {
 			return nil, err
 		}
@@ -747,7 +762,7 @@ func (p *openAIProvider) streamResponsesTurn(ctx context.Context, aliases provid
 	}
 	emitProviderEvent(onEvent, StreamEvent{Type: StreamEventUsage, Usage: partialUsageFromTurnUsage(result.Usage)})
 	emitProviderEvent(onEvent, StreamEvent{Type: StreamEventFinishReason, FinishHint: result.FinishReason})
-	if native.History != nil && (completed.Status == "completed" || completed.Status == "incomplete") && (native.Request.ReusePolicy == nil || native.Request.ReusePolicy.ProviderStateAllowed) {
+	if !native.Request.Compaction && native.History != nil && (completed.Status == "completed" || completed.Status == "incomplete") && (native.Request.ReusePolicy == nil || native.Request.ReusePolicy.ProviderStateAllowed) {
 		var stateErr error
 		result.ProviderState, stateErr = p.responsesState(native.History, result, completed, aliases)
 		if stateErr != nil {

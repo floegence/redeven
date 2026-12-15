@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/floegence/floret/v7/identity"
+	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
@@ -146,7 +147,7 @@ func checkPrefixLineage(t *testing.T, ctx context.Context, svc *Service, meta *s
 	detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, thread, "lineage-recall", RunInput{Text: "What durable marker and rollout port were agreed? Return only those exact values. No tools."})
 	assertOllamaContextRecall(t, detail, marker)
 	for _, request := range recorder.snapshot()[count:] {
-		if request.OverlayPresent || request.HasPreviousResponseID || (request.Kind == "summary" && (len(request.DefinitionToolNames) != 0 || request.NativeSearchTools != 0)) {
+		if request.OverlayPresent || request.HasPreviousResponseID || (request.Kind == "summary" && !summaryToolsDisabled(request)) {
 			t.Fatal("incompatible state escaped the isolated lineage")
 		}
 	}
@@ -317,6 +318,9 @@ func observePrefixEndpoint(t *testing.T, endpoint, model string, recorder *deepS
 			}
 		}
 		recorder.mu.Unlock()
+		if obs.Kind == "summary" && canonicalWriterAvailable() && !summaryToolsDisabled(*obs) {
+			return nil, errors.New("blocked executable tools in a summary before dispatch")
+		}
 		if obs.Kind == "summary" && bytes.Contains(body, []byte(prefixSecret)) {
 			return nil, errors.New("blocked synthetic overlay in summary")
 		}
@@ -447,14 +451,31 @@ func prefixImageTurn(t *testing.T, ctx context.Context, svc *Service, meta *sess
 	})
 }
 
+// The qualification harness also compiles against the historical release.
+func canonicalWriterAvailable() bool {
+	_, ok := any(flprovider.ResponsesHistoryOptions{}).(interface {
+		PrepareCompaction([]json.RawMessage, []json.RawMessage, []json.RawMessage, *flprovider.State) (*flprovider.ResponsesHistory, error)
+	})
+	return ok
+}
+
+func summaryToolsDisabled(request deepSeekContextObservation) bool {
+	return request.ToolCount == 0 || request.ToolChoiceNone
+}
+
 type prefixSample struct {
-	Business   int    `json:"business"`
-	Summary    int    `json:"summary"`
-	Difference string `json:"first_wire_difference,omitempty"`
-	Shared     bool   `json:"shared"`
+	Business      int    `json:"business"`
+	Summary       int    `json:"summary"`
+	Difference    string `json:"first_wire_difference,omitempty"`
+	Shared        bool   `json:"shared"`
+	HistoryShared bool   `json:"history_shared"`
 }
 
 func prefixDifference(previous, summary deepSeekContextObservation) string {
+	return comparePrefix(previous, summary, false)
+}
+
+func comparePrefix(previous, summary deepSeekContextObservation, historyOnly bool) string {
 	switch {
 	case previous.Kind != "main" || previous.Injected != "" || previous.HTTPStatus != 200 || previous.InputTokens <= 0 || previous.OutputTokens <= 0 || !slices.Equal(previous.ResponseFinishReasons, []string{"stop"}) && !slices.Equal(previous.ResponseFinishReasons, []string{"tool_calls"}):
 		return "unconfirmed_business"
@@ -464,15 +485,17 @@ func prefixDifference(previous, summary deepSeekContextObservation) string {
 		return "provider_state"
 	case previous.Model != summary.Model:
 		return "model"
-	case previous.NativeSearchTools != 0 || summary.NativeSearchTools != 0:
+	case !historyOnly && previous.NativeSearchTools != summary.NativeSearchTools:
 		return "hosted_search"
-	case previous.ToolsHash != summary.ToolsHash:
+	case !historyOnly && previous.ToolsHash != summary.ToolsHash:
 		return "tools"
 	case previous.SystemHash != summary.SystemHash:
 		return "system"
 	case !bytes.Equal(previous.Reasoning, summary.Reasoning):
 		return "reasoning"
-	case previous.SurfaceHash == "" || previous.SurfaceHash != summary.SurfaceHash:
+	case historyOnly && (!summaryToolsDisabled(summary) || previous.NonToolSurfaceHash == "" || previous.NonToolSurfaceHash != summary.NonToolSurfaceHash):
+		return "unsafe_or_changed_surface"
+	case !historyOnly && (previous.SurfaceHash == "" || previous.SurfaceHash != summary.SurfaceHash):
 		return "request_surface"
 	case !summary.PrefixInstructionLast || len(summary.MessageHashes) <= 1:
 		return "writer_instruction"
@@ -492,11 +515,21 @@ func prefixSamples(records []deepSeekContextObservation) []prefixSample {
 		case "summary":
 			if record.Injected == "" {
 				difference := prefixDifference(last, record)
-				samples = append(samples, prefixSample{last.Index, record.Index, difference, difference == ""})
+				samples = append(samples, prefixSample{
+					Business: last.Index, Summary: record.Index, Difference: difference,
+					Shared: difference == "", HistoryShared: comparePrefix(last, record, true) == "",
+				})
 			}
 		}
 	}
 	return samples
+}
+
+func (sample prefixSample) matchesWriter() bool {
+	if canonicalWriterAvailable() {
+		return sample.HistoryShared
+	}
+	return sample.Shared
 }
 
 func assertPrefixSamples(t *testing.T, records []deepSeekContextObservation, window int64, requireShared bool) {
@@ -526,13 +559,17 @@ func assertPrefixSamples(t *testing.T, records []deepSeekContextObservation, win
 		}
 	}
 	if requireShared && os.Getenv("REDEVEN_FLOWER_PREFIX_CONSTRUCTION") != "baseline" {
-		if len(samples) != 2 || !samples[0].Shared || len(records[samples[0].Summary].TailReceiptRoles) > 0 {
+		if len(samples) != 2 || !samples[0].matchesWriter() || len(records[samples[0].Summary].TailReceiptRoles) > 0 {
 			t.Fatalf("first summary did not share exactly the covered head: %+v", samples)
 		}
 	}
 	for _, sample := range samples {
 		request := records[sample.Summary]
-		if !sample.Shared && (request.PrefixInstructionLast || len(request.DefinitionToolNames) > 0 || request.NativeSearchTools > 0) {
+		if canonicalWriterAvailable() {
+			if !request.PrefixInstructionLast || !summaryToolsDisabled(request) {
+				t.Fatalf("summary lacks a final directive or permits execution: %+v", sample)
+			}
+		} else if !sample.Shared && (request.PrefixInstructionLast || request.ToolCount > 0) {
 			t.Fatalf("unverified request was not isolated: %+v", sample)
 		}
 	}

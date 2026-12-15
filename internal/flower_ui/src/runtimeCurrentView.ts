@@ -2,7 +2,7 @@ import { isFlowerTurnKind } from './contracts/flowerTurnKind.generated';
 import { mapFlowerActivitySummary } from './flowerLiveMapper';
 import { validateParentEventPage } from './parentEventPage';
 import { flowerCurrentToolCallPreviews, flowerToolCallPreviewItemID } from './toolCallPreview';
-import { mapFlowerProviderRequestProgress, mapFlowerProviderTransportProgress } from './providerRequestProgress';
+import { mapFlowerCompactionProgress, mapFlowerProviderRequestProgress, mapFlowerProviderTransportProgress } from './providerRequestProgress';
 import { sampleFlowerTurnClock } from './flowerTurnClock';
 import { mapFlowerCitationSources } from './chat/markdown/flowerCitations';
 import { mapFlowerGoal, mapFlowerGoalChange, mapFlowerCancellation } from './flowerLiveMapper';
@@ -87,6 +87,7 @@ function runtimeRunProgress(current: FlowerRuntimeCurrentView, previous?: Flower
   }
   const retry = current.run_progress.retry;
   return { run_id: runID, turn_id: turnID, phase: runtimeRunProgressPhase(current.run_progress.phase), ...(current.run_progress.transport ? { transport: mapFlowerProviderTransportProgress(current.run_progress.transport) } : {}), ...(retry ? { retry } : {}),
+    ...(current.run_progress.compaction ? { compaction: mapFlowerCompactionProgress(current.run_progress.compaction, current.sampled_at_ms, previous?.compaction), sampled_at_ms: Number(current.sampled_at_ms) } : {}),
     ...(current.run_progress.request ? { request: mapFlowerProviderRequestProgress(current.run_progress.request, current.sampled_at_ms, previous?.request), sampled_at_ms: current.sampled_at_ms } : {}),
   };
 }

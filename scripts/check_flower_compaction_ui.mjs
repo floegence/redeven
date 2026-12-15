@@ -65,8 +65,28 @@ try {
   const errors = [];
   page.on('console', message => { if (message.type() === 'error') console.error(message.text()); });
   page.on('pageerror', error => errors.push(String(error)));
-  await page.goto(url + '/?window=1&thread=' + setup.source);
+  await page.goto(url + '/?window=1&cpu=1&thread=' + setup.source);
   await page.locator('.flower-composer textarea').waitFor();
+  if (process.env.REDEVEN_EXPECT_COMPACTION_PROGRESS === '1') {
+    const before = await api('detail', setup.source);
+    await api('manual');
+    await page.locator('[data-flower-compaction-phase="requesting"]').waitFor({ timeout: 10000 });
+    const manual = await api('detail', setup.source);
+    assert.equal(manual.thread.context_compactions.at(-1).trigger, 'manual');
+    await page.locator('.flower-composer [data-flower-primary-action="stop"]').click({ timeout: 5000 });
+    await page.locator('[data-flower-compaction-phase]').waitFor({ state: 'hidden', timeout: 10000 });
+    await page.waitForFunction(async thread => {
+      const response = await fetch('/fixture?op=detail&id=' + encodeURIComponent(thread));
+      return (await response.json()).current.activity === 'idle';
+    }, setup.source, { timeout: 10000, polling: 100 });
+    const stopped = await api('detail', setup.source);
+    assert.equal(stopped.current.activity, 'idle');
+    assert.equal(stopped.current.run_progress?.compaction, undefined);
+    assert.equal(stopped.thread.context_compactions.at(-1).status, 'cancelled');
+    assert.equal(stopped.current.items.length, before.current.items.length);
+    assert.equal(stopped.thread.context_compactions.some(item => item.status === 'compacted'), false);
+    console.log('Verified manual stop without checkpoint or added conversation items');
+  }
   await api('start');
   const running = page.locator('[data-flower-compaction-status="compacting"]');
   try { await running.waitFor({ timeout: 30000 }); }
@@ -80,10 +100,35 @@ try {
   assert.equal(active.current.activity, 'active');
   assert.equal(active.thread.context_compactions.at(-1).phase, 'start');
   assert.equal(active.thread.context_compactions.at(-1).trigger === 'manual', false);
+  const progress = page.locator('[data-flower-progress-kind="compacting"][data-flower-compaction-phase="requesting"]');
+  if (active.current.run_progress?.compaction || process.env.REDEVEN_EXPECT_COMPACTION_PROGRESS === '1') {
+    await progress.waitFor({ timeout: 10000 });
+    const metric = progress.locator('[aria-live="off"]');
+    assert.match(await progress.innerText(), /Batch 1/);
+    const before = await metric.innerText();
+    await page.waitForFunction(value => document.querySelector('[data-flower-compaction-phase="requesting"] [aria-live="off"]')?.innerText !== value, before);
+    await page.evaluate(() => window.flowerQualification.dispose());
+    await page.waitForLoadState('networkidle');
+    await page.reload();
+    await progress.waitFor({ timeout: 10000 });
+    assert.equal(await running.getAttribute('data-flower-decoration-id'), decorationID);
+    assert.match(await metric.innerText(), /[1-9]/);
+    assert.equal(await page.locator('.flower-composer textarea').isEnabled(), true);
+    await page.locator('.flower-composer textarea').fill('Draft during compression');
+    await api('receiving');
+    await page.locator('[data-flower-compaction-phase="waiting"]').waitFor({ timeout: 10000 });
+    await api('writing');
+    await page.locator('[data-flower-compaction-phase="generating"]').waitFor({ timeout: 10000 });
+    assert.equal(await page.locator('.flower-composer textarea').inputValue(), 'Draft during compression');
+    assert.equal(await page.getByText('Private planning', {exact:false}).count(), 0);
+    assert.equal(await page.getByText('Preserve the canonical qualification evidence', {exact:false}).count(), 0);
+    console.log('Verified live summary request, wait, generation, draft, hidden text and elapsed time across reload');
+  }
   await api('summary');
   const done = page.locator('[data-flower-decoration-id="' + decorationID + '"][data-flower-compaction-status="compacted"]');
   await done.waitFor({ timeout: 30000 });
   assert.equal((await api('detail', setup.source)).current.activity, 'active');
+  await page.locator('[data-flower-compaction-phase]').waitFor({ state: 'hidden' });
   await api('answer');
   await page.getByText('Qualification complete.', { exact: true }).waitFor();
   const turnID = active.thread.context_compactions.at(-1).turn_id;

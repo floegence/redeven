@@ -65,6 +65,7 @@ type preparedFloretModelRequest struct {
 	transport           preparedModelGatewayTurn
 	estimate            flprovider.TokenEstimate
 	fingerprint         string
+	compaction          bool
 	streamed            bool
 	closed              bool
 }
@@ -169,12 +170,25 @@ func (p *floretProviderAdapter) Stream(ctx context.Context, req flprovider.Reque
 		close(out)
 		return out, nil
 	}
-	return p.streamPreparedTurn(ctx, req, func(ctx context.Context, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
+	return p.streamPreparedTurn(ctx, req, false, func(ctx context.Context, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
 		return p.base.StreamTurn(ctx, turnReq, onEvent)
 	}), nil
 }
 
 func (p *floretProviderAdapter) Prepare(ctx context.Context, req flprovider.Request) (flprovider.PreparedRequest, error) {
+	return p.prepare(ctx, req, false, nil, nil)
+}
+
+// PrepareCompaction freezes a text-only request. Preserve the caller's exact
+// input for retry identity, and restrict execution before any transport or RPC.
+func (p *floretProviderAdapter) PrepareCompaction(ctx context.Context, req flprovider.Request, consumed, fragmented []flprovider.Message) (flprovider.PreparedRequest, error) {
+	if len(req.Messages) == 0 || req.Messages[len(req.Messages)-1].Role != flprovider.RoleUser || req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation {
+		return nil, errors.New("invalid compaction input or continuation policy")
+	}
+	return p.prepare(ctx, req, true, consumed, fragmented)
+}
+
+func (p *floretProviderAdapter) prepare(ctx context.Context, req flprovider.Request, compaction bool, consumed, fragmented []flprovider.Message) (flprovider.PreparedRequest, error) {
 	if p == nil || p.base == nil {
 		return nil, errors.New("nil floret provider adapter")
 	}
@@ -193,13 +207,54 @@ func (p *floretProviderAdapter) Prepare(ctx context.Context, req flprovider.Requ
 	if err != nil {
 		return nil, err
 	}
+	// Limit execution before crossing an RPC boundary. Preserve the exact
+	// caller input for retry comparison, including the original reuse policy.
+	original := req
+	if compaction {
+		policy := *req.ReusePolicy
+		req.ReusePolicy = &policy
+		wire, local := p.base.(*openAIProvider)
+		responses := local && p.stateCompatibilityRoute() == "openai-responses" && wire.providerType != "kimi_code" && p.googleInteractions == nil
+		if !responses || !wire.officialOpenAI || wire.chatGPT {
+			req.HostedTools = nil
+		}
+		if !responses {
+			req.Tools = nil
+		}
+		if !responses && p.providerType != DesktopModelSourceProviderType {
+			req.PreviousState = nil
+		}
+		if req.PreviousState == nil {
+			policy.ProviderStateAllowed = false
+		}
+	}
 	if p.googleInteractions != nil {
-		return p.prepareGoogleInteractions(ctx, req, raw, frozenProviderInput)
+		if compaction {
+			raw, err = json.Marshal(req)
+			if err != nil {
+				return nil, err
+			}
+		}
+		return p.prepareGoogleInteractions(ctx, original, raw, frozenProviderInput, compaction)
 	}
 	turnReq, err := p.turnRequest(ctx, req)
 	if err != nil {
 		return nil, err
 	}
+	turnReq.Compaction = compaction
+	if compaction && req.PreviousState != nil {
+		// These inputs are bound to the historical native state. Only the protocol
+		// owner can map them to wire item boundaries. Keep them outside Messages.
+		turnReq.CompactionConsumed, err = p.renderCompactionHistory(ctx, req, consumed)
+		if err != nil {
+			return nil, err
+		}
+		turnReq.CompactionFragmented, err = p.renderCompactionHistory(ctx, req, fragmented)
+		if err != nil {
+			return nil, err
+		}
+	}
+	req = original
 	if preparer, ok := p.base.(modelGatewayRequestPreparer); ok {
 		transport, err := preparer.prepareTurn(ctx, turnReq)
 		if err != nil && !errors.Is(err, errModelGatewayPreparationUnsupported) {
@@ -207,7 +262,7 @@ func (p *floretProviderAdapter) Prepare(ctx context.Context, req flprovider.Requ
 		}
 		if err == nil {
 			return &preparedFloretModelRequest{
-				adapter: p, providerRequest: req, frozenProviderInput: frozenProviderInput, transport: transport,
+				adapter: p, compaction: compaction, providerRequest: req, frozenProviderInput: frozenProviderInput, transport: transport,
 				estimate: transport.TokenEstimate(), fingerprint: transport.RenderedPayloadFingerprint(),
 			}, nil
 		}
@@ -229,11 +284,20 @@ func (p *floretProviderAdapter) Prepare(ctx context.Context, req flprovider.Requ
 	}
 	digest := sha256.Sum256(payload)
 	return &preparedFloretModelRequest{
-		adapter: p, providerRequest: req, frozenProviderInput: frozenProviderInput, request: frozen, estimate: estimate, fingerprint: fmt.Sprintf("sha256:%x", digest[:]),
+		adapter: p, compaction: compaction, providerRequest: req, frozenProviderInput: frozenProviderInput, request: frozen, estimate: estimate, fingerprint: fmt.Sprintf("sha256:%x", digest[:]),
 	}, nil
 }
 
-func (p *floretProviderAdapter) prepareGoogleInteractions(ctx context.Context, req flprovider.Request, raw []byte, frozenProviderInput []byte) (flprovider.PreparedRequest, error) {
+func (p *floretProviderAdapter) renderCompactionHistory(ctx context.Context, req flprovider.Request, messages []flprovider.Message) ([]Message, error) {
+	if len(messages) == 0 {
+		return nil, nil
+	}
+	req.Messages = messages
+	turn, err := p.turnRequest(ctx, req)
+	return turn.Messages, err
+}
+
+func (p *floretProviderAdapter) prepareGoogleInteractions(ctx context.Context, req flprovider.Request, raw []byte, frozenProviderInput []byte, compaction bool) (flprovider.PreparedRequest, error) {
 	if p == nil || p.googleInteractions == nil || p.identity.StateCompatibilityKey == "" {
 		return nil, errors.New("Google Interactions provider identity is unavailable")
 	}
@@ -298,7 +362,7 @@ func (p *floretProviderAdapter) prepareGoogleInteractions(ctx context.Context, r
 	}
 	transport := &floretPreparedTurn{PreparedRequest: prepared, providerName: p.providerType}
 	return &preparedFloretModelRequest{
-		adapter: p, providerRequest: req, frozenProviderInput: frozenProviderInput, transport: transport,
+		adapter: p, compaction: compaction, providerRequest: req, frozenProviderInput: frozenProviderInput, transport: transport,
 		estimate: transport.TokenEstimate(), fingerprint: transport.RenderedPayloadFingerprint(),
 	}, nil
 }
@@ -411,7 +475,7 @@ func estimateGatewayInput(providerType string, req ModelGatewayRequest) (flprovi
 	return flprovider.EstimateRenderedRequest(flprovider.RenderedRequest{Provider: providerType, Model: req.Model, Format: flprovider.RequestFormatJSON, Payload: payload, Attribution: renderedContextAttribution(flprovider.RequestFormatJSON, payload, req, providerToolContract{})})
 }
 
-func (p *floretProviderAdapter) streamPreparedTurn(ctx context.Context, providerReq flprovider.Request, execute func(context.Context, func(StreamEvent)) (ModelGatewayResult, error)) <-chan flprovider.Event {
+func (p *floretProviderAdapter) streamPreparedTurn(ctx context.Context, providerReq flprovider.Request, compaction bool, execute func(context.Context, func(StreamEvent)) (ModelGatewayResult, error)) <-chan flprovider.Event {
 	out := make(chan flprovider.Event, 32)
 	go func() {
 		defer close(out)
@@ -500,7 +564,7 @@ func (p *floretProviderAdapter) streamPreparedTurn(ctx context.Context, provider
 				sendFloretProviderEvent(ctx, out, flprovider.Event{Type: flprovider.EventError, Err: err, Reason: err.Error()})
 				return
 			}
-			if p.onToolDecision != nil && len(providerReq.Tools) > 0 && requestContext.Err() == nil {
+			if !compaction && p.onToolDecision != nil && len(providerReq.Tools) > 0 && requestContext.Err() == nil {
 				p.onToolDecision(providerReq.Messages)
 			}
 			sendFloretProviderEvent(ctx, out, flprovider.Event{Type: flprovider.EventToolCalls, ToolCalls: toolCalls})
@@ -515,6 +579,10 @@ func (p *floretProviderAdapter) streamPreparedTurn(ctx context.Context, provider
 		}
 		if usage.Available {
 			sendFloretProviderEvent(ctx, out, flprovider.Event{Type: flprovider.EventUsage, Usage: usage})
+		}
+		if compaction {
+			// A writer response cannot become the continuation of a business turn.
+			result.ResponseID, result.ProviderState = "", nil
 		}
 		responseState, err := flowerProviderStateToFloret(result.ProviderState)
 		if err != nil {
@@ -552,10 +620,10 @@ func (p *preparedFloretModelRequest) Stream(ctx context.Context) (<-chan flprovi
 	}
 	p.streamed = true
 	if p.transport != nil {
-		return p.adapter.streamPreparedTurn(ctx, p.providerRequest, p.transport.StreamTurn), nil
+		return p.adapter.streamPreparedTurn(ctx, p.providerRequest, p.compaction, p.transport.StreamTurn), nil
 	}
 	base, request := p.adapter.base, p.request
-	return p.adapter.streamPreparedTurn(ctx, p.providerRequest, func(ctx context.Context, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
+	return p.adapter.streamPreparedTurn(ctx, p.providerRequest, p.compaction, func(ctx context.Context, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
 		return base.StreamTurn(ctx, request, onEvent)
 	}), nil
 }
@@ -625,7 +693,7 @@ func (p *preparedFloretModelRequest) PrepareRetry(ctx context.Context, next flpr
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	result := &preparedFloretModelRequest{adapter: p.adapter, providerRequest: next, frozenProviderInput: p.frozenProviderInput, estimate: p.estimate, fingerprint: p.fingerprint}
+	result := &preparedFloretModelRequest{adapter: p.adapter, compaction: p.compaction, providerRequest: next, frozenProviderInput: p.frozenProviderInput, estimate: p.estimate, fingerprint: p.fingerprint}
 	if p.transport != nil {
 		replay, ok := p.transport.(interface {
 			replay(context.Context, flprovider.Request) (preparedModelGatewayTurn, error)
@@ -1016,6 +1084,11 @@ func floretUsageFromFlower(usage TurnUsage) flprovider.Usage {
 		CacheReadTokens:  usage.CacheReadTokens,
 		CacheWriteTokens: usage.CacheWriteTokens,
 	}
+	if usage.CacheReadTokensReported {
+		if reporter, ok := any(&out).(interface{ ReportCacheReadTokens(int64) }); ok {
+			reporter.ReportCacheReadTokens(usage.CacheReadTokens)
+		}
+	}
 	return out.Normalized()
 }
 
@@ -1071,7 +1144,7 @@ func (p *preparedFloretModelRequest) WithMaxOutputTokens(ctx context.Context, li
 	if err != nil {
 		return nil, err
 	}
-	result := &preparedFloretModelRequest{adapter: p.adapter, providerRequest: req, frozenProviderInput: raw, estimate: p.estimate}
+	result := &preparedFloretModelRequest{adapter: p.adapter, compaction: p.compaction, providerRequest: req, frozenProviderInput: raw, estimate: p.estimate}
 	if p.transport != nil {
 		limiter, ok := p.transport.(interface {
 			withMaxOutputTokens(context.Context, int64) (preparedModelGatewayTurn, error)

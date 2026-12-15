@@ -2086,6 +2086,24 @@ func (e *desktopModelSourceExecutor) resolveTurn(ctx context.Context, req ModelG
 		return nil, req, providerType, err
 	}
 	req.Model = strings.TrimSpace(entry.WireModelName)
+	if req.Compaction {
+		if req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation {
+			return nil, req, providerType, errors.New("compaction cannot continue a provider response")
+		}
+		// The server chooses the transport. A caller cannot grant tools or
+		// select a different protocol for a summary through the RPC envelope.
+		req.Tools = nil
+		req.WebSearchMode = providerWebSearchModeDisabled
+		req.Protocol = ""
+		wire, ok := adapter.(*openAIProvider)
+		if !ok || wire.forceChat || wire.googleInteractions != nil || wire.providerType == "kimi_code" {
+			req.PreviousState = nil
+			req.CompactionConsumed, req.CompactionFragmented = nil, nil
+			policy := *req.ReusePolicy
+			policy.ProviderStateAllowed = false
+			req.ReusePolicy = &policy
+		}
+	}
 	return adapter, req, providerType, nil
 }
 

@@ -399,8 +399,20 @@ export type FlowerProviderTransportProgress = Readonly<{
  reason?: string;
 }>;
 
+export type FlowerCompactionProgress = Readonly<{
+  operation_id: string;
+  phase: 'preparing' | 'requesting' | 'waiting' | 'generating' | 'retrying' | 'validating' | 'installing';
+  batch?: number;
+  attempt?: number;
+  generation?: number;
+  started_at: string;
+  updated_at: string;
+  anchor_monotonic_ms?: number;
+}>;
+
 export type FlowerRunProgress = Readonly<{
- transport?: FlowerProviderTransportProgress;
+  transport?: FlowerProviderTransportProgress;
+  compaction?: FlowerCompactionProgress;
   retry?: FlowerRunRetry;
   phase: FlowerRunProgressPhase;
   run_id: string;
@@ -1188,7 +1200,7 @@ export type FlowerRuntimeCurrentView = Readonly<{
   run_id?: string;
   sampled_at_ms?: number;
   tool_call_previews?: readonly FlowerToolCallPreview[];
-  run_progress?: Readonly<{ phase: FlowerRunProgressPhase; retry?: FlowerRunRetry; request?: FlowerProviderRequestProgress; transport?: FlowerProviderTransportProgress }> | null;
+  run_progress?: Omit<FlowerRunProgress, 'run_id' | 'turn_id' | 'sampled_at_ms'> | null;
   last_outcome?: 'completed' | 'failed' | 'cancelled' | 'interrupted';
   error?: string;
   run_error_code?: string;

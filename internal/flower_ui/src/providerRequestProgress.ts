@@ -1,4 +1,4 @@
-import type { FlowerProviderTransportProgress, FlowerProviderRequestProgress } from './contracts/flowerSurfaceContracts';
+import type { FlowerCompactionProgress, FlowerProviderTransportProgress, FlowerProviderRequestProgress } from './contracts/flowerSurfaceContracts';
 
 export const FLOWER_WAIT_LABEL_MS = 3000;
 export const FLOWER_STALL_LABEL_MS = 15000;
@@ -55,4 +55,23 @@ export function mapFlowerProviderTransportProgress(raw: unknown): FlowerProvider
    throw new Error('Flower contract error: invalid provider transport progress.');
   }
   return { ...v };
+}
+
+// Compaction time spans every batch and retry of the same operation.
+export function mapFlowerCompactionProgress(raw: unknown, sampledAt: unknown, previous?: FlowerCompactionProgress): FlowerCompactionProgress {
+  const value = raw as FlowerCompactionProgress | null;
+  const start = Date.parse(value?.started_at ?? '');
+  const update = Date.parse(value?.updated_at ?? '');
+  if (!value || typeof value.operation_id !== 'string' || !value.operation_id.trim()
+    || !['preparing', 'requesting', 'waiting', 'generating', 'retrying', 'validating', 'installing'].includes(value.phase)
+    || !Number.isFinite(start) || !Number.isFinite(update) || update < start
+    || typeof sampledAt !== 'number' || !Number.isFinite(sampledAt)
+    || [value.generation, value.batch, value.attempt].some(n => n !== undefined && (!Number.isSafeInteger(n) || n < 1))) {
+    throw new Error('Flower contract error: invalid compaction progress or server sample.');
+  }
+  let anchor = performance.now() - Math.max(0, sampledAt - start);
+  if (previous?.operation_id === value.operation_id && previous.started_at === value.started_at && previous.anchor_monotonic_ms !== undefined) {
+    anchor = Math.min(anchor, previous.anchor_monotonic_ms);
+  }
+  return { ...value, anchor_monotonic_ms: anchor };
 }

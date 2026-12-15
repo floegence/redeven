@@ -263,7 +263,7 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 						t.Fatal("permission change did not install exactly one authorized summary")
 					}
 					for _, request := range recorder.snapshot()[count:] {
-						if request.Kind != "summary" || len(request.DefinitionToolNames) != 0 || request.HasPreviousResponseID {
+						if request.Kind != "summary" || !summaryToolsDisabled(request) || request.HasPreviousResponseID {
 							t.Fatal("changed permissions reused the old execution surface")
 						}
 					}

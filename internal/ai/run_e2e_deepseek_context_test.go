@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -27,6 +28,9 @@ import (
 
 type deepSeekContextObservation struct {
 	SurfaceHash             string
+	NonToolSurfaceHash      string
+	ToolCount               int
+	ToolChoiceNone          bool
 	PrefixInstructionLast   bool
 	CheckpointCount         int
 	TailReceiptRoles        []string `json:"tail_receipt_roles,omitempty"`
@@ -152,6 +156,22 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 	}
 	normalized, _ := json.Marshal(surface)
 	observation.SurfaceHash = sha256Hex(normalized)
+	observation.ToolCount = len(envelope.Tools)
+	observation.ToolChoiceNone = surface["tool_choice"] == "none"
+	// Keep the strict fingerprint. Also compare the protected surface after
+	// excluding only the execution controls that a text-only writer may drop.
+	delete(surface, "tools")
+	delete(surface, "tool_choice")
+	if include, ok := surface["include"].([]any); ok {
+		kept := slices.DeleteFunc(include, func(item any) bool { return item == "web_search_call.action.sources" })
+		if len(kept) > 0 {
+			surface["include"] = kept
+		} else {
+			delete(surface, "include")
+		}
+	}
+	normalized, _ = json.Marshal(surface)
+	observation.NonToolSurfaceHash = sha256Hex(normalized)
 	toolNamesByCallID := make(map[string]string)
 	toolResultCallIDs := make([]string, 0, 2)
 	for messageIndex, message := range envelope.Messages {

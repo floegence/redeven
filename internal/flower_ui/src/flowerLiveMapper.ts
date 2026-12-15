@@ -1,7 +1,7 @@
 import type { FlowerThreadSummary } from './contracts/flowerSurfaceContracts';
 import { mapFlowerStopScope } from './flowerStopScope';
 import { FLOWER_CONTEXT_CATEGORIES, type FlowerContextCharacterBreakdown } from './contracts/flowerSurfaceContracts';
-import { mapFlowerProviderRequestProgress, mapFlowerProviderTransportProgress } from './providerRequestProgress';
+import { mapFlowerCompactionProgress, mapFlowerProviderRequestProgress, mapFlowerProviderTransportProgress } from './providerRequestProgress';
 import { mapFlowerCitationSources } from './chat/markdown/flowerCitations';
 import { threadTitleSnapshot } from './threadTitleSnapshot';
 import type {
@@ -156,6 +156,7 @@ function mapRunProgress(raw: unknown, activeRunID: string): FlowerRunProgress | 
   }
   const retry = record.retry;
   return { run_id: runID, turn_id: turnID, phase: runProgressPhase(record.phase), ...(record.transport ? { transport: mapFlowerProviderTransportProgress(record.transport) } : {}), ...(retry ? { retry: mapRunRetry(retry) } : {}),
+    ...(record.compaction ? { compaction: mapFlowerCompactionProgress(record.compaction, record.sampled_at_ms), sampled_at_ms: Number(record.sampled_at_ms) } : {}),
     ...(record.request ? { request: mapFlowerProviderRequestProgress(record.request, record.sampled_at_ms), sampled_at_ms: Number(record.sampled_at_ms) } : {}),
   };
 }

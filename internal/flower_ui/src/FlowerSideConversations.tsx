@@ -1012,7 +1012,7 @@ export function createFlowerSideConversations(options: {
       </div>
       <Show when={progress() || delivery()}><div class="flower-model-status-lane flower-model-status-lane--conversation">
         <FlowerProgressIndicator progress={progress()} delivery={delivery()} outputCopy={copy().chat.outputProgress}
-          label={progress() ? flowerLiveProgressLabel(copy(), (options.clock ?? Date.now)(), progress()!.kind, progress()!.retry)
+          label={progress() ? flowerLiveProgressLabel(copy(), (options.clock ?? Date.now)(), progress()!.kind, progress()!.retry, progress()!.compaction)
             : delivery() === 'syncing' ? copy().chat.sendAcceptedSyncing : copy().chat.pendingSending} />
       </div></Show>
       <Show when={draft()?.workspaceBusy || submission()?.workspaceBusy}>

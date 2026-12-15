@@ -132,7 +132,7 @@ func encodeResponsesHistoryItem(item oresponses.ResponseInputItemUnionParam) ([]
 }
 
 // Native history and its published envelope are owned by Floret.
-func (p *openAIProvider) prepareResponsesHistory(req ModelGatewayRequest, items oresponses.ResponseInputParam) (*flprovider.ResponsesHistory, error) {
+func (p *openAIProvider) prepareResponsesHistory(req ModelGatewayRequest, items oresponses.ResponseInputParam, aliases providerToolContract) (*flprovider.ResponsesHistory, error) {
 	options := flprovider.ResponsesHistoryOptions{Kind: responsesNativeStateKind, ID: req.Model}
 	if p.chatGPT {
 		options.Kind, options.FunctionNamespace = chatGPTStateKind, chatGPTToolNamespace
@@ -153,6 +153,36 @@ func (p *openAIProvider) prepareResponsesHistory(req ModelGatewayRequest, items 
 		} else {
 			previous = &flprovider.State{Kind: state.Kind, ID: state.ID, ReusePolicy: state.ReusePolicy, Attributes: state.Attributes}
 		}
+	}
+	if req.Compaction && previous != nil {
+		// Only Floret can verify the original binding. The candidate and directive
+		// are new messages, never part of the provider's prior visible output.
+		projector, ok := any(options).(interface {
+			PrepareCompaction([]json.RawMessage, []json.RawMessage, []json.RawMessage, *flprovider.State) (*flprovider.ResponsesHistory, error)
+		})
+		if !ok {
+			return nil, &providerValidationError{code: responseHistoryPreparationFailed}
+		}
+		render := func(messages []Message) ([]json.RawMessage, error) {
+			input, _, err := buildOpenAIResponsesInput(messages, aliases, false)
+			if err != nil {
+				return nil, err
+			}
+			return canonicalResponsesInput(input, options.FunctionNamespace)
+		}
+		consumed, err := render(req.CompactionConsumed)
+		if err != nil {
+			return nil, err
+		}
+		fragmented, err := render(req.CompactionFragmented)
+		if err != nil {
+			return nil, err
+		}
+		history, err := projector.PrepareCompaction(canonical, consumed, fragmented, previous)
+		if err != nil {
+			return nil, &providerValidationError{code: responseHistoryPreparationFailed, cause: err}
+		}
+		return history, nil
 	}
 	history, err := flprovider.PrepareResponsesHistory(options, canonical, previous)
 	if err != nil {

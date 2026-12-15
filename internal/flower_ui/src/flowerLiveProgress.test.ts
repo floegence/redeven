@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_FLOWER_SURFACE_COPY } from './copy';
+import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
+import { mapFlowerCompactionProgress } from './providerRequestProgress';
 
 import type {
   FlowerRunProgressPhase,
@@ -69,4 +72,27 @@ it('uses canonical active compaction progress and preserves retry and completion
   expect(flowerRunProgress(thread({ context_compactions: [{ ...operation, run_id: 'run-old' }] }))?.kind).toBe('waiting_response');
   expect(flowerRunProgress(thread({ context_compactions: [{ ...operation, status: 'compacted', phase: 'complete' }] }))?.kind).toBe('waiting_response');
   expect(flowerRunProgress(thread({ context_compactions: [operation], run_progress: { phase: 'retrying', turn_id: 'turn-live', run_id: 'run-live' } }))?.kind).toBe('retrying');
+});
+
+const operation = { operation_id: 'compress', batch: 2, attempt: 3, generation: 1,
+  started_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:07Z' };
+
+it.each(['preparing', 'requesting', 'waiting', 'generating', 'retrying', 'validating', 'installing'] as const)(
+  'presents %s without a timeline, including after reconnect', phase => {
+    const compaction = mapFlowerCompactionProgress({ ...operation, phase }, Date.parse(operation.updated_at));
+    const current = thread({ run_progress: { phase: 'preparing', run_id: 'run-live', turn_id: 'turn-live', compaction } });
+    const progress = flowerRunProgress(current)!;
+    expect(progress.kind).toBe('compacting');
+    const label = flowerLiveProgressLabel(DEFAULT_FLOWER_SURFACE_COPY, 0, progress.kind, undefined, progress.compaction);
+    expect(label).toContain(phase === 'preparing' ? 'Preparing summary' : DEFAULT_FLOWER_SURFACE_COPY.chat.compactionDivider[phase]);
+    expect(label.includes('Batch 2')).toBe(!['validating', 'installing'].includes(phase));
+    const reopened = mapFlowerCompactionProgress(compaction, Date.parse(operation.started_at), compaction);
+    expect(reopened.anchor_monotonic_ms).toBe(compaction.anchor_monotonic_ms);
+    expect(flowerRunProgress({ ...current, status: 'success' })).toBeNull();
+  });
+
+it('rejects invalid compaction progress identities, timestamps, attempts and phases', () => {
+  for (const invalid of [{ operation_id: '' }, { updated_at: 'bad' }, { attempt: 0 }, { batch: -1 }, { phase: 'unknown' }]) {
+    expect(() => mapFlowerCompactionProgress({ ...operation, phase: 'waiting', ...invalid }, Date.parse(operation.updated_at))).toThrow(/compaction/);
+  }
 });

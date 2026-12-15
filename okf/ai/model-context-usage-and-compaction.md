@@ -3,7 +3,7 @@ type: AI Runtime Contract
 title: Context usage, measurement and compaction
 tags: [ai, models, context, compaction]
 lifecycle: contract
-reviewed_at: "2026-12-06"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -19,6 +19,11 @@ Retain frozen trigger candidates, pressure and validated replacement. Install co
 Separate request-byte/image evidence from token pressure. Preparation failures retain actual/limit bytes; HTTP 413 invents no counts. Keep last confirmed token ratio, explain capacity in its own units. Cause-only event, reload and Desktop RPC preserve distinction. Missing history is unknown, not inferred from error text.
 
 RPC reconstructs typed upstream cause before Engine recovery; reject incompatible peers at handshake. Localize inline image-history divider and measured details. Floret owns bounded ordered summary batches, protected current input, validation and schema 34. No partial checkpoint or completed-tool replay on failure/cancel.
+
+### Foreground summary
+When the runtime supplies a compaction snapshot, render its operation, phase and known batch directly from run progress, including after reconnect and for side conversations. Use server-sampled age and one monotonic UI clock across retries and batches. Announce phase changes only. Keep the composer and Stop available. Older runtimes may expose only a matching active timeline entry.
+
+The optional compaction preparer freezes the original request for replay and restricts execution at the transport. Verified official API-key Responses can declare hosted search with tool choice disabled. Other routes omit hosted declarations. Floret validates native ranges against previous input. Consumed history and unsplit fragment sources are for validation only. The wire excludes remote continuation and the summary cannot publish provider state. Compare actual provider cache reads separately from input measurement. The v7.162.1 consumer discovers the range and cache-report APIs at runtime until the first published Floret minor with these contracts is adopted, when the adapter can call them directly.
 
 ### Timeline
 The threshold tooltip identifies a calibrated estimate, a whole-request estimate or a provider preflight count. It shows the recorded previous input with its reporting scope and flags a changed protocol prefix. Provider execution usage can span internal calls. Historical events expose the evidence recorded at decision time.

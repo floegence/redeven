@@ -17,11 +17,16 @@ function modelStatusLabel(copy: FlowerSurfaceCopy, phase: FlowerRunProgressPhase
   };
   return labels[phase];
 }
-export function flowerLiveProgressLabel(copy: FlowerSurfaceCopy, now: number, kind: FlowerLiveProgressKind, retry?: FlowerLiveProgress['retry']): string {
+export function flowerLiveProgressLabel(copy: FlowerSurfaceCopy, now: number, kind: FlowerLiveProgressKind, retry?: FlowerLiveProgress['retry'], compaction?: FlowerLiveProgress['compaction']): string {
   if (kind === 'retrying' && retry) {
     const seconds = flowerRetrySeconds(retry.next_attempt_at, now);
     const label = retry.reason === 'stream_interrupted' ? copy.chat.providerRetryRegenerating : copy.chat.providerRetryWaiting;
     return label(seconds, retry.retry, retry.max_retries);
   }
-  return kind === 'compacting' ? copy.chat.compactionDivider.compacting : modelStatusLabel(copy, kind);
+  if (kind !== 'compacting') return modelStatusLabel(copy, kind);
+  const labels = copy.chat.compactionDivider;
+  if (!compaction) return labels.compacting;
+  const phase = compaction.phase === 'preparing' ? labels.compactingDetail : labels[compaction.phase];
+  return compaction.batch && compaction.phase !== 'validating' && compaction.phase !== 'installing'
+    ? phase + ' · ' + labels.batch(compaction.batch) : phase;
 }

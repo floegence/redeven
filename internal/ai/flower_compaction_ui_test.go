@@ -135,15 +135,33 @@ func inspectPrefixBrowser(t *testing.T, ctx context.Context, svc *Service, meta 
 // Historical input is an optional consistent copy, never the original store.
 type flowerCompactionUIGateway struct {
 	*florettest.ScriptedGateway
-	summary <-chan struct{}
+	summary, receiving, writing <-chan struct{}
 }
 
 func (g *flowerCompactionUIGateway) Stream(ctx context.Context, request flprovider.Request) (<-chan flprovider.Event, error) {
 	if len(request.Tools) != 0 {
 		return g.ScriptedGateway.Stream(ctx, request)
 	}
-	summary := florettest.NewScriptedGateway(g.Identity(), g.Capabilities(), florettest.Step{BlockUntil: g.summary, Events: []flprovider.Event{{Type: flprovider.EventDelta, Text: "Preserve the canonical qualification evidence and all requested facts."}, {Type: flprovider.EventDone, Reason: "stop"}}})
-	return summary.Stream(ctx, request)
+	events := make(chan flprovider.Event, 3)
+	go func() {
+		defer close(events)
+		for _, step := range []struct {
+			release <-chan struct{}
+			event   flprovider.Event
+		}{
+			{g.receiving, flprovider.Event{Type: flprovider.EventReasoning, Text: "Private planning"}},
+			{g.writing, flprovider.Event{Type: flprovider.EventDelta, Text: "Preserve the canonical qualification evidence and all requested facts."}},
+			{g.summary, flprovider.Event{Type: flprovider.EventDone, Reason: "stop"}},
+		} {
+			select {
+			case <-ctx.Done():
+				return
+			case <-step.release:
+				events <- step.event
+			}
+		}
+	}()
+	return events, nil
 }
 
 func TestFlowerCompactionRuntimeUI(t *testing.T) {
@@ -151,6 +169,11 @@ func TestFlowerCompactionRuntimeUI(t *testing.T) {
 		t.Skip("explicit Flower browser qualification only")
 	}
 	state := t.TempDir()
+	receiving, writing := make(chan struct{}), make(chan struct{})
+	releaseReceiving := sync.OnceFunc(func() { close(receiving) })
+	releaseWriting := sync.OnceFunc(func() { close(writing) })
+	t.Cleanup(releaseReceiving)
+	t.Cleanup(releaseWriting)
 	summary, answer := make(chan struct{}), make(chan struct{})
 	releaseSummary, releaseAnswer := sync.OnceFunc(func() { close(summary) }), sync.OnceFunc(func() { close(answer) })
 	t.Cleanup(releaseSummary)
@@ -158,7 +181,7 @@ func TestFlowerCompactionRuntimeUI(t *testing.T) {
 	step := func(text string) florettest.Step {
 		return florettest.Step{Events: []flprovider.Event{{Type: flprovider.EventDelta, Text: text}, {Type: flprovider.EventDone, Reason: "stop"}}}
 	}
-	gateway := &flowerCompactionUIGateway{summary: summary, ScriptedGateway: florettest.NewScriptedGateway(flprovider.Identity{Provider: "test", Model: "compaction-ui", StateCompatibilityKey: "compaction-ui:v1"}, flprovider.Capabilities{Reasoning: flprovider.ReasoningUnsupported},
+	gateway := &flowerCompactionUIGateway{summary: summary, receiving: receiving, writing: writing, ScriptedGateway: florettest.NewScriptedGateway(flprovider.Identity{Provider: "test", Model: "compaction-ui", StateCompatibilityKey: "compaction-ui:v1"}, flprovider.Capabilities{Reasoning: flprovider.ReasoningUnsupported},
 		step("Seed acknowledged."), step("Seed acknowledged."), step("Seed acknowledged."),
 		florettest.Step{ReturnError: flprovider.ErrContextOverflow},
 		florettest.Step{BlockUntil: answer, Events: step("Qualification complete.").Events})}
@@ -248,9 +271,26 @@ func TestFlowerCompactionRuntimeUI(t *testing.T) {
 			value, err = detail(r.Context(), thread)
 		case "history", "history_page", "history_release", "history_body", "history_item", "reading_page", "reading_locate", "reading_details":
 			value, err = flowerCompactionReading(service, meta, thread, r)
+		case "manual":
+			value, err = canonical.(flruntime.ThreadContextCompactor).CompactContext(r.Context(), flruntime.CompactContextInput{
+				ThreadID: id, RequestKey: "manual-before-stop",
+			})
+		case "cancel":
+			var stop StopThreadRequest
+			if err = json.NewDecoder(r.Body).Decode(&stop); err == nil {
+				value, err = service.StopThread(r.Context(), meta, thread, stop)
+			}
 		case "start":
 			value, err = canonical.Send(r.Context(), flruntime.SendInput{ThreadID: id, RequestKey: "live", Input: flruntime.UserInput{Text: "Inspect all evidence and finish."}})
+		case "receiving":
+			releaseReceiving()
+			value = true
+		case "writing":
+			releaseWriting()
+			value = true
 		case "summary":
+			releaseReceiving()
+			releaseWriting()
 			releaseSummary()
 			value = true
 		case "answer":

@@ -51,6 +51,40 @@ func TestFlowerPrefixWireEvidence(t *testing.T) {
 	}
 }
 
+func TestFlowerPrefixSeparatesToolPolicyFromHistoryAndCacheEvidence(t *testing.T) {
+	const main = `{"model":"fixture","tools":[{"type":"web_search"}],"tool_choice":"auto","input":[{"role":"user","content":"seed"}]}`
+	const summary = `{"model":"fixture",%s"input":[{"role":"user","content":"seed"},{"role":"user","content":"You are a context compaction writer.\nSummarize only the preceding conversation"}]}`
+	for _, tc := range []struct {
+		name, policy string
+		ordered      bool
+	}{
+		{"disable", `"tools":[{"type":"web_search"}],"tool_choice":"none",`, true},
+		{"remove", "", true},
+		{"executable", `"tools":[{"type":"web_search"}],`, false},
+		{"unrecognized_tool", `"tools":[{"type":"unknown"}],`, false},
+		{"foreign_cache", `"prompt_cache_key":"different",`, false},
+		{"continuation", `"previous_response_id":"old",`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := &deepSeekContextRecorder{}
+			ordinary := r.record([]byte(main))
+			writer := r.record([]byte(fmt.Sprintf(summary, tc.policy)))
+			for _, rec := range []*deepSeekContextObservation{ordinary, writer} {
+				rec.HTTPStatus, rec.InputTokens, rec.OutputTokens = 200, 120, 8
+				rec.ResponseFinishReasons = []string{"stop"}
+			}
+			samples := prefixSamples([]deepSeekContextObservation{*ordinary, *writer})
+			if len(samples) != 1 || samples[0].Shared || samples[0].HistoryShared != tc.ordered || writer.NativeCacheRead != nil {
+				t.Fatalf("wrong wire evidence: %+v", samples)
+			}
+			writer.MessageHashes[0] = "changed"
+			if comparePrefix(*ordinary, *writer, true) == "" {
+				t.Fatal("accepted changed historical input")
+			}
+		})
+	}
+}
+
 func prefixLongInput(round, repeats int, prompt string) RunInput {
 	return qualificationContextBallast(round, strings.Repeat(" a b c d e f g h i j k l m n o p q r s t u v w x y z", repeats), prompt)
 }
@@ -104,7 +138,7 @@ func checkAutomaticSharedGenerations(t *testing.T, ctx context.Context, svc *Ser
 		assertDeepSeekCompactionSavings(t, compaction)
 		sample := samples[generation-1]
 		summary := recorder.snapshot()[sample.Summary]
-		if !sample.Shared || sample.Business != before.Index || sample.Summary >= after.Index || summary.CheckpointCount != generation-1 || after.CheckpointCount != 1 {
+		if !sample.matchesWriter() || sample.Business != before.Index || sample.Summary >= after.Index || summary.CheckpointCount != generation-1 || after.CheckpointCount != 1 {
 			t.Fatalf("generation %d: prefix or checkpoint mismatch: %+v checkpoints=%d -> %d", generation, sample, summary.CheckpointCount, after.CheckpointCount)
 		}
 		if !summary.MarkerPresence[0] || !summary.MarkerPresence[1] || !summary.ResponseMarkerPresence[0] || !summary.ResponseMarkerPresence[1] || !after.MarkerPresence[0] || !after.MarkerPresence[1] {

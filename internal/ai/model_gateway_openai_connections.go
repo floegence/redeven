@@ -472,7 +472,7 @@ func (p *openAIProvider) responsesStream(ctx context.Context, req ModelGatewayRe
 	}
 	fallback := ""
 	route := openAIRequestRoute(p.transportIdentity, req)
-	eligible := p.chatGPT && p.officialOpenAI && p.responsesPool != nil && key.Scope != "" && route.ThreadID != "" && (req.ReusePolicy == nil || req.ReusePolicy.ProviderStateAllowed)
+	eligible := !req.Compaction && p.chatGPT && p.officialOpenAI && p.responsesPool != nil && key.Scope != "" && route.ThreadID != "" && (req.ReusePolicy == nil || req.ReusePolicy.ProviderStateAllowed)
 	if eligible && p.responsesPool.selection(route) != "" {
 		eligible = false
 		fallback = "thread_sse"

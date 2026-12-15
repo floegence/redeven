@@ -16,7 +16,7 @@ export type FlowerCompanionLiveTail = Readonly<{
   identity: string;
 }>;
 
-type LiveProgressLabel = (kind: FlowerLiveProgressKind, retry?: FlowerLiveProgress['retry']) => string;
+type LiveProgressLabel = (kind: FlowerLiveProgressKind, retry?: FlowerLiveProgress['retry'], compaction?: FlowerLiveProgress['compaction']) => string;
 const FLOWER_COMPANION_LIVE_TAIL_MAX_CHARACTERS = 320;
 const ACTIVE_TOOL_STATUSES = new Set(['pending', 'running', 'waiting']);
 
@@ -81,6 +81,9 @@ export function projectFlowerCompanionLiveTail(
 ): FlowerCompanionLiveTail | null {
   const progress = flowerRunProgress(thread);
   if (!progress) return null;
+  if (progress.kind === 'compacting') {
+    return { kind: 'status', text: liveProgressLabel(progress.kind, undefined, progress.compaction), identity: progress.identity };
+  }
   if (progress.kind === 'retrying' || progress.kind === 'awaiting_confirmation') return { kind: 'status', text: liveProgressLabel(progress.kind, progress.retry), identity: progress.identity };
   const messages = thread.messages;
   for (let messageIndex = messages.length - 1; messageIndex >= 0; messageIndex -= 1) {

@@ -26,7 +26,7 @@ func TestProviderUsageNormalizationKeepsDisjointCacheBuckets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertTurnUsage(t, response, TurnUsage{OutputTokensReported: true, InputTokensReported: true, InputTokenScope: "provider_execution", Available: true, TotalTokensReported: true, TotalTokens: 120, OutputIncludesReasoning: true, InputTokens: 60, OutputTokens: 20, ReasoningTokens: 5, CacheReadTokens: 40})
+	assertTurnUsage(t, response, TurnUsage{OutputTokensReported: true, InputTokensReported: true, InputTokenScope: "provider_execution", Available: true, TotalTokensReported: true, TotalTokens: 120, OutputIncludesReasoning: true, InputTokens: 60, OutputTokens: 20, ReasoningTokens: 5, CacheReadTokensReported: true, CacheReadTokens: 40})
 
 	var chatUsage openai.CompletionUsage
 	if err := json.Unmarshal([]byte(`{
@@ -40,7 +40,7 @@ func TestProviderUsageNormalizationKeepsDisjointCacheBuckets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertTurnUsage(t, chat, TurnUsage{OutputTokensReported: true, InputTokensReported: true, InputTokenScope: "request_input", Available: true, TotalTokensReported: true, TotalTokens: 120, OutputIncludesReasoning: true, InputTokens: 60, OutputTokens: 20, ReasoningTokens: 5, CacheReadTokens: 40})
+	assertTurnUsage(t, chat, TurnUsage{OutputTokensReported: true, InputTokensReported: true, InputTokenScope: "request_input", Available: true, TotalTokensReported: true, TotalTokens: 120, OutputIncludesReasoning: true, InputTokens: 60, OutputTokens: 20, ReasoningTokens: 5, CacheReadTokensReported: true, CacheReadTokens: 40})
 
 	var deepSeekUsage openai.CompletionUsage
 	if err := json.Unmarshal([]byte(`{
@@ -53,7 +53,7 @@ func TestProviderUsageNormalizationKeepsDisjointCacheBuckets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertTurnUsage(t, deepSeek, TurnUsage{OutputTokensReported: true, InputTokensReported: true, InputTokenScope: "request_input", Available: true, TotalTokensReported: true, TotalTokens: 120, OutputIncludesReasoning: true, InputTokens: 65, OutputTokens: 20, CacheReadTokens: 35})
+	assertTurnUsage(t, deepSeek, TurnUsage{OutputTokensReported: true, InputTokensReported: true, InputTokenScope: "request_input", Available: true, TotalTokensReported: true, TotalTokens: 120, OutputIncludesReasoning: true, InputTokens: 65, OutputTokens: 20, CacheReadTokensReported: true, CacheReadTokens: 35})
 
 }
 
@@ -148,7 +148,7 @@ func TestResponsesFailedAttemptRetainsOnlyExplicitUsage(t *testing.T) {
 			}
 			want := TurnUsage{}
 			if tc.usage != "" {
-				want = TurnUsage{OutputTokensReported: true, InputTokensReported: true, InputTokenScope: "provider_execution", Available: true, OutputIncludesReasoning: true, InputTokens: 60, OutputTokens: 20, CacheReadTokens: 40}
+				want = TurnUsage{OutputTokensReported: true, InputTokensReported: true, InputTokenScope: "provider_execution", Available: true, OutputIncludesReasoning: true, InputTokens: 60, OutputTokens: 20, CacheReadTokensReported: true, CacheReadTokens: 40}
 			}
 			assertTurnUsage(t, result.Usage, want)
 			if result.FinishReason != "" || len(result.ToolCalls) != 0 {

@@ -66,7 +66,7 @@ const adapter = createRuntimeFlowerSurfaceAdapter({
     markThreadRead: (threadID, input) => liveReadState ? api('read', threadID, input) : Promise.resolve({ read_status: readStatus }),
     patchThread: unavailable, submitApproval: unavailable,
   },
-  launchTurn: unavailable, retryThread: unavailable, stopThread: new URLSearchParams(location.search).has('cpu') ? threadID => api('cancel', threadID) : unavailable, submitInput: unavailable,
+  launchTurn: unavailable, retryThread: unavailable, stopThread: new URLSearchParams(location.search).has('cpu') ? (threadID, input) => api('cancel', threadID, input) : unavailable, submitInput: unavailable,
 });
 const loadThread = adapter.loadThread;
 const qualified = { ...adapter, loadThread: async (threadID: string, signal: AbortSignal) => { try { return await loadThread(threadID, signal); } catch (error) { console.error('qualification detail:', String(error)); throw error; } } };

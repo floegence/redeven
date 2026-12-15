@@ -915,6 +915,12 @@ export type FlowerSurfaceCopy = Readonly<{
       noop: string;
       fallback: string;
       compactingDetail: string;
+      requesting: string;
+      waiting: string;
+      generating: string;
+      validating: string;
+      installing: string;
+      batch: (batch: number) => string;
       cancelledDetail: string;
       failedDetail: string;
       threshold: (input: string, limit: string) => string;
@@ -1526,6 +1532,12 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       noop: 'Context does not need compression',
       fallback: 'Context checkpoint',
       compactingDetail: 'Preparing summary',
+      requesting: 'Sending summary request',
+      waiting: 'Waiting for summary',
+      generating: 'Generating summary',
+      validating: 'Checking summary',
+      installing: 'Applying summary',
+      batch: (batch) => 'Batch ' + batch,
       cancelledDetail: 'Compression stopped.',
       failedDetail: 'No summary was generated.',
       threshold: (input, limit) => `Estimated input ≈ ${input} · Compression threshold ${limit} tokens`,

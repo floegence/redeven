@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-15: Describe [foreground summary progress and tool permissions](ai/model-context-usage-and-compaction.md#foreground-summary).
+
 - 2026-12-15: Document [side conversation workspace selection](ai/flower-thread-fork-coordination.md#parent-scoped-membership), draft recovery and exact replay during terminal activity.
 
 - 2026-12-15: Keep [conversation status](ui/flower-thread-sidebar.md#conversation-header) at the top of the main transcript across split and compact layouts.
