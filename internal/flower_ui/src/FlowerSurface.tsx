@@ -1265,7 +1265,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [transcriptLayoutRevision, setTranscriptLayoutRevision] = createSignal(0);
   const [subagentDropdownOpen, setSubagentDropdownOpen] = createSignal(false);
   const [settledSubagentsExpanded, setSettledSubagentsExpanded] = createSignal(false);
-  let workspaceSettingsButton: HTMLButtonElement | undefined;
   const [workspaceAccessThread, setWorkspaceAccessThread] = createSignal<string>();
   const [workspaceReview, setWorkspaceReview] = createSignal<{ threadID: string; runID: string; toolID: string }>();
   const [permissionMenuOpen, setPermissionMenuOpen] = createSignal(false);
@@ -9938,12 +9937,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             {permissionContents()}
           </button>
         </Show>
-        <Show when={interactive() && composerPermissionType() === 'workspace' && selectedThreadID() && props.adapter.workspaceAccess}>
-          <button ref={workspaceSettingsButton} type="button" class="flower-workspace-settings" title={copy().settings.workspaceManage}
-            aria-label={copy().settings.workspaceManage} aria-haspopup="dialog" onClick={() => setWorkspaceAccessThread(selectedThreadID())}>
-            <Settings class="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </Show>
       </div>
     );
   };
@@ -15436,7 +15429,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         style={{ 'z-index': 'calc(var(--flower-layer-subagent-dropdown, 120) + 2)' }}
         onAnchorDisconnect={() => closePermissionMenu(false)} data-flower-floating-layer="true">
         <div
-          id="flower-composer-permission-menu"
           ref={permissionMenuRef}
           class="flower-permission-menu floe-floating-presence floe-floating-menu"
           data-floe-surface="floating"
@@ -15444,44 +15436,66 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           aria-hidden={permissionMenuPresence.exiting() ? 'true' : undefined}
           inert={permissionMenuPresence.exiting()}
           data-floe-local-interaction-surface="true"
-          role="listbox"
-          aria-label={copy().chat.permissionSelectorLabel}
-          aria-activedescendant={permissionOptionID(permissionOptions()[permissionMenuActiveIndex()] ?? composerPermissionType() ?? 'readonly')}
-          onKeyDown={handlePermissionMenuKeyDown}
         >
-          <div class="flower-permission-menu-caption" aria-hidden="true">{copy().chat.permissionSelectorLabel}</div>
-          <For each={permissionOptions()}>
-            {(permissionType, index) => {
-              const itemCopy = createMemo(() => copy().settings.permissionTypes[permissionType]);
-              const selected = createMemo(() => composerPermissionType() === permissionType);
-              return (
-                <div class="flower-permission-menu-entry">
-                  <button
-                    id={permissionOptionID(permissionType)}
-                    type="button"
-                    role="option"
-                    tabIndex={permissionMenuActiveIndex() === index() ? 0 : -1}
-                    data-permission-type={permissionType}
-                    aria-selected={selected()}
-                    aria-describedby={`${permissionOptionID(permissionType)}-description`}
-                    class={cn('flower-permission-menu-item', selected() && 'flower-permission-menu-item-active')}
-                    onMouseEnter={() => setPermissionMenuActiveIndex(index())}
-                    onFocus={() => setPermissionMenuActiveIndex(index())}
-                    onClick={() => void updateComposerPermissionType(permissionType)}
-                  >
-                    <span class="flower-permission-menu-row">
-                      <Dynamic component={FLOWER_PERMISSION_ICONS[permissionType]} class="flower-permission-menu-icon" aria-hidden="true" />
-                      <span class="flower-permission-menu-label">{itemCopy().label}</span>
-                      <Show when={selected()}>
-                        <Check class="flower-permission-menu-check" aria-hidden="true" />
-                      </Show>
-                    </span>
-                  </button>
-                  <span id={`${permissionOptionID(permissionType)}-description`} class="flower-permission-menu-description">{itemCopy().description}</span>
-                </div>
-              );
-            }}
-          </For>
+          <div class="flower-permission-menu-caption">
+            <span aria-hidden="true">{copy().chat.permissionSelectorLabel}</span>
+            <Show when={composerPermissionInteractive() && composerPermissionType() === 'workspace' && selectedThreadID() && props.adapter.workspaceAccess}>
+              <button
+                type="button"
+                class="flower-workspace-settings"
+                title={copy().settings.workspaceManage}
+                aria-label={copy().settings.workspaceManage}
+                aria-haspopup="dialog"
+                onClick={() => {
+                  closePermissionMenu();
+                  closeComposerMore(false);
+                  setWorkspaceAccessThread(selectedThreadID());
+                }}
+              >
+                <Settings class="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </Show>
+          </div>
+          <div
+            id="flower-composer-permission-menu"
+            role="listbox"
+            aria-label={copy().chat.permissionSelectorLabel}
+            aria-activedescendant={permissionOptionID(permissionOptions()[permissionMenuActiveIndex()] ?? composerPermissionType() ?? 'readonly')}
+            onKeyDown={handlePermissionMenuKeyDown}
+          >
+            <For each={permissionOptions()}>
+              {(permissionType, index) => {
+                const itemCopy = createMemo(() => copy().settings.permissionTypes[permissionType]);
+                const selected = createMemo(() => composerPermissionType() === permissionType);
+                return (
+                  <div class="flower-permission-menu-entry">
+                    <button
+                      id={permissionOptionID(permissionType)}
+                      type="button"
+                      role="option"
+                      tabIndex={permissionMenuActiveIndex() === index() ? 0 : -1}
+                      data-permission-type={permissionType}
+                      aria-selected={selected()}
+                      aria-describedby={`${permissionOptionID(permissionType)}-description`}
+                      class={cn('flower-permission-menu-item', selected() && 'flower-permission-menu-item-active')}
+                      onMouseEnter={() => setPermissionMenuActiveIndex(index())}
+                      onFocus={() => setPermissionMenuActiveIndex(index())}
+                      onClick={() => void updateComposerPermissionType(permissionType)}
+                    >
+                      <span class="flower-permission-menu-row">
+                        <Dynamic component={FLOWER_PERMISSION_ICONS[permissionType]} class="flower-permission-menu-icon" aria-hidden="true" />
+                        <span class="flower-permission-menu-label">{itemCopy().label}</span>
+                        <Show when={selected()}>
+                          <Check class="flower-permission-menu-check" aria-hidden="true" />
+                        </Show>
+                      </span>
+                    </button>
+                    <span id={`${permissionOptionID(permissionType)}-description`} class="flower-permission-menu-description">{itemCopy().description}</span>
+                  </div>
+                );
+              }}
+            </For>
+          </div>
         </div>
       </SurfaceAnchoredLayer>
     </Show>
@@ -17442,7 +17456,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             /> : undefined}
             close={() => {
               setWorkspaceAccessThread(undefined);
-              (workspaceSettingsButton?.isConnected ? workspaceSettingsButton : permissionTrigger())?.focus({ preventScroll: true });
+              const target = composerOverflowControlIDs().includes('permission') ? composerMoreTrigger() : permissionTrigger();
+              target?.focus({ preventScroll: true });
             }} />}
         </Show>
         {rootMessageEdit.dialog()}

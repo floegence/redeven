@@ -41,6 +41,7 @@ function mountApprovals(count: number, options: { workspace?: boolean; input?: R
     return current;
   };
   const surfaceAdapter = { ...base, submitApproval: vi.fn(base.submitApproval), listThreads: vi.fn(async () => [snapshot]),
+    workspaceAccess: options.workspace ? async () => ({ directory: '/projects/flower', scratch: '/scratch', backend: 'Seatbelt', available: true, grants: [] }) : undefined,
     loadThread: vi.fn(async () => liveBootstrap(snapshot, version)),
     setThreadPermissionType: vi.fn(async (_threadID, permissionType) => {
       snapshot = { ...snapshot, permission_type: permissionType, settings_revision: (snapshot.settings_revision ?? 0) + 1 };
@@ -526,6 +527,10 @@ it('shows the exact one-command scope and separates host execution from workspac
 });
 
 it.each(['zh-CN', 'en-US'] as const)('aligns host approval with the full composer in %s', async locale => {
+  const touch = commands as unknown as {
+    emulateTouchInput: (enabled: boolean) => Promise<void>;
+    clickVisibleControl: (selector: string, input: 'touch') => Promise<void>;
+  };
   const i18n = createTestI18nHelpers(locale);
   const copy = createLocalizedFlowerSurfaceCopy({
     locale,
@@ -592,10 +597,6 @@ it.each(['zh-CN', 'en-US'] as const)('aligns host approval with the full compose
       hint.focus();
       await userEvent.keyboard('{Shift>}{Tab}{/Shift}{Tab}');
     } else {
-      const touch = commands as unknown as {
-        emulateTouchInput: (enabled: boolean) => Promise<void>;
-        clickVisibleControl: (selector: string, input: 'touch') => Promise<void>;
-      };
       await touch.emulateTouchInput(true);
       onTestFinished(() => touch.emulateTouchInput(false));
       await touch.clickVisibleControl('.flower-approval-command-text', 'touch');
@@ -613,6 +614,23 @@ it.each(['zh-CN', 'en-US'] as const)('aligns host approval with the full compose
     await userEvent.keyboard('{Escape}');
     await waitFor(() => !tooltip());
     hint.blur();
+    if (width === 320) {
+      const trigger = composer.querySelector<HTMLButtonElement>('button.flower-permission-trigger')!;
+      expect(composer.querySelector('.flower-workspace-settings')).toBeNull();
+      await touch.clickVisibleControl('button.flower-permission-trigger', 'touch');
+      const selector = '.flower-permission-menu .flower-workspace-settings';
+      await waitFor(() => Boolean(document.querySelector(selector)));
+      const gear = document.querySelector<HTMLButtonElement>(selector)!;
+      expect(gear.title).toBe(copy.settings.workspaceManage);
+      expect(gear.offsetWidth).toBeGreaterThanOrEqual(44);
+      expect(gear.offsetHeight).toBeGreaterThanOrEqual(44);
+      await touch.clickVisibleControl(selector, 'touch');
+      await waitFor(() => Boolean(document.querySelector('.flower-workspace-body')));
+      await userEvent.keyboard('{Escape}');
+      await expect.poll(() => document.activeElement).toBe(trigger);
+      expect(fixture.surfaceAdapter.setThreadPermissionType).not.toHaveBeenCalled();
+      expect(composer.querySelector('[data-access="host"]')).not.toBeNull();
+    }
     expect(fixture.surfaceAdapter.submitApproval).not.toHaveBeenCalled();
   }
 });

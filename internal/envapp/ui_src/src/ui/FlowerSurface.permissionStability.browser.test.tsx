@@ -246,6 +246,7 @@ it.each([1280, 390])('keeps mode icons synchronized through keyboard selection a
   for (const [key, mode] of [['Home', 'readonly'], ['ArrowDown', 'approval_required'], ['ArrowDown', 'workspace'], ['End', 'full_access']] as const) {
     await userEvent.click(trigger);
     await waitFor(() => document.querySelector('.flower-permission-menu')?.contains(document.activeElement) === true);
+    expect(Boolean(document.querySelector('.flower-permission-menu .flower-workspace-settings'))).toBe(trigger.dataset.permissionType === 'workspace');
     await userEvent.keyboard(`{${key}}`);
     await waitFor(() => (document.activeElement as HTMLElement)?.dataset.permissionType === mode);
     const icon = document.activeElement!.querySelector('.flower-permission-menu-icon')!.innerHTML;
@@ -258,6 +259,33 @@ it.each([1280, 390])('keeps mode icons synchronized through keyboard selection a
   }
 });
 
+async function openWorkspaceSettings(keyboard = false) {
+  const trigger = () => document.querySelector<HTMLButtonElement>('button.flower-permission-trigger[data-permission-type="workspace"]:enabled');
+  const more = () => document.querySelector<HTMLButtonElement>('.flower-composer-more-button');
+  await waitFor(() => Boolean(trigger() || more()));
+  const overflow = !trigger();
+  if (overflow) await userEvent.click(more()!);
+  await waitFor(() => Boolean(trigger()));
+  const permission = trigger()!;
+  expect(document.querySelector('.flower-workspace-settings')).toBeNull();
+  await userEvent.click(permission);
+  await waitFor(() => document.activeElement?.matches('.flower-permission-menu-item[aria-selected="true"]') === true);
+  const menu = document.querySelector<HTMLElement>('.flower-permission-menu')!;
+  const settings = menu.querySelector<HTMLButtonElement>('.flower-workspace-settings')!;
+  expect(settings.getAttribute('aria-label')).toBe('Workspace access');
+  expect(settings.closest('[role="listbox"]')).toBeNull();
+  expect(menu.scrollWidth).toBeLessThanOrEqual(menu.clientWidth + 1);
+  if (keyboard) {
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(settings);
+    await userEvent.keyboard('{Enter}');
+  } else {
+    await userEvent.click(settings);
+  }
+  await waitFor(() => !menu.isConnected && !document.querySelector('.flower-composer-more-panel'));
+  return overflow ? more()! : permission;
+}
+
 it.each([320, 390, 1280])('manages scoped workspace access without changing threads at %ipx', async width => {
   await page.viewport(width, 850);
   const current = thread({ permission_type: 'workspace', messages: [] });
@@ -266,7 +294,7 @@ it.each([320, 390, 1280])('manages scoped workspace access without changing thre
   let grants: Array<{ kind: 'read' | 'write' | 'connect'; value: string }> = [];
   const client: ReturnType<typeof adapter> = {
     ...adapter(true), listThreads: async () => [current], loadThread: async () => liveBootstrap(current),
-    setThreadPermissionType: async () => liveBootstrap(current),
+    setThreadPermissionType: vi.fn(async () => liveBootstrap(current)),
     getWorkingDirectoryPathContext: async () => ({ agentHomePathAbs: library, homePathAbs: library, defaultRootId: 'home',
       roots: [{ id: 'home', label: 'Home', pathAbs: library, kind: 'home', permissions: { read: true, write: true } }] }),
     listWorkingDirectoryEntries: async () => [],
@@ -281,11 +309,7 @@ it.each([320, 390, 1280])('manages scoped workspace access without changing thre
     },
   };
   renderSurfaceWithAdapterProps(client, { focusThreadRequest: { request_id: 'access', thread_id: current.thread_id } });
-  await waitFor(() => Boolean(document.querySelector('.flower-workspace-settings, .flower-composer-more-button')));
-  if (!document.querySelector('.flower-workspace-settings')) await userEvent.click(document.querySelector('.flower-composer-more-button')!);
-  await waitFor(() => Boolean(document.querySelector('.flower-workspace-settings')));
-  const opener = document.querySelector<HTMLButtonElement>('.flower-workspace-settings')!;
-  await userEvent.click(opener);
+  const opener = await openWorkspaceSettings(width === 1280);
   await waitFor(() => Boolean(document.querySelector('.flower-workspace-field input')));
   const body = document.querySelector<HTMLElement>('.flower-workspace-body')!;
   const field = body.querySelector<HTMLInputElement>('.flower-workspace-field input')!;
@@ -338,7 +362,8 @@ it.each([320, 390, 1280])('manages scoped workspace access without changing thre
   await expect.poll(() => body.querySelector('.flower-workspace-grant')).toBeNull();
   await userEvent.keyboard('{Escape}');
   await waitFor(() => !document.querySelector('.flower-workspace-body'));
-  if (opener.isConnected) await expect.poll(() => document.activeElement).toBe(opener);
+  await expect.poll(() => document.activeElement).toBe(opener);
+  expect(client.setThreadPermissionType).not.toHaveBeenCalled();
 });
 
 it('refreshes failed workspace reads without repeating a change or offering access while isolation is unavailable', async () => {
@@ -351,8 +376,7 @@ it('refreshes failed workspace reads without repeating a change or offering acce
   renderSurfaceWithAdapterProps({ ...adapter(true), workspaceAccess, listThreads: async () => [current],
     loadThread: async () => liveBootstrap(current), setThreadPermissionType: async () => liveBootstrap(current) },
   { focusThreadRequest: { request_id: 'access-error', thread_id: current.thread_id } });
-  await waitFor(() => Boolean(document.querySelector('.flower-workspace-settings')));
-  await userEvent.click(document.querySelector('.flower-workspace-settings')!);
+  await openWorkspaceSettings();
   const refresh = () => document.querySelector<HTMLButtonElement>('.flower-workspace-reload');
   await waitFor(() => Boolean(refresh()));
   await userEvent.click(refresh()!);

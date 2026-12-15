@@ -61,6 +61,7 @@ describe('Flower mobile navigation', () => {
     const panel = document.querySelector<HTMLElement>('[data-flower-composer-more-panel]')!;
     const permission = panel.querySelector<HTMLButtonElement>('.flower-permission-trigger')!;
     expect(permission).not.toBeNull();
+    await waitFor(() => panel.dataset.floatingPresence === 'open');
     await Promise.all(panel.getAnimations().map(animation => animation.finished));
     expect(permission.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     const label = permission.querySelector<HTMLElement>('.flower-permission-label')!;
