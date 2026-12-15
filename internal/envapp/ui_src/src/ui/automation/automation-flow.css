@@ -126,16 +126,6 @@
   stroke-width: 5px;
   stroke-linejoin: round;
 }
-.automation-node-art[data-kind="trigger"],
-.automation-node-art[data-kind="loop"] {
-  --automation-node-ink: var(--info);
-}
-.automation-node-art[data-kind="wait"] {
-  --automation-node-ink: var(--warning);
-}
-.automation-node-art[data-kind="task"] {
-  --automation-node-ink: var(--foreground);
-}
 .automation-control-editor {
   display: flex;
   flex-direction: column;

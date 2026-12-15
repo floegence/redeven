@@ -28,10 +28,12 @@
 .automation-node-art[data-kind="agent"] {
   --automation-node-ink: var(--foreground);
 }
+.automation-node-art[data-kind="wait"],
 .automation-node-art[data-kind="tool"],
 .automation-node-art[data-kind="condition"] {
   --automation-node-ink: var(--warning);
 }
+.automation-node-art[data-kind="trigger"],
 .automation-node-art[data-kind="join"],
 .automation-node-art[data-kind="deliver"] {
   --automation-node-ink: var(--success);

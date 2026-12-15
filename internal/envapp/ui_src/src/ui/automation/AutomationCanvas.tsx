@@ -29,11 +29,11 @@ import {
   Minus,
   MoreHorizontal,
   Plus,
-  Paperclip, FileCode2, FileImage, FileTerminal, FileText,
+  FileCode2, FileImage, FileTerminal, FileText,
   SlidersHorizontal,
   Trash2,
 } from "lucide-solid";
-import { NodeIcon } from "./AutomationNodeIcon";
+import { AttachFileIcon, NodeIcon } from "./AutomationNodeIcon";
 export { NodeIcon } from "./AutomationNodeIcon";
 import { FlowerIcon } from "../icons/FlowerIcon";
 import { dependencies, descendants, referenceFromText, type FlowNode, type FlowReference } from "./api";
@@ -748,7 +748,19 @@ export function AutomationCanvas(props: {
         </Button>
       </div>
       <nav class="automation-dock" aria-label={props.t("add")}>
-        <Show when={!props.legacy && props.onAttach}><Button variant="ghost" size="icon" disabled={!editable() || (props.attachments?.length ?? 0) >= 32} aria-label={canvasCopy[i18n.locale()].attach} title={canvasCopy[i18n.locale()].attach} onClick={props.onAttach}><Paperclip size={23}/><span class="automation-dock-tooltip">{canvasCopy[i18n.locale()].attach}</span></Button></Show>
+        <Show when={!props.legacy && props.onAttach}>
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={!editable() || (props.attachments?.length ?? 0) >= 32}
+            aria-label={canvasCopy[i18n.locale()].attach}
+            title={canvasCopy[i18n.locale()].attach}
+            onClick={props.onAttach}
+          >
+            <AttachFileIcon />
+            <span class="automation-dock-tooltip">{canvasCopy[i18n.locale()].attach}</span>
+          </Button>
+        </Show>
         <For each={kinds()}>
           {(kind) => (
             <Button
@@ -763,7 +775,7 @@ export function AutomationCanvas(props: {
               }
               onClick={() => props.onAdd(kind, props.selected || undefined)}
             >
-              <NodeIcon kind={kind} size={26} />
+              <NodeIcon kind={kind} size={24} />
               <span class="automation-dock-tooltip">
                 {props.t(`kinds.${kind}`)}
               </span>
