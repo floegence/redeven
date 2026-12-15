@@ -250,20 +250,29 @@ describe('Flower detail history recovery', () => {
 
   it('recovers summary refresh without flashing an error or replacing accepted content and draft', async () => {
     const { root, history, full, refresh } = await mount();
-    await waitFor(() => Boolean(root.querySelector('[data-flower-message-id=latest]')));
+    await waitFor(() => root.querySelector<HTMLElement>('[data-flower-message-id=latest]')?.checkVisibility({ visibilityProperty: true }) === true
+      && root.querySelector<HTMLElement>('main')?.dataset.flowerSelectedThreadLoading === 'false'
+      && !root.querySelector('[data-flower-tail-preparing=true], .flower-thread-loading'));
+    expect(root.querySelector('.flower-thread-sync-error')).toBeNull();
     const row = root.querySelector('[data-flower-message-id=latest]')!;
     const editor = root.querySelector<HTMLTextAreaElement>('textarea')!;
     editor.value = 'Keep the unsent draft'; editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
     const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
     const top = viewport.scrollTop;
     let flashes = 0;
-    const observer = new MutationObserver(() => { if (root.querySelector('.flower-thread-sync-error, .flower-thread-loading')) flashes++; });
+    const notice = '.flower-thread-sync-error, .flower-thread-loading';
+    const observer = new MutationObserver(records => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node instanceof Element && (node.matches(notice) || node.querySelector(notice))) flashes++;
+      }
+    });
     observer.observe(root, { childList: true, subtree: true });
     try {
       refresh();
       await waitFor(() => history.mock.calls.filter(call => call[1].observer_id).length === 3);
       await new Promise(resolve => setTimeout(resolve, 100));
       expect(flashes).toBe(0);
+      expect(root.querySelector(notice)).toBeNull();
       expect(history).toHaveBeenCalledTimes(3);
       expect(root.querySelector('[data-flower-message-id=latest]')).toBe(row);
       expect(root.querySelector('textarea')).toBe(editor);
