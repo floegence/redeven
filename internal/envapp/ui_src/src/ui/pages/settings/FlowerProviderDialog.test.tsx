@@ -597,9 +597,8 @@ describe('Kimi connection identity', () => {
       const model = backendModelsForProviderType(type)[0];
       const original: FlowerProviderDraft = { id: 'saved-kimi', type, name: 'My Kimi', base_url: type === 'moonshot' ? 'https://api.moonshot.cn/v1' : 'https://api.kimi.ai/coding/v1', models: [model], model_selection: { selected_models: [model.model_name] } };
       dialog.setProvider(original);
-      expect(dialog.host.querySelectorAll('.flower-provider-choice')).toHaveLength(1);
-      expect(dialog.host.querySelector('.flower-provider-choice')!.textContent).toContain('Kimi');
-      expect(dialog.host.querySelector('.flower-provider-choice')!.getAttribute('aria-current')).toBe('true');
+      expect(dialog.host.querySelector('.flower-provider-picker')).toBeNull();
+      expect(dialog.host.querySelector('.flower-provider-identity')!.textContent).toContain('My Kimi');
       expect(dialog.button(type === 'moonshot' ? 'Kimi Code' : 'API').disabled).toBe(true);
       dialog.button('Save provider').click();
       expect(serializeFlowerProvider(dialog.confirmed())).toMatchObject({ id: original.id, type, name: original.name, base_url: original.base_url, model_selection: original.model_selection });

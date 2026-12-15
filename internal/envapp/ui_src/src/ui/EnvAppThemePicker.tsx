@@ -123,7 +123,7 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
         presetsLabel={i18n.t('shell.themePicker.themesLabel')} pending={pending()} pendingLabel={i18n.t('shell.themePicker.switching')}
         onModeChange={value => void selectSource(value as ThemeType)} onPresetChange={preset => void selectPreset(preset)} />
       </ThemeCardGallery>
-      <span class="sr-only" role="alert" aria-atomic="true">{error()}</span>
+      <p class="mt-2 text-xs text-destructive empty:hidden" role="alert" aria-atomic="true">{error()}</p>
     </div>
     </SettingsSection>
   );

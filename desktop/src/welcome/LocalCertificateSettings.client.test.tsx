@@ -116,8 +116,8 @@ describe('HTTPS certificate configuration', () => {
     expect(button('Trust on this device').disabled).toBe(false);
     const details = document.querySelector('details')!;
     expect(details.open).toBe(false);
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain('Could not add system trust');
-    expect(document.querySelector('[role="alert"]')?.textContent).not.toContain('permission denied');
+    expect(document.querySelector('.environment-certificate-body [role="alert"]')?.textContent).toContain('Could not add system trust');
+    expect(document.querySelector('.environment-certificate-body [role="alert"]')?.textContent).not.toContain('permission denied');
     expect(details.textContent).toContain('permission denied');
     button('Copy certificate details').click(); await settle();
     expect(test.copyText).toHaveBeenCalledWith(expect.stringContaining('/runtime/device-ca.pem'), 'Certificate details');
@@ -208,16 +208,37 @@ describe('explicit certificate management', () => {
   it('offers explicit recovery for a damaged identity and displays failed imports even when missing', async () => {
     const manage=vi.fn(async ({ operation }: DesktopCertificateRequest) => operation==='status' ? { ...missing, identity:'invalid', code:'local_ui_device_ca_invalid' } : { ...missing, status:'failed', code:'local_ui_certificate_import_failed', failure_stage:'import' as const });
     mount(manage); await settle(); button('Manage certificate').click();button('Import certificate…').click();button('Choose PEM files…').click();await settle();
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain('could not complete');
+    expect(document.querySelector('.environment-certificate-body [role="alert"]')?.textContent).toContain('could not complete');
   });
 });
 
 it('shows a failed creation beside its action even while the identity is missing', async () => {
-  const test = mount(async request => request.operation === 'status' ? missing : { ...missing, code: 'local_ui_device_ca_permission_denied', failure_stage: 'generate' });
+  const manage = vi.fn().mockResolvedValueOnce(missing)
+    .mockResolvedValueOnce({ ...missing, code: 'local_ui_device_ca_permission_denied', failure_stage: 'generate' })
+    .mockResolvedValueOnce(ready);
+  const test = mount(manage);
   await settle(); button('Create certificate').click(); await settle();
-  expect(document.querySelector('[role="alert"]')?.textContent).toContain('access was denied');
+  const alert = () => document.querySelector('.environment-certificate-body [role="alert"]');
+  expect(alert()?.textContent).toContain('access was denied');
   expect(test.onReadiness).toHaveBeenLastCalledWith(false);
-  expect(button('Create certificate').disabled).toBe(false);
+  expect(button('Retry').getAttribute('aria-describedby')).toBe(alert()!.id);
+  button('Retry').click(); await settle();
+  expect(manage).toHaveBeenLastCalledWith({ environment_id: 'local', operation: 'generate' });
+  expect(test.onReadiness).toHaveBeenLastCalledWith(true);
+  expect(alert()).toBeNull();
+});
+
+it('checks status after an uncertain creation outcome before allowing another attempt', async () => {
+  const manage = vi.fn().mockResolvedValueOnce(missing)
+    .mockResolvedValueOnce({ ...missing, code: 'local_ui_device_ca_timeout', failure_stage: 'generate' })
+    .mockResolvedValueOnce(ready);
+  mount(manage); await settle(); button('Create certificate').click(); await settle();
+  const recovery = document.querySelector<HTMLButtonElement>('.environment-certificate-body [role="alert"] + button');
+  expect(recovery?.textContent).toContain('Refresh');
+  expect(recovery?.getAttribute('aria-label')).toBe('Refresh certificate status');
+  recovery!.click(); await settle();
+  expect(manage).toHaveBeenLastCalledWith({ environment_id: 'local', operation: 'status' });
+  expect(document.querySelector('.environment-certificate-body [role="alert"]')).toBeNull();
 });
 
 it('retains certificate confirmation after authority loss and requires a fresh confirmation after verification', async () => {

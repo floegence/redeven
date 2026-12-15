@@ -93,9 +93,9 @@ describe('Redeven Env App surface theme contract', () => {
       '--redeven-settings-content-bg: var(--redeven-surface-main);',
       '--redeven-settings-panel-bg: var(--redeven-surface-panel);',
       '--redeven-settings-sidebar-inset-bg: color-mix(in srgb, var(--redeven-surface-control-muted) 76%, var(--redeven-settings-sidebar-bg) 24%);',
-      '--redeven-settings-sidebar-hover-bg: color-mix(in srgb, var(--foreground) 6%, var(--redeven-settings-sidebar-bg));',
-      '--redeven-settings-sidebar-selection-bg: color-mix(in srgb, var(--redeven-settings-selection-source) 18%, var(--redeven-settings-sidebar-bg));',
-      '--redeven-settings-sidebar-selection-fg: color-mix(in srgb, var(--foreground) 78%, var(--redeven-settings-contrast-source) 22%);',
+      '--redeven-settings-sidebar-hover-bg: var(--floe-state-hover);',
+      '--redeven-settings-sidebar-selection-bg: var(--floe-state-selected);',
+      '--redeven-settings-sidebar-selection-fg: var(--floe-selected-ink);',
       '--redeven-settings-sidebar-note-fg: var(--muted-foreground);',
       '--redeven-settings-sidebar-control-border: color-mix(in srgb, var(--foreground) 24%, var(--redeven-settings-sidebar-inset-bg));',
       '--redeven-settings-inset-bg: var(--redeven-settings-panel-bg);',
@@ -118,14 +118,14 @@ describe('Redeven Env App surface theme contract', () => {
     expect(src).toContain('.redeven-settings-table {');
     expect(src).toContain('background: var(--redeven-settings-inset-bg);');
     expect(src).toContain('.redeven-settings-list > .redeven-setting-row + .redeven-setting-row {');
-    expect(src).toContain('.redeven-settings-shell .floe-settings-navigation__item[aria-current="page"],');
+    expect(src).not.toContain('.redeven-settings-shell .floe-settings-navigation__item');
     expect(src).toContain('.redeven-settings-sidebar-note {');
     expect(src).toContain(':root:not(.dark) .redeven-settings-sidebar-group-label,');
     expect(src).toContain('border-color: var(--redeven-settings-sidebar-control-border);');
     expect(src).toContain('background: var(--redeven-settings-sidebar-inset-bg);');
-    expect(src).toContain('background: var(--redeven-settings-sidebar-hover-bg) !important;');
-    expect(src).toContain('background: var(--redeven-settings-sidebar-selection-bg) !important;');
-    expect(src).toContain('color: var(--redeven-settings-sidebar-selection-fg) !important;');
+    expect(src).toContain('--floe-state-hover: var(--redeven-settings-sidebar-hover-bg);');
+    expect(src).toContain('--floe-state-selected: var(--redeven-settings-sidebar-selection-bg);');
+    expect(src).toContain('--floe-selected-ink: var(--redeven-settings-sidebar-selection-fg);');
     expect(src).not.toContain('.floe-settings-navigation__item[aria-current="page"]::before');
     expect(src).toContain('.redeven-settings-section {');
     expect(src).toContain('border: 0;');

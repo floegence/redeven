@@ -37,6 +37,7 @@
 .flower-extension-toolbar { position: sticky; top: 0; z-index: 1; background: var(--background); padding-block: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
 .flower-extension-search { flex: 1; min-width: 0; max-width: 360px; }
 .flower-extension-filter { width: 160px; flex-shrink: 0; }
+.flower-skill-menu { display: none; }
 .flower-extension-toolbar > [data-floe-input-surface] { min-width: 100px; }
 .flower-extension-list { border: 1px solid var(--extensions-divider); border-radius: 8px; background: var(--card); }
 .flower-extension-row { min-width: 0; }
@@ -65,7 +66,8 @@
 .flower-extension-status[data-tone='warning'] { color: var(--warning); }
 .flower-extension-status[data-tone='warning']::before { background: var(--warning); }
 .flower-extension-row-control { display: flex; align-items: center; gap: 4px; }
-.flower-extension-row-control > button:not([role='switch']), .flower-extension-menu-slot { width: 30px; min-width: 30px; height: 30px; }
+.flower-extension-row-control > button:not([role='switch']), .flower-extension-menu-slot { min-width: 30px; height: 30px; }
+.flower-extension-row-control > button[aria-label]:not([role='switch']), .flower-extension-menu-slot { width: 30px; }
 .flower-extension-row-control > label { margin-left: 8px; flex-shrink: 0; }
 .flower-extension-menu-button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 6px; color: var(--muted-foreground); }
 .flower-extension-menu-button:hover { color: var(--foreground); background: var(--muted); }
@@ -110,6 +112,12 @@
  .flower-extension-filter { width: auto; max-width: 145px; }
  .flower-extension-empty { padding: 38px 8px; }
 }
+@container flower-extensions (width < 680px) {
+ .flower-extensions .flower-skill-secondary { display: none; }
+ .flower-skill-menu { display: flex; }
+ .flower-extension-toolbar:has(.flower-skill-menu) .flower-extension-search { flex-basis: 100%; max-width: none; }
+ .flower-extension-toolbar:has(.flower-skill-menu) .flower-extension-filter { flex: 1; min-width: 0; max-width: 160px; }
+}
 @container flower-extensions (width < 480px) {
  .flower-extensions[data-presentation='dialog'] .flower-extension-search { flex-basis: 100%; max-width: none; }
  .flower-extensions[data-presentation='dialog'] .flower-extension-toolbar { gap: 8px; padding-block: 10px; }
@@ -123,7 +131,8 @@
  .flower-sidebar-extensions-button, .flower-extensions button, .flower-extension-details > summary { min-height: 44px; }
  .flower-extensions { --extension-disclosure-width: 44px; }
  .flower-extension-row-control > label { min-height: 44px; min-width: 44px; justify-content: center; }
- .flower-extension-row-control > button:not([role='switch']), .flower-extension-menu-slot, .flower-extension-menu-button { width: 44px; min-width: 44px; height: 44px; }
+ .flower-extension-row-control > button:not([role='switch']), .flower-extension-menu-slot, .flower-extension-menu-button { min-width: 44px; height: 44px; }
+ .flower-extension-row-control > button[aria-label]:not([role='switch']), .flower-extension-menu-slot, .flower-extension-menu-button { width: 44px; }
  .flower-extension-control, .flower-extension-dialog input { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .flower-extension-disclosure svg { transition: none; } }

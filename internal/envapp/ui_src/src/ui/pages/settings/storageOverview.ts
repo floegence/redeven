@@ -1,4 +1,5 @@
 import type { SettingsSection } from '../../../../../../settings_ui/src/settingsSession';
+import type { useI18n } from '../../i18n';
 import type { EnvSurfaceId } from '../../envViewMode';
 
 export type StoragePart = Readonly<{ name: string; kind: string; bytes: number; files: number }>;
@@ -39,6 +40,12 @@ export function storageDestination(entry: StorageEntry): StorageDestination | un
     default: return undefined;
   }
 }
+export function storageActionLabel(i18n: ReturnType<typeof useI18n>, destination: StorageDestination, owner: string) {
+  if (destination.kind === 'apps') return i18n.t('storage.openOwner', { owner: i18n.t('uiCopy.app.centerTitle') });
+  if (destination.kind === 'settings' && destination.section === 'config') return i18n.t('settingsDesign.viewConfigLocation');
+  return i18n.t('storage.openOwner', { owner });
+}
+
 export function orderStorageEntries(entries: readonly StorageEntry[]): StorageEntry[] {
   return [...entries].sort((a, b) => b.bytes - a.bytes || Number(b.present) - Number(a.present) || a.id.localeCompare(b.id));
 }

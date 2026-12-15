@@ -225,3 +225,28 @@ for (const surface of ['env', 'desktop'] as const) for (const mode of ['light', 
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(confirm.mock.calls[0][0]).toMatchObject({ web_search: { enabled: true, source: 'native' }, web_fetch: { source: 'direct' } });
 });
+
+
+it('limits bulk changes to matching models and disables actions when no models match', async () => {
+  await page.viewport(390, 900);
+  createHost();
+  dispose = render(() => <FloeProvider><FlowerProviderDialog open mode="edit" provider={provider(4)}
+    keyConfigured={false} webSearchKeyConfigured={false} onOpenChange={vi.fn()} onConfirm={vi.fn()} /></FloeProvider>, host);
+  await settledDialog();
+  const search = document.querySelector<HTMLInputElement>('.flower-model-catalog-controls input')!;
+  const [select, clear] = document.querySelectorAll<HTMLButtonElement>('.flower-model-catalog-selection button');
+  await userEvent.fill(search, 'missing');
+  expect.soft(select.disabled).toBe(true);
+  expect.soft(clear.disabled).toBe(true);
+  await userEvent.fill(search, 'agent-2');
+  expect.soft(select.textContent).toContain('1');
+  if (import.meta.env.VITE_FLOWER_PANEL_SCREENSHOTS === '1') await page.screenshot({ element: document.querySelector('.flower-provider-dialog')! });
+  await userEvent.click(select);
+  await userEvent.fill(search, '');
+  const selected = () => [...document.querySelectorAll<HTMLInputElement>('.flower-provider-models input[type=checkbox]:checked')].map(input => input.getAttribute('aria-label'));
+  expect.soft(selected()).toEqual(['agent-0', 'agent-2']);
+  await userEvent.fill(search, 'agent-2');
+  await userEvent.click(clear);
+  await userEvent.fill(search, '');
+  expect(selected()).toEqual(['agent-0']);
+});

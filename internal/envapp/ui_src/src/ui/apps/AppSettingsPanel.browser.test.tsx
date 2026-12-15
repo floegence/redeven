@@ -175,8 +175,31 @@ it.each([390, 1100])('shows the plugin icon and keeps no-option plugins on the i
     expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
   }
   expect(state.open).not.toHaveBeenCalled(); expect(state.connections).not.toHaveBeenCalled();
-  await page.screenshot({ path: `../../../dist/settings-completeness/plugin-list-${width}.png` });
+  await page.screenshot();
   state.open('apps', { resource: appInstalledSettingsResource('empty') });
   await expect.element(page.getByRole('status')).toHaveTextContent('No configuration options');
   expect(state.connections).not.toHaveBeenCalled();
+});
+
+it('distinguishes failed installed inventory from an empty list and retries only that read', async () => {
+  state.list.mockResolvedValue([]);
+  const [failed, setFailed] = createSignal(true);
+  const refresh = vi.fn(() => setFailed(false));
+  const owner = { items: [], ownerScope: {}, loading: false, get failed() { return failed(); }, canManage: true, refresh,
+    api: { listConnections: state.connections, reviewConnection: state.mutate, approveConnection: state.mutate, cancelConnectionReview: state.mutate, revokeConnection: state.mutate } };
+  await mount(390, owner);
+  await expect.element(page.getByRole('alert')).toHaveTextContent('Could not load installed apps');
+  await page.getByRole('button', { name: 'Retry' }).click();
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(state.list).toHaveBeenCalledOnce();
+  await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+});
+
+it('distinguishes duplicate app titles in the list and picker', async () => {
+  state.list.mockResolvedValue(['one', 'two'].map(id => ({ id, workspace_id: `space-${id}`, title: 'Reports', lifecycle: 'active' })));
+  await mount(390);
+  await expect.element(page.getByRole('button', { name: /Reports.*space-one/ })).toBeVisible();
+  await page.getByRole('button', { name: /Reports.*space-one/ }).click();
+  await page.getByRole('combobox', { name: 'App settings' }).click();
+  await expect.element(page.getByRole('option', { name: /Reports.*space-two/ })).toBeVisible();
 });

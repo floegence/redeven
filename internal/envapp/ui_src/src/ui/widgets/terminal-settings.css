@@ -8,8 +8,7 @@
 .redeven-terminal-settings-dialog .terminal-settings-body { flex: 1; padding: var(--floe-pad-group); overflow-y: auto; overscroll-behavior: contain; }
 .terminal-settings-preview { margin: 0; overflow-x: auto; padding: var(--floe-pad-group); border: 1px solid var(--floe-line); border-radius: var(--floe-radius-group); }
 .terminal-settings-group { min-width: 0; }
-.terminal-settings-choice-details ~ .terminal-settings-choice-details,
-.terminal-settings-size-row { border-top: 1px solid var(--floe-line); }
+.terminal-settings-group > .terminal-settings-choice-details + .floe-setting-row { border-top: 1px solid var(--floe-line); }
 .terminal-settings-choice-details { padding-inline: var(--floe-pad-group); }
 .terminal-settings-choice-details > summary { display: flex; align-items: center; gap: var(--floe-gap-group); min-height: var(--floe-control-height-lg); padding-block: var(--floe-pad-control); font-size: var(--floe-type-control); cursor: pointer; list-style: none; }
 .terminal-settings-choice-details > summary::-webkit-details-marker { display: none; }
@@ -32,3 +31,10 @@
 .terminal-input-choice > button { color: inherit; }
 .terminal-input-choice > button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 @media (prefers-reduced-motion: reduce) { .terminal-input-choice, .terminal-settings-choice-value::after { transition: none; } }
+
+.terminal-settings-body .terminal-toggle-row .floe-setting-row__main { flex-direction: row; align-items: center; }
+.terminal-settings-body .terminal-toggle-row .floe-setting-row__control { flex: none; width: auto; }
+.terminal-settings-body [data-terminal-history-settings] .floe-setting-row__control:has(input) { width: min(100%, 12rem); }
+@media (max-width: 767px) {
+  .terminal-settings-body [data-terminal-history-settings] .floe-setting-row__control:has(input) { width: 100%; }
+}

@@ -14,13 +14,12 @@ export function LocalCertificateSettings(props: Readonly<{
   manage: (request: DesktopCertificateRequest) => Promise<DesktopCertificateReport>;
   remote: boolean;
   onReadiness: (ready: boolean) => void;
-  onReport?: (report: DesktopCertificateReport | undefined) => void;
+  onStatus?: (key: DesktopTranslationKey) => void;
   copyText: (value: string, label: string) => Promise<void>;
 }>) {
   const [authorityRevoked, setAuthorityRevoked] = createSignal(false);
   const unavailable = () => props.available === false || authorityRevoked();
   const [report, setReport] = createSignal<DesktopCertificateReport>();
-  createEffect(() => props.onReport?.(report()));
   const [operation, setOperation] = createSignal<DesktopCertificateOperation>();
   const [queryFailed, setQueryFailed] = createSignal(false);
   const [copying, setCopying] = createSignal(false);
@@ -28,6 +27,8 @@ export function LocalCertificateSettings(props: Readonly<{
   const [managing, setManaging] = createSignal(false);
   const [confirmation, setConfirmation] = createSignal<'import' | 'regenerate' | 'remove'>();
   const managementID = createUniqueId();
+  const failureID = createUniqueId();
+  let recoveryButton: HTMLButtonElement | undefined;
   let manageButton: HTMLButtonElement | undefined;
   let cancelButton: HTMLButtonElement | undefined;
   let revision = 0;
@@ -48,6 +49,7 @@ export function LocalCertificateSettings(props: Readonly<{
   async function perform(action: DesktopCertificateOperation, environmentID = props.environmentID): Promise<void> {
     if (operation() || unavailable()) return;
     const requestRevision = ++revision;
+    const restoreFocus = action === 'generate' || document.activeElement === recoveryButton;
     setOperation(action);
     setQueryFailed(false);
     props.onReadiness(false);
@@ -67,6 +69,9 @@ export function LocalCertificateSettings(props: Readonly<{
       if (revision === requestRevision && props.environmentID === environmentID) {
         setOperation(undefined);
         props.onReadiness(identity() === 'ready' && !queryFailed());
+        if (restoreFocus && document.activeElement === document.body && !unavailable()) {
+          (recoveryButton?.isConnected ? recoveryButton : feedbackHeading)?.focus({ preventScroll: true });
+        }
       }
     }
   }
@@ -101,6 +106,7 @@ export function LocalCertificateSettings(props: Readonly<{
       default: return 'settings.certificateUnknown';
     }
   };
+  createEffect(() => props.onStatus?.(identityKey()));
   const errorKey = (): DesktopTranslationKey => {
     switch (report()?.code) {
       case 'local_ui_device_ca_permission_denied': return 'settings.certificatePermissionDenied';
@@ -116,6 +122,9 @@ export function LocalCertificateSettings(props: Readonly<{
   const canInstall = () => !props.remote && report()?.can_install === true && report()?.certificate_kind !== 'server';
   const canceled = () => report()?.code === 'local_ui_device_ca_install_canceled';
   const showFailure = () => !operation() && (queryFailed() || failed() && (Boolean(report()?.failure_stage && !['status', 'verify'].includes(report()!.failure_stage!)) || !invalid() && identity() !== 'missing'));
+  const inlineFailure = () => showFailure() && !canceled();
+  const retryGeneration = () => report()?.failure_stage === 'generate' && identity() === 'missing'
+    && report()?.code !== 'local_ui_device_ca_timeout';
   const actionKey = (action: 'import' | 'regenerate' | 'remove'): DesktopTranslationKey => action === 'import' ? 'settings.certificateImport' : action === 'regenerate' ? 'settings.certificateRegenerate' : 'settings.certificateRemove';
   const confirmationKey = (): DesktopTranslationKey => confirmation() === 'import' ? 'settings.certificateImportHelp' : confirmation() === 'regenerate' ? 'settings.certificateRegenerateHelp' : 'settings.certificateRemoveHelp';
   const validUntil = () => report()?.not_after
@@ -149,7 +158,6 @@ export function LocalCertificateSettings(props: Readonly<{
       <header class="environment-certificate-header flex items-center justify-between gap-3">
         <h4 ref={feedbackHeading} tabindex="-1" class="min-w-0 flex-1 text-xs font-semibold text-foreground">{props.i18n.t('settings.certificateSetup')}</h4>
         <DesktopTargetFeedback i18n={props.i18n} unavailable={authorityRevoked()} disabled={props.available === false}
-          error={showFailure() && !canceled() ? props.i18n.t(errorKey()) : undefined}
           info={showFailure() && canceled() ? props.i18n.t(errorKey()) : report()?.status === 'exported' ? props.i18n.t('accessFlow.certificateExported')
             : report()?.status === 'updated' && !operation() ? props.i18n.t(identity() === 'missing' ? 'settings.certificateRemoved' : 'settings.certificateChanged')
             : operation() && operation() !== 'status' ? props.i18n.t(operation() === 'export' ? 'accessFlow.exportCertificate' : operation() === 'install' ? 'settings.certificateTrustBusy' : 'settings.certificateSetupBusy') : undefined}
@@ -158,11 +166,13 @@ export function LocalCertificateSettings(props: Readonly<{
             ...(copyFailed() ? [{ id: 'clipboard', severity: 'error' as const, summary: props.i18n.t('settings.certificateCopyFailed') }] : []),
           ]}
           onRevalidate={() => { setAuthorityRevoked(false); setConfirmation(undefined); void perform('status'); }} restoreFocus={() => feedbackHeading} />
-        <Button size="sm" variant="ghost" class="w-7 shrink-0 p-0" disabled={unavailable() || Boolean(operation())}
-          aria-label={props.i18n.t('settings.certificateRefresh')} title={props.i18n.t('settings.certificateRefresh')}
-          aria-busy={operation() === 'status' || undefined} onClick={() => void perform('status')}>
-          <WelcomeRefreshIcon busy={operation() === 'status'} class="h-3.5 w-3.5" />
-        </Button>
+        <Show when={!inlineFailure() || retryGeneration()}>
+          <Button size="sm" variant="ghost" class="w-7 shrink-0 p-0" disabled={unavailable() || Boolean(operation())}
+            aria-label={props.i18n.t('settings.certificateRefresh')} title={props.i18n.t('settings.certificateRefresh')}
+            aria-busy={operation() === 'status' || undefined} onClick={() => void perform('status')}>
+            <WelcomeRefreshIcon busy={operation() === 'status'} class="h-3.5 w-3.5" />
+          </Button>
+        </Show>
       </header>
       <div class="environment-certificate-body space-y-3">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2" aria-live="polite">
@@ -186,13 +196,27 @@ export function LocalCertificateSettings(props: Readonly<{
               {props.i18n.t('settings.certificateManage')}<ChevronDown class="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </Show>
-          <Show when={identity() === 'missing'}>
+          <Show when={identity() === 'missing' && !inlineFailure()}>
             <Button size="sm" class="min-h-8 text-left" disabled={unavailable() || Boolean(operation())}
               loading={operation() === 'setup' || operation() === 'generate'} onClick={() => void perform('generate')}>
               {props.i18n.t('settings.generateCertificate')}
             </Button>
           </Show>
         </div>
+
+        <Show when={inlineFailure()}>
+          <div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-md bg-destructive/5 px-3 py-2">
+            <p id={failureID} role="alert" class="flex min-w-0 flex-1 basis-40 items-start gap-2 text-xs leading-relaxed text-foreground">
+              <AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+              {props.i18n.t(errorKey())}
+            </p>
+            <Button ref={recoveryButton} size="sm" variant="outline" aria-describedby={failureID}
+              aria-label={retryGeneration() ? undefined : props.i18n.t('settings.certificateRefresh')}
+              disabled={unavailable() || Boolean(operation())} onClick={() => void perform(retryGeneration() ? 'generate' : 'status')}>
+              {props.i18n.t(retryGeneration() ? 'common.retry' : 'common.refresh')}
+            </Button>
+          </div>
+        </Show>
 
         <EnvironmentSettingsReveal open={managing()}>
           <div id={managementID} class="space-y-3 rounded-md bg-background/70 p-3" onKeyDown={(event) => {
@@ -256,7 +280,7 @@ export function LocalCertificateSettings(props: Readonly<{
         </p>
       </div>
 
-      <Show when={report()?.certificate_path || report()?.message}>
+      <Show when={report()?.certificate_path || report()?.message || inlineFailure()}>
         <details class="group border-t border-border/50 text-xs">
           <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-muted-foreground transition-colors hover:bg-muted/30 hover:text-foreground [&::-webkit-details-marker]:hidden">
             <ChevronDown class="h-3.5 w-3.5 -rotate-90 transition-transform group-open:rotate-0 motion-reduce:transition-none" aria-hidden="true" />

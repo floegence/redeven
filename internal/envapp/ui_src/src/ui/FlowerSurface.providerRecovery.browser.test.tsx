@@ -311,7 +311,7 @@ it.each(['resolve', 'reject'])('releases a correction retry %s after disconnect 
 it('opens the current provider and model and returns to the failed chat on cancel', async () => {
   const { surface, configure, retryThread } = await mount();
   await userEvent.click(configure());
-  await expect.element(page.getByRole('dialog', { name: copy.settings.dialog.editTitle, exact: true })).toBeVisible();
+  await expect.element(page.getByRole('dialog', { name: `${copy.settings.dialog.editTitle} · OpenAI`, exact: true })).toBeVisible();
   expect(document.querySelector('[data-flower-model-search]')).not.toBeNull();
   await userEvent.click(page.getByRole('button', { name: copy.settings.dialog.discard, exact: true }));
   await waitFor(() => !document.querySelector('.flower-provider-dialog') && Boolean(surface.querySelector('.flower-error-card')));
@@ -367,10 +367,10 @@ it('can leave a pending save and ignores its late dialog completion', async () =
   await waitFor(() => !document.querySelector('.flower-provider-dialog') && Boolean(surface.querySelector('.flower-error-card')));
   expect(surface.querySelector('.flower-composer-submit')).not.toBeNull();
   await userEvent.click(configure());
-  await expect.element(page.getByRole('dialog', { name: copy.settings.dialog.editTitle, exact: true })).toBeVisible();
+  await expect.element(page.getByRole('dialog', { name: `${copy.settings.dialog.editTitle} · OpenAI`, exact: true })).toBeVisible();
   saving.resolve(snapshot);
   await waitFor(() => !(page.getByRole('button', { name: copy.settings.dialog.saveProvider, exact: true }).element() as HTMLButtonElement).disabled);
-  await expect.element(page.getByRole('dialog', { name: copy.settings.dialog.editTitle, exact: true })).toBeVisible();
+  await expect.element(page.getByRole('dialog', { name: `${copy.settings.dialog.editTitle} · OpenAI`, exact: true })).toBeVisible();
   await userEvent.click(page.getByRole('button', { name: copy.settings.dialog.discard, exact: true }));
   await waitFor(() => !document.querySelector('.flower-provider-dialog'));
 });
@@ -406,7 +406,7 @@ it('refreshes canonical settings before opening recovery after an uncertain save
   await userEvent.click(configure());
   expect(document.querySelector('.flower-provider-dialog')).toBeNull();
   reload.resolve(snapshot);
-  await expect.element(page.getByRole('dialog', { name: copy.settings.dialog.editTitle, exact: true })).toBeVisible();
+  await expect.element(page.getByRole('dialog', { name: `${copy.settings.dialog.editTitle} · OpenAI`, exact: true })).toBeVisible();
   expect(loadSettings).toHaveBeenLastCalledWith(true, expect.any(AbortSignal));
 });
 
@@ -545,7 +545,7 @@ it('retains the DeepSeek page reader after a failed save and allows cancel and r
   expect(saveModelProfile.mock.calls[1][0].model_profile!.providers[0].web_fetch).toEqual({ source: 'deepseek' });
   expect(snapshot.model_profile!.providers[0].web_fetch).toBeUndefined();
   await userEvent.click(configure());
-  await expect.element(page.getByRole('dialog', { name: copy.settings.dialog.editTitle, exact: true })).toBeVisible();
+  await expect.element(page.getByRole('dialog', { name: `${copy.settings.dialog.editTitle} · DeepSeek`, exact: true })).toBeVisible();
   await userEvent.click(page.getByRole('button', { name: copy.settings.dialog.discard, exact: true }));
   await waitFor(() => !document.querySelector('.flower-provider-dialog'));
 });

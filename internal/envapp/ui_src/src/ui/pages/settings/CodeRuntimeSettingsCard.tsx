@@ -247,7 +247,7 @@ export function CodeRuntimeSettingsCard(props: CodeRuntimeSettingsCardProps) {
   ));
   const showRemovalOperation = createMemo(() => !prepareOperationActive() && (operationRunning() || operationNeedsAttention()));
   const operationLogTail = createMemo(() => props.status?.operation.log_tail ?? []);
-  const refreshActionLabel = () => i18n.t('common.actions.refresh');
+  const refreshActionLabel = () => i18n.t('codeRuntime.refreshEditor');
   const refreshActionTooltip = () => i18n.t('codeRuntime.refreshTooltip');
   const prepareActionLabel = () => localizedPrepareCopy().actionLabel;
   const prepareActionTooltip = () => localizedPrepareCopy().tooltip;
@@ -340,11 +340,12 @@ export function CodeRuntimeSettingsCard(props: CodeRuntimeSettingsCardProps) {
         title={i18n.t('codeRuntime.title')}
         badge={showSetupActivity() ? setupActivity().badge_label : operationRunning() ? operationLabel(props.status, i18n) : runtimeReady() ? i18n.t('common.status.ready') : undefined}
         badgeVariant={operationRunning() || operationNeedsAttention() || platformUnsupported() ? 'warning' : runtimeReady() ? 'success' : 'default'}
-        error={props.error}
         actions={
           <>
             <ActionButtonTooltip content={refreshActionTooltip()} disabled={props.loading}>
-              <Button size="icon" variant="ghost" icon={RefreshIcon} onClick={props.onRefresh} disabled={props.loading} aria-label={refreshActionLabel()} />
+              <Button size="sm" variant="ghost" icon={RefreshIcon} onClick={props.onRefresh} disabled={props.loading} aria-label={refreshActionLabel()}>
+                <span class="hidden sm:inline">{refreshActionLabel()}</span>
+              </Button>
             </ActionButtonTooltip>
             <Show when={operationRunning() && !prepareOperationActive()}>
               <ActionButtonTooltip content={cancelActionTooltip()} disabled={!props.canInteract || !props.canManage || props.cancelLoading}>
@@ -356,6 +357,12 @@ export function CodeRuntimeSettingsCard(props: CodeRuntimeSettingsCardProps) {
           </>
         }
       >
+        <Show when={!props.error} fallback={
+          <div class="flex flex-wrap items-center gap-3 text-xs text-destructive" role="alert">
+            <span class="min-w-0 flex-1 break-words">{props.error}</span>
+            <Button size="sm" variant="outline" disabled={props.loading} onClick={props.onRefresh}>{i18n.t('common.actions.retry')}</Button>
+          </div>
+        }>
         <div class="space-y-4">
           <Show when={!props.canManage}>
             <div class="redeven-settings-inset rounded-lg border p-4 text-[length:var(--floe-type-body)] text-muted-foreground">
@@ -501,10 +508,11 @@ export function CodeRuntimeSettingsCard(props: CodeRuntimeSettingsCardProps) {
             </SettingsList>
           </details>
         </div>
+        </Show>
       </SettingsSection>
 
       <ConfirmDialog
-        open={presented() && prepareConfirmOpen()}
+        open={presented() && !props.error && prepareConfirmOpen()}
         onOpenChange={(open) => setPrepareConfirmOpen(open)}
         title={localizedPrepareCopy().confirmTitle}
         confirmText={prepareActionLabel()}
@@ -523,7 +531,7 @@ export function CodeRuntimeSettingsCard(props: CodeRuntimeSettingsCardProps) {
       </ConfirmDialog>
 
       <ConfirmDialog
-        open={presented() && Boolean(removeVersionConfirmOpen())}
+        open={presented() && !props.error && Boolean(removeVersionConfirmOpen())}
         onOpenChange={(open) => setRemoveVersionConfirmOpen(open ? removeVersionConfirmOpen() : null)}
         title={i18n.t('codeRuntime.removeDialogTitle')}
         confirmText={i18n.t('codeRuntime.removeVersionAction')}

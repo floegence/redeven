@@ -44,6 +44,7 @@ it.each([1100, 390])('uses one scrolling owner and aligned configuration rows at
   for (const name of ['HTTP proxy', 'HTTPS proxy', 'No proxy']) {
     const input = host.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!;
     expect(input.closest('.floe-setting-row')).not.toBeNull();
+    expect(input.clientWidth).toBeGreaterThanOrEqual(250);
     expect(input.getBoundingClientRect().right).toBeLessThanOrEqual(width);
   }
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth + 1);
@@ -138,4 +139,84 @@ it('uses the audited Docker and Podman brand assets in the settings inventory', 
     await image.decode();
     expect(image.naturalWidth).toBeGreaterThan(0);
   }
+});
+
+it('preflights a single engine document across proxy and advanced tabs', async () => {
+  await page.viewport(390, 900);
+  const host = document.createElement('div'); document.body.append(host);
+  dispose = render(() => <ContainerSettingsPanel resource="docker-a" />, host);
+  api.preflight.mockResolvedValue({ plan: { summary: [] } });
+  const proxy = page.getByRole('textbox', { name: 'HTTP proxy', exact: true });
+  await proxy.fill('http://proxy.example:80');
+  await page.getByRole('tab', { name: 'Advanced' }).click();
+  const editor = page.getByRole('textbox', { name: '/docker/daemon.json' });
+  await expect.element(editor).toBeVisible();
+  expect(JSON.parse((editor.element() as HTMLTextAreaElement).value)).toEqual({ proxies: { 'http-proxy': 'http://proxy.example:80' } });
+  await editor.fill('{');
+  await expect.element(page.getByRole('button', { name: 'Save only' })).toBeDisabled();
+  await editor.fill('{"debug":true,"proxies":{"http-proxy":"http://updated.example:80"}}');
+  await page.getByRole('tab', { name: 'Proxies' }).click();
+  await expect.element(proxy).toHaveValue('http://updated.example:80');
+  await page.getByRole('button', { name: 'Save only' }).click();
+  const request = api.preflight.mock.calls[0][1];
+  expect(request.mode).toBe('document');
+  expect(JSON.parse(request.content)).toEqual({ debug: true, proxies: { 'http-proxy': 'http://updated.example:80' } });
+  await expect.element(page.getByText('debug', { exact: true })).toBeVisible();
+  expect(proxy.element().clientWidth).toBeGreaterThan(host.clientWidth - 40);
+  await expect.element(page.getByText('http-proxy · updated.example:80', { exact: true })).toBeVisible();
+  await page.screenshot();
+});
+
+it('preserves both registry entries while resolving duplicate or blank keys', async () => {
+  await page.viewport(390, 900);
+  const host = document.createElement('div'); document.body.append(host);
+  api.configuration.mockResolvedValue({ ...configuration, sources: [{ ...configuration.sources[1], content: '{"credHelpers":{"a":"first","b":"second"}}' }] });
+  dispose = render(() => <ContainerSettingsPanel resource="docker-a" />, host);
+  await page.getByRole('tab', { name: 'Credentials' }).click();
+  const registry = page.getByRole('textbox', { name: 'Registry', exact: true }).first();
+  for (const key of ['b', '']) {
+    await registry.fill(key);
+    await userEvent.keyboard('{Tab}');
+    await expect.element(registry).toHaveAttribute('aria-invalid', 'true');
+    await expect.element(page.getByRole('button', { name: 'Save only' })).toBeDisabled();
+    expect(page.getByRole('textbox', { name: 'Credential helper' }).elements()).toHaveLength(2);
+    await expect.element(page.getByText('Credential helper', { exact: true }).first()).toBeVisible();
+    const remove = page.getByRole('button', { name: 'Remove credential helper · a', exact: true });
+    const title = page.getByText('Registry', { exact: true }).first();
+    expect(Math.abs(remove.element().getBoundingClientRect().top - title.element().getBoundingClientRect().top)).toBeLessThan(15);
+    if (key) await page.screenshot();
+  }
+  await userEvent.type(registry, '123.example');
+  expect(document.activeElement).toBe(registry.element());
+  await page.getByRole('tab', { name: 'Advanced' }).click();
+  const editor = page.getByRole('textbox', { name: '/docker/config.json' });
+  await expect.element(editor).toBeVisible();
+  expect(JSON.parse((editor.element() as HTMLTextAreaElement).value).credHelpers).toEqual({ '123.example': 'first', b: 'second' });
+});
+
+it('keeps Podman comments, unrelated environment entries and advanced changes in the proxy draft', async () => {
+  const host = document.createElement('div'); document.body.append(host);
+  api.configuration.mockResolvedValue({ service_id: 'docker-a', sources: [{ ...configuration.sources[0], format: 'toml',
+    display_path: '/podman/containers.conf', content: '# local settings\n[engine]\nenv = ["KEEP=1", "http_proxy=http://before.example"]\n' }] });
+  dispose = render(() => <ContainerSettingsPanel resource="docker-a" />, host);
+  const proxy = page.getByRole('textbox', { name: 'HTTP proxy', exact: true });
+  await expect.element(proxy).toHaveValue('http://before.example');
+  await proxy.fill('http://after.example');
+  await page.getByRole('tab', { name: 'Advanced' }).click();
+  const editor = page.getByRole('textbox', { name: '/podman/containers.conf' });
+  await expect.element(editor).toBeVisible();
+  const merged = (editor.element() as HTMLTextAreaElement).value;
+  expect(merged).toContain('# local settings');
+  expect(merged).toContain('HTTP_PROXY=http://after.example');
+  expect(merged).toContain('KEEP=1');
+  await editor.fill(`${merged}\n[containers]\nlog_driver = "journald"`);
+  await page.getByRole('tab', { name: 'Proxies' }).click();
+  await expect.element(proxy).toHaveValue('http://after.example');
+  await proxy.fill('');
+  await page.getByRole('tab', { name: 'Advanced' }).click();
+  await expect.element(editor).toBeVisible();
+  const final = (editor.element() as HTMLTextAreaElement).value;
+  expect(final).toContain('KEEP=1');
+  expect(final).toContain('journald');
+  expect(final).not.toContain('HTTP_PROXY');
 });

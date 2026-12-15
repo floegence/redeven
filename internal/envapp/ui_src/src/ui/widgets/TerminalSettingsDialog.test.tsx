@@ -261,8 +261,8 @@ describe('TerminalSettingsDialog', () => {
     expect(onThemeChange).not.toHaveBeenCalled();
   });
 
-  it('keeps the previous checked theme and announces a synchronous application failure', () => {
-    const onThemeChange = vi.fn().mockReturnValue(false);
+  it.each(['refusal', 'rejection'])('shows a theme %s beside the attempted selection and restores the previous radio', async failure => {
+    const onThemeChange = failure === 'refusal' ? vi.fn().mockReturnValue(false) : vi.fn().mockRejectedValue(new Error('Offline'));
     const host = document.createElement('div');
     document.body.appendChild(host);
 
@@ -289,7 +289,8 @@ describe('TerminalSettingsDialog', () => {
     studioPaper.click();
 
     expect(onThemeChange).toHaveBeenCalledWith('studioPaper');
-    expect(host.querySelector<HTMLInputElement>('input[value="dark"]')?.checked).toBe(true);
+    await vi.waitFor(() => expect(host.querySelector<HTMLInputElement>('input[value="dark"]')?.checked).toBe(true));
+    expect(studioPaper.closest('label')?.querySelector('[data-theme-error]')?.textContent).toContain('Theme could not be applied');
     expect(studioPaper.checked).toBe(false);
     expect(host.querySelector('[aria-live="polite"]')?.textContent).toContain('Studio Paper: Theme could not be applied');
   });

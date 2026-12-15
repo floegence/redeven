@@ -1,10 +1,9 @@
 import { StatusRegion, StableText, Button, Checkbox, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
-import { For, Show, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, type ComponentProps, type JSX } from 'solid-js';
-import { AlertCircle, ArrowLeft, Check, ChevronRight, Clock, FileText, Globe, Key, Lock, Refresh, Shield } from '@floegence/floe-webapp-core/icons';
+import { For, Match, Show, Switch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, type ComponentProps, type JSX } from 'solid-js';
+import { AlertCircle, ArrowLeft, Check, ChevronRight, Clock, FileText, Globe, Key, Refresh, Shield } from '@floegence/floe-webapp-core/icons';
 import { type AddressRecoveryTarget, runtimeConnectionIsOnThisDevice } from '../shared/desktopEnvironmentConnection';
 import type { DesktopTranslationKey } from '../shared/i18n';
 import { desktopSettingsDraftRequiresRuntimeRestart, deriveDesktopAccessDraftModel, validateDesktopAccessDraft } from '../shared/desktopAccessModel';
-import { desktopCertificateIdentity, type DesktopCertificateReport } from '../shared/desktopCertificate';
 import { busyStateMatchesAction } from './launcherBusyState';
 import { EnvironmentSettingsPanel } from './EnvironmentSettingsDialog';
 import { LocalCertificateSettings } from './LocalCertificateSettings';
@@ -24,11 +23,13 @@ export function EnvironmentAccessWorkflow(props: Props) {
   const [task, setTask] = createSignal<Task>('access');
   const [continuation, setContinuation] = createSignal<'http' | 'password' | 'remove'>();
   const [advancedOpen, setAdvancedOpen] = createSignal(false);
+  const [password, setPassword] = createSignal('');
   const [confirmation, setConfirmation] = createSignal('');
+  createEffect(on(() => Boolean(password() || confirmation()), dirty => props.onPasswordStepDirty?.(dirty)));
   const [localError, setLocalError] = createSignal('');
-  const [notice, setNotice] = createSignal('');
+  const [notice, setNotice] = createSignal<DesktopTranslationKey>();
   const [certificateReady, setCertificateReady] = createSignal(false);
-  const [certificateReport, setCertificateReport] = createSignal<DesktopCertificateReport>();
+  const [certificateStatus, setCertificateStatus] = createSignal<DesktopTranslationKey>('environmentStatus.checking');
   const passwordTitleID = createUniqueId();
   const passwordTimingID = createUniqueId();
   const passwordRemovalHelpID = createUniqueId();
@@ -47,12 +48,12 @@ export function EnvironmentAccessWorkflow(props: Props) {
     },
     onCompleted: action => {
       if (action === 'disable') {
-        setNotice(t('accessFlow.securityDisabled'));
+        setNotice('accessFlow.securityDisabled');
         const next = continuation(); setContinuation(undefined);
         if (next === 'http') { continueAccess(); return; }
         if (next === 'password') { go('password'); return; }
         if (next === 'remove') { removePassword(); return; }
-      } else { setContinuation(undefined); setNotice(t('security.done')); }
+      } else { setContinuation(undefined); setNotice('security.done'); }
       go('security');
     },
   });
@@ -72,12 +73,19 @@ export function EnvironmentAccessWorkflow(props: Props) {
   const passwordActionLabel = () => props.baselineSnapshot.local_ui_password_configured ? 'accessFlow.changePassword' : 'accessFlow.setPassword';
   const remote = () => Boolean(props.snapshot.runtime_connection && !runtimeConnectionIsOnThisDevice(props.snapshot.runtime_connection));
   const scope = (network: boolean) => t(network ? 'settings.sharedLocalNetworkLabel' : remote() ? 'settings.environmentOnlyLabel' : 'settings.localOnlyLabel');
-  const securitySummary = () => !props.security ? t('security.unavailable') : !security.status() ? t(security.busy() ? 'environmentStatus.checking' : 'security.unavailable')
-    : security.status()!.recovery_pending ? t('security.locked') : security.status()!.enabled ? t('accessFlow.passwordAndFactor')
-      : t(security.status()!.password_configured ? 'settings.passwordSet' : 'settings.noPassword');
-  const certificateSummary = () => t(desktopCertificateIdentity(certificateReport()) === 'ready' ? 'settings.certificateReady'
-    : desktopCertificateIdentity(certificateReport()) === 'missing' ? 'settings.certificateMissing' : 'settings.certificateUnknown');
+  function securitySummary(factorOnly = false) {
+    const state = security.status();
+    if (!state) return t(security.busy() ? 'environmentStatus.checking' : 'security.unavailable');
+    if (state.recovery_pending) return t('security.locked');
+    if (factorOnly) return t(state.enabled ? 'security.on' : 'security.off');
+    return t(state.enabled ? 'accessFlow.passwordAndFactor' : state.password_configured ? 'settings.passwordSet' : 'settings.noPassword');
+  }
+  function clearPasswordStep() {
+    setPassword('');
+    setConfirmation('');
+  }
   function go(next: Page) {
+    if (page() === 'password') clearPasswordStep();
     setLocalError(''); setPage(next);
     queueMicrotask(() => {
       const viewport = root?.querySelector<HTMLElement>('.environment-settings-panel:not([hidden]) > .environment-settings-scroll');
@@ -99,7 +107,7 @@ export function EnvironmentAccessWorkflow(props: Props) {
   function beginFactor(action: 'setup' | 'replace' | 'rotate' | 'disable') {
     go('factor'); security.begin(action);
   }
-  function continueAccess() {
+  function continueAccess(prepareCertificate = true) {
     const result = validation();
     if (result.address_error_key) { go('access'); fail(result.address_error_key, 'local-ui-port'); return; }
     if (result.protocol_error_key === 'settings.protocolRequired') { fail(result.protocol_error_key); return; }
@@ -107,12 +115,12 @@ export function EnvironmentAccessWorkflow(props: Props) {
       setContinuation('http'); go('guard'); return;
     }
     if (result.password_error_key === 'settings.sharedPasswordRequired') { go('password'); return; }
-    if (props.draft.local_ui_protocol === 'https' && !certificateReady()) { go('prepare'); return; }
+    if (prepareCertificate && props.draft.local_ui_protocol === 'https' && !certificateReady()) { go('prepare'); return; }
     go('review');
   }
   function changePassword(remove = false) {
     if (!passwordActionAvailable()) return;
-    setTask(remove ? 'remove' : 'password'); setConfirmation('');
+    setTask(remove ? 'remove' : 'password');
     if (protectedAccess()) { setContinuation(remove ? 'remove' : 'password'); go('guard'); }
     else if (remove) removePassword(); else go('password');
   }
@@ -120,9 +128,11 @@ export function EnvironmentAccessWorkflow(props: Props) {
     props.applyAccessMode('local_only'); props.clearStoredLocalUIPassword(); go('review');
   }
   function passwordNext() {
-    if (!props.draft.local_ui_password.trim()) { fail('settings.sharedPasswordRequired', 'local-ui-password'); return; }
-    if (new TextEncoder().encode(props.draft.local_ui_password).length > 72) { fail('settings.passwordTooLong', 'local-ui-password'); return; }
-    if (props.draft.local_ui_password !== confirmation()) { fail('accessFlow.passwordMismatch', 'access-password-confirm'); return; }
+    if (!password().trim()) { fail('settings.sharedPasswordRequired', 'local-ui-password'); return; }
+    if (new TextEncoder().encode(password()).length > 72) { fail('settings.passwordTooLong', 'local-ui-password'); return; }
+    if (password() !== confirmation()) { fail('accessFlow.passwordMismatch', 'access-password-confirm'); return; }
+    // Only the confirmed pair may replace a previously reviewed draft.
+    props.updateDraftField('local_ui_password', password());
     continueAccess();
   }
   const validationMessage = () => {
@@ -137,7 +147,10 @@ export function EnvironmentAccessWorkflow(props: Props) {
   async function save(restart: boolean) {
     if (!canSave(restart)) return;
     await props.saveSettings(restart ? { restartRuntime: true, ...(task() === 'enroll' ? { continueTwoFactor: true } : {}) } : undefined);
-    if (alive && props.open && !restart && !props.settingsError && !pending()) { setNotice(t('toast.settingsSaved')); go('overview'); }
+    if (alive && props.open && !restart && !props.settingsError && !pending()) {
+      setNotice('toast.settingsSaved');
+      go('overview');
+    }
   }
   function SaveAction(p: { restart: boolean }) {
     const active = () => saving() && (props.saveIntent === 'restart') === p.restart;
@@ -152,7 +165,7 @@ export function EnvironmentAccessWorkflow(props: Props) {
     </Show>;
   }
   const identity = createMemo(() => `${props.open}:${props.snapshot.environment_id}`);
-  createEffect(on(identity, () => { setPage(props.focusAccess ?? (props.focusTwoFactor ? 'security' : 'overview')); setNotice(''); setLocalError(''); setConfirmation(''); }));
+  createEffect(on(identity, () => { setPage(props.focusAccess ?? (props.focusTwoFactor ? 'security' : 'overview')); setNotice(undefined); setLocalError(''); clearPasswordStep(); }));
   let focusHandled = false;
   createEffect(() => {
     if (props.focusTwoFactor && security.status() && !focusHandled) {
@@ -164,7 +177,12 @@ export function EnvironmentAccessWorkflow(props: Props) {
     if (page() === 'security' && security.view() !== 'closed') go('factor');
     else if (page() === 'factor' && security.view() === 'closed' && !security.busy()) go('security');
   });
+  createEffect(on(() => props.draft, () => {
+    if (notice() === 'toast.settingsSaved') setNotice(undefined);
+  }, { defer: true }));
   const reviewing = () => page() === 'review' || page() === 'prepare';
+  const feedbackError = () => props.settingsError || localError();
+  const progress = () => page() === 'overview' && (pending() || savedPending());
   const heading = (title: DesktopTranslationKey, description?: DesktopTranslationKey) => <div class="access-flow-intro">
     <Button size="sm" variant="ghost" class="access-flow-back" title={t('accessFlow.backOverview')} aria-label={t('accessFlow.backOverview')} disabled={saving()} onClick={back}><ArrowLeft class="h-3.5 w-3.5" aria-hidden="true" />{t('common.back')}</Button>
     <h3 tabindex="-1" data-flow-heading>{t(title)}</h3><Show when={description}><p>{t(description!)}</p></Show>
@@ -180,29 +198,36 @@ export function EnvironmentAccessWorkflow(props: Props) {
     <div class="access-workflow-panel" hidden={page() === 'factor'} inert={page() === 'factor'}>
     <EnvironmentSettingsPanel footer={<>
       <StatusRegion lines={3} class="access-flow-footer-copy access-flow-footer-feedback">
-        <Show when={props.settingsError || localError()}><div ref={props.settingsErrorRef} tabindex="-1" id="settings-error" role="alert" data-flow-error class="environment-access-save-error">
-          <AlertCircle class="h-4 w-4 shrink-0" aria-hidden="true" /><span>{props.settingsError || localError()}</span>
-        </div></Show>
-        <Show when={reviewing() && props.connectionDirty}><div class="environment-settings-draft-notice"><span>{t('settings.resolveConnectionDraft')}</span></div></Show>
-        <Show when={notice()}><p class="access-flow-notice"><Check class="h-4 w-4" aria-hidden="true" />{notice()}</p></Show>
-        <Show when={page() === 'overview' && (pending() || savedPending())}><div class="access-flow-notice"><Clock class="h-4 w-4" aria-hidden="true" /><span>{t('settings.pendingChanges')}</span></div></Show>
-        <Show when={!props.settingsError && !localError() && !(reviewing() && props.connectionDirty) && !notice() && !(page() === 'overview' && (pending() || savedPending()))}>
-          {t(reviewing() ? (props.runtimeRestartAvailable ? 'accessFlow.restartHandoff' : 'settings.applyNextStartHelp') : 'accessFlow.overviewHelp')}
-        </Show>
+        <Switch fallback={t(reviewing() ? (props.runtimeRestartAvailable ? 'accessFlow.restartHandoff' : 'settings.applyNextStartHelp') : 'accessFlow.overviewHelp')}>
+          <Match when={feedbackError()}>
+            <div ref={props.settingsErrorRef} tabindex="-1" id="settings-error" role="alert" data-flow-error class="environment-access-save-error">
+              <AlertCircle class="h-4 w-4 shrink-0" aria-hidden="true" /><span>{feedbackError()}</span>
+            </div>
+          </Match>
+          <Match when={reviewing() && props.connectionDirty}>
+            <div class="environment-settings-draft-notice"><span>{t('settings.resolveConnectionDraft')}</span></div>
+          </Match>
+          <Match when={progress()}>
+            <div class="access-flow-notice"><Clock class="h-4 w-4" aria-hidden="true" /><span>{t(pending() ? 'settings.unsavedChanges' : 'settings.pendingChanges')}</span></div>
+          </Match>
+          <Match when={notice() && (page() !== 'overview' || notice() === 'toast.settingsSaved')}>
+            <p class="access-flow-notice"><Check class="h-4 w-4" aria-hidden="true" />{t(notice()!)}</p>
+          </Match>
+        </Switch>
       </StatusRegion>
       <div class="environment-access-actions">
         <Button size="sm" variant="ghost" class="environment-access-close" disabled={saving()} onClick={() => page() === 'overview' ? props.cancelSettings() : back()}>{t(page() === 'overview' ? 'common.close' : 'common.cancel')}</Button>
         <Show when={reviewing() && props.connectionDirty}><Button size="sm" variant="outline" disabled={saving()} onClick={props.showConnectionSettings}>{t('settings.goToConnection')}</Button></Show>
-        <Show when={page() === 'access'}><Button size="sm" disabled={saving()} onClick={continueAccess}>{t(props.draft.local_ui_protocol === 'http' && protectedAccess() ? 'accessFlow.verifyContinue' : 'accessFlow.checkChanges')}<ChevronRight class="ml-1.5 h-3.5 w-3.5" aria-hidden="true" /></Button></Show>
+        <Show when={page() === 'access'}><Button size="sm" disabled={saving()} onClick={() => continueAccess()}>{t(props.draft.local_ui_protocol === 'http' && protectedAccess() ? 'accessFlow.verifyContinue' : 'accessFlow.checkChanges')}<ChevronRight class="ml-1.5 h-3.5 w-3.5" aria-hidden="true" /></Button></Show>
         <Show when={page() === 'password'}><Button size="sm" type="submit" form="access-password-form">{t('security.continue')}</Button></Show>
         <Show when={page() === 'guard'}><Button size="sm" disabled={security.busy() || !security.status()} onClick={() => beginFactor(security.status()?.recovery_pending ? 'setup' : 'disable')}><StableText reserve={[t('security.setup'), t('accessFlow.verifyContinue')]}>{t(security.status()?.recovery_pending ? 'security.setup' : 'accessFlow.verifyContinue')}</StableText></Button></Show>
-        <Show when={page() === 'prepare' && task() !== 'enroll'}><Button size="sm" disabled={!certificateReady()} onClick={() => go('review')}>{t('accessFlow.checkChanges')}</Button></Show>
+        <Show when={page() === 'prepare' && task() !== 'enroll'}><Button size="sm" disabled={saving()} onClick={() => continueAccess(false)}>{t('accessFlow.checkChanges')}</Button></Show>
         <Show when={page() === 'review' || (page() === 'prepare' && task() === 'enroll')}>
           <SaveAction restart={false} /><Show when={props.runtimeRestartAvailable}><SaveAction restart /></Show>
         </Show>
-        <Show when={page() === 'certificate' && savedPending() && props.draft.local_ui_protocol === 'https'}><Button size="sm" onClick={() => go('review')}>{t('accessFlow.checkChanges')}</Button></Show>
-        <Show when={page() === 'overview' && pending() && props.resetAccess}><Button size="sm" variant="ghost" disabled={saving()} onClick={() => { props.resetAccess?.(); setConfirmation(''); }}>{t('settings.discardChanges')}</Button></Show>
-        <Show when={page() === 'overview' && (pending() || savedPending())}><Button size="sm" disabled={saving()} onClick={() => { setTask('access'); go('review'); }}>{t('accessFlow.checkChanges')}</Button></Show>
+        <Show when={page() === 'certificate' && savedPending() && props.draft.local_ui_protocol === 'https'}><Button size="sm" onClick={() => continueAccess(false)}>{t('accessFlow.checkChanges')}</Button></Show>
+        <Show when={page() === 'overview' && pending() && props.resetAccess}><Button size="sm" variant="ghost" disabled={saving()} onClick={() => { props.resetAccess?.(); clearPasswordStep(); }}>{t('settings.discardChanges')}</Button></Show>
+        <Show when={page() === 'overview' && (pending() || savedPending())}><Button size="sm" disabled={saving()} onClick={() => { setTask('access'); continueAccess(false); }}>{t('accessFlow.checkChanges')}</Button></Show>
       </div>
     </>}>
       <div class="environment-access-form" inert={saving()}>
@@ -210,8 +235,10 @@ export function EnvironmentAccessWorkflow(props: Props) {
           {props.connection(target => { setTask('access'); go(target); })}
           <div class="access-flow-summary">
             <section><Globe class="access-flow-icon" aria-hidden="true" /><div><h3>{t('settings.visibilityTitle')}</h3><p>{scope(baseline().network_exposure)} · {props.baselineSnapshot.draft.local_ui_protocol?.toUpperCase() ?? 'HTTP'} · {baseline().bind_port_text}</p><Show when={savedPending()}><p>{t('settings.nextStartLabel')}</p></Show></div><Button size="sm" variant="outline" onClick={() => { setTask('access'); go('access'); }}>{t('accessFlow.changeAccess')}</Button></section>
-            <section><Shield class="access-flow-icon" aria-hidden="true" /><div><h3>{t('accessFlow.loginProtection')}</h3><p>{securitySummary()}</p></div><Button size="sm" variant="outline" onClick={() => go('security')}>{t('accessFlow.manageProtection')}</Button></section>
-            <Show when={props.certificate}><section><FileText class="access-flow-icon" aria-hidden="true" /><div><h3>{t('accessFlow.certificateTitle')}</h3><p>{certificateSummary()}</p></div><Button size="sm" variant="outline" onClick={() => go('certificate')}>{t('settings.certificateManage')}</Button></section></Show>
+            <section><Shield class="access-flow-icon" aria-hidden="true" /><div><h3>{t('accessFlow.loginProtection')}</h3><p>{securitySummary()}</p>
+              <Show when={notice() && notice() !== 'toast.settingsSaved'}><p role="status">{t(notice()!)}</p></Show>
+            </div><Button size="sm" variant="outline" onClick={() => go('security')}>{t('accessFlow.manageProtection')}</Button></section>
+            <Show when={props.certificate}><section><FileText class="access-flow-icon" aria-hidden="true" /><div><h3>{t('accessFlow.certificateTitle')}</h3><p>{t(certificateStatus())}</p></div><Button size="sm" variant="outline" onClick={() => go('certificate')}>{t('settings.certificateManage')}</Button></section></Show>
           </div>
         </Show>
         <Show when={page() === 'access'}>
@@ -282,7 +309,7 @@ export function EnvironmentAccessWorkflow(props: Props) {
         <Show when={page() === 'password'}>
           {heading(task() === 'password' ? passwordActionLabel() : 'security.newPassword', 'accessFlow.passwordHelp')}{steps()}
           <form id="access-password-form" class="access-flow-password" onSubmit={event => { event.preventDefault(); passwordNext(); }}>
-            <label><span>{t('security.newPassword')}</span><Input id="local-ui-password" type="password" autocomplete="new-password" value={props.draft.local_ui_password} aria-invalid={Boolean(localError())} aria-describedby={localError() ? 'settings-error' : undefined} onInput={event => { props.updateDraftField('local_ui_password', event.currentTarget.value); setLocalError(''); }} /></label>
+            <label><span>{t('security.newPassword')}</span><Input id="local-ui-password" type="password" autocomplete="new-password" value={password()} aria-invalid={Boolean(localError())} aria-describedby={localError() ? 'settings-error' : undefined} onInput={event => { setPassword(event.currentTarget.value); setLocalError(''); }} /></label>
             <label><span>{t('security.confirmPassword')}</span><Input id="access-password-confirm" type="password" autocomplete="new-password" value={confirmation()} aria-invalid={Boolean(localError())} aria-describedby={localError() ? 'settings-error' : undefined} onInput={event => { setConfirmation(event.currentTarget.value); setLocalError(''); }} /></label>
           </form>
         </Show>
@@ -291,10 +318,9 @@ export function EnvironmentAccessWorkflow(props: Props) {
           <Show when={page() === 'prepare'}>{steps()}</Show>
         </Show>
         <div hidden={page() !== 'prepare' && page() !== 'certificate'} inert={page() !== 'prepare' && page() !== 'certificate'}>
-          <Show when={props.open && props.certificate}><LocalCertificateSettings available={props.available} environmentID={props.snapshot.environment_id} i18n={props.i18n} manage={props.certificate!} remote={remote()} onReadiness={setCertificateReady} onReport={setCertificateReport} copyText={props.copyEnvironmentValue} /></Show>
+          <Show when={props.open && props.certificate}><LocalCertificateSettings available={props.available} environmentID={props.snapshot.environment_id} i18n={props.i18n} manage={props.certificate!} remote={remote()} onReadiness={setCertificateReady} onStatus={setCertificateStatus} copyText={props.copyEnvironmentValue} /></Show>
         </div>
         <Show when={page() === 'prepare' && validation().password_error_key === 'settings.sharedPasswordRequired'}><div class="access-flow-notice"><span>{t('settings.sharedPasswordRequired')}</span><Button size="sm" onClick={() => go('password')}>{t('security.newPassword')}</Button></div></Show>
-        <Show when={page() === 'prepare'}><p class="access-flow-notice"><Lock class="h-4 w-4" aria-hidden="true" />{t(props.runtimeRestartAvailable ? 'accessFlow.restartHandoff' : 'settings.applyNextStartHelp')}</p></Show>
         <Show when={page() === 'review'}>
           {heading('accessFlow.reviewTitle', 'accessFlow.reviewHelp')}{steps()}
           <dl class="access-flow-review">
@@ -302,7 +328,7 @@ export function EnvironmentAccessWorkflow(props: Props) {
             <div><dt>{t('settings.connectionSecurity')}</dt><dd>{props.draft.local_ui_protocol?.toUpperCase() ?? 'HTTP'}</dd></div>
             <div><dt>{t('settings.bindAddressTitle')}</dt><dd><code>{props.draft.local_ui_bind}</code></dd></div>
             <div><dt>{t('settings.passwordTitle')}</dt><dd>{t(props.draft.local_ui_password_mode === 'clear' ? 'settings.clearOnSave' : props.draft.local_ui_password_mode === 'replace' ? 'settings.updateOnSave' : props.baselineSnapshot.local_ui_password_configured ? 'settings.passwordSet' : 'settings.noPassword')}</dd></div>
-            <div><dt>{t('security.title')}</dt><dd>{securitySummary()}</dd></div>
+            <div><dt>{t('security.title')}</dt><dd>{securitySummary(true)}</dd></div>
           </dl>
           <Show when={task() === 'remove'}><p class="access-flow-notice">{t('accessFlow.removePasswordHelp')}</p></Show>
           <Show when={blocked(true)}><p class="access-flow-notice" role="status"><AlertCircle class="h-4 w-4" aria-hidden="true" /><span>{blocked(true)}</span><Show when={props.draft.local_ui_protocol === 'https' && !certificateReady()}><Button size="sm" variant="outline" onClick={() => go('prepare')}>{t('security.configureHTTPS')}</Button></Show></p></Show>

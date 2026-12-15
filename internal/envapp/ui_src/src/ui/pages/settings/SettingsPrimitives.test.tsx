@@ -6,6 +6,7 @@ import { SettingsPanelContext } from '../../../../../../settings_ui/src/Settings
 import { createSettingsSession } from '../../../../../../settings_ui/src/settingsSession';
 
 import {
+  CopyButton,
   SettingRow,
   SettingsList,
   SettingsSection,
@@ -35,6 +36,15 @@ describe('settings surface primitives', () => {
     disposers.push(render(view, host));
     return host;
   }
+
+  it('offers manual copying after a clipboard failure and permits another attempt', async () => {
+    const host = mount(() => <CopyButton value="/workspace/config.json" />);
+    const button = host.querySelector('button')!;
+    button.click();
+    await Promise.resolve();
+    expect(host.querySelector('[role=alert]')?.textContent).toContain('copy it manually');
+    expect(button.disabled).toBe(false);
+  });
 
   it('keeps the section as a borderless layout group while inset content owns the boundary', () => {
     const host = mount(() => (

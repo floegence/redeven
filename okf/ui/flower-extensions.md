@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower extensions
 tags: [ui, flower, skills, mcp, plugins]
 lifecycle: contract
-reviewed_at: "2026-11-26"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -17,7 +17,7 @@ Interactive Env App roots may use `extension_query`/`extension_change`. Each cha
 
 `redeven flower ext query|change --origin ORIGIN --target RUNTIME_ID`: one stdin JSON action over authenticated global Env App route. Direct/Gateway/Cloud name persistent Local Environment ID; Cloud must match active binding/namespace. Optional private `--session-file` binds cookie to exact origin. HTTPS except explicit loopback, no redirects. Reject wrong target before dispatch. `flower.extensions.v1` receipt identifies target/action; check original operation after unknown result. Native `.redevplugin` installs belong to App Center.
 
-One title/back header, separate icon tabs, selected underline and Arrow/Home/End. Start panels with filters/actions. Timestamps in details. Decorative 32px icons retain name/height, no untrusted SVG or icon-only actions. [MCP configuration](../ai/mcp-runtime.md#configuration-and-identity) owns icon discovery/storage.
+Use the host title when embedded. Standalone mode owns its title and back action. Icon tabs support Arrow/Home/End and direct navigation from Settings search. Start panels with filters/actions. Timestamps in details. Decorative 32px icons retain name/height, no untrusted SVG or icon-only actions. [MCP configuration](../ai/mcp-runtime.md#configuration-and-identity) owns icon discovery/storage.
 
 ## Skills and MCP
 
@@ -29,7 +29,7 @@ Show type and endpoint or executable/arguments. Advanced optional name/ID defaul
 
 No sources: installed management only, no discovery requests/placeholders/tabs. With sources: distinct accessible Installed/Discover control, responsive cards, separate searches/selected source. Load on Discover; switch/leave fences late replies. Distinguish primary/local tabs. No raw environment IDs or repeated headings. Empty: factual title and action, not marketing/dashed frames. Show installed search only with entries; discovery search persists through loading. Miss offers Clear filters. One detail prioritizes description/enable/components; disclose hashes/config. Gallery does not duplicate management. Show consequences at decision. Readable in both themes and narrow widths.
 
-Prepare executes nothing. Separate review/commit, explicit component/enable choice. Close fences late preview polls; operation remains resumable. Preserve failed input. Named password fields support replace/clear, never return secrets. Confirm uninstall separately; retain data by default. Owned Skills/MCP link back to plugin management. Changes invalidate mounted catalogs without resetting tabs/filters or reopening dismissed dialogs. Reader/admin/process permissions independent.
+Retry a failed preparation status read against the same operation. Preserve filters and cards during refresh, then clear stale results when source or authority changes. Prepare executes nothing. Separate review/commit, explicit component/enable choice. Close fences late preview polls; operation remains resumable. Preserve failed input. Named password fields support replace/clear, never return secrets. Confirm uninstall separately; retain data by default. Owned Skills/MCP link back to plugin management. Changes invalidate mounted catalogs without resetting tabs/filters or reopening dismissed dialogs. Reader/admin/process permissions independent.
 
 Manage sources separately: admin mutations, keep failed input, cannot remove Runtime-managed sources. Last removal shows installed. Distinguish failure/Retry from empty/miss. Metadata inert; cards use existing preparation/review and package manifest preview, no official catalog. [Catalogs](../ai/flower-plugin-catalogs.md) owns schema/activation; [plugins](../ai/flower-agent-plugins.md) owns format/storage/updates/permissions.
 

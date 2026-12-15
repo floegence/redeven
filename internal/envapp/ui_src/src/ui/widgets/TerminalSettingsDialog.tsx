@@ -1,5 +1,7 @@
+import type { TerminalHistoryRetentionLimits } from '@floegence/floeterm-terminal-web/live';
 import { HostedSettingsPanel } from '../../../../../settings_ui/src/SettingsPanelHost';
 import { ThemeCardGallery } from '../../../../../settings_ui/src/ThemeCardGallery';
+import { useSettingsSearchTarget } from '../../../../../settings_ui/src/settingsSearch';
 import { StableText, Button, Checkbox, Input, NumberInput, SettingsSection, SettingsList, SettingRow } from '@floegence/floe-webapp-core/ui';
 import './terminal-settings.css';
 import { TerminalHistorySettings } from './TerminalHistorySettings';
@@ -74,6 +76,9 @@ type TerminalSettingsDialogProps = {
   retentionAuthority?: unknown;
   retentionSessionId?: string | null;
   retentionCanManage?: boolean;
+  sharedHistoryDefaults?: TerminalHistoryRetentionLimits;
+  onHistoryDefaultsSaved?: (limits: TerminalHistoryRetentionLimits) => void;
+  fontReadOnly?: boolean;
   userTheme: string;
   fontSize: number;
   fontFamilyId: string;
@@ -204,6 +209,7 @@ function TerminalThemeOptionCard(props: {
   label: string;
   colors: TerminalThemeColors;
   selected: boolean;
+  failure?: string;
   onSelect: () => void;
   inputRef: (input: HTMLInputElement) => void;
 }) {
@@ -240,6 +246,7 @@ function TerminalThemeOptionCard(props: {
           </Show>
         </span>
         <TerminalThemePreview colors={props.colors} customID={props.item.custom ? props.item.id : undefined} />
+        <Show when={props.failure}><span data-theme-error aria-hidden="true" class="mt-2 block text-xs text-destructive">{props.failure}</span></Show>
       </span>
     </label>
   );
@@ -249,6 +256,8 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
   const themeGroupName = createUniqueId();
   const i18n = useI18n();
   const resolvedFont = createResolvedTerminalFont(() => props.fontFamilyId);
+  let fontDetails!: HTMLDetailsElement;
+  useSettingsSearchTarget('terminal', 'font', () => props.open ? fontDetails : null);
   const [fontQuery, setFontQuery] = createSignal('');
   const availableFonts = createMemo(() => TERMINAL_FONT_OPTIONS.filter((option) =>
     option.kind === 'bundled' || terminalFontCatalog.state(option.id) === 'ready' || props.fontFamilyId === option.id));
@@ -262,6 +271,8 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
   });
   const layout = useLayout();
   const isMobile = () => layout.isMobile();
+  const [failedTheme, setFailedTheme] = createSignal<TerminalThemeOptionId>();
+  let selectionRevision = 0;
   const [themeAnnouncement, setThemeAnnouncement] = createSignal('');
   const themeInputs = new Map<TerminalThemeOptionId, HTMLInputElement>();
   const customItems = createMemo(() => (props.customThemes ?? []).map(entry => ({id:entry.id, custom:entry.document})));
@@ -289,11 +300,22 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
   };
 
   const selectTheme = async (id: TerminalThemeOptionId) => {
+    const revision = ++selectionRevision;
+    setFailedTheme(undefined);
     const label = itemLabel(items().find((item) => item.id === id)!);
-    if (await props.onThemeChange(id)) {
+    let applied = false;
+    try {
+      const result = props.onThemeChange(id);
+      applied = typeof result === 'boolean' ? result : await result;
+    } catch {
+      // Preference adapters may reject or return false. Both restore the saved selection.
+    }
+    if (revision !== selectionRevision) return;
+    if (applied) {
       setThemeAnnouncement(`${label}: ${i18n.t('terminal.settings.themeApplied')}`);
       return;
     }
+    setFailedTheme(id);
     const previousId = selectedItem().id;
     const attemptedInput = themeInputs.get(id);
     const previousInput = themeInputs.get(previousId);
@@ -326,6 +348,7 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
         {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS}
         class="terminal-settings-body min-h-0 min-w-0"
       >
+        <SettingsSection title={i18n.t('settingsDesign.personalScope')}>
         <Show when={isMobile()}>
           <SettingsSection
             title={i18n.t('terminal.settings.mobileInputTitle')}
@@ -357,7 +380,7 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
           {TERMINAL_FONT_PREVIEW_SAMPLE}
         </pre>
 
-        <TerminalFontStatus font={resolvedFont()} />
+        <div class="sr-only" aria-live="polite">{themeAnnouncement()}</div>
         <SettingsList class="terminal-settings-group">
         <details class="terminal-settings-choice-details" data-terminal-preview="theme">
           <summary data-floe-autofocus>
@@ -377,6 +400,7 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
               item={SYSTEM_THEME_ITEM}
               label={itemLabel(SYSTEM_THEME_ITEM)}
               colors={itemColors(SYSTEM_THEME_ITEM)}
+              failure={failedTheme() === SYSTEM_THEME_ITEM.id ? i18n.t('terminal.settings.themeApplyFailed') : undefined}
               selected={isThemeSelected(SYSTEM_THEME_ITEM.id)}
               onSelect={() => selectTheme(SYSTEM_THEME_ITEM.id)}
               inputRef={(input) => themeInputs.set(SYSTEM_THEME_ITEM.id, input)}
@@ -404,6 +428,7 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
                       item={item}
                       label={itemLabel(item)}
                       colors={itemColors(item)}
+                      failure={failedTheme() === item.id ? i18n.t('terminal.settings.themeApplyFailed') : undefined}
                       selected={isThemeSelected(item.id)}
                       onSelect={() => selectTheme(item.id)}
                       inputRef={(input) => themeInputs.set(item.id, input)}
@@ -417,10 +442,31 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
         </div>
         </ThemeCardGallery>
         </details>
-        <div class="sr-only" aria-live="polite">{themeAnnouncement()}</div>
-        <details class="terminal-settings-choice-details" data-terminal-preview="font">
+        <SettingRow class="terminal-toggle-row" title={i18n.t('terminal.settings.followInput')} control={
+          <Checkbox checked={props.followInput ?? true} onChange={value => props.onFollowInputChange?.(value)} aria-label={i18n.t('terminal.settings.followInput')} size="sm" />
+        } />
+        </SettingsList>
+        <SettingsSection
+          title={i18n.t('terminal.settings.activityBorderTitle')}
+        >
+        <SettingsList><SettingRow class="terminal-toggle-row" title={i18n.t('terminal.settings.showRunningBorder')} control={
+            <Checkbox
+              checked={props.workIndicatorEnabled}
+              onChange={props.onWorkIndicatorEnabledChange}
+              aria-label={i18n.t('terminal.settings.showRunningBorder')}
+              size="sm"
+            />
+        } /></SettingsList>
+        </SettingsSection>
+        </SettingsSection>
+        <SettingsSection showHeading={props.fontScope === 'shared-workbench'} title={i18n.t(props.fontScope === 'shared-workbench' ? 'settingsDesign.widgetScope' : 'terminal.settings.fontTitle')}
+          description={props.fontScope === 'shared-workbench' ? i18n.t('terminal.settings.sharedWorkbenchFontDescription') : undefined}>
+        <TerminalFontStatus font={resolvedFont()} />
+        <Show when={props.fontReadOnly}><p class="text-xs text-muted-foreground">{i18n.t('settings.connection.readOnly')}</p></Show>
+        <SettingsList class="terminal-settings-group">
+        <details ref={fontDetails} class="terminal-settings-choice-details" data-terminal-preview="font">
           <summary>
-            <span class="terminal-settings-choice-label"><span>{i18n.t('terminal.settings.fontTitle')}</span><Show when={props.fontScope === 'shared-workbench'}><small>{i18n.t('terminal.settings.sharedWorkbenchFontDescription')}</small></Show></span>
+            <span class="terminal-settings-choice-label">{i18n.t('terminal.settings.fontTitle')}</span>
             <span class="terminal-settings-choice-value">{TERMINAL_FONT_OPTIONS.find(option => option.id === props.fontFamilyId)?.label ?? props.fontFamilyId}</span>
           </summary>
         <Show when={fontSearchVisible()}>
@@ -446,7 +492,7 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
                     <Button size="sm" variant={props.fontFamilyId === option.id ? 'primary' : 'outline'}
                       aria-pressed={props.fontFamilyId === option.id}
                       class="h-auto w-full flex-col items-start gap-1 py-2 text-left"
-                      disabled={terminalFontCatalog.state(option.id) !== 'ready'}
+                      disabled={props.fontReadOnly || terminalFontCatalog.state(option.id) !== 'ready'}
                       onClick={() => props.onFontFamilyChange(option.id)}>
                       <span>{option.label}</span>
                       <span class="block h-6 w-full overflow-hidden" style={{ visibility: terminalFontCatalog.state(option.id) === 'ready' ? 'visible' : 'hidden' }}>
@@ -477,9 +523,10 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
         </Show>
         </details>
 
-        <SettingRow class="terminal-settings-size-row" title={i18n.t('terminal.settings.fontSize')} control={
+        <SettingRow title={i18n.t('terminal.settings.fontSize')} control={
             <NumberInput
               ariaLabel={i18n.t('terminal.settings.fontSize')}
+              disabled={props.fontReadOnly}
               value={props.fontSize}
               onChange={props.onFontSizeChange}
               min={props.minFontSize}
@@ -489,24 +536,9 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
               class="w-full sm:w-36"
             />
         } />
-        <SettingRow title={i18n.t('terminal.settings.followInput')} control={
-          <Checkbox checked={props.followInput ?? true} onChange={value => props.onFollowInputChange?.(value)} aria-label={i18n.t('terminal.settings.followInput')} size="sm" />
-        } />
         </SettingsList>
-        <Show when={props.embedded || props.retentionTransport}><TerminalHistorySettings authority={props.retentionAuthority} open={props.open} canManage={props.retentionCanManage} transport={props.retentionTransport} sessionId={props.retentionSessionId} /></Show>
-        <SettingsSection
-          title={i18n.t('terminal.settings.activityBorderTitle')}
-        >
-        <SettingsList><SettingRow title={i18n.t('terminal.settings.showRunningBorder')} control={
-            <Checkbox
-              checked={props.workIndicatorEnabled}
-              onChange={props.onWorkIndicatorEnabledChange}
-              aria-label={i18n.t('terminal.settings.showRunningBorder')}
-              size="sm"
-            />
-        } /></SettingsList>
         </SettingsSection>
-
+        <Show when={props.embedded || props.retentionTransport}><TerminalHistorySettings sharedDefaults={props.sharedHistoryDefaults} onDefaultsSaved={props.onHistoryDefaultsSaved} authority={props.retentionAuthority} open={props.open} canManage={props.retentionCanManage} transport={props.retentionTransport} sessionId={props.retentionSessionId} /></Show>
       </div>
     </HostedSettingsPanel>
   );

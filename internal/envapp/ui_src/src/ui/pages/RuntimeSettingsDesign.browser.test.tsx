@@ -49,7 +49,7 @@ it.each([false, true])('coordinates settings fields and selects with the surroun
   const runtime = await openSection('runtime');
   const input = runtime.querySelector<HTMLInputElement>('input[data-floe-control="input"]')!;
   const style = getComputedStyle(input);
-  expect(style.borderRadius).toBe('10px');
+  expect(style.borderRadius).toBe('8px');
   expect(input.getBoundingClientRect().height).toBe(32);
   // Upstream ring-0 serializes as a transparent zero-area shadow in Chromium.
   expect(['none', 'rgba(0, 0, 0, 0) 0px 0px 0px 0px']).toContain(style.boxShadow);
@@ -57,7 +57,7 @@ it.each([false, true])('coordinates settings fields and selects with the surroun
   const search = host.querySelector<HTMLInputElement>('.redeven-settings-search')!;
   expect(parseFloat(getComputedStyle(search).paddingLeft)).toBeGreaterThanOrEqual(32);
   input.blur();
-  await page.screenshot({ path: `../../../dist/control-harmony/runtime-${dark ? 'dark' : 'light'}.png` });
+  await page.screenshot();
   const media = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
   try {
     await media.emulateTouchInput(true);
@@ -73,11 +73,11 @@ it.each([false, true])('coordinates settings fields and selects with the surroun
   await expect.element(page.getByRole('dialog')).toBeVisible();
   const dialogInput = document.querySelector<HTMLInputElement>('[role="dialog"] input[data-floe-control="input"]')!;
   expect(dialogInput, 'provider dialog renders a field').not.toBeNull();
-  expect(getComputedStyle(dialogInput).borderRadius).toBe('10px');
+  expect(getComputedStyle(dialogInput).borderRadius).toBe(style.borderRadius);
   const dialogField = getComputedStyle(dialogInput);
   expect(['none', 'rgba(0, 0, 0, 0) 0px 0px 0px 0px']).toContain(dialogField.boxShadow);
   expectSingleInputFocus(dialogInput);
-  await page.screenshot({ path: `../../../dist/control-harmony/provider-${dark ? 'dark' : 'light'}.png` });
+  await page.screenshot();
 });
 
 it.each([false, true])('identifies filesystem roots and every model provider with a visible matching icon (dark=%s)', async dark => {
@@ -106,7 +106,7 @@ it.each([false, true])('identifies filesystem roots and every model provider wit
       expect(getComputedStyle(brand).color).toBe(getComputedStyle(models.querySelector('.flower-settings-provider-title > span')!).color);
     }
   }
-  await page.screenshot({ path: `../../../dist/control-harmony/all-providers-${dark ? 'dark' : 'light'}.png` });
+  await page.screenshot();
 });
 
 it.each([1280, 390])('keeps settings disclosure targets padded and usable at %ipx', async width => {
@@ -203,6 +203,25 @@ it('keeps copy actions reachable by keyboard and touch without enlarging the gly
   } finally { await media.emulateTouchInput(false); }
 });
 
+it('keeps the local debug console switch usable while disconnected', async () => {
+  await mount();
+  Object.assign(fixture.context, { canInteract: () => false, protocol: { status: () => 'disconnected' } });
+  const panel = await openSection('debug_console');
+  const toggle = panel.querySelector<HTMLInputElement>('[role=switch]')!;
+  expect(toggle.disabled).toBe(false);
+  await userEvent.click(toggle.labels![0]);
+  expect(fixture.context.env.debugConsoleEnabled()).toBe(true);
+});
+
+it.each(['loading', 'missing', 'failed'] as const)('shows a distinct config path state while %s', async state => {
+  await mount();
+  Object.assign(fixture.context.settings, { loading: state === 'loading', error: state === 'failed' ? new Error('Read interrupted') : null });
+  fixture.context.mutateSettings({ ...fixture.settings(), config_path: '' });
+  const panel = await openSection('config');
+  expect(panel.textContent).toContain({ loading: 'Loading', missing: 'Not provided', failed: 'Could not read settings' }[state]);
+  expect(panel.querySelector('.redeven-copy-action')).toBeNull();
+});
+
 it('keeps long configuration paths with their copy action in the value column', async () => {
   await mount();
   const panel = await openSection('config');
@@ -286,7 +305,7 @@ it.each([1280, 1024, 768, 390, 320])('keeps legacy runtime sections readable wit
       for (const list of content.querySelectorAll<HTMLElement>('.floe-settings-list')) {
         expect(getComputedStyle(list).borderRadius).toBe('10px');
       }
-      await page.screenshot({ path: `../../../dist/settings-design/runtime-settings-${item.id}.png` });
+      await page.screenshot();
     }
   }
 });
@@ -364,6 +383,8 @@ it('saves permission table changes, narrows grants to the ceiling, and prevents 
   await userEvent.click(host.querySelector<HTMLInputElement>('input[aria-label="user_design_reviewer: Write"]')!.closest('label')!);
   await expect.poll(() => fixture.settings().permission_policy?.by_user?.user_design_reviewer.write).toBe(true);
   await userEvent.click([...host.querySelectorAll('.settings-permission-ceiling label')].find(label => label.textContent === 'Write')!);
+  await expect.element(write).toBeChecked();
+  await page.getByRole('button', { name: 'Apply limit', exact: true }).click();
   await expect.element(write).toBeDisabled();
   await expect.element(write).not.toBeChecked();
   await expect.poll(() => fixture.settings().permission_policy?.by_user?.user_design_reviewer.write).toBe(false);
@@ -380,10 +401,12 @@ it('selects default Flower permissions with the keyboard and saves the chosen po
   await expect.element(selected).toBeVisible();
   await selected.click();
   await userEvent.keyboard('{ArrowDown}');
+  await expect.poll(() => fixture.settings().ai?.permission_type).toBe('workspace');
+  await userEvent.keyboard('{ArrowDown}');
   await expect.poll(() => fixture.settings().ai?.permission_type).toBe('full_access');
   expect(document.activeElement?.getAttribute('aria-checked')).toBe('true');
   fixture.setCanAdmin(false);
-  await expect.poll(() => selected.element().closest('[inert]')).not.toBeNull();
+  await expect.element(selected).toBeDisabled();
 });
 
 it('retains drafts and scroll position when navigating, and saves real settings values', async () => {
@@ -425,7 +448,7 @@ it('opens every provider type at a mobile width with a reachable footer', async 
     const save = [...element.querySelectorAll('button')].find((item) => item.textContent?.includes('Save provider'))!;
     expect(save.getBoundingClientRect().bottom).toBeLessThanOrEqual(800);
   }
-  await page.screenshot({ path: '../../../dist/settings-design/runtime-settings-provider-mobile.png' });
+  await page.screenshot();
 });
 
 it('keeps Flower defaults and runtime diagnostics reachable and respects read-only state', async () => {
@@ -435,7 +458,7 @@ it('keeps Flower defaults and runtime diagnostics reachable and respects read-on
   const health = await openSection('flower_recovery');
   await expect.element(page.getByText('Status', { exact: true })).toBeVisible();
   expect(health.textContent).not.toContain('View backups');
-  await page.screenshot({ path: '../../../dist/settings-design/runtime-settings-health-dark.png' });
+  await page.screenshot();
   fixture.setCanAdmin(false);
   await openSection('runtime');
   await expect.element(page.getByPlaceholder('/home/user')).toBeDisabled();
@@ -444,7 +467,7 @@ it('keeps Flower defaults and runtime diagnostics reachable and respects read-on
 it('navigates through the mobile section picker to models and runtime diagnostics', async () => {
   await mount(390);
   await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
-  await page.getByRole('option', { name: 'Flower', exact: true }).click();
+  await page.getByRole('option', { name: 'Models & permissions', exact: true }).click();
   await expect.element(page.getByTestId('settings-section-ai')).toBeVisible();
   fixture.setReadinessSnapshot({ state: 'blocked', reason_code: 'store_integrity_error', retryable: false, safe_to_retry: false });
   await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
@@ -489,4 +512,95 @@ it.each([1280, 390, 320])('keeps a failed autosave draft and field geometry unti
   expect(host.querySelector('input[placeholder="/home/user"]')).toBe(field);
   expect(field.getBoundingClientRect().toJSON()).toEqual(geometry);
   expect(warnings.mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toHaveLength(0);
+});
+
+
+it('keeps an incomplete or reversed port range local until both ports are valid', async () => {
+  await mount(390);
+  const panel = await openSection('codespaces');
+  const start = page.getByRole('spinbutton', { name: 'Starting port', exact: true });
+  for (const value of ['', '1023', '21000', '22000', '20000.5']) {
+    await start.fill(value);
+    expect(panel.querySelector('#settings-port-min')?.getAttribute('aria-invalid')).toBe('true');
+  }
+  await new Promise(resolve => setTimeout(resolve, 800));
+  expect(fixture.requests.filter(request => request.init.method === 'PUT')).toHaveLength(0);
+  await start.fill('20007');
+  await expect.poll(() => fixture.settings().codespaces.code_server_port_min).toBe(20007);
+});
+
+it('requires confirmation of a changed writable path and preserves the original on cancel', async () => {
+  await mount(390);
+  const settings = fixture.settings();
+  const { runtime } = settings;
+  const scope = runtime.filesystem_scope!;
+  const original = { ...scope.roots[2], permissions: { read: true, write: true } };
+  const roots = scope.roots.map(root => root.id === original.id ? original : root);
+  fixture.context.mutateSettings({ ...settings, runtime: { ...runtime, filesystem_scope: { ...scope, roots } } });
+  await openSection('runtime');
+  for (const choice of ['Cancel', 'Allow writes']) {
+    await page.getByRole('button', { name: 'Edit directory', exact: true }).click();
+    await page.getByRole('dialog').getByRole('textbox', { name: 'Path', exact: true }).fill('/workspace/writable');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect.element(page.getByRole('dialog')).toHaveTextContent('/workspace/writable');
+    await page.getByRole('dialog').getByRole('button', { name: choice, exact: true }).click();
+    if (choice === 'Cancel') {
+      expect(fixture.settings().runtime.filesystem_scope!.roots[2]).toEqual(original);
+      expect(fixture.requests.filter(request => request.init.method === 'PUT')).toHaveLength(0);
+    }
+  }
+  await expect.poll(() => fixture.settings().runtime.filesystem_scope!.roots[2]).toMatchObject({ ...original, path: '/workspace/writable' });
+});
+
+it('samples active work when opening a maintenance confirmation and distinguishes a missing sample from zero', async () => {
+  await mount();
+  const refresh = vi.fn(async () => null);
+  Object.assign(fixture.context.runtimeUpdate.version, { refetchCurrentVersion: refresh });
+  fixture.context.runtimeService = () => undefined;
+  const agent = await openSection('agent');
+  expect(agent.textContent).not.toContain('No active work');
+  await page.getByRole('button', { name: 'Restart', exact: true }).click();
+  await expect.element(page.getByRole('dialog')).toHaveTextContent('Unknown');
+  expect(refresh).toHaveBeenCalled();
+});
+
+it.each(['runtime', 'codespaces', 'logging'] as const)('serializes %s drafts edited while a save is pending', async section => {
+  await mount();
+  const save = fixture.context.saveSettings;
+  let release!: () => void;
+  const first = new Promise<void>(resolve => { release = resolve; });
+  fixture.context.saveSettings = vi.fn(async patch => {
+    await first;
+    return save(patch);
+  });
+  await openSection(section);
+  const change = async (second: boolean) => {
+    if (section === 'runtime') await page.getByPlaceholder('/bin/bash').fill(second ? '/bin/sh' : '/bin/bash');
+    if (section === 'codespaces') await page.getByRole('spinbutton', { name: 'Starting port', exact: true }).fill(second ? '20002' : '20001');
+    if (section === 'logging') {
+      await page.getByRole('combobox', { name: second ? 'Level' : 'Format', exact: true }).click();
+      await page.getByRole('option', { name: second ? 'debug' : 'text', exact: true }).click();
+    }
+  };
+  await change(false);
+  await expect.poll(() => vi.mocked(fixture.context.saveSettings).mock.calls.length).toBe(1);
+  await change(true);
+  release();
+  await expect.poll(() => fixture.requests.filter(request => request.init.method === 'PUT').length).toBe(2);
+  const { runtime, codespaces, logging } = fixture.settings();
+  if (section === 'runtime') expect(runtime.shell).toBe('/bin/sh');
+  if (section === 'codespaces') expect(codespaces.code_server_port_min).toBe(20002);
+  if (section === 'logging') expect(logging).toEqual({ log_level: 'debug', log_format: 'text' });
+});
+
+it('keeps port editing available while a failed editor status read can be retried', async () => {
+  await mount();
+  const retry = vi.fn(async () => undefined);
+  fixture.context.refreshCodeRuntimeStatus = retry;
+  Object.assign(fixture.context.codeRuntimeStatus, { error: new Error('Editor offline') });
+  const panel = await openSection('codespaces');
+  expect(panel.querySelector('[role=alert]')?.textContent).toContain('Editor offline');
+  expect(panel.querySelector<HTMLInputElement>('#settings-port-min')?.disabled).toBe(false);
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  expect(retry).toHaveBeenCalledOnce();
 });

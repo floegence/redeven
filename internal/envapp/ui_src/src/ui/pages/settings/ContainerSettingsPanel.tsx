@@ -1,8 +1,10 @@
 import { createContainerOperationSession } from '../../services/containerOperationSession';
 import { useSettingsPanelHost } from '../../../../../../settings_ui/src/SettingsPanelHost';
+import { engineConfiguration, changedConfigurationKeys, type EngineProxyField } from './engineConfiguration';
+import { useSettingsSearchTarget } from '../../../../../../settings_ui/src/settingsSearch';
 import { SettingsSelect as Select } from './SettingsSelect';
 import { secureRandomUUID } from '@floegence/floe-webapp-core';
-import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, on, untrack } from 'solid-js';
+import { For, Index, Show, createEffect, createMemo, createResource, createSignal, onCleanup, on, untrack } from 'solid-js';
 import { Button, Input, Tabs, Tag, SettingsSection, SettingsList, SettingRow } from '@floegence/floe-webapp-core/ui';
 import { AlertTriangle, Eye, EyeOff, Info, Lock, Plus, Refresh, Trash } from '@floegence/floe-webapp-core/icons';
 import { SettingsResourceHeader, SettingsResourceList, SettingsResourceRow } from './SettingsResources';
@@ -20,11 +22,7 @@ import '../container-operation-dialogs.css';
 type ContainerServiceConfigurationDraft = Readonly<{
   baseRevision: string;
   content: string;
-  httpProxy: string;
-  httpsProxy: string;
-  noProxy: string;
-  revealHTTPProxy: boolean;
-  revealHTTPSProxy: boolean;
+  original: string;
 }>;
 
 type ContainerServiceConfigurationSection = 'general' | 'proxy' | 'credentials' | 'advanced';
@@ -85,7 +83,9 @@ export function ContainerSettingsPanel(props: { resource?: string }) {
   const choose = (id: string) => { if (!presented()) return; setSelected(id); env.openSettings('containers', id ? { resource: id } : undefined); };
   const [visited, setVisited] = createSignal<string[]>([]);
   createEffect(() => { const id = target(); if (id && ids().includes(id)) setVisited(old => old.includes(id) ? old : [...old, id]); });
-  return <div class="space-y-5 min-w-0" data-testid="container-settings-panel" aria-busy={services.loading}>
+  let serviceIndex!: HTMLDivElement;
+  useSettingsSearchTarget('containers', 'proxy', () => presented() && !target() ? serviceIndex : null);
+  return <div ref={serviceIndex} class="space-y-5 min-w-0" data-testid="container-settings-panel" aria-busy={services.loading}>
     <SettingsResourceHeader active={presented()} path={<Show when={target()}><div data-settings-resource-picker><Select section="containers" class="w-full" value={target()} onChange={choose}
         options={[{ value: '', label: i18n.t('containers.services.title') }, ...(serviceData() ?? []).map(service => ({ value: service.service_id, label: service.name })), ...(target() && !ids().includes(target()) ? [{ value: target(), label: i18n.t('settings.targetUnavailable'), disabled: true }] : [])]} ariaLabel={i18n.t('containers.services.title')} /></div></Show>}><div class="settings-resource-header">
       <Button data-settings-config-refresh size="icon" variant="ghost" icon={Refresh} disabled={services.loading || !ctx.canInteract()} onClick={() => { if (!presented() || !ctx.canInteract()) return; void refetch(); setRefreshRevision(value => value + 1); }} aria-label={i18n.t('common.actions.refresh')} title={i18n.t('common.actions.refresh')} />
@@ -136,7 +136,19 @@ function ContainerServiceSettings(props: { refreshRevision: number; service: Con
   const [serviceConfiguration, setServiceConfiguration] = createSignal<ContainerServiceConfiguration | null>(null);
   const serviceConfigurationTarget = () => props.service;
   const [serviceConfigurationSourceID, setServiceConfigurationSourceID] = createSignal<ContainerServiceConfigurationSourceID>('engine');
-  const selectedSourceDirty = () => dirtySources().has(serviceConfigurationSourceID());
+  const [pendingNames, setPendingNames] = createSignal(new Map<string, string>());
+  const unresolvedNames = () => serviceConfigurationSourceID() === 'docker_cli' && pendingNames().size > 0;
+  const invalidMapKey = (section: string, name: string, value: string) => {
+    const key = value.trim();
+    const entries = jsonObject(dockerCLIConfigurationDocument()?.[section]) ?? {};
+    return !key || (key !== name && Object.hasOwn(entries, key));
+  };
+  const invalidNames = () => unresolvedNames() && [...pendingNames()].some(([id, value]) => {
+    const divider = id.indexOf(':');
+    return invalidMapKey(id.slice(0, divider), id.slice(divider + 1), value);
+  });
+  const selectedSourceDirty = () => dirtySources().has(serviceConfigurationSourceID()) || unresolvedNames();
+  const pendingSection = () => [...pendingNames().keys()].some(id => id.startsWith('proxies:')) ? 'proxy' : 'credentials';
   const [serviceConfigurationMode, setServiceConfigurationMode] = createSignal<ContainerServiceConfigurationSection>('proxy');
   const [serviceConfigurationSecretsVisible, setServiceConfigurationSecretsVisible] = createSignal(false);
   const [serviceConfigurationDrafts, setServiceConfigurationDrafts] = createSignal<Partial<Record<ContainerServiceConfigurationSourceID, ContainerServiceConfigurationDraft>>>({});
@@ -159,6 +171,14 @@ function ContainerServiceSettings(props: { refreshRevision: number; service: Con
       ? parseDockerCLIConfiguration(serviceConfigurationDraft()?.content ?? '')
       : null
   ));
+  const engineDraft = createMemo(() => {
+    const source = serviceConfigurationSource();
+    const draft = serviceConfigurationDraft();
+    if (!draft || source?.source_id !== 'engine') return null;
+    return engineConfiguration(source.format, draft.content);
+  });
+  const draftInvalid = () => serviceConfigurationSourceID() === 'docker_cli'
+    ? invalidNames() || !dockerCLIConfigurationDocument() : !engineDraft();
   const customizedDockerCLIOutputFormatCount = createMemo(() => {
     const document = dockerCLIConfigurationDocument();
     return dockerCLIOutputFormats.filter(({ key }) => dockerCLIString(document, key).trim() !== '').length;
@@ -166,20 +186,29 @@ function ContainerServiceSettings(props: { refreshRevision: number; service: Con
   const configurationDraftFromSource = (source: ContainerServiceConfigurationSource): ContainerServiceConfigurationDraft => ({
     baseRevision: source.base_revision ?? '',
     content: source.content ?? '',
-    httpProxy: source.http_proxy ?? '',
-    httpsProxy: source.https_proxy ?? '',
-    noProxy: source.no_proxy ?? '',
-    revealHTTPProxy: false,
-    revealHTTPSProxy: false,
+    original: source.content ?? '',
   });
 
   const updateServiceConfigurationDraft = (update: Partial<ContainerServiceConfigurationDraft>) => {
     const sourceID = serviceConfigurationSourceID();
+    const draft = serviceConfigurationDraft();
+    if (!draft || !canSave() || busy() || review() || serviceConfigurationLoading()) return;
     setDirtySources(old => new Set(old).add(sourceID));
-    setServiceConfigurationDrafts((current) => ({
-      ...current,
-      [sourceID]: { ...(current[sourceID] ?? { baseRevision: '', content: '', httpProxy: '', httpsProxy: '', noProxy: '', revealHTTPProxy: false, revealHTTPSProxy: false }), ...update },
-    }));
+    setServiceConfigurationDrafts(current => ({ ...current, [sourceID]: { ...draft, ...update } }));
+  };
+
+  const updateProxy = (key: EngineProxyField, value: string) => {
+    const engine = engineDraft();
+    if (!engine) return;
+    try {
+      const content = engine.write(key, value);
+      const check = engineConfiguration(serviceConfigurationSource()!.format, content);
+      if (check?.read(key) !== value) throw new Error('Proxy patch did not round-trip');
+      updateServiceConfigurationDraft({ content });
+      setServiceConfigurationError('');
+    } catch {
+      setServiceConfigurationError(i18n.t('containers.services.proxySyncInvalid'));
+    }
   };
 
   const updateDockerCLIConfiguration = (mutate: (document: DockerCLIConfigurationDocument) => void) => {
@@ -194,16 +223,40 @@ function ContainerServiceSettings(props: { refreshRevision: number; service: Con
     else document[key] = value;
   });
 
-  const setDockerCLIMapEntry = (section: string, previousKey: string, key: string, value: unknown) => updateDockerCLIConfiguration((document) => {
-    const entries = { ...(jsonObject(document[section]) ?? {}) };
-    if (previousKey !== key) delete entries[previousKey];
-    if (key.trim() !== '') entries[key] = value;
-    if (Object.keys(entries).length === 0) delete document[section];
-    else document[section] = entries;
+  const setMapValue = (section: string, key: string, value: unknown) => updateDockerCLIConfiguration(document => {
+    document[section] = { ...jsonObject(document[section]), [key]: value };
   });
+
+  function MapKeyInput(row: { section: 'proxies' | 'credHelpers'; name: string; label: string }) {
+    const id = () => `${row.section}:${row.name}`;
+    const value = () => pendingNames().get(id()) ?? row.name;
+    const invalid = () => invalidMapKey(row.section, row.name, value());
+    function commit() {
+      const previousID = id();
+      if (invalid() || !pendingNames().has(previousID)) return;
+      const key = value().trim();
+      updateDockerCLIConfiguration(document => {
+        const entries = Object.entries(jsonObject(document[row.section]) ?? {});
+        document[row.section] = Object.fromEntries(entries.map(([name, entry]) => [name === row.name ? key : name, entry]));
+      });
+      clearPendingName(previousID);
+    }
+    return <div class="min-w-0 space-y-1">
+      <Input class="w-full" value={value()} aria-label={row.label} aria-invalid={invalid()}
+        onInput={event => setPendingNames(new Map(pendingNames()).set(id(), event.currentTarget.value))}
+        onBlur={commit} onChange={commit} />
+      <Show when={invalid()}><p role="alert" class="text-xs text-destructive">{i18n.t('containers.services.mapKeyInvalid')}</p></Show>
+    </div>;
+  }
+  function clearPendingName(id: string) {
+    const next = new Map(pendingNames());
+    next.delete(id);
+    setPendingNames(next);
+  }
 
   const removeDockerCLIMapEntry = (section: string, key: string) => updateDockerCLIConfiguration((document) => {
     const entries = { ...(jsonObject(document[section]) ?? {}) };
+    clearPendingName(`${section}:${key}`);
     delete entries[key];
     if (Object.keys(entries).length === 0) delete document[section];
     else document[section] = entries;
@@ -245,6 +298,7 @@ function ContainerServiceSettings(props: { refreshRevision: number; service: Con
       setServiceConfigurationDrafts(previous => Object.fromEntries(configuration.sources.map(source => [source.source_id,
         dirtySources().has(source.source_id) && source.source_id !== resetSource ? previous[source.source_id] : configurationDraftFromSource(source),
       ])));
+      if (resetSource === 'docker_cli') setPendingNames(new Map());
       if (resetSource) { setDirtySources(previous => { const next = new Set(previous); next.delete(resetSource); return next; }); setPendingSource(undefined); }
       // IMPORTANT: Refresh and discard keep the user's source and subsection
       // when still available. Neither action navigates back to the first tab.
@@ -271,8 +325,9 @@ function ContainerServiceSettings(props: { refreshRevision: number; service: Con
     const service = serviceConfigurationTarget();
     const source = serviceConfigurationSource();
     const draft = serviceConfigurationDraft();
-    if (!service || !source || !draft || !draft.baseRevision || !selectedSourceDirty() || !canSave() || busy()) return;
-    const mode = serviceConfigurationMode();
+    if (!service || !source || !draft || !draft.baseRevision || !selectedSourceDirty() || !canSave() || busy() || serviceConfigurationLoading()) return;
+    if (unresolvedNames() || draftInvalid() || !serviceConfigurationSourceEditable()) return;
+    const proxyOnly = !source.sections.includes('advanced') && source.source_id === 'engine';
     const request = {
       engine: service.engine,
       service_id: service.service_id,
@@ -281,10 +336,10 @@ function ContainerServiceSettings(props: { refreshRevision: number; service: Con
       // IMPORTANT: A retained draft keeps its original CAS base across Refresh.
       // A new source revision never authorizes overwriting external edits.
       base_revision: draft.baseRevision,
-      mode: source.source_id === 'docker_cli' || mode === 'advanced' ? 'document' : 'proxy',
+      mode: proxyOnly ? 'proxy' : 'document',
       apply_mode: applyMode,
-      ...(source.source_id !== 'docker_cli' && mode === 'proxy'
-        ? { http_proxy: draft.httpProxy, https_proxy: draft.httpsProxy, no_proxy: draft.noProxy }
+      ...(proxyOnly
+        ? { http_proxy: engineDraft()?.read('httpProxy'), https_proxy: engineDraft()?.read('httpsProxy'), no_proxy: engineDraft()?.read('noProxy') }
         : { content: draft.content }),
     };
     const admitted = capture(), presentation = presentationRevision;
@@ -340,15 +395,27 @@ function ContainerServiceSettings(props: { refreshRevision: number; service: Con
     finally { if (admitted()) setBusy(false); }
   };
   createEffect(on(() => props.refreshRevision, () => { if (props.active()) void reconcile(); }, { defer: true }));
+  const reviewedChanges = createMemo(() => {
+    const source = serviceConfigurationSource(), draft = serviceConfigurationDraft();
+    return review() && source && draft ? changedConfigurationKeys(source.format, draft.original, draft.content) : [];
+  });
   // IMPORTANT: The global settings page owns scrolling; configuration fields
   // stay in natural flow and do not recreate the work surface's dialog viewport.
   return <section class="container-settings-configuration space-y-4" aria-label={i18n.t('containers.services.configurationTitle', { name: props.service.name })}>
-    <Show when={props.service.configuration.mode === 'local' && ((serviceConfiguration()?.sources.length ?? 0) > 1 || dirty())}><header class="flex flex-wrap items-center gap-2">
+    <Show when={props.service.configuration.mode === 'local' && ((serviceConfiguration()?.sources.length ?? 0) > 1 || dirty() || unresolvedNames())}><header class="flex flex-wrap items-center gap-2">
       {/* IMPORTANT: The dialog header refreshes inventory and reconciles this
           exact editor; it cannot replace drafts or replay uncertain writes. */}
       <Show when={(serviceConfiguration()?.sources.length ?? 0) > 1}><Tabs class="min-w-0 flex-1" items={(serviceConfiguration()?.sources ?? []).map((source) => ({ id: source.source_id, label: i18n.t(source.source_id === 'docker_cli' ? 'containers.services.dockerCLI' : 'containers.services.engineConfiguration'), disabled: !canSave() || busy() || !!review() || serviceConfigurationLoading() }))} activeId={serviceConfigurationSourceID()} onChange={(id) => { if (canSave() && !busy() && !review() && !serviceConfigurationLoading()) selectServiceConfigurationSource(id as ContainerServiceConfigurationSourceID); }} size="md" ariaLabel={i18n.t('containers.services.configurationTitle', { name: serviceConfigurationTarget()?.name ?? '' })} features={{ indicator: { mode: 'pill' } }} /></Show>
         <Show when={selectedSourceDirty()}><Button size="sm" variant="ghost" disabled={busy() || uncertain() || !current()} onClick={() => void openServiceConfiguration(props.service, serviceConfigurationSourceID())}>{i18n.t('filePreview.discardChanges')}</Button></Show>
     </header></Show>
+    <Show when={invalidNames() && serviceConfigurationMode() !== pendingSection()}>
+      <div role="alert" class="flex flex-wrap items-center gap-2 text-sm text-destructive">
+        {i18n.t('containers.services.mapKeyInvalid')}
+        <Button variant="outline" size="sm" onClick={() => setServiceConfigurationMode(pendingSection())}>
+          {i18n.t(pendingSection() === 'proxy' ? 'containers.services.proxies' : 'containers.services.credentials')}
+        </Button>
+      </div>
+    </Show>
     <Show when={uncertain()}><p role="alert">{i18n.t('settings.operationUnknown')}</p></Show>
     <fieldset class="min-w-0 space-y-4" aria-busy={serviceConfigurationLoading()} disabled={!canSave() || busy() || !!review() || serviceConfigurationLoading()}>
       <Show when={props.service.configuration.mode === 'local'} fallback={<div class="container-service-config-unavailable"><AlertTriangle class="h-5 w-5" /><strong>{i18n.t('containers.services.configurationUnavailable')}</strong></div>}>
@@ -362,7 +429,8 @@ function ContainerServiceSettings(props: { refreshRevision: number; service: Con
               <Show when={source.status === 'missing'}><div class="container-service-config-note"><Info class="h-4 w-4" />{i18n.t('containers.services.fileWillBeCreated')}</div></Show>
               <Show when={source.status === 'invalid'}><div class="container-service-config-note container-service-config-note--warning"><AlertTriangle class="h-4 w-4" />{i18n.t(source.source_id === 'docker_cli' ? 'containers.services.dockerCLIInvalid' : 'containers.services.configurationInvalid')}</div></Show>
               <Show when={source.status !== 'permission' && source.status !== 'unsupported'} fallback={<div class="container-service-config-unavailable"><AlertTriangle class="h-5 w-5" /><strong>{i18n.t(`containers.services.sourceStates.${source.status}` as Parameters<typeof i18n.t>[0])}</strong></div>}>
-                <Show when={serviceConfigurationSections().length > 1}><Tabs items={serviceConfigurationSections().map((section) => ({ id: section, label: i18n.t(section === 'general' ? 'containers.services.general' : section === 'proxy' ? 'containers.services.proxies' : section === 'credentials' ? 'containers.services.credentials' : 'containers.services.advanced') }))} activeId={serviceConfigurationMode()} onChange={(id) => setServiceConfigurationMode(id as ContainerServiceConfigurationSection)} size="sm" ariaLabel={i18n.t('containers.services.configurationTitle', { name: serviceConfigurationTarget()?.name ?? '' })} features={{ indicator: { mode: 'pill' } }} /></Show>
+                <Show when={serviceConfigurationSections().length > 1}><Tabs items={serviceConfigurationSections().map((section) => ({ id: section, disabled: section === 'advanced' && invalidNames(), label: i18n.t(section === 'general' ? 'containers.services.general' : section === 'proxy' ? 'containers.services.proxies' : section === 'credentials' ? 'containers.services.credentials' : 'containers.services.advanced') }))} activeId={serviceConfigurationMode()} onChange={(id) => setServiceConfigurationMode(id as ContainerServiceConfigurationSection)} size="sm" ariaLabel={i18n.t('containers.services.configurationTitle', { name: serviceConfigurationTarget()?.name ?? '' })} features={{ indicator: { mode: 'pill' } }} /></Show>
+                <Show when={source.source_id === 'engine' && !engineDraft()}><p class="text-sm text-destructive" role="alert">{i18n.t('containers.services.proxySyncInvalid')}</p></Show>
                 <Show when={source.source_id === 'docker_cli'} fallback={
                   <Show when={serviceConfigurationMode() === 'proxy'} fallback={<div class="container-service-config-editor"><TextFilePreviewPane path={source.display_path} descriptor={{ mode: 'text', textPresentation: 'code', language: source.format, wrapText: false }} text={source.content ?? ''} draftText={serviceConfigurationDraft()?.content ?? ''} editing onDraftChange={(content) => updateServiceConfigurationDraft({ content })} /></div>}>
                     <SettingsList>
@@ -370,7 +438,7 @@ function ContainerServiceSettings(props: { refreshRevision: number; service: Con
                         { key: 'httpProxy', label: 'containers.services.httpProxy', placeholder: 'http://proxy.example.com:3128' },
                         { key: 'httpsProxy', label: 'containers.services.httpsProxy', placeholder: 'https://proxy.example.com:3129' },
                         { key: 'noProxy', label: 'containers.services.noProxy', placeholder: 'localhost,127.0.0.1,.example.com' },
-                      ] as const}>{field => <SettingRow title={i18n.t(field.label)} control={<Input class="w-full sm:w-64" aria-label={i18n.t(field.label)} value={serviceConfigurationDraft()?.[field.key] ?? ''} onInput={event => updateServiceConfigurationDraft({ [field.key]: event.currentTarget.value })} placeholder={field.placeholder} autocomplete="off" />} />}</For>
+                      ] as const}>{field => <SettingRow title={i18n.t(field.label)} control={<div class="container-config-field w-full md:w-64"><Input class="w-full" aria-label={i18n.t(field.label)} disabled={!engineDraft()} value={engineDraft()?.read(field.key) ?? ''} onInput={event => updateProxy(field.key, event.currentTarget.value)} placeholder={field.placeholder} autocomplete="off" /></div>} />}</For>
                     </SettingsList>
                   </Show>
                 }>
@@ -400,20 +468,31 @@ function ContainerServiceSettings(props: { refreshRevision: number; service: Con
                         <Button size="sm" variant="ghost" aria-label={i18n.t(serviceConfigurationSecretsVisible() ? 'containers.run.hideValue' : 'containers.run.showValue')} onClick={() => setServiceConfigurationSecretsVisible(visible => !visible)}>{serviceConfigurationSecretsVisible() ? <EyeOff class="h-3.5 w-3.5" /> : <Eye class="h-3.5 w-3.5" />}</Button>
                         <Button size="sm" variant="outline" icon={Plus} onClick={() => addDockerCLIMapEntry('proxies', Object.keys(jsonObject(document().proxies) ?? {}).length === 0 ? 'default' : 'https://docker.example.com:2376', {})}>{i18n.t('containers.services.addProfile')}</Button>
                       </div>}>
-                        <For each={Object.keys(jsonObject(document().proxies) ?? {})}>{target => { const profile = () => jsonObject((jsonObject(document().proxies) ?? {})[target]) ?? {}; return <SettingsList>
-                          <SettingRow title={i18n.t('containers.services.proxyTarget')} control={<Button size="sm" variant="ghost-destructive" aria-label={i18n.t('containers.services.removeProfile')} onClick={() => removeDockerCLIMapEntry('proxies', target)}><Trash class="h-3.5 w-3.5" /></Button>}><Input class="w-full" value={target} onChange={event => setDockerCLIMapEntry('proxies', target, event.currentTarget.value, profile())} aria-label={i18n.t('containers.services.proxyTarget')} /></SettingRow>
-                          <For each={['httpProxy', 'httpsProxy', 'ftpProxy', 'allProxy', 'noProxy'] as const}>{key => <SettingRow title={i18n.t(`containers.services.proxyFields.${key}` as Parameters<typeof i18n.t>[0])} control={<Input class="w-full sm:w-64" aria-label={i18n.t(`containers.services.proxyFields.${key}` as Parameters<typeof i18n.t>[0])} type={key === 'noProxy' || serviceConfigurationSecretsVisible() ? 'text' : 'password'} value={typeof profile()[key] === 'string' ? profile()[key] as string : ''} onInput={event => setDockerCLIMapEntry('proxies', target, target, objectWithString(profile(), key, event.currentTarget.value))} placeholder={i18n.t(key === 'noProxy' ? 'containers.services.proxyBypassPlaceholder' : 'containers.services.proxyURLPlaceholder')} autocomplete="new-password" />} />}</For>
-                        </SettingsList>; }}</For>
+                        <Index each={Object.keys(jsonObject(document().proxies) ?? {})}>{target => { const profile = () => jsonObject((jsonObject(document().proxies) ?? {})[target()]) ?? {}; return <SettingsList>
+                          <SettingRow class="container-config-map-row" title={i18n.t('containers.services.proxyTarget')} control={<Button size="sm" variant="ghost-destructive" aria-label={i18n.t('containers.services.removeProfile')} onClick={() => removeDockerCLIMapEntry('proxies', target())}><Trash class="h-3.5 w-3.5" /></Button>}><MapKeyInput section="proxies" name={target()} label={i18n.t('containers.services.proxyTarget')} /></SettingRow>
+                          <For each={['httpProxy', 'httpsProxy', 'ftpProxy', 'allProxy', 'noProxy'] as const}>{key => <SettingRow title={i18n.t(`containers.services.proxyFields.${key}` as Parameters<typeof i18n.t>[0])} control={<div class="container-config-field w-full md:w-64"><Input class="w-full" aria-label={i18n.t(`containers.services.proxyFields.${key}` as Parameters<typeof i18n.t>[0])} type={key === 'noProxy' || serviceConfigurationSecretsVisible() ? 'text' : 'password'} value={typeof profile()[key] === 'string' ? profile()[key] as string : ''} onInput={event => setMapValue('proxies', target(), objectWithString(profile(), key, event.currentTarget.value))} placeholder={i18n.t(key === 'noProxy' ? 'containers.services.proxyBypassPlaceholder' : 'containers.services.proxyURLPlaceholder')} autocomplete="new-password" /></div>} />}</For>
+                        </SettingsList>; }}</Index>
                         <Show when={Object.keys(jsonObject(document().proxies) ?? {}).length === 0}><p class="text-xs text-muted-foreground">{i18n.t('containers.services.noProxyProfiles')}</p></Show>
                       </SettingsSection>
                     </Show>
                     <Show when={serviceConfigurationMode() === 'credentials'}>
                       <p class="text-xs text-muted-foreground">{i18n.t('containers.services.credentialsScope')}</p>
-                      <SettingsList><SettingRow title={i18n.t('containers.services.credentialStore')} control={<Input class="w-full sm:w-64" aria-label={i18n.t('containers.services.credentialStore')} value={dockerCLIString(document(), 'credsStore')} onInput={event => setDockerCLIString('credsStore', event.currentTarget.value)} placeholder={i18n.t('containers.services.credentialStorePlaceholder')} autocomplete="off" />} /></SettingsList>
+                      <SettingsList><SettingRow title={i18n.t('containers.services.credentialStore')} control={<div class="container-config-field w-full md:w-64"><Input class="w-full" aria-label={i18n.t('containers.services.credentialStore')} value={dockerCLIString(document(), 'credsStore')} onInput={event => setDockerCLIString('credsStore', event.currentTarget.value)} placeholder={i18n.t('containers.services.credentialStorePlaceholder')} autocomplete="off" /></div>} /></SettingsList>
                       <SettingsSection title={i18n.t('containers.services.credentialHelpers')} actions={<Button size="sm" variant="outline" icon={Plus} onClick={() => addDockerCLIMapEntry('credHelpers', 'registry.example.com', '')}>{i18n.t('containers.services.addHelper')}</Button>}>
-                        <For each={Object.keys(jsonObject(document().credHelpers) ?? {})}>{registry => { const helper = () => (jsonObject(document().credHelpers) ?? {})[registry]; return <SettingsList><SettingRow title={i18n.t('containers.services.registry')} control={<Button size="sm" variant="ghost-destructive" aria-label={i18n.t('containers.services.removeHelper')} onClick={() => removeDockerCLIMapEntry('credHelpers', registry)}><Trash class="h-3.5 w-3.5" /></Button>}>
-                          <div class="grid min-w-0 gap-3 sm:grid-cols-2"><Input value={registry} onChange={event => setDockerCLIMapEntry('credHelpers', registry, event.currentTarget.value, helper())} aria-label={i18n.t('containers.services.registry')} /><Input value={typeof helper() === 'string' ? helper() as string : ''} onInput={event => setDockerCLIMapEntry('credHelpers', registry, registry, event.currentTarget.value)} placeholder={i18n.t('containers.services.credentialStorePlaceholder')} aria-label={i18n.t('containers.services.credentialHelper')} /></div>
-                        </SettingRow></SettingsList>; }}</For>
+                        <Index each={Object.keys(jsonObject(document().credHelpers) ?? {})}>{registry => {
+                          const helper = () => (jsonObject(document().credHelpers) ?? {})[registry()];
+                          const removeLabel = () => `${i18n.t('containers.services.removeHelper')} · ${registry()}`;
+                          return <SettingsList>
+                            <SettingRow class="container-config-map-row" title={i18n.t('containers.services.registry')} control={
+                              <Button size="sm" variant="ghost-destructive" aria-label={removeLabel()} title={removeLabel()} onClick={() => removeDockerCLIMapEntry('credHelpers', registry())}><Trash class="h-3.5 w-3.5" /></Button>
+                            }>
+                              <MapKeyInput section="credHelpers" name={registry()} label={i18n.t('containers.services.registry')} />
+                            </SettingRow>
+                            <SettingRow title={i18n.t('containers.services.credentialHelper')}>
+                              <Input class="w-full" value={typeof helper() === 'string' ? helper() as string : ''} onInput={event => setMapValue('credHelpers', registry(), event.currentTarget.value)} placeholder={i18n.t('containers.services.credentialStorePlaceholder')} aria-label={i18n.t('containers.services.credentialHelper')} />
+                            </SettingRow>
+                          </SettingsList>;
+                        }}</Index>
                       </SettingsSection>
                       <SettingsSection title={i18n.t('containers.services.signedInRegistries')} description={i18n.t('containers.services.registryCredentialsProtected')}><Show when={(source.protected_registries?.length ?? 0) > 0} fallback={<p class="text-xs text-muted-foreground">{i18n.t('containers.services.noSignedInRegistries')}</p>}><div class="flex flex-wrap gap-2"><For each={source.protected_registries}>{registry => <Tag tone="soft" size="sm">{registry}</Tag>}</For></div></Show></SettingsSection>
                     </Show>
@@ -427,6 +506,10 @@ function ContainerServiceSettings(props: { refreshRevision: number; service: Con
       </Show>
     </fieldset>
     <Show when={review()}>{value => <SettingsSection title={i18n.t('containers.review.title')} aria-label={i18n.t('containers.review.title')}>
+      <Show when={reviewedChanges().length}>
+        <p class="text-xs font-medium text-muted-foreground">{i18n.t('containers.services.changedSettings')}</p>
+        <ul class="flex flex-wrap gap-2"><For each={reviewedChanges()}>{key => <li class="max-w-full break-all rounded-md bg-muted px-2 py-1 font-mono text-xs">{key}</li>}</For></ul>
+      </Show>
       <For each={value().preflight.plan.summary ?? []}>{summary => <p class="text-sm">{summary}</p>}</For>
       <For each={value().preflight.plan.risk_flags ?? []}>{flag => <SettingRow tone="warning" title={flag.title} description={flag.detail} />}</For>
       <div class="flex flex-wrap justify-end gap-2"><Button variant="outline" onClick={() => setReview(null)}>{i18n.t('containers.actions.cancel')}</Button>
@@ -437,8 +520,8 @@ function ContainerServiceSettings(props: { refreshRevision: number; service: Con
     {/* IMPORTANT: Idle sources have no commit actions, even when another source
         has a retained draft. Submission rechecks this same exact-source gate. */}
     <Show when={!review() && selectedSourceDirty() && props.service.configuration.mode === 'local'}><div class="flex flex-wrap justify-end gap-2">
-      <Button variant="outline" disabled={!canSave() || busy() || !serviceConfigurationSourceEditable() || serviceConfigurationLoading()} onClick={() => void submitServiceConfiguration('save')}>{i18n.t('containers.services.save')}</Button>
-      <Show when={serviceConfigurationSource()?.apply_modes.includes('save_and_restart')}><Button disabled={!canSave() || busy() || !serviceConfigurationSourceEditable() || !props.service?.capabilities.restart || serviceConfigurationLoading()} onClick={() => void submitServiceConfiguration('save_and_restart')}>{i18n.t('containers.services.saveRestart')}</Button></Show>
+      <Button variant="outline" disabled={!canSave() || busy() || draftInvalid() || !serviceConfigurationSourceEditable() || serviceConfigurationLoading()} onClick={() => void submitServiceConfiguration('save')}>{i18n.t('containers.services.save')}</Button>
+      <Show when={serviceConfigurationSource()?.apply_modes.includes('save_and_restart')}><Button disabled={!canSave() || busy() || draftInvalid() || !serviceConfigurationSourceEditable() || !props.service?.capabilities.restart || serviceConfigurationLoading()} onClick={() => void submitServiceConfiguration('save_and_restart')}>{i18n.t('containers.services.saveRestart')}</Button></Show>
     </div></Show>
   </section>;
 }

@@ -76,7 +76,15 @@ export function StorageTasks(props: ManagementProps) {
     <Show when={!loading() && !failed() && !items().length}><p class="storage-overview-note">{i18n.t('storage.noWorkingFiles')}</p></Show>
     <Show when={cursor()}><Button size="sm" variant="outline" disabled={loading()} onClick={() => void load(true)}>{i18n.t('storage.loadMore')}</Button></Show>
     <ConfirmDialog open={props.active && !!selected()} onOpenChange={open => { if (!open && !cleaning()) setSelected(null); }} title={i18n.t('storage.clearWorkingFiles')} confirmText={i18n.t('storage.clearWorkingFiles')} cancelText={i18n.t('common.actions.cancel')} variant="destructive" loading={cleaning()} onConfirm={() => void clean()}>
-      <p class="storage-confirm-target">{selected() ? title(selected()!) : ''}</p><p>{i18n.t('storage.workingCleanupScope')}</p>
+      <Show when={selected()}>{item => <>
+        <p class="storage-confirm-target">{title(item())}</p>
+        <code class="block select-text break-all text-xs">{item().id}</code>
+        <dl class="my-3 flex flex-wrap gap-x-6 gap-y-1 text-xs">
+          <div class="flex gap-2"><dt class="text-muted-foreground">{i18n.t('storage.files')}</dt><dd>{item().files.toLocaleString(i18n.locale())}</dd></div>
+          <div class="flex gap-2"><dt class="text-muted-foreground">{i18n.t('storage.fileSize')}</dt><dd>{formatStorageBytes(item().bytes, i18n.locale())}</dd></div>
+        </dl>
+        <p>{i18n.t('storage.workingCleanupScope')}</p>
+      </>}</Show>
     </ConfirmDialog>
   </div>;
 }

@@ -50,6 +50,7 @@ export function EnvSettingsDialog(props: {
     return () => setResourceHeader(previous => previous === content ? null : previous);
   };
   const target = props.session.target;
+  const presented = createMemo(() => props.session.present() && !!target());
   const returnToCategory = () => {
     const current = target();
     if (!props.session.present() || !current) return;
@@ -82,23 +83,40 @@ export function EnvSettingsDialog(props: {
           personalDefaults={(snapshot, accept, reload) => <ConversationDefaultsSettings adapter={owner()} snapshot={snapshot()} copy={copy()} canEdit={ctx.canInteract() && !!env.env()?.permissions?.can_read && !!env.env()?.permissions?.can_write && !!env.env()?.permissions?.can_execute} active={props.session.present() && target()?.section === 'ai'} scope={scope()} generation={env.resourceCacheAccess?.().generation ?? 0} reload={reload} onSaved={saved => { accept(saved); env.bumpSettingsSeq(); }} />} /></div>
       : kind === 'extensions' ? <Show when={owner().extensions}>{extensions => <FlowerExtensionsSurface presentation="embedded" active={props.session.present() && target()?.section === 'extensions' && supported()} adapter={extensions()} i18n={copy().extensions} />}</Show>
       : <div class="redeven-settings-stack"><FlowerComputerUseSettings adapter={owner()} copy={copy()} canEdit={ctx.canAdmin() && ctx.canInteract()} active={props.session.present() && target()?.section === 'browser'} root={!target()?.resource && !hosted('browser')} revision={env.settingsSeq()} onChanged={env.bumpSettingsSeq} unavailable={i18n.t('settings.targetUnavailable')}>
-          {panel('browser', () => <div class="redeven-settings-stack"><BrowserDisplaySettings /><FlowerComputerConnections embedded open={props.session.present() && target()?.section === 'browser' && !target()?.resource} threadID="" adapter={owner()} copy={copy().computer} onOpenChange={open => { if (!open) props.session.close(); }} /></div>)()}
+          {panel('browser', () => <div class="redeven-settings-stack"><BrowserDisplaySettings /><FlowerComputerConnections embedded open={props.session.present() && target()?.section === 'browser' && !target()?.resource} threadID="" adapter={owner()} copy={copy().computer}
+            onOpenFlower={() => { props.session.close(); env.openSurface('ai', { focus: true, openStrategy: 'focus_latest_or_create' }); }}
+            onOpenChange={open => { if (!open) props.session.close(); }} /></div>)()}
         </FlowerComputerUseSettings></div>
     }</Show></Show>;
   };
   const Recovery = () => {
     const ctx = useEnvSettingsPage();
     const controller = env.aiReadinessController ?? createAIReadinessController();
+    const settings = () => ctx.settings.error ? null : ctx.settings();
+    const canAdmin = createMemo(() => ctx.canAdmin() && ctx.canInteract() && props.session.present() && target()?.section === 'flower_recovery');
     return <div>
-      <AIReadinessSettingsSection controller={controller} canAdmin={ctx.canAdmin() && ctx.canInteract() && props.session.present() && target()?.section === 'flower_recovery'} endpointID={env.env_id()} namespacePublicID={env.env()?.namespace_public_id ?? ''} modelID={ctx.settings()?.ai?.current_model_id ?? ''} modelOptions={(ctx.settings()?.ai?.providers ?? []).flatMap(provider => (provider.models ?? []).map(model => ({ id: `${provider.id}/${model.model_name}`, label: `${provider.name} · ${model.model_name}` })))} permissionType={ctx.settings()?.ai?.permission_type ?? 'approval_required'} workingDir={ctx.settings()?.runtime?.agent_home_dir ?? ''} />
+      <AIReadinessSettingsSection controller={controller} canAdmin={canAdmin()} endpointID={env.env_id()} namespacePublicID={env.env()?.namespace_public_id ?? ''} modelID={settings()?.ai?.current_model_id ?? ''} modelOptions={(settings()?.ai?.providers ?? []).flatMap(provider => (provider.models ?? []).map(model => ({ id: `${provider.id}/${model.model_name}`, label: `${provider.name} · ${model.model_name}` })))} permissionType={settings()?.ai?.permission_type ?? 'approval_required'} workingDir={settings()?.runtime?.agent_home_dir ?? ''} />
     </div>;
   };
   const panels: Partial<Record<EnvSettingsSection, () => JSX.Element>> = {
     appearance: () => <AppearanceSettings onThemeSourceChange={props.onThemeSourceChange} onShellThemeChange={props.onShellThemeChange} onOpenDesignThread={thread => { props.session.close(); env.openFlowerConversation(thread); }} />,
     storage: () => {
       const ctx = useEnvSettingsPage();
-      return <StorageSettings canClean={ctx.canInteract() && !!env.env()?.permissions?.can_read && !!env.env()?.permissions?.can_write && !!env.env()?.permissions?.can_execute} canAdmin={ctx.canAdmin() && ctx.canInteract()} active={props.session.present() && target()?.section === 'storage'} scope={scope()} onManage={destination => {
-        if (!ctx.canAdmin() || !ctx.canInteract() || !props.session.present() || target()?.section !== 'storage') return;
+      // Async inventory reads and tooltip handlers also consult these predicates.
+      // Own their reactive computations here, before leaving the render scope.
+      const active = createMemo(() => props.session.present() && target()?.section === 'storage');
+      const unavailable = createMemo(() => {
+        if (ctx.protocol.status() !== 'connected') return 'disconnected';
+        if (ctx.settings.error) return 'failed';
+        if (!ctx.canInteract()) return 'loading';
+      });
+      const canClean = createMemo(() => {
+        const permissions = env.env()?.permissions;
+        return ctx.canInteract() && !!permissions?.can_read && !!permissions?.can_write && !!permissions?.can_execute;
+      });
+      return <StorageSettings canClean={canClean()} canAdmin={ctx.canAdmin()} unavailable={unavailable()}
+        active={active()} scope={scope()} onManage={destination => {
+        if (!ctx.canAdmin() || !ctx.canInteract() || !active()) return;
         if (destination.kind === 'settings') { props.session.open({ section: destination.section }); return; }
         if (destination.kind === 'apps') { props.onOpenPluginCenter(); return; }
         props.session.close();
@@ -123,7 +141,7 @@ export function EnvSettingsDialog(props: {
   };
   // IMPORTANT: Outside clicks use Floe's modal stack and the same retained close
   // path as X/Escape. Closing must neither save drafts nor activate background UI.
-  return <SettingsDialog closeOnBackdropClick globalZIndex={ENV_APP_FLOATING_LAYER.productModal} open={target() !== null} present={props.session.present()} title={i18n.t('settings.runtimeTitle')} closeLabel={i18n.t('common.actions.close')}
+  return <SettingsDialog section={target()?.section} closeOnBackdropClick globalZIndex={ENV_APP_FLOATING_LAYER.productModal} open={target() !== null} present={props.session.present()} title={i18n.t('settings.runtimeTitle')} closeLabel={i18n.t('common.actions.close')}
     header={<div data-floe-dialog-header class="redeven-env-settings-dialog-header">
       <div class="redeven-env-settings-dialog-header-main">{header()}</div>
       <Button variant="ghost" size="icon" class="redeven-env-settings-dialog-close shrink-0" aria-label={i18n.t('common.actions.close')} onClick={() => props.session.close()}><X class="h-4 w-4" /></Button>
@@ -134,7 +152,7 @@ export function EnvSettingsDialog(props: {
     <div class="h-full min-h-0" hidden={!supported()} inert={!supported()}>
       {/* IMPORTANT: Keep the header origin fixed at every depth. Breadcrumbs
           and selectors own navigation; never insert a leading Back button. */}
-      <SettingsResourceHeaderContext.Provider value={publishResourceHeader}><Show when={scope()} keyed>{(_scope) => <EnvSettingsPage resourcePath={resourceHeader()?.path} onCategoryParent={returnToCategory} resourceHeader={resourceHeader()?.actions} panels={panels} initialSection={(target()?.section ?? 'appearance') as EnvSettingsSection} onNavigate={section => props.session.open({ section })} onHeaderChange={content => setHeader(() => content)} />}</Show></SettingsResourceHeaderContext.Provider>
+      <SettingsResourceHeaderContext.Provider value={publishResourceHeader}><Show when={scope()} keyed>{(_scope) => <EnvSettingsPage present={presented()} resourcePath={resourceHeader()?.path} onCategoryParent={returnToCategory} resourceHeader={resourceHeader()?.actions} panels={panels} initialSection={(target()?.section ?? 'appearance') as EnvSettingsSection} onNavigate={section => { if (props.session.present() && target()) props.session.open({ section }); }} onHeaderChange={content => setHeader(() => content)} />}</Show></SettingsResourceHeaderContext.Provider>
     </div>
     <Show when={!supported()}><p role="alert">{i18n.t('settings.targetUnavailable')}</p></Show>
   </SettingsDialog>;

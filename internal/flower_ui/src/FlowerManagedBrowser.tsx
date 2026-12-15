@@ -27,6 +27,7 @@ export function FlowerManagedBrowser(props: {
   const [busy, setBusy] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
+  const [reading, setReading] = createSignal(false);
   let disposed = false;
   let observation = 0;
   let resumeAfterInstall = false;
@@ -34,7 +35,7 @@ export function FlowerManagedBrowser(props: {
   createEffect(on(() => props.continuationKey, () => { resumeAfterInstall = false; }, { defer: true }));
   const accept = (value: FlowerBrowserInstallationSnapshot) => {
     if (disposed) return;
-    observation++; setStatus(value);
+    observation++; setStatus(value); setReading(false);
     if (!props.onContinue || continuationKey !== props.continuationKey || value.desktop_error
       || (!value.transfer_active && (value.state === 'failed' || value.state === 'cancelled'))) resumeAfterInstall = false;
     if (value.state === 'installed' && value.launch.state === 'ready' && value.enabled && !value.transfer_active && resumeAfterInstall) {
@@ -46,15 +47,17 @@ export function FlowerManagedBrowser(props: {
   const unsubscribe = management.subscribeBrowserInstallation?.(accept);
   onCleanup(() => { disposed = true; resumeAfterInstall = false; unsubscribe?.(); });
   const active = () => Boolean(status()?.transfer_active) || activeStates.has(status()?.state ?? '');
-  const editable = () => props.canMutate && !busy() && !saving();
+  const editable = () => props.canMutate && !busy() && !saving() && !reading();
   const size = (bytes: number) => String(Math.ceil(bytes / 1_000_000));
   const load = async () => {
+    if (reading() || busy() || saving()) return;
     const version = ++observation;
+    setReading(true); setFailed(false);
     try {
       const value = await management.loadBrowserInstallation!();
       if (disposed || version !== observation) return;
       accept(value); setFailed(false);
-    } catch { if (!disposed && version === observation) setFailed(true); }
+    } catch { if (!disposed && version === observation) { setFailed(true); setReading(false); } }
   };
   void load();
   const setEnabled = async (enabled: boolean) => {
@@ -99,16 +102,16 @@ export function FlowerManagedBrowser(props: {
     installing: props.copy.browserInstalling, failed: props.copy.browserInstallFailed, cancelled: props.copy.browserCancelled,
   } as Record<string, string>)[status()?.state ?? ''] ?? props.copy.checking;
   return <section class="flower-browser-install" aria-label={props.copy.managed}>
-    <div class="flower-browser-enable-row" data-floe-surface="raised">
-      <span class="flower-computer-capability-icon" aria-hidden="true"><FlowerComputerBrandIcon kind="chromium" /></span>
-      <div><h3>{props.copy.browserEnable}</h3><p>{status()?.enabled === false ? props.copy.browserDisabledHint : props.copy.browserEnabledHint}</p></div>
-      <Switch aria-label={props.copy.browserEnable} checked={status()?.enabled ?? true}
-        disabled={!props.canMutate || saving() || !status()} onChange={enabled => void setEnabled(enabled)} />
-    </div>
-    <Show when={status()} fallback={<p role="status" class="flower-computer-description">{failed() ? props.copy.loadFailed : props.copy.checking}</p>}>{current => <>
+    <Show when={status()} fallback={<p role={failed() ? 'alert' : 'status'} class="flower-computer-description">{failed() ? props.copy.loadFailed : props.copy.checking}</p>}>{current => <>
+      <div class="flower-browser-enable-row" data-floe-surface="raised">
+        <span class="flower-computer-capability-icon" aria-hidden="true"><FlowerComputerBrandIcon kind="chromium" /></span>
+        <div><h3>{props.copy.browserEnable}</h3><p>{current().enabled ? props.copy.browserEnabledHint : props.copy.browserDisabledHint}</p></div>
+        <Switch aria-label={props.copy.browserEnable} checked={current().enabled}
+          disabled={!props.canMutate || saving() || reading()} onChange={enabled => void setEnabled(enabled)} />
+      </div>
       <div class="flower-browser-package-heading">
         <span>{current().package.name} · {current().package.version} · {current().package.platform === 'darwin' ? 'macOS' : 'Linux'} {current().package.architecture === 'arm64' ? 'ARM64' : 'x64'}</span>
-        <span class="flower-computer-status" data-tone={current().enabled && ready() ? 'positive' : 'neutral'}>{current().enabled ? stateLabel() : props.copy.browserDisabled}</span>
+        <span class="flower-computer-status" data-tone={current().enabled && ready() ? 'positive' : 'neutral'}>{reading() ? props.copy.checking : current().enabled ? stateLabel() : props.copy.browserDisabled}</span>
       </div>
       <Show when={current().enabled && !ready()}>
         <Show when={systemRequired()}><p class="flower-computer-description">{props.copy.browserSystemHint}</p></Show>

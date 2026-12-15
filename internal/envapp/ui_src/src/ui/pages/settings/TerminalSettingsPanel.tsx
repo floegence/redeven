@@ -1,3 +1,4 @@
+import type { TerminalHistoryRetentionLimits } from '@floegence/floeterm-terminal-web/live';
 import type { RuntimeWorkbenchLayoutSnapshot } from '../../workbench/runtimeWorkbenchLayout';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, on, untrack } from 'solid-js';
 import { useResolvedFloeConfig, useTheme } from '@floegence/floe-webapp-core';
@@ -93,6 +94,7 @@ export function TerminalSettingsPanel(props: { resource?: string; openDesignThre
   const available = (value: TerminalSettingsTarget | null) => !value || (value.kind === 'session' ? sessions().some(session => session.id === value.id)
     : widgets().some(widget => widget.widget_id === value.id) && (!value.sessionId || (() => { const state = widgetState(value.id)?.state; return state?.kind === 'terminal' && state.session_ids.includes(value.sessionId); })()));
   const valid = () => (!props.resource || !!target()) && available(target());
+  const [historyDefaults, setHistoryDefaults] = createSignal<TerminalHistoryRetentionLimits>();
   const [visited, setVisited] = createSignal<string[]>(['']);
   createEffect(() => { const key = props.resource ?? ''; if (valid()) setVisited(old => old.includes(key) ? old : [...old, key]); });
   const [busy, setBusy] = createSignal(false), [error, setError] = createSignal('');
@@ -145,7 +147,10 @@ export function TerminalSettingsPanel(props: { resource?: string; openDesignThre
     const geometry = () => selected?.kind === 'widget' ? widgetState(selected.id)?.state : null;
     const shared = () => geometry()?.kind === 'terminal' ? geometry() as Extract<NonNullable<ReturnType<typeof geometry>>, { kind: 'terminal' }> : null;
     return <fieldset disabled={busy() || !canEdit()} class="min-w-0">
-      <TerminalSettingsDialog embedded open retentionCanManage={canEdit() && ctx.canAdmin()} retentionTransport={transport()} retentionAuthority={controller()?.controllers().get(sessionID() ?? '')} retentionSessionId={sessionID()}
+      <TerminalSettingsDialog embedded open
+        sharedHistoryDefaults={historyDefaults()} onHistoryDefaultsSaved={setHistoryDefaults}
+        fontReadOnly={selected?.kind === 'widget' && !env.env()?.permissions?.can_write}
+        retentionCanManage={canEdit() && ctx.canAdmin()} retentionTransport={transport()} retentionAuthority={controller()?.controllers().get(sessionID() ?? '')} retentionSessionId={sessionID()}
         studioActive={canEdit() && !busy()} customThemes={preferences.customThemes?.()} openDesignThread={props.openDesignThread}
         systemColors={resolveSystemTerminalThemeColors(getThemeColors(theme.resolvedTheme()), theme.shellPresetForMode?.(theme.resolvedTheme())?.tokens?.[theme.resolvedTheme()])}
         userTheme={preferences.userTheme()} fontSize={selected?.kind === 'widget' ? normalizeTerminalFontSize(shared()?.font_size) : preferences.fontSize()}
@@ -163,20 +168,36 @@ export function TerminalSettingsPanel(props: { resource?: string; openDesignThre
   const chooseTarget = (resource: string) => { if (navigationActive()) env.openSettings('terminal', { resource: resource || undefined }); };
   // IMPORTANT: Select reads options outside render callbacks. Resolve owner
   // identity here so late inventory changes cannot allocate unowned computations.
+  const sessionLabels = createMemo(() => {
+    const grouped = new Map<string, string[]>();
+    for (const session of sessions()) {
+      const label = session.name?.trim() || session.id;
+      const group = grouped.get(label) ?? [];
+      group.push(session.id);
+      grouped.set(label, group);
+    }
+    const labels = new Map<string, string>();
+    for (const [label, ids] of grouped) {
+      let length = 6;
+      while (new Set(ids.map(id => id.slice(-length))).size < ids.length) length += 1;
+      for (const id of ids) labels.set(id, ids.length === 1 ? label : `${id.slice(-length)} · ${label}`);
+    }
+    return labels;
+  });
   const targetOptions = createMemo(() => ([
           { value: '', label: i18n.t('terminal.settings.defaultsTarget') },
-          ...sessions().map(session => ({ value: terminalSettingsResource({ kind: 'session', id: session.id }), label: session.name || session.id })),
+          ...sessions().map(session => ({ value: terminalSettingsResource({ kind: 'session', id: session.id }), label: sessionLabels().get(session.id) ?? session.id })),
           ...widgets().map((widget, index) => ({ value: terminalSettingsResource({ kind: 'widget', id: widget.widget_id }), label: i18n.t('terminal.settings.widgetTarget', { number: index + 1 }) })),
           ...(props.resource && (!target() || !available(parseTerminalSettingsResource(selection()))) ? [{ value: selection(), label: i18n.t('settings.targetUnavailable'), disabled: true }] : []),
         ]));
   const sessionOptions = createMemo(() => ([
-          { value: '', label: i18n.t('terminal.settings.defaultsTarget') },
-          ...sessions().filter(session => { const selected = target(); const state = selected?.kind === 'widget' ? widgetState(selected.id)?.state : undefined; return state?.kind === 'terminal' && state.session_ids.includes(session.id); }).map(session => ({ value: session.id, label: session.name || session.id })),
+          { value: '', label: i18n.t('settingsDesign.newSessionScope') },
+          ...sessions().filter(session => { const selected = target(); const state = selected?.kind === 'widget' ? widgetState(selected.id)?.state : undefined; return state?.kind === 'terminal' && state.session_ids.includes(session.id); }).map(session => ({ value: session.id, label: sessionLabels().get(session.id) ?? session.id })),
           ...(target()?.sessionId && !valid() ? [{ value: target()!.sessionId!, label: i18n.t('settings.targetUnavailable'), disabled: true }] : []),
         ]));
   return <div class="space-y-4" data-testid="terminal-settings-panel">
     <SettingsResourceHeader active={navigationActive()} onRoot={() => chooseTarget('')} path={
-      <div class="settings-resource-segments">
+      <div class="settings-resource-segments terminal-settings-targets">
         <div data-settings-resource-picker><Select section="terminal" class="w-full" ariaLabel={i18n.t('terminal.settings.target')} value={selection()} options={targetOptions()} onChange={chooseTarget} /></div>
         <Show when={target()?.kind === 'widget'}><ChevronRight class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" /><div data-settings-resource-picker><Select section="terminal" class="w-full" ariaLabel={i18n.t('terminal.settings.sessionTarget')} value={target()?.sessionId ?? ''} options={sessionOptions()} onChange={sessionId => chooseTarget(terminalSettingsResource({ kind: 'widget', id: target()!.id, ...(sessionId ? { sessionId } : {}) }))} /></div></Show>
       </div>

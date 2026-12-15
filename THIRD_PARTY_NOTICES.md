@@ -3153,6 +3153,7 @@ SOFTWARE.
 | @csstools/css-syntax-patches-for-csstree | 1.1.4 | MIT-0 | Desktop shell | https://www.npmjs.com/package/%40csstools%2Fcss-syntax-patches-for-csstree/v/1.1.4 | License verified from the exact registry package manifest. |
 | @csstools/css-tokenizer | 4.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/%40csstools%2Fcss-tokenizer/v/4.0.0 |  |
 | @csstools/css-tokenizer | 4.0.2 | MIT | Env App UI | https://www.npmjs.com/package/%40csstools%2Fcss-tokenizer/v/4.0.2 |  |
+| @decimalturn/toml-patch | 3.3.6 | MIT | Env App UI | https://www.npmjs.com/package/%40decimalturn%2Ftoml-patch/v/3.3.6 |  |
 | @electron-internal/extract-zip | 1.0.5 | BSD-2-Clause | Desktop shell | https://www.npmjs.com/package/%40electron-internal%2Fextract-zip/v/1.0.5 |  |
 | @electron/asar | 4.2.1 | MIT | Desktop shell | https://www.npmjs.com/package/%40electron%2Fasar/v/4.2.1 |  |
 | @electron/fuses | 1.8.0 | MIT | Desktop shell | https://www.npmjs.com/package/%40electron%2Ffuses/v/1.8.0 |  |

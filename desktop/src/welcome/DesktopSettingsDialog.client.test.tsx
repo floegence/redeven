@@ -64,8 +64,8 @@ it('gives appearance one dialog identity and no separate scope strip', async () 
   expect(document.querySelector('.floe-settings-navigation__item[aria-current]')?.textContent).toBe('Appearance & Language');
   const groups = [...document.querySelectorAll('.floe-settings-navigation__group')];
   expect(groups).toHaveLength(2);
-  expect(groups[1].querySelector('.floe-settings-navigation__label')?.textContent).toBe('AI configuration');
-  expect([...groups[1].querySelectorAll('button')].map(node => node.textContent)).toEqual(['Flower basic settings', 'Browser and desktop', 'Extensions']);
+  expect(groups[1].querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
+  expect([...groups[1].querySelectorAll('button')].map(node => node.textContent)).toEqual(['Models & permissions', 'Browser and desktop', 'Extensions']);
   expect(document.querySelector('.redeven-unified-settings-dialog-header')?.textContent).toContain('Appearance & Language');
   document.querySelector<HTMLButtonElement>('.redeven-settings-dialog-mobile [role=combobox]')!.click();
   await vi.waitFor(() => expect(document.querySelectorAll('[role=listbox]')).toHaveLength(1));
@@ -94,8 +94,8 @@ it('keeps the environment switch on the Chinese browser page, including after a 
   await vi.waitFor(() => expect(document.querySelectorAll('.floe-settings-navigation__group')).toHaveLength(2));
   expect(load).not.toHaveBeenCalled();
   const group = document.querySelectorAll('.floe-settings-navigation__group')[1];
-  expect(group.querySelector('.floe-settings-navigation__label')?.textContent).toBe('AI配置');
-  expect([...group.querySelectorAll('button')].map(button => button.textContent)).toEqual(['Flower基本配置', '浏览器与桌面', '扩展']);
+  expect(group.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
+  expect([...group.querySelectorAll('button')].map(button => button.textContent)).toEqual(['模型与权限', '浏览器与桌面', '扩展']);
   session.open({ section: 'browser' });
   await vi.waitFor(() => expect(document.querySelector('[role=alert]')?.textContent).toContain('Settings unavailable'));
   expect(document.querySelector('[data-flower-computer-panel]')).toBeNull();

@@ -59,6 +59,7 @@ const runtimeUpdateMocks = vi.hoisted(() => ({
     runtimeService: vi.fn(() => undefined),
     currentVersion: vi.fn(() => 'v1.0.0'),
     refetchLatestVersion: vi.fn(async () => undefined),
+    refetchCurrentVersion: vi.fn<() => Promise<unknown>>(async () => null),
   },
   maintenance: {
     displayedStatus: vi.fn(() => 'online'),
@@ -553,6 +554,8 @@ describe('EnvSettingsPage', () => {
     const restart = [...host.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Restart');
     restart?.click();
     expect(runtimeUpdateMocks.maintenance.startRestart).not.toHaveBeenCalled();
+    expect(runtimeUpdateMocks.version.refetchCurrentVersion).toHaveBeenCalledTimes(2);
+    await flushPage();
     const confirm = host.querySelector('[role="dialog"] button') as HTMLButtonElement | null;
     expect(confirm).not.toBeNull();
     confirm?.click();
@@ -574,6 +577,8 @@ describe('EnvSettingsPage', () => {
     expect(upgrade.disabled).toBe(false);
     upgrade.click();
     expect(runtimeUpdateMocks.maintenance.startUpgrade).not.toHaveBeenCalled();
+    expect(runtimeUpdateMocks.version.refetchCurrentVersion).toHaveBeenCalledTimes(2);
+    await flushPage();
     (host.querySelector('[role="dialog"] button') as HTMLButtonElement).click();
     await flushPage();
     expect(runtimeUpdateMocks.maintenance.startUpgrade).toHaveBeenCalledWith('v1.2.4');
@@ -587,25 +592,20 @@ describe('EnvSettingsPage', () => {
 
     const groupTitles = SETTINGS_GROUPS.map((group) => group.title);
     expect(groupTitles).toEqual([
-      'Overview',
-      'Runtime Environment',
-      'Security',
-      'AI configuration',
-      'Installed Apps',
-      'Diagnostics',
+      'Preferences', 'Environment & tools', 'Apps & services', 'Flower', 'Access control', 'Storage & diagnostics',
     ]);
 
     const navLabels = SETTINGS_NAV_ITEMS.map((item) => item.label);
     expect(navLabels).toEqual([
-      'Appearance & Language', 'Connection', 'Runtime Status',
-      'Terminal', 'Host Applications & Desktop', 'Containers', 'Services', 'Shell & Workspace', 'Codespaces & Tooling',
-      'Permission Policy', 'Flower basic settings', 'Browser and desktop', 'Extensions', 'App settings',
+      'Appearance & Language', 'Terminal', 'Connection', 'Runtime Status', 'Shell & Workspace', 'Codespaces & Tooling',
+      'Host apps & desktop', 'Containers', 'Services', 'App connections',
+      'Models & permissions', 'Browser and desktop', 'Extensions', 'Permission Policy',
       'Storage', 'Flower diagnostics', 'Config File', 'Logging', 'Debug Console',
     ]);
     const renderedIDs = Array.from(host.querySelectorAll('[data-settings-nav-item]')).map(node => node.getAttribute('data-settings-nav-item'));
     expect(renderedIDs).toEqual(SETTINGS_GROUPS.flatMap(group => group.sections));
     expect(host.querySelector('[data-settings-nav-item="terminal"]')?.textContent).toBe('Terminal');
-    expect(host.querySelector('[data-settings-nav-item="applications"]')?.textContent).toBe('Host Applications & Desktop');
+    expect(host.querySelector('[data-settings-nav-item="applications"]')?.textContent).toBe('Host apps & desktop');
     expect(host.querySelector('[data-settings-nav-item="containers"]')?.textContent).toBe('Containers');
     expect(host.querySelector('[data-settings-nav-item="appearance"]')?.getAttribute('aria-current')).toBe('page');
     expect(host.querySelector('[data-settings-nav-item="connection"]')?.hasAttribute('aria-current')).toBe(false);
@@ -724,7 +724,10 @@ describe('EnvSettingsPage', () => {
     await flushPage();
 
     expect(connectionCard?.textContent).toContain('Key initialization expires at');
-    expect(connectionCard?.textContent).toContain('1893456000');
+    expect(connectionCard?.querySelector('time')?.dateTime).toBe('2030-01-01T00:00:00.000Z');
+    expect(connectionCard?.querySelector('time')?.textContent).toContain('Valid');
+    expect(connectionCard?.textContent).not.toContain('1893456000');
+    expect(connectionCard?.querySelector('[data-copy-value="1893456000"]')).not.toBeNull();
     expect(connectionCard?.textContent).not.toContain('Channel ID');
     expect(connectionCard?.textContent).not.toContain('WebSocket URL');
     expect(connectionCard?.textContent).not.toContain('Direct Suite');
@@ -755,8 +758,6 @@ describe('EnvSettingsPage', () => {
           canAdmin: () => true,
           activeSection: () => 'ai',
           setActiveSection: vi.fn(),
-          searchQuery: () => '',
-          setSearchQuery: vi.fn(),
           latestVersion: () => null,
           latestVersionLoading: () => false,
           latestVersionError: () => null,
@@ -769,7 +770,9 @@ describe('EnvSettingsPage', () => {
           isUpgrading: () => false,
           isRestarting: () => false,
           runtimeService: () => null,
-          activeWorkSummary: () => 'No active work',
+          workloadLoading: () => false,
+          workloadSample: () => null,
+          refreshWorkload: async () => undefined,
           runtimeDesktopModelSourceBinding: () => null,
           statusLabel: () => 'Online',
           targetVersionInput: () => '',
@@ -844,6 +847,9 @@ describe('EnvSettingsPage', () => {
   });
 
   it('renders Runtime Service identity and live-work rows in Runtime Status', async () => {
+    protocolMocks.status.mockReturnValue('connected');
+    settingsResponse = { config_path: '/tmp/config.json', connection: {}, runtime: {} };
+    runtimeUpdateMocks.version.refetchCurrentVersion.mockImplementationOnce(async () => ({ runtimeService: runtimeUpdateMocks.version.runtimeService() }));
     (runtimeUpdateMocks.version.runtimeService as any).mockReturnValue({
       runtimeVersion: 'v1.4.2',
       runtimeCommit: 'abc123',
@@ -891,6 +897,13 @@ describe('EnvSettingsPage', () => {
     expect(runtimeStatus?.textContent).toContain('redeven-runtime-v2');
     expect(runtimeStatus?.textContent).toContain('Desktop model source');
     expect(runtimeStatus?.textContent).toContain('Bound');
+    expect(runtimeUpdateMocks.version.refetchCurrentVersion).toHaveBeenCalledOnce();
+    runtimeUpdateMocks.version.refetchCurrentVersion.mockResolvedValueOnce(null);
+    const restart = [...host.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Restart');
+    restart?.click();
+    await flushPage();
+    expect(host.querySelector('[role=dialog]')?.textContent).toContain('Unknown');
+    expect(host.querySelector('[role=dialog]')?.textContent).not.toContain('3 terminals');
   });
 
   it('keeps remote provider settings visible for Desktop model source sessions', async () => {
@@ -933,7 +946,7 @@ describe('EnvSettingsPage', () => {
     const flowerCard = host.querySelector('.flower-settings-surface, [data-settings-card="Flower"]');
     await vi.waitFor(() => expect(flowerCard?.textContent).toContain('gpt-5.4'));
     expect(flowerCard?.textContent).toContain('Add provider');
-    expect(flowerCard?.querySelectorAll('[role="radio"]')).toHaveLength(3);
+    expect(flowerCard?.querySelectorAll('[role="radio"]')).toHaveLength(4);
     expect(flowerCard?.textContent).not.toContain('Local AI Profile on this Mac');
   });
 
@@ -1012,7 +1025,7 @@ describe('EnvSettingsPage', () => {
     });
 
     const radios = () => Array.from(host.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-    expect(radios().map((button) => button.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
+    expect(radios().map((button) => button.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false']);
 
     radios()[1]?.focus();
     expect(document.activeElement).toBe(radios()[1]);
@@ -1020,12 +1033,12 @@ describe('EnvSettingsPage', () => {
     radios()[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await nextMicrotask();
     expect(document.activeElement).toBe(radios()[2]);
-    expect(radios().map((button) => button.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true']);
+    expect(radios().map((button) => button.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true', 'false']);
 
     radios()[2]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     await nextMicrotask();
     expect(document.activeElement).toBe(radios()[1]);
-    expect(radios().map((button) => button.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
+    expect(radios().map((button) => button.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false']);
   });
 
   it('notifies the app settings revision after saving a Flower provider bundle', async () => {

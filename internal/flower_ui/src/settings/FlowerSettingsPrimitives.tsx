@@ -123,9 +123,8 @@ export const FlowerAutoSaveIndicator: Component<{
     <span role="status" style={{ visibility: props.error || props.dirty || props.saving || showSaved() ? 'visible' : 'hidden' }}>
       <FlowerSettingsPill tone={tone()}>
         <span class="inline-flex min-w-0 items-center gap-1.5">
-          <Show when={props.error} fallback={<Check class="h-3 w-3" />}>
-            <AlertTriangle class="h-3 w-3" />
-          </Show>
+          <Show when={props.error}><AlertTriangle class="h-3 w-3" aria-hidden="true" /></Show>
+          <Show when={!props.error && !props.dirty && !props.saving && showSaved()}><Check class="h-3 w-3" aria-hidden="true" /></Show>
           <StableText reserve={[copy().saving, copy().saveFailed, copy().unsaved, copy().saved, copy().ready]}>{label()}</StableText>
         </span>
       </FlowerSettingsPill>

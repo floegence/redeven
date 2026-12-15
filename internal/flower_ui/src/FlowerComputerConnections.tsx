@@ -20,6 +20,7 @@ export function FlowerComputerConnections(props: {
   permissionLabel?: string; onEditPermissionMode?: () => void;
   onContinue?: (enabled?: boolean) => Promise<void>; installationOnly?: boolean; continuationKey?: string;
   desktopSetup?: boolean;
+  onOpenFlower?: () => void;
   onInstallDesktopWithFlower?: (environment: FlowerComputerEnvironment) => Promise<void>;
   desktopRepairPending?: boolean;
 }) {
@@ -65,8 +66,10 @@ export function FlowerComputerConnections(props: {
   const refreshEnvironment = async (epoch = generation) => {
     try {
       const result = await management()?.loadEnvironment?.();
-      if (epoch === generation) { setEnvironment(result); setEnvironmentFailed(!result); }
-    } catch { if (epoch === generation) { setEnvironment(undefined); setEnvironmentFailed(true); } }
+      if (epoch !== generation) return;
+      if (result) setEnvironment(result);
+      setEnvironmentFailed(!result);
+    } catch { if (epoch === generation) setEnvironmentFailed(true); }
   };
   const refreshInventory = async (epoch = generation) => {
     if (!props.threadID || !management()) return;
@@ -76,7 +79,7 @@ export function FlowerComputerConnections(props: {
     } catch { if (epoch === generation) setInventory(undefined); }
   };
   const load = async () => {
-    const epoch = generation; setLoading(true);
+    const epoch = generation; setLoading(true); setEnvironmentFailed(false);
     await refreshEnvironment(epoch);
     if (epoch === generation) setLoading(false);
   };
@@ -147,7 +150,7 @@ export function FlowerComputerConnections(props: {
   };
   const capabilityHint = (kind: 'managed' | 'desktop') => {
     const state = environment()?.[kind].state;
-    if (!state) return props.copy.loadFailed;
+    if (!state) return props.copy.unknown;
     if (state === 'disabled') return props.copy.browserDisabledHint;
     if (state === 'permission_required') return props.copy.desktopPermissionHint;
     if (state === 'setup_required') return kind === 'managed' ? props.copy.managedMissingHint : props.copy.desktopMissingHint;
@@ -194,7 +197,11 @@ export function FlowerComputerConnections(props: {
     </Show>}>
       <div class="flower-computer-panel flower-body-copy flower-computer-settings" data-flower-computer-panel={page()} aria-busy={loading() || busy()}>
         <Show when={page() !== 'chrome' && page() !== 'setup'}><FlowerComputerEnvironmentIdentity name={environment()?.hostname || props.adapter.runtime.display_name} platform={environment()?.platform} label={props.copy.environmentTitle} /></Show>
-        <Show when={page() === 'overview'}>
+        <Show when={['overview', 'diagnostics', 'chrome'].includes(page())}>
+          <Show when={loading() && !environment()}><p role="status" class="flower-computer-description">{props.copy.checking}</p></Show>
+          <Show when={environmentFailed()}><p role="alert" class="text-xs text-destructive">{props.copy.loadFailed}</p></Show>
+        </Show>
+        <Show when={page() === 'overview' && environment()}>
           <section class="flower-computer-capabilities" aria-label={props.copy.environmentCapabilities}>
             <div class="flower-computer-capability-grid" data-floe-surface="raised">
               <section class="flower-computer-capability" data-floe-surface-divider>
@@ -221,6 +228,7 @@ export function FlowerComputerConnections(props: {
             </div>
           </section>
           <div class="flower-computer-utilities">
+            <Button variant="ghost" icon={Refresh} disabled={!readable()} onClick={() => void load()}><StableText reserve={[props.copy.refresh, props.copy.checking]}>{loading() ? props.copy.checking : props.copy.refresh}</StableText></Button>
             <Button variant="ghost" onClick={() => go('help')}><Info class="size-3.5" />{props.copy.help}<ChevronRight class="size-3.5" /></Button>
           </div>
         </Show>
@@ -255,19 +263,27 @@ export function FlowerComputerConnections(props: {
               <span class="flower-computer-profile-name">{profile.name}</span><span class="flower-computer-status" data-tone="positive">{props.copy.connected}</span>
             </div>}</For>
             <Show when={environment() && !environment()?.chrome.profiles.length && !environment()?.chrome.diagnostic}><div class="flower-computer-browser-empty"><FlowerComputerBrandIcon kind="chrome" /><h3>{props.copy.chromeOffline}</h3><p class="flower-computer-description">{props.copy.chromeConnectHint}</p></div></Show>
-            <Show when={!environment()}><p class="flower-computer-description" role="status">{loading() ? props.copy.checking : props.copy.loadFailed}</p></Show>
             <div class="flower-computer-browser-actions" data-floe-surface-divider><Button size="sm" icon={Plus} variant={environment()?.chrome.profiles.length ? 'outline' : 'primary'} disabled={!mutable() || !management()?.setupExtension || !management()?.openExtension || !management()?.loadExtensionStatus} onClick={() => go('setup')}>{props.copy.setupChrome}</Button>
               <Button size="sm" variant="ghost" icon={Refresh} loading={loading()} disabled={!readable()} onClick={() => void load()}>{props.copy.refresh}</Button></div>
           </div>
           <Show when={!environment()?.chrome.diagnostic}><details class="flower-computer-disclosure"><summary><Info aria-hidden="true" />{props.copy.help}<ChevronRight aria-hidden="true" /></summary><p class="flower-computer-description">{props.copy.pairingPersistence}</p></details></Show>
         </Show>
         <Show when={page() === 'setup' && guideKey()} keyed>{_key => <FlowerChromeConnection onRemoteBrowserPrepared={() => props.onOpenChange(false)} environmentName={environment()?.hostname || props.adapter.runtime.display_name} platform={environment()?.platform} management={management()!} copy={props.copy} onConnected={async () => { const epoch = generation; await refreshEnvironment(epoch); if (epoch === generation) go('chrome'); }} />}</Show>
-        <Show when={page() === 'diagnostics'}>
+        <Show when={page() === 'diagnostics' && environment()}>
           <div class="flower-computer-detail-card space-y-3" data-floe-surface="raised"><div class="flower-computer-section-heading"><span class="flower-computer-detail-icon" aria-hidden="true"><Show when={diagnostic() === 'desktop'} fallback={<FlowerComputerBrandIcon kind="chromium" />}><MonitorPointer /></Show></span><span class="flower-computer-status" data-tone={capabilityTone(capability()?.state)}>{stateLabel(capability()?.state)}</span></div><p class="leading-relaxed text-muted-foreground">{capabilityHint(diagnostic())}</p>
-          <Show when={diagnostic() === 'desktop' && environment()?.platform === 'linux'} fallback={<Show when={!capability() || capability()?.state === 'setup_required'}><p class="text-xs leading-relaxed text-muted-foreground">{environmentFailed() ? props.copy.loadFailed : props.copy.repairHint}</p></Show>}>
+          <Show when={diagnostic() === 'desktop' && environment()?.platform === 'linux'} fallback={<Show when={capability()?.state === 'setup_required'}><p class="text-xs leading-relaxed text-muted-foreground">{props.copy.repairHint}</p></Show>}>
             <Show when={capability()?.components?.length}><div class="space-y-1"><h4 class="text-xs font-medium">{props.copy.desktopMissingComponents}</h4><ul class="space-y-1"><For each={capability()?.components}>{component => <li><code class="break-all text-xs">{component.path}</code></li>}</For></ul></div></Show>
-            <Show when={capability()?.state === 'setup_required' || desktopVerification()?.state === 'setup_required'}><div class="space-y-2"><p>{props.copy.desktopFlowerHint}</p>
-              <Button size="sm" variant="primary" icon={Sparkles} disabled={!mutable() || !props.onInstallDesktopWithFlower || props.desktopRepairPending} onClick={() => void installDesktopWithFlower()}>{props.copy.desktopInstallWithFlower}</Button></div></Show>
+            <Show when={capability()?.state === 'setup_required' || desktopVerification()?.state === 'setup_required'}>
+              <div class="space-y-2">
+                <Show when={props.onInstallDesktopWithFlower} fallback={<>
+                  <p>{props.copy.desktopConversationHint}</p>
+                  <Show when={props.onOpenFlower}>{open => <Button size="sm" variant="primary" icon={Sparkles} disabled={!readable()} onClick={() => open()()}>{props.copy.desktopOpenFlower}</Button>}</Show>
+                </>}>
+                  <p>{props.copy.desktopFlowerHint}</p>
+                  <Button size="sm" variant="primary" icon={Sparkles} disabled={!mutable() || environmentFailed() || props.desktopRepairPending} onClick={() => void installDesktopWithFlower()}>{props.copy.desktopInstallWithFlower}</Button>
+                </Show>
+              </div>
+            </Show>
             <Show when={desktopVerification()}>{result => <p role={result().state === 'ready' ? 'status' : 'alert'}>{result().state === 'ready' ? props.copy.desktopVerified : result().state === 'in_use' ? props.copy.desktopVerifyInUse : props.copy.desktopVerifyFailed}</p>}</Show>
             <Show when={verificationUnavailable()}><p role="alert">{props.copy.desktopVerifyUnavailable}</p></Show>
           </Show>
@@ -288,7 +304,7 @@ export function FlowerComputerConnections(props: {
             <Button size="sm" variant="outline" disabled={!mutable()} onClick={() => void saveAccess({ origins: [], apps: [], allow_foreground: false })}>{props.copy.revokeAll}</Button>
           </>}</Show>}><p class="rounded-md bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">{props.copy.fullAccessHint}</p></Show>
         </Show>
-        <Show when={environmentFailed() && page() === 'overview'}><p role="alert" class="text-xs text-destructive">{props.copy.loadFailed}</p><Button size="sm" variant="ghost" disabled={loading()} onClick={() => void load()}>{props.copy.refresh}</Button></Show>
+        <Show when={environmentFailed() && !environment() && (page() === 'overview' || page() === 'diagnostics')}><Button size="sm" variant="outline" icon={Refresh} disabled={!readable()} onClick={() => void load()}>{props.copy.refresh}</Button></Show>
         <Show when={error()}><p role="alert" class="text-xs text-destructive">{error()}</p></Show><Show when={saved()}><p role="status" class="text-xs">{props.copy.saved}</p></Show>
       </div>
     </Show>

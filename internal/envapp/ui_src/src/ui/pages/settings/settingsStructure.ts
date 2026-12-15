@@ -1,16 +1,9 @@
 import type { JSX } from 'solid-js';
 import {
-  Code,
-  Database,
-  FileCode,
-  Globe,
-  RefreshIcon,
-  Shield,
-  Terminal,
-  Zap,
-} from '@floegence/floe-webapp-core/icons';
-
-import { FlowerIcon } from '../../icons/FlowerIcon';
+  Activity, AppWindow, Bug, Cable, Code, Container, Database, FileCode,
+  FileTerminal, Logs, MonitorCog, PanelsTopLeft, Puzzle, Server, Shield, Sparkles,
+  SquareActivity, Terminal, Workflow,
+} from 'lucide-solid';
 import type { EnvSettingsSection } from '../EnvContext';
 
 export type SettingsGroupID =
@@ -41,25 +34,25 @@ export type SettingsGroupMeta = Readonly<{
 }>;
 
 export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = Object.freeze([
-  { id: 'appearance', navLabel: 'Appearance & Language', icon: Globe, group: 'overview' },
-  { id: 'terminal', navLabel: 'Terminal', icon: Terminal, group: 'runtime_configuration' },
-  { id: 'browser', navLabel: 'Browser and desktop', icon: Globe, group: 'ai_configuration' },
-  { id: 'applications', navLabel: 'Host Applications & Desktop', icon: Code, group: 'runtime_configuration' },
-  { id: 'containers', navLabel: 'Containers', icon: Code, group: 'runtime_configuration' },
-  { id: 'services', navLabel: 'Services', icon: Code, group: 'runtime_configuration' },
-  { id: 'extensions', navLabel: 'Extensions', icon: Zap, group: 'ai_configuration' },
-  { id: 'apps', navLabel: 'App settings', icon: Code, group: 'apps' },
-  { id: 'flower_recovery', navLabel: 'Flower diagnostics', icon: Database, group: 'diagnostics' },
-  { id: 'storage', navLabel: 'Storage', icon: Database, group: 'diagnostics' },
-  { id: 'config', navLabel: 'Config File', icon: FileCode, group: 'diagnostics' },
-  { id: 'connection', navLabel: 'Connection', icon: Globe, group: 'overview' },
-  { id: 'agent', navLabel: 'Runtime Status', icon: Zap, group: 'overview' },
-  { id: 'runtime', navLabel: 'Shell & Workspace', icon: Terminal, group: 'runtime_configuration' },
+  { id: 'appearance', navLabel: 'Appearance & Language', icon: MonitorCog, group: 'overview' },
+  { id: 'terminal', navLabel: 'Terminal', icon: Terminal, group: 'overview' },
+  { id: 'connection', navLabel: 'Connection', icon: Cable, group: 'runtime_configuration' },
+  { id: 'agent', navLabel: 'Runtime Status', icon: Activity, group: 'runtime_configuration' },
+  { id: 'runtime', navLabel: 'Shell & Workspace', icon: FileTerminal, group: 'runtime_configuration' },
   { id: 'codespaces', navLabel: 'Codespaces & Tooling', icon: Code, group: 'runtime_configuration' },
-  { id: 'logging', navLabel: 'Logging', icon: Database, group: 'diagnostics' },
+  { id: 'applications', navLabel: 'Host apps & desktop', icon: PanelsTopLeft, group: 'apps' },
+  { id: 'containers', navLabel: 'Containers', icon: Container, group: 'apps' },
+  { id: 'services', navLabel: 'Services', icon: Server, group: 'apps' },
+  { id: 'apps', navLabel: 'App connections', icon: Workflow, group: 'apps' },
+  { id: 'ai', navLabel: 'Models & permissions', icon: Sparkles, group: 'ai_configuration' },
+  { id: 'browser', navLabel: 'Browser and desktop', icon: AppWindow, group: 'ai_configuration' },
+  { id: 'extensions', navLabel: 'Extensions', icon: Puzzle, group: 'ai_configuration' },
   { id: 'permission_policy', navLabel: 'Permission Policy', icon: Shield, group: 'security' },
-  { id: 'ai', navLabel: 'Flower basic settings', icon: FlowerIcon, group: 'ai_configuration' },
-  { id: 'debug_console', navLabel: 'Debug Console', icon: RefreshIcon, group: 'diagnostics' },
+  { id: 'storage', navLabel: 'Storage', icon: Database, group: 'diagnostics' },
+  { id: 'flower_recovery', navLabel: 'Flower diagnostics', icon: SquareActivity, group: 'diagnostics' },
+  { id: 'config', navLabel: 'Config File', icon: FileCode, group: 'diagnostics' },
+  { id: 'logging', navLabel: 'Logging', icon: Logs, group: 'diagnostics' },
+  { id: 'debug_console', navLabel: 'Debug Console', icon: Bug, group: 'diagnostics' },
 ]);
 
 export const SETTINGS_SECTION_META: Readonly<Record<EnvSettingsSection, SettingsSectionMeta>> = Object.freeze(
@@ -69,14 +62,19 @@ export const SETTINGS_SECTION_META: Readonly<Record<EnvSettingsSection, Settings
   }, {} as Record<EnvSettingsSection, SettingsSectionMeta>),
 );
 
-export const SETTINGS_GROUPS: readonly SettingsGroupMeta[] = Object.freeze([
-  { id: 'overview', title: 'Overview', sections: ['appearance', 'connection', 'agent'] },
-  { id: 'runtime_configuration', title: 'Runtime Environment', sections: ['terminal', 'applications', 'containers', 'services', 'runtime', 'codespaces'] },
-  { id: 'security', title: 'Security', sections: ['permission_policy'] },
-  { id: 'ai_configuration', title: 'AI configuration', sections: ['ai', 'browser', 'extensions'] },
-  { id: 'apps', title: 'Installed Apps', sections: ['apps'] },
-  { id: 'diagnostics', title: 'Diagnostics', sections: ['storage', 'flower_recovery', 'config', 'logging', 'debug_console'] },
-]);
+const groupNames: ReadonlyArray<Pick<SettingsGroupMeta, 'id' | 'title'>> = [
+  { id: 'overview', title: 'Preferences' },
+  { id: 'runtime_configuration', title: 'Environment & tools' },
+  { id: 'apps', title: 'Apps & services' },
+  { id: 'ai_configuration', title: 'Flower' },
+  { id: 'security', title: 'Access control' },
+  { id: 'diagnostics', title: 'Storage & diagnostics' },
+];
+
+export const SETTINGS_GROUPS: readonly SettingsGroupMeta[] = Object.freeze(groupNames.map(group => ({
+  ...group,
+  sections: SETTINGS_SECTIONS.filter(item => item.group === group.id).map(item => item.id),
+})));
 
 export const SETTINGS_GROUP_META: Readonly<Record<SettingsGroupID, SettingsGroupMeta>> = Object.freeze(
   SETTINGS_GROUPS.reduce<Record<SettingsGroupID, SettingsGroupMeta>>((acc, item) => {

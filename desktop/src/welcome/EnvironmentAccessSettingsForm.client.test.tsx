@@ -107,7 +107,7 @@ describe('Environment access workflows', () => {
     expect(actions).not.toBeNull();
     expect([...actions!.querySelectorAll('button')].some(action => controlText(action) === 'Close')).toBe(true);
     expect(actions?.contains(button('Discard changes'))).toBe(true);
-    expect(document.querySelector('.access-flow-footer-feedback')?.textContent).toContain('Changes not yet applied');
+    expect(document.querySelector('.access-flow-footer-feedback')?.textContent).toContain('Unsaved changes');
     expect(document.querySelector('.access-flow-footer-feedback button')).toBeNull();
     reviewAction.click(); await settle();
     expect(document.querySelector('[data-flow-heading]')?.textContent).toBe('Review and apply');
@@ -242,6 +242,48 @@ describe('Environment access workflows', () => {
     expect(document.body.textContent).toContain('Restore two-factor protection first');button('Set up').click();await settle();
     expect(document.querySelectorAll('.two-factor-form input[type="password"]')).toHaveLength(2);expect(manage).toHaveBeenCalledTimes(1);
   });
+  it.each(['Cancel', 'Back to overview'])('keeps unconfirmed password edits out of review after %s', async action => {
+    const test = await mount();
+    test.setDraft(current => ({ ...current, local_ui_bind: 'localhost:25000' }));
+    button('Manage protection').click(); button('Change password').click();
+    input('local-ui-password', 'temporary'); input('access-password-confirm', 'different');
+    button('Continue').click(); await settle();
+    expect(test.draft().local_ui_password_mode).toBe('keep');
+    button(action).click(); await review();
+    expect(test.draft().local_ui_password).toBe('');
+    expect(test.draft().local_ui_bind).toBe('localhost:25000');
+    expect(document.querySelector('.access-flow-review')?.textContent).not.toContain('Update on save');
+    expect(test.save).not.toHaveBeenCalled();
+  });
+  it('clears saved feedback on a new edit and displays only the latest error', async () => {
+    const test = await mount();
+    const feedback = () => document.querySelector('.access-flow-footer-feedback')?.textContent;
+    test.save.mockImplementation(async () => {
+      test.setSnapshot(current => ({ ...current, draft: test.draft(), runtime_configuration_pending: true }));
+    });
+    await editAccess(); input('local-ui-port', '26000'); await review();
+    button('Save for next restart').click(); await settle();
+    expect(feedback()).toContain('Saved, pending restart');
+    await editAccess(); input('local-ui-port', '26001'); button('Back to overview').click();
+    expect(feedback()).toContain('Unsaved changes');
+    expect(feedback()).not.toContain('Saved,');
+    expect(feedback()).not.toContain('Environment settings saved');
+    test.setSettingsError('Save failed');
+    expect(feedback()).toContain('Save failed');
+    expect(feedback()).not.toContain('Unsaved changes');
+  });
+  it.each([['expired', 'Expired'], ['not_yet_valid', 'Not yet valid'], ['invalid', 'Invalid certificate']] as const)(
+    'shows %s in the overview and allows saving HTTPS for a later restart', async (identity, label) => {
+      const test = await mount({ url: 'http://localhost:23998/', certificate: async () => ({ ...ready, identity }) });
+      expect.soft(document.querySelector('.access-flow-summary')?.textContent).toContain(label);
+      await editAccess(); button('HTTPS · Recommended').click(); await review();
+      expect(button('Review changes').disabled).toBe(false);
+      await review();
+      expect(button('Save and restart').disabled).toBe(true);
+      button('Save for next restart').click();
+      expect(test.save).toHaveBeenCalledWith(undefined);
+    },
+  );
   it('collects and confirms a password in the first network access workflow', async () => {
     const test=await mount({passwordConfigured:false});await editAccess();button('Network-reachable devices').click();await review();
     expect(document.getElementById('local-ui-password')).not.toBeNull();input('local-ui-password','new-secret');input('access-password-confirm','wrong');button('Continue').click();await settle();
@@ -350,7 +392,7 @@ describe('Environment access workflows', () => {
     const test=await mount();await editAccess();input('local-ui-port','99999');await review();expect(document.body.textContent).toContain('1 to 65535');expect(document.activeElement?.id).toBe('local-ui-port');expect(test.save).not.toHaveBeenCalled();
   });
   it('keeps saved settings pending when reopened, with an explicit review before restart',async()=>{
-    const test=await mount({url:'http://localhost:24120/',pending:true});expect(document.body.textContent).toContain('Changes not yet applied');await review();button('Save and restart').click();expect(test.save).toHaveBeenCalledWith({restartRuntime:true});
+    const test=await mount({url:'http://localhost:24120/',pending:true});expect(document.body.textContent).toContain('Saved, pending restart');await review();button('Save and restart').click();expect(test.save).toHaveBeenCalledWith({restartRuntime:true});
   });
   it('blocks HTTPS restart until certificate inspection completes but allows saving for later',async()=>{
     let finish!:(r:DesktopCertificateReport)=>void;

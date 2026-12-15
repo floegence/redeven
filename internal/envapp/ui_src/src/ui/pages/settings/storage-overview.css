@@ -91,7 +91,7 @@
 .storage-flower-locations code { font-size: var(--floe-type-caption); color: var(--muted-foreground); overflow-wrap: anywhere; }
 .storage-threads-disclosure { justify-content: space-between; height: auto; min-height: 36px; white-space: normal; text-align: start; }
 .storage-threads-disclosure[aria-expanded=true] svg { transform: rotate(90deg); }
-.storage-management { min-width: 0; display: grid; gap: 12px; }
+.storage-management { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .storage-management .storage-detail-heading { align-items: center; }
 .storage-management .storage-detail-heading h4 { font-weight: 600; }
 .storage-management-message { font-size: var(--floe-type-supporting); line-height: 1.6; color: var(--muted-foreground); }
@@ -128,7 +128,8 @@
 .storage-help-tooltip { padding: 10px 12px; max-width: 340px; font-size: var(--floe-type-supporting); line-height: 1.6; }
 .storage-part-name > .storage-help-anchor { flex: 1; }
 .storage-detail-heading .storage-help { font-size: inherit; }
-.storage-clean-action { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 4px; }
+.storage-clean-action { margin-inline-start: auto; display: inline-flex; max-width: 100%; align-items: center; gap: 4px; }
+.storage-clean-action > button { min-width: 0; height: auto; min-height: 32px; white-space: normal; overflow-wrap: anywhere; }
 @media (pointer: coarse) { .storage-help { min-height: 44px; } .storage-help-icon-only { min-width: 44px; } }
 
 .storage-view-tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: 1rem; }

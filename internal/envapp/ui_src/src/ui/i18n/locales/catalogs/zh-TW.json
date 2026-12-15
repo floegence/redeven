@@ -1,5 +1,5 @@
 {
-  "profileLink": {"title":"連結個人偏好","detail":"將這次登入與桌面版連結，共用資料夾收藏與導覽偏好。解除連結後會恢復這次登入原有的偏好。","request":"與桌面版配對","code":"配對碼","linked":"目前使用桌面版偏好","unlink":"解除連結","review":"核對登入身分","approve":"共用偏好","expires":"請於 {time} 前在桌面版輸入此碼。","failed":"無法更新連結。請檢查配對碼並重新整理。"},
+  "profileLink": { "reviewExpires": "核對結果於 {time} 前有效","title":"連結個人偏好","detail":"將這次登入與桌面版連結，共用資料夾收藏與導覽偏好。解除連結後會恢復這次登入原有的偏好。","request":"與桌面版配對","code":"配對碼","linked":"目前使用桌面版偏好","unlink":"解除連結","review":"核對登入身分","approve":"共用偏好","expires":"請於 {time} 前在桌面版輸入此碼。","failed":"無法更新連結。請檢查配對碼並重新整理。"},
   "terminalLayoutLimit": "終端機版面配置已達上限，請使用現有窗格。",
   "terminalPlacement": {"unavailable":"終端機暫時無法使用","move":"移動到終端機視窗","detach":"從檢視中移除","find":"尋找現有終端機","remove":"移除「{title}」？","end":"結束工作階段並移除","consequence":"即將結束的工作階段數：{count}"},
   "flowerIsland": {"unreadResults":"未讀結果","viewAll":"查看所有對話","all":"全部","active":"進行中","waiting":"待回應","resume":"繼續對話"},
@@ -204,7 +204,7 @@
       "permission": "權限",
       "workingDirectory": "工作目錄",
       "adopt": "套用這些設定並接管",
-      "confirmDelete": "確認刪除 Floret 執行緒"
+      "confirmDelete": "刪除對話？"
     },
     "storage": {
       "backingUp": "正在備份你的對話",
@@ -368,7 +368,7 @@
     "targetUnavailable": "此設定目標已無法使用。",
     "operationUnknown": "尚未確認操作結果。請重新整理查看狀態，再進行其他變更。",
     "conversationDefaults": {
-      "title": "個人對話預設值",
+      "title": "我的新對話預設值",
       "description": "新對話使用記住的模型、推理選項和工作目錄。在輸入區選擇時也會更新這些預設值。",
       "environmentDirectory": "使用環境工作目錄"
     },
@@ -2557,6 +2557,7 @@
     "originalImage": "原始截圖"
   },
   "runtimeStatus": {
+    "sampledAt": "取樣時間 {time}",
     "title": "運行時狀態",
     "description": "此執行環境的版本、健康狀態與維護控制。",
     "restartAction": "重新啟動",
@@ -2666,6 +2667,8 @@
     "defaultInfo": "預設 (info)"
   },
   "codeRuntime": {
+    "refreshEditor": "重新整理編輯器狀態",
+    "statusReadFailed": "無法讀取編輯器狀態。",
     "title": "Browser Editor",
     "description": "管理 Codespaces 使用的瀏覽器端編輯器。",
     "unavailable": "不可用",
@@ -2901,7 +2904,7 @@
   },
   "permissionPolicy": {
     "title": "權限策略",
-    "description": "控制讀取、寫入與執行權限。儲存後的變更會在手動重啟後生效。",
+    "description": "手動重新啟動執行環境後，完整原則才會生效。儲存時，失去存取權的遠端桌面工作階段會立即中斷。",
     "manualRestartRequired": "需要手動重啟",
     "saveFailed": "儲存失敗。",
     "localMaxDescription": "此運行時的全域權限上限。使用者和應用程式規則受到這些限制。",
@@ -2989,6 +2992,7 @@
     }
   },
   "codespacesSettings": {
+    "invalidRange": "請輸入 1024 至 65535 之間的整數，起始連接埠須小於結束連接埠。",
     "title": "Codespaces 連接埠",
     "description": "設定 Codespaces 執行個體使用的連接埠範圍。",
     "portRange": "連接埠範圍",
@@ -3219,6 +3223,9 @@
       "general": "一般",
       "credentials": "憑證",
       "dockerCLI": "Docker CLI",
+      "mapKeyInvalid": "請輸入非空白且不重複的名稱。",
+      "proxySyncInvalid": "請在「進階」中修正設定文件，以同步代理伺服器設定。",
+      "changedSettings": "已變更的設定",
       "dockerCLIInvalid": "Docker CLI 設定檔格式無效，請先修正 JSON 後再於 Redeven 中編輯。",
       "dockerCLIScope": "控制目前使用者的 Docker CLI 行為；命令列參數與環境變數可能會覆寫這些值。",
       "currentContext": "預設 context",
@@ -4098,7 +4105,20 @@
         "resetSection": "重設目前區段",
         "resetAll": "全部重設",
         "saveDetails": "儲存資訊",
-        "stopBeforeApply": "停止服務後套用",
+        "stopBeforeApply": "停止服務",
+        "stoppedReview": "服務已停止，請檢查變更。",
+        "runtimeConfiguration": "執行設定",
+        "rebuildRequired": "需要重新建置",
+        "noRebuild": "無需重新建置",
+        "unsavedSingle": "{count} 個區段尚未儲存",
+        "composeService": "Compose 服務",
+        "engineDefault": "預設值",
+        "useDefault": "使用預設值",
+        "memoryUnit": "{name}單位",
+        "removeItem": "移除{name}",
+        "chooseMount": "為 {name} 選取主機目錄",
+        "mountType": "掛載類型",
+        "tmpfsOptions": "tmpfs 選項",
         "preflight": "檢查變更",
         "apply": "套用設定",
         "operationRunning": "正在套用設定 · {current}/{total}",
@@ -6770,6 +6790,8 @@
       "desktopMissingComponents": "缺少的元件",
       "desktopInstallTitle": "安裝系統元件",
       "desktopInstallWithFlower": "讓 Flower 安裝",
+      "desktopOpenFlower": "開啟 Flower",
+      "desktopConversationHint": "在此環境的對話中，請 Flower 安裝缺少的桌面元件。",
       "desktopFlowerHint": "Flower 會在此環境中開啟獨立對話處理安裝，目前的對話會保留。",
       "desktopRepairUnavailable": "無法啟動 Flower 安裝對話。請檢查模型與環境連線後重試。",
       "desktopFlowerPrompt": "請在目前執行階段所在主機上準備 Computer Use 的 Linux 私有桌面。檢查目前狀態，安裝或修復所需元件，並驗證 X11、D-Bus、輔助使用及螢幕截圖是否可用。保留現有資料與設定；變更自訂元件路徑前先詢問我。遵循現有權限與核准機制。不要在對話或工具呼叫中索取密碼等機密；若無法進行私密系統授權，請停止並說明。報告實際結果與剩餘阻礙。",
@@ -7572,6 +7594,9 @@
       },
       "connections": {
         "title": "連線",
+        "application": "應用程式",
+        "reviewExpired": "審核已逾期，請重新核對連線後再核准。",
+        "inventoryFailed": "無法載入已安裝的應用程式。",
         "connector": "連接器",
         "destination": "目標位址",
         "scope": "範圍",
@@ -8334,6 +8359,25 @@
     "componentSettings": "元件設定"
   },
   "settingsDesign": {
+    "publicUserID": "使用者公開 ID",
+    "applicationID": "應用程式識別碼",
+    "subjectRequired": "請輸入識別碼，或移除此規則。",
+    "duplicateSubject": "此識別碼已有規則。",
+    "lowerPermission": "移除「{permission}」權限？",
+    "limitImpact": "儲存後，相關規則會移除此權限，失去存取權的遠端桌面工作階段會立即中斷。",
+    "applyLimit": "套用限制",
+    "viewConfigLocation": "查看設定檔位置",
+    "copyManually": "複製失敗，請選取文字後手動複製。",
+    "reconnectStorage": "請重新連線至環境以查看儲存空間。",
+    "settingsReadFailed": "無法讀取設定，請再試一次。",
+    "deleteOrphanWarning": "此對話及其歷程記錄將永久刪除。此操作無法復原。",
+    "personalScope": "我的終端機偏好設定",
+    "widgetScope": "此 Workbench 元件",
+    "currentScope": "目前工作階段",
+    "newSessionScope": "新工作階段的預設值",
+    "validKey": "有效",
+    "expiredKey": "已過期",
+    "copyTimestamp": "複製 Unix 時間戳記",
     "editDirectory": "編輯目錄",
     "availableEditorVersion": "可供新啟動的 Codespaces 使用。",
     "computerRoot": "電腦",
@@ -8611,6 +8655,8 @@
     "restorePermissions": "恢復授權後，即可繼續使用應用程式。",
     "beforeUse": "完成設定後，即可在這裡開啟應用程式。",
     "nativeReady": "已可直接開啟本機應用程式，不需要螢幕錄製或輔助使用權限。",
+    "pictureSaveFailed": "無法儲存畫面設定。",
+    "enableApplications": "啟用應用程式存取",
     "showApplications": "啟用並查看應用程式",
     "updateFailed": "暫時無法確認更新結果，請重新整理以查看目前狀態。",
     "useMode": "使用方式",

@@ -3,7 +3,7 @@ type: UI Contract
 title: Runtime settings
 tags: [ui, runtime, settings]
 lifecycle: contract
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ One global Settings dialog retains work surfaces and exact resource drafts. Env 
 Place global dialog beside retained work/Flower portals. Preserve plugin route, search, scroll, draft and preview; only actual departure triggers close/save. Owners originate in placement context, not DOM moves. Fixed header carries breadcrumb/mobile picker, close and scoped refresh. Category/reselect returns root; resource ancestry and picker retain exact identity. Hide retires actions, resize keeps drafts. Search and Retry only read. Welcome shares focus/Escape and retires popups with triggers.
 
 Env/Desktop share AI configuration and [Browser and desktop settings](../ai/computer-use-environment-settings.md). Installed configuration belongs under Plugins, install/update/remove only in Center; authoring and Welcome setup are distinct. Restore `settings/settings_resource` to exact target or unavailable, never substitute or revive closed sessions. Language works before access.
+
+Both hosts use the same grouped navigation, icons, selection tokens and separate keyboard focus. Keep the current item visible in the sidebar and compact picker. Search localized categories and fields. Escape clears a pending filter before dismissal. A field result focuses its owner or asks for a resource when identity is required. Explicit close retires the tab’s settings trail and returns to its work entry. A new work navigation takes precedence. Back and Forward traverse live targets.
 
 ## Authority and durable owners
 
@@ -31,9 +33,13 @@ Permissions preserve ordered checkbox identity, dirty drafts and focus across ce
 
 Bind edits to selected workspace/instance/version/fingerprint/revision. Distinguish failed read from absence, disambiguate same names, omit unsupported controls. Refresh retains dirty revision/tab; preview metadata is read-only. Lifecycle editors and stale callbacks honor admitted read-only state. Serialize full picture records preserving unrelated fields; equal writes don't retrigger feedback. Pause failed writes for Retry, retire on scope loss without replay. Leaving retires preflight, not admitted work.
 
+Serialize logging, shell and port saves. Acknowledgements only confirm the submitted revision. Keep later edits, pause after failures and provide retry. Preview affected permission rules before a ceiling change. Show the exact member under review through approval. Keep service drafts per instance and section. Reset only the requested section. Stopping preserves edits for a fresh preflight. Show the server’s change scope, rebuild requirement and risks before applying.
+
+Each connector owns its draft and original revision. Expired approvals require fresh review. The proxy form and advanced editor share one Docker JSON or Podman TOML draft. Preserve unrelated settings and require valid, unique registry names before preflight. Separate loading, empty, unavailable and failed reads. Confirm conversation deletion and surface copy failure at the affected control.
+
 ## Browser Editor and configuration
 
-One heading/status/refresh; embedded install omits duplication. Primary action exposes actual stages/progress/cancel/diagnostics,Retry on failure. Ready version/source/update/path/remove/copy retain install authority. Show actual ports (including disabled default) and normalization ranges; existing autosave/restart handles config via flat PUT,not wrappers. Diagnostics retain permissions/narrow geometry; obsolete full-backup restore stays retired. [Storage](../architecture/storage-ownership.md#storage-inspection) owns async snapshots and inline statistics; [extensions](flower-extensions.md) owns Skills/MCP.
+One heading/status/refresh; embedded install omits duplication. Primary action exposes actual stages/progress/cancel/diagnostics and Retry on failure. Ready version/source/update/path/remove/copy retain install authority. Show actual ports (including disabled default) and normalization ranges; existing autosave/restart handles config via flat PUT. Diagnostics retain permissions/narrow geometry; obsolete full-backup restore stays retired. [Storage](../architecture/storage-ownership.md#storage-inspection) owns async snapshots and inline statistics; [extensions](flower-extensions.md) owns Skills/MCP.
 
 # Boundaries
 

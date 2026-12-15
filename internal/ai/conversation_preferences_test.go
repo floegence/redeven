@@ -83,6 +83,13 @@ func TestConversationPreferencesResolveOnlyNewThreadsAndSurviveRestart(t *testin
 	if err != nil || isolated.ModelID != modelB || isolated.WorkingDir != "" {
 		t.Fatalf("user isolation=%+v err=%v", isolated, err)
 	}
+	reset, err := svc.PatchConversationPreferences(t.Context(), meta, ConversationPreferencePatch{ExpectedRevision: &preferences.Revision, ModelID: new("")})
+	if err != nil || reset.ModelID != "" || reset.WorkingDir != directory || len(reset.ReasoningByModel) != 2 {
+		t.Fatalf("reset only the personal model=%+v err=%v", reset, err)
+	}
+	if inherited := create(CreateThreadRequest{}); inherited.ModelID != modelB || inherited.WorkingDir != directory {
+		t.Fatalf("new conversation did not inherit environment model=%+v", inherited)
+	}
 	// Rejected writes do not change any field, including a mixed valid/invalid patch.
 	current, err := svc.GetConversationPreferences(t.Context(), meta)
 	if err != nil {
@@ -160,5 +167,13 @@ func TestConversationPreferencesResolveOnlyNewThreadsAndSurviveRestart(t *testin
 	denied.CanWrite = false
 	if _, err := svc.PatchConversationPreferences(t.Context(), &denied, ConversationPreferencePatch{ExpectedRevision: &revision, ModelID: &a}); !errors.Is(err, errRWXPermissionDenied) {
 		t.Fatalf("permission=%v", err)
+	}
+}
+
+func TestConversationPreferencesKeepInheritedModelForConfiguredSources(t *testing.T) {
+	svc := &Service{cfg: &config.AIConfig{ModelSources: config.SourcesConfigured, CurrentModelID: "deepseek/deepseek-v4-pro"}}
+	view, err := svc.effectiveConversationPreferences(threadstore.ConversationPreferences{})
+	if err != nil || view.ModelID != "" {
+		t.Fatalf("inherited model displayed as personal override: %+v err=%v", view, err)
 	}
 }

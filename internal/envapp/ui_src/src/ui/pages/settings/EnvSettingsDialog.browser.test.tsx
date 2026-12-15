@@ -14,6 +14,7 @@ import { TerminalSettingsAttachmentsProvider, terminalSettingsResource, useTermi
 import { envComputerViewerFrameRate } from '../../services/computerViewerPreferences';
 import { readWorkbenchLocalPreferences, writeWorkbenchTheme } from '../../services/workbenchLocalPreferences';
 import { useTerminalPreferences } from '../../services/terminalPreferences';
+import { personalUIFixture } from '../../../test/personalUIFixture';
 import type { EnvSettingsPageContextValue } from './EnvSettingsPageContext';
 import { SettingsPanelContext, type SettingsPanelRegistration } from '../../../../../../settings_ui/src/SettingsPanelHost';
 import { FlowerComputerConnections } from '../../../../../../flower_ui/src/FlowerComputerConnections';
@@ -162,7 +163,7 @@ it.each([1440, 390])('groups the localized Flower load error and read-only retry
     expect(button.top).toBeLessThan(text.bottom);
   }
   expect(document.body.textContent).not.toContain('Flower 设置仍在加载');
-  await page.screenshot({ path: `../../../../dist/flower-settings-feedback/read-${width}.png` });
+  await page.screenshot();
   await retry.click();
   await expect.element(alert).not.toBeInTheDocument();
   expect(load).toHaveBeenCalledTimes(2);
@@ -194,7 +195,7 @@ it('retries a failed generic settings read within the current domain category', 
   setSettingsError(new Error('Settings connection interrupted'));
   await expect.element(page.getByRole('alert')).toHaveTextContent('Settings connection interrupted');
   expect(document.querySelector('[data-floe-dialog-header] button[aria-label="Refresh"]')).toBeNull();
-  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  const retry = page.getByRole('alert').getByRole('button', { name: 'Retry', exact: true });
   await expect.element(retry).toBeEnabled();
   refresh.mockImplementationOnce(async () => { setLoading(true); });
   await retry.click();
@@ -284,7 +285,7 @@ it.each([1440, 320])('fits a localized category and actions within the single he
     const navigation = page.getByRole('combobox', { name: 'Einstellungen', exact: true });
     await expect.element(navigation).toHaveTextContent('Darstellung & Sprache');
     await navigation.click();
-    await expect.element(page.getByRole('option', { name: 'Host-Anwendungen & Desktop', exact: true })).toBeVisible();
+    await expect.element(page.getByRole('option', { name: 'Host-Apps und Desktop', exact: true })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     expect(session.target()?.section).toBe('appearance');
   } else {
@@ -355,7 +356,9 @@ it('hands the unsaved studio document to Flower from appearance settings', async
   expect(JSON.parse(await intent.pending_attachments![0].text())).toMatchObject({version: 2, name: 'Harbor'});
   expect(intent.suggested_working_dir).toBeUndefined();
 });
-it.each([390,1280])('designs, exchanges and installs a terminal-only palette at %i px', async width => {
+it.for([390, 1280])('designs, exchanges and installs a terminal-only palette at %i px', async (width, { onTestFinished }) => {
+  const profile = await personalUIFixture(`terminal-palette-${width}`);
+  onTestFinished(profile.dispose);
   await page.viewport(width,900); writeStoredLanguagePreference('zh-CN'); mount('terminal');
   const gallery = () => document.querySelector<HTMLDetailsElement>('[data-terminal-preview="theme"]')!;
   await expect.poll(gallery).toBeTruthy(); await userEvent.click(gallery().querySelector('summary')!);
@@ -372,7 +375,7 @@ it.each([390,1280])('designs, exchanges and installs a terminal-only palette at 
   const rect = (selector:string) => editor.element().querySelector(selector)!.getBoundingClientRect();
   const preview = rect('.terminal-palette-preview'), fields = rect('.terminal-palette-fields');
   expect(width < 600 ? preview.bottom <= fields.top + 1 : preview.right <= fields.left + 1).toBe(true);
-  await editor.screenshot({path:`../../../../.vitest-attachments/terminal-palette-${width}.png`});
+  await editor.screenshot();
   await editor.getByRole('button',{name:'用 Flower 设计'}).click();
   const designer = page.getByRole('dialog',{name:'用 Flower 设计',exact:true});
   await expect.element(designer.getByRole('textbox')).toHaveValue('请设计一个新的终端主题，并将它直接导入当前 Redeven。');
@@ -510,7 +513,9 @@ it('discovers terminal targets in the actual dialog without attaching, taking co
   expect(vi.mocked(console.warn).mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toHaveLength(0);
 });
 
-it('keeps separate native radio groups for retained terminal targets and updates their shared preference', async () => {
+it('keeps separate native radio groups for retained terminal targets and updates their shared preference', async ({ onTestFinished }) => {
+  const profile = await personalUIFixture('retained-terminal-targets');
+  onTestFinished(profile.dispose);
   mount('terminal');
   await expect.poll(() => visibleTerminalBody()?.querySelectorAll('input[type="radio"]').length ?? 0).toBeGreaterThan(1);
   const defaultsBody = visibleTerminalBody();
@@ -523,7 +528,7 @@ it('keeps separate native radio groups for retained terminal targets and updates
   await userEvent.click(widgetBody.querySelector('details[data-terminal-preview="theme"] summary')!);
   const theme = widgetBody.querySelector<HTMLInputElement>('input[type="radio"][value="monokai"]')!;
   await userEvent.click(theme.closest('label')!);
-  expect(useTerminalPreferences().userTheme()).toBe('monokai');
+  await expect.poll(useTerminalPreferences().userTheme).toBe('monokai');
   expect(widgetBody.querySelectorAll('input[type="radio"]:checked')).toHaveLength(1);
   expect(defaultsBody.querySelectorAll('input[type="radio"]:checked')).toHaveLength(1);
   expect(defaultsBody.querySelector<HTMLInputElement>('input[type="radio"]:checked')!.value).toBe('monokai');
@@ -571,12 +576,12 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
   await expect.element(page.getByRole('switch', { name: 'Enable computer use' })).toBeChecked();
   const browserNavigation = document.querySelector<HTMLElement>('[data-settings-nav-item=browser]')!;
   const aiGroup = browserNavigation.closest('.floe-settings-navigation__group')!;
-  expect(aiGroup.querySelector('.floe-settings-navigation__label')?.textContent).toBe('AI configuration');
+  expect(aiGroup.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
   expect([...aiGroup.querySelectorAll('[data-settings-nav-item]')].map(item => item.getAttribute('data-settings-nav-item'))).toEqual(['ai', 'browser', 'extensions']);
-  expect(document.querySelector('[data-settings-nav-item=apps]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Installed Apps');
+  expect(document.querySelector('[data-settings-nav-item=apps]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Apps & services');
   expect(browserNavigation.textContent).toBe('Browser and desktop');
   expect(document.querySelector('[data-floe-dialog-header]')?.textContent).toContain('Browser and desktop');
-  expect(document.querySelector('[data-settings-nav-item=applications]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Runtime Environment');
+  expect(document.querySelector('[data-settings-nav-item=applications]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Apps & services');
   await choose('Frame rate', '15 FPS');
   expect(envComputerViewerFrameRate.read()).toBe(15);
   expect(document.querySelector('.flower-computer-stage')).toBeNull();
@@ -590,8 +595,8 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
   if (width < 768) {
     await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
     const options = [...document.querySelectorAll<HTMLElement>('[role=option]')].map(option => option.textContent?.trim());
-    const flower = options.indexOf('Flower basic settings');
-    expect(options.slice(flower, flower + 4)).toEqual(['Flower basic settings', 'Browser and desktop', 'Extensions', 'App settings']);
+    const flower = options.indexOf('Models & permissions');
+    expect(options.slice(flower, flower + 3)).toEqual(['Models & permissions', 'Browser and desktop', 'Extensions']);
     await page.getByRole('option', { name: 'Browser and desktop', exact: true }).click();
   } else {
     await page.getByRole('searchbox', { name: 'Search settings', exact: true }).fill('computer use');
@@ -609,17 +614,18 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
 it('keeps storage overview separate and opens exact owner destinations', async () => {
   mount('storage');
   const panel = page.getByTestId('settings-section-storage');
-  await expect.element(panel.getByRole('button', { name: 'View Installed apps storage' })).toBeVisible();
+  await expect.element(panel.getByRole('button', { name: 'View Apps storage' })).toBeVisible();
   expect(document.querySelector('.ai-readiness-settings')).toBeNull();
-  await panel.getByRole('button', { name: 'View Installed apps storage' }).click();
+  await panel.getByRole('button', { name: 'View Apps storage' }).click();
   expect(storageNavigation.plugins).not.toHaveBeenCalled();
-  await panel.getByRole('button', { name: 'Open Installed apps', exact: true }).click();
+  await panel.getByRole('button', { name: 'Open App Center', exact: true }).click();
   expect(storageNavigation.plugins).toHaveBeenCalledOnce();
   expect(document.querySelector('button[aria-label="Manage Recovery snapshots"]')).toBeNull();
   await panel.getByRole('button', { name: 'View Flower storage' }).click();
   await panel.getByRole('button', { name: 'Open Flower', exact: true }).click();
   expect(session.target()).toBeNull();
   expect(storageNavigation.surface).toHaveBeenCalledWith('ai');
+  expect(vi.mocked(console.warn).mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toHaveLength(0);
 });
 
 async function returnToCategory(width: number) {
@@ -634,7 +640,7 @@ async function returnToCategory(width: number) {
   }
 }
 
-it.each([1440, 320])('returns through terminal path selectors without saving or closing at %ipx', async width => {
+it.each([1440, 390, 320])('returns through terminal path selectors without saving or closing at %ipx', async width => {
   mount('terminal'); await page.viewport(width, 900);
   session.open({ section: 'terminal', resource: terminalSettingsResource({ kind: 'widget', id: 'widget-a', sessionId: 'session-a' }) });
   const header = document.querySelector<HTMLElement>('[data-floe-dialog-header]')!;
@@ -642,12 +648,18 @@ it.each([1440, 320])('returns through terminal path selectors without saving or 
   const path = header.querySelector<HTMLElement>('[data-settings-resource-path]')!;
   expect(path.textContent).toContain('Workbench terminal 1');
   expect(path.textContent).toContain('Workspace terminal');
-  for (const picker of path.querySelectorAll<HTMLElement>('[role=combobox]')) {
-    expect(picker.getBoundingClientRect().width).toBeGreaterThan(width >= 768 ? 220 : 150);
+  const pickers = [...path.querySelectorAll<HTMLElement>('[role=combobox]')].map(picker => picker.getBoundingClientRect());
+  expect(pickers).toHaveLength(2);
+  const minimum = width >= 768 ? 220 : width === 320 ? 150 : 110;
+  for (const picker of pickers) expect(picker.width).toBeGreaterThan(minimum);
+  if (width === 390) {
+    expect(pickers[0].top).toBe(pickers[1].top);
+    expect(header.getBoundingClientRect().height).toBeLessThan(120);
   }
+  if (width === 320) expect(pickers[1].top).toBeGreaterThan(pickers[0].top);
   expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
   expect(header.querySelector('[data-settings-parent]')).toBeNull();
-  await page.screenshot({ path: `../../../../dist/settings-breadcrumbs/terminal-${width}.png` });
+  await page.screenshot();
   await userEvent.click(path.querySelectorAll<HTMLElement>('[role=combobox]')[1]);
   await userEvent.click(document.querySelector<HTMLElement>('[role=option]')!);
   await expect.poll(() => session.target()).toEqual({ section: 'terminal', resource: terminalSettingsResource({ kind: 'widget', id: 'widget-a' }) });
@@ -668,7 +680,7 @@ it.each([1440, 320])('projects browser subpages into the header and retires hidd
   await expect.poll(() => header.querySelector('[data-settings-resource-path]')?.textContent).toContain('Built-in browser');
   expect(panel().querySelector('[data-computer-subpage-navigation]')).toBeNull();
   expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
-  await page.screenshot({ path: `../../../../dist/settings-breadcrumbs/browser-${width}.png` });
+  await page.screenshot();
   session.open({ section: 'appearance' });
   await expect.poll(() => header.querySelector('[data-settings-resource-path]')).toBeNull();
   session.open({ section: 'browser' });
@@ -696,7 +708,7 @@ it.each([1440, 320])('shows each browser setup ancestor and returns one level at
   await expect.poll(() => path()?.textContent).toContain(computerUseEnUS.connectionTitle);
   expect(path().textContent).toContain(computerUseEnUS.chromeTitle);
   expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
-  await page.screenshot({ path: `../../../../dist/settings-breadcrumbs/browser-setup-${width}.png` });
+  await page.screenshot();
   await userEvent.click(path().querySelector<HTMLButtonElement>('button')!);
   await expect.poll(() => panel().querySelector('[data-flower-computer-panel]')?.getAttribute('data-flower-computer-panel')).toBe('chrome');
   expect(path().textContent).not.toContain(computerUseEnUS.connectionTitle);
@@ -739,7 +751,7 @@ it.each([1440, 320])('renders storage in the actual retained dialog with one cat
   expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
   expect(list.getBoundingClientRect().right).toBeLessThanOrEqual(dialog.getBoundingClientRect().right);
   await expect.poll(() => getComputedStyle(dialog).opacity).toBe('1');
-  await page.screenshot({ path: `../../../../dist/settings-refinement/storage-dialog-${width}.png` });
+  await page.screenshot();
 });
 
 it('opens the exact Flower conversation from storage and closes Settings', async () => {
@@ -783,4 +795,149 @@ it('opens Automation from its storage owner without exposing a database browser'
   expect(storageNavigation.automation).toHaveBeenCalledOnce();
   expect(session.target()).toBeNull();
   expect(storageNavigation.files).not.toHaveBeenCalled();
+});
+
+function traverseSettingsHistory(direction: 'back' | 'forward') {
+  const popped = new Promise<void>(resolve => window.addEventListener('popstate', () => resolve(), { once: true }));
+  window.history[direction]();
+  return popped;
+}
+
+function mountHistorySession() {
+  dispose?.();
+  dispose = render(() => {
+    session = createSettingsSession({ history: true });
+    return null;
+  }, document.createElement('div'));
+}
+
+it.each(['dialog', 'direct link'])('keeps explicitly closed settings entries retired while preserving work history from a %s', async entry => {
+  window.history.replaceState({ work: 'previous' }, '', '/?work=previous#files');
+  const direct = entry === 'direct link';
+  window.history.pushState({ work: 'session' }, '', `/?work=one${direct ? '&settings=terminal&settings_resource=widget' : ''}#editor`);
+  mountHistorySession();
+  if (!direct) session.open({ section: 'terminal', resource: 'widget' });
+  expect(session.target()).toEqual({ section: 'terminal', resource: 'widget' });
+  session.open({ section: 'logging' });
+  session.open({ section: 'appearance' });
+  await traverseSettingsHistory('back');
+  expect(session.target()).toEqual({ section: 'logging' });
+  await traverseSettingsHistory('forward');
+  expect(session.target()).toEqual({ section: 'appearance' });
+  await traverseSettingsHistory('back');
+  const returned = new Promise<void>(resolve => window.addEventListener('popstate', () => resolve(), { once: true }));
+  session.close();
+  expect(session.target()).toBeNull();
+  await returned;
+  expect(window.location.search + window.location.hash).toBe('?work=one#editor');
+  expect(window.history.state).toEqual({ work: 'session' });
+  mountHistorySession();
+  await traverseSettingsHistory('back');
+  expect(window.location.search + window.location.hash).toBe('?work=previous#files');
+  expect(window.history.state).toEqual({ work: 'previous' });
+  await traverseSettingsHistory('forward');
+  expect(window.location.search + window.location.hash).toBe('?work=one#editor');
+  await traverseSettingsHistory('forward');
+  expect(session.target()).toBeNull();
+  expect(window.location.search + window.location.hash).toBe('?work=one#editor');
+  expect(window.history.state).toEqual({ work: 'session' });
+  await traverseSettingsHistory('forward');
+  expect(session.target()).toBeNull();
+});
+
+it('keeps a fresh settings deep link at its work position even without randomUUID', async () => {
+  window.history.replaceState({ work: 'previous' }, '', '/?work=previous#files');
+  window.history.pushState(null, '', '/?work=one&settings=terminal&settings_resource=a%2Fb#editor');
+  const descriptor = Object.getOwnPropertyDescriptor(crypto, 'randomUUID');
+  Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });
+  try {
+    mountHistorySession();
+    expect(session.target()).toEqual({ section: 'terminal', resource: 'a/b' });
+    session.close();
+    expect(window.location.search + window.location.hash).toBe('?work=one#editor');
+    expect(window.history.state).toBeNull();
+    await traverseSettingsHistory('back');
+    expect(window.location.search + window.location.hash).toBe('?work=previous#files');
+  } finally {
+    if (descriptor) Object.defineProperty(crypto, 'randomUUID', descriptor);
+    else Reflect.deleteProperty(crypto, 'randomUUID');
+  }
+});
+
+it.each(['before', 'after'])('preserves an independent work navigation %s closing the settings trail', async order => {
+  window.history.replaceState({ work: 'one' }, '', '/?work=one#editor');
+  mountHistorySession();
+  session.open({ section: 'terminal' });
+  session.open({ section: 'logging' });
+  if (order === 'after') session.close();
+  const url = new URL(window.location.href);
+  url.searchParams.set('app_draft', 'new');
+  window.history.pushState({ ...window.history.state, work: 'draft' }, '', url);
+  if (order === 'before') session.close();
+  await new Promise(requestAnimationFrame);
+  expect(window.location.search + window.location.hash).toBe('?work=one&app_draft=new#editor');
+  expect(window.history.state).toEqual({ work: 'draft' });
+  expect(session.target()).toBeNull();
+  await traverseSettingsHistory('back');
+  expect(window.location.search + window.location.hash).toBe('?work=one#editor');
+  expect(session.target()).toBeNull();
+});
+
+it.each(['synchronous', 'queued'])('preserves an immediate reopen after closing a settings trail (%s)', async timing => {
+  window.history.replaceState({ work: 'one' }, '', '/?work=one#editor');
+  mountHistorySession();
+  session.open({ section: 'appearance' });
+  session.open({ section: 'storage' });
+  session.close();
+  if (timing === 'queued') await Promise.resolve();
+  session.open({ section: 'terminal', resource: 'widget-2' });
+  await new Promise(requestAnimationFrame);
+  expect(session.target()).toEqual({ section: 'terminal', resource: 'widget-2' });
+  expect(window.location.search + window.location.hash).toBe('?work=one&settings=terminal&settings_resource=widget-2#editor');
+  await traverseSettingsHistory('back');
+  expect(session.target()).toBeNull();
+  expect(window.location.search + window.location.hash).toBe('?work=one#editor');
+});
+
+it('restores a settings deep link with legacy state and keeps unrelated query encoding intact', () => {
+  window.history.replaceState({ work: 'one', redevenSettingsTrail: 'old' }, '', '/?q=a%20b~&settings=storage&tag=1&tag=2#editor');
+  mountHistorySession();
+  expect(session.target()).toEqual({ section: 'storage' });
+  session.close();
+  expect(window.history.state).toEqual({ work: 'one' });
+  expect(window.location.search + window.location.hash).toBe('?q=a%20b~&tag=1&tag=2#editor');
+});
+
+it('preserves an independent settings deep link that inherits the previous work state', () => {
+  window.history.replaceState({ work: 'one' }, '', '/?work=one#editor');
+  mountHistorySession();
+  session.open({ section: 'storage' });
+  const next = '?work=two&settings=terminal&settings_resource=widget-b#panel';
+  window.history.pushState({ ...window.history.state, work: 'two' }, '', next);
+  session.close();
+  expect(window.location.search + window.location.hash).toBe(next);
+  expect(window.history.state).toEqual({ work: 'two' });
+  mountHistorySession();
+  expect(session.target()).toEqual({ section: 'terminal', resource: 'widget-b' });
+  session.close();
+  expect(window.location.search + window.location.hash).toBe('?work=two#panel');
+});
+
+it('restores the last Markdown percentage for blank or out-of-range input and offers a reset', async () => {
+  mount('appearance');
+  const field = () => document.querySelector<HTMLInputElement>('[data-testid=appearance-settings] input[type=number][min="50"]')!;
+  await expect.poll(field).toBeTruthy();
+  for (const value of ['', '999']) {
+    const previous = field().value;
+    field().focus();
+    field().value = value;
+    field().dispatchEvent(new Event('change', { bubbles: true }));
+    field().blur();
+    expect(field().value).toBe(previous);
+    expect(field().getAttribute('aria-describedby')).toBeTruthy();
+  }
+  const reset = field().closest('.floe-setting-row')!.querySelector('button')!;
+  reset.click();
+  expect(field().value).toBe('100');
+  expect(field().hasAttribute('aria-describedby')).toBe(false);
 });

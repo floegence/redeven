@@ -1,15 +1,21 @@
 import '../index.css';
 import './flower-feature.css';
+import './pages/runtime-settings-compact.css';
+import '../../../../settings_ui/src/settings-dialog.css';
 
 import { FloeProvider, useTheme, builtInShellThemePresets } from '@floegence/floe-webapp-core';
 import { createSignal, onMount } from 'solid-js';
 import { render } from 'solid-js/web';
 import { page, userEvent } from 'vitest/browser';
 import { afterEach, expect, it, vi } from 'vitest';
+import { FlowerSettingsPanel } from '../../../../flower_ui/src/settings/FlowerSettingsPanel';
 import { FlowerSettingsSurface } from '../../../../flower_ui/src/settings/FlowerSettingsSurface';
 import type { FlowerSettingsDraft, FlowerSettingsSnapshot, FlowerChatGPTAuth, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import { createI18nHelpers } from './i18n/createI18n';
+import { I18nProvider } from './i18n';
+import { writeStoredLanguagePreference } from './i18n/storage';
+import { ConversationDefaultsSettings } from './pages/settings/ConversationDefaultsSettings';
 import { loadEnvAppDictionary, type EnvAppTranslationKey } from './i18n/locales';
 import type { RedevenLocale } from './i18n/localeMeta';
 import { backendModelsForProviderType, providerDefaultsFixture } from '../../../../flower_ui/testing/providerCatalogFixture';
@@ -254,6 +260,7 @@ for (const [locale, dark, width] of [
     const tableScroll = providerDetails.querySelector<HTMLElement>('.flower-settings-provider-table-scroll')!;
     expect(modelTable.querySelectorAll('tbody tr')).toHaveLength(3);
     expect(tableScroll.clientWidth).toBeLessThanOrEqual(providerDetails.clientWidth);
+    expect(tableScroll.scrollWidth).toBeLessThanOrEqual(tableScroll.clientWidth);
     expect(modelTable.querySelector('th')?.textContent).toBe(copy.settings.dialog.modelName);
     const currentBadge = modelTable.querySelector<HTMLElement>('.flower-settings-provider-model-current')!;
     const modelHeading = modelTable.querySelector<HTMLElement>('.flower-settings-provider-model-heading')!;
@@ -275,14 +282,15 @@ for (const [locale, dark, width] of [
       await page.screenshot({ element: frame.querySelector('.flower-settings-providers-section')!, path: '__screenshots__/flower-provider-model-table-narrow.png' });
     }
     if (width < 760) {
-      expect(tableScroll.scrollWidth).toBeGreaterThan(tableScroll.clientWidth);
+      const first = modelTable.tBodies[0].rows[0];
+      expect(getComputedStyle(first).display).toBe('grid');
+      expect([...first.querySelectorAll('td')].map(cell => cell.dataset.label)).toEqual([
+        copy.settings.inputCapabilities, copy.settings.dialog.contextWindow, copy.settings.dialog.maxOutput, copy.settings.dialog.webSearch,
+      ]);
+      expect(first.cells[1].getBoundingClientRect().top).toBeGreaterThanOrEqual(first.cells[0].getBoundingClientRect().bottom);
       tableScroll.focus();
-      await userEvent.keyboard('{ArrowRight}');
-      await expect.poll(() => tableScroll.scrollLeft).toBeGreaterThan(0);
+      expect(document.activeElement).toBe(tableScroll);
       expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
-      tableScroll.blur();
-      tableScroll.scrollTo({ left: 0, behavior: 'instant' });
-      await expect.poll(() => tableScroll.scrollLeft).toBe(0);
     }
     providerDetails.parentElement!.querySelector<HTMLButtonElement>('.flower-settings-provider-disclosure')!.click();
     expect(frame.textContent).not.toContain(copy.computer.title);
@@ -639,4 +647,162 @@ it('allows opting out of default suggestions and rolls back a rejected toggle', 
   await expect.poll(() => toggle.getAttribute('aria-checked')).toBe('true');
   expect(savePredictions.mock.calls).toEqual([[false], [false], [true]]);
   expect(saveModel).not.toHaveBeenCalled();
+});
+
+async function captureReview(element: Element) {
+  if (import.meta.env.VITE_FLOWER_PANEL_SCREENSHOTS !== '1') return;
+  await document.fonts.ready;
+  await expect.poll(() => element.getAnimations({ subtree: true }).every(animation => animation.playState !== 'running')).toBe(true);
+  await page.screenshot({ element });
+}
+
+async function mountPanel(editable: boolean, width = 720, personal = false) {
+  await page.viewport(1280, 2200);
+  const i18n = createI18nHelpers('zh-CN', await loadEnvAppDictionary('zh-CN'));
+  const copy = createLocalizedFlowerSurfaceCopy({ locale: 'zh-CN',
+    t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
+    tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params),
+  });
+  const base = settings();
+  const preferences = { model_id: 'local/qwen3.8:27b', revision: 1, working_dir: '/projects/redeven', reasoning_by_model: {} };
+  const savePreferences = vi.fn(async (patch: { model_id?: string; working_dir?: string }) => ({ ...preferences, ...patch, revision: 2 }));
+  if (personal) writeStoredLanguagePreference('zh-CN');
+  const snapshot: FlowerSettingsSnapshot = personal ? {
+    ...base,
+    conversation_preferences: preferences,
+    model_directory: { current_model_id: base.model_profile!.current_model_id, sources: [],
+      models: base.model_profile!.providers.flatMap(provider => provider.models.map(model => ({
+        id: `${provider.id}/${model.model_name}`, provider_id: provider.id, model_name: model.model_name,
+        label: model.display_name || model.model_name, state: 'ready' as const, source: 'runtime_config' as const,
+      }))),
+    },
+  } : base;
+  const save = vi.fn(async (draft: FlowerSettingsDraft) => ({ ...snapshot, ...draft }));
+  const adapter = { loadSettings: async () => snapshot, saveModelProfile: save, saveConversationPreferences: savePreferences,
+    getWorkingDirectoryPathContext: vi.fn(), listWorkingDirectoryEntries: vi.fn(),
+    saveDefaultPermission: async () => snapshot, saveAutoUpdateModelCatalog: async () => snapshot } as unknown as FlowerSurfaceAdapter;
+  host = document.createElement('div');
+  host.style.width = `${width}px`;
+  host.className = 'redeven-unified-settings-dialog redeven-settings-shell';
+  Object.assign(host.style, { background: 'var(--background)', height: 'auto', maxHeight: 'none' });
+  document.body.append(host);
+  dispose = render(() => <FloeProvider><I18nProvider><div class="redeven-settings-page" style={{ container: 'floe-settings / inline-size' }}><div class="redeven-settings-stack"><FlowerSettingsPanel adapter={adapter} canEdit={editable} copy={copy}
+    personalDefaults={personal ? (data, accept, reload) => <ConversationDefaultsSettings adapter={adapter} canEdit active scope="env" generation={1}
+      snapshot={data()} copy={copy} onSaved={accept} reload={reload} /> : undefined} /></div></div></I18nProvider></FloeProvider>, host);
+  await expect.poll(() => host.querySelectorAll('.flower-settings-provider-card').length).toBe(2);
+  return { copy, save, savePreferences };
+}
+
+it('exposes keyboard-readable model details and guards only mutations in a read-only panel', async () => {
+  const { save } = await mountPanel(false, 360);
+  const disclosure = host.querySelector<HTMLButtonElement>('.flower-settings-provider-disclosure')!;
+  disclosure.focus();
+  expect(document.activeElement === disclosure).toBe(true);
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => host.querySelector('.flower-settings-provider-details')?.getAttribute('data-state')).toBe('open');
+  expect(host.querySelector('.flower-settings-provider-details')!.textContent).toContain('1,000,000');
+  await captureReview(host);
+  for (const button of host.querySelectorAll<HTMLButtonElement>('[role=radio], [role=switch], .flower-settings-provider-actions button, .flower-settings-provider-add, .flower-settings-model-edit')) expect(button.matches(':disabled')).toBe(true);
+  expect(save).not.toHaveBeenCalled();
+});
+
+it('isolates permission feedback from models and reserves the check mark for successful saves', async () => {
+  await mountPanel(true);
+  host.querySelector<HTMLButtonElement>('[role=radio]')!.click();
+  const status = (section: string) => host.querySelector<HTMLElement>(`.flower-settings-${section} [role=status]`)!;
+  expect.soft(getComputedStyle(status('current-model')).visibility).toBe('hidden');
+  expect(getComputedStyle(status('policy-section')).visibility).toBe('visible');
+  expect(status('policy-section').querySelector('svg')).toBeNull();
+});
+
+it('keeps new brand drafts private until the dialog is dismissed and omits the locked brand rail', async () => {
+  const { copy } = await mountPanel(true);
+  await page.viewport(390, 860);
+  const add = page.getByRole('button', { name: copy.settings.addProvider, exact: true });
+  const type = (name: string) => document.querySelector<HTMLButtonElement>(`[aria-controls=flower-provider-type-${name}]`)!;
+  const key = () => document.querySelector<HTMLInputElement>('.flower-provider-editor input[type=password]')!;
+  await userEvent.click(add);
+  await userEvent.click(type('deepseek'));
+  await userEvent.fill(key(), 'draft-within-this-dialog');
+  await userEvent.click(type('anthropic'));
+  expect(key().value).toBe('');
+  await userEvent.click(type('deepseek'));
+  expect.soft(key().value).toBe('draft-within-this-dialog');
+  await captureReview(document.querySelector('.flower-provider-dialog')!);
+  expect.soft(getComputedStyle(type('deepseek').querySelector('.flower-provider-choice-check')!).display).not.toBe('none');
+  await userEvent.click(page.getByRole('button', { name: copy.settings.dialog.discard, exact: true }));
+  await expect.poll(() => document.querySelector('.flower-provider-dialog')).toBeNull();
+  await userEvent.click(add);
+  await userEvent.click(type('deepseek'));
+  expect(key().value).toBe('');
+  await userEvent.keyboard('{Escape}');
+  await expect.poll(() => document.querySelector('.flower-provider-dialog')).toBeNull();
+  await userEvent.click(host.querySelector<HTMLButtonElement>('.flower-settings-provider-actions button:nth-child(2)')!);
+  expect(document.querySelector('.flower-provider-editor')).toBeTruthy();
+  expect(document.querySelector('.flower-provider-picker')).toBeNull();
+  await captureReview(document.querySelector('.flower-provider-dialog')!);
+});
+
+for (const decision of ['retry', 'revert'] as const) {
+  it(`confirms ordinary removal and waits for an explicit ${decision} after a failed save`, async () => {
+    const { copy, save } = await mountPanel(true);
+    const remove = () => host.querySelector<HTMLButtonElement>('.flower-settings-provider-actions button:last-child')!;
+    const dialog = page.getByRole('dialog', { name: copy.settings.removeProvider, exact: true });
+    await userEvent.click(remove());
+    await expect.element(dialog).toHaveTextContent('DeepSeek');
+    await expect.element(dialog).toHaveTextContent(`${copy.settings.models} (3)`);
+    await expect.element(dialog).toHaveTextContent(copy.settings.read.clearDefault);
+    await expect.element(dialog).toHaveTextContent('DeepSeek V4 Flash Vision Exp');
+    await expect.element(dialog.getByRole('button', { name: copy.settings.files.cancel, exact: true })).toBeVisible();
+    if (decision === 'retry') await captureReview(dialog.element());
+    await userEvent.keyboard('{Escape}');
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(host.querySelectorAll('.flower-settings-provider-card')).toHaveLength(2);
+    expect(save).not.toHaveBeenCalled();
+    save.mockRejectedValueOnce(new Error('保存失败，请检查连接。'));
+    await userEvent.click(remove());
+    await userEvent.click(dialog.getByRole('button', { name: copy.settings.removeProvider, exact: true }));
+    const alert = () => host.querySelector('.flower-settings-model-error [role=alert]');
+    await expect.poll(() => alert()?.textContent).toContain('保存失败');
+    expect(save.mock.calls[0][0].model_profile?.providers.map(provider => provider.id)).toEqual(['local']);
+    expect(save.mock.calls[0][0].model_profile?.current_model_id).toBe('');
+    if (decision === 'retry') await captureReview(host);
+    await new Promise(resolve => setTimeout(resolve, 1550));
+    expect(save).toHaveBeenCalledOnce();
+    if (decision === 'retry') save.mockImplementationOnce(async draft => ({
+      ...settings(), model_profile: { ...draft.model_profile, providers: draft.model_profile.providers.map(provider => ({ ...provider, name: 'Confirmed local model' })) },
+    }));
+    await userEvent.click(page.getByRole('button', { name: decision === 'retry' ? copy.settings.dialog.chatGPT.retry : copy.settings.read.revert, exact: true }));
+    await expect.poll(() => alert()).toBeNull();
+    if (decision === 'retry') {
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(save.mock.calls[1][0]).toEqual(save.mock.calls[0][0]);
+      expect(host.querySelectorAll('.flower-settings-provider-card')).toHaveLength(1);
+      expect(host.querySelector('.flower-settings-provider-title')?.textContent).toContain('Confirmed local model');
+    } else {
+      expect(save).toHaveBeenCalledOnce();
+      expect(host.querySelectorAll('.flower-settings-provider-card')).toHaveLength(2);
+      expect(host.querySelector('.flower-settings-model-name')?.textContent).toBe('DeepSeek V4 Flash Vision Exp');
+    }
+    expect(remove().disabled).toBe(false);
+  });
+}
+
+it('restores the environment model from the personal selector and preserves its distinct scope', async () => {
+  const { copy, save, savePreferences } = await mountPanel(true, 720, true);
+  const personal = host.querySelector<HTMLElement>('[data-testid=conversation-defaults-settings]')!;
+  const picker = page.getByRole('combobox', { name: copy.chat.modelLabel, exact: true });
+  await expect.element(picker).toHaveTextContent('Ollama Qwen 3.8 27B / qwen3.8:27b');
+  expect(personal.textContent).toContain(copy.settings.read.personal);
+  await captureReview(host);
+  await userEvent.click(picker);
+  await userEvent.click(page.getByRole('option', { name: copy.settings.read.restoreDefault, exact: true }));
+  await expect.element(picker).toHaveTextContent('DeepSeek / DeepSeek V4 Flash Vision Exp');
+  expect(personal.textContent).toContain(copy.settings.read.inherited);
+  expect(personal.textContent).toContain('/projects/redeven');
+  expect(savePreferences).toHaveBeenCalledExactlyOnceWith({ model_id: '' });
+  expect(save).not.toHaveBeenCalled();
+  host.style.width = '340px';
+  expect(personal.scrollWidth).toBeLessThanOrEqual(personal.clientWidth);
+  await captureReview(personal);
 });

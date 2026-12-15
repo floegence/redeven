@@ -121,12 +121,19 @@ describe('TerminalSettingsDialog browser theme gallery', () => {
     expect(getComputedStyle(body).overflowY).toBe('visible');
     const size = page.getByRole('spinbutton', { name: 'Font size', exact: true });
     await expect.element(size).toBeVisible();
-    expect(body.querySelectorAll('.floe-setting-row')).toHaveLength(5);
+    expect(body.querySelectorAll('.terminal-toggle-row')).toHaveLength(2);
+    const history = body.querySelector('[data-terminal-history-settings]')!;
+    expect(history.querySelectorAll('.floe-setting-row')).toHaveLength(3);
+    const defaults = page.getByRole('button', { name: 'Save for new sessions', exact: true });
+    await expect.element(defaults).toBeEnabled();
+    expect(defaults.element().closest('.floe-setting-row')?.textContent).toContain('Current limits: 1000 rows · 1 MiB');
+    expect(history.querySelector('.terminal-history-effective')).toBeNull();
     const adjacentSection = body.querySelector('.floe-settings-section + .floe-settings-section');
     expect(adjacentSection).not.toBeNull();
     expect(getComputedStyle(adjacentSection!).marginTop).toBe('0px');
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
+    await page.screenshot();
   });
 
   it('keeps mobile input labels single-line and guidance outside controls at 320px', async () => {
@@ -151,8 +158,11 @@ describe('TerminalSettingsDialog browser theme gallery', () => {
     const galleries = [...document.querySelectorAll<HTMLDetailsElement>('[data-terminal-preview]')];
     expect(galleries).toHaveLength(2);
     expect(galleries.every(details => !details.open)).toBe(true);
-    expect(getComputedStyle(galleries[1]).borderTopWidth).toBe('1px');
+    expect(galleries.map(details => details.dataset.terminalPreview)).toEqual(['theme', 'font']);
     for (const details of galleries) {
+      const row = details.nextElementSibling!;
+      expect(row.classList.contains('floe-setting-row')).toBe(true);
+      expect(getComputedStyle(row).borderTopWidth).toBe('1px');
       const label = details.querySelector<HTMLElement>('.terminal-settings-choice-label');
       const value = details.querySelector<HTMLElement>('.terminal-settings-choice-value');
       expect(label).not.toBeNull();
@@ -162,9 +172,17 @@ describe('TerminalSettingsDialog browser theme gallery', () => {
     const theme = galleries[0].querySelector('summary')!;
     await userEvent.click(theme);
     expect(galleries[0].open).toBe(true);
-    await page.screenshot({ path: '../../../dist/settings-design/terminal-settings-gallery.png' });
+    await page.screenshot();
     await userEvent.click(theme);
-    await page.screenshot({ path: '../../../dist/settings-design/terminal-settings-overview.png' });
+    expect(galleries[0].open).toBe(false);
+    const font = galleries[1].querySelector('summary')!;
+    font.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(galleries[1].open).toBe(true);
+    expect(galleries[0].open).toBe(false);
+    await userEvent.keyboard('{Enter}');
+    expect(galleries[1].open).toBe(false);
+    await page.screenshot();
   });
 
   it('previews and selects all four packaged fonts with the actual loaded family on mobile', async () => {

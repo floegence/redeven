@@ -1,5 +1,5 @@
 {
-  "profileLink": {"title":"Préférences associées","detail":"Associez cette session à l’application de bureau pour partager les dossiers favoris et les préférences de navigation. La dissociation rétablit vos préférences initiales.","request":"Associer à l’application de bureau","code":"Code d’association","linked":"Préférences de bureau actives","unlink":"Dissocier","review":"Vérifier la session","approve":"Partager les préférences","expires":"Saisissez ce code dans l’application de bureau avant {time}.","failed":"Impossible de mettre à jour l’association. Vérifiez le code et actualisez la vue."},
+  "profileLink": { "reviewExpires": "Vérification valable jusqu’à {time}","title":"Préférences associées","detail":"Associez cette session à l’application de bureau pour partager les dossiers favoris et les préférences de navigation. La dissociation rétablit vos préférences initiales.","request":"Associer à l’application de bureau","code":"Code d’association","linked":"Préférences de bureau actives","unlink":"Dissocier","review":"Vérifier la session","approve":"Partager les préférences","expires":"Saisissez ce code dans l’application de bureau avant {time}.","failed":"Impossible de mettre à jour l’association. Vérifiez le code et actualisez la vue."},
   "terminalLayoutLimit": "La disposition des terminaux a atteint sa limite. Utilisez un volet existant.",
   "terminalPlacement": {"unavailable":"Terminal indisponible","move":"Déplacer vers une fenêtre de terminal","detach":"Retirer de la vue","find":"Rechercher un terminal existant","remove":"Retirer « {title} » ?","end":"Terminer les sessions et retirer","consequence":"Nombre de sessions qui seront terminées : {count}"},
   "flowerIsland": {"unreadResults":"Résultats non lus","viewAll":"Voir toutes les conversations","all":"Toutes","active":"En cours","waiting":"Réponse requise","resume":"Reprendre la conversation"},
@@ -204,7 +204,7 @@
       "permission": "Autorisation",
       "workingDirectory": "Répertoire de travail",
       "adopt": "Rattacher avec ces paramètres",
-      "confirmDelete": "Confirmer la suppression du fil canonique"
+      "confirmDelete": "Supprimer la conversation ?"
     },
     "storage": {
       "backingUp": "Sauvegarde de vos conversations",
@@ -368,7 +368,7 @@
     "targetUnavailable": "Cette cible de paramètres n’est plus disponible.",
     "operationUnknown": "Le résultat de l’opération n’est pas confirmé. Actualisez son état avant toute autre modification.",
     "conversationDefaults": {
-      "title": "Préférences personnelles des conversations",
+      "title": "Mes réglages pour les nouvelles conversations",
       "description": "Modèle, raisonnement et répertoire de travail mémorisés pour les nouvelles conversations. Les choix dans la zone de saisie mettent aussi à jour ces préférences.",
       "environmentDirectory": "Utiliser le répertoire de travail de l’environnement"
     },
@@ -2557,6 +2557,7 @@
     "originalImage": "Capture originale"
   },
   "runtimeStatus": {
+    "sampledAt": "Relevé à {time}",
     "title": "État de l’environnement d’exécution",
     "description": "Version, état de santé et commandes de maintenance de cet environnement d’exécution.",
     "restartAction": "Redémarrer",
@@ -2666,6 +2667,8 @@
     "defaultInfo": "Par défaut (info)"
   },
   "codeRuntime": {
+    "refreshEditor": "Actualiser l’état de l’éditeur",
+    "statusReadFailed": "Impossible de charger l’état de l’éditeur.",
     "title": "Browser Editor",
     "description": "Gérez l’éditeur basé sur navigateur utilisé par Codespaces.",
     "unavailable": "Indisponible",
@@ -2901,7 +2904,7 @@
   },
   "permissionPolicy": {
     "title": "Politique d’autorisations",
-    "description": "Contrôlez les autorisations de lecture, écriture et exécution. Les changements enregistrés s’appliquent après un redémarrage manuel.",
+    "description": "Redémarrez manuellement l’environnement d’exécution pour appliquer toute la politique. Les sessions de bureau à distance qui perdent leur accès prennent fin dès l’enregistrement.",
     "manualRestartRequired": "Redémarrage manuel requis",
     "saveFailed": "Échec de l’enregistrement.",
     "localMaxDescription": "Plafond global des autorisations pour cet environnement d’exécution. Les règles utilisateur et application sont limitées à ces valeurs.",
@@ -2989,6 +2992,7 @@
     }
   },
   "codespacesSettings": {
+    "invalidRange": "Utilisez des entiers de 1024 à 65535. Le port de début doit être inférieur au port de fin.",
     "title": "Ports Codespaces",
     "description": "Configurez la plage de ports utilisée par les instances Codespaces.",
     "portRange": "Plage de ports",
@@ -3219,6 +3223,9 @@
       "general": "Général",
       "credentials": "Identifiants",
       "dockerCLI": "Docker CLI",
+      "mapKeyInvalid": "Saisissez un nom unique et non vide.",
+      "proxySyncInvalid": "Corrigez le document dans les paramètres avancés pour synchroniser les paramètres du proxy.",
+      "changedSettings": "Paramètres modifiés",
       "dockerCLIInvalid": "Le fichier Docker CLI est invalide. Corrigez son JSON avant de le modifier dans Redeven.",
       "dockerCLIScope": "Contrôle Docker CLI pour cet utilisateur. Les options de commande et les variables d’environnement peuvent remplacer ces valeurs.",
       "currentContext": "Contexte par défaut",
@@ -4098,7 +4105,20 @@
         "resetSection": "Réinitialiser la section",
         "resetAll": "Tout réinitialiser",
         "saveDetails": "Enregistrer les informations",
-        "stopBeforeApply": "Arrêter pour appliquer",
+        "stopBeforeApply": "Arrêter le service",
+        "stoppedReview": "Service arrêté. Vérifiez les modifications.",
+        "runtimeConfiguration": "Configuration d’exécution",
+        "rebuildRequired": "Reconstruction requise",
+        "noRebuild": "Aucune reconstruction requise",
+        "unsavedSingle": "{count} section non enregistrée",
+        "composeService": "Service Compose",
+        "engineDefault": "Par défaut",
+        "useDefault": "Valeur par défaut",
+        "memoryUnit": "Unité de {name}",
+        "removeItem": "Supprimer {name}",
+        "chooseMount": "Choisir le dossier hôte pour {name}",
+        "mountType": "Type de montage",
+        "tmpfsOptions": "Options tmpfs",
         "preflight": "Vérifier les modifications",
         "apply": "Appliquer la configuration",
         "operationRunning": "Application de la configuration · {current}/{total}",
@@ -6770,6 +6790,8 @@
       "desktopMissingComponents": "Composants manquants",
       "desktopInstallTitle": "Installer les composants système",
       "desktopInstallWithFlower": "Confier l’installation à Flower",
+      "desktopOpenFlower": "Ouvrir Flower",
+      "desktopConversationHint": "Ouvrez une conversation dans cet environnement et demandez à Flower d’installer les composants de bureau manquants.",
       "desktopFlowerHint": "Flower traitera l’installation dans une conversation distincte de cet environnement. La conversation actuelle sera conservée.",
       "desktopRepairUnavailable": "Impossible de démarrer la conversation d’installation de Flower. Vérifiez le modèle et la connexion à l’environnement, puis réessayez.",
       "desktopFlowerPrompt": "Prépare le bureau privé Linux de Computer Use sur l’hôte du environnement d’exécution actuel. Vérifie son état, installe ou répare les composants nécessaires et vérifie X11, D-Bus, l’accessibilité et les captures d’écran. Préserve les données et la configuration existantes ; demande-moi avant de modifier un chemin personnalisé. Respecte les autorisations et validations existantes. Ne demande aucun mot de passe ni autre secret dans la conversation ou les appels d’outils ; arrête-toi et explique si une autorisation système privée est impossible. Indique le résultat réel et tout obstacle restant.",
@@ -7576,6 +7598,9 @@
       },
       "connections": {
         "title": "Connexions",
+        "application": "Application",
+        "reviewExpired": "La vérification a expiré. Vérifiez à nouveau la connexion pour l’approuver.",
+        "inventoryFailed": "Impossible de charger les applications installées.",
         "connector": "Connecteur",
         "destination": "Destination",
         "scope": "Portée",
@@ -8338,6 +8363,25 @@
     "componentSettings": "Paramètres des composants"
   },
   "settingsDesign": {
+    "publicUserID": "ID public de l’utilisateur",
+    "applicationID": "Identifiant de l’application",
+    "subjectRequired": "Saisissez un ID ou retirez cette règle.",
+    "duplicateSubject": "Une règle existe déjà pour cet ID.",
+    "lowerPermission": "Retirer l’autorisation « {permission} » ?",
+    "limitImpact": "L’enregistrement retire cette autorisation des règles concernées et ferme immédiatement les sessions de bureau à distance qui perdent leur accès.",
+    "applyLimit": "Appliquer la limite",
+    "viewConfigLocation": "Voir l’emplacement du fichier de configuration",
+    "copyManually": "Échec de la copie. Sélectionnez le texte pour le copier manuellement.",
+    "reconnectStorage": "Reconnectez-vous à l’environnement pour examiner le stockage.",
+    "settingsReadFailed": "Impossible de lire les paramètres. Réessayez.",
+    "deleteOrphanWarning": "La conversation et son historique seront définitivement supprimés. Cette action est irréversible.",
+    "personalScope": "Mes préférences du terminal",
+    "widgetScope": "Ce widget Workbench",
+    "currentScope": "Session en cours",
+    "newSessionScope": "Valeurs par défaut des nouvelles sessions",
+    "validKey": "Valide",
+    "expiredKey": "Expiré",
+    "copyTimestamp": "Copier l’horodatage Unix",
     "editDirectory": "Modifier le répertoire",
     "availableEditorVersion": "Disponible pour les nouveaux Codespaces.",
     "computerRoot": "Ordinateur",
@@ -8615,6 +8659,8 @@
     "restorePermissions": "Rétablissez les autorisations pour utiliser à nouveau les applications.",
     "beforeUse": "Terminez la configuration pour ouvrir des applications ici.",
     "nativeReady": "L’ouverture des applications locales est prête. L’enregistrement de l’écran et l’accessibilité ne sont pas nécessaires.",
+    "pictureSaveFailed": "Impossible d’enregistrer les paramètres d’image.",
+    "enableApplications": "Activer l’accès aux applications",
     "showApplications": "Activer et voir les applications",
     "updateFailed": "La modification n’a pas pu être confirmée. Actualisez pour vérifier l’état actuel.",
     "useMode": "Mode d’utilisation",

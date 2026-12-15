@@ -91,9 +91,14 @@ function Fixture() {
     securityAction = request.action;
     return { ...securityState, operation_id: 'fixture-operation', secret: 'JBSWY3DPEHPK3PXP', qr_image: enrollmentQR.createDataURL(6, 0), recovery_codes: Array.from({ length: 8 }, (_, i) => `fixture-recovery-${i + 1}`) };
   };
+  let certificateError = query.get('certificate-error');
   const certificate = async (request: DesktopCertificateRequest): Promise<DesktopCertificateReport> => {
     requests.push(request);
-    if (query.has('certificate-error') && request.operation !== 'status') return { ...certificateState, status: 'failed', code: 'local_ui_device_ca_operation_failed', failure_stage: request.operation === 'setup' ? 'generate' : request.operation };
+    if (certificateError !== null && request.operation !== 'status') {
+      const code = certificateError === 'timeout' ? 'local_ui_device_ca_timeout' : 'local_ui_device_ca_operation_failed';
+      if (certificateError === 'once') certificateError = null;
+      return { ...certificateState, status: 'failed', code, failure_stage: request.operation === 'setup' ? 'generate' : request.operation };
+    }
     if (request.operation === 'generate' || request.operation === 'regenerate' || request.operation === 'import') certificateState = { ...certificateState, status: 'updated', identity: 'ready', trust: 'untrusted' };
     if (request.operation === 'install') certificateState = { ...certificateState, status: 'ready', trust: 'trusted' };
     if (request.operation === 'remove') certificateState = { ...certificateState, status: 'updated', identity: 'missing', code: 'local_ui_device_ca_missing' };

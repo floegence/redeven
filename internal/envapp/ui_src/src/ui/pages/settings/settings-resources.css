@@ -42,7 +42,7 @@
   .redeven-settings-header-resource > svg { display: none; }
   .redeven-env-settings-dialog-header:has([data-settings-resource-path]) { align-items: flex-start; }
   .settings-resource-segments { flex-wrap: wrap; }
-  .settings-resource-segments > [data-settings-resource-picker] { flex-basis: 100%; }
+  .settings-resource-segments > [data-settings-resource-picker] { flex: 1 1 110px; }
   .settings-resource-segments > svg { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {

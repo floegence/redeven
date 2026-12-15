@@ -70,7 +70,13 @@ export function createRuntimeSettingsFixture() {
     activeSection, setActiveSection, searchQuery, setSearchQuery, canAdmin, canInteract: () => true,
     env: { settingsOrigin: () => null, returnFromSettingsOrigin: noop, aiReadinessController: readiness, env_id: () => 'env_design_workspace', env: () => ({ namespace_public_id: 'workspace' }), debugConsoleEnabled, setDebugConsoleEnabled, bumpSettingsSeq: noop, createSettingsFlowerAdapter: async () => flowerAdapter, openSettings: setActiveSection },
     protocol: { status: () => 'connected' }, notify: { success: noop, error: noop, info: noop },
-    runtimeUpdate: { version: { currentVersion: () => 'v1.2.3' } },
+    runtimeUpdate: { version: { currentVersion: () => 'v1.2.3', refetchCurrentVersion: async () => null } },
+    workloadLoading: () => false,
+    workloadSample: () => {
+      const workload = context.runtimeService()?.activeWorkload;
+      return workload ? { workload, at: Date.now() } : null;
+    },
+    refreshWorkload: async () => { await context.runtimeUpdate.version.refetchCurrentVersion(); },
     settings: Object.assign(settings, { loading: false, error: null, state: 'ready' }),
     mutateSettings: setSettings, saveSettings, refreshSettings: async () => undefined,
     saveDefaultAIPermission: async (permission_type: 'readonly' | 'approval_required' | 'full_access') => { setSettings((current) => ({ ...current, ai: { ...current.ai!, permission_type } })); return { settings: settings() }; },
@@ -78,7 +84,7 @@ export function createRuntimeSettingsFixture() {
     refreshCodeRuntimeStatus: noop, codeRuntimeInstallMethod: installMethod, setCodeRuntimeInstallMethod: setInstallMethod, desktopCodeRuntimeTransferAvailable: () => true,
     latestVersion: () => ({ latest_version: 'v1.2.4', manifest_etag: 'release-2026-09' }), latestVersionLoading: () => false, latestVersionError: () => null,
     maintenanceContext: () => ({ authority: 'runtime_rpc' }), upgradeState: () => ({ allowsUpgradeAction: true, requiresTargetVersion: true, actionLabel: 'Update Redeven', policy: 'self_upgrade' }), displayedStatus: () => 'online', maintenanceStage: () => '', maintenanceError: () => null, maintaining: () => false, isUpgrading: () => false, isRestarting: () => false,
-    runtimeService: () => ({ compatibility: 'compatible', protocolVersion: 1, activeWorkload: { terminalCount: 2, sessionCount: 1, taskCount: 0, portForwardCount: 0 } }), activeWorkSummary: () => '2 terminals, 1 session', runtimeDesktopModelSourceBinding: () => null, statusLabel: () => 'Online', targetVersionInput, setTargetVersionInput, targetUpgradeVersion: targetVersionInput, targetUpgradeVersionValid: () => true, canStartRestart: canAdmin, canStartUpgrade: canAdmin, startRestart: async () => undefined, startUpgrade: async () => undefined, refreshSettingsPage: async () => undefined,
+    runtimeService: () => ({ compatibility: 'compatible', protocolVersion: 1, activeWorkload: { terminalCount: 2, sessionCount: 1, taskCount: 0, portForwardCount: 0 } }), runtimeDesktopModelSourceBinding: () => null, statusLabel: () => 'Online', targetVersionInput, setTargetVersionInput, targetUpgradeVersion: targetVersionInput, targetUpgradeVersionValid: () => true, canStartRestart: canAdmin, canStartUpgrade: canAdmin, startRestart: async () => undefined, startUpgrade: async () => undefined, refreshSettingsPage: async () => undefined,
     codeRuntimeActionLoading: () => false, codeRuntimeCancelLoading: () => false, codeRuntimeSelectionLoadingVersion: () => null, codeRuntimeRemoveVersionLoading: () => null, codeRuntimeLocalPrepareFailure: () => null, codeRuntimeLocalPrepareCancelled: () => false, codeRuntimePrepareProgress: () => null, canManageCodeRuntime: canAdmin, prepareManagedCodeRuntime: noop, cancelManagedCodeRuntimeOperation: noop, selectManagedCodeRuntimeVersion: noop, removeManagedCodeRuntimeVersion: noop, showLoadingCurtain: noop, hideLoadingCurtain: noop,
   } as unknown as EnvSettingsPageContextValue;
   const request = async (url: string, init: RequestInit = {}) => {

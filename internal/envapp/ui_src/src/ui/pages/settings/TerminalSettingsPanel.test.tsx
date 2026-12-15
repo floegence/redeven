@@ -325,3 +325,11 @@ it.each(['closed', 'category'] as const)('retires a font preflight across a %s p
   if (change === 'closed') setPresented(true); else setHostTarget({ section: 'terminal', resource: terminalSettingsResource(target) });
   await settle(); pending.resolve(snapshot()); await settle(); expect(state.put).not.toHaveBeenCalled();
 });
+
+it('puts the distinguishing part of duplicate session names before truncated text', async () => {
+  state.sessions = () => [{ id: 'first-a123456', name: 'Workspace' }, { id: 'other-b123456', name: 'Workspace' }];
+  await mount();
+  const labels = [...targetSelect().options].map(option => option.text);
+  expect(labels).toContain('a123456 · Workspace');
+  expect(labels).toContain('b123456 · Workspace');
+});

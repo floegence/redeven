@@ -27,7 +27,7 @@ import { tessivenText } from '../../../internal/tessiven_ui/src/i18n';
 import { createDesktopTessivenTransport } from './tessivenTransport';
 import type { ContextActionEnvelope } from '../../../internal/flower_ui/src/contextActionWire';
 import { EnvironmentAccessSettings } from './EnvironmentAccessSettings';
-import { environmentAccessRouteLabel } from './environmentAccessPresentation';
+import { environmentAccessRouteLabel, environmentSettingsLabel } from './environmentAccessPresentation';
 import { normalizeGatewayListenAddresses } from '../shared/gatewayNetworkSettings';
 import {
   StableText,
@@ -112,9 +112,9 @@ import {
 import { TopBarIconButton } from '@floegence/floe-webapp-core/layout';
 
 import { SSHEnvironmentSettingsForm } from './SSHEnvironmentSettingsForm';
-import { EnvironmentSettingsList } from './EnvironmentSettingsList';
+import { canOpenEnvironmentSettings, EnvironmentSettingsList } from './EnvironmentSettingsList';
 import { EnvironmentSettingsDialog, EnvironmentSettingsPanel, EnvironmentSettingsReveal } from './EnvironmentSettingsDialog';
-import { createEnvironmentSettingsController } from './environmentSettingsSession';
+import { createEnvironmentSettingsController, environmentHasAccessSettings } from './environmentSettingsSession';
 import { validateSSHEnvironmentSettings, type SSHConnectionDialogState } from './sshEnvironmentSettingsState';
 
 import {
@@ -2512,6 +2512,15 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
   };
   const settingsSession = settingsController.session;
   const settingsPresent = unifiedSettings.present;
+  const [switchingTo, setSwitchingTo] = createSignal<DesktopEnvironmentEntry>();
+  const settingsDraft = () => {
+    const opening = settingsSession();
+    return opening && (opening.access?.dirty || opening.password_step_dirty || opening.route_dirty || connectionSettingsDirty() || opening.saving)
+      ? opening.environment : undefined;
+  };
+  createEffect(on(unifiedSettings.target, target => {
+    if (target?.section !== 'connection' || target.resource) setSwitchingTo(undefined);
+  }));
   const settingsPresentation = createMemo<ReturnType<typeof settingsSession>>(previous => settingsSession() ?? previous, null);
   const [newConnectionState, setNewConnectionState] = createSignal<ConnectionDialogState>(null);
   const connectionDialogState = () => settingsSession()?.connection ?? newConnectionState();
@@ -2920,6 +2929,41 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
   };
   const settingsFlowerAvailable = (owner = settingsFlowerOwner()) =>
     settingsTransferAvailable(owner) && owner?.id === flowerRuntimeEnvironment()?.id;
+  function settingsRuntimeFeedback() {
+    const owner = settingsFlowerOwner;
+    const current = () => snapshot().environments.find(entry => entry.id === owner()?.id);
+    const sameTarget = () => {
+      const captured = owner();
+      const entry = current();
+      return captured && entry && environmentInteractionIdentity(entry) === environmentInteractionIdentity(captured);
+    };
+    const canVerify = () => !!sameTarget() && settingsFlowerAvailable(current());
+    const message = () => {
+      const entry = current();
+      if (!entry || !sameTarget()) return i18n().t('settings.runtimeMissing');
+      if (entry.id !== flowerRuntimeEnvironment()?.id) return i18n().t('settings.defaultRuntimeChanged');
+      const runtime = buildEnvironmentSettingsRuntimeModel(entry);
+      if (!runtime.running) return localizedEnvironmentStatusLabel(i18n(), runtime.status_label);
+      if (canVerify()) return i18n().t('settings.runtimeChanged');
+      return i18n().t('environmentCenter.runtimeUnavailableNow');
+    };
+    function recover() {
+      const entry = current();
+      if (entry && canVerify()) {
+        setSettingsFlowerOwner(entry);
+      } else if (entry && sameTarget() && canOpenEnvironmentSettings(entry)) {
+        if (openSettingsSurface(entry.id) && environmentHasAccessSettings(entry)) settingsController.selectTab('access');
+      } else {
+        settingsHost.open({ section: 'connection' });
+      }
+    }
+    return <div data-settings-runtime-feedback class="environment-settings-runtime-feedback">
+      <h3>{owner() ? environmentSettingsLabel(owner()!, i18n()) : i18n().t('settings.runtimeLabel')}</h3>
+      <p role="status">{message()}</p>
+      <Button variant="outline" size="sm" onClick={recover}>{i18n().t(canVerify() ? 'interactionContinuity.revalidate'
+        : sameTarget() && environmentHasAccessSettings(current()!) ? 'settings.runtimeLabel' : 'settings.settingsWindowTitle')}</Button>
+    </div>;
+  }
   const createComputerSettingsAdapter = () => {
     // IMPORTANT: Each opening captures an incarnation. Retained chat state does
     // not grant an old browser editor access to a same-ID replacement Runtime.
@@ -3668,21 +3712,47 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
     void window.redevenDesktopShell?.openDashboard?.();
   }
 
-  function openSettingsSurface(environmentID = snapshot().environments.find(entry => entry.registration_ref?.kind === 'local_environment')?.id ?? ''): void {
+  function openSettingsSurface(environmentID = snapshot().environments.find(entry => entry.registration_ref?.kind === 'local_environment')?.id ?? ''): boolean {
+    // IMPORTANT: Returning from the category list to the same exact opening
+    // resumes its draft. Header parent navigation is not a discard boundary.
+    if (settingsSession()?.environment.id === environmentID) {
+      settingsHost.open({ section: 'connection', resource: environmentID });
+      return true;
+    }
     const environment = snapshot().environments.find(entry => entry.id === environmentID);
-    if (!environment || (!environment.can_edit && (environment.access_routes?.length ?? 0) < 2 && !environment.default_access_route_missing)) {
+    if (!environment || !canOpenEnvironmentSettings(environment)) {
       showActionToast(i18n().t('environmentCenter.environmentRegistrationUnavailable'), 'error');
+      return false;
+    }
+    if (settingsDraft()) {
+      if (unifiedSettings.target()?.section !== 'connection' || unifiedSettings.target()?.resource) settingsHost.open({ section: 'connection' });
+      setSwitchingTo(environment);
+      return false;
+    }
+    enterEnvironmentSettings(environment);
+    return true;
+  }
+
+  function discardAndSwitch() {
+    const target = switchingTo();
+    const current = snapshot().environments.find(entry => entry.id === target?.id);
+    if (!target || settingsSession()?.saving || !settingsDraft()) return;
+    setSwitchingTo(undefined);
+    if (!current || !canOpenEnvironmentSettings(current) || environmentInteractionIdentity(current) !== environmentInteractionIdentity(target)) {
+      showActionToast(i18n().t('settings.runtimeMissing'), 'error');
       return;
     }
+    enterEnvironmentSettings(current);
+  }
+
+  function enterEnvironmentSettings(environment: DesktopEnvironmentEntry) {
     setLifecycleProgressFocusRequest(current => current?.canReveal ? null : current);
     resetMessages();
     setConnectionDialogFieldErrors({});
     setNewConnectionState(null);
     setGatewaySetupDialogState(null);
     setControlPlaneDialogState(null);
-    // IMPORTANT: Returning from the category list to the same exact opening
-    // resumes its draft. Header parent navigation is not a discard boundary.
-    if (settingsSession()?.environment.id !== environment.id) settingsController.open(environment, createEnvironmentConnectionDraft(environment));
+    settingsController.open(environment, createEnvironmentConnectionDraft(environment));
     settingsHost.open({ section: 'connection', resource: environment.id });
   }
 
@@ -3805,7 +3875,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
   }
 
   function startEditingEnvironment(environment: DesktopEnvironmentEntry, recovery?: AddressRecoveryTarget): void {
-    openSettingsSurface(environment.id);
+    if (!openSettingsSurface(environment.id)) return;
     if (recovery) {
       settingsController.update({ focus_access: recovery });
       settingsController.selectTab('access');
@@ -3983,7 +4053,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
     name: 'label' | 'external_local_ui_url' | 'ssh_destination' | 'ssh_port' | 'auth_mode' | 'ssh_password' | 'runtime_root' | 'release_base_url' | 'connect_timeout_seconds' | 'container_engine' | 'container_id' | 'container_ref' | 'container_label',
     value: string,
   ): void {
-    if (connectionDialogState()?.mode === 'edit' && connectionDialogState()?.connection_kind === 'ssh_environment') {
+    if (connectionDialogFieldErrors()[name]) {
       setConnectionDialogFieldErrors((current) => {
         const next = { ...current };
         delete next[name];
@@ -5435,7 +5505,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
       returnTo, submissionError,
       visibilityChanged: value => { visible = value; },
       returnToSettings: () => {
-        openSettingsSurface(environment.id);
+        if (!openSettingsSurface(environment.id)) return;
         settingsController.update({ focus_two_factor: returnTo === 'two_factor' });
         settingsController.selectTab('access');
       },
@@ -5497,7 +5567,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
       if (foreground) cancelSettings();
       await restartFromSettings(environment.id, options.continueTwoFactor ? 'two_factor' : 'access', foreground);
     } else {
-      showActionToast(i18n().t('toast.settingsSaved'));
+      if (!settingsController.current(opening)) showActionToast(i18n().t('toast.settingsSaved'));
       void refreshSnapshot();
     }
   }
@@ -5911,8 +5981,10 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
       || JSON.stringify(session.connection) !== JSON.stringify(session.connection_baseline));
   }
   function connectionSaveBlocked(): boolean {
+    return Boolean(settingsSession() && !settingsOwnerAvailable()) || connectionConflictsWithAccess();
+  }
+  function connectionConflictsWithAccess(): boolean {
     const session = settingsSession();
-    if (session && !settingsOwnerAvailable()) return true;
     if (!session?.access?.dirty || !session.connection || !session.connection_baseline) return false;
     const fields = ['ssh_destination', 'ssh_port', 'runtime_root', 'container_engine', 'container_id'] as const;
     return fields.some(key => Reflect.get(session.connection!, key) !== Reflect.get(session.connection_baseline!, key));
@@ -5967,7 +6039,8 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
     return true;
   }
   const accessSettings = () => <Show when={settingsPresentation()?.environment}>{environment => (
-    <EnvironmentAccessSettings environment={snapshot().environments.find(entry => entry.id === environment().id) ?? environment()} i18n={i18n()} save={saveDefaultAccessRoute} />
+    <EnvironmentAccessSettings environment={snapshot().environments.find(entry => entry.id === environment().id) ?? environment()} i18n={i18n()} save={saveDefaultAccessRoute}
+      onDirtyChange={dirty => { if (settingsSession()?.environment.id === environment().id) settingsController.update({ route_dirty: dirty }); }} />
   )}</Show>;
 
   async function saveConnectionFromDialog(): Promise<void> {
@@ -6351,6 +6424,13 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
     openRedevenDashboard();
   };
 
+  const discardConnection = () => (
+    <Button size="sm" variant="ghost" class="environment-settings-discard" aria-label={i18n().t('settings.discardConnectionChanges')} disabled={!connectionSettingsDirty() || Boolean(settingsSession()?.saving)}
+      onClick={() => { settingsController.resetConnection(); setConnectionDialogFieldErrors({}); setConnectionDialogError(''); }}>
+      <span>{i18n().t('settings.discardConnectionChanges')}</span>
+      <span class="environment-settings-discard-short">{i18n().t('settings.discardChanges')}</span>
+    </Button>
+  );
   const connectionFormProps: ConnectionDialogProps = {
     get joinGateway() { return joinGatewayAfterCreate(); }, setJoinGateway: setJoinGatewayAfterCreate,
     get i18n() { return i18n(); },
@@ -6366,7 +6446,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
     updateField: updateConnectionDialogField, toggleAutoRuntimeProbe: toggleConnectionRuntimeAutoProbe,
     refreshContainerOptions() { void refreshRuntimeContainerOptions(true); }, refreshSSHConfigHosts() { void refreshSSHConfigHosts(); },
     switchKind: switchConnectionDialogKind, switchBootstrapStrategy: switchSSHBootstrapStrategy,
-    removeSSHPassword: removeSSHPasswordFromConnectionDialog, clearFieldErrors() { setConnectionDialogFieldErrors({}); },
+    removeSSHPassword: removeSSHPasswordFromConnectionDialog,
     onSave: saveConnectionFromDialog,
 
   };
@@ -6801,6 +6881,8 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
       />
 
       <Show when={unifiedSettingsVisited()}><DesktopSettingsDialog session={unifiedSettings} panels={unifiedPanels()} i18n={i18n()}
+        onOpenFlower={() => { if (settingsFlowerAvailable()) { unifiedSettings.close(); openFlowerSurface(); } }}
+        runtimeFeedback={settingsRuntimeFeedback}
         flowerScope={settingsFlowerOwner() ? JSON.stringify([settingsFlowerOwner()!.id, settingsFlowerOwner()!.runtime_started_at_unix_ms, settingsFlowerOwner()!.open_session_key]) : ''} available={settingsFlowerAvailable()} settingsRevision={flowerModelSettingsRevision()} changed={() => void flowerSettingsChanged()}
         createFlowerAdapter={(signal) => {
           const owner = settingsFlowerOwner();
@@ -6815,10 +6897,13 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
             <DesktopThemePicker active={unifiedSettings.present() && unifiedSettings.target()?.section === 'appearance'} snapshot={themeSnapshot()} i18n={i18n()} onSourceChange={updateDesktopThemeSource} onShellThemeChange={updateDesktopShellTheme} /></SettingsSection>
           <InterfaceTypographySettings locale={i18n().locale} active={unifiedSettings.present() && unifiedSettings.target()?.section === 'appearance'} />
         </div>}
-        connections={() => <EnvironmentSettingsList environments={snapshot().environments} i18n={i18n()} onOpen={openSettingsSurface} />} />
+        connections={() => <EnvironmentSettingsList environments={snapshot().environments} i18n={i18n()} onOpen={openSettingsSurface}
+          draft={settingsDraft()} switchingTo={switchingTo()} saving={Boolean(settingsSession()?.saving)} onDiscardAndSwitch={discardAndSwitch}
+          onAdd={() => { cancelSettings(); openEnvironmentCenterSurface(); openCreateConnectionDialog(); }} />} />
       </Show>
       <EnvironmentSettingsDialog open={Boolean(settingsSession())} environment={settingsSession()?.environment ?? null} unavailable={!settingsOwnerAvailable()}
         tab={settingsPresentation()?.tab ?? 'connection'} i18n={i18n()} onClose={cancelSettings}
+        connectionWarning={settingsOwnerAvailable() && connectionConflictsWithAccess() ? i18n().t('settings.resolveAccessDraft') : undefined}
         canRevalidate={!!snapshot().environments.find(entry => entry.id === settingsSession()?.environment.id)?.can_edit}
         onRevalidate={() => { const entry = snapshot().environments.find(entry => entry.id === settingsSession()?.environment.id); if (entry?.can_edit) settingsController.revalidate(entry); }}
         onTabChange={settingsController.selectTab}
@@ -6827,8 +6912,8 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
             <Show when={settingsPresentation()?.connection} fallback={(
               <EnvironmentSettingsPanel footer={<>
                 <DesktopTargetFeedback i18n={i18n()} error={connectionDialogError()} restoreFocus={() => connectionClose} />
+                <Show when={settingsPresentation()?.environment.managed_runtime_host_access?.kind === 'wsl_host'}>{discardConnection()}</Show>
                 <Button ref={connectionClose} variant="ghost" onClick={cancelSettings}>{i18n().t('common.close')}</Button>
-                <Show when={connectionSettingsDirty()}><Button variant="ghost" disabled={Boolean(settingsSession()?.saving)} onClick={settingsController.resetConnection}>{i18n().t('settings.discardConnectionChanges')}</Button></Show>
                 <Show when={settingsPresentation()?.environment.managed_runtime_host_access?.kind === 'wsl_host'}>
                   <Button disabled={!settingsOwnerAvailable() || !settingsSession() || Boolean(settingsSession()?.saving) || !settingsSession()?.metadata_label.trim()
                     || settingsSession()?.metadata_label === settingsSession()?.environment.label} onClick={() => void saveWSLSettingsLabel()}>
@@ -6867,14 +6952,12 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
               </EnvironmentSettingsPanel>
             )}>
               <div class="environment-settings-panel" inert={!settingsSession()}>
-                <Show when={connectionSettingsDirty()}><div class="px-5 pt-3"><Button size="sm" variant="ghost" disabled={Boolean(settingsSession()?.saving)} onClick={() => { settingsController.resetConnection(); setConnectionDialogFieldErrors({}); setConnectionDialogError(''); }}>{i18n().t('settings.discardConnectionChanges')}</Button></div></Show>
-                <Show when={connectionSaveBlocked()}><p role="status" class="px-5 pt-3 text-xs text-warning">{i18n().t('settings.resolveAccessDraft')}</p></Show>
                 <Show when={settingsPresentation()?.connection?.connection_kind === 'ssh_environment'} fallback={
-                  <ConnectionDialogForm {...connectionFormProps} beforeFields={accessSettings()} state={settingsPresentation()?.connection ?? null}
+                  <ConnectionDialogForm {...connectionFormProps} discard={discardConnection()} beforeFields={accessSettings()} state={settingsPresentation()?.connection ?? null}
                     active={settingsPresentation()?.tab === 'connection'}
                     saveBlocked={connectionSaveBlocked() || !connectionSettingsDirty() || Boolean(settingsSession()?.saving)} />
                 }>
-                  <SSHEnvironmentSettingsForm beforeFields={accessSettings()} open={Boolean(settingsSession())} active={settingsPresentation()?.tab === 'connection'} i18n={i18n()}
+                  <SSHEnvironmentSettingsForm discard={discardConnection()} beforeFields={accessSettings()} open={Boolean(settingsSession())} active={settingsPresentation()?.tab === 'connection'} i18n={i18n()}
                     state={settingsPresentation()!.connection as SSHConnectionDialogState}
                     baseline={settingsPresentation()!.connection_baseline as SSHConnectionDialogState}
                     sshConfigHosts={sshConfigHosts()} sshConfigHostsLoading={sshConfigHostsLoading()}
@@ -6947,6 +7030,9 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
           return result;
         } : undefined}
         resetAccess={settingsController.resetAccess}
+        onPasswordStepDirty={dirty => {
+          if (settingsSession()?.opening_id === openingID) settingsController.update({ password_step_dirty: dirty });
+        }}
         desktopOpenLabel={i18n().t(selectedSettingsEnvironmentEntry()?.window_state === 'open' ? 'environmentAction.focus' : 'environmentAction.open')}
         openInDesktop={() => {
           const environment = selectedSettingsEnvironmentEntry();
@@ -12523,6 +12609,7 @@ export function EnvironmentAccessSettingsForm(props: Readonly<{
   certificate?: (request: DesktopCertificateRequest) => Promise<DesktopCertificateReport>;
   security?: (request: SecurityRequest) => Promise<SecurityResult>;
   resetAccess?: () => void;
+  onPasswordStepDirty?: (dirty: boolean) => void;
   desktopOpenLabel: string;
   openInDesktop: () => void;
   openInBrowser: (url: string) => Promise<void>;
@@ -12906,7 +12993,6 @@ type ConnectionDialogProps = Readonly<{
   switchKind: (kind: ConnectionDialogKind) => void;
   switchBootstrapStrategy: (strategy: DesktopSSHBootstrapStrategy) => void;
   removeSSHPassword: () => void;
-  clearFieldErrors: () => void;
   onSave: () => Promise<void>;
   saveBlocked?: boolean;
 }>;
@@ -13002,7 +13088,7 @@ function ConnectionDialog(props: ConnectionDialogProps) {
   </Dialog>;
 }
 
-function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JSX.Element }) {
+function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JSX.Element; discard?: JSX.Element }) {
   let cancel: HTMLButtonElement | undefined;
   const connectionKind = createMemo(() => props.state?.connection_kind ?? 'external_local_ui');
   const isSSHBackedKind = createMemo(() => connectionKind() === 'ssh_container_runtime');
@@ -13012,6 +13098,7 @@ function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JS
       footer={(
         <div class="environment-access-actions">
           <DesktopTargetFeedback i18n={props.i18n} error={props.error} restoreFocus={() => cancel} />
+          {props.discard}
           <Button ref={cancel} size="sm" variant="ghost" onClick={() => props.onOpenChange(false)}>
             {props.i18n.t('common.cancel')}
           </Button>
@@ -13043,7 +13130,6 @@ function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JS
             value={props.state?.label ?? ''}
             onInput={(event) => {
               props.updateField('label', event.currentTarget.value);
-              props.clearFieldErrors();
             }}
             placeholder={props.i18n.t('connectionDialog.namePlaceholder')}
             size="sm"
@@ -13071,7 +13157,6 @@ function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JS
                   value={props.state?.connection_kind === 'external_local_ui' ? props.state.external_local_ui_url : ''}
                   onInput={(event) => {
                     props.updateField('external_local_ui_url', event.currentTarget.value);
-                    props.clearFieldErrors();
                   }}
                   placeholder="http://192.168.1.11:24000/"
                   size="sm"
@@ -13114,7 +13199,6 @@ function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JS
                     class={props.fieldErrors.ssh_destination && 'border-destructive ring-1 ring-destructive/20'}
                     onInput={(value) => {
                       props.updateField('ssh_destination', value);
-                      props.clearFieldErrors();
                     }}
                     onSelectHost={(host) => {
                       props.updateField('ssh_destination', host.alias);
@@ -13134,7 +13218,6 @@ function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JS
                     onInput={(event) => {
                       const raw = event.currentTarget.value.replace(/\D/g, '');
                       props.updateField('ssh_port', raw);
-                      props.clearFieldErrors();
                     }}
                     placeholder="22"
                     inputMode="numeric"
@@ -13211,7 +13294,6 @@ function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JS
                         props.updateField('container_id', '');
                         props.updateField('container_ref', '');
                         props.updateField('container_label', '');
-                        props.clearFieldErrors();
                       }}
                       options={[
                         { value: 'docker', label: 'Docker' },
@@ -13237,7 +13319,6 @@ function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JS
                     props.updateField('container_id', container.container_id);
                     props.updateField('container_ref', container.container_ref);
                     props.updateField('container_label', container.container_label);
-                    props.clearFieldErrors();
                   }}
                 />
               </div>
@@ -13253,7 +13334,6 @@ function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JS
                   value={props.state?.connection_kind === 'local_container_runtime' || props.state?.connection_kind === 'ssh_container_runtime' ? props.state.runtime_root : ''}
                   onInput={(event) => {
                     props.updateField('runtime_root', event.currentTarget.value);
-                    props.clearFieldErrors();
                   }}
                   placeholder={connectionKind() === 'ssh_container_runtime' ? DEFAULT_DESKTOP_SSH_RUNTIME_ROOT_LABEL : '/root/.redeven'}
                   size="sm"

@@ -25,6 +25,8 @@ export function AgentPluginsPanel() {
   const [updating, setUpdating] = createSignal<AgentPluginInstall>();
   const [source, setSource] = createSignal<AgentPluginSource>({ type: 'github', repository: '', ref: '', path: '.' });
   const [operation, setOperation] = createSignal<AgentPluginOperation>(); const [selected, setSelected] = createSignal<string[]>([]);
+  const preparing = () => busy() === 'prepare' || operation()?.status === 'preparing';
+  const [pollFailed, setPollFailed] = createSignal(false);
   const [enable, setEnable] = createSignal(false); const [formError, setFormError] = createSignal('');
   const [deleting, setDeleting] = createSignal<AgentPluginInstall>(); const [deleteData, setDeleteData] = createSignal(false);
   const [credential, setCredential] = createSignal<{ install: AgentPluginInstall; key: string }>(); const [credentialFields, setCredentialFields] = createSignal([{ name: '', value: '' }]);
@@ -51,21 +53,36 @@ export function AgentPluginsPanel() {
   const preview = (op: AgentPluginOperation, generation = ++previewGeneration) => {
     if (disposed || generation !== previewGeneration) return;
     clearTimeout(polling);
+    setPollFailed(false);
     setSource(op.source); setOperation(op); setUpdating(listing()?.items.find(item => item.id === op.install_id)); setInstalling(true);
     const previous = listing()?.items.find(item => item.id === op.install_id);
     setSelected(op.package ? componentKeys(op.package).filter(key => previous ? previous.components[key]?.enabled : true) : []);
     setEnable(previous?.enabled ?? false);
     if (op.status === 'failed' || op.status === 'expired') setFormError(t('plugins.prepareFailed'));
-    if (op.status === 'preparing') polling = setTimeout(() => { void api.operation(op.id).then(next => { if (!disposed && generation === previewGeneration) preview(next, generation); }).catch(e => { if (!disposed && generation === previewGeneration) setFormError(fail(e)); }); }, 1500);
+    if (op.status === 'preparing') polling = setTimeout(() => void readPreparation(op.id, generation), 1500);
   };
-  function newInstall(next?: AgentPluginSource) { previewGeneration++; clearTimeout(polling); setUpdating(undefined); setSource(next ?? { type: 'github', repository: '', ref: '', path: '.' }); setOperation(undefined); setFormError(''); setEnable(false); setInstalling(true); }
+  async function readPreparation(id: string, generation: number) {
+    setPollFailed(false); setFormError('');
+    try { preview(await api.operation(id), generation); }
+    catch (error) {
+      if (disposed || generation !== previewGeneration) return;
+      setPollFailed(true); setFormError(fail(error));
+    }
+  }
+  function newInstall(next?: AgentPluginSource) { previewGeneration++; clearTimeout(polling); setUpdating(undefined); setSource(next ?? { type: 'github', repository: '', ref: '', path: '.' }); setOperation(undefined); setPollFailed(false); setFormError(''); setEnable(false); setInstalling(true); }
   async function prepare(item?: AgentPluginInstall) {
     if (!canManage()) return;
     const target = item ?? updating();
+    const generation = ++previewGeneration;
     setBusy('prepare'); setFormError(''); setError('');
     if (target) { setUpdating(target); setSource(target.source); setInstalling(true); setOperation(undefined); }
-    try { preview(await api.prepare({ request_id: crypto.randomUUID(), source: target?.source ?? source(), install_id: target?.id, revision: target?.revision ?? 0 })); await load(); }
-    catch (e) { setFormError(fail(e)); } finally { setBusy(''); }
+    try {
+      const result = await api.prepare({ request_id: crypto.randomUUID(), source: target?.source ?? source(), install_id: target?.id, revision: target?.revision ?? 0 });
+      preview(result, generation);
+      if (!disposed) await load();
+    } catch (e) {
+      if (!disposed && generation === previewGeneration) setFormError(fail(e));
+    } finally { if (!disposed && generation === previewGeneration) setBusy(''); }
   }
   async function commit() {
     const op = operation(); if (!canManage() || !op?.digest || op.status !== 'ready') return;
@@ -84,13 +101,17 @@ export function AgentPluginsPanel() {
     catch (e) { setFormError(fail(e)); } finally { setBusy(''); }
   }
   const field = (key: keyof AgentPluginSource, value: string) => setSource(previous => ({ ...previous, [key]: value }));
-  const closeInstall = () => { if (!busy()) { previewGeneration++; clearTimeout(polling); setInstalling(false); } };
+  const closeInstall = () => {
+    if (busy() && busy() !== 'prepare') return;
+    previewGeneration++; clearTimeout(polling);
+    setBusy(''); setInstalling(false); setOperation(undefined); setPollFailed(false); setFormError('');
+  };
   return <>
     <SettingsSection title={t('plugins')} filters={<><Show when={hasSources()}><div class="flower-plugin-segments" role="group" aria-label={t('plugins.view')}><For each={['installed', 'discover'] as const}>{value => <button type="button" aria-pressed={view() === value} onClick={() => setView(value)}>{t('plugins.' + value)}<Show when={value === 'installed' && listing()?.items.length}><span>{listing()?.items.length}</span></Show></button>}</For></div></Show><Show when={view() === 'discover' || !!listing()?.items.length}><div class="flower-extension-search"><Input leftIcon={<Search class="h-4 w-4" aria-hidden="true" />} type="search" aria-label={t('plugins.search')} placeholder={t('plugins.search')} value={query()} onInput={event => setQuery(event.currentTarget.value)} /></div></Show></>} actions={<><Button size="icon" variant="ghost" icon={Refresh} aria-label={t('skillsSettings.reload')} title={t('skillsSettings.reload')} loading={busy() === 'load'} disabled={!ctx.canInteract() || !!busy()} onClick={() => void run('load', async () => { await load(); setCatalogRefresh(value => value + 1); })} /><Show when={ctx.canAdmin() || hasSources()}><Button size="icon" variant="ghost" icon={Settings} aria-label={t('plugins.manageSources')} title={t('plugins.manageSources')} disabled={!ctx.canInteract() || !!busy()} onClick={() => setSourcesOpen(true)} /></Show><Show when={view() === 'discover' || !!listing()?.items.length}><Button size="sm" icon={Plus} disabled={!canManage()} onClick={() => newInstall()}>{t('plugins.install')}</Button></Show></>}>
       <Show when={!listing() && busy() === 'load'}><div class="flower-extension-skeleton" role="status" aria-label={t('loading')}><span /><span /><span /></div></Show>
       <Show when={error()}><p role="alert" class="flower-extension-error">{error()}</p></Show>
       <Show when={notice()}><p role="status" class="flower-extension-notice">{notice()}</p></Show>
-      <Show when={busy()}><p role="status" class="sr-only">{t(busy() === 'prepare' ? 'plugins.preparing' : 'loading')}</p></Show>
+      <Show when={busy() && !installing()}><p role="status" class="sr-only">{t(busy() === 'prepare' ? 'plugins.preparing' : 'loading')}</p></Show>
 
       <Show when={view() === 'installed'} fallback={<>
         <AgentPluginCatalogView sources={listing()?.sources ?? []} selectedSource={selectedSource()} onSelectSource={setSelectedSource} query={query()} refresh={catalogRefresh()} canManage={!!canManage()} onInstall={newInstall} onClear={() => setQuery('')} />
@@ -105,10 +126,17 @@ export function AgentPluginsPanel() {
       <Show when={error()}><p role="alert" class="flower-extension-error">{error()}</p></Show><Show when={notice()}><p role="status" class="flower-extension-notice">{notice()}</p></Show>
       <Show when={detailItem()}>{item => <AgentPluginDetails item={item()} canManage={!!canManage()} busy={!!busy()} onChange={(enabled, key) => change(item(), enabled, key)} onAutoCheck={auto_check => { if (canManage()) void run(item().id, () => api.change({ id: item().id, revision: item().revision, auto_check })); }} onCheck={key => { if (canManage()) void run(key, async () => { await api.check({ id: item().id, revision: item().revision, component: key }); setNotice(t('checkSuccess')); }); }} onCredentials={key => { setCredential({ install: item(), key }); setCredentialFields([{ name: '', value: '' }]); setFormError(''); }} onUpdate={() => void prepare(item())} onRemove={() => { setDeleteData(false); setDeleting(item()); }} />}</Show>
     </Dialog>
-    <Dialog open={ctx.isPresented?.('plugins') !== false && (installing())} onOpenChange={value => { if (!value) closeInstall(); }} title={t(operation()?.kind === 'update' ? 'plugins.update' : 'plugins.install')} bodyDescription={t('plugins.previewHint')} class="flower-extension-dialog w-[min(42rem,94vw)]" contentClass="flower-plugin-install-content" footer={<><Button variant="outline" disabled={!!busy()} onClick={closeInstall}>{t('common.actions.cancel')}</Button><Show when={operation()?.status === 'ready'} fallback={<Button disabled={!canManage() || operation()?.status === 'preparing'} loading={busy() === 'prepare'} onClick={() => void prepare()}>{t('plugins.preview')}</Button>}><Button disabled={!canManage()} loading={busy() === 'commit'} onClick={() => void commit()}>{t(operation()?.kind === 'update' ? 'plugins.applyUpdate' : 'plugins.install')}</Button></Show></>}>
+    <Dialog open={ctx.isPresented?.('plugins') !== false && installing()} onOpenChange={value => { if (!value) closeInstall(); }} title={t(operation()?.kind === 'update' ? 'plugins.update' : 'plugins.install')} bodyDescription={t('plugins.previewHint')} class="flower-extension-dialog w-[min(42rem,94vw)]" contentClass="flower-plugin-install-content" footer={<>
+      <Button variant="outline" disabled={busy() === 'commit'} onClick={closeInstall}>{t('common.actions.cancel')}</Button>
+      <Show when={pollFailed() && operation()} fallback={
+        <Show when={operation()?.status === 'ready'} fallback={<Button disabled={!canManage() || preparing()} loading={preparing()} onClick={() => void prepare()}>{t('plugins.preview')}</Button>}>
+          <Button disabled={!canManage()} loading={busy() === 'commit'} onClick={() => void commit()}>{t(operation()?.kind === 'update' ? 'plugins.applyUpdate' : 'plugins.install')}</Button>
+        </Show>
+      }>{op => <Button disabled={!canManage()} onClick={() => void readPreparation(op().id, previewGeneration)}>{t('common.actions.retry')}</Button>}</Show>
+    </>}>
       <Show when={formError()}><p role="alert" class="flower-extension-error">{formError()}</p></Show>
-      <Show when={operation()?.status === 'preparing' || busy() === 'prepare'}><p role="status" class="sr-only">{t('plugins.preparing')}</p></Show>
-      <Show when={operation()?.package} fallback={<fieldset class="flower-extension-form" disabled={!!busy()}>
+      <Show when={preparing() && !pollFailed()}><p role="status" class="mb-3 text-muted-foreground">{t('plugins.preparing')}</p></Show>
+      <Show when={operation()?.package} fallback={<fieldset class="flower-extension-form" disabled={!!busy() || preparing()}>
         <label><span>{t('plugins.source')}</span><Select value={source().type} options={[{ value: 'github', label: 'GitHub' }, { value: 'local', label: t('plugins.local') }]} onChange={value => setSource(value === 'local' ? { type: 'local', directory: '' } : { type: 'github', repository: '', path: '.' })} /></label>
         <Show when={source().type === 'github'} fallback={<label><span>{t('plugins.directory')}</span><Input value={source().directory ?? ''} onInput={event => field('directory', event.currentTarget.value)} /></label>}>
           <label><span>{t('plugins.repository')}</span><Input placeholder="owner/repository" value={source().repository ?? ''} onInput={event => field('repository', event.currentTarget.value)} /></label><label><span>{t('plugins.ref')}</span><Input value={source().ref ?? ''} onInput={event => field('ref', event.currentTarget.value)} /></label><label><span>{t('plugins.path')}</span><Input value={source().path ?? '.'} onInput={event => field('path', event.currentTarget.value)} /></label>

@@ -1,6 +1,6 @@
-import { StableText, Button } from '@floegence/floe-webapp-core/ui';
+import { StableText, Button, Input } from '@floegence/floe-webapp-core/ui';
 import { writeTextToClipboard } from '../../utils/clipboard';
-import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup } from 'solid-js';
 import { AlertTriangle, Check, Copy, RefreshIcon, Stop, Trash } from '@floegence/floe-webapp-core/icons';
 
 import { useI18n } from '../../i18n';
@@ -9,8 +9,8 @@ import { createAIReadinessPresentation } from '../../flower/aiReadinessPresentat
 import { fetchLocalApiJSON } from '../../services/localApi';
 import { formatUnknownError } from '../../maintenance/shared';
 import { SettingsList, SettingsPill, SettingsSection, SettingRow } from './SettingsPrimitives';
-
-const BUTTON_CLASS = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors motion-reduce:transition-none hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55';
+import { ConfirmDialog } from '../../primitives/EnvAppModal';
+import { SettingsSelect } from './SettingsSelect';
 
 type OrphanRootItem = Readonly<{ thread_id: string; phase: string; status: string; can_append_message: boolean; recoverable: boolean }>;
 type OrphanRootReview = Readonly<{ issue_count: number; items: readonly OrphanRootItem[] }>;
@@ -43,16 +43,31 @@ export function AIReadinessSettingsSection(props: AIReadinessSettingsSectionProp
   const [deleteConfirmID, setDeleteConfirmID] = createSignal<string | null>(null);
   let adminEpoch = 0;
 
-  const hasCurrentAdminAccess = (epoch: number): boolean => Boolean(props.canAdmin) && epoch === adminEpoch;
+  const canReview = createMemo(() => !!props.canAdmin && props.controller.snapshot().state === 'degraded');
+  const hasCurrentAdminAccess = (epoch: number): boolean => canReview() && epoch === adminEpoch;
+  const busy = () => !!actionPending() || reviewLoading() || props.controller.loading();
+  onCleanup(() => { adminEpoch += 1; });
 
+  // A retained or refreshed review never carries authority to a different owner.
   createEffect(() => {
-    if (props.canAdmin) return;
+    void canReview();
+    void props.endpointID;
+    void props.namespacePublicID;
     adminEpoch += 1;
     setReview(null);
     setReviewLoading(false);
     setReviewError(null);
     setDrafts({});
     setActionPending(null);
+    setDeleteConfirmID(null);
+  });
+
+  createEffect(() => {
+    void props.controller.snapshot();
+    void props.modelID;
+    void props.permissionType;
+    void props.workingDir;
+    void props.controller.loading();
     setDeleteConfirmID(null);
   });
 
@@ -71,7 +86,8 @@ export function AIReadinessSettingsSection(props: AIReadinessSettingsSectionProp
   });
 
   const loadReview = async (): Promise<void> => {
-    if (!props.canAdmin || reviewLoading()) return;
+    if (!canReview() || reviewLoading()) return;
+    setDeleteConfirmID(null);
     const requestEpoch = adminEpoch;
     setReviewLoading(true);
     setReviewError(null);
@@ -89,13 +105,15 @@ export function AIReadinessSettingsSection(props: AIReadinessSettingsSectionProp
   };
 
   const updateDraft = (threadID: string, field: keyof AdoptionDraft, value: string): void => {
-    if (!props.canAdmin) return;
+    if (!canReview() || busy()) return;
+    setDeleteConfirmID(null);
     setDrafts((current) => ({ ...current, [threadID]: { ...(current[threadID] ?? defaultDraft()), [field]: value } }));
   };
 
   const adopt = async (threadID: string): Promise<void> => {
     const draft = drafts()[threadID] ?? defaultDraft();
-    if (!props.canAdmin || Object.values(draft).some((value) => !String(value).trim()) || actionPending()) return;
+    if (!canReview() || busy() || Object.values(draft).some((value) => !String(value).trim())) return;
+    setDeleteConfirmID(null);
     const requestEpoch = adminEpoch;
     setActionPending(threadID);
     setReviewError(null);
@@ -115,13 +133,9 @@ export function AIReadinessSettingsSection(props: AIReadinessSettingsSectionProp
     }
   };
 
-  const deleteRoot = async (threadID: string): Promise<void> => {
-    if (!props.canAdmin) return;
-    if (deleteConfirmID() !== threadID) {
-      setDeleteConfirmID(threadID);
-      return;
-    }
-    if (actionPending()) return;
+  const deleteRoot = async (): Promise<void> => {
+    const threadID = deleteConfirmID();
+    if (!threadID || !canReview() || busy() || !review()?.items.some(item => item.thread_id === threadID)) return;
     const requestEpoch = adminEpoch;
     setActionPending(threadID);
     setReviewError(null);
@@ -136,9 +150,24 @@ export function AIReadinessSettingsSection(props: AIReadinessSettingsSectionProp
       await loadReview();
     } catch (error) {
       if (!hasCurrentAdminAccess(requestEpoch)) return;
+      setDeleteConfirmID(null);
       setReviewError(formatUnknownError(error) || i18n.t('aiReadiness.settings.deleteFailed'));
     } finally {
       if (hasCurrentAdminAccess(requestEpoch)) setActionPending(null);
+    }
+  };
+
+  const threadState = (value: string) => {
+    switch (value) {
+      case 'idle': return i18n.t('flowerSurface.threadList.statusIdle');
+      case 'running': return i18n.t('flowerSurface.threadList.statusRunning');
+      case 'waiting_user': return i18n.t('flowerSurface.threadList.statusWaitingUser');
+      case 'waiting_approval': return i18n.t('flowerSurface.threadList.statusWaitingApproval');
+      case 'success': return i18n.t('flowerSurface.threadList.statusSuccess');
+      case 'failed': return i18n.t('flowerSurface.threadList.statusFailed');
+      case 'canceled': return i18n.t('flowerSurface.threadList.statusCanceled');
+      case 'read_only': return i18n.t('flowerSurface.threadList.statusReadOnly');
+      default: return value;
     }
   };
 
@@ -195,7 +224,7 @@ export function AIReadinessSettingsSection(props: AIReadinessSettingsSectionProp
             </Show>
             <Button size="icon" variant="ghost" icon={RefreshIcon}
               aria-label={props.controller.loading() ? i18n.t('aiReadiness.settings.refreshing') : i18n.t('common.actions.refresh')}
-              disabled={props.controller.loading() || props.controller.retryPending()}
+              disabled={busy() || props.controller.retryPending()}
               data-pending={props.controller.loading() || undefined}
               aria-busy={props.controller.loading() || undefined} onClick={() => void props.controller.refresh()} />
           </div>}
@@ -206,8 +235,8 @@ export function AIReadinessSettingsSection(props: AIReadinessSettingsSectionProp
         </SettingRow>
         <SettingRow title={i18n.t('aiReadiness.diagnostics.title')}
           control={<div class="flex flex-wrap items-center justify-end gap-2">
-            <Show when={props.canAdmin && props.controller.snapshot().state === 'degraded'}>
-              <Button size="sm" variant="outline" icon={AlertTriangle} disabled={reviewLoading()}
+            <Show when={canReview()}>
+              <Button size="sm" variant="outline" icon={AlertTriangle} disabled={busy()}
                 aria-busy={reviewLoading() || undefined} onClick={() => void loadReview()}>
                 <StableText reserve={[i18n.t('aiReadiness.settings.reviewing'), i18n.t('aiReadiness.actions.reviewIssues')]}>{reviewLoading() ? i18n.t('aiReadiness.settings.reviewing') : i18n.t('aiReadiness.actions.reviewIssues')}</StableText>
               </Button>
@@ -271,33 +300,48 @@ export function AIReadinessSettingsSection(props: AIReadinessSettingsSectionProp
                 <div class="mt-3 divide-y divide-border border-y border-border">
                   <For each={loaded().items}>{(item) => {
                     const draft = () => drafts()[item.thread_id] ?? defaultDraft();
-                    const fieldClass = 'min-h-10 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground';
+                    const directoryID = createUniqueId();
                     return (
                       <section class="py-3" data-orphan-thread-id={item.thread_id}>
                         <div class="flex min-w-0 items-center justify-between gap-3">
                           <code class="min-w-0 break-all text-xs font-semibold text-foreground">{item.thread_id}</code>
-                          <span class="text-xs text-muted-foreground">{item.phase} / {item.status}</span>
+                          <span class="shrink-0 text-xs text-muted-foreground">{[...new Set([item.phase, item.status])].map(threadState).join(' / ')}</span>
                         </div>
-                        <div class="mt-3 grid grid-cols-2 gap-2 max-[520px]:grid-cols-1">
-                          <input class={fieldClass} aria-label={i18n.t('aiReadiness.settings.endpoint')} value={draft().endpoint_id} readonly />
-                          <input class={fieldClass} aria-label={i18n.t('aiReadiness.settings.namespace')} value={draft().namespace_public_id} readonly />
-                          <select class={fieldClass} aria-label={i18n.t('aiReadiness.settings.model')} value={draft().model_id} onChange={(event) => updateDraft(item.thread_id, 'model_id', event.currentTarget.value)}>
-                            <For each={modelOptions()}>{(option) => <option value={option.id}>{option.label}</option>}</For>
-                          </select>
-                          <select class={fieldClass} aria-label={i18n.t('aiReadiness.settings.permission')} value={draft().permission_type} onChange={(event) => updateDraft(item.thread_id, 'permission_type', event.currentTarget.value)}>
-                            <option value="readonly">{i18n.t('flowerSettings.permissionReadonlyTitle')}</option>
-                            <option value="approval_required">{i18n.t('flowerSettings.permissionApprovalRequiredTitle')}</option>
-                            <option value="workspace">{i18n.t('flowerSurface.settings.permissionWorkspaceLabel')}</option>
-                            <option value="full_access">{i18n.t('flowerSettings.permissionFullAccessTitle')}</option>
-                          </select>
-                          <input class={`${fieldClass} col-span-2 max-[520px]:col-span-1`} aria-label={i18n.t('aiReadiness.settings.workingDirectory')} value={draft().working_dir} onInput={(event) => updateDraft(item.thread_id, 'working_dir', event.currentTarget.value)} />
+                        <dl class="mt-3 grid grid-cols-2 gap-3 text-xs max-[600px]:grid-cols-1">
+                          <div class="min-w-0"><dt class="text-muted-foreground">{i18n.t('aiReadiness.settings.endpoint')}</dt>
+                            <dd class="mt-1 select-text break-all font-mono">{draft().endpoint_id || i18n.t('settings.connection.notProvided')}</dd></div>
+                          <div class="min-w-0"><dt class="text-muted-foreground">{i18n.t('aiReadiness.settings.namespace')}</dt>
+                            <dd class="mt-1 select-text break-all font-mono">{draft().namespace_public_id || i18n.t('settings.connection.notProvided')}</dd></div>
+                        </dl>
+                        <div class="mt-4 grid grid-cols-2 gap-3 text-xs max-[600px]:grid-cols-1">
+                          <div class="grid min-w-0 gap-1.5">
+                            <span class="font-medium">{i18n.t('aiReadiness.settings.model')}</span>
+                            <SettingsSelect section="flower_recovery" class="w-full min-w-0" ariaLabel={i18n.t('aiReadiness.settings.model')}
+                              disabled={busy()} value={draft().model_id} options={modelOptions().map(option => ({ value: option.id, label: option.label }))}
+                              onChange={value => updateDraft(item.thread_id, 'model_id', value)} />
+                          </div>
+                          <div class="grid min-w-0 gap-1.5">
+                            <span class="font-medium">{i18n.t('aiReadiness.settings.permission')}</span>
+                            <SettingsSelect section="flower_recovery" class="w-full min-w-0" ariaLabel={i18n.t('aiReadiness.settings.permission')}
+                              disabled={busy()} value={draft().permission_type} onChange={value => updateDraft(item.thread_id, 'permission_type', value)}
+                              options={[
+                                { value: 'readonly', label: i18n.t('flowerSettings.permissionReadonlyTitle') },
+                                { value: 'approval_required', label: i18n.t('flowerSettings.permissionApprovalRequiredTitle') },
+                                { value: 'workspace', label: i18n.t('flowerSurface.settings.permissionWorkspaceLabel') },
+                                { value: 'full_access', label: i18n.t('flowerSettings.permissionFullAccessTitle') },
+                              ]} />
+                          </div>
+                          <div class="col-span-full grid min-w-0 gap-1.5">
+                            <label class="font-medium" for={directoryID}>{i18n.t('aiReadiness.settings.workingDirectory')}</label>
+                            <Input class="w-full min-w-0 font-mono" id={directoryID} disabled={busy()} value={draft().working_dir}
+                              onInput={event => updateDraft(item.thread_id, 'working_dir', event.currentTarget.value)} />
+                          </div>
                         </div>
-                        <div class="mt-3 flex flex-wrap gap-2">
-                          <button type="button" class={BUTTON_CLASS} disabled={Boolean(actionPending()) || Object.values(draft()).some((value) => !String(value).trim())} onClick={() => void adopt(item.thread_id)}>{i18n.t('aiReadiness.settings.adopt')}</button>
-                          <button type="button" class={BUTTON_CLASS} disabled={Boolean(actionPending())} onClick={() => void deleteRoot(item.thread_id)}>
-                            <Trash class="h-4 w-4" aria-hidden="true" />
-                            {deleteConfirmID() === item.thread_id ? i18n.t('aiReadiness.settings.confirmDelete') : i18n.t('common.actions.delete')}
-                          </button>
+                        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+                          <Button size="sm" variant="primary" disabled={busy() || Object.values(draft()).some(value => !value.trim())}
+                            onClick={() => void adopt(item.thread_id)}>{i18n.t('aiReadiness.settings.adopt')}</Button>
+                          <Button size="sm" variant="ghost-destructive" icon={Trash} disabled={busy()}
+                            onClick={() => setDeleteConfirmID(item.thread_id)}>{i18n.t('common.actions.delete')}</Button>
                         </div>
                       </section>
                     );
@@ -308,6 +352,13 @@ export function AIReadinessSettingsSection(props: AIReadinessSettingsSectionProp
           )}</Show>
         </SettingRow>
       </SettingsList>
+      <ConfirmDialog open={canReview() && !!deleteConfirmID()} title={i18n.t('aiReadiness.settings.confirmDelete')}
+        onOpenChange={open => { if (!open && !actionPending()) setDeleteConfirmID(null); }}
+        variant="destructive" loading={!!actionPending()} confirmText={i18n.t('common.actions.delete')}
+        cancelText={i18n.t('common.actions.cancel')} onConfirm={() => void deleteRoot()}>
+        <code class="mb-3 block select-text break-all text-xs font-semibold">{deleteConfirmID()}</code>
+        <p>{i18n.t('settingsDesign.deleteOrphanWarning')}</p>
+      </ConfirmDialog>
     </SettingsSection>
   );
 }

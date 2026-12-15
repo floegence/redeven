@@ -1,19 +1,21 @@
 import { createFlowerContextTarget, registerFlowerPageReader } from '../flower/FlowerContextSource';
 import './runtime-settings-compact.css';
-import { For, Show, createMemo, onCleanup, onMount, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { cn, createUIFirstSelection } from '@floegence/floe-webapp-core';
-import { ChevronLeft, ChevronRight, Search, X, RefreshIcon } from '@floegence/floe-webapp-core/icons';
-import { Button, Input, Select, SettingsLayout, SettingsNavigation } from '@floegence/floe-webapp-core/ui';
+import { ChevronLeft, ChevronRight, RefreshIcon } from '@floegence/floe-webapp-core/icons';
+import { Button, SettingsLayout } from '@floegence/floe-webapp-core/ui';
 
+import { SettingsCategoryPicker, SettingsCategorySidebar } from '../../../../../settings_ui/src/SettingsCategoryNavigation';
+import { settingsNavigationLocale } from '../../../../../settings_ui/src/settingsNavigationLocale';
 import { EnvSettingsPageCtx, EnvSettingsPageProvider, useEnvSettingsPage, type EnvSettingsPageContextValue } from './settings/EnvSettingsPageContext';
-import { SETTINGS_NAV_ITEMS, SETTINGS_GROUPS, type SettingsGroupID, type SettingsNavItem } from './settings/settingsStructure';
+import { SETTINGS_SECTION_META, SETTINGS_GROUPS, SETTINGS_NAV_ITEMS } from './settings/settingsStructure';
 import { redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
 import { useI18n } from '../i18n';
 import type { EnvSettingsSection } from './EnvContext';
 import { UIFirstKeepAlivePanel } from '../primitives/UIFirstKeepAlivePanel';
 import { createUIPresentationEventRecorder } from '../services/uiPresentationTransactions';
 
-import { SettingsList, SettingRow } from './settings/SettingsPrimitives';
+import { SettingsList } from './settings/SettingsPrimitives';
 import { ConfigFileSection } from './settings/sections/ConfigFileSection';
 import { ConnectionSection } from './settings/sections/ConnectionSection';
 import { RuntimeStatusSection } from './settings/sections/RuntimeStatusSection';
@@ -46,26 +48,18 @@ const NAV_SEARCH_KEYWORDS: Record<EnvSettingsSection, string[]> = {
   debug_console: ['debug', 'console', 'floating', 'overlay', 'frontend', 'performance', 'request'],
 };
 
-function filterNavItems(query: string, items: readonly SettingsNavItem[]): SettingsNavItem[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [...items];
-  return items.filter((item) => {
-    if (item.label.toLowerCase().includes(q)) return true;
-    const keywords = NAV_SEARCH_KEYWORDS[item.id] ?? [];
-    return keywords.some((kw) => kw.includes(q));
-  });
-}
-
-function navLabel(section: EnvSettingsSection, fallback: string, t: ReturnType<typeof useI18n>['t']): string {
+function navLabel(section: EnvSettingsSection, fallback: string, i18n: ReturnType<typeof useI18n>): string {
+  const { t } = i18n;
+  const copy = settingsNavigationLocale[i18n.locale()];
   switch (section) {
     case 'appearance': return t('settings.nav.appearance');
     case 'terminal': return t('settings.nav.terminal');
     case 'browser': return t('flowerSurface.computer.title');
-    case 'applications': return t('settings.nav.applications');
+    case 'applications': return copy.host;
     case 'containers': return t('settings.nav.containers');
     case 'services': return t('settings.nav.services');
     case 'extensions': return t('settings.nav.extensions');
-    case 'apps': return t('settings.apps.target');
+    case 'apps': return copy.connections;
     case 'flower_recovery': return t('storage.flower');
     case 'storage': return t('storage.title');
     case 'config':
@@ -83,28 +77,9 @@ function navLabel(section: EnvSettingsSection, fallback: string, t: ReturnType<t
     case 'permission_policy':
       return t('settings.nav.permissionPolicy');
     case 'ai':
-      return t('settings.nav.flower');
+      return copy.models;
     case 'debug_console':
       return t('settings.nav.debugConsole');
-    default:
-      return fallback;
-  }
-}
-
-function groupTitle(groupID: SettingsGroupID, fallback: string, t: ReturnType<typeof useI18n>['t']): string {
-  switch (groupID) {
-    case 'overview':
-      return t('settings.groups.overview');
-    case 'runtime_configuration':
-      return t('settings.groups.runtimeConfiguration');
-    case 'security':
-      return t('settings.groups.security');
-    case 'ai_configuration':
-      return t('settings.groups.aiConfiguration');
-    case 'apps':
-      return t('settings.groups.apps');
-    case 'diagnostics':
-      return t('settings.groups.diagnostics');
     default:
       return fallback;
   }
@@ -123,6 +98,7 @@ const sectionComponents: Partial<Record<EnvSettingsSection, () => JSX.Element>> 
 };
 
 type EnvSettingsPageProps = {
+  present?: boolean;
   resourceHeader?: JSX.Element;
   resourcePath?: JSX.Element;
   onCategoryParent?: () => void;
@@ -138,13 +114,26 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
   registerFlowerPageReader(() => ({ section: ctx.activeSection() }));
   const i18n = useI18n();
 
-  const localizedItems = createMemo(() => (
-    SETTINGS_NAV_ITEMS.map((item) => ({
-      ...item,
-      label: navLabel(item.id, item.label, i18n.t),
-    }))
-  ));
-  const filteredItems = createMemo(() => filterNavItems(ctx.searchQuery(), localizedItems()));
+  const groups = createMemo(() => {
+    const copy = settingsNavigationLocale[i18n.locale()];
+    const labels = {
+      overview: copy.general, runtime_configuration: copy.environment, apps: copy.apps,
+      ai_configuration: 'Flower', security: copy.access, diagnostics: copy.diagnostics,
+    };
+    const aliases: Partial<Record<EnvSettingsSection, string>> = {
+      applications: i18n.t('settings.nav.applications'), ai: i18n.t('settings.nav.flower'), apps: i18n.t('settings.apps.target'),
+    };
+    return SETTINGS_GROUPS.map(group => ({
+      id: group.id, label: labels[group.id], items: group.sections.map(id => {
+        const item = SETTINGS_SECTION_META[id];
+        const label = navLabel(id, item.navLabel, i18n);
+        return {
+          id, label, icon: item.icon, keywords: [...NAV_SEARCH_KEYWORDS[id], aliases[id] ?? item.navLabel],
+          ref: createFlowerContextTarget(() => ({ id, label, state: { navigation: id } })),
+        };
+      }),
+    }));
+  });
   const sectionSelection = createUIFirstSelection<EnvSettingsSection>({
     committed: ctx.activeSection,
     commit: section => { ctx.setActiveSection(section); props.onNavigate?.(section); },
@@ -153,6 +142,15 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
       source: 'section-nav',
     }),
   });
+  createEffect(on([() => props.present, () => ctx.env.settingsFocusSeq?.()], () => sectionSelection.cancel(), { defer: true }));
+  // IMPORTANT: Both navigation modes return to the exact category owner.
+  const selectCategory = (section: EnvSettingsSection) => {
+    if (props.present === false) return;
+    if (section === ctx.activeSection()) {
+      sectionSelection.cancel();
+      props.onCategoryParent?.();
+    } else sectionSelection.request(section);
+  };
   const returnToFlower = createMemo(() => ctx.env.settingsOrigin()?.kind === 'flower');
 
   // IMPORTANT: One controller owns navigation, refresh and the projected header.
@@ -177,28 +175,20 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
           <div class="redeven-settings-breadcrumb flex min-w-0 items-center gap-2">
           <span class="shrink-0 text-sm font-semibold">{i18n.t('settings.runtimeTitle')}</span>
           <ChevronRight class="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <Show when={props.resourcePath} fallback={<span class="truncate text-sm text-muted-foreground" aria-current="page" title={navLabel(sectionSelection.visual(), '', i18n.t)}>{navLabel(sectionSelection.visual(), '', i18n.t)}</span>}>
-            <Button variant="ghost" size="sm" class="redeven-settings-category-parent" data-settings-category-parent title={navLabel(sectionSelection.visual(), '', i18n.t)} onClick={() => props.onCategoryParent?.()}>{navLabel(sectionSelection.visual(), '', i18n.t)}</Button>
+          <Show when={props.resourcePath} fallback={<span class="truncate text-sm text-muted-foreground" aria-current="page" title={navLabel(sectionSelection.visual(), '', i18n)}>{navLabel(sectionSelection.visual(), '', i18n)}</span>}>
+            <Button variant="ghost" size="sm" class="redeven-settings-category-parent" data-settings-category-parent title={navLabel(sectionSelection.visual(), '', i18n)} onClick={() => props.onCategoryParent?.()}>{navLabel(sectionSelection.visual(), '', i18n)}</Button>
           </Show>
           </div>
-          <div class="redeven-settings-mobile-nav min-w-0 flex-1"><Select
-          value={sectionSelection.visual()}
-          // IMPORTANT: Reselecting the current category returns to its root.
-          // Narrow dialogs need no separate Back control or second navigation.
-          onOptionSelect={option => {
-            if (option.value === ctx.activeSection()) props.onCategoryParent?.();
-            else sectionSelection.request(option.value as EnvSettingsSection);
-          }}
-          options={localizedItems().map((it) => ({ value: it.id, label: it.label }))}
-          ariaLabel={i18n.t('settings.runtimeTitle')} class="w-full"
-        /></div>
+          <SettingsCategoryPicker class="redeven-settings-mobile-nav min-w-0 flex-1"
+            groups={groups()} value={sectionSelection.visual()} select={selectCategory} locale={i18n.locale()}
+            label={i18n.t('settings.runtimeTitle')} detail={!!props.resourcePath} present={props.present !== false} />
           {/* IMPORTANT: The exact owner contributes the current path once.
               Never leave resource identity detached from category navigation. */}
           <Show when={props.resourcePath}><div class="redeven-settings-header-resource" data-settings-resource-path aria-current="page"><ChevronRight class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />{props.resourcePath}</div></Show>
           </div>
         </div>
         <Show when={props.resourceHeader}><div class="redeven-settings-header-actions">{props.resourceHeader}</div></Show>
-        <Show when={!props.onHeaderChange || !props.panels?.[ctx.activeSection()]}><Button size="sm" variant="ghost" onClick={() => void ctx.refreshSettingsPage()} disabled={ctx.settings.loading} aria-label={i18n.t('common.actions.refresh')} class="gap-1.5 shrink-0">
+        <Show when={ctx.activeSection() !== 'debug_console' && (!props.onHeaderChange || !props.panels?.[ctx.activeSection()])}><Button size="sm" variant="ghost" onClick={() => void ctx.refreshSettingsPage()} disabled={ctx.settings.loading} aria-label={i18n.t('common.actions.refresh')} class="gap-1.5 shrink-0">
           <RefreshIcon class="w-3.5 h-3.5" />
           <span class="hidden sm:inline">{i18n.t('common.actions.refresh')}</span>
         </Button></Show>
@@ -214,38 +204,9 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
       <Show when={!props.onHeaderChange}>{header}</Show>
 
       <SettingsLayout class="redeven-settings-body"
-        sidebar={<SettingsNavigation
-          label={i18n.t('settings.runtimeTitle')}
-          value={sectionSelection.visual()}
-          onChange={(id) => sectionSelection.request(id as EnvSettingsSection)}
-          groups={SETTINGS_GROUPS.map((group) => ({
-            id: group.id,
-            label: groupTitle(group.id, group.title, i18n.t),
-            items: group.sections.flatMap(id => filteredItems().filter(item => item.id === id)).map((item) => ({
-              ...item,
-              // IMPORTANT: Floe buttons keep one-line labels. The product sidebar
-              // bounds long localized labels through the public item slot; title
-              // and the accessible name retain the complete destination.
-              attributes: { 'data-settings-nav-item': item.id, class: 'min-w-0 [&>span]:truncate', title: item.label, ref: createFlowerContextTarget(() => ({ id: item.id, label: item.label, state: { navigation: item.id } })) },
-            })),
-          }))}
-          search={<div class="relative">
-            <Input
-              type="search"
-              size="sm"
-              value={ctx.searchQuery()}
-              onInput={(e) => ctx.setSearchQuery(e.currentTarget.value)}
-              aria-label={i18n.t('settings.searchPlaceholder')}
-              placeholder={i18n.t('settings.searchPlaceholder')}
-              leftIcon={<Search class="h-3.5 w-3.5" />}
-              class="redeven-settings-search pr-8 text-xs"
-            />
-            <Show when={ctx.searchQuery()}><button type="button" class="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[var(--floe-ink-quiet)] transition-colors duration-[var(--floe-duration-fast)] ease-[var(--floe-ease-out)] hover:text-[var(--floe-ink)]"
-              aria-label={i18n.t('settingsDesign.clearSearch')} onClick={() => ctx.setSearchQuery('')}><X class="h-3 w-3" /></button></Show>
-          </div>}
-          empty={<p role="status" class="px-3 py-5 text-xs text-muted-foreground">{i18n.t('settings.filteredSections', { visible: 0, total: SETTINGS_NAV_ITEMS.length })}</p>}
-        />}
-
+        sidebar={<SettingsCategorySidebar groups={groups()} value={sectionSelection.visual()} select={selectCategory}
+          label={i18n.t('settings.runtimeTitle')} locale={i18n.locale()} revision={ctx.env.settingsFocusSeq?.() ?? 0}
+          clear={i18n.t('settingsDesign.clearSearch')} empty={i18n.t('floeControls.noResults')} />}
       >
         <div class="redeven-settings-content absolute inset-0">
           <For each={SETTINGS_NAV_ITEMS}>
@@ -257,8 +218,8 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
                   testId={`settings-section-${item.id}`}
                   class="absolute inset-0 overflow-auto"
                   render={() => (
-                    <div ref={createFlowerContextTarget(() => ({ id: item.id, label: navLabel(item.id, item.id, i18n.t), state: { section: item.id } }))} class="floe-settings-page redeven-settings-page">
-                      <Show when={ctx.settings.error}>
+                    <div ref={createFlowerContextTarget(() => ({ id: item.id, label: navLabel(item.id, item.id, i18n), state: { section: item.id } }))} data-settings-content={ctx.activeSection() === item.id ? true : undefined} tabindex="-1" class="floe-settings-page redeven-settings-page">
+                      <Show when={item.id !== 'debug_console' && ctx.settings.error}>
                         <div role="alert" class="redeven-settings-read-error">
                           <div class="min-w-0 flex-1 break-words text-[length:var(--floe-type-body)] text-destructive">
                             {ctx.settings.error instanceof Error ? ctx.settings.error.message : String(ctx.settings.error)}
@@ -275,9 +236,10 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
                           <h2 class="mb-3 text-xs font-medium text-muted-foreground">{i18n.t('settingsDesign.relatedSettings')}</h2>
                           <SettingsList>
                             <For each={item.id === 'config' ? ['runtime', 'permission_policy', 'logging'] : item.id === 'logging' ? ['agent', 'debug_console'] : ['logging', 'agent']}>
-                              {(target) => <SettingRow title={navLabel(target as EnvSettingsSection, target, i18n.t)}
-                                control={<Button size="icon" variant="ghost" icon={ChevronRight} aria-label={navLabel(target as EnvSettingsSection, target, i18n.t)}
-                                  onClick={() => sectionSelection.request(target as EnvSettingsSection)} />} />}
+                              {(target) => <Button variant="ghost" class="redeven-settings-related-link"
+                                onClick={() => selectCategory(target as EnvSettingsSection)}>
+                                {navLabel(target as EnvSettingsSection, target, i18n)}<ChevronRight class="size-4" aria-hidden="true" />
+                              </Button>}
                             </For>
                           </SettingsList>
                         </div>
@@ -298,13 +260,13 @@ export function EnvSettingsPage(props: EnvSettingsPageProps = {}) {
   if (props.context) {
     return (
       <EnvSettingsPageCtx.Provider value={props.context}>
-        <EnvSettingsPageContent resourcePath={props.resourcePath} onCategoryParent={props.onCategoryParent} resourceHeader={props.resourceHeader} context={props.context} panels={props.panels} onNavigate={props.onNavigate} onHeaderChange={props.onHeaderChange} />
+        <EnvSettingsPageContent present={props.present} resourcePath={props.resourcePath} onCategoryParent={props.onCategoryParent} resourceHeader={props.resourceHeader} context={props.context} panels={props.panels} onNavigate={props.onNavigate} onHeaderChange={props.onHeaderChange} />
       </EnvSettingsPageCtx.Provider>
     );
   }
   return (
     <EnvSettingsPageProvider initialSection={props.initialSection}>
-      <EnvSettingsPageContent resourcePath={props.resourcePath} onCategoryParent={props.onCategoryParent} resourceHeader={props.resourceHeader} panels={props.panels} onNavigate={props.onNavigate} onHeaderChange={props.onHeaderChange} />
+      <EnvSettingsPageContent present={props.present} resourcePath={props.resourcePath} onCategoryParent={props.onCategoryParent} resourceHeader={props.resourceHeader} panels={props.panels} onNavigate={props.onNavigate} onHeaderChange={props.onHeaderChange} />
     </EnvSettingsPageProvider>
   );
 }

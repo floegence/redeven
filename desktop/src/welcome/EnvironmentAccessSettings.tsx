@@ -7,11 +7,13 @@ import { environmentAccessRouteLabel } from './environmentAccessPresentation';
 export function EnvironmentAccessSettings(props: {
   environment: DesktopEnvironmentEntry;
   i18n: DesktopI18n;
+  onDirtyChange: (dirty: boolean) => void;
   save: (environmentID: string, routeID: string) => Promise<boolean>;
 }) {
   const [draft, setDraft] = createSignal(props.environment.default_access_route_id ?? '');
   const [saving, setSaving] = createSignal(false);
   createEffect(on(() => props.environment.id, () => setDraft(props.environment.default_access_route_id ?? '')));
+  createEffect(on(() => draft() !== (props.environment.default_access_route_id ?? ''), dirty => props.onDirtyChange(dirty)));
   return <Show when={(props.environment.access_routes?.length ?? 0) > 1 || props.environment.default_access_route_missing}>
     <fieldset class="redeven-access-settings" disabled={saving()}>
       <legend>{props.i18n.t('gatewayAccess.defaultConnection')}</legend>

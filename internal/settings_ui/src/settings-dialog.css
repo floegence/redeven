@@ -15,7 +15,7 @@
 .redeven-desktop-settings .floe-settings-layout,
 .redeven-desktop-settings .floe-settings-layout__sidebar { background: var(--background); color: var(--foreground); }
 .redeven-settings-dialog-heading { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--background); }
-.redeven-settings-dialog-breadcrumb { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; font-size: var(--floe-type-control); }
+.redeven-settings-dialog-breadcrumb { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; font-size: var(--floe-type-control); }
 .redeven-settings-dialog-breadcrumb > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); }
 .redeven-settings-dialog-breadcrumb svg { width: 14px; height: 14px; flex: none; color: var(--muted-foreground); }
 .redeven-settings-dialog-close { flex: none; }
@@ -43,3 +43,31 @@
 .redeven-unified-settings-dialog .flower-settings-current-model .flower-settings-subsection-actions { min-width: 0; justify-content: flex-end; }
 .redeven-desktop-settings .floe-setting-row__control > * { width: 258px; max-width: 100%; }
 @container floe-settings (max-width: 600px) { .redeven-desktop-settings .floe-setting-row__control > * { width: 100%; } }
+
+.redeven-settings-dialog-breadcrumb > :first-child { font-weight: 600; }
+.redeven-unified-settings-dialog .floe-settings-layout__sidebar { width: 244px; border-inline-end: 0; }
+.floe-settings-navigation input.redeven-settings-search { padding-inline: 32px 30px; }
+.redeven-settings-search::-webkit-search-cancel-button { display: none; }
+.floe-settings-navigation .redeven-settings-clear { position: absolute; inset-inline-end: 2px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; }
+.floe-settings-navigation .redeven-settings-skip { position: absolute; z-index: 1; inset: 0; width: 100%; }
+.redeven-settings-skip:not(:focus-visible) { clip-path: inset(50%); pointer-events: none; }
+[data-settings-content]:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+@media (forced-colors: active) {
+  .floe-settings-navigation .floe-settings-navigation__item[aria-current='page'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    outline-color: HighlightText;
+  }
+  .floe-settings-navigation .floe-settings-navigation__item:not([aria-current]):hover {
+    background: Canvas;
+    color: ButtonText;
+    text-decoration: underline;
+  }
+}
+
+:root[data-floe-theme-features~='high-contrast'] .redeven-desktop-settings .floe-settings-layout__sidebar {
+  --floe-state-selected: var(--selection-bg);
+  --floe-selected-ink: var(--selection-fg);
+  --floe-state-hover: var(--accent);
+}

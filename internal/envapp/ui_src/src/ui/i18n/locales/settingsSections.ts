@@ -140,7 +140,7 @@ export const localeSettingsSectionMessages = {
     }),
     permissionPolicy: {
       title: '权限策略',
-      description: '控制读取、写入与执行权限。保存后的更改会在手动重启后生效。',
+      description: '手动重启运行时后，完整策略才会生效。保存时，失去访问权限的远程桌面会话将立即断开。',
       manualRestartRequired: '需要手动重启',
       saveFailed: '保存失败。',
       localMaxDescription: '此 Runtime 的全局权限上限。用户与应用规则会被限制在这些上限内。',
@@ -450,7 +450,7 @@ export const localeSettingsSectionMessages = {
     }),
     permissionPolicy: {
       title: '權限策略',
-      description: '控制讀取、寫入與執行權限。儲存後的變更會在手動重啟後生效。',
+      description: '手動重新啟動執行環境後，完整原則才會生效。儲存時，失去存取權的遠端桌面工作階段會立即中斷。',
       manualRestartRequired: '需要手動重啟',
       saveFailed: '儲存失敗。',
       localMaxDescription: '此 Runtime 的全域權限上限。使用者與應用程式規則會被限制在這些上限內。',
@@ -730,7 +730,7 @@ export const localeSettingsSectionMessages = {
     }),
     permissionPolicy: {
       title: '権限ポリシー',
-      description: '読み取り、書き込み、実行権限を制御します。保存した変更は手動再起動後に適用されます。',
+      description: 'ポリシー全体を適用するにはランタイムを手動で再起動してください。保存すると、アクセス権を失ったリモートデスクトップのセッションは直ちに終了します。',
       manualRestartRequired: '手動再起動が必要',
       saveFailed: '保存に失敗しました。',
       localMaxDescription: 'この Runtime のグローバルな権限上限。ユーザーとアプリのルールはこの上限に制限されます。',
@@ -1010,7 +1010,7 @@ export const localeSettingsSectionMessages = {
     }),
     permissionPolicy: {
       title: '권한 정책',
-      description: '읽기, 쓰기, 실행 권한을 제어합니다. 저장한 변경 사항은 수동 재시작 후 적용됩니다.',
+      description: '전체 정책을 적용하려면 런타임을 수동으로 다시 시작하세요. 저장하면 접근 권한을 잃은 원격 데스크톱 세션이 즉시 종료됩니다.',
       manualRestartRequired: '수동 재시작 필요',
       saveFailed: '저장에 실패했습니다.',
       localMaxDescription: '이 Runtime의 전역 권한 상한입니다. 사용자 및 앱 규칙은 이 한도 안으로 제한됩니다.',
@@ -1290,7 +1290,7 @@ export const localeSettingsSectionMessages = {
     }),
     permissionPolicy: {
       title: 'Berechtigungsrichtlinie',
-      description: 'Lese-, Schreib- und Ausführungsrechte steuern. Gespeicherte Änderungen gelten nach einem manuellen Neustart.',
+      description: 'Für die vollständige Richtlinie ist ein manueller Neustart der Laufzeit nötig. Beim Speichern enden Remotedesktopsitzungen ohne Zugriffsrecht sofort.',
       manualRestartRequired: 'Manueller Neustart erforderlich',
       saveFailed: 'Speichern fehlgeschlagen.',
       localMaxDescription: 'Globale Berechtigungsobergrenze für diese Runtime. Benutzer- und App-Regeln werden auf diese Grenzen beschränkt.',
@@ -1560,7 +1560,7 @@ export const localeSettingsSectionMessages = {
     }),
     permissionPolicy: {
       title: 'Politique d’autorisations',
-      description: 'Contrôlez les autorisations de lecture, écriture et exécution. Les changements enregistrés s’appliquent après un redémarrage manuel.',
+      description: 'Redémarrez manuellement le runtime pour appliquer toute la politique. Les sessions de bureau à distance qui perdent leur accès prennent fin dès l’enregistrement.',
       manualRestartRequired: 'Redémarrage manuel requis',
       saveFailed: 'Échec de l’enregistrement.',
       localMaxDescription: 'Plafond global des autorisations pour cette Runtime. Les règles utilisateur et application sont limitées par ces plafonds.',
@@ -1830,7 +1830,7 @@ export const localeSettingsSectionMessages = {
     }),
     permissionPolicy: {
       title: 'Política de permisos',
-      description: 'Controla los permisos de lectura, escritura y ejecución. Los cambios guardados se aplican tras un reinicio manual.',
+      description: 'Reinicia manualmente el entorno de ejecución para aplicar toda la política. Al guardar, se cierran de inmediato las sesiones de escritorio remoto que pierdan acceso.',
       manualRestartRequired: 'Reinicio manual requerido',
       saveFailed: 'Error al guardar.',
       localMaxDescription: 'Límite global de permisos para esta Runtime. Las reglas de usuario y aplicación quedan limitadas por estos valores.',
@@ -2100,7 +2100,7 @@ export const localeSettingsSectionMessages = {
     }),
     permissionPolicy: {
       title: 'Política de permissões',
-      description: 'Controle permissões de leitura, escrita e execução. Alterações salvas entram em vigor após uma reinicialização manual.',
+      description: 'Reinicie o ambiente de execução manualmente para aplicar toda a política. Ao salvar, as sessões de área de trabalho remota que perderem acesso serão encerradas de imediato.',
       manualRestartRequired: 'Reinicialização manual necessária',
       saveFailed: 'Falha ao salvar.',
       localMaxDescription: 'Limite global de permissões para esta Runtime. Regras de usuário e app são restringidas por estes limites.',
@@ -2370,7 +2370,7 @@ export const localeSettingsSectionMessages = {
     }),
     permissionPolicy: {
       title: 'Политика разрешений',
-      description: 'Управляйте разрешениями на чтение, запись и выполнение. Сохраненные изменения применяются после ручного перезапуска.',
+      description: 'Для полного применения политики перезапустите среду выполнения вручную. При сохранении сеансы удалённого рабочего стола, утратившие доступ, сразу завершатся.',
       manualRestartRequired: 'Требуется ручной перезапуск',
       saveFailed: 'Не удалось сохранить.',
       localMaxDescription: 'Глобальный предел разрешений для этой Runtime. Правила пользователей и приложений ограничиваются этими пределами.',

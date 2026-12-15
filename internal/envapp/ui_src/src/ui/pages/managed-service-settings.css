@@ -13,7 +13,16 @@
 .managed-settings-field, .managed-settings-fields > label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 258px); align-items: center; gap: 4px 28px; min-width: 0; padding-block: 12px; }
 .managed-settings-field > span:first-child, .managed-settings-fields > label > span:first-child { grid-column: 1; grid-row: 1; align-self: center; margin: 0; font-size: var(--floe-type-control); font-weight: 400; line-height: var(--floe-line-control); color: var(--foreground); }
 .managed-settings-field > input, .managed-settings-field > textarea, .managed-settings-fields > label > input, .managed-settings-fields > label > .managed-settings-select { grid-column: 2; grid-row: 1; align-self: center; font-size: var(--floe-type-control); width: 100%; min-width: 0; }
-.managed-settings-field > input[type=number] { width: 88px; justify-self: end; }
+.managed-settings-summary { min-width: 0; overflow-wrap: anywhere; }
+.managed-settings-target { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; font-size: var(--floe-type-control); }
+.managed-settings-target > div { width: min(100%, 240px); }
+.managed-settings-limit { grid-template-columns: minmax(0, 1fr) minmax(0, 236px) minmax(0, 132px); column-gap: 12px; font-size: var(--floe-type-control); }
+.managed-settings-limit-controls { display: flex; align-items: center; width: 100%; min-width: 0; gap: 8px; }
+.managed-settings-limit-controls > :first-child, .managed-settings-entry-field > div.flex > :first-child { min-width: 0; flex: 1 1 0; }
+.managed-settings-unit { width: 84px; flex-shrink: 0; }
+.managed-settings-default { justify-self: end; white-space: normal; height: auto; }
+.managed-settings-script-toolbar { background: var(--muted); border-bottom: 1px solid var(--border); }
+.managed-settings-script-toolbar [role=tab][aria-selected=true] { background: transparent; border-radius: 0; }
 .managed-settings-fields > label > span:last-child:not(:first-child), .managed-settings-field > span:last-child:not(:first-child) { grid-column: 1; grid-row: 2; font-size: var(--floe-type-supporting); line-height: 18px; }
 .managed-settings-field--multiline { align-items: start; }
 .managed-settings-fields > .managed-settings-field--multiline > span:first-child { align-self: start; padding-top: 6px; }
@@ -22,13 +31,14 @@
 .managed-settings-tabs [role="tablist"] { background: transparent; }
 .managed-settings-script-editor { height: clamp(22rem, 50dvh, 36rem); min-width: 0; flex: none; }
 .managed-settings-parameter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 258px); align-items: center; gap: 12px; padding: 12px; }
-.managed-settings-entry { display: grid; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--floe-radius-group); }
+.managed-settings-entry { display: grid; align-items: end; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--floe-radius-group); }
 .managed-settings-entry--environment { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto auto; }
 .managed-settings-entry--pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
 .managed-settings-entry--mount { grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr) auto auto; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
 .managed-settings-entry--mount:last-child { border-bottom: 0; }
 .managed-settings-entry--port { grid-template-columns: minmax(0, 1fr) minmax(0, .7fr) minmax(0, .7fr) 70px auto; align-items: end; }
 .managed-settings-entry--device { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 70px auto; }
+.managed-settings-entry > label:not(.managed-settings-entry-field) { min-height: var(--floe-control-height-md, 32px); }
 .managed-settings-entry-field { display: grid; min-width: 0; gap: 6px; font-size: var(--floe-type-supporting); color: var(--muted-foreground); }
 /* IMPORTANT: Embedded settings are content, never another scrolling drawer. */
 .managed-settings-embedded { display: flex; min-width: 0; flex-direction: column; gap: 16px; }
@@ -45,6 +55,8 @@
   .managed-settings-content { padding: 16px; }
   .managed-settings-field, .managed-settings-fields > label { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
   .managed-settings-field > span:first-child, .managed-settings-fields > label > span:first-child, .managed-settings-field > input, .managed-settings-fields > label > .managed-settings-select { align-self: stretch; text-align: start; }
+  .managed-settings-default { align-self: flex-start; }
+  .managed-settings-target > div { width: 100%; }
   .managed-settings-parameter { grid-template-columns: minmax(0, 1fr); }
   .managed-settings-entry { grid-template-columns: minmax(0, 1fr) auto; }
   .managed-settings-entry > input, .managed-settings-entry > div, .managed-settings-entry > .managed-settings-entry-field { grid-column: 1 / -1; }

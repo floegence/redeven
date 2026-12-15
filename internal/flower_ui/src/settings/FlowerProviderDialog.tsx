@@ -124,7 +124,8 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
     </span>
   );
   const canChangeType = () => props.mode === 'create' || props.allowTypeChange === true && !isKimiProviderType(props.provider?.type);
-  let kimiDrafts: Partial<Record<'moonshot' | 'kimi_code', FlowerProviderDraft>> = {};
+  const brandDrafts = new Map<FlowerProviderType, { provider: FlowerProviderDraft; query: string; customModel: string; editingModel: string }>();
+  let kimiAccess: 'moonshot' | 'kimi_code' = 'moonshot';
   const keyConfigured = () => props.keyConfigured && (!(isKimiProviderType(store.draft?.type) || isKimiProviderType(props.provider?.type)) || store.draft?.type === props.provider?.type);
   const [query, setQuery] = createSignal('');
   const [loading, setLoading] = createSignal(false);
@@ -200,7 +201,15 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
   const catalog = createMemo(() => store.draft ? flowerProviderModelChoices(store.draft) : []);
   const catalogByName = createMemo(() => new Map(catalog().map((model) => [model.model_name, model])));
   // Selection and discovery replace metadata objects; model names keep rows and focus stable.
-  const visibleModelNames = createMemo(() => filterFlowerModels(catalog(), query()).map((model) => model.model_name));
+  const matches = createMemo(() => filterFlowerModels(catalog(), query()));
+  const visibleModelNames = createMemo(() => matches().map(model => model.model_name));
+  const bulkSelection = createMemo(() => {
+    const selected = new Set(store.draft?.models.map(model => model.model_name));
+    return {
+      selectable: matches().filter(model => !model.unavailable && !selected.has(model.model_name)),
+      clearable: matches().filter(model => selected.has(model.model_name)),
+    };
+  });
   const [authorizing, setAuthorizing] = createSignal(false);
   const [authProgress, setAuthProgress] = createSignal<'preparing' | 'waiting' | 'verifying'>('preparing');
   const [authFailure, setAuthFailure] = createSignal<{ message: string; cleanupUnconfirmed: boolean }>();
@@ -507,22 +516,25 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
   const providerTypeLabel = (type: FlowerProviderType): string => copy().providerTypeLabels[type] ?? type;
 
   createEffect(on(() => [props.open, props.provider?.id] as const, () => {
-    kimiDrafts = {};
-    if (props.open) {
-      cancelAuthorization();
-      invalidateDiscovery(); lastDiscoveryIdentity = undefined;
-      const initial = untrack(() => props.provider ? { ...props.provider, model_defaults: props.providerDefaults?.[props.provider.type] ?? props.provider.model_defaults, chatgpt_account: props.chatGPTAccount ?? props.provider.chatgpt_account } : null);
-      if (initial?.chatgpt_account) initial.chatgpt_account = { ...initial.chatgpt_account };
-      if (initial && props.mode === 'create' && initial.type === 'openai' && !initial.auth_method) initial.auth_method = untrack(chatGPTEnabled) ? 'chatgpt' : 'api_key';
-      setStore('draft', reconcile(initial ? structuredClone(unwrap(initial)) : null));
-      setAuthError('');
-      setCustomModelName(''); setQuery(''); setDiscoveryError('');
-      setEditingModelName(props.initialModelName ?? '');
-      setEditingProviderName(false);
-      setSelectedProviderType(initial && (props.mode === 'edit' || initial.auth_method === 'chatgpt' && initial.account_id) ? initial.type : null);
-      if (props.mode === 'create' && initial?.auth_method === 'chatgpt' && initial.chatgpt_account?.state === 'ready') {
-        queueMicrotask(() => { if (props.open && store.draft?.id === initial.id) void discover(); });
-      }
+    brandDrafts.clear();
+    kimiAccess = 'moonshot';
+    if (!props.open) {
+      setStore('draft', null);
+      return;
+    }
+    cancelAuthorization();
+    invalidateDiscovery(); lastDiscoveryIdentity = undefined;
+    const initial = untrack(() => props.provider ? { ...props.provider, model_defaults: props.providerDefaults?.[props.provider.type] ?? props.provider.model_defaults, chatgpt_account: props.chatGPTAccount ?? props.provider.chatgpt_account } : null);
+    if (initial?.chatgpt_account) initial.chatgpt_account = { ...initial.chatgpt_account };
+    if (initial && props.mode === 'create' && initial.type === 'openai' && !initial.auth_method) initial.auth_method = untrack(chatGPTEnabled) ? 'chatgpt' : 'api_key';
+    setStore('draft', reconcile(initial ? structuredClone(unwrap(initial)) : null));
+    setAuthError('');
+    setCustomModelName(''); setQuery(''); setDiscoveryError('');
+    setEditingModelName(props.initialModelName ?? '');
+    setEditingProviderName(false);
+    setSelectedProviderType(initial && (props.mode === 'edit' || initial.auth_method === 'chatgpt' && initial.account_id) ? initial.type : null);
+    if (props.mode === 'create' && initial?.auth_method === 'chatgpt' && initial.chatgpt_account?.state === 'ready') {
+      queueMicrotask(() => { if (props.open && store.draft?.id === initial.id) void discover(); });
     }
   }));
 
@@ -599,31 +611,44 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
     });
   };
 
-  const selectProviderType = (type: FlowerProviderType) => {
-    if (props.disabled || props.saving || !canChangeType()) return;
-    // Re-selecting the brand must not reset the chosen subscription or its draft.
-    if (isKimiProviderType(type) && isKimiProviderType(store.draft?.type)) {
-      setSelectedProviderType(store.draft.type);
+  const switchProviderDraft = (type: FlowerProviderType) => {
+    const current = store.draft;
+    if (!current || props.disabled || props.saving || !canChangeType()) return;
+    if (current.type === type) {
+      setSelectedProviderType(type);
       return;
     }
-    kimiDrafts = {};
-    setSelectedProviderType(type);
-    if (store.draft?.type !== type) changeProviderType(type);
+    if (props.mode === 'create' && selectedProviderType()) {
+      brandDrafts.set(current.type, { provider: structuredClone(unwrap(current)), query: query(),
+        customModel: customModelName(), editingModel: editingModelName() });
+    }
+    batch(() => {
+      const saved = brandDrafts.get(type);
+      if (saved) {
+        cancelAuthorization();
+        invalidateDiscovery();
+        setAuthError('');
+        setEditingProviderName(false);
+        setQuery(saved.query);
+        setCustomModelName(saved.customModel);
+        setEditingModelName(saved.editingModel);
+        setStore('draft', reconcile(saved.provider));
+        brandDrafts.delete(type);
+      } else changeProviderType(type);
+      setSelectedProviderType(type);
+    });
+  };
+
+  const selectProviderType = (type: FlowerProviderType) => {
+    if (props.disabled || props.saving || !canChangeType()) return;
+    switchProviderDraft(isKimiProviderType(type) ? kimiAccess : type);
     discoverNewConnection();
   };
 
   const selectKimiAccess = (type: 'moonshot' | 'kimi_code') => {
-    const current = store.draft;
-    if (!canChangeType() || props.disabled || props.saving || !current || !isKimiProviderType(current.type) || current.type === type) return;
-    kimiDrafts[current.type] = structuredClone(unwrap(current));
-    batch(() => {
-      cancelAuthorization(); invalidateDiscovery(); setAuthError('');
-      setQuery(''); setCustomModelName(''); setEditingModelName(''); setEditingProviderName(false);
-      const saved = kimiDrafts[type];
-      if (saved) setStore('draft', reconcile(structuredClone(saved)));
-      else changeProviderType(type);
-      setSelectedProviderType(type);
-    });
+    if (!canChangeType() || props.disabled || props.saving || !isKimiProviderType(store.draft?.type)) return;
+    kimiAccess = type;
+    switchProviderDraft(type);
   };
 
   const setModels = (models: readonly FlowerProviderModel[]) => {
@@ -635,7 +660,6 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
   };
   const addPreset = (model: FlowerProviderModel) => setEnabled([model], true);
   const removePreset = (modelName: string) => setEnabled((store.draft?.models ?? []).filter((model) => model.model_name === modelName), false);
-  const addAllPresets = () => setEnabled(catalog(), true);
 
   const addCustomModel = () => {
     const name = cleanModelName(customModelName());
@@ -676,7 +700,8 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
       open={props.open && props.visible !== false}
       onOpenChange={props.onOpenChange}
       escapeKeyPhase="bubble"
-      title={props.mode === 'create' ? copy().addTitle : copy().editTitle}
+      title={props.mode === 'create' ? copy().addTitle : !canChangeType() && props.provider
+        ? `${copy().editTitle} · ${providerTypeLabel(props.provider.type)}` : copy().editTitle}
       class="flower-provider-dialog w-[min(72rem,96vw)] max-w-[96vw]"
       contentClass="flower-provider-dialog-body"
       footer={(
@@ -717,12 +742,12 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
         </div>
       )}
     >
-      <Show when={store.draft} fallback={<div class="flower-body-copy text-muted-foreground">{copy().providerRemoved}</div>}>
-        <fieldset ref={providerForm} class="flower-provider-workspace" disabled={props.disabled || props.saving}>
-          <nav class="flower-provider-picker" aria-label={copy().providerTypeTitle} data-flower-skip-discovery>
+      <Show when={props.open && store.draft} fallback={props.open && <div class="flower-body-copy text-muted-foreground">{copy().providerRemoved}</div>}>
+        <fieldset ref={providerForm} class="flower-provider-workspace" data-locked-brand={!canChangeType() || undefined} disabled={props.disabled || props.saving}>
+          <Show when={canChangeType()}><nav class="flower-provider-picker" aria-label={copy().providerTypeTitle} data-flower-skip-discovery>
             <h3 class="flower-provider-picker-title">{copy().providerTypeTitle}</h3>
             <div class="flower-provider-picker-options">
-              <For each={canChangeType() ? FLOWER_PROVIDER_CHOICES : FLOWER_PROVIDER_CHOICES.filter((item) => item.value === flowerProviderBrandType(store.draft?.type))}>
+              <For each={FLOWER_PROVIDER_CHOICES}>
                 {(item) => (
                   <button
                     type="button"
@@ -741,7 +766,7 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
                 )}
               </For>
             </div>
-          </nav>
+          </nav></Show>
           <div class="flower-provider-detail">
             <Show when={selectedProviderType()} fallback={<div class="flower-provider-introduction"><p>{copy().providerTypeDescription}</p></div>}>
               <div id={`flower-provider-type-${flowerProviderBrandType(store.draft!.type)}`} class="flower-provider-editor">
@@ -948,7 +973,7 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
                       </FieldInfo>
                       <Show when={!searchPolicy()?.editable}><p class="flower-body-copy text-muted-foreground">{copy().catalog.searchNotIntegrated}</p></Show>
                       <Show when={searchPolicy()?.supported_sources?.length && searchPolicy()!.supported_sources.length > 1}>
-                        <Select value={providerSearch()?.source ?? 'native'} onChange={value => updateProvider({ web_search: { enabled: providerSearch()?.enabled ?? false, source: value as 'native' | 'brave' } })}
+                        <Select ariaLabel={copy().webSearch} value={providerSearch()?.source ?? 'native'} onChange={value => updateProvider({ web_search: { enabled: providerSearch()?.enabled ?? false, source: value as 'native' | 'brave' } })}
                           options={[{ value: 'native', label: copy().openAIBuiltIn }, { value: 'brave', label: copy().braveSearch }]} class="mt-2 w-full" />
                       </Show>
                     </div>
@@ -957,7 +982,7 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
                         <FieldInfo label={copy().catalog.fetchLabel} text={[copy().catalog.deepSeekFetchHint, copy().catalog.deepSeekCostHint]}>
                           <span class="text-xs font-medium text-muted-foreground">{copy().catalog.fetchLabel}</span>
                         </FieldInfo>
-                        <Select value={providerFetchSource()}
+                        <Select ariaLabel={copy().catalog.fetchLabel} value={providerFetchSource()}
                           onChange={value => updateProvider({ web_fetch: { source: value as 'direct' | 'deepseek' } })}
                           options={[{ value: 'direct', label: copy().catalog.fetchDirect }, { value: 'deepseek', label: copy().catalog.fetchDeepSeek }]} />
                       </div>
@@ -999,7 +1024,10 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
                     </div>
                   </div>
                   <Show when={store.draft?.model_selection && !store.draft.model_selection.selected_models}><p role="status" class="flower-body-copy text-muted-foreground">{copy().catalog.selectionReview}</p></Show>
-                  <ModelCatalogControls hasContent={catalog().length > 0} copy={copy().catalog} query={query()} count={store.draft!.models.length} onQuery={setQuery} onSelectAll={addAllPresets} onClear={() => setEnabled(store.draft?.models ?? [], false)} loading={loading()} error={discoveryError()} onRefresh={props.onDiscoverModels ? discover : undefined} />
+                  <ModelCatalogControls hasContent={catalog().length > 0} copy={copy().catalog} query={query()} count={store.draft!.models.length} onQuery={setQuery}
+                    selectableCount={bulkSelection().selectable.length} clearableCount={bulkSelection().clearable.length}
+                    onSelectAll={() => setEnabled(bulkSelection().selectable, true)} onClear={() => setEnabled(bulkSelection().clearable, false)}
+                    loading={loading()} error={discoveryError()} onRefresh={props.onDiscoverModels ? discover : undefined} />
                   <Show
                     when={visibleModelNames().length > 0}
                     fallback={<div class="flower-provider-model-empty" role="status">{loading() ? copy().catalog.loading : !query() && chatGPTSelected() && account()?.state !== 'ready' ? copy().chatGPT.planPermission : copy().catalog.empty}</div>}
@@ -1011,8 +1039,7 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
                           const modelName = () => cleanModelName(name);
                           const enabled = () => modelSelected(store.draft!, modelName());
                           const selectionDisabled = createMemo(() => Boolean(preset().unavailable && !enabled()));
-                          const activeModel = () => store.draft!.models.find((m) => cleanModelName(m.model_name) === modelName());
-                          const model = () => activeModel() ?? preset();
+                          const model = createMemo(() => store.draft?.models.find((m) => cleanModelName(m.model_name) === modelName()) ?? preset());
                           const effectivePercent = () => model().effective_context_window_percent || 95;
                           const lowContextWindow = () => {
                             const tokens = model().context_window ?? 0;

@@ -669,8 +669,6 @@ function fmtTime(ms: number, i18n: WebServicesI18n): string {
   }
 }
 
-function compact(value: unknown): string { return String(value ?? '').trim(); }
-
 export function isSupportedWebServiceTarget(raw: string): boolean {
   return parseSupportedWebServiceTarget(raw) !== null;
 }
@@ -2606,12 +2604,12 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
 
 
   let managedLoadGeneration = 0;
-  const loadManaged = async (refreshCatalog = true) => {
+  const loadManaged = async (refreshCatalog = true, listOnly = false) => {
     if (disposed || !permissionReady() || !canRead() || !managedResource.ready()) return;
     const generation = ++managedLoadGeneration;
     setManagedLoading(true);
     try {
-      if (refreshCatalog || untrack(managedTemplates).length === 0) {
+      if (!listOnly && (refreshCatalog || untrack(managedTemplates).length === 0)) {
         // Template discovery has an independent lifetime; it must not hold the service list back.
         void fetchLocalApiJSON<{ templates: ManagedCatalogTemplate[] }>('/_redeven_proxy/api/managed-web-services/catalog', { method: 'GET' })
           .then(catalog => { if (generation === managedLoadGeneration) setManagedTemplates(Array.isArray(catalog.templates) ? catalog.templates : []); })
@@ -3680,6 +3678,11 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     if (untrack(managedSettingsService)?.service_id !== service?.service_id) setManagedSettingsService(service ?? null);
   });
 
+  const settingsListPending = () => !permissionReady() || (canRead() &&
+    (managedLoading() || managedResource.restoring() || (managedResource.data() === undefined && !managedResource.snapshot().error)));
+  const settingsListFailed = () => !settingsListPending() && canRead() && Boolean(managedResource.snapshot().error);
+  const settingsListReady = () => !settingsListPending() && canRead() && !settingsListFailed();
+
   // Duplicate display names keep their real workspace/instance identity visible.
   const settingsServiceDescription = (service: ManagedService) => managedState().filter(item => managedServicePresentation(item, i18n).name === managedServicePresentation(service, i18n).name).length > 1
     ? service.workspace_path || service.service_id : undefined;
@@ -4178,13 +4181,23 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
       </main>
 
       </>}><SettingsResourceHeader active={!!settingsHost?.present() && settingsHost.target()?.section === 'services'} path={<Show when={settingsHost?.target()?.resource}><div data-settings-resource-picker><Select section="services" ariaLabel={i18n.t('webServices.collection.title')} value={settingsHost?.target()?.resource ?? ''}
-          options={[{ value: '', label: i18n.t('webServices.collection.title') }, ...managedState().map(service => ({ value: service.service_id, label: managedServicePresentation(service, i18n).name, description: settingsServiceDescription(service) })), ...(settingsHost?.target()?.resource && !managedSettingsService() ? [{ value: settingsHost.target()!.resource!, label: i18n.t('settings.targetUnavailable'), disabled: true }] : [])]}
+          options={[{ value: '', label: i18n.t('webServices.collection.title') }, ...managedState().map(service => ({ value: service.service_id, label: managedServicePresentation(service, i18n).name, description: settingsServiceDescription(service) })), ...(settingsHost?.target()?.resource && !managedSettingsService() ? [{ value: settingsHost.target()!.resource!, label: settingsListReady() ? i18n.t('settings.targetUnavailable') : settingsHost.target()!.resource!, disabled: true }] : [])]}
           onChange={id => ctx.openSettings('services', { resource: id || undefined })} /></div></Show>}><div class="settings-resource-header">
         <Button variant="ghost" size="icon" aria-label={i18n.t('common.actions.refresh')} title={i18n.t('common.actions.refresh')} disabled={managedLoading()} onClick={() => { if (!settingsHost?.present() || settingsHost.target()?.section !== 'services') return; void loadManaged(false); setManagedSettingsRevision(value => value + 1); }}><RefreshIcon class="size-3.5" /></Button>
-      </div></SettingsResourceHeader><Show when={!settingsHost?.target()?.resource}>
-        <Show when={!managedLoading() && !managedState().length}><p role="status" class="text-xs text-muted-foreground">{i18n.t('webServices.empty.title')}</p></Show>
+      </div></SettingsResourceHeader>
+      <Show when={settingsListPending()}><p role="status" class="text-xs text-muted-foreground">{i18n.t('webServices.loadingMessage')}</p></Show>
+      <Show when={permissionReady() && !canRead()}><p role="alert" class="text-xs">{i18n.t('runtimeMonitor.permissionTitle')}</p></Show>
+      <Show when={settingsListFailed()}>
+        <div role="alert" class="flex flex-wrap items-center gap-2 text-xs text-destructive">
+          <AlertTriangle class="size-4" aria-hidden="true" />
+          <span>{i18n.t(managedResource.data() === undefined ? 'webServices.errors.loadFailedPrefix' : 'webServices.collection.refreshFailed')}</span>
+          <Button size="sm" variant="outline" onClick={() => void loadManaged(false, true)}>{i18n.t('common.actions.retry')}</Button>
+        </div>
+      </Show>
+      <Show when={!settingsHost?.target()?.resource}>
+        <Show when={settingsListReady() && !managedState().length}><p role="status" class="text-xs text-muted-foreground">{i18n.t('webServices.empty.title')}</p></Show>
         <Show when={managedState().length}><SettingsResourceList label={i18n.t('webServices.collection.title')}><For each={managedState()}>{service => <SettingsResourceRow label={managedServicePresentation(service, i18n).name} onClick={() => { if (!settingsHost?.present() || settingsHost.target()?.section !== 'services') return; setManagedSettingsService(service); ctx.openSettings('services', { resource: service.service_id }); }}><ServiceTemplateIdentity template={managedServicePresentation(service, i18n)} compact metadata={<Show when={settingsServiceDescription(service)}>{identity => <span class="block truncate text-xs text-muted-foreground" title={identity()}>{identity()}</span>}</Show>} /></SettingsResourceRow>}</For></SettingsResourceList></Show>
-      </Show><Show when={settingsHost?.target()?.resource && !managedSettingsService()}><p role="alert">{i18n.t('settings.targetUnavailable')}</p></Show></Show>
+      </Show><Show when={settingsListReady() && settingsHost?.target()?.resource && !managedSettingsService()}><p role="alert">{i18n.t('settings.targetUnavailable')}</p></Show></Show>
       {/* Create dialog */}
       <CreateForwardDialog open={createOpen()} loading={createLoading()} onOpenChange={setCreateOpen} onCreate={doCreate} />
       <ForwardMetadataDialog
@@ -4261,19 +4274,21 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
       <Show when={props.settingsOnly || !settingsHost}><For each={props.settingsOnly ? visitedSettingsServices() : managedSettingsService() ? [managedSettingsService()!] : []}>{captured => {
         const current = () => props.settingsOnly ? managedState().find(service => service.service_id === captured.service_id) : managedSettingsService();
         const active = () => current()?.service_id === captured.service_id && managedSettingsService()?.service_id === captured.service_id && (!props.settingsOnly || (!!settingsHost?.present() && settingsHost.target()?.section === 'services' && settingsHost.target()?.resource === captured.service_id));
+        const canEdit = createMemo(() => active() && canManageManagedService());
         return <div hidden={!active()} inert={!active()} class={props.settingsOnly ? "min-w-0" : "h-full min-h-0"}><ManagedServiceSettingsDrawer
         refreshRevision={managedSettingsRevision()}
         embedded={props.settingsOnly}
         open={active()}
         serviceID={captured.service_id}
         serviceName={current()?.name ?? captured.name}
-        canManage={active() && canManageManagedService()}
+        canManage={canEdit()}
         onOpenChange={(open) => { if (!open) { settingsHost?.open({ section: 'services' }); setManagedSettingsService(null); } }}
         onChanged={() => { void loadManaged(false); bumpRefresh(); }}
-        onRequestStop={() => {
+        onRequestStop={async () => {
           const service = active() ? current() : null;
           if (!service) return;
-          void managedAction(service.service_id, 'stop').then(() => { setManagedSettingsRevision(value => value + 1); });
+          await managedAction(service.service_id, 'stop');
+          if (active()) setManagedSettingsRevision(value => value + 1);
         }}
         onApply={async (request) => {
           const service = active() ? current() : null;

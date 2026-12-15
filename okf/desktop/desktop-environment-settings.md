@@ -3,7 +3,7 @@ type: Desktop Contract
 title: Environment settings sessions, connections and presentation
 tags: [desktop, environments, settings, interaction]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -14,6 +14,8 @@ One target-bound settings session owns connection/access drafts and immediate op
 ## Settings session
 
 Each opening owns connection baseline/draft and lazy access baseline/draft. Health refresh retains running facts, nodes, listeners, filters/selection/scroll and QR, never reloads access/security config. Save fences old reads; late closed-session failures notify without affecting new editor. Access groups current connection/browser/sign-in/HTTPS; restore recovery-pending protection first.
+
+Keep one editing session per selected environment. A target switch requires explicit discard of pending edits. Present a stable footer, distinguish same-name environments and explain read-only access. Commit a new password to the draft only after confirmation. Back and Cancel clear unconfirmed input and keep other edits. Distinguish immediate verification changes from saved configuration awaiting restart. Check HTTPS readiness before offering an immediate restart. Keep runtime-dependent categories bound to their opening environment and offer recovery if the target changes.
 
 ## Presentation
 

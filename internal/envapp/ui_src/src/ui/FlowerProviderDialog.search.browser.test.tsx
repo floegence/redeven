@@ -30,13 +30,13 @@ async function mount(surface: 'desktop' | 'env', width: number, locale: RedevenL
  const i18n = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
  const localized = createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params), tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) }).settings.dialog;
  const type = deepseek ? 'deepseek' : compatible ? 'openai_compatible' : 'openai';
- const search = compatible ? { ...policy, enabled: false, default_enabled: false, supported_sources: ['native', 'brave'] as const } : { ...policy, default_fetch_source: deepseek ? 'deepseek' as const : 'direct' as const };
+ const search = compatible ? { ...policy, enabled: false, default_enabled: false, supported_sources: ['native', 'brave'] as const } : policy;
  const provider: FlowerProviderDraft = { id: 'proxy', type, base_url: deepseek ? 'https://api.deepseek.com' : 'https://flow-node.com/v1', search_policy: search,
   web_search: { enabled: false, source: compatible ? 'brave' : 'native' }, models: [{ model_name: 'agent', context_window: 32768, max_output_tokens: 4096, web_search: { status: 'unavailable', reason: 'provider_disabled', recommended_enabled: true, model_enabled: true } }], ...overrides };
  const confirm = vi.fn<(draft: FlowerProviderDraft) => void>();
  const [open, setOpen] = createSignal(true);
  const [currentProvider, setProvider] = createSignal(provider);
- dispose = render(() => <FloeProvider><FlowerProviderDialog open={open()} mode={mode} provider={currentProvider()} searchPolicies={{ openai: policy, deepseek: { ...policy, default_fetch_source: 'deepseek' }, [type]: search }} initialModelName={editModel ? 'agent' : undefined} copy={localized}
+ dispose = render(() => <FloeProvider><FlowerProviderDialog open={open()} mode={mode} provider={currentProvider()} searchPolicies={{ openai: policy, deepseek: policy, [type]: search }} initialModelName={editModel ? 'agent' : undefined} copy={localized}
   keyConfigured webSearchKeyConfigured={compatible} onOpenChange={setOpen} onConfirm={confirm} /></FloeProvider>, host);
  await expect.element(page.getByRole('dialog')).toBeVisible();
  const reopen = async (draft: FlowerProviderDraft) => {
@@ -50,39 +50,39 @@ async function mount(surface: 'desktop' | 'env', width: number, locale: RedevenL
 }
 
 for (const surface of ['desktop', 'env'] as const) {
- it('defaults DeepSeek search and page reading together in ' + surface, async () => {
+ it('keeps DeepSeek search independent of the default direct reader in ' + surface, async () => {
   const { confirm, localized, reopen } = await mount(surface, 390, 'zh-CN', false, true, false, { web_search: undefined });
   let search = document.querySelector<HTMLInputElement>('[data-flower-provider-search] input')!;
   let reader = document.querySelector<HTMLElement>('[data-flower-provider-fetch] [data-floe-dropdown-trigger]')!;
   expect(search.checked).toBe(true);
-  expect(reader.textContent).toContain(localized.catalog.fetchDeepSeek);
+  expect(reader.textContent).toContain(localized.catalog.fetchDirect);
   await userEvent.click(page.getByRole('button', { name: localized.saveProvider, exact: true }));
   expect(confirm.mock.calls[0][0].web_fetch).toBeUndefined();
   await reopen(confirm.mock.calls[0][0]);
   search = document.querySelector<HTMLInputElement>('[data-flower-provider-search] input')!;
   reader = document.querySelector<HTMLElement>('[data-flower-provider-fetch] [data-floe-dropdown-trigger]')!;
   expect(search.checked).toBe(true);
-  expect(reader.textContent).toContain(localized.catalog.fetchDeepSeek);
+  expect(reader.textContent).toContain(localized.catalog.fetchDirect);
   await userEvent.click(search.closest('label')!);
   expect(reader.textContent).toContain(localized.catalog.fetchDirect);
   await userEvent.click(search.closest('label')!);
-  expect(reader.textContent).toContain(localized.catalog.fetchDeepSeek);
+  expect(reader.textContent).toContain(localized.catalog.fetchDirect);
   await userEvent.click(reader);
-  await userEvent.click(page.getByRole('menuitem', { name: localized.catalog.fetchDirect, exact: true }));
+  await userEvent.click(page.getByRole('option', { name: localized.catalog.fetchDeepSeek, exact: true }));
   await userEvent.click(search.closest('label')!);
   await userEvent.click(search.closest('label')!);
-  expect(reader.textContent).toContain(localized.catalog.fetchDirect);
+  expect(reader.textContent).toContain(localized.catalog.fetchDeepSeek);
   await userEvent.click(page.getByRole('button', { name: localized.saveProvider, exact: true }));
-  expect(confirm.mock.calls[1][0]).toMatchObject({ web_fetch: { source: 'direct' } });
+  expect(confirm.mock.calls[1][0]).toMatchObject({ web_fetch: { source: 'deepseek' } });
   await reopen(confirm.mock.calls[1][0]);
-  expect(document.querySelector('[data-flower-provider-fetch] [data-floe-dropdown-trigger]')!.textContent).toContain(localized.catalog.fetchDirect);
+  expect(document.querySelector('[data-flower-provider-fetch] [data-floe-dropdown-trigger]')!.textContent).toContain(localized.catalog.fetchDeepSeek);
  });
 
  it('uses backend web defaults when selecting DeepSeek during creation in ' + surface, async () => {
   const { confirm, localized } = await mount(surface, 390, 'zh-CN', false, false, false, {}, 'create');
   await userEvent.click(document.querySelector('[aria-controls=flower-provider-type-deepseek]')!);
   expect(document.querySelector<HTMLInputElement>('[data-flower-provider-search] input')!.checked).toBe(true);
-  expect(document.querySelector('[data-flower-provider-fetch] [data-floe-dropdown-trigger]')!.textContent).toContain(localized.catalog.fetchDeepSeek);
+  expect(document.querySelector('[data-flower-provider-fetch] [data-floe-dropdown-trigger]')!.textContent).toContain(localized.catalog.fetchDirect);
   await userEvent.click(page.getByRole('button', { name: localized.saveProvider, exact: true }));
   expect(confirm.mock.calls[0][0]).toMatchObject({ type: 'deepseek', web_search: { enabled: true, source: 'native' } });
   expect(confirm.mock.calls[0][0].web_fetch).toBeUndefined();
@@ -125,7 +125,7 @@ for (const surface of ['desktop', 'env'] as const) for (const width of [1280, 39
 it('keeps a stored Brave key when changing source or disabling search', async () => {
  const { confirm, localized } = await mount('env', 390, 'en-US', true);
  await userEvent.click(document.querySelector('[data-flower-provider-search] [data-floe-dropdown-trigger]')!);
- await userEvent.click(page.getByRole('menuitem', { name: copy.openAIBuiltIn, exact: true }));
+ await userEvent.click(page.getByRole('option', { name: copy.openAIBuiltIn, exact: true }));
  await userEvent.click(page.getByRole('button', { name: localized.saveProvider, exact: true }));
  expect(confirm.mock.calls[0][0].web_search).toEqual({ enabled: false, source: 'native' });
  expect(confirm.mock.calls[0][0].web_search_api_key).toBeUndefined();
@@ -174,7 +174,7 @@ it.each(SUPPORTED_LOCALES)('configures DeepSeek page reading independently from 
  await userEvent.keyboard('{Escape}');
  expect(document.querySelector('[data-flower-provider-search] [data-floe-dropdown-trigger]')).toBeNull();
  await userEvent.click(section.querySelector('[data-floe-dropdown-trigger]')!);
- await userEvent.click(page.getByRole('menuitem',{name:localized.catalog.fetchDeepSeek,exact:true}));
+ await userEvent.click(page.getByRole('option',{name:localized.catalog.fetchDeepSeek,exact:true}));
  await userEvent.click(page.getByRole('button',{name:localized.saveProvider,exact:true}));
  expect(confirm.mock.calls[0][0]).toMatchObject({web_search:{enabled:false,source:'native'},web_fetch:{source:'deepseek'}});
  expect(document.querySelector<HTMLElement>('[role=dialog]')!.scrollWidth).toBe(document.querySelector<HTMLElement>('[role=dialog]')!.clientWidth);

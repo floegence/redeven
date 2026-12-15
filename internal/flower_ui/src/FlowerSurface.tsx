@@ -925,7 +925,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [settingsState, setSettingsState] = createSignal<Readonly<{ status: 'loading' | 'ready' | 'error'; error?: string }>>({ status: 'loading' });
   const settingsError = () => settingsState().error ?? '';
   const settingsReady = () => settingsState().status === 'ready';
-  const [saveError, setSaveError] = createSignal('');
   const [savedAt, setSavedAt] = createSignal<number | null>(null);
   const [snapshot, setSnapshot] = createSignal<FlowerSettingsSnapshot | null>(null);
   const computerUseEnabled = () => Boolean(snapshot() && snapshot()!.defaults.computer_use_enabled !== false);
@@ -7002,7 +7001,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const saveSettingsMutation = async (mutation: () => Promise<FlowerSettingsSnapshot>) => {
     if (!settingsReady() || surfaceReadOnly() || settingsSaving()) throw new DOMException('Flower settings are unavailable.', 'NotAllowedError');
-    setSaveError('');
     setSettingsSaving(true);
     const adapter = props.adapter;
     const generation = settingsRefreshGeneration;
@@ -7015,10 +7013,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       void refreshDirectory();
       setSavedAt(Date.now());
       return next;
-    } catch (error) {
-      const message = getErrorMessage(error);
-      if (current()) setSaveError(message);
-      throw error;
     } finally {
       if (preferenceAdapterCurrent(adapter)) setSettingsSaving(false);
     }
@@ -17190,8 +17184,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             } : undefined}
             onSaveAutoUpdateModelCatalog={props.adapter.saveAutoUpdateModelCatalog ? saveAutoUpdateModelCatalog : undefined}
             onSaveModelProfile={saveModelProfile}
-            saveError={saveError()}
-            savedAt={savedAt()}
             saving={settingsSaving()}
             dialog
             headerTrailingActions={sidePanel() === 'settings' ? props.headerTrailingActions : undefined}

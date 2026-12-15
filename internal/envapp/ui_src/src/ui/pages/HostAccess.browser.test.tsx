@@ -1,4 +1,5 @@
 import '../../index.css';
+import './runtime-settings-compact.css';
 import axe from 'axe-core';
 import { FloeProvider, useTheme } from '@floegence/floe-webapp-core';
 import { SettingsDialog } from '../../../../../settings_ui/src/SettingsDialog';
@@ -941,4 +942,40 @@ it.each(['zh-CN','de-DE'] as const)('keeps Linux preparation disclosures consist
  await page.getByRole('button',{name:dictionary.hostApplications.prepare.offline,exact:true}).click();
  expect(host.querySelector('input[type=file]')).toBe(picker);
  expect((await axe.run(host,{runOnly:{type:'tag',values:['wcag2a','wcag2aa']}})).violations).toEqual([]);
+});
+
+it('surfaces picture save failure on the affected field and collapsed header', async () => {
+  await page.viewport(390, 900); writeStoredLanguagePreference('en-US');
+  await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  state.screen = true; state.input = true; state.access = 'enabled';
+  const host = document.createElement('main'); document.body.append(host);
+  dispose = render(() => <I18nProvider><HostApplicationsFixture /></I18nProvider>, host);
+  await page.getByRole('button', { name: 'Access settings', exact: true }).click();
+  const title = page.getByText('Application picture settings', { exact: true });
+  await title.click();
+  const resolution = page.getByRole('combobox', { name: 'Resolution limit' });
+  await resolution.click();
+  state.picture.mockRejectedValueOnce(new Error('unavailable'));
+  await page.getByRole('option', { name: '1920 px' }).click();
+  await expect.poll(() => resolution.element().closest('.floe-setting-row')?.querySelector('[role=alert]')).not.toBeNull();
+  await expect.poll(() => document.querySelector('[role=listbox]')).toBeNull();
+  await page.screenshot();
+  await title.click();
+  await expect.poll(() => document.querySelector('.host-access-picture .floe-settings-disclosure__description')?.textContent).toBe('Could not save picture settings.');
+  await page.screenshot();
+  expect(state.picture).toHaveBeenCalledTimes(2);
+});
+
+it('enables application access in place from the settings setup dialog', async () => {
+  await page.viewport(980, 820); writeStoredLanguagePreference('en-US');
+  state.screen = true; state.input = true;
+  const host = document.createElement('main'); document.body.append(host);
+  dispose = render(() => <I18nProvider><HostApplicationsFixture /></I18nProvider>, host);
+  await page.getByRole('button', { name: 'Access settings', exact: true }).click();
+  const applications = page.getByRole('region', { name: 'Remote application windows', exact: true });
+  await applications.getByRole('button', { name: 'Set up', exact: true }).click();
+  await page.getByRole('button', { name: 'Enable application access', exact: true }).click();
+  await expect.element(applications.getByRole('switch')).toBeChecked();
+  expect(state.access).toBe('enabled');
+  expect(state.launch).not.toHaveBeenCalled();
 });

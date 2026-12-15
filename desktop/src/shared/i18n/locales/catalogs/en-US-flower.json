@@ -1643,6 +1643,8 @@
     "desktopMissingComponents": "Missing components",
     "desktopInstallTitle": "Install system components",
     "desktopInstallWithFlower": "Ask Flower to install",
+    "desktopOpenFlower": "Open Flower",
+    "desktopConversationHint": "Open a conversation in this environment and ask Flower to install the missing desktop components.",
     "desktopFlowerHint": "Flower will work in a separate conversation on this environment. Your current conversation stays available.",
     "desktopRepairUnavailable": "Flower cannot start the installation conversation. Check the model and environment connection, then try again.",
     "desktopFlowerPrompt": "On the current runtime host, prepare Computer Use’s Linux private desktop. Inspect the current state, install or repair the required components, and verify X11, D-Bus, accessibility and screenshot readiness. Preserve existing data and configuration; ask before changing a custom component path. Follow the existing permission and approval controls. Do not request passwords or other secrets in chat or tool calls; stop and explain if private system authorization is unavailable. Report the actual result and any remaining blocker.",

@@ -1286,7 +1286,8 @@ describe('EnvPortForwardsPage', () => {
 
   it('focuses the address launcher and keeps its arrow action available before an address is entered', async () => {
     render(() => <EnvPortForwardsPage />, host);
-    await flushPage();
+    // The activation handler focuses the input on the next animation frame.
+    await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()));
 
     const input = host.querySelector<HTMLInputElement>('[data-testid="web-service-address-input"]');
     const shell = host.querySelector<HTMLElement>('[data-testid="web-service-address-input-shell"]');
@@ -3409,6 +3410,49 @@ describe('EnvPortForwardsPage', () => {
     await waitForAssertion(() => expect(operationBody).toMatchObject({ action: 'reconfigure', reconfigure: { plan_digest: 'exact-plan', draft: { configuration_revision: 3 } } }));
     await waitForAssertion(() => expect(!host.querySelector('[data-testid="managed-service-settings"]') || !!host.querySelector('[data-testid="managed-service-settings"]')?.closest('[hidden]')).toBe(true));
     await waitForAssertion(() => expect(localApiMocks.fetchLocalApi).toHaveBeenCalledWith(expect.stringContaining('mop-reconfigure/events'), expect.objectContaining({ method: 'GET', priority: 'low' })));
+  });
+
+  it('waits for the service list before declaring a settings deep link unavailable', async () => {
+    let finish!: () => void;
+    localApiMocks.fetchLocalApiJSON.mockImplementation(async (url: string) => {
+      if (url === '/_redeven_proxy/api/managed-web-services/catalog') return { templates: [] };
+      if (url === '/_redeven_proxy/api/forwards') return { forwards: [] };
+      if (url === '/_redeven_proxy/api/managed-web-services') return new Promise(resolve => { finish = () => resolve({ services: [] }); });
+      throw new Error(`Unexpected local API call: ${url}`);
+    });
+    render(() => {
+      const session = createSettingsSession(); session.setPresent(true); session.open({ section: 'services', resource: 'removed' });
+      return <SettingsPanelContext.Provider value={{ ...session, register: () => () => {} }}><EnvPortForwardsPage settingsOnly /></SettingsPanelContext.Provider>;
+    }, host);
+    await waitForAssertion(() => expect(finish).toBeTypeOf('function'));
+    expect(host.textContent).toContain('Loading web services');
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    finish();
+    await waitForAssertion(() => expect(host.querySelector('[role="alert"]')?.textContent).toContain('This settings target is no longer available.'));
+    expect(host.textContent).not.toContain('No web services yet');
+  });
+
+  it('distinguishes a failed service settings list from an empty list and retries only that list', async () => {
+    let attempts = 0;
+    localApiMocks.fetchLocalApiJSON.mockImplementation(async (url: string) => {
+      if (url === '/_redeven_proxy/api/managed-web-services/catalog') return { templates: [] };
+      if (url === '/_redeven_proxy/api/forwards') return { forwards: [] };
+      if (url === '/_redeven_proxy/api/managed-web-services') {
+        if (++attempts === 1) throw new Error('Service list unavailable');
+        return { services: [] };
+      }
+      throw new Error(`Unexpected local API call: ${url}`);
+    });
+    render(() => {
+      const session = createSettingsSession(); session.setPresent(true); session.open({ section: 'services' });
+      return <SettingsPanelContext.Provider value={{ ...session, register: () => () => {} }}><EnvPortForwardsPage settingsOnly /></SettingsPanelContext.Provider>;
+    }, host);
+    await waitForAssertion(() => expect(host.querySelector('[role="alert"]')?.textContent).toContain('Failed to load web services'));
+    expect(host.textContent).not.toContain('No web services yet');
+    const before = localApiMocks.fetchLocalApiJSON.mock.calls.length;
+    host.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    await waitForAssertion(() => expect(host.textContent).toContain('No web services yet'));
+    expect(localApiMocks.fetchLocalApiJSON.mock.calls.slice(before).map(([path]) => path)).toEqual(['/_redeven_proxy/api/managed-web-services']);
   });
 
   it('reports start failures with the start action title', async () => {

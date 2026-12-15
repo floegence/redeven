@@ -3,6 +3,7 @@ import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ContainerSettingsPanel } from './ContainerSettingsPanel';
+import { changedConfigurationKeys } from './engineConfiguration';
 import { SettingsPanelContext } from '../../../../../../settings_ui/src/SettingsPanelHost';
 import { createSettingsSession } from '../../../../../../settings_ui/src/settingsSession';
 import { ContainerOperationRejectedError, type ContainerOperation, type ContainerServiceConfiguration, type ContainerService } from '../../services/containerResourcesApi';
@@ -36,6 +37,14 @@ vi.mock('@floegence/floe-webapp-core/ui', () => ({
 vi.mock('../../widgets/TextFilePreviewPane', () => ({
   TextFilePreviewPane: (props: any) => <textarea aria-label={props.path} data-source-editor value={props.draftText} onInput={event => props.onDraftChange(event.currentTarget.value)} />,
 }));
+
+it('only includes bare proxy endpoints in configuration review', () => {
+  for (const value of ['http://user:pass@private.example:80', 'https://private.example/path', 'http://invalid..host', 'http://bad.example:65536', 'http://private.example?token=a']) {
+    const content = JSON.stringify({ proxies: { 'http-proxy': value } });
+    expect(changedConfigurationKeys('json', '{}', content)).toEqual(['proxies', 'http-proxy']);
+  }
+  expect(changedConfigurationKeys('toml', '', '[engine]\nenv = ["HTTPS_PROXY=https://[::1]:443", "NO_PROXY=internal.example"]')).toEqual(['engine', 'HTTPS_PROXY · [::1]:443', 'NO_PROXY']);
+});
 
 const service: ContainerService = {
   service_id: 'docker-a', engine: 'docker', name: 'Docker A', implementation: 'docker_engine', state: 'running',

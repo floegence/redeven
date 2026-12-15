@@ -8,7 +8,7 @@ export type ModelCatalogCopy = SearchSettingsCopy & Readonly<{
   searchAvailable: string; searchUnsupported: string; searchNotIntegrated: string;
   searchNeedsKey: string;
   searchPending: string; searchPartial: string;
-  search: string; selected: string; selectAll: string; clearAll: string; refresh: string;
+  search: string; selected: string; selectAll: string; clearAll: string; selectMatches: string; clearMatches: string; refresh: string;
   loading: string; empty: string; noEnabledProviders: string; preview: string; experimental: string;
   feedbackClose: string;
   unavailable: string; edit: string; reset: string; optionalKey: string;
@@ -62,7 +62,21 @@ const noEnabledProviders: Record<string, string> = {
   'ru-RU': 'Нет включённых поставщиков моделей.',
 };
 
+const bulkActions = {
+  'en-US': ["Select matches", "Clear matches"],
+  'zh-CN': ["勾选匹配项", "取消勾选匹配项"],
+  'zh-TW': ["勾選符合項目", "取消勾選符合項目"],
+  'de-DE': ["Treffer auswählen", "Trefferauswahl aufheben"],
+  'es-ES': ["Seleccionar coincidencias", "Desmarcar coincidencias"],
+  'fr-FR': ["Sélectionner les résultats", "Désélectionner les résultats"],
+  'ja-JP': ["一致する項目を選択", "一致する項目を選択解除"],
+  'ko-KR': ["검색 결과 선택", "검색 결과 선택 해제"],
+  'pt-BR': ["Selecionar resultados", "Desmarcar resultados"],
+  'ru-RU': ["Выбрать найденные", "Снять выбор с найденных"],
+} as const;
+
 export function modelCatalogCopy(locale: string): ModelCatalogCopy {
   const [search, selected, selectAll, clearAll, refresh, loading, empty, preview, experimental, unavailable, edit, reset, optionalKey, searchAvailable, searchUnsupported, searchNotIntegrated, searchNeedsKey, searchPending, searchPartial, feedbackClose, selectionHint, unavailableModel, aliases, manage, showAll, selectionReview, needsConfiguration, tools, reasoning, reasoningDisabled, reasoningEnabled, configuredWithoutSelection, configure, configurationHint, toolsUnknown, toolsUnsupported, inputUnknown, contextOverrideWarning, usableInput] = messages[locale] ?? messages['en-US'];
-  return { ...searchSettingsCopy(locale), editor: editor[locale] ?? editor['en-US'], lowContextWarning: lowContextWarning[locale] ?? lowContextWarning['en-US'], noEnabledProviders: noEnabledProviders[locale] ?? noEnabledProviders['en-US'], inputUnknown, contextOverrideWarning, usableInput, configure, configurationHint, toolsUnknown, toolsUnsupported, configuredWithoutSelection, needsConfiguration, tools, reasoning, reasoningDisabled, reasoningEnabled, selectionHint, unavailableModel, aliases, manage, showAll, selectionReview, search, selected, selectAll, clearAll, refresh, loading, empty, preview, experimental, unavailable, edit, reset, optionalKey, searchAvailable, searchUnsupported, searchNotIntegrated, searchNeedsKey, searchPending, searchPartial, feedbackClose };
+  const [selectMatches, clearMatches] = bulkActions[locale as keyof typeof bulkActions] ?? bulkActions['en-US'];
+  return { selectMatches, clearMatches, ...searchSettingsCopy(locale), editor: editor[locale] ?? editor['en-US'], lowContextWarning: lowContextWarning[locale] ?? lowContextWarning['en-US'], noEnabledProviders: noEnabledProviders[locale] ?? noEnabledProviders['en-US'], inputUnknown, contextOverrideWarning, usableInput, configure, configurationHint, toolsUnknown, toolsUnsupported, configuredWithoutSelection, needsConfiguration, tools, reasoning, reasoningDisabled, reasoningEnabled, selectionHint, unavailableModel, aliases, manage, showAll, selectionReview, search, selected, selectAll, clearAll, refresh, loading, empty, preview, experimental, unavailable, edit, reset, optionalKey, searchAvailable, searchUnsupported, searchNotIntegrated, searchNeedsKey, searchPending, searchPartial, feedbackClose };
 }

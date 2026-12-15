@@ -62,6 +62,13 @@ function cloneProviderForForm(provider: NonNullable<FlowerSettingsSnapshot['mode
   };
 }
 
+function providersFromSnapshot(snapshot: FlowerSettingsSnapshot) {
+  return (snapshot.model_profile?.providers ?? []).map(provider => ({
+    ...cloneProviderForForm(provider),
+    chatgpt_account: snapshot.chatgpt_accounts?.[provider.id],
+  }));
+}
+
 function newProviderDraft(): FlowerProviderDraft {
   const type: FlowerProviderDraft['type'] = 'openai';
   const preset = flowerProviderPresetForType(type);
@@ -150,8 +157,7 @@ export type FlowerSettingsSurfaceProps = Readonly<{
   onSaveComposerPredictions?: (enabled: boolean) => Promise<void>;
   onSaveAutoUpdateModelCatalog?: (enabled: boolean) => Promise<FlowerSettingsSnapshot>;
   onSaveModelProfile: (draft: FlowerSettingsDraft) => Promise<FlowerSettingsSnapshot>;
-  saveError?: string;
-  savedAt?: number | null;
+  readOnly?: boolean;
   saving?: boolean;
   copy?: FlowerSettingsCopy;
   onBackToChat?: () => void;
@@ -178,8 +184,12 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const [localError, setLocalError] = createSignal('');
   const [orphanRetrying, setOrphanRetrying] = createSignal('');
   const [dirty, setDirty] = createSignal(false);
+  const [modelSaving, setModelSaving] = createSignal(false);
+  const [modelSavedAt, setModelSavedAt] = createSignal<number | null>(null);
+  const [paused, setPaused] = createSignal(false);
+  const modelBusy = () => props.saving || modelSaving() || providerToggleSaving();
+  const modelDisabled = () => props.readOnly || props.active === false || modelBusy() || paused();
   const [providerDialogOpen, setProviderDialogOpen] = createSignal(false);
-  const [providerDialogIndex, setProviderDialogIndex] = createSignal<number | null>(null);
   const [providerDialogMode, setProviderDialogMode] = createSignal<FlowerProviderDialogMode>('create');
   const [providerDialogProvider, setProviderDialogProvider] = createSignal<FlowerProviderDraft | null>(null);
   const [providerDialogError, setProviderDialogError] = createSignal('');
@@ -189,14 +199,18 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const modelCatalogDisclosureID = createUniqueId();
   const permissionButtonRefs = new Map<FlowerPermissionType, HTMLButtonElement>();
 
+  const applyModelProfile = (snapshot: FlowerSettingsSnapshot) => {
+    setProviders(providersFromSnapshot(snapshot));
+    setCurrentModelID(trim(snapshot.model_profile?.current_model_id));
+  };
+
   createEffect(() => {
     const snapshot = props.snapshot;
     if (!snapshot) return;
-    const rows = (snapshot.model_profile?.providers ?? []).map(provider => ({ ...cloneProviderForForm(provider), chatgpt_account: snapshot.chatgpt_accounts?.[provider.id] }));
     if (!untrack(dirty)) {
-      setProviders(rows);
-      setCurrentModelID(trim(snapshot.model_profile?.current_model_id));
+      applyModelProfile(snapshot);
     } else {
+      const rows = snapshot.model_profile?.providers ?? [];
       setProviders(previous => previous.map(provider => {
         const catalog = rows.find(row => row.id === provider.id)?.catalog_models;
         const account = snapshot.chatgpt_accounts?.[provider.id];
@@ -223,7 +237,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
     if (focus) focusPermissionType(kind);
   };
   const persistAutoUpdateModelCatalog = async (enabled: boolean) => {
-    if (!props.onSaveAutoUpdateModelCatalog || autoUpdateModelCatalogSaving()) return;
+    if (!props.onSaveAutoUpdateModelCatalog || props.readOnly || props.saving || autoUpdateModelCatalogSaving()) return;
     const previous = autoUpdateModelCatalog();
     setAutoUpdateModelCatalog(enabled);
     setAutoUpdateModelCatalogSaving(true);
@@ -287,7 +301,6 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
     providerDialogIdentity++;
     setRecoveryModelName(''); setRecoveryProviderID('');
     setProviderDialogMode('create');
-    setProviderDialogIndex(null);
     setProviderDialogProvider(newProviderDraft());
     setProviderDialogError('');
     setProviderDialogOpen(true);
@@ -299,7 +312,6 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
     if (!provider) return;
     providerDialogIdentity++;
     setProviderDialogMode('edit');
-    setProviderDialogIndex(index);
     setProviderDialogProvider({
       ...provider,
       models: provider.models.map((model) => ({ ...model, input_modalities: model.input_modalities ? [...model.input_modalities] : undefined })),
@@ -313,7 +325,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const [recoveryProviderID, setRecoveryProviderID] = createSignal('');
   createEffect(() => {
     const request = props.providerFocusRequest;
-    if (!request || request.sequence <= consumedProviderFocus || !props.snapshot) return;
+    if (!request || request.sequence <= consumedProviderFocus || !props.snapshot || props.readOnly || props.active === false || paused()) return;
     const index = providers().findIndex(provider => provider.id === request.providerID);
     consumedProviderFocus = request.sequence;
     if (index < 0) return;
@@ -335,7 +347,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const settingsError = () => {
     const request = props.providerFocusRequest;
     if (request && props.snapshot && !providers().some(provider => provider.id === request.providerID)) return copy().dialog.providerRemoved;
-    return localError() || props.saveError;
+    return localError();
   };
 
   const buildSettingsDraft = (
@@ -419,16 +431,26 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
       return null;
     }
     setLocalError('');
-    const saved = await props.onSaveModelProfile(result.draft);
-    setDirty(false);
-    return saved;
+    setModelSaving(true);
+    try {
+      const saved = await props.onSaveModelProfile(result.draft);
+      setDirty(false);
+      setModelSavedAt(Date.now());
+      return saved;
+    } finally {
+      setModelSaving(false);
+    }
   };
 
   const confirmProviderDialog = async (draft: FlowerProviderDraft) => {
-    if (props.saving || providerDialogSaving()) return;
+    if (modelDisabled() || providerDialogSaving()) return;
     setProviderDialogError('');
     const normalized = normalizeProviderForSave(draft);
-    const index = providerDialogIndex();
+    const index = providerDialogMode() === 'create' ? null : providers().findIndex(provider => provider.id === draft.id);
+    if (index === -1) {
+      setProviderDialogError(copy().dialog.providerRemoved);
+      return;
+    }
     const next = index == null
       ? [...providers(), normalized]
       : providers().map((provider, itemIndex) => (itemIndex === index ? normalized : provider));
@@ -444,12 +466,9 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
     try {
       const saved = await saveBuiltDraft(result);
       if (!saved || dialogIdentity !== providerDialogIdentity) return;
-      const savedProviders = (saved.model_profile?.providers ?? []).map(provider => ({ ...cloneProviderForForm(provider), chatgpt_account: saved.chatgpt_accounts?.[provider.id] }));
-      setProviders(savedProviders);
-      setCurrentModelID(trim(saved.model_profile?.current_model_id));
+      applyModelProfile(saved);
       setProviderDialogOpen(false);
       setProviderDialogProvider(null);
-      setProviderDialogIndex(null);
       if (recoveryProviderID() === draft.id) { setRecoveryProviderID(''); props.onProviderRecoveryFinished?.(); }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -459,17 +478,29 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
     }
   };
 
-  const [pendingRemoval, setPendingRemoval] = createSignal<number | null>(null);
-  const removeProvider = (index: number, confirmed = false) => {
-    const provider = providers()[index];
-    if (!confirmed && provider?.auth_method === 'chatgpt' && !providers().some((other, i) => i !== index && other.auth_method === 'chatgpt' && other.account_id === provider.account_id)) { setPendingRemoval(index); return; }
-    const next = providers().filter((_, itemIndex) => itemIndex !== index);
-    if (currentModelID().startsWith(`${provider?.id}/`)) setCurrentModelID('');
-    updateProviders(next);
+  const [removalID, setRemovalID] = createSignal<string>();
+  const pendingRemoval = createMemo(() => providers().find(provider => provider.id === removalID()));
+  const clearsDefault = () => !!pendingRemoval() && currentModelID().startsWith(`${removalID()}/`);
+  const removedDefaultLabel = () => {
+    const name = currentModelID().slice((removalID()?.length ?? 0) + 1);
+    const model = pendingRemoval()?.models.find(item => item.model_name === name);
+    return model?.display_name || model?.wire_model_name || name;
+  };
+  const removesAccount = () => pendingRemoval()?.auth_method === 'chatgpt' && !providers().some(other =>
+    other.id !== removalID() && other.auth_method === 'chatgpt' && other.account_id === pendingRemoval()?.account_id);
+  createEffect(() => {
+    if (props.active === false || props.readOnly || !pendingRemoval()) setRemovalID(undefined);
+  });
+  const confirmRemoval = () => {
+    const provider = pendingRemoval();
+    if (modelDisabled() || !provider) return;
+    if (clearsDefault()) setCurrentModelID('');
+    updateProviders(providers().filter(other => other.id !== provider.id));
+    setRemovalID(undefined);
   };
 
   const toggleProvider = async (index: number, enabled: boolean) => {
-    if (props.saving || providerToggleSaving()) return;
+    if (modelDisabled()) return;
     const previous = providers();
     const previousDirty = dirty();
     const next = previous.map((provider, i) => i === index ? { ...provider, enabled } : provider);
@@ -479,10 +510,11 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
     setProviders(next);
     try {
       const saved = await saveBuiltDraft(result);
-      if (saved) setProviders((saved.model_profile?.providers ?? []).map(provider => ({ ...cloneProviderForForm(provider), chatgpt_account: saved.chatgpt_accounts?.[provider.id] })));
+      if (saved) applyModelProfile(saved);
     } catch (error) {
       setProviders(previous);
       setDirty(previousDirty);
+      setPaused(previousDirty);
       setLocalError(error instanceof Error ? error.message : String(error));
     } finally {
       setProviderToggleSaving(false);
@@ -499,18 +531,35 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
     window.clearTimeout(autosaveTimer);
     autosaveTimer = undefined;
   };
+  const persistModelChanges = async () => {
+    if (!dirty() || props.readOnly || modelBusy() || providerDialogOpen()) return;
+    // A failed or uncertain write stays paused through host refreshes and
+    // unrelated saves. Only the explicit retry action can submit it again.
+    setPaused(true);
+    try {
+      const saved = await saveBuiltDraft(buildSettingsDraft(normalizedProviders()));
+      if (saved) {
+        applyModelProfile(saved);
+        setPaused(false);
+      }
+    } catch (error) {
+      setLocalError(error instanceof Error ? error.message : String(error));
+    }
+  };
+  const revertChanges = () => {
+    if (modelBusy() || !props.snapshot) return;
+    applyModelProfile(props.snapshot);
+    setDirty(false);
+    setPaused(false);
+    setLocalError('');
+  };
   createEffect(() => {
     autosaveFingerprint();
-    if (!dirty() || props.saving || providerToggleSaving() || providerDialogOpen()) {
-      clearAutosaveTimer();
-      return;
-    }
     clearAutosaveTimer();
+    if (!dirty() || paused() || props.readOnly || modelBusy() || providerDialogOpen() || removalID()) return;
     autosaveTimer = window.setTimeout(() => {
       autosaveTimer = undefined;
-      void saveBuiltDraft(buildSettingsDraft(normalizedProviders())).catch((error: unknown) => {
-        setLocalError(error instanceof Error ? error.message : String(error));
-      });
+      void persistModelChanges();
     }, AUTO_SAVE_DELAY_MS);
   });
 
@@ -521,7 +570,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
     permissionAutosaveTimer = undefined;
   };
   const savePendingPermission = async () => {
-    if (permissionSaving()) return;
+    if (permissionSaving() || props.readOnly) return;
     const target = permissionType();
     if (target === confirmedPermissionType()) {
       setPermissionDirty(false);
@@ -560,7 +609,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   createEffect(() => {
     permissionType();
     clearPermissionAutosaveTimer();
-    if (!permissionDirty() || permissionSaving()) return;
+    if (!permissionDirty() || permissionSaving() || props.readOnly || props.saving) return;
     permissionAutosaveTimer = window.setTimeout(() => {
       permissionAutosaveTimer = undefined;
       void savePendingPermission();
@@ -577,11 +626,11 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
     <div class="flower-settings-title-actions">
       <div class="flower-settings-title-feedback" aria-live="polite">
         <FlowerAutoSaveIndicator
-          dirty={dirty() || permissionDirty()}
+          dirty={dirty()}
           copy={copy().autoSave}
-          saving={props.saving || providerToggleSaving() || permissionSaving()}
-          error={settingsError() || permissionError()}
-          savedAt={Math.max(props.savedAt ?? 0, permissionSavedAt() ?? 0) || null}
+          saving={modelSaving()}
+          error={settingsError()}
+          savedAt={modelSavedAt()}
         />
       </div>
       {props.headerTrailingActions}
@@ -618,24 +667,29 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
             <SaveFeedback />
           </header></Show>
 
-          <Show when={props.modelFile}>{operation => <FlowerModelFiles copy={copy()} providers={providers()} command={operation()} disabled={props.saving || props.active === false || dirty() || providerDialogOpen() || providerToggleSaving()} />}</Show>
           <FlowerModelSettings actions={props.dialog ? <SaveFeedback /> : undefined} copy={copy()} providers={providers()} currentModelID={currentModelID()}
-            disabled={props.saving || providerToggleSaving()}
+            disabled={modelDisabled()}
             providerReady={provider => provider.auth_method === 'chatgpt'
               ? props.snapshot?.chatgpt_accounts?.[provider.id]?.state === 'ready'
               : ((!provider.require_api_key && flowerProviderAPIKeyOptional(provider.type)) || providerSecretConfigured(props.snapshot, provider.id)) && (!provider.web_search?.enabled || provider.web_search.source !== 'brave' || providerWebSearchSecretConfigured(props.snapshot, provider.id))}
             onChooseModel={id => { setCurrentModelID(id); markDirty(); }} onChangeReasoning={updateCurrentModelReasoning}
-            onAddProvider={openAddProviderDialog} onEditProvider={index => openEditProviderDialog(index)} onRemoveProvider={index => removeProvider(index)}
+            onAddProvider={openAddProviderDialog} onEditProvider={index => openEditProviderDialog(index)} onRemoveProvider={index => setRemovalID(providers()[index]?.id)}
             onToggleProvider={toggleProvider} />
           <Show when={settingsError()}>
-            <p role="alert" class="flower-settings-model-notice text-destructive">{settingsError()}</p>
+            <div class="flower-settings-model-error">
+              <p role="alert" class="min-w-0 flex-1 break-words text-destructive">{settingsError()}</p>
+              <Show when={paused() && dirty()}>
+                <Button size="sm" variant="ghost" disabled={modelBusy()} onClick={revertChanges}>{copy().read.revert}</Button>
+                <Button size="sm" variant="outline" disabled={modelBusy() || props.readOnly} onClick={() => void persistModelChanges()}>{copy().dialog.chatGPT.retry}</Button>
+              </Show>
+            </div>
           </Show>
 
           <For each={props.snapshot?.account_sign_outs?.filter(result => !result.local_cleanup_complete || !result.revocation_confirmed)}>{result => (
             <div role="status" class="flower-settings-model-notice flex flex-wrap items-center gap-2">
               <p>{result.local_cleanup_complete ? copy().dialog.chatGPT.revocationUnconfirmed : copy().dialog.chatGPT.cleanupFailed}</p>
               <Show when={!result.local_cleanup_complete}>
-                <Button size="sm" variant="outline" disabled={orphanRetrying() === result.account_id} onClick={async () => {
+                <Button size="sm" variant="outline" disabled={props.readOnly || orphanRetrying() === result.account_id} onClick={async () => {
                   if (!props.chatGPTAuth || orphanRetrying()) return;
                   setOrphanRetrying(result.account_id);
                   try { await props.chatGPTAuth('sign-out', { scope_id: crypto.randomUUID(), account_id: result.account_id }); }
@@ -665,6 +719,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
                           type="button"
                           class={cn('flower-settings-policy-card', active() && 'flower-settings-policy-card-active')}
                           role="radio"
+                          disabled={props.readOnly}
                           aria-checked={active()}
                           aria-describedby={`${permissionDescriptionID}-${kind}`}
                           tabIndex={active() ? 0 : -1}
@@ -699,7 +754,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
               <div class="flower-settings-section-content flower-settings-toggle-group">
                 <button type="button" class="flower-settings-toggle-card" role="switch" aria-checked={autoUpdateModelCatalog()}
                   aria-describedby={modelCatalogDisclosureID}
-                  disabled={autoUpdateModelCatalogSaving()} onClick={() => void persistAutoUpdateModelCatalog(!autoUpdateModelCatalog())}>
+                  disabled={props.readOnly || props.saving || autoUpdateModelCatalogSaving()} onClick={() => void persistAutoUpdateModelCatalog(!autoUpdateModelCatalog())}>
                   <span class="flower-settings-toggle-label min-w-0 flex-1 truncate" title={copy().modelCatalogAutoUpdateLabel}>{copy().modelCatalogAutoUpdateLabel}</span>
                   <span class={cn('flower-settings-toggle-track', autoUpdateModelCatalog() && 'flower-settings-toggle-track-on')} aria-hidden="true"><span class="flower-settings-toggle-thumb" /></span>
                 </button>
@@ -709,13 +764,18 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
             </section>
           </Show>
 
+          <Show when={props.modelFile}>{operation => <FlowerModelFiles copy={copy()} providers={providers()} command={operation()} disabled={modelDisabled() || dirty() || providerDialogOpen()} />}</Show>
         </div>
       </div>
 
-      <ConfirmDialog open={props.active !== false && pendingRemoval() !== null} onOpenChange={open => { if (!open) setPendingRemoval(null); }}
-        title={copy().removeProvider} confirmText={copy().removeProvider} cancelText={copy().dialog.chatGPT.cancelSignOut}
-        variant="destructive" onConfirm={() => { const index = pendingRemoval(); setPendingRemoval(null); if (index !== null) removeProvider(index,true); }}>
-        <p>{copy().dialog.chatGPT.removeAccountOnSaveImpact(pendingRemoval() !== null ? props.snapshot?.chatgpt_accounts?.[providers()[pendingRemoval()!]?.id ?? '']?.active_task_count ?? 0 : 0)}</p>
+      <ConfirmDialog open={!!pendingRemoval() && !props.readOnly && props.active !== false} onOpenChange={open => { if (!open) setRemovalID(undefined); }}
+        title={copy().removeProvider} confirmText={copy().removeProvider} cancelText={copy().files.cancel}
+        variant="destructive" onConfirm={confirmRemoval}>
+        <Show when={pendingRemoval()}>{provider => <div class="space-y-2 break-words">
+          <p><strong>{providerDisplayName(provider(), copy().providerTypeLabels)}</strong> · {copy().models} ({provider().models.length})</p>
+          <Show when={clearsDefault()}><p>{copy().read.clearDefault} <strong>{removedDefaultLabel()}</strong></p></Show>
+          <Show when={removesAccount()}><p>{copy().dialog.chatGPT.removeAccountOnSaveImpact(props.snapshot?.chatgpt_accounts?.[provider().id]?.active_task_count ?? 0)}</p></Show>
+        </div>}</Show>
       </ConfirmDialog>
 
       <FlowerProviderDialog
@@ -729,7 +789,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
         chatGPTAvailable={props.snapshot?.auth_capabilities?.openai_chatgpt.available === true}
         chatGPTBindingID={props.snapshot?.auth_capabilities?.openai_chatgpt.binding_id}
         chatGPTAccount={props.snapshot?.chatgpt_accounts?.[providerDialogProvider()?.id ?? '']}
-        open={providerDialogOpen()} visible={props.active !== false}
+        open={providerDialogOpen()} visible={props.active !== false && !props.readOnly} disabled={props.readOnly}
         mode={providerDialogMode()}
         provider={providerDialogProvider()}
         copy={copy().dialog}

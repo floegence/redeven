@@ -13,12 +13,12 @@ import {
 describe('settingsStructure', () => {
   it('defines the expected top-level group order', () => {
     expect(SETTINGS_GROUPS.map((group) => group.title)).toEqual([
-      'Overview',
-      'Runtime Environment',
-      'Security',
-      'AI configuration',
-      'Installed Apps',
-      'Diagnostics',
+      'Preferences',
+      'Environment & tools',
+      'Apps & services',
+      'Flower',
+      'Access control',
+      'Storage & diagnostics',
     ]);
   });
 
@@ -35,15 +35,15 @@ describe('settingsStructure', () => {
     const labels = SETTINGS_NAV_ITEMS.map((item) => item.label);
     expect(new Set(labels).size).toBe(labels.length);
     expect(SETTINGS_NAV_ITEMS.map((item) => item.id)).toEqual(SETTINGS_GROUPS.flatMap((group) => group.sections));
-    expect(SETTINGS_GROUPS.find((group) => group.id === 'overview')?.sections).toEqual(['appearance', 'connection', 'agent']);
-    expect(SETTINGS_GROUPS.find((group) => group.id === 'runtime_configuration')?.sections).toEqual(['terminal', 'applications', 'containers', 'services', 'runtime', 'codespaces']);
+    expect(SETTINGS_GROUPS.find((group) => group.id === 'overview')?.sections).toEqual(['appearance', 'terminal']);
+    expect(SETTINGS_GROUPS.find((group) => group.id === 'runtime_configuration')?.sections).toEqual(['connection', 'agent', 'runtime', 'codespaces']);
     expect(SETTINGS_GROUPS.find((group) => group.id === 'ai_configuration')?.sections).toEqual(['ai', 'browser', 'extensions']);
-    expect(SETTINGS_GROUPS.find((group) => group.id === 'apps')?.sections).toEqual(['apps']);
+    expect(SETTINGS_GROUPS.find((group) => group.id === 'apps')?.sections).toEqual(['applications', 'containers', 'services', 'apps']);
     expect(SETTINGS_GROUPS.find((group) => group.id === 'diagnostics')?.sections).toEqual(['storage', 'flower_recovery', 'config', 'logging', 'debug_console']);
   });
 
   it('maps key sections into the expected groups', () => {
-    expect(settingsGroupForSection('agent').id).toBe('overview');
+    expect(settingsGroupForSection('agent').id).toBe('runtime_configuration');
     expect(settingsGroupForSection('runtime').id).toBe('runtime_configuration');
     expect(settingsGroupForSection('codespaces').id).toBe('runtime_configuration');
     expect(settingsGroupForSection('logging').id).toBe('diagnostics');
@@ -51,7 +51,7 @@ describe('settingsStructure', () => {
     expect(settingsGroupForSection('ai').id).toBe('ai_configuration');
     expect(settingsGroupForSection('browser').id).toBe('ai_configuration');
     for (const item of SETTINGS_SECTIONS) expect(item.group).toBe(settingsGroupForSection(item.id).id);
-    expect(settingsGroupForSection('applications').id).toBe('runtime_configuration');
+    expect(settingsGroupForSection('applications').id).toBe('apps');
     expect(settingsGroupForSection('debug_console').id).toBe('diagnostics');
   });
 });

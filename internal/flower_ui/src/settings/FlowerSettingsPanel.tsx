@@ -27,11 +27,10 @@ export function FlowerSettingsPanel(props: {
   });
   const acceptPreferences = (saved: FlowerConversationPreferences) => mutate(previous => previous && (previous.conversation_preferences?.revision ?? -1) <= saved.revision ? { ...previous, conversation_preferences: saved } : previous);
   const [saving, setSaving] = createSignal(false);
-  const [error, setError] = createSignal('');
-  const [savedAt, setSavedAt] = createSignal<number | null>(null);
+  const readOnly = () => !props.canEdit || props.adapter.canMutate === false || !!snapshot.error;
   const assertCurrent = () => {
     lifetime.signal.throwIfAborted();
-    if (!props.canEdit || props.adapter.canMutate === false) throw new DOMException('Settings authority is unavailable.', 'NotAllowedError');
+    if (readOnly()) throw new DOMException('Settings authority is unavailable.', 'NotAllowedError');
   };
   createEffect(on(() => props.revision, () => { if (!lifetime.signal.aborted) void refetch(); }, { defer: true }));
   const unsubscribe = props.adapter.subscribeModelDirectory?.(directory => { if (!lifetime.signal.aborted) mutate(previous => previous ? withFlowerModelDirectory(previous, directory) : previous); });
@@ -47,15 +46,12 @@ export function FlowerSettingsPanel(props: {
     // IMPORTANT: Retained forms are not authority. Check the current host grant
     // on every mutation, and discard late results from a retired host lifetime.
     assertCurrent();
-    setSaving(true); setError('');
+    setSaving(true);
     try {
       const result = await operation();
       assertCurrent();
-      mutate(result); setSavedAt(Date.now()); props.onChanged?.();
+      mutate(result); props.onChanged?.();
       return result;
-    } catch (error) {
-      if (!lifetime.signal.aborted) setError(error instanceof Error ? error.message : String(error));
-      throw error;
     } finally { if (!lifetime.signal.aborted) setSaving(false); }
   };
   return <>
@@ -75,7 +71,9 @@ export function FlowerSettingsPanel(props: {
     </Show>
     <Show when={props.adapter.globalRules} keyed>{store => <FlowerGlobalRules store={store} copy={props.copy.settings} editable={props.active !== false && props.adapter.canMutate !== false} />}</Show>
     <Show when={snapshotData()}>
-      <div inert={!props.canEdit || props.adapter.canMutate === false || !!snapshot.error}>
+      <section class="flower-settings-environment" aria-label={props.copy.settings.read.environmentTitle}>
+        <h2>{props.copy.settings.read.environmentTitle}</h2>
+        <Show when={readOnly() && !snapshot.error}><p class="flower-settings-subsection-description">{props.copy.settings.read.adminOnly}</p></Show>
         <FlowerSettingsSurface active={props.active} snapshot={snapshotData() ?? null} copy={props.copy.settings} dialog
           providerFocusRequest={props.providerFocusRequest}
           modelFile={props.adapter.modelFile ? async command => { assertCurrent(); const result = await props.adapter.modelFile!(command); assertCurrent(); if (command.action === 'apply') await refetch(); return result; } : undefined}
@@ -84,8 +82,8 @@ export function FlowerSettingsPanel(props: {
           onSaveDefaultPermission={value => save(() => props.adapter.saveDefaultPermission(value))}
           onSaveAutoUpdateModelCatalog={props.adapter.saveAutoUpdateModelCatalog ? value => save(() => props.adapter.saveAutoUpdateModelCatalog!(value)) : undefined}
           onSaveModelProfile={draft => save(() => props.adapter.saveModelProfile(draft))}
-          saving={saving()} savedAt={savedAt()} saveError={error()} />
-      </div>
+          saving={saving()} readOnly={readOnly()} />
+      </section>
     </Show>
   </>;
 }

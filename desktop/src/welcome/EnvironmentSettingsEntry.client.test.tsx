@@ -97,6 +97,56 @@ describe('environment card settings entry', () => {
     expect(document.body.textContent).toContain('Restored local environment');
   });
 
+  it('protects the original draft when another environment is selected from settings', async () => {
+    const h = await mount(async () => success);
+    button('Settings for Fixture SSH').click(); await settle();
+    input('ssh-settings-label', 'Unsubmitted draft');
+    const parent = () => document.querySelector<HTMLButtonElement>('[data-settings-parent]')!.click();
+    const other = () => [...document.querySelectorAll<HTMLButtonElement>('.environment-settings-list button')]
+      .find(row => row.textContent?.includes('Other SSH'))!.click();
+    parent(); await settle();
+    expect(document.querySelector('.environment-settings-list')?.textContent).toContain('Unsaved changes');
+    other(); await settle(); button('Continue editing').click(); await settle();
+    expect((document.getElementById('ssh-settings-label') as HTMLInputElement).value).toBe('Unsubmitted draft');
+    parent(); await settle(); other(); await settle(); button('Discard and switch').click(); await settle();
+    expect((document.getElementById('ssh-settings-label') as HTMLInputElement).value).toBe('Other SSH');
+    expect(h.settings.save).not.toHaveBeenCalled(); expect(h.performAction).not.toHaveBeenCalled();
+  });
+  it('distinguishes duplicate names and marks a single-route Gateway read-only', async () => {
+    const h = await mount(async () => success);
+    const first = h.snapshot.environments.find(entry => entry.id === id)!;
+    const other = { ...first, id: 'other', can_edit: false, gateway_label: 'North Gateway', kind: 'gateway_environment' as const };
+    h.publish({ ...h.snapshot, environments: [first, other] });
+    button('Settings').click(); await settle();
+    document.querySelectorAll<HTMLButtonElement>('.floe-settings-navigation__item')[1].click(); await settle();
+    const rows = [...document.querySelectorAll<HTMLButtonElement>('.environment-settings-list button')];
+    expect(rows).toHaveLength(2);
+    expect(rows[0].getAttribute('aria-label')).not.toBe(rows[1].getAttribute('aria-label'));
+    expect(rows[1].textContent).toContain('North Gateway');
+    expect(rows[1].disabled).toBe(true);
+    h.publish({ ...h.snapshot, environments: [] }); await settle();
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('New Environment');
+  });
+  it('explains the captured runtime state across the three Flower categories', async () => {
+    const h = await mount(async () => success);
+    button('Settings').click(); await settle();
+    for (const label of ['Models & permissions', 'Browser and desktop', 'Extensions']) {
+      button(label).click(); await settle();
+      const feedback = document.querySelector('[data-settings-content]:not([hidden]) [data-settings-runtime-feedback]');
+      expect(feedback?.textContent).toContain('Local Environment');
+      expect(feedback?.textContent).not.toContain('registration');
+      expect(feedback?.querySelector('button')).not.toBeNull();
+    }
+    const status = () => document.querySelector('[data-settings-content]:not([hidden]) [data-settings-runtime-feedback]');
+    const initial = h.snapshot;
+    h.publish({ ...initial, default_flower_runtime_target_id: id }); await settle();
+    expect(status()?.textContent).toContain('Flower now uses a different environment');
+    h.publish({ ...initial, environments: initial.environments.filter(entry => entry.kind !== 'local_environment') }); await settle();
+    expect(status()?.textContent).toContain('no longer available');
+    status()?.querySelector('button')!.click(); await settle();
+    expect(document.querySelector('[data-settings-content]:not([hidden]) [data-environment-settings-list]')).not.toBeNull();
+    expect(h.performAction).not.toHaveBeenCalled();
+  });
   it('retains a dirty settings opening across permission loss until explicit revalidation', async () => {
     const h = await mount(async () => success);
     button('Settings for Fixture SSH').click(); await settle();
@@ -110,6 +160,7 @@ describe('environment card settings entry', () => {
     expect(document.getElementById('ssh-settings-label')).toBe(name);
     expect((name as HTMLInputElement).value).toBe('Unsubmitted draft');
     expect((button('Save changes') as HTMLButtonElement).disabled).toBe(true);
+    expect(dialog?.textContent).not.toContain('Save or discard your access changes');
     openTargetFeedback(document.querySelector('[role=dialog]')!);
     button('Verify current target').click(); await settle();
     expect((button('Save changes') as HTMLButtonElement).disabled).toBe(false);
@@ -203,7 +254,7 @@ describe('environment card settings entry', () => {
     const statusTone = status.getAttribute('data-status-tone');
     const details = dialog.querySelector<HTMLDetailsElement>('.redeven-endpoint-listener')!;
     details.open = true;
-    const filter = dialog.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const filter = dialog.querySelector<HTMLInputElement>('.redeven-address-filter input[type="search"]')!;
     filter.value = '192.168'; filter.dispatchEvent(new Event('input', { bubbles: true }));
     filter.focus(); filter.setSelectionRange(2, 5);
     const rows = [...dialog.querySelectorAll('[data-endpoint-id]')];
@@ -222,7 +273,7 @@ describe('environment card settings entry', () => {
       currentRows.forEach((row, index) => expect(row).toBe(rows[index]));
       expect(dialog.querySelector('.redeven-endpoint-listener')).toBe(details);
       expect(details.open).toBe(true);
-      expect(dialog.querySelector('input[type="search"]')).toBe(filter);
+      expect(dialog.querySelector('.redeven-address-filter input[type="search"]')).toBe(filter);
       expect(document.activeElement).toBe(filter);
       expect(filter.value).toBe('192.168');
       expect([filter.selectionStart, filter.selectionEnd]).toEqual([2, 5]);

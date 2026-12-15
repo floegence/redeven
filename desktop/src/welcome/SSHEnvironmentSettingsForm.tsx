@@ -22,6 +22,7 @@ export type SSHEnvironmentSettingsFormProps = Readonly<{
   baseline: SSHConnectionDialogState;
   saveBlocked?: boolean;
   beforeFields?: JSX.Element;
+  discard?: JSX.Element;
   sshConfigHosts: readonly DesktopSSHConfigHost[];
   sshConfigHostsLoading: boolean;
   sshConfigHostsLoadError: boolean;
@@ -180,6 +181,7 @@ export function SSHEnvironmentSettingsForm(props: SSHEnvironmentSettingsFormProp
       footer={
         <>
           <FeedbackIndicator label={t('sshSettings.title')} closeLabel={t('common.close')} restoreFocus={() => saveButton} entries={props.error ? [{ id: 'save', severity: 'error', summary: props.error }] : []} />
+          {props.discard}
           <Button variant="ghost" onClick={requestClose}>
             {t('common.cancel')}
           </Button>

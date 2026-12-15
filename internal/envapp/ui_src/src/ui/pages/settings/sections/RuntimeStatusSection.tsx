@@ -1,5 +1,5 @@
 import { useSettingsPresentation } from '../../../../../../../settings_ui/src/SettingsPanelHost';
-import { Show, createSignal } from 'solid-js';
+import { Show, createSignal, createEffect, on } from 'solid-js';
 import { Activity, RefreshIcon } from '@floegence/floe-webapp-core/icons';
 import { Button, Input } from '@floegence/floe-webapp-core/ui';
 import { cn } from '@floegence/floe-webapp-core';
@@ -50,16 +50,16 @@ export function RuntimeStatusSection() {
       default: return i18n.t('runtimeStatus.unknown');
     }
   };
-  const compatTone = runtimeServiceCompatibilityTone(ctx.runtimeService());
-  const compatOk = () => compatTone === 'success';
+  const compatOk = () => runtimeServiceCompatibilityTone(ctx.runtimeService()) === 'success';
   const compatibilityMessage = () => String(ctx.runtimeService()?.compatibilityMessage ?? '').trim();
 
   const version = () => ctx.runtimeUpdate.version.currentVersion() || '—';
   const latestVersion = () => ctx.latestVersion()?.latest_version ? String(ctx.latestVersion()!.latest_version) : '—';
 
   const activeWorkSummary = () => {
-    const workload = ctx.runtimeService()?.activeWorkload;
-    if (!workload) return i18n.t('runtimeStatus.noActiveWork');
+    if (ctx.workloadLoading()) return i18n.t('runtimeStatus.loading');
+    const workload = ctx.workloadSample()?.workload;
+    if (!workload) return i18n.t('runtimeStatus.unknown');
     const parts = [
       workload.terminalCount > 0 ? i18n.tn('runtimeStatus.workload.terminals', workload.terminalCount) : '',
       workload.sessionCount > 0 ? i18n.tn('runtimeStatus.workload.sessions', workload.sessionCount) : '',
@@ -68,6 +68,18 @@ export function RuntimeStatusSection() {
     ].filter(Boolean);
     return parts.length > 0 ? parts.join(', ') : i18n.t('runtimeStatus.noActiveWork');
   };
+  const sampledAt = () => {
+    const at = ctx.workloadSample()?.at;
+    return at ? i18n.t('runtimeStatus.sampledAt', { time: new Date(at).toLocaleTimeString(i18n.locale()) }) : undefined;
+  };
+  const reviewMaintenance = (action: 'restart' | 'upgrade') => {
+    void ctx.refreshWorkload();
+    setMaintenanceAction(action);
+  };
+  createEffect(on(presented, active => {
+    if (active) void ctx.refreshWorkload();
+    else setMaintenanceAction(null);
+  }));
 
   const maintenanceAuthority = () => {
     const authority = String(ctx.maintenanceContext()?.authority ?? '').trim();
@@ -97,24 +109,24 @@ export function RuntimeStatusSection() {
           control={<span class={cn('font-medium', statusOnline() ? 'text-success' : 'text-warning')}>{statusLabel()}</span>} />
         <SettingRow title={i18n.t('runtimeStatus.currentVersion')} description={compatLabel()}
           control={<code class="font-mono text-xs text-foreground">{version()}</code>} />
-        <SettingRow title={i18n.t('runtimeStatus.activeWork')} control={<span class="text-xs">{activeWorkSummary()}</span>} />
+        <SettingRow title={i18n.t('runtimeStatus.activeWork')} description={sampledAt()} control={<span class="text-xs">{activeWorkSummary()}</span>} />
         <SettingRow title={i18n.t('runtimeStatus.desktopModelSource')}
           control={<DotIndicator active={desktopModelSourceActive(ctx.runtimeDesktopModelSourceBinding()?.state)} label={formatDesktopModelSourceBindingState(ctx.runtimeDesktopModelSourceBinding()?.state, i18n)} />} />
       </SettingsList>
       <SettingsList>
         <SettingRow title={i18n.t('runtimeStatus.restartAction')} description={i18n.t('settingsDesign.maintenanceWarning')}
-          control={<Button size="sm" variant="outline" onClick={() => setMaintenanceAction('restart')}
+          control={<Button size="sm" variant="outline" onClick={() => reviewMaintenance('restart')}
             loading={ctx.isRestarting()} disabled={!ctx.canStartRestart()} icon={RefreshIcon}>
             {i18n.t('runtimeStatus.restartAction')}
           </Button>} />
         <Show when={ctx.upgradeState().allowsUpgradeAction}>
           <Show when={ctx.upgradeState().requiresTargetVersion}>
             <SettingRow title={i18n.t('runtimeStatus.targetVersion')}
-              control={<Input value={ctx.targetVersionInput()} onInput={(e) => ctx.setTargetVersionInput(e.currentTarget.value)}
+              control={<Input aria-label={i18n.t('runtimeStatus.targetVersion')} value={ctx.targetVersionInput()} onInput={(e) => ctx.setTargetVersionInput(e.currentTarget.value)}
                 placeholder="v1.2.3" size="sm" class="w-40" disabled={ctx.maintaining()} />} />
           </Show>
           <SettingRow title={upgradeActionLabel()} description={ctx.upgradeState().message}
-            control={<Button size="sm" variant="outline" onClick={() => setMaintenanceAction('upgrade')}
+            control={<Button size="sm" variant="outline" onClick={() => reviewMaintenance('upgrade')}
               loading={ctx.isUpgrading()} disabled={!ctx.canStartUpgrade()}>{upgradeActionLabel()}</Button>} />
         </Show>
       </SettingsList>
@@ -162,9 +174,10 @@ export function RuntimeStatusSection() {
     <ConfirmDialog open={presented() && Boolean(maintenanceAction())} onOpenChange={(open) => { if (!open) setMaintenanceAction(null); }}
       title={maintenanceAction() === 'restart' ? i18n.t('runtimeStatus.restartAction') : upgradeActionLabel()}
       confirmText={maintenanceAction() === 'restart' ? i18n.t('runtimeStatus.restartAction') : upgradeActionLabel()}
-      onConfirm={async () => { const action = maintenanceAction(); setMaintenanceAction(null); if (action === 'restart') await ctx.startRestart(); else if (action === 'upgrade') await ctx.startUpgrade(); }}>
+      loading={ctx.workloadLoading()}
+      onConfirm={async () => { if (ctx.workloadLoading()) return; const action = maintenanceAction(); setMaintenanceAction(null); if (action === 'restart') await ctx.startRestart(); else if (action === 'upgrade') await ctx.startUpgrade(); }}>
       <p class="text-[length:var(--floe-type-body)]">{i18n.t('settingsDesign.maintenanceWarning')}</p>
-      <p class="mt-3 text-xs text-muted-foreground">{activeWorkSummary()}</p>
+      <p class="mt-3 text-xs text-muted-foreground" role="status">{i18n.t('runtimeStatus.activeWork')} · {activeWorkSummary()}<Show when={sampledAt()}> · {sampledAt()}</Show></p>
       <Show when={maintenanceAction() === 'upgrade' && ctx.targetUpgradeVersion()}><code class="mt-3 block text-[length:var(--floe-type-body)]">{ctx.targetUpgradeVersion()}</code></Show>
     </ConfirmDialog>
     </>

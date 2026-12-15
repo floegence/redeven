@@ -19,11 +19,12 @@ function mount(admin = true, locale?: RedevenLocale) {
  http.request.mockImplementation(async (_url: string, init: RequestInit) => init.method === 'GET' ? { supported: true, can_manage: admin, defaults: limits } : limits);
  const apply = vi.fn(async () => state), read = vi.fn(async () => state);
  const [sessionId, setSessionId] = createSignal('first');
+ const [sharedDefaults, setSharedDefaults] = createSignal<typeof limits>();
  const host = document.createElement('div'); document.body.append(host);
  host.style.padding = '16px';
- const content = () => <TerminalHistorySettings open sessionId={sessionId()} transport={{ historyRetention: read, configureHistoryRetention: apply } as unknown as RedevenTerminalTransport} />;
+ const content = () => <TerminalHistorySettings open sharedDefaults={sharedDefaults()} sessionId={sessionId()} transport={{ historyRetention: read, configureHistoryRetention: apply } as unknown as RedevenTerminalTransport} />;
  cleanup = render(() => locale ? <I18nProvider>{content()}</I18nProvider> : content(),host);
- return {host,apply,read,setSessionId};
+ return {host,apply,read,setSessionId,setSharedDefaults};
 }
 describe('terminal history settings', () => {
  it.each(['en-US','zh-CN','zh-TW','ja-JP','ko-KR','de-DE','es-ES','fr-FR','pt-BR','ru-RU'] as RedevenLocale[])('keeps %s fields and confirmation usable at 320 pixels', async locale => {
@@ -36,6 +37,25 @@ describe('terminal history settings', () => {
    expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth+1);
    expect(element.getBoundingClientRect().right).toBeLessThanOrEqual(320);
   }
+ });
+
+ it('reflects newly saved defaults without overwriting another editor’s draft or current limits', async () => {
+  const test = mount();
+  const field = () => test.host.querySelector<HTMLInputElement>('input')!;
+  await expect.poll(() => field()?.value).toBe('1000');
+  test.setSharedDefaults({ max_lines: 2000, max_bytes: 1048576 });
+  expect(field().value).toBe('2000');
+  await page.getByRole('button', { name: 'Apply to current session', exact: true }).click();
+  expect(test.host.querySelector('[role=alert]')).not.toBeNull();
+  test.setSharedDefaults({ max_lines: 2500, max_bytes: 1048576 });
+  expect(test.host.querySelector('[role=alert]')).toBeNull();
+  field().value = '3500';
+  field().dispatchEvent(new Event('input', { bubbles: true }));
+  test.setSharedDefaults({ max_lines: 4000, max_bytes: 1048576 });
+  expect(field().value).toBe('3500');
+  expect(test.host.textContent).toContain('4000');
+  expect(test.host.querySelector('.terminal-history-effective')?.textContent).toContain('1000');
+  expect(test.apply).not.toHaveBeenCalled();
  });
 
  it('saves defaults separately and confirms application to one current session',async()=>{
@@ -85,7 +105,7 @@ describe('terminal history settings', () => {
   test.setSessionId('second');await expect.poll(()=>test.read.mock.calls.length).toBe(2);
   resolveApply({configured:{max_lines:0,max_bytes:0},effective:{max_lines:0,max_bytes:0},defaults:{max_lines:0,max_bytes:0}});
   await expect.poll(()=>(test.host.querySelector('button') as HTMLButtonElement).disabled).toBe(false);
-  expect(test.host.querySelector('[data-terminal-history-effective]')?.textContent).toContain('1000');
+  expect(test.host.querySelector('.terminal-history-effective')?.textContent).toContain('1000');
   expect(test.host.textContent).not.toContain('Limits applied to this session.');
   expect(test.apply).toHaveBeenCalledWith('first',{max_lines:1000,max_bytes:1048576});
  });

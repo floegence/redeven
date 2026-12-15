@@ -51,7 +51,7 @@ it('confirms one successful save while an unrelated parent refresh is loading', 
   let finish!: () => void;
   vi.mocked(fixture.adapter.saveDefaultPermission).mockImplementationOnce(async () => { setParentLoading(true); await new Promise<void>(resolve => { finish = resolve; }); return settingsSnapshot(); });
   const result = surface.onSaveDefaultPermission('readonly'); expect(parentLoading()).toBe(true);
-  finish(); await expect(result).resolves.toBeTruthy(); expect(surface.saveError).toBe(''); expect(surface.savedAt).toBeTypeOf('number');
+  expect(surface.saving).toBe(true); finish(); await expect(result).resolves.toBeTruthy(); expect(surface.saving).toBe(false);
 });
 it('does not publish account success after disposal during its reload', async () => {
   const fixture = mount(); await vi.waitFor(() => expect(surface.snapshot).toBeTruthy());

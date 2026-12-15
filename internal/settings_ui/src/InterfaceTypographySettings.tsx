@@ -1,6 +1,7 @@
-import { createEffect, createMemo, createSignal } from 'solid-js';
-import { Combobox, Input, SettingsList, SettingsSection, SettingRow } from '@floegence/floe-webapp-core/ui';
+import { createEffect, createMemo, createSignal, createUniqueId, Show } from 'solid-js';
+import { Button, Combobox, Input, SettingsList, SettingsSection, SettingRow } from '@floegence/floe-webapp-core/ui';
 import type { RedevenLocale } from '../../../desktop/src/shared/i18n/localeMeta';
+import { useSettingsSearchTarget } from './settingsSearch';
 import { useInterfaceTypography } from './interfaceTypography';
 
 const labels = {
@@ -27,12 +28,53 @@ export function InterfaceTypographySettings(props: { locale: RedevenLocale; acti
     return [{value: '', label: `${defaultFamily[props.locale]} · Inter`}, ...Array.from(families, family => ({value: family, label: family}))];
   });
   const label = (index: number) => labels[props.locale][index];
-  return <SettingsSection title={label(0)}><SettingsList>
-    <SettingRow title={label(1)} control={<Combobox ariaLabel={label(1)} class="w-full" disabled={!props.active} open={open() && props.active}
+  let font!: HTMLElement;
+  useSettingsSearchTarget('appearance', 'font', () => props.active ? font : null);
+  const presentedOpen = createMemo(() => open() && props.active);
+  return <SettingsSection ref={font} title={label(0)}><SettingsList>
+    <SettingRow title={label(1)} control={<Combobox ariaLabel={label(1)} class="w-full" disabled={!props.active} open={presentedOpen()}
       onOpenChange={value => value && props.active ? setOpen(true) : close()} onQueryChange={setQuery} options={options()} value={preferences.read().family}
       renderOption={option => <span style={{'font-family': option.value ? `${JSON.stringify(option.value)}, sans-serif` : undefined}}>{option.label}</span>}
       onChange={family => { if (props.active) preferences.update({family}); }} />} />
-    <SettingRow title={`${label(2)} (%)`} control={<Input type="number" aria-label={label(2)} min={80} max={150} step={1} disabled={!props.active} value={preferences.read().percent}
-      onChange={event => { if (props.active) { const field = event.currentTarget; field.value = String(field.validity.valid && field.value ? preferences.update({percent: field.valueAsNumber}).percent : preferences.read().percent); } }} />} />
+    <SettingRow title={label(2)} control={<TextScaleControl label={label(2)} locale={props.locale} min={80} max={150} step={1}
+      active={props.active} value={preferences.read().percent} onChange={percent => preferences.update({ percent })} />} />
   </SettingsList></SettingsSection>;
+}
+
+const scaleLabels = {
+  'en-US': ['Reset', 'Range', 'Step'], 'zh-CN': ['还原', '范围', '步长'], 'zh-TW': ['還原', '範圍', '間距'],
+  'ja-JP': ['リセット', '範囲', '刻み幅'], 'ko-KR': ['초기화', '범위', '간격'], 'de-DE': ['Zurücksetzen', 'Bereich', 'Schrittweite'],
+  'fr-FR': ['Réinitialiser', 'Plage', 'Pas'], 'es-ES': ['Restablecer', 'Intervalo', 'Paso'],
+  'pt-BR': ['Redefinir', 'Intervalo', 'Passo'], 'ru-RU': ['Сбросить', 'Диапазон', 'Шаг'],
+} satisfies Record<RedevenLocale, [string, string, string]>;
+
+export function TextScaleControl(props: {
+  locale: RedevenLocale; label: string; active: boolean; min: number; max: number; step: number;
+  value: number; onChange: (value: number) => void;
+}) {
+  const [invalid, setInvalid] = createSignal(false);
+  const hintID = createUniqueId();
+  const label = (index: number) => scaleLabels[props.locale][index];
+  const commit = (input: HTMLInputElement) => {
+    if (!props.active) return;
+    const valid = input.value !== '' && input.validity.valid;
+    setInvalid(!valid);
+    if (valid) props.onChange(input.valueAsNumber);
+    input.value = String(props.value);
+  };
+  return <div class="min-w-0 space-y-1">
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex w-28 max-w-full items-center gap-2 text-xs">
+        <Input type="number" aria-label={props.label} min={props.min} max={props.max} step={props.step}
+          aria-describedby={invalid() ? hintID : undefined} value={props.value} disabled={!props.active}
+          onInput={() => setInvalid(false)} onChange={event => commit(event.currentTarget)} />
+        <span aria-hidden="true">%</span>
+      </div>
+      <Button variant="ghost" size="sm" disabled={!props.active || props.value === 100 && !invalid()}
+        aria-label={`${label(0)} · ${props.label} 100%`} onClick={() => { setInvalid(false); props.onChange(100); }}>{label(0)}</Button>
+    </div>
+    <Show when={invalid()}><p id={hintID} class="text-xs text-destructive" role="alert">
+      {label(1)} {props.min}%–{props.max}% · {label(2)} {props.step}%
+    </p></Show>
+  </div>;
 }

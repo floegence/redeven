@@ -56,7 +56,8 @@ for (const width of [390, 1280]) {
     expect(key.value).toBe('');
     expect(key.placeholder).toMatch(/•/);
     expect(document.querySelector('input[placeholder="model-name"]')).toBeNull();
-    await userEvent.selectOptions(page.getByRole('combobox', { name: copy.baseURL, exact: true }), 'https://api.kimi.ai/coding/v1');
+    await userEvent.click(page.getByRole('combobox', { name: copy.baseURL, exact: true }));
+    await userEvent.click(page.getByRole('option', { name: copy.kimiCode.global, exact: true }));
     await userEvent.click(page.getByRole('button', { name: copy.saveProvider, exact: true }));
     expect(confirm).toHaveBeenCalledTimes(1);
     const saved = confirm.mock.calls[0][0] as FlowerProviderDraft;
@@ -126,7 +127,8 @@ for (const surface of ['env', 'desktop'] as const) for (const [locale, width, da
     await userEvent.keyboard('{Escape}');
     await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
     await userEvent.fill(secret(), 'subscription-fixture');
-    await userEvent.selectOptions(page.getByRole('combobox', { name: localized.baseURL, exact: true }), 'https://api.kimi.ai/coding/v1');
+    await userEvent.click(page.getByRole('combobox', { name: localized.baseURL, exact: true }));
+    await userEvent.click(page.getByRole('option', { name: localized.kimiCode.global, exact: true }));
     const model = backendModelsForProviderType('kimi_code').find(model => model.model_name === 'k3.1-pro')!;
     await userEvent.click(page.getByRole('checkbox', { name: model.display_name!, exact: true }).element().closest('label')!);
     await userEvent.click(platform);
@@ -135,7 +137,7 @@ for (const surface of ['env', 'desktop'] as const) for (const [locale, width, da
     await userEvent.click(subscription);
     await userEvent.click(brand);
     expect(secret().value).toBe('subscription-fixture');
-    await expect.element(page.getByRole('combobox', { name: localized.baseURL, exact: true })).toHaveValue('https://api.kimi.ai/coding/v1');
+    await expect.element(page.getByRole('combobox', { name: localized.baseURL, exact: true })).toHaveTextContent(localized.kimiCode.global);
     await expect.element(page.getByRole('checkbox', { name: model.display_name!, exact: true })).toBeChecked();
     const modelsInfo = page.getByRole('button', { name: localized.recommendedModelsTitle, exact: true });
     await userEvent.click(modelsInfo);

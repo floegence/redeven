@@ -99,3 +99,4 @@
 .host-access-system .host-access-permission-destination,.host-access-system .floe-settings-disclosure__content>p{margin:0;line-height:1.6;}
 .host-access-recovery-step .floe-setting-row__control,.host-access-recovery-step .host-access-actions{justify-content:flex-end;}
 .host-access-picture{margin:0 12px 12px;}
+.host-access-picture--error .floe-settings-disclosure__description{color:color-mix(in srgb,var(--error) 75%,var(--foreground));}

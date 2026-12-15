@@ -324,6 +324,59 @@ it('retains a failed connection-only draft for retry and resets advanced options
   expect(document.querySelector<HTMLDetailsElement>('[role="dialog"] details')?.open).toBe(false);
 });
 
+it.each(['cancel', 'close', 'escape', 'install'])('resets a validated skill import after %s and retains it on a temporary category switch', async action => {
+  const state = await mount();
+  const { t } = extensionI18n('en-US');
+  vi.mocked(state.adapter.validateSkillImport).mockResolvedValue({ resolved: [{ name: 'project', description: 'Project skill', repo: 'example/tools', ref: 'main', repo_path: 'project', target_dir: '/skills/project', target_skill_path: '/skills/project/SKILL.md', already_exists: true }] });
+  const open = page.getByRole('button', { name: t('skillsSettings.installFromGitHub'), exact: true });
+  await open.click();
+  const dialog = page.getByRole('dialog');
+  const source = dialog.getByRole('textbox', { name: t('skillsSettings.githubUrlLabel'), exact: true });
+  const overwrite = dialog.getByRole('checkbox');
+  const install = dialog.getByRole('button', { name: t('skillsSettings.install'), exact: true });
+  const url = 'https://github.com/example/tools/tree/main/project';
+  await source.fill(url);
+  await userEvent.click(overwrite.element().closest('label')!);
+  await dialog.getByRole('button', { name: t('skillsSettings.validate'), exact: true }).click();
+  await expect.element(install).toBeEnabled();
+  state.setActive(false);
+  await expect.element(dialog).not.toBeInTheDocument();
+  state.setActive(true);
+  await expect.element(source).toHaveValue(url);
+  await expect.element(install).toBeEnabled();
+  if (action === 'escape') await userEvent.keyboard('{Escape}');
+  if (action === 'close') await dialog.getByRole('button', { name: /close/i }).click();
+  if (action === 'cancel') await dialog.getByRole('button', { name: t('common.actions.cancel'), exact: true }).click();
+  if (action === 'install') await install.click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await open.click();
+  await expect.element(install).toBeDisabled();
+  await expect.element(overwrite).not.toBeChecked();
+  await expect.element(source).toHaveValue('');
+  expect(state.adapter.importSkills).toHaveBeenCalledTimes(action === 'install' ? 1 : 0);
+});
+
+it.each(['add', 'edit'])('shows the local save action after switching from remote sign-in on %s', async action => {
+  const state = await mount(390, false, 'en-US', false, 0, adapter => {
+    vi.mocked(adapter.listMCP).mockResolvedValue({ servers: [server], oauth_available: true });
+    Object.assign(adapter, { oauthMCP: vi.fn() });
+  });
+  await page.getByRole('tab', { name: 'MCP', exact: true }).click();
+  await page.getByRole('button', { name: action === 'add' ? 'Add server' : 'Edit server: Workspace tools', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: 'Authentication', exact: true }).click();
+  await page.getByRole('option', { name: 'Sign in', exact: true }).click();
+  await expect.element(dialog.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await dialog.getByRole('combobox').first().click();
+  await page.getByRole('option', { name: 'Local command', exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'Executable', exact: true }).fill('project-mcp');
+  const save = dialog.getByRole('button', { name: action === 'add' ? 'Add server' : 'Save', exact: true });
+  await expect.element(save).toBeEnabled();
+  await save.click();
+  expect(state.adapter.oauthMCP).not.toHaveBeenCalled();
+  expect(state.saveMCP).toHaveBeenCalledWith(expect.objectContaining({ transport: 'stdio', command: 'project-mcp' }));
+});
+
 it('adds a local command without naming it and discloses execution only for local connections', async () => {
   const state = await mount(390, true);
   await page.getByRole('tab', { name: 'MCP', exact: true }).click();
@@ -572,6 +625,54 @@ it('edits plugin credentials through named secret fields and clears them explici
   await expect.poll(() => state.adapter.plugins.credentials).toHaveBeenLastCalledWith({ id: 'install-1', revision: 1, component: 'mcp:workspace', values: {} });
 });
 
+it('ignores a late preparation receipt after dismissal', async () => {
+  let finish!: (op: Awaited<ReturnType<FlowerExtensionsAdapter['plugins']['prepare']>>) => void;
+  const state = await mount(390, false, 'en-US', false, 0, adapter => {
+    vi.mocked(adapter.plugins.prepare).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  });
+  await page.getByRole('tab', { name: 'Plugins', exact: true }).click();
+  const install = page.getByRole('button', { name: 'Install plugin', exact: true });
+  await install.click();
+  const source = page.getByRole('textbox', { name: 'GitHub repository', exact: true });
+  await source.fill('example/tools');
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect.element(source).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+  await expect.element(install).toBeEnabled();
+  await install.click();
+  await expect.element(source).toHaveValue('');
+  await source.fill('different/repository');
+  finish({ id: 'dismissed', kind: 'install', status: 'preparing', install_id: 'pending-install', expected_revision: 0, source: { type: 'github', repository: 'example/tools' }, expires_at: Date.now() + 60000 });
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  await expect.element(source).toHaveValue('different/repository');
+  expect(state.adapter.plugins.operation).not.toHaveBeenCalled();
+});
+
+it('locks the source and shows preparation progress until the same operation can be reviewed', async () => {
+  const op = { id: 'pending-operation', kind: 'install', status: 'preparing', install_id: 'pending-install', expected_revision: 0, source: { type: 'github' as const, repository: 'example/tools' }, expires_at: Date.now() + 60000 };
+  const state = await mount(390, false, 'en-US', false, 0, adapter => {
+    vi.mocked(adapter.plugins.prepare).mockResolvedValue(op);
+    vi.mocked(adapter.plugins.operation).mockRejectedValueOnce(new Error('Disconnected')).mockResolvedValueOnce({ ...op, status: 'failed' });
+  });
+  await page.getByRole('tab', { name: 'Plugins', exact: true }).click();
+  await page.getByRole('button', { name: 'Install plugin', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const source = dialog.getByRole('textbox', { name: 'GitHub repository', exact: true });
+  await source.fill('example/tools');
+  await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect.element(source).toBeDisabled();
+  const status = dialog.getByRole('status').element();
+  expect(status.getBoundingClientRect().height).toBeGreaterThan(10);
+  await expect.element(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
+  await page.screenshot({ path: '__screenshots__/flower-plugins/preparing-mobile.png' });
+  await dialog.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect.element(source).toBeEnabled();
+  expect(state.adapter.plugins.prepare).toHaveBeenCalledTimes(1);
+  expect(state.adapter.plugins.operation).toHaveBeenCalledTimes(2);
+  expect(state.adapter.plugins.operation).toHaveBeenLastCalledWith(op.id);
+});
+
 it('keeps a dismissed preparation closed when a poll finishes and allows resuming it', async () => {
   let finish: ((operation: Awaited<ReturnType<FlowerExtensionsAdapter['plugins']['operation']>>) => void) | undefined;
   const op = { id: 'pending-operation', kind: 'install', status: 'preparing', install_id: 'pending-install', expected_revision: 0, source: { type: 'github' as const, repository: 'example/tools' }, expires_at: Date.now() + 60000 };
@@ -707,6 +808,27 @@ it('retains failed source input and keeps the source dialog within a narrow view
   await page.screenshot({ path: '__screenshots__/flower-plugins/sources-320-zh-TW.png' });
   state.setAdmin(false);
   await expect.element(page.getByRole('button', { name: i18n.t('plugins.addSource'), exact: true })).not.toBeInTheDocument();
+});
+
+it('fits localized skill controls and keeps secondary actions available in narrow settings', async () => {
+  const { t } = extensionI18n('de-DE');
+  const state = await mount(320, true, 'de-DE', false, 0, adapter => {
+    vi.mocked(adapter.listSkills).mockResolvedValue({ catalog_version: 2, skills: [{ ...skills[0], scope: 'agent_plugin', plugin_id: 'install-1', plugin_name: 'review-tools' }] });
+  }, true);
+  const manage = page.getByRole('button', { name: t('plugins.manage'), exact: true });
+  await expect.element(manage).toBeVisible();
+  expect(manage.element().scrollWidth).toBeLessThanOrEqual(manage.element().clientWidth + 1);
+  const toolbar = host.querySelector<HTMLElement>('.flower-extension-toolbar')!;
+  expect(toolbar.getBoundingClientRect().height).toBeLessThan(110);
+  noOverflow();
+  const menu = page.getByRole('button', { name: t('actions', { name: t('skillsSettings.title') }), exact: true });
+  await menu.click();
+  await page.getByRole('menuitem', { name: t('skillsSettings.reload'), exact: true }).click();
+  await expect.poll(() => state.adapter.listSkills).toHaveBeenCalledWith(true);
+  await menu.click();
+  await page.screenshot({ path: '__screenshots__/flower-extensions/skills-menu-320-de-DE.png' });
+  await page.getByRole('menuitem', { name: t('skillsSettings.installFromGitHub'), exact: true }).click();
+  await expect.element(page.getByRole('dialog')).toBeVisible();
 });
 
 it('opens the same plugin owner repeatedly from its skill projection', async () => {

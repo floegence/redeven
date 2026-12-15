@@ -128,21 +128,7 @@
   background: transparent;
 }
 
-.runtime-status-details {
-  margin-top: -.75rem;
-  font-size: .75rem;
-  color: var(--redeven-settings-note-fg);
-}
-
-.runtime-status-details > summary {
-  width: fit-content;
-  cursor: pointer;
-  list-style: none;
-}
-
-.runtime-status-details > summary::-webkit-details-marker { display: none; }
-.runtime-status-details > summary::before { content: '›'; display: inline-block; margin-right: .35rem; transition: transform 120ms ease; }
-.runtime-status-details[open] > summary::before { transform: rotate(90deg); }
+.runtime-status-details { margin-top: -.75rem; }
 
 @container redeven-settings (max-width: 600px) {
   .redeven-settings-shell .redeven-settings-page {
@@ -163,24 +149,10 @@
   .redeven-settings-resource-toolbar { gap: 8px; }
 }
 
-.redeven-settings-shell .runtime-status-details > summary::before { transition: transform var(--floe-duration-fast) var(--floe-ease-out); }
 .redeven-settings-shell .redeven-settings-page .host-access-feature-row .floe-setting-row__control { width: auto; max-width: none; }
-@media (prefers-reduced-motion: reduce) {
-  .redeven-settings-shell .runtime-status-details > summary::before { transition: none; }
-}
+.redeven-settings-related .redeven-settings-related-link { width: 100%; min-height: 44px; justify-content: space-between; padding-inline: 16px; }
+.redeven-settings-related-link + .redeven-settings-related-link { border-top: 1px solid var(--border); }
 
-@media (prefers-reduced-motion: reduce) {
-  .runtime-status-details > summary::before { transition: none; }
-}
-
-/* Product page scale follows the approved reference. Floe owns interaction. */
-.redeven-settings-shell .floe-settings-layout__sidebar { width: 220px; border-inline-end: 0; }
-.redeven-settings-shell .floe-settings-navigation__search { padding: 12px 12px 8px; }
-.redeven-settings-shell input.redeven-settings-search { padding-inline: 32px 28px; }
-.redeven-settings-shell .floe-settings-navigation__groups { padding: 0 10px 20px; }
-.redeven-settings-shell .floe-settings-navigation__label { padding: 12px 10px 4px; font-size: var(--floe-type-caption); font-weight: 500; letter-spacing: .025em; text-transform: uppercase; }
-.redeven-settings-shell .floe-settings-navigation__group + .floe-settings-navigation__group { margin-top: 7px; }
-.redeven-settings-shell .floe-settings-navigation__item { min-height: var(--floe-row-height); margin-block: 0; padding: 4px 10px; gap: 8px; font-size: var(--floe-type-control); }
 .redeven-settings-shell .redeven-settings-page h1 { font-size: var(--floe-type-heading); line-height: 1.375rem; letter-spacing: 0; font-weight: 500; }
 .redeven-settings-shell .floe-settings-section[data-settings-variant='page'] > .floe-settings-section__header { margin-bottom: 16px; }
 .redeven-settings-shell .floe-settings-section[data-settings-variant='page'] > .floe-settings-section__header .floe-settings-section__heading > p { margin-top: 4px; font-size: var(--floe-type-supporting); line-height: 18px; }
@@ -210,18 +182,25 @@
 .settings-copy-value { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .settings-copy-value code { min-width: 0; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; }
 .settings-copy-value button { flex-shrink: 0; }
+:is(.settings-copy-value, .storage-detail-location, .storage-flower-location-path, .storage-task-meta) code { user-select: text; }
+:is(.settings-copy-value, .storage-detail-location, .storage-flower-location-path):has(> .settings-copy-error) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 6px;
+}
+.settings-copy-error { grid-column: 1 / -1; flex-basis: 100%; color: var(--destructive); font-size: var(--floe-type-caption); white-space: normal; overflow-wrap: anywhere; }
 .settings-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .settings-row-actions > button { flex-shrink: 0; }
 .runtime-filesystem-root .floe-setting-row__label p { overflow-wrap: anywhere; font-family: var(--font-mono); }
 .settings-port-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .settings-port-pair { display: flex; align-items: center; gap: 8px; }
 .settings-port-pair input { width: 88px; min-width: 0; height: var(--floe-control-height-md); font-size: 12px; }
-.settings-technical-details { color: var(--redeven-settings-note-fg); font-size: 12px; }
-.settings-technical-details > summary { cursor: pointer; min-height: 32px; padding: 6px 8px; border-radius: 6px; }
-.settings-technical-details > summary:hover { background: var(--redeven-settings-row-hover-bg); }
-.settings-technical-details > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-@media (pointer: coarse) { .settings-technical-details > summary { min-height: 44px; } }
-.settings-technical-details > .floe-settings-list { margin-top: 12px; }
+:is(.settings-technical-details, .runtime-status-details) { color: var(--redeven-settings-note-fg); font-size: 12px; }
+:is(.settings-technical-details, .runtime-status-details) > summary { list-style: none; cursor: pointer; min-height: 32px; padding: 6px 8px; border-radius: 6px; }
+:is(.settings-technical-details, .runtime-status-details) > summary:hover { background: var(--redeven-settings-row-hover-bg); }
+:is(.settings-technical-details, .runtime-status-details) > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (pointer: coarse) { :is(.settings-technical-details, .runtime-status-details) > summary { min-height: 44px; } }
+:is(.settings-technical-details, .runtime-status-details) > .floe-settings-list { margin-top: 12px; }
 .settings-provider-row + .settings-provider-row { border-top: 1px solid var(--redeven-settings-divider); }
 .settings-provider-details { padding: 0 12px 12px; }
 .settings-skill-details { margin-top: 10px; }
@@ -324,4 +303,11 @@
 }
 @media (pointer: coarse) {
   .codespaces-settings .browser-editor-setup__method-option { min-height: 44px; }
+}
+
+:is(.settings-technical-details, .runtime-status-details) > summary::-webkit-details-marker { display: none; }
+:is(.settings-technical-details, .runtime-status-details) > summary::before { content: '›'; display: inline-block; margin-inline-end: .5rem; }
+:is(.settings-technical-details, .runtime-status-details)[open] > summary::before { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.settings-technical-details, .runtime-status-details) > summary::before { transition: transform var(--floe-duration-fast) var(--floe-ease-out); }
 }

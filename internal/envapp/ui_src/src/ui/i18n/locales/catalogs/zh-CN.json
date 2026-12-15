@@ -1,5 +1,5 @@
 {
-  "profileLink": {"title":"关联个人偏好","detail":"将此登录与桌面端关联，共用目录收藏和导航偏好。解除关联后恢复此登录原有的偏好。","request":"与桌面端配对","code":"配对码","linked":"正在使用桌面端偏好","unlink":"解除关联","review":"核对登录身份","approve":"共享偏好","expires":"请在 {time} 前到桌面端输入此码。","failed":"关联更新失败。请检查配对码并刷新。"},
+  "profileLink": { "reviewExpires": "核对结果在 {time} 前有效","title":"关联个人偏好","detail":"将此登录与桌面端关联，共用目录收藏和导航偏好。解除关联后恢复此登录原有的偏好。","request":"与桌面端配对","code":"配对码","linked":"正在使用桌面端偏好","unlink":"解除关联","review":"核对登录身份","approve":"共享偏好","expires":"请在 {time} 前到桌面端输入此码。","failed":"关联更新失败。请检查配对码并刷新。"},
   "terminalLayoutLimit": "终端布局已达上限，请使用现有窗格。",
   "terminalPlacement": {"unavailable":"终端暂不可用","move":"移动到终端窗口","detach":"从视图移除","find":"查找已有终端","remove":"移除“{title}”？","end":"结束会话并移除","consequence":"将结束的会话数：{count}"},
   "flowerIsland": {"unreadResults":"未读结果","viewAll":"查看全部会话","all":"全部","active":"进行中","waiting":"待交互","resume":"继续对话"},
@@ -204,7 +204,7 @@
       "permission": "权限",
       "workingDirectory": "工作目录",
       "adopt": "按这些设置接管",
-      "confirmDelete": "确认删除规范线程"
+      "confirmDelete": "删除会话？"
     },
     "storage": {
       "backingUp": "正在备份你的对话",
@@ -368,7 +368,7 @@
     "targetUnavailable": "此设置目标已不可用。",
     "operationUnknown": "尚未确认操作结果。请刷新查看状态，再进行其他更改。",
     "conversationDefaults": {
-      "title": "个人会话默认值",
+      "title": "我的新对话默认值",
       "description": "新会话使用记住的模型、推理选项和工作目录。在输入区选择时也会更新这些默认值。",
       "environmentDirectory": "使用环境工作目录"
     },
@@ -2557,6 +2557,7 @@
     "originalImage": "原始截图"
   },
   "runtimeStatus": {
+    "sampledAt": "采样于 {time}",
     "title": "运行时状态",
     "description": "此运行时的版本、健康状态和维护控制。",
     "restartAction": "重启",
@@ -2666,6 +2667,8 @@
     "defaultInfo": "默认 (info)"
   },
   "codeRuntime": {
+    "refreshEditor": "刷新编辑器状态",
+    "statusReadFailed": "无法读取编辑器状态。",
     "title": "Browser Editor",
     "description": "管理 Codespaces 使用的浏览器端编辑器。",
     "unavailable": "不可用",
@@ -2901,7 +2904,7 @@
   },
   "permissionPolicy": {
     "title": "权限策略",
-    "description": "控制读取、写入与执行权限。保存后的更改会在手动重启后生效。",
+    "description": "手动重启运行时后，完整策略才会生效。保存时，失去访问权限的远程桌面会话将立即断开。",
     "manualRestartRequired": "需要手动重启",
     "saveFailed": "保存失败。",
     "localMaxDescription": "此运行时的全局权限上限。用户和应用程序规则受到这些限制。",
@@ -2989,6 +2992,7 @@
     }
   },
   "codespacesSettings": {
+    "invalidRange": "请输入 1024 至 65535 之间的整数，起始端口须小于结束端口。",
     "title": "Codespaces 端口",
     "description": "配置 Codespaces 实例使用的端口范围。",
     "portRange": "端口范围",
@@ -3219,6 +3223,9 @@
       "general": "常规",
       "credentials": "凭据",
       "dockerCLI": "Docker CLI",
+      "mapKeyInvalid": "请输入非空且不重复的名称。",
+      "proxySyncInvalid": "请在“高级”中修正配置文档，以同步代理设置。",
+      "changedSettings": "已修改的设置",
       "dockerCLIInvalid": "Docker CLI 配置文件格式无效，请先修正 JSON 后再在 Redeven 中编辑。",
       "dockerCLIScope": "控制当前用户的 Docker CLI 行为；命令行参数和环境变量可能覆盖这些值。",
       "currentContext": "默认 context",
@@ -4098,7 +4105,20 @@
         "resetSection": "重置当前分区",
         "resetAll": "全部重置",
         "saveDetails": "保存信息",
-        "stopBeforeApply": "停止服务后应用",
+        "stopBeforeApply": "停止服务",
+        "stoppedReview": "服务已停止，请检查更改。",
+        "runtimeConfiguration": "运行配置",
+        "rebuildRequired": "需要重新构建",
+        "noRebuild": "无需重新构建",
+        "unsavedSingle": "{count} 个分区尚未保存",
+        "composeService": "Compose 服务",
+        "engineDefault": "默认值",
+        "useDefault": "使用默认值",
+        "memoryUnit": "{name}单位",
+        "removeItem": "移除{name}",
+        "chooseMount": "为 {name} 选择主机目录",
+        "mountType": "挂载类型",
+        "tmpfsOptions": "tmpfs 选项",
         "preflight": "检查更改",
         "apply": "应用配置",
         "operationRunning": "正在应用配置 · {current}/{total}",
@@ -6770,6 +6790,8 @@
       "desktopMissingComponents": "缺少的组件",
       "desktopInstallTitle": "安装系统组件",
       "desktopInstallWithFlower": "让 Flower 安装",
+      "desktopOpenFlower": "打开 Flower",
+      "desktopConversationHint": "在此环境的会话中，请 Flower 安装缺少的桌面组件。",
       "desktopFlowerHint": "Flower 将在此环境中开启独立对话处理安装，当前对话会保留。",
       "desktopRepairUnavailable": "无法启动 Flower 安装对话。请检查模型和环境连接后重试。",
       "desktopFlowerPrompt": "请在当前运行时所在主机上准备 Computer Use 的 Linux 私有桌面。检查当前状态，安装或修复所需组件，并验证 X11、D-Bus、辅助功能和截图是否可用。保留现有数据和配置；更改自定义组件路径前先询问我。遵循现有权限和审批机制。不要在对话或工具调用中索取密码等机密；如果无法进行私密的系统授权，请停止并说明。报告实际结果和剩余阻碍。",
@@ -7572,6 +7594,9 @@
       },
       "connections": {
         "title": "连接",
+        "application": "应用",
+        "reviewExpired": "审批已过期，请重新核对连接后再批准。",
+        "inventoryFailed": "无法加载已安装的应用。",
         "connector": "连接器",
         "destination": "目标地址",
         "scope": "作用域",
@@ -8334,6 +8359,25 @@
     "componentSettings": "组件设置"
   },
   "settingsDesign": {
+    "publicUserID": "用户公开 ID",
+    "applicationID": "应用标识",
+    "subjectRequired": "请输入标识，或移除此规则。",
+    "duplicateSubject": "此标识已有规则。",
+    "lowerPermission": "移除“{permission}”权限？",
+    "limitImpact": "保存后，相关规则将移除此权限，失去访问权限的远程桌面会话将立即断开。",
+    "applyLimit": "应用限制",
+    "viewConfigLocation": "查看配置文件位置",
+    "copyManually": "复制失败，请选择文本手动复制。",
+    "reconnectStorage": "请重新连接环境后查看存储。",
+    "settingsReadFailed": "无法读取设置，请重试。",
+    "deleteOrphanWarning": "此会话及其历史记录将被永久删除。此操作无法撤销。",
+    "personalScope": "我的终端偏好",
+    "widgetScope": "此 Workbench 组件",
+    "currentScope": "当前会话",
+    "newSessionScope": "新会话默认值",
+    "validKey": "有效",
+    "expiredKey": "已过期",
+    "copyTimestamp": "复制 Unix 时间戳",
     "editDirectory": "编辑目录",
     "availableEditorVersion": "可供新启动的 Codespaces 使用。",
     "computerRoot": "计算机",
@@ -8611,6 +8655,8 @@
     "restorePermissions": "恢复授权后，即可继续使用应用。",
     "beforeUse": "完成设置后，即可在这里打开应用。",
     "nativeReady": "已可直接打开本机应用，无需屏幕录制或辅助功能权限。",
+    "pictureSaveFailed": "未能保存画面设置。",
+    "enableApplications": "开启应用访问",
     "showApplications": "开启并查看应用",
     "updateFailed": "暂时无法确认更新结果，请刷新查看当前状态。",
     "useMode": "使用方式",

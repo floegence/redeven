@@ -31,6 +31,8 @@ export type EnvironmentSettingsSession<C> = Readonly<{
   access_error: Extract<DesktopSettingsResult, { ok: false }> | null;
   saving: 'connection' | 'access' | null;
   authority_revoked?: boolean;
+  password_step_dirty?: boolean;
+  route_dirty?: boolean;
   access_save_intent?: 'save' | 'restart';
   focus_two_factor?: boolean;
   focus_access?: AddressRecoveryTarget;
@@ -123,7 +125,7 @@ export function createEnvironmentSettingsController<C>(io: {
       const access = session()?.access;
       if (access && !session()?.saving) {
         const draft = updater(access.draft);
-        update({ access: { ...access, draft, dirty: desktopSettingsDraftRequiresRuntimeRestart(access.baseline_surface.draft, draft) } });
+        update({ access_error: null, access: { ...access, draft, dirty: desktopSettingsDraftRequiresRuntimeRestart(access.baseline_surface.draft, draft) } });
       }
     },
     resetAccess() {

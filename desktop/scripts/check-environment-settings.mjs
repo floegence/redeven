@@ -55,6 +55,19 @@ try {
     const dimensions = await page.locator('#ssh-settings-label, #ssh-settings-ssh_destination, #ssh-settings-ssh_port, #ssh-settings-auth_mode').evaluateAll(nodes => nodes.map(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height })));
     assert.ok(dimensions.every(size => Math.abs(size.width - dimensions[0].width) <= 1 && Math.abs(size.height - dimensions[0].height) <= 1), 'text, numeric and authentication controls share one field geometry');
   }
+  async function checkEditPosition(field, text) {
+    const discard = dialog.locator('.environment-settings-actions .environment-settings-discard:visible');
+    await field.focus();
+    await settleMotion();
+    const before = await field.boundingBox();
+    assert.equal(await discard.isDisabled(), true);
+    await field.fill(text);
+    await settleMotion();
+    const after = await field.boundingBox();
+    assert.ok(Math.abs(before.y - after.y) <= 0.5, `editing shifted the field from ${before.y} to ${after.y}`);
+    assert.equal(await discard.isEnabled(), true);
+    assert.equal(await discard.evaluate(element => element.scrollWidth > element.clientWidth + 1), false);
+  }
   async function switchTab(name, { reducedMotion = false } = {}) {
     const frames = await page.evaluate(async name => {
       const dialog = document.querySelector('.redeven-unified-settings-dialog');
@@ -110,7 +123,8 @@ try {
   await open('orange');
   assert.equal(await page.evaluate(() => window.settingsFixture.loads), 0);
   await capture('card-first-connection');
-  await page.locator('#ssh-settings-label').fill('Unsaved orange');
+  await checkEditPosition(page.locator('#ssh-settings-label'), 'Unsaved orange');
+  await capture('card-first-connection-edited');
   await switchTab('Access & security');
   await dialog.getByText('Current connection', { exact: true }).waitFor();
   await capture('card-first-access-success');
@@ -241,7 +255,7 @@ try {
   await dialog.locator('.redeven-endpoint-listener summary').click();
   await dialog.locator('.redeven-address-group--summary > summary').first().click();
   await dialog.getByRole('button', { name: 'Share connection', exact: true }).first().click();
-  const addressFilter = dialog.locator('input[type="search"]');
+  const addressFilter = dialog.locator('.redeven-address-filter input[type="search"]');
   await addressFilter.fill('192.168');
   await addressFilter.evaluate(input => { input.focus(); input.setSelectionRange(2, 5); });
   await settleMotion();
@@ -254,7 +268,7 @@ try {
     const status = dialog.querySelector('.environment-access-status');
     const overview = dialog.querySelector('.environment-access-overview');
     window.healthRefreshEvidence = { dialog, body, overview, status, statusText: status.textContent, tone: status.dataset.statusTone,
-      workflow: dialog.querySelector('.access-workflow'), filter: dialog.querySelector('input[type="search"]'),
+      workflow: dialog.querySelector('.access-workflow'), filter: dialog.querySelector('.redeven-address-filter input[type="search"]'),
       listener: dialog.querySelector('.redeven-endpoint-listener'), qr: dialog.querySelector('.redeven-endpoint-qr-panel'),
       rows: [...dialog.querySelectorAll('[data-endpoint-id]')], scroll: body.scrollTop, viewport, addressScroll: viewport?.scrollTop,
       geometry: [dialog, overview].map(node => { const r = node.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }) };
@@ -266,7 +280,7 @@ try {
       const rows = [...dialog.querySelectorAll('[data-endpoint-id]')];
       return { sameNodes: old.dialog === dialog && old.overview === dialog.querySelector('.environment-access-overview')
         && old.workflow === dialog.querySelector('.access-workflow') && old.listener === dialog.querySelector('.redeven-endpoint-listener')
-        && old.qr === dialog.querySelector('.redeven-endpoint-qr-panel') && old.filter === dialog.querySelector('input[type="search"]')
+        && old.qr === dialog.querySelector('.redeven-endpoint-qr-panel') && old.filter === dialog.querySelector('.redeven-address-filter input[type="search"]')
         && rows.length === old.rows.length && rows.every((row, index) => row === old.rows[index]),
         expanded: old.listener.open, qrVisible: !!old.qr, focused: document.activeElement === old.filter,
         filter: old.filter.value, selection: [old.filter.selectionStart, old.filter.selectionEnd],
@@ -342,6 +356,10 @@ try {
         assert.ok(field.controlLeft >= field.left && field.controlRight <= field.right + 1, `${kind} control stays within its row`);
         if (width === 1280) assert.ok(field.controlLeft >= field.labelRight, `${kind} label precedes its control`);
       }
+      if (kind !== 'gateway') {
+        const field = dialog.locator('.environment-connection-field input:visible').first();
+        await checkEditPosition(field, 'Edited name');
+      }
       await capture(`connection-${kind}-${width}`);
       await close();
       report.cases.push(`${kind}-connection-layout-${width}`);
@@ -404,7 +422,7 @@ try {
     await page.locator('#ssh-settings-auth_mode').waitFor();
     assert.equal(await page.getByRole('listbox').count(), 0, 'returning never revives an authentication popup');
     assert.equal(await page.locator('#ssh-settings-ssh_destination').inputValue(), 'orange');
-    await page.locator('#ssh-settings-label').fill('Retained draft');
+    await checkEditPosition(page.locator('#ssh-settings-label'), 'Retained draft');
     const input = await page.locator('#ssh-settings-label').elementHandle();
     await page.setViewportSize({ width: width === 1280 ? 320 : 1280, height: 900 });
     await settleMotion();
@@ -413,6 +431,12 @@ try {
     await page.setViewportSize({ width, height: 900 }); await settleMotion();
     assert.equal(await dialog.evaluate(element => element.scrollWidth > element.clientWidth + 1), false);
     assert.equal(await page.evaluate(() => window.settingsFixture.requests.length), 0, 'layout and navigation never save or start a runtime');
+    if (width === 320) {
+      const lines = await dialog.locator('.environment-settings-actions:visible > button').evaluateAll(buttons => new Set(buttons.map(button => Math.round(button.getBoundingClientRect().top + button.getBoundingClientRect().height / 2))).size);
+      assert.ok(lines <= 2, `${locale}: connection actions require ${lines} rows`);
+      const truncated = await dialog.locator('[role=tab] > span').evaluateAll(labels => labels.some(label => label.scrollWidth > label.clientWidth + 1));
+      assert.equal(truncated, false, `${locale}: both tab labels should fit`);
+    }
     await capture(`details-${locale}-${mode}-${width}`);
     const parent = dialog.locator('[data-settings-parent]');
     assert.equal(await parent.isVisible(), true, 'resource has a header parent action');
@@ -420,11 +444,36 @@ try {
     await parent.click(); await list.waitFor();
     assert.equal(await dialog.locator('[data-settings-parent]').count(), 0, 'category root has no redundant Back');
     assert.equal(await page.evaluate(() => window.settingsFixture.loads), readsBeforeParent, 'parent navigation performs no access request');
-    await row.click(); await page.locator('#ssh-settings-label').waitFor();
+    assert.equal(await row.getByText(i18n.t('settings.unsavedChanges'), { exact: true }).isVisible(), true);
+    if (locale === 'zh-CN' && mode === 'light') {
+      await list.getByRole('button').filter({ hasText: 'Long environment identity' }).click();
+      await capture(`switch-draft-${width}`);
+      await dialog.getByRole('button', { name: i18n.t('settings.continueEditing'), exact: true }).click();
+    } else await row.click();
+    await page.locator('#ssh-settings-label').waitFor();
     assert.equal(await page.locator('#ssh-settings-label').inputValue(), 'Retained draft', 'returning to the same resource retains its draft');
     report.cases.push(`grouped-list-aligned-fields-${locale}-${mode}-${width}`);
     await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'detached' });
   }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(new URL('environment-settings.html?locale=zh-CN&mode=light', report.url).href);
+  const zh = createDesktopI18n('zh-CN');
+  await page.getByRole('button', { name: zh.t('settings.unifiedTitle'), exact: true }).click();
+  const navigation = dialog.locator('.floe-settings-navigation__item');
+  await navigation.nth(2).click();
+  const runtime = dialog.locator('[data-settings-runtime-feedback]:visible');
+  await runtime.getByRole('button').waitFor();
+  await runtime.getByText(zh.t('environmentFacts.localEnvironment'), { exact: true }).waitFor();
+  await capture('runtime-status-zh-CN');
+  await navigation.filter({ hasText: zh.t('settings.settingsWindowTitle') }).click();
+  await page.evaluate(value => window.settingsFixture.publish(value), { ...snapshot, environments: snapshot.environments.map(entry => entry.label === 'other'
+    ? { ...entry, label: 'orange', gateway_label: '北区 Gateway', kind: 'gateway_environment', can_edit: false } : entry) });
+  const readOnly = dialog.locator('.environment-settings-list button').filter({ hasText: '北区 Gateway' });
+  await readOnly.waitFor();
+  assert.equal(await readOnly.isDisabled(), true);
+  await capture('duplicate-environments-zh-CN');
+  assert.equal(await page.evaluate(() => window.settingsFixture.requests.length), 0);
+  report.cases.push('runtime-feedback-and-duplicate-read-only-environment');
   assert.deepEqual(report.errors, []);
   report.status = 'passed';
   console.log(`Environment card settings passed: ${report.cases.length} browser scenarios. Evidence: ${output}`);

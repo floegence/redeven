@@ -1,4 +1,7 @@
 import '../../../index.css';
+import '../../flower-feature.css';
+import { createEnvLocalFlowerSurfaceAdapter } from '../../flower/envLocalFlowerSurfaceAdapter';
+import { modelDirectoryWireFixture } from '../../../test/modelDirectoryWireFixture';
 import { FloeProvider, builtInShellThemePresets, useTheme } from '@floegence/floe-webapp-core';
 import { ErrorBoundary, Show, createSignal, onMount } from 'solid-js';
 import { render } from 'solid-js/web';
@@ -12,7 +15,11 @@ import type { AgentSettingsResponse, AIConfig, AIModelProfile } from './types';
 import { FlowerSection } from './sections/FlowerSection';
 
 const request = vi.hoisted(() => vi.fn());
-vi.mock('../../services/localApi', async importOriginal => ({ ...await importOriginal<typeof import('../../services/localApi')>(), fetchLocalApiJSON: request }));
+vi.mock('../../services/sessionHTTP', async importOriginal => ({
+  ...await importOriginal<typeof import('../../services/sessionHTTP')>(),
+  fetchSessionHTTP: async (url: string, init: RequestInit) => Response.json(await request(url, init)),
+}));
+vi.mock('../../services/controlplaneApi', async importOriginal => ({ ...await importOriginal<typeof import('../../services/controlplaneApi')>(), getLocalRuntime: async () => null }));
 let dispose: (() => void) | undefined;
 let host: HTMLDivElement;
 afterEach(() => { dispose?.(); host?.remove(); request.mockReset(); });
@@ -47,6 +54,9 @@ async function mount(width = 1000, canAdmin = true, locale: RedevenLocale = 'en-
   let failNextSave = false;
   const bundles: Record<string, unknown>[] = [];
   request.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/settings')) return settings();
+    if (url.endsWith('/global_rules')) return { text: '', revision: '' };
+    if (url.endsWith('/conversation_preferences')) return { revision: 0, reasoning_by_model: {} };
     if (url.endsWith('/chatgpt/accounts')) return { accounts: {}, saved_accounts: registry };
     if (url.endsWith('/chatgpt/start')) return { id: 'new-login', state: 'waiting' };
     if (url.endsWith('/chatgpt/status')) {
@@ -55,7 +65,7 @@ async function mount(width = 1000, canAdmin = true, locale: RedevenLocale = 'en-
     }
     if (url.endsWith('/chatgpt/cancel')) return {};
     if (url.endsWith('/ai/model_catalog')) return { models: [{ model_name: 'gpt-6.1-sol', context_window: 128000 }] };
-    if (url.endsWith('/ai/models')) return options.directory ?? { models: [] };
+    if (url.split('?')[0].endsWith('/ai/models')) return options.directory ?? modelDirectoryWireFixture(settings());
     if (url.endsWith('/current_model')) {
       const body = JSON.parse(String(init?.body));
       if (failNextSave) { failNextSave = false; throw new Error('Model save unavailable'); }
@@ -64,7 +74,8 @@ async function mount(width = 1000, canAdmin = true, locale: RedevenLocale = 'en-
     if (url.endsWith('/provider_bundle')) {
       const body = JSON.parse(String(init?.body)); bundles.push(body);
       if (failNextSave) { failNextSave = false; throw new Error('Provider save unavailable'); }
-      return { settings: { ...settings(), ai: { ...settings().ai, ...body.model_profile } } };
+      setSettings(previous => ({ ...previous, ai: { ...previous.ai, ...body.model_profile } }));
+      return { settings: settings() };
     }
     throw new Error(`Unexpected local request: ${url}`);
   });
@@ -72,7 +83,12 @@ async function mount(width = 1000, canAdmin = true, locale: RedevenLocale = 'en-
   const ctx = {
     settings, mutateSettings: setSettings, canInteract: () => true, canAdmin: admin,
     notify: { error: vi.fn(), success: vi.fn() },
-    env: { env_id: () => 'environment', env: () => null, bumpSettingsSeq: vi.fn(), aiReadinessController: {
+    protocol: { status: () => 'connected' },
+    env: { env_id: () => 'environment', env: () => null, bumpSettingsSeq: vi.fn(),
+      createSettingsFlowerAdapter: async ({ signal, isAvailable }: { signal: AbortSignal; isAvailable: () => boolean }) => createEnvLocalFlowerSurfaceAdapter({
+        envPublicID: 'environment', envLabel: 'Environment', rpc: { ai: {} } as never, signal, isAvailable,
+      }),
+      aiReadinessController: {
       snapshot: () => ready, loading: () => false, retryPending: () => false, busyStartedAt: () => null,
       startupElapsedMs: () => null, longStartupReadySequence: () => 0,
     } },
@@ -116,7 +132,7 @@ for (const catalogFailure of [false, true]) {
       provider_defaults: { deepseek: [{ model_name: 'deepseek-v4-pro', context_window: 1_000_000 }] },
       provider_catalogs: { account: [{ model_name: 'gpt-6.1-sol', context_window: 128000, max_output_tokens: 16000 }] },
     } });
-    await expect.poll(() => request.mock.calls.some(([url]) => url.endsWith('/ai/models'))).toBe(true);
+    await expect.poll(() => request.mock.calls.some(([url]) => url.split('?')[0].endsWith('/ai/models'))).toBe(true);
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(host.querySelector('[data-settings-entry-error]')).toBeNull();
     expect(models().textContent).toContain('missing-model');
@@ -182,20 +198,21 @@ it('persists enablement, retains the default and account identity, and rolls bac
 
 it('keeps narrow global Env settings readable and disables administrative controls for readers', async () => {
   const { bundles } = await mount(340, false);
-  const panel = host.querySelector<HTMLElement>('[data-flower-settings-panel="models"]')!;
+  const panel = host.querySelector<HTMLElement>('.flower-settings-environment')!;
   expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
-  for (const button of panel.querySelectorAll<HTMLButtonElement>('button:not(.flower-settings-provider-disclosure)')) expect(button.disabled).toBe(true);
+  for (const button of panel.querySelectorAll<HTMLButtonElement>('.flower-settings-current-model button, .flower-settings-providers-section button:not(.flower-settings-provider-disclosure)')) expect(button.matches(':disabled')).toBe(true);
   const details = panel.querySelector<HTMLDivElement>('.flower-settings-provider-details')!;
   await userEvent.click(details.parentElement!.querySelector<HTMLButtonElement>('.flower-settings-provider-disclosure')!);
   await expect.poll(() => details.dataset.state).toBe('open');
   expect(details.getAttribute('aria-hidden')).toBe('false');
   const scroll = details.querySelector<HTMLElement>('.flower-settings-provider-table-scroll')!;
-  expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
+  expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+  expect(scroll.querySelectorAll('tbody td[data-label]')).toHaveLength(4);
   expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
   expect(bundles).toHaveLength(0);
 });
 
-it('saves a changed model from the edit action and restores the previous choice on failure', async () => {
+it('restores a failed model change on explicit revert and saves subsequent edits', async () => {
   const { settings, bundles, failSave } = await mount();
   const chooseLocal = async () => {
     await userEvent.click(host.querySelector<HTMLButtonElement>('.flower-settings-model-edit')!);
@@ -208,12 +225,15 @@ it('saves a changed model from the edit action and restores the previous choice 
   };
   failSave();
   await chooseLocal();
+  await expect.element(page.getByText('Provider save unavailable', { exact: true })).toBeVisible();
+  expect(settings().ai?.current_model_id).toBe('deepseek/deepseek-v4-flash-vision-exp');
+  await userEvent.click(page.getByRole('button', { name: 'Revert', exact: true }));
   await expect.poll(() => host.querySelector('.flower-settings-model-name')?.textContent).toBe('DeepSeek V4 Flash Vision Exp');
   await chooseLocal();
   await expect.poll(() => settings().ai?.current_model_id).toBe('local/agent');
   expect(document.querySelector('.flower-model-selection-dialog')).toBeNull();
   expect(host.querySelector('.flower-settings-model-name')?.textContent).toBe('agent');
-  expect(bundles).toHaveLength(0);
+  expect(bundles).toHaveLength(2);
 });
 
 it('uses one searchable model list in the polished global Env provider dialog', async () => {
@@ -236,7 +256,7 @@ it('uses one searchable model list in the polished global Env provider dialog', 
   if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: dialog, path: '__screenshots__/flower-env-provider-models.png' });
 });
 
-it('retains provider type editing and stored credentials in global Env settings', async () => {
+it('locks an established provider type and keeps stored credentials in global Env settings', async () => {
   const { settings, bundles } = await mount(1000, true, 'en-US', false, true);
   const handleRequests = request.getMockImplementation()!;
   request.mockImplementation((url: string, init?: RequestInit) => url.endsWith('/ai/model_catalog')
@@ -245,20 +265,18 @@ it('retains provider type editing and stored credentials in global Env settings'
   await userEvent.click(host.querySelector<HTMLButtonElement>('.flower-settings-provider-actions button:not([role="switch"])')!);
   await expect.element(page.getByRole('dialog')).toBeVisible();
   const dialog = document.querySelector<HTMLElement>('.flower-provider-dialog')!;
-  const nextType = dialog.querySelector<HTMLButtonElement>('[aria-controls=flower-provider-type-anthropic]');
-  expect(nextType).not.toBeNull();
-  await userEvent.click(nextType!);
-  expect(dialog.querySelector('[aria-controls=flower-provider-type-anthropic]')?.getAttribute('aria-current')).toBe('true');
+  expect(dialog.querySelector('.flower-provider-picker')).toBeNull();
+  expect(dialog.textContent).toContain('OpenAI-compatible');
   expect(dialog.querySelector<HTMLInputElement>('input[data-stored-secret]')?.value).toBe('');
   await userEvent.click(page.getByRole('button', { name: 'Sync model list', exact: true }));
   await userEvent.click((page.getByRole('checkbox', { name: 'claude-test', exact: true }).element() as HTMLInputElement).closest('label')!);
   await userEvent.click(page.getByRole('button', { name: 'Save provider', exact: true }));
   await expect.poll(() => bundles.length).toBe(1);
-  await expect.poll(() => settings().ai?.providers?.[0]?.type).toBe('anthropic');
+  expect(settings().ai?.providers?.[0]?.type).toBe('openai_compatible');
   expect(settings().ai?.providers?.[0]?.id).toBe('deepseek');
   expect(bundles[0].provider_api_key_patches).toEqual([]);
   expect(bundles[0].web_search_provider_key_patches).toEqual([]);
-  expect((bundles[0].model_profile as AIModelProfile).providers[0].model_selection?.selected_models).toEqual(['claude-test']);
+  expect((bundles[0].model_profile as AIModelProfile).providers[0].models).toContainEqual(expect.objectContaining({ model_name: 'claude-test' }));
 });
 
 it('saves discovered compatible models only after explicit capability completion and retains them on reopen', async () => {
@@ -277,7 +295,8 @@ it('saves discovered compatible models only after explicit capability completion
   expect(bundles).toHaveLength(0);
   await userEvent.fill(page.getByRole('spinbutton', { name: 'Context window', exact: true }), '32768');
   await userEvent.fill(page.getByRole('spinbutton', { name: 'Max output', exact: true }), '4096');
-  await userEvent.selectOptions(page.getByRole('combobox', { name: 'Tool calls', exact: true }), 'supported');
+  await userEvent.click(page.getByRole('combobox', { name: 'Tool calls', exact: true }));
+  await userEvent.click(page.getByRole('option', { name: 'Supported', exact: true }));
   await userEvent.click(page.getByRole('button', { name: 'Save provider', exact: true }));
   await expect.poll(() => bundles.length).toBe(1);
   expect(bundles[0].provider_api_key_patches).toEqual([]);
@@ -374,10 +393,7 @@ for (const local of [false, true]) it(`protects an open ${local ? 'local account
   await userEvent.click(page.getByRole('button', { name: 'Add provider', exact: true }));
   await userEvent.click(document.querySelector<HTMLButtonElement>('[aria-controls=flower-provider-type-openai]')!);
   setAdmin(false);
-  if (local) await expect.poll(() => document.querySelector('.flower-provider-workspace')).toBeNull();
-  else {
-    await expect.element(page.getByRole('button', { name: 'Save provider', exact: true })).toBeDisabled();
-    expect(document.querySelector<HTMLElement>('.flower-provider-workspace')!.matches(':disabled')).toBe(true);
-  }
+  await expect.poll(() => document.querySelector('.flower-provider-workspace')).toBeNull();
+  await expect.element(page.getByRole('button', { name: 'Add provider', exact: true })).toBeDisabled();
   expect(bundles).toHaveLength(0);
 });

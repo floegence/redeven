@@ -5,12 +5,27 @@ import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { ManagedServiceSettingsDrawer } from './ManagedServiceSettingsDrawer';
+import { I18nProvider } from '../i18n';
+import { REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY } from '../i18n/storageKey';
 
 const api = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('../services/localApi', () => ({ fetchLocalApiJSON: api.request }));
 vi.mock('../services/filesystemPicker', () => ({ useEnvFilesystemPicker: () => ({}) }));
 let dispose: (() => void) | undefined;
-afterEach(() => { dispose?.(); document.body.replaceChildren(); });
+afterEach(() => {
+  dispose?.();
+  document.body.replaceChildren();
+  localStorage.removeItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY);
+  localStorage.removeItem('service-settings-theme');
+  document.documentElement.classList.remove('dark');
+});
+
+async function captureSettings() {
+  await document.fonts.ready;
+  const transitions = document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime));
+  await Promise.allSettled(transitions.map(animation => animation.finished));
+  await page.screenshot();
+}
 
 it.each([1280, 390])('lays out the real lifecycle editor inside embedded settings at %ipx', async width => {
   await page.viewport(width, 900);
@@ -41,7 +56,7 @@ it.each([1280, 390])('lays out the real lifecycle editor inside embedded setting
   await expect.poll(() => editor.textContent?.replaceAll('\u00a0', ' ')).toContain('echo stop');
   await page.getByRole('tab', { name: 'Start', exact: true }).click();
   await expect.poll(() => editor.textContent?.replaceAll('\u00a0', ' ')).toContain('echo start edited');
-  await page.screenshot({ path: `../../../dist/settings-completeness/lifecycle-${width}.png` });
+  await captureSettings();
   setCanManage(false);
   await userEvent.click(editor.querySelector<HTMLElement>('.view-line')!);
   await userEvent.keyboard('{End}'); await userEvent.keyboard(' denied');
@@ -72,7 +87,7 @@ it.each([1280, 390])('keeps service sections readable with reachable actions at 
     expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth + 1);
     const footer = dialog.querySelector('[data-managed-settings-footer]')!;
     expect(footer.getBoundingClientRect().bottom).toBeLessThanOrEqual(900);
-    if (width === 1280) await page.screenshot({ path: `../../../dist/settings-design/managed-settings-${button.textContent?.trim().replaceAll(' ', '-').toLowerCase()}.png` });
+    if (width === 1280) await captureSettings();
   }
   await userEvent.click(navigation.querySelector('button')!);
   const fields = [...document.querySelectorAll<HTMLElement>('.managed-settings-fields > label')];
@@ -82,7 +97,7 @@ it.each([1280, 390])('keeps service sections readable with reachable actions at 
     const input = fields[0].querySelector('input')!.getBoundingClientRect();
     expect(input.left - label.right).toBeGreaterThanOrEqual(27);
   }
-  await page.screenshot({ path: `../../../dist/settings-design/managed-settings-overview-${width}.png` });
+  await captureSettings();
 });
 
 
@@ -322,7 +337,190 @@ it.each([320, 390, 1100])('keeps populated hosted fields aligned and mounted at 
       await userEvent.type(label, '.name'); expect(label.element()).toBe(labelNode); expect(document.activeElement).toBe(labelNode);
       await expect.element(label).toHaveValue('role.name');
     }
-    await page.screenshot({ path: `../../../dist/settings-resources/service-${width}-${tab.textContent?.trim().toLowerCase()}.png` });
+    await captureSettings();
   }
   expect(api.request.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
+});
+
+
+const serviceTab = (name: string) => page.getByRole('tab', { name, exact: true });
+const serviceAction = (name: string) => page.getByRole('button', { name, exact: true });
+
+async function renderServiceSettings(compose = false, running = false) {
+  await page.viewport(760, 1000);
+  const container = {
+    environment: [{ name: 'NODE_ENV', value: 'development' }], cpus: 2, memory_bytes: 4294967296, shm_size_bytes: 67108865,
+    labels: { role: 'api' }, entrypoint: '/app', command: ['serve'], restart_policy: 'no', read_only_root: true,
+    mounts: [{ resource_id: 'mount', type: 'bind', source: '/host', target: '/data' }],
+    devices: [{ resource_id: 'device', host_path: '/dev/foo', container_path: '/dev/bar' }],
+  };
+  const server = { service_id: 'demo', name: 'Development API', access_mode: 'unified_proxy', deployment: compose ? 'compose' : 'container',
+    template_source: 'custom', observed_state: running ? 'running' : 'stopped', configuration_revision: 4,
+    parameters: { MODE: 'debug' }, parameter_definitions: [{ name: 'MODE', type: 'string' }, { name: 'TOKEN', type: 'secret' }],
+    runtime: compose ? { compose: { api: container, web: { ...container, entrypoint: '/web' } } } : { container } };
+  const [revision, refresh] = createSignal(0);
+  const [canManage, setCanManage] = createSignal(true);
+  const stop = vi.fn(() => { server.observed_state = 'stopped'; refresh(value => value + 1); });
+  const apply = vi.fn(async () => {});
+  api.request.mockReset().mockImplementation(async (_url, options) => options?.method === 'POST'
+    ? { changed_sections: ['runtime'], requires_rebuild: true, plan_digest: 'reviewed', risks: [{ id: 'one', title: 'Review risk', description: 'Check the change' }] }
+    : structuredClone(server));
+  const host = document.createElement('div'); host.style.padding = '16px'; document.body.append(host);
+  dispose = render(() => <FloeProvider><ManagedServiceSettingsDrawer embedded open serviceID="demo" serviceName="Development API"
+    refreshRevision={revision()} canManage={canManage()} onOpenChange={() => {}} onChanged={() => {}} onRequestStop={stop}
+    onDuplicateTemplate={() => {}} onApply={apply} /></FloeProvider>, host);
+  await expect.element(page.getByTestId('managed-service-settings')).toBeVisible();
+  return { host, stop, apply, setCanManage };
+}
+
+it('resets only the current section and preserves exact resource bytes', async () => {
+  const { host } = await renderServiceSettings();
+  await serviceTab('Environment').click();
+  await page.getByRole('textbox', { name: 'Value', exact: true }).fill('staging');
+  await serviceTab('Resources').click();
+  await page.getByRole('spinbutton', { name: 'CPU limit' }).fill('3');
+  expect(host.textContent).toContain('2 unsaved sections');
+  await serviceAction('Reset section').click();
+  expect(host.textContent).toContain('1 unsaved section');
+  await expect.element(serviceAction('Reset section')).toBeDisabled();
+  await expect.element(page.getByRole('spinbutton', { name: 'Memory', exact: true })).toHaveValue(4);
+  await captureSettings();
+  await page.getByRole('combobox', { name: 'Memory unit', exact: true }).click();
+  await page.getByRole('option', { name: 'MiB', exact: true }).click();
+  await expect.element(page.getByRole('spinbutton', { name: 'Memory', exact: true })).toHaveValue(4096);
+  await serviceTab('Environment').click();
+  await expect.element(page.getByRole('textbox', { name: 'Value', exact: true })).toHaveValue('staging');
+  await serviceAction('Review changes').click();
+  expect(JSON.parse(api.request.mock.calls.at(-1)![1].body).runtime.container).toMatchObject({ cpus: 2, memory_bytes: 4294967296, shm_size_bytes: 67108865 });
+});
+
+it('keeps read-only fields selectable and blocks empty service names', async () => {
+  const { host, setCanManage } = await renderServiceSettings();
+  const name = host.querySelector<HTMLInputElement>('.managed-settings-fields input')!;
+  await userEvent.fill(name, '  ');
+  expect(name.getAttribute('aria-invalid')).toBe('true');
+  expect(document.activeElement).toBe(name);
+  await expect.element(serviceAction('Save details')).toBeDisabled();
+  await userEvent.fill(name, 'Draft');
+  setCanManage(false);
+  expect(name.readOnly).toBe(true);
+  expect(name.disabled).toBe(false);
+  await expect.element(serviceAction('Save details')).toBeDisabled();
+  await serviceTab('Environment').click();
+  await expect.element(page.getByRole('textbox', { name: 'Value', exact: true })).toHaveAttribute('readonly');
+  await expect.element(serviceAction('Add variable')).toBeDisabled();
+});
+
+it('resets template inputs, secret inputs and container parameters together', async () => {
+  const { host } = await renderServiceSettings();
+  await serviceTab('Parameters').click();
+  await page.getByPlaceholder('/usr/local/bin/start').fill('/new');
+  await page.getByRole('combobox', { name: 'Restart policy' }).click();
+  await page.getByRole('option', { name: 'always', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Command arguments (one per line)' }).fill('other');
+  await page.getByLabelText('TOKEN').fill('new-value');
+  await page.getByLabelText('MODE').fill('changed');
+  await page.getByPlaceholder('com.example.role').fill('changed-label');
+  await serviceAction('Reset section').click();
+  await expect.element(page.getByPlaceholder('/usr/local/bin/start')).toHaveValue('/app');
+  await expect.element(page.getByRole('combobox', { name: 'Restart policy' })).toHaveTextContent('no');
+  await expect.element(page.getByRole('textbox', { name: 'Command arguments (one per line)' })).toHaveValue('serve');
+  await expect.element(page.getByLabelText('TOKEN')).toHaveValue('');
+  await expect.element(page.getByLabelText('MODE')).toHaveValue('debug');
+  await expect.element(page.getByPlaceholder('com.example.role')).toHaveValue('role');
+  expect(host.querySelector('[data-managed-settings-footer]')).toBeNull();
+});
+
+it('scopes a Compose reset to the selected instance and keeps only section tabs', async () => {
+  const { host } = await renderServiceSettings(true);
+  expect(host.querySelectorAll('[role=tablist]')).toHaveLength(1);
+  await serviceTab('Parameters').click();
+  const entry = page.getByPlaceholder('/usr/local/bin/start');
+  await entry.fill('/keep');
+  await page.getByRole('combobox', { name: 'Compose service' }).click();
+  await page.getByRole('option', { name: 'web' }).click();
+  await entry.fill('/changed');
+  expect(host.textContent).toContain('2 unsaved sections');
+  await serviceAction('Reset section').click();
+  await expect.element(entry).toHaveValue('/web');
+  await serviceAction('Review changes').click();
+  expect(JSON.parse(api.request.mock.calls.at(-1)![1].body).runtime.compose.api.entrypoint).toBe('/keep');
+  await captureSettings();
+});
+
+it('names the stop step and presents the checked scope, rebuild and risks before apply', async () => {
+  const { host, stop, apply } = await renderServiceSettings(false, true);
+  await serviceTab('Parameters').click();
+  await page.getByPlaceholder('/usr/local/bin/start').fill('/changed');
+  expect(host.textContent).not.toContain('Stop service to apply');
+  await serviceAction('Stop service').click();
+  expect(stop).toHaveBeenCalledTimes(1);
+  await expect.element(serviceAction('Review changes')).toBeEnabled();
+  expect(host.textContent).toContain('Service stopped');
+  await serviceAction('Review changes').click();
+  await expect.element(serviceAction('Apply configuration')).toBeDisabled();
+  expect(host.textContent).toContain('Rebuild required');
+  expect(host.textContent).toContain('Runtime configuration');
+  expect(host.textContent).toContain('Review risk');
+  expect(apply).not.toHaveBeenCalled();
+  await captureSettings();
+});
+
+
+it('labels populated paths and actions by object and resets only the edited storage section', async () => {
+  const { host } = await renderServiceSettings();
+  await serviceTab('Storage').click();
+  await expect.element(page.getByRole('textbox', { name: 'Host path' })).toHaveValue('/host');
+  await page.getByRole('textbox', { name: 'Container path' }).fill('/changed');
+  await expect.element(serviceAction('Choose host directory for /changed')).toBeEnabled();
+  await expect.element(serviceAction('Remove /changed')).toBeEnabled();
+  await serviceTab('Security').click();
+  await expect.element(page.getByRole('textbox', { name: 'Host path' })).toHaveValue('/dev/foo');
+  await page.getByRole('textbox', { name: 'Container path' }).fill('/dev/keep');
+  await expect.element(serviceAction('Remove /dev/foo')).toBeEnabled();
+  await serviceTab('Storage').click();
+  await serviceAction('Reset section').click();
+  await expect.element(page.getByRole('textbox', { name: 'Container path' })).toHaveValue('/data');
+  expect(host.textContent).toContain('1 unsaved section');
+  await serviceTab('Security').click();
+  await expect.element(page.getByRole('textbox', { name: 'Container path' })).toHaveValue('/dev/keep');
+});
+
+it('converts fractional GiB exactly and applies the engine default explicitly', async () => {
+  await renderServiceSettings();
+  await serviceTab('Resources').click();
+  await page.getByRole('spinbutton', { name: 'Memory', exact: true }).fill('1.5');
+  await serviceAction('Review changes').click();
+  expect(JSON.parse(api.request.mock.calls.at(-1)![1].body).runtime.container.memory_bytes).toBe(1610612736);
+  await serviceAction('Use default · Memory').click();
+  await serviceAction('Review changes').click();
+  expect(JSON.parse(api.request.mock.calls.at(-1)![1].body).runtime.container.memory_bytes).toBe(0);
+});
+
+it.each([
+  { width: 390, locale: 'zh-CN', dark: true },
+  { width: 320, locale: 'de-DE', dark: false },
+])('keeps translated service settings usable at $width px in $locale', async ({ width, locale, dark }) => {
+  await page.viewport(width, 1000);
+  localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, locale);
+  const host = document.createElement('div'); host.style.padding = '16px'; document.body.append(host);
+  api.request.mockReset().mockResolvedValue({ service_id: 'localized', name: 'Development API', access_mode: 'unified_proxy',
+    deployment: 'compose', template_source: 'custom', observed_state: 'stopped', configuration_revision: 1,
+    runtime: { compose: { api: { memory_bytes: 4294967296, cpus: 2, read_only_root: true } } } });
+  dispose = render(() => <FloeProvider config={{ theme: { storageKey: 'service-settings-theme', defaultTheme: dark ? 'dark' : 'light' } }}>
+    <I18nProvider><ManagedServiceSettingsDrawer embedded open serviceID="localized" serviceName="Development API"
+      canManage onOpenChange={() => {}} onChanged={() => {}} onRequestStop={() => {}} onDuplicateTemplate={() => {}} onApply={async () => {}} /></I18nProvider>
+  </FloeProvider>, host);
+  await expect.poll(() => document.documentElement.classList.contains('dark')).toBe(dark);
+  await expect.element(page.getByTestId('managed-service-settings')).toBeVisible();
+  await expect.poll(() => host.querySelector('[role=tab]')?.textContent?.trim()).toBe(locale === 'zh-CN' ? '通用' : 'Allgemein');
+  await page.getByRole('tab').nth(4).click();
+  await page.getByRole('spinbutton').first().fill('3');
+  await expect.poll(() => host.querySelector('[data-managed-settings-footer]')).not.toBeNull();
+  await document.fonts.ready;
+  expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+  for (const control of host.querySelectorAll<HTMLElement>('.managed-settings-content button, .managed-settings-content input, [data-managed-settings-footer] button')) {
+    if (control.checkVisibility()) expect(control.getBoundingClientRect().right).toBeLessThanOrEqual(width - 15);
+  }
+  await captureSettings();
 });

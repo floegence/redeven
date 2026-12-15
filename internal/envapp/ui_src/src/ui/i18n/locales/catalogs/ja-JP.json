@@ -1,5 +1,5 @@
 {
-  "profileLink": {"title":"個人設定の連携","detail":"このログインをデスクトップ版と連携すると、お気に入りのフォルダーとナビゲーション設定を共有できます。連携を解除すると元の設定に戻ります。","request":"デスクトップ版と連携","code":"ペアリングコード","linked":"デスクトップ版の設定を使用中","unlink":"連携を解除","review":"ログイン情報を確認","approve":"設定を共有","expires":"{time} までにデスクトップ版でこのコードを入力してください。","failed":"連携を更新できませんでした。コードを確認して再読み込みしてください。"},
+  "profileLink": { "reviewExpires": "確認結果は {time} まで有効です","title":"個人設定の連携","detail":"このログインをデスクトップ版と連携すると、お気に入りのフォルダーとナビゲーション設定を共有できます。連携を解除すると元の設定に戻ります。","request":"デスクトップ版と連携","code":"ペアリングコード","linked":"デスクトップ版の設定を使用中","unlink":"連携を解除","review":"ログイン情報を確認","approve":"設定を共有","expires":"{time} までにデスクトップ版でこのコードを入力してください。","failed":"連携を更新できませんでした。コードを確認して再読み込みしてください。"},
   "terminalLayoutLimit": "ターミナルのレイアウトが上限に達しました。既存のペインを使用してください。",
   "terminalPlacement": {"unavailable":"ターミナルを利用できません","move":"別のターミナルウィンドウに移動","detach":"ビューから外す","find":"既存のターミナルを検索","remove":"「{title}」を削除しますか？","end":"セッションを終了して削除","consequence":"終了するセッション数：{count}"},
   "flowerIsland": {"unreadResults":"未読の結果","viewAll":"すべての会話を表示","all":"すべて","active":"進行中","waiting":"応答待ち","resume":"会話を続ける"},
@@ -204,7 +204,7 @@
       "permission": "権限",
       "workingDirectory": "作業ディレクトリ",
       "adopt": "この設定で引き継ぐ",
-      "confirmDelete": "正規スレッドを削除する"
+      "confirmDelete": "会話を削除しますか？"
     },
     "storage": {
       "backingUp": "会話をバックアップしています",
@@ -368,7 +368,7 @@
     "targetUnavailable": "この設定対象は利用できなくなりました。",
     "operationUnknown": "操作結果を確認できていません。次の変更を行う前に、更新して状態を確認してください。",
     "conversationDefaults": {
-      "title": "個人用の会話の既定値",
+      "title": "新しい会話の個人設定",
       "description": "新しい会話で使用するモデル、推論設定、作業ディレクトリです。入力欄での選択も既定値に反映されます。",
       "environmentDirectory": "環境の作業ディレクトリを使用"
     },
@@ -2557,6 +2557,7 @@
     "originalImage": "元のスクリーンショット"
   },
   "runtimeStatus": {
+    "sampledAt": "取得時刻 {time}",
     "title": "ランタイム ステータス",
     "description": "この実行環境のバージョン、稼働状態、メンテナンス設定です。",
     "restartAction": "再起動",
@@ -2666,6 +2667,8 @@
     "defaultInfo": "デフォルト (info)"
   },
   "codeRuntime": {
+    "refreshEditor": "エディターの状態を更新",
+    "statusReadFailed": "エディターの状態を取得できませんでした。",
     "title": "Browser Editor",
     "description": "Codespaces で使用するブラウザー内エディターを管理します。",
     "unavailable": "利用不可",
@@ -2901,7 +2904,7 @@
   },
   "permissionPolicy": {
     "title": "権限ポリシー",
-    "description": "読み取り、書き込み、実行権限を制御します。保存した変更は手動再起動後に適用されます。",
+    "description": "ポリシー全体を適用するにはランタイムを手動で再起動してください。保存すると、アクセス権を失ったリモートデスクトップのセッションは直ちに終了します。",
     "manualRestartRequired": "手動再起動が必要",
     "saveFailed": "保存に失敗しました。",
     "localMaxDescription": "このランタイムのグローバル権限上限。ユーザーとアプリのルールはこれらの制限に制限されます。",
@@ -2989,6 +2992,7 @@
     }
   },
   "codespacesSettings": {
+    "invalidRange": "1024～65535 の整数を入力し、開始ポートを終了ポートより小さくしてください。",
     "title": "Codespaces ポート",
     "description": "Codespaces インスタンスで使用するポート範囲を設定します。",
     "portRange": "ポート範囲",
@@ -3219,6 +3223,9 @@
       "general": "一般",
       "credentials": "認証情報",
       "dockerCLI": "Docker CLI",
+      "mapKeyInvalid": "空欄にせず、重複しない名前を入力してください。",
+      "proxySyncInvalid": "プロキシ設定を同期するには、詳細設定でドキュメントを修正してください。",
+      "changedSettings": "変更した設定",
       "dockerCLIInvalid": "Docker CLI ファイルが無効です。Redeven で編集する前に JSON を修正してください。",
       "dockerCLIScope": "このユーザーの Docker CLI を設定します。コマンドラインオプションや環境変数が優先される場合があります。",
       "currentContext": "既定の context",
@@ -4098,7 +4105,20 @@
         "resetSection": "セクションをリセット",
         "resetAll": "すべてリセット",
         "saveDetails": "情報を保存",
-        "stopBeforeApply": "停止して適用",
+        "stopBeforeApply": "サービスを停止",
+        "stoppedReview": "サービスが停止しました。変更内容を確認してください。",
+        "runtimeConfiguration": "ランタイム設定",
+        "rebuildRequired": "再ビルドが必要",
+        "noRebuild": "再ビルドは不要",
+        "unsavedSingle": "未保存のセクションは {count} 件です",
+        "composeService": "Compose サービス",
+        "engineDefault": "既定値",
+        "useDefault": "既定値を使用",
+        "memoryUnit": "{name}の単位",
+        "removeItem": "{name} を削除",
+        "chooseMount": "{name} のホストディレクトリを選択",
+        "mountType": "マウントの種類",
+        "tmpfsOptions": "tmpfs オプション",
         "preflight": "変更を確認",
         "apply": "構成を適用",
         "operationRunning": "構成を適用中 · {current}/{total}",
@@ -6770,6 +6790,8 @@
       "desktopMissingComponents": "不足しているコンポーネント",
       "desktopInstallTitle": "システムコンポーネントをインストール",
       "desktopInstallWithFlower": "Flower にインストールを依頼",
+      "desktopOpenFlower": "Flower を開く",
+      "desktopConversationHint": "この環境で会話を開き、不足しているデスクトップコンポーネントのインストールを Flower に依頼してください。",
       "desktopFlowerHint": "Flower はこの環境の別の会話でインストールを進めます。現在の会話は保持されます。",
       "desktopRepairUnavailable": "Flower のインストール用会話を開始できません。モデルと環境への接続を確認して再試行してください。",
       "desktopFlowerPrompt": "現在のランタイムホストで Computer Use 用の Linux プライベートデスクトップを準備してください。現在の状態を確認し、必要なコンポーネントをインストールまたは修復して、X11、D-Bus、アクセシビリティ、スクリーンショットを検証してください。既存のデータと設定を保持し、カスタムパスを変更する前に確認してください。既存の権限と承認を守ってください。会話やツール呼び出しでパスワードなどの秘密を求めず、非公開のシステム認証ができない場合は停止して説明してください。実際の結果と残る問題を報告してください。",
@@ -7572,6 +7594,9 @@
       },
       "connections": {
         "title": "接続",
+        "application": "アプリ",
+        "reviewExpired": "確認の有効期限が切れました。承認するには接続をもう一度確認してください。",
+        "inventoryFailed": "インストール済みのアプリを読み込めませんでした。",
         "connector": "コネクター",
         "destination": "接続先",
         "scope": "適用範囲",
@@ -8334,6 +8359,25 @@
     "componentSettings": "コンポーネント設定"
   },
   "settingsDesign": {
+    "publicUserID": "ユーザーの公開 ID",
+    "applicationID": "アプリの識別子",
+    "subjectRequired": "ID を入力するか、ルールを削除してください。",
+    "duplicateSubject": "この ID にはすでにルールがあります。",
+    "lowerPermission": "「{permission}」権限を削除しますか？",
+    "limitImpact": "保存すると、該当するルールからこの権限が削除され、アクセス権を失ったリモートデスクトップのセッションは直ちに終了します。",
+    "applyLimit": "制限を適用",
+    "viewConfigLocation": "設定ファイルの場所を表示",
+    "copyManually": "コピーできませんでした。テキストを選択して手動でコピーしてください。",
+    "reconnectStorage": "ストレージを確認するには環境に再接続してください。",
+    "settingsReadFailed": "設定を読み込めませんでした。もう一度お試しください。",
+    "deleteOrphanWarning": "この会話とその履歴を完全に削除します。この操作は取り消せません。",
+    "personalScope": "自分のターミナル設定",
+    "widgetScope": "この Workbench ウィジェット",
+    "currentScope": "現在のセッション",
+    "newSessionScope": "新規セッションの既定値",
+    "validKey": "有効",
+    "expiredKey": "期限切れ",
+    "copyTimestamp": "Unix タイムスタンプをコピー",
     "editDirectory": "ディレクトリを編集",
     "availableEditorVersion": "新しい Codespaces で使用できます。",
     "computerRoot": "コンピューター",
@@ -8611,6 +8655,8 @@
     "restorePermissions": "権限を復元すると、アプリを再び使用できます。",
     "beforeUse": "設定を完了すると、ここでアプリを開けます。",
     "nativeReady": "ローカルアプリを開けます。画面収録とアクセシビリティの権限は不要です。",
+    "pictureSaveFailed": "画面設定を保存できませんでした。",
+    "enableApplications": "アプリへのアクセスを有効にする",
     "showApplications": "有効にしてアプリを見る",
     "updateFailed": "更新結果を確認できません。再読み込みして現在の状態を確認してください。",
     "useMode": "使い方",

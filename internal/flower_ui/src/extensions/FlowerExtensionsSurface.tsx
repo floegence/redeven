@@ -6,6 +6,7 @@ import { SkillsSection } from './SkillsSection';
 import { AgentPluginsPanel } from './AgentPluginsPanel';
 import { MCPPanel } from './MCPPanel';
 import type { FlowerExtensionsAdapter } from './types';
+import { useSettingsSearchTarget } from '../../../settings_ui/src/settingsSearch';
 import './extensions.css';
 
 export function FlowerExtensionsSurface(props: { initialSection?: 'skills' | 'mcp' | 'plugins'; presentation?: 'standalone' | 'embedded' | 'dialog'; active?: boolean; adapter: FlowerExtensionsAdapter; i18n: ExtensionI18n; onBack?: () => void; headerTrailingActions?: JSX.Element }) {
@@ -20,6 +21,13 @@ export function FlowerExtensionsSurface(props: { initialSection?: 'skills' | 'mc
   const tabs = createMemo(() => (['skills', 'mcp', 'plugins'] as const).map(value => ({ id: value, label: props.i18n.t(value), domId: `${id}-${value}-tab`, panelId: `${id}-${value}-panel`,
     icon: value === 'skills' ? <Wand class="size-4" aria-hidden="true" /> : value === 'mcp' ? <Workflow class="size-4" aria-hidden="true" /> : <Package class="size-4" aria-hidden="true" /> })));
   const select = (value: 'skills' | 'mcp' | 'plugins') => { if (value === 'mcp') setMCPVisited(true); if (value === 'plugins') setPluginsVisited(true); setTab(value); };
+  for (const field of ['skills', 'mcp', 'plugins'] as const) {
+    useSettingsSearchTarget('extensions', field, () => {
+      if (!props.active || props.presentation !== 'embedded') return;
+      select(field);
+      return document.getElementById(`${id}-${field}-tab`);
+    });
+  }
   return <FlowerExtensionsContext.Provider value={{ ...props.adapter, isPresented: section => props.active !== false && tab() === section, openPlugin: id => { setSelectedPlugin({ id }); select('plugins'); }, selectedPlugin, catalogRevision, catalogChanged: () => setCatalogRevision(value => value + 1), i18n: { t: (key, params) => props.i18n.t(key, params), tn: (key, count) => props.i18n.tn(key, count), dateTime: timestamp => props.i18n.dateTime(timestamp) } }}>
     {/* IMPORTANT: An embedded category delegates its title, close action, outer
         spacing and scrolling to Settings. Back only belongs to real navigation. */}

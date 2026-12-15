@@ -14,7 +14,7 @@ import {
   type TagProps,
 } from '@floegence/floe-webapp-core/ui';
 import { writeTextToClipboard } from '../../utils/clipboard';
-import { For, Show, children, splitProps, createMemo, createSignal, createUniqueId, onMount, type JSX } from 'solid-js';
+import { For, Show, children, createEffect, onCleanup, splitProps, createMemo, createSignal, createUniqueId, onMount, type JSX } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
 import { Copy, Check } from '@floegence/floe-webapp-core/icons';
 import { redevenSegmentedItemClass, redevenSurfaceRoleClass } from '../../utils/redevenSurfaceRoles';
@@ -473,21 +473,33 @@ export function EmptyState(props: {
 
 export function CopyButton(props: { value: string; label?: string; iconOnly?: boolean }) {
   const i18n = useI18n();
-  const [copied, setCopied] = createSignal(false);
+  const [state, setState] = createSignal<'idle' | 'pending' | 'copied' | 'failed'>('idle');
+  const copied = () => state() === 'copied';
+  const label = () => copied() ? i18n.t('common.actions.copied') : props.label ?? i18n.t('settings.copyValue', { value: props.value });
   let timer: ReturnType<typeof setTimeout>;
+  let revision = 0;
+  createEffect(() => {
+    void props.value;
+    setState('idle');
+    onCleanup(() => { revision++; clearTimeout(timer); });
+  });
 
   const handleCopy = async () => {
+    if (!props.value || state() === 'pending') return;
+    const current = revision;
+    clearTimeout(timer);
+    setState('pending');
     try {
       await writeTextToClipboard(props.value);
-      setCopied(true);
-      clearTimeout(timer);
-      timer = setTimeout(() => setCopied(false), 2000);
+      if (revision !== current) return;
+      setState('copied');
+      timer = setTimeout(() => setState('idle'), 2000);
     } catch {
-      // clipboard unavailable
+      if (revision === current) setState('failed');
     }
   };
 
-  return (
+  return <>
     <Button
       variant="ghost"
       size="xs"
@@ -497,12 +509,17 @@ export function CopyButton(props: { value: string; label?: string; iconOnly?: bo
       icon={copied() ? Check : Copy}
       onClick={handleCopy}
       disabled={!props.value}
-      aria-label={copied() ? i18n.t('common.actions.copied') : props.label ?? i18n.t('settings.copyValue', { value: props.value })}
-      title={copied() ? i18n.t('common.actions.copied') : props.label ?? i18n.t('settings.copyValue', { value: props.value })}
+      aria-busy={state() === 'pending' || undefined}
+      aria-label={label()}
+      title={label()}
     >
       <Show when={!props.iconOnly && props.label}><StableText reserve={[i18n.t('common.actions.copied'), props.label ?? '']}>{copied() ? i18n.t('common.actions.copied') : props.label ?? ''}</StableText></Show>
     </Button>
-  );
+    <Show when={state() === 'failed'}>
+      <span role="alert" class="settings-copy-error">{i18n.t('settingsDesign.copyManually')}</span>
+    </Show>
+    <Show when={copied()}><span role="status" class="sr-only">{i18n.t('common.actions.copied')}</span></Show>
+  </>;
 }
 
 // ── Compact Field (editable field with icon) ─────────────────

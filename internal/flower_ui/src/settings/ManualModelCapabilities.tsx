@@ -28,11 +28,17 @@ export function ManualModelCapabilities(props: Readonly<{
   model: FlowerProviderModel; type: FlowerProviderType; baseURL: string; copy: ModelCatalogCopy;
   disabled?: boolean; onChange: (patch: Partial<FlowerProviderModel>) => void;
 }>) {
+  const toolSupport = () => {
+    const supported = props.model.supports_tools;
+    if (supported === undefined) return '';
+    return supported ? 'supported' : 'unsupported';
+  };
+  const reasoning = () => props.model.reasoning_capability?.wire_shape ? 'enabled' : 'disabled';
   return <div class="grid grid-cols-2 items-end gap-3">
     <label class="block space-y-1">
       <span class="text-xs font-medium">{props.copy.tools}</span>
       <Select class="h-8" ariaLabel={props.copy.tools}
-        value={props.model.supports_tools === undefined ? '' : props.model.supports_tools ? 'supported' : 'unsupported'}
+        value={toolSupport()}
         required invalid={props.model.supports_tools === undefined} disabled={props.disabled}
         placeholder={props.copy.toolsUnknown}
         options={[{ value: 'supported', label: props.copy.reasoningEnabled }, { value: 'unsupported', label: props.copy.toolsUnsupported }]}
@@ -40,7 +46,7 @@ export function ManualModelCapabilities(props: Readonly<{
     </label>
     <div class="space-y-1">
       <label class="text-xs font-medium">{props.copy.reasoning}</label>
-      <Select value={props.model.reasoning_capability?.wire_shape ? 'enabled' : 'disabled'}
+      <Select value={reasoning()}
         ariaLabel={props.copy.reasoning} disabled={props.disabled || !reasoningShapes[props.type]}
         options={[{ value: 'disabled', label: props.copy.reasoningDisabled }, { value: 'enabled', label: props.copy.reasoningEnabled }]}
         onChange={value => props.onChange({ reasoning_capability: manualReasoningCapability(props.type, props.baseURL, value === 'enabled'),

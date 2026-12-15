@@ -71,7 +71,7 @@ func (s *Service) effectiveConversationPreferences(stored threadstore.Conversati
 	s.mu.Lock()
 	cfg := s.cfg
 	s.mu.Unlock()
-	if err == nil && cfg.ConfiguredModelsOnly() && !s.modelCatalogs.resolve(cfg).IsAllowedModelID(view.ModelID) {
+	if err == nil && view.ModelID != "" && cfg.ConfiguredModelsOnly() && !s.modelCatalogs.resolve(cfg).IsAllowedModelID(view.ModelID) {
 		view.ModelID = cfg.CurrentModelID
 	}
 	return view, err
@@ -138,8 +138,12 @@ func (s *Service) validateConversationPreferencePatch(ctx context.Context, meta 
 	}
 	if patch.ModelID != nil {
 		modelID := strings.TrimSpace(*patch.ModelID)
-		if err := s.validateConversationPreferenceModel(ctx, meta, modelID); err != nil {
-			return threadstore.ConversationPreferencePatch{}, err
+		// An explicit empty preference restores inheritance. An omitted field
+		// keeps the personal choice, and reasoning still requires a model ID.
+		if *patch.ModelID != "" {
+			if err := s.validateConversationPreferenceModel(ctx, meta, modelID); err != nil {
+				return threadstore.ConversationPreferencePatch{}, err
+			}
 		}
 		update.ModelID = &modelID
 	}

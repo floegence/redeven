@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, createUniqueId, type Component, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, type Component, type JSX } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
 import { Check, ChevronDown, Pencil, Plus, Trash } from '@floegence/floe-webapp-core/icons';
 import { Button } from '@floegence/floe-webapp-core/ui';
@@ -12,6 +12,7 @@ import { flowerProviderDisplayName, isKimiProviderType } from './providerCatalog
 import { FlowerProviderBrandIcon } from './FlowerProviderBrandIcon';
 import { FlowerSubSectionHeader } from './FlowerSettingsPrimitives';
 import { FlowerModelSelectionDialog } from './FlowerModelSelectionDialog';
+import { useSettingsSearchTarget } from '../../../settings_ui/src/settingsSearch';
 import { createFlowerActivityDisclosureMotion } from '../activityDisclosure';
 
 export type FlowerModelSettingsProps = Readonly<{
@@ -31,6 +32,10 @@ export type FlowerModelSettingsProps = Readonly<{
 
 // Hosts own configuration and persistence; this component owns only editor visibility.
 export const FlowerModelSettings: Component<FlowerModelSettingsProps> = (props) => {
+  let current!: HTMLElement;
+  let providersSection!: HTMLElement;
+  useSettingsSearchTarget('ai', 'model', () => current);
+  useSettingsSearchTarget('ai', 'provider', () => providersSection);
   const copy = () => props.copy;
   const displayName = (provider: FlowerProvider) => flowerProviderDisplayName(provider, copy().providerTypeLabels[provider.type]);
   const modelGroups = createMemo(() => props.providers.filter(provider => provider.enabled !== false)
@@ -39,9 +44,10 @@ export const FlowerModelSettings: Component<FlowerModelSettingsProps> = (props) 
   const activeProvider = createMemo(() => props.providers.find(provider => props.currentModelID.startsWith(`${provider.id}/`)));
   const activeModel = createMemo(() => activeProvider()?.models.find(model => `${activeProvider()?.id}/${model.model_name}` === props.currentModelID));
   const [modelDialogOpen, setModelDialogOpen] = createSignal(false);
+  createEffect(() => { if (props.disabled) setModelDialogOpen(false); });
 
   return <>
-    <section class="flower-settings-section flower-settings-current-model" aria-label={copy().currentModel}>
+    <section ref={current} class="flower-settings-section flower-settings-current-model" aria-label={copy().currentModel}>
       <FlowerSubSectionHeader title={copy().models} actions={props.actions} />
       <div class="flower-settings-section-content flower-settings-model-group">
         <Show when={props.currentModelID || modelGroups().length} fallback={<p class="flower-body-copy text-muted-foreground">{copy().noModelSelected}</p>}>
@@ -82,7 +88,7 @@ export const FlowerModelSettings: Component<FlowerModelSettingsProps> = (props) 
     <FlowerModelSelectionDialog open={modelDialogOpen()} onOpenChange={setModelDialogOpen}
       groups={modelGroups()} currentModelID={props.currentModelID} copy={copy()} disabled={props.disabled}
       onChooseModel={props.onChooseModel} />
-    <section class="flower-settings-section flower-settings-providers-section" aria-label={copy().providersTitle}>
+    <section ref={providersSection} class="flower-settings-section flower-settings-providers-section" aria-label={copy().providersTitle}>
       <FlowerSubSectionHeader title={copy().providersTitle} description={copy().providersDescription}
         actions={<Button size="sm" variant="ghost" icon={Plus} class="flower-settings-provider-add" onClick={props.onAddProvider} disabled={props.disabled}>{copy().addProvider}</Button>} />
       <div class="flower-settings-section-content">
@@ -130,8 +136,8 @@ export const FlowerModelSettings: Component<FlowerModelSettingsProps> = (props) 
                     }}>
                     <span class={cn('flower-settings-toggle-track', enabled() && 'flower-settings-toggle-track-on')} aria-hidden="true"><span class="flower-settings-toggle-thumb" /></span>
                   </button>
-                  <Button size="icon" variant="ghost" class="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => props.onEditProvider(index())} disabled={props.disabled} aria-label={copy().editProvider}><Pencil class="h-3.5 w-3.5" /></Button>
-                  <Button size="icon" variant="ghost" class="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => props.onRemoveProvider(index())} disabled={props.disabled} aria-label={copy().removeProvider}><Trash class="h-3.5 w-3.5" /></Button>
+                  <Button size="icon" variant="ghost" class="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => props.onEditProvider(index())} disabled={props.disabled} aria-label={copy().editProvider} aria-description={displayName(provider())} title={`${copy().editProvider} · ${displayName(provider())}`}><Pencil class="h-3.5 w-3.5" /></Button>
+                  <Button size="icon" variant="ghost" class="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => props.onRemoveProvider(index())} disabled={props.disabled} aria-label={copy().removeProvider} aria-description={displayName(provider())} title={`${copy().removeProvider} · ${displayName(provider())}`}><Trash class="h-3.5 w-3.5" /></Button>
                 </div>
                 <div id={detailsID} class="flower-settings-provider-details" ref={node => { viewport = node; motion.bindViewport(node); }}
                   data-state={motion.state()} aria-hidden={!expanded()} inert={!expanded()}
@@ -155,10 +161,10 @@ export const FlowerModelSettings: Component<FlowerModelSettingsProps> = (props) 
                             </div>
                             <Show when={(model.display_name || model.wire_model_name) && (model.display_name || model.wire_model_name) !== model.model_name}><code class="flower-settings-provider-model-id">{model.model_name}</code></Show>
                           </th>
-                          <td>{model.input_modalities ? copy().text : copy().dialog.catalog.inputUnknown}<Show when={flowerModelSupportsImage(model.input_modalities)}>{' · '}{copy().imageInput}</Show></td>
-                          <td class="flower-settings-provider-token-cell">{model.context_window ? formatFlowerTokenCount(model.context_window) : '—'}</td>
-                          <td class="flower-settings-provider-token-cell">{model.max_output_tokens ? formatFlowerTokenCount(model.max_output_tokens) : '—'}</td>
-                          <td><span class="flower-settings-provider-model-search" data-web-search={model.web_search?.status ?? 'pending'}>{flowerWebSearchLabel(model.web_search, copy().dialog.catalog)}</span></td>
+                          <td data-label={copy().inputCapabilities}>{model.input_modalities ? copy().text : copy().dialog.catalog.inputUnknown}<Show when={flowerModelSupportsImage(model.input_modalities)}>{' · '}{copy().imageInput}</Show></td>
+                          <td data-label={copy().dialog.contextWindow} class="flower-settings-provider-token-cell">{model.context_window ? formatFlowerTokenCount(model.context_window) : '—'}</td>
+                          <td data-label={copy().dialog.maxOutput} class="flower-settings-provider-token-cell">{model.max_output_tokens ? formatFlowerTokenCount(model.max_output_tokens) : '—'}</td>
+                          <td data-label={copy().dialog.webSearch}><span class="flower-settings-provider-model-search" data-web-search={model.web_search?.status ?? 'pending'}>{flowerWebSearchLabel(model.web_search, copy().dialog.catalog)}</span></td>
                         </tr>}</For></tbody>
                       </table>
                     </div>

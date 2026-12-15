@@ -4,10 +4,11 @@ import { Show } from 'solid-js';
 import type { ModelCatalogCopy } from './modelCatalogCopy';
 
 export function ModelCatalogControls(props: Readonly<{
-  copy: ModelCatalogCopy; query: string; count: number; hasContent: boolean; loading?: boolean; error?: string; disabled?: boolean;
+  copy: ModelCatalogCopy; query: string; count: number; hasContent: boolean; selectableCount: number; clearableCount: number; loading?: boolean; error?: string; disabled?: boolean;
   onQuery: (query: string) => void; onSelectAll: () => void; onClear: () => void; onRefresh?: () => void;
 }>) {
   let search: HTMLInputElement | undefined;
+  const filtered = () => !!props.query.trim();
   return <div class="flower-model-catalog-controls">
     <div class="flex min-w-0 items-center gap-2">
       <div class="min-w-0 flex-1"><Input ref={search} value={props.query} onInput={(event) => props.onQuery(event.currentTarget.value)} placeholder={props.copy.search} aria-label={props.copy.search} size="sm" class="min-w-0 w-full" /></div>
@@ -22,8 +23,14 @@ export function ModelCatalogControls(props: Readonly<{
     </div>
     <div class="flower-model-catalog-selection flex flex-wrap items-center gap-1">
       <span class="mr-auto text-xs tabular-nums text-muted-foreground" aria-live="polite">{props.copy.selected.replace('{count}', String(props.count))}</span>
-      <Button size="sm" variant="ghost" disabled={props.disabled || !props.hasContent} onClick={props.onSelectAll}>{props.copy.selectAll}</Button>
-      <Button size="sm" variant="ghost" disabled={props.disabled || props.count === 0} onClick={props.onClear}>{props.copy.clearAll}</Button>
+      <div class="flower-model-catalog-actions">
+        <Button size="sm" variant="ghost" disabled={props.disabled || !props.hasContent || props.selectableCount === 0} onClick={props.onSelectAll}>
+          {filtered() ? props.copy.selectMatches : props.copy.selectAll} ({props.selectableCount})
+        </Button>
+        <Button size="sm" variant="ghost" disabled={props.disabled || props.clearableCount === 0} onClick={props.onClear}>
+          {filtered() ? props.copy.clearMatches : props.copy.clearAll} ({props.clearableCount})
+        </Button>
+      </div>
     </div>
     <Show when={!props.hasContent && props.error}><p role="alert" class="mt-2 flower-body-copy text-destructive">{props.error}</p></Show>
   </div>;

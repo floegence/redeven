@@ -18,9 +18,15 @@ const copy = DEFAULT_FLOWER_SURFACE_COPY.settings.dialog;
 let dispose: (() => void) | undefined;
 let host: HTMLDivElement;
 let style: HTMLStyleElement;
-afterEach(() => { dispose?.(); host?.remove(); style?.remove(); localStorage.clear(); });
+afterEach(() => {
+  dispose?.(); host?.remove(); style?.remove(); localStorage.clear();
+  const warnings = vi.mocked(console.warn).mock.calls.filter(args => String(args[0]).includes('computations created outside'));
+  vi.restoreAllMocks();
+  expect(warnings).toEqual([]);
+});
 
 async function mount(surface: 'desktop' | 'env', width: number, locale: 'en-US' | 'zh-CN' = 'en-US') {
+  vi.spyOn(console, 'warn');
   await page.viewport(width, 900);
   const i18n = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
   const localizedCopy = createLocalizedFlowerSurfaceCopy({ locale,

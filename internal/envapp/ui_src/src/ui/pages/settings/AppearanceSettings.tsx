@@ -1,7 +1,6 @@
 import { useSettingsPresentation } from '../../../../../../settings_ui/src/SettingsPanelHost';
 import { SettingsSelect as Select } from './SettingsSelect';
 import type { FloeShellThemeMode, ThemeType } from '@floegence/floe-webapp-core';
-import { Input } from '@floegence/floe-webapp-core/ui';
 import { useI18n } from '../../i18n';
 import { LOCALE_OPTIONS, SYSTEM_LOCALE_PREFERENCE, localeDisplayName, normalizeLocalePreference } from '../../i18n/localeMeta';
 import { EnvAppThemePicker } from '../../EnvAppThemePicker';
@@ -12,7 +11,7 @@ import { PreferenceProfileSettings } from './PreferenceProfileSettings';
 import { Show, createEffect, createSignal, lazy } from 'solid-js';
 import { themeDesignIntent } from '../../flower/themeDesignIntent';
 import { themeStudioLabel } from '../../../../../../settings_ui/src/themeStudioLocale';
-import { InterfaceTypographySettings } from '../../../../../../settings_ui/src/InterfaceTypographySettings';
+import { InterfaceTypographySettings, TextScaleControl } from '../../../../../../settings_ui/src/InterfaceTypographySettings';
 
 const ThemeDesignDialog = lazy(() => import('./ThemeDesignDialog'));
 
@@ -42,11 +41,11 @@ export function AppearanceSettings(props: {
     <WorkbenchAppearanceSettings />
     <Show when={presented()}><PreferenceProfileSettings /></Show>
     <SettingsSection title={i18n.t('uiCopy.preview.markdownControls')}><SettingsList>
-      <SettingRow title={i18n.t('uiCopy.preview.textSize')} control={<div class="redeven-settings-number-unit">
-        <Input type="number" aria-label={i18n.t('uiCopy.preview.textSize')} min={MIN_MARKDOWN_PREVIEW_TEXT_SCALE_PERCENT}
-          max={MAX_MARKDOWN_PREVIEW_TEXT_SCALE_PERCENT} step={MARKDOWN_PREVIEW_TEXT_SCALE_STEP_PERCENT} value={markdown.textScalePercent()}
-          disabled={!presented()} onChange={event => { if (presented()) markdown.setTextScalePercent(Number(event.currentTarget.value)); }} /><span aria-hidden="true">%</span>
-      </div>} />
+      <SettingRow title={i18n.t('uiCopy.preview.textSize')} control={
+        <TextScaleControl label={i18n.t('uiCopy.preview.textSize')} locale={i18n.locale()} active={presented()}
+          min={MIN_MARKDOWN_PREVIEW_TEXT_SCALE_PERCENT} max={MAX_MARKDOWN_PREVIEW_TEXT_SCALE_PERCENT}
+          step={MARKDOWN_PREVIEW_TEXT_SCALE_STEP_PERCENT} value={markdown.textScalePercent()} onChange={markdown.setTextScalePercent} />
+      } />
     </SettingsList></SettingsSection>
   </div>;
 }

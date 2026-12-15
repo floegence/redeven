@@ -280,9 +280,9 @@
   --redeven-settings-content-bg: var(--theme-part-redeven-settings-content-bg, var(--redeven-surface-main));
   --redeven-settings-panel-bg: var(--theme-part-redeven-settings-panel-bg, var(--redeven-surface-panel));
   --redeven-settings-sidebar-inset-bg: var(--theme-part-redeven-settings-sidebar-inset-bg, color-mix(in srgb, var(--redeven-surface-control-muted) 76%, var(--redeven-settings-sidebar-bg) 24%));
-  --redeven-settings-sidebar-hover-bg: var(--theme-part-redeven-settings-sidebar-hover-bg, color-mix(in srgb, var(--foreground) 6%, var(--redeven-settings-sidebar-bg)));
-  --redeven-settings-sidebar-selection-bg: var(--theme-part-redeven-settings-sidebar-selection-bg, color-mix(in srgb, var(--redeven-settings-selection-source) 18%, var(--redeven-settings-sidebar-bg)));
-  --redeven-settings-sidebar-selection-fg: var(--theme-part-redeven-settings-sidebar-selection-fg, color-mix(in srgb, var(--foreground) 78%, var(--redeven-settings-contrast-source) 22%));
+  --redeven-settings-sidebar-hover-bg: var(--theme-part-redeven-settings-sidebar-hover-bg, var(--floe-state-hover));
+  --redeven-settings-sidebar-selection-bg: var(--theme-part-redeven-settings-sidebar-selection-bg, var(--floe-state-selected));
+  --redeven-settings-sidebar-selection-fg: var(--theme-part-redeven-settings-sidebar-selection-fg, var(--floe-selected-ink));
   --redeven-settings-sidebar-note-fg: var(--theme-part-redeven-settings-sidebar-note-fg, var(--muted-foreground));
   --redeven-settings-sidebar-control-border: var(--theme-part-redeven-settings-sidebar-control-border, color-mix(in srgb, var(--foreground) 24%, var(--redeven-settings-sidebar-inset-bg)));
   --redeven-settings-inset-bg: var(--theme-part-redeven-settings-inset-bg, var(--redeven-settings-panel-bg));
@@ -1536,21 +1536,12 @@ html.dark .git-changes-table-pending {
   color: var(--foreground);
 }
 
-.redeven-settings-shell .floe-settings-navigation__item:hover {
-  background: var(--redeven-settings-sidebar-hover-bg) !important;
-  color: var(--foreground);
+/* Theme-part customization feeds the same Floe states as Welcome. */
+.redeven-settings-shell .floe-settings-layout__sidebar {
+  --floe-state-hover: var(--redeven-settings-sidebar-hover-bg);
+  --floe-state-selected: var(--redeven-settings-sidebar-selection-bg);
+  --floe-selected-ink: var(--redeven-settings-sidebar-selection-fg);
 }
-
-.redeven-settings-shell .floe-settings-navigation__item {
-  position: relative;
-}
-
-.redeven-settings-shell .floe-settings-navigation__item[aria-current="page"],
-.redeven-settings-shell .floe-settings-navigation__item[aria-current="page"]:hover {
-  background: var(--redeven-settings-sidebar-selection-bg) !important;
-  color: var(--redeven-settings-sidebar-selection-fg) !important;
-}
-
 
 .redeven-settings-section {
   border: 0;
@@ -1751,8 +1742,6 @@ html.dark .git-changes-table-pending {
     border-color: CanvasText;
   }
 
-  .redeven-settings-shell .floe-settings-navigation__item[aria-current="page"],
-  .redeven-settings-shell .floe-settings-navigation__item[aria-current="page"]:hover,
   .redeven-settings-choice--selected,
   .redeven-settings-choice--selected:hover:not(:disabled):not([aria-disabled='true']),
   .redeven-settings-table__row--selected {

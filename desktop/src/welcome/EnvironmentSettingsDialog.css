@@ -385,6 +385,52 @@
 .environment-settings-list-row + .environment-settings-list-row { border-top: 1px solid var(--border); }
 .environment-settings-list-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .environment-settings-list-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.environment-settings-list-name small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--floe-type-supporting);
+  line-height: 1.5;
+}
+.environment-settings-list-name small.text-primary { color: var(--primary); }
+.environment-settings-list-row:disabled { opacity: 1; color: var(--muted-foreground); }
+.environment-settings-switch,
+.environment-settings-runtime-feedback {
+  display: grid;
+  gap: .75rem;
+  justify-items: start;
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, .75rem);
+  overflow-wrap: anywhere;
+  font-size: var(--floe-type-body);
+}
+.environment-settings-runtime-feedback h3 { font-weight: 600; }
+.environment-settings-runtime-feedback p { color: var(--muted-foreground); }
+.environment-settings-actions .environment-settings-discard { margin-inline-end: auto; white-space: normal; }
+.environment-settings-switch button,
+.environment-settings-runtime-feedback button { max-width: 100%; height: auto; min-height: 32px; white-space: normal; }
+@media (pointer: coarse) {
+  .environment-settings-switch button, .environment-settings-runtime-feedback button { min-height: 44px; }
+}
+/* In the unified dialog the page already owns the outer inset. */
+.redeven-settings-dialog-page .environment-settings-resource-title { padding: 0 0 .75rem; }
+.redeven-settings-dialog-page .environment-settings-tabs { padding-inline: 0; }
+.redeven-settings-dialog-page .environment-settings-tab-trigger > span { max-width: none; }
+.redeven-settings-dialog-page .environment-settings-scroll { padding: 1rem 0; }
+.redeven-settings-dialog-page .environment-settings-actions { padding: .75rem 0 0; min-height: 0; }
+.environment-settings-discard-short { display: none; }
+@container environment-settings (width < 380px) {
+  :is(.environment-settings-actions, .environment-access-actions):has(> .environment-settings-discard) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: .25rem;
+  }
+  :is(.environment-settings-actions, .environment-access-actions):has(> .environment-settings-discard) > button { padding-inline: .5rem; }
+  :is(.environment-settings-actions, .environment-access-actions):has(> .environment-settings-discard) > button:last-child { grid-column: 1 / -1; }
+  .environment-settings-discard > span:first-child { display: none; }
+  .environment-settings-discard .environment-settings-discard-short { display: inline; }
+}
 .environment-settings-tabs .environment-settings-tabs-scroll { background: transparent; }
 
 @container environment-settings (width < 560px) {

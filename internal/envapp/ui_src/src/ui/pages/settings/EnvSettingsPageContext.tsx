@@ -1,5 +1,6 @@
 import { createContext, useContext, createMemo, createSignal, createEffect, createResource, onCleanup, type Resource, type JSX, type Accessor } from 'solid-js';
 import { useNotification } from '@floegence/floe-webapp-core';
+import type { RuntimeServiceWorkload } from '../../protocol/redeven_v1/sdk/sys';
 import { useProtocol } from '@floegence/floe-webapp-protocol';
 import { useRuntimeUpdateContext } from '../../maintenance/RuntimeUpdateContext';
 import { resolveAgentUpgradeState } from '../../maintenance/agentUpgradeState';
@@ -54,18 +55,6 @@ function normalizeSettingsUpdateResponse(raw: unknown): { settings: AgentSetting
   return { settings, aiUpdate };
 }
 
-function formatRuntimeServiceWorkload(i18n: ReturnType<typeof useI18n>, snapshot: any): string {
-  const workload = snapshot?.activeWorkload;
-  if (!workload) return i18n.t('runtimeStatus.noActiveWork');
-  const parts = [
-    workload.terminalCount > 0 ? i18n.tn('runtimeStatus.workload.terminals', workload.terminalCount) : '',
-    workload.sessionCount > 0 ? i18n.tn('runtimeStatus.workload.sessions', workload.sessionCount) : '',
-    workload.taskCount > 0 ? i18n.tn('runtimeStatus.workload.tasks', workload.taskCount) : '',
-    workload.portForwardCount > 0 ? i18n.tn('runtimeStatus.workload.webServices', workload.portForwardCount) : '',
-  ].filter(Boolean);
-  return parts.length > 0 ? parts.join(', ') : i18n.t('runtimeStatus.noActiveWork');
-}
-
 // ── Context Type ──
 
 export interface EnvSettingsPageContextValue {
@@ -89,8 +78,6 @@ export interface EnvSettingsPageContextValue {
   // Navigation
   activeSection: Accessor<EnvSettingsSection>;
   setActiveSection: (s: EnvSettingsSection) => void;
-  searchQuery: Accessor<string>;
-  setSearchQuery: (q: string) => void;
 
   // Runtime maintenance
   latestVersion: Accessor<any>;
@@ -105,7 +92,9 @@ export interface EnvSettingsPageContextValue {
   isUpgrading: Accessor<boolean>;
   isRestarting: Accessor<boolean>;
   runtimeService: Accessor<any>;
-  activeWorkSummary: Accessor<string>;
+  workloadLoading: Accessor<boolean>;
+  workloadSample: Accessor<{ at: number; workload: RuntimeServiceWorkload } | null>;
+  refreshWorkload: () => Promise<void>;
   runtimeDesktopModelSourceBinding: Accessor<any>;
   statusLabel: Accessor<string>;
   targetVersionInput: Accessor<string>;
@@ -159,7 +148,6 @@ export function EnvSettingsPageProvider(props: { children: JSX.Element; initialS
 
   // Navigation
   const [activeSection, setActiveSection] = createSignal<EnvSettingsSection>(props.initialSection ?? 'appearance');
-  const [searchQuery, setSearchQuery] = createSignal('');
 
   createEffect(() => {
     const focusSeq = env.settingsFocusSeq();
@@ -191,6 +179,8 @@ export function EnvSettingsPageProvider(props: { children: JSX.Element; initialS
     async (k) => (k == null ? null : await fetchCodeRuntimeStatus()),
   );
 
+  const readCodeRuntimeStatus = () => codeRuntimeStatus.error ? null : codeRuntimeStatus();
+
   // IMPORTANT: Loading gates controls that consume this resource; it is not an
   // authorization grant. Independently loaded editors use canAdmin directly.
   const canInteract = createMemo(() => authorityReady() && !settings.loading && !settings.error);
@@ -210,7 +200,24 @@ export function EnvSettingsPageProvider(props: { children: JSX.Element; initialS
   const isUpgrading = createMemo(() => runtimeUpdate.maintenance.isUpgrading());
   const isRestarting = createMemo(() => runtimeUpdate.maintenance.isRestarting());
   const runtimeService = createMemo(() => runtimeUpdate.version.runtimeService());
-  const activeWorkSummary = createMemo(() => formatRuntimeServiceWorkload(i18n, runtimeService()));
+  const [workloadLoading, setWorkloadLoading] = createSignal(false);
+  const [workloadSample, setWorkloadSample] = createSignal<{ at: number; workload: RuntimeServiceWorkload } | null>(null);
+  let sampleRevision = 0;
+  const refreshWorkload = async () => {
+    const revision = ++sampleRevision;
+    setWorkloadLoading(true);
+    setWorkloadSample(null);
+    try {
+      const ping = await runtimeUpdate.version.refetchCurrentVersion();
+      const workload = ping?.runtimeService?.activeWorkload;
+      if (revision === sampleRevision && workload) setWorkloadSample({ at: Date.now(), workload });
+    } catch {
+      // A failed sample must not present the last successful read as current.
+      if (revision === sampleRevision) setWorkloadSample(null);
+    } finally {
+      if (revision === sampleRevision) setWorkloadLoading(false);
+    }
+  };
   const runtimeDesktopModelSourceBinding = createMemo(() => runtimeService()?.bindings?.desktopModelSource);
   const statusLabel = createMemo(() => formatAgentStatusLabel(displayedStatus()));
 
@@ -239,14 +246,14 @@ export function EnvSettingsPageProvider(props: { children: JSX.Element; initialS
   const [pendingRuntimeSuccessAction, setPendingRuntimeSuccessAction] = createSignal<'' | 'prepare_workspace_engine' | 'remove_local_environment_version'>('');
 
   createEffect(() => {
-    if (codeRuntimeStatus()?.operation.state !== 'running') return;
+    if (readCodeRuntimeStatus()?.operation.state !== 'running') return;
     setCodeRuntimeLocalPrepareFailure(null);
     const timer = window.setInterval(() => { void refetchCodeRuntimeStatus(); }, 1000);
     onCleanup(() => { window.clearInterval(timer); });
   });
 
   createEffect(() => {
-    const status = codeRuntimeStatus();
+    const status = readCodeRuntimeStatus();
     if (!status) return;
     if (codeRuntimeOperationSucceeded(status)) {
       setCodeRuntimeLocalPrepareFailure(null);
@@ -257,7 +264,7 @@ export function EnvSettingsPageProvider(props: { children: JSX.Element; initialS
   createEffect(() => {
     const pendingAction = pendingRuntimeSuccessAction();
     if (!pendingAction) return;
-    const status = codeRuntimeStatus();
+    const status = readCodeRuntimeStatus();
     if (!status) return;
     const operationAction = String((status as any).operation?.action ?? '').trim();
     if ((status as any).operation?.state === 'running') return;
@@ -308,6 +315,7 @@ export function EnvSettingsPageProvider(props: { children: JSX.Element; initialS
     await Promise.allSettled([
       refetch(),
       activeSection() === 'codespaces' ? refetchCodeRuntimeStatus() : undefined,
+      activeSection() === 'agent' ? refreshWorkload() : undefined,
       runtimeUpdate.version.refetchLatestVersion(),
     ]);
   };
@@ -328,7 +336,7 @@ export function EnvSettingsPageProvider(props: { children: JSX.Element; initialS
     const orchestration = createBrowserEditorSetupOrchestration({
       operationID,
       installMethod,
-      status: codeRuntimeStatus(),
+      status: readCodeRuntimeStatus(),
       onSnapshot: (snapshot) => {
         setCodeRuntimeInstallMethod(snapshot.operation.installMethod);
         setCodeRuntimePrepareProgress(snapshot.localProgress);
@@ -380,7 +388,7 @@ export function EnvSettingsPageProvider(props: { children: JSX.Element; initialS
       if (codeRuntimeSetupOrchestration) {
         await codeRuntimeSetupOrchestration.cancel();
       } else {
-        const operation = codeRuntimeStatus()?.operation;
+        const operation = readCodeRuntimeStatus()?.operation;
         if (
           operation?.action === 'prepare_workspace_engine'
           && operation.operation_id
@@ -435,11 +443,10 @@ export function EnvSettingsPageProvider(props: { children: JSX.Element; initialS
     codeRuntimeStatus, refreshCodeRuntimeStatus: () => { void refetchCodeRuntimeStatus(); },
     canInteract, canAdmin,
     activeSection, setActiveSection,
-    searchQuery, setSearchQuery,
     latestVersion, latestVersionLoading, latestVersionError,
     maintenanceContext, upgradeState, displayedStatus,
     maintenanceStage, maintenanceError, maintaining, isUpgrading, isRestarting,
-    runtimeService, activeWorkSummary, runtimeDesktopModelSourceBinding,
+    runtimeService, workloadLoading, workloadSample, refreshWorkload, runtimeDesktopModelSourceBinding,
     statusLabel, targetVersionInput, setTargetVersionInput,
     targetUpgradeVersion, targetUpgradeVersionValid,
     canStartRestart, canStartUpgrade, startRestart, startUpgrade,

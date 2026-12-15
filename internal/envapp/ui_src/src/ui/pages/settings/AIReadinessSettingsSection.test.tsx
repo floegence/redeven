@@ -151,6 +151,43 @@ describe('AIReadinessSettingsSection', () => {
     fixture.dispose();
   });
 
+  it('labels adoption inputs and requires a separate cancelable confirmation for the exact thread', async () => {
+    fetchLocalApiJSON.mockResolvedValueOnce(orphanReview());
+    const fixture = mountSettings(undefined, degradedSnapshot());
+    buttonWithText(fixture.host, 'Review').click();
+    await flushMicrotasks();
+    const row = fixture.host.querySelector('[data-orphan-thread-id]')!;
+    for (const label of ['Environment ID', 'Namespace ID', 'Model ID', 'Permission', 'Working directory']) {
+      expect(row.textContent).toContain(label);
+    }
+    buttonWithText(fixture.host, 'Delete').click();
+    const dialog = document.querySelector<HTMLElement>('[role=dialog]')!;
+    expect(dialog.textContent).toContain('thread_orphan');
+    expect(dialog.textContent).toContain('cannot be undone');
+    buttonWithText(dialog, 'Cancel').click();
+    expect(fetchLocalApiJSON).toHaveBeenCalledTimes(1);
+    buttonWithText(fixture.host, 'Delete').click();
+    fixture.setSnapshot(blockedSnapshot());
+    expect(document.body.textContent).not.toContain('thread_orphan');
+    fixture.dispose();
+  });
+
+  it('preserves a recovery draft but dismisses the delete prompt when readiness updates', async () => {
+    fetchLocalApiJSON.mockResolvedValueOnce(orphanReview());
+    const fixture = mountSettings(undefined, degradedSnapshot());
+    buttonWithText(fixture.host, 'Review').click();
+    await flushMicrotasks();
+    const input = fixture.host.querySelector<HTMLInputElement>('input:not([readonly])')!;
+    input.value = '/workspace/new';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    buttonWithText(fixture.host, 'Delete').click();
+    fixture.setSnapshot(degradedSnapshot());
+    expect(fixture.host.querySelector<HTMLInputElement>('input:not([readonly])')?.value).toBe('/workspace/new');
+    expect(document.querySelector('[role=dialog]:not([data-floating-presence=exiting])')).toBeNull();
+    expect(fetchLocalApiJSON).toHaveBeenCalledOnce();
+    fixture.dispose();
+  });
+
   it('clears loaded review state, drafts, and delete confirmation immediately when admin access is revoked', async () => {
     fetchLocalApiJSON
       .mockResolvedValueOnce(orphanReview())
@@ -163,7 +200,7 @@ describe('AIReadinessSettingsSection', () => {
     workingDirectory.value = '/sensitive/draft';
     workingDirectory.dispatchEvent(new InputEvent('input', { bubbles: true }));
     buttonWithText(fixture.host, 'Delete').click();
-    expect(buttonWithText(fixture.host, 'Confirm canonical delete')).not.toBeNull();
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('thread_orphan');
 
     fixture.setCanAdmin(false);
     expect(fixture.host.querySelector('[data-testid="ai-orphan-root-review"]')).toBeNull();
@@ -174,7 +211,7 @@ describe('AIReadinessSettingsSection', () => {
     buttonWithText(fixture.host, 'Review').click();
     await flushMicrotasks();
     expect(fixture.host.querySelector<HTMLInputElement>('input:not([readonly])')?.value).toBe('/workspace');
-    expect(buttonWithText(fixture.host, 'Delete').textContent).not.toContain('Confirm canonical delete');
+    expect(document.querySelector('[role=dialog]:not([data-floating-presence=exiting])')).toBeNull();
     fixture.dispose();
   });
 
@@ -197,7 +234,7 @@ describe('AIReadinessSettingsSection', () => {
 
   it.each([
     { name: 'adopt', start: (host: HTMLElement) => buttonWithText(host, 'Adopt with these settings').click() },
-    { name: 'delete', start: (host: HTMLElement) => { buttonWithText(host, 'Delete').click(); buttonWithText(host, 'Confirm canonical delete').click(); } },
+    { name: 'delete', start: (host: HTMLElement) => { buttonWithText(host, 'Delete').click(); buttonWithText(document.querySelector<HTMLElement>('[role=dialog]')!, 'Delete').click(); } },
   ])('does not restore sensitive state from an in-flight $name callback after admin access is revoked', async ({ start }) => {
     const pendingAction = deferred<unknown>();
     fetchLocalApiJSON
@@ -219,7 +256,7 @@ describe('AIReadinessSettingsSection', () => {
     buttonWithText(fixture.host, 'Review').click();
     await flushMicrotasks();
     expect(buttonWithText(fixture.host, 'Adopt with these settings').disabled).toBe(false);
-    expect(buttonWithText(fixture.host, 'Delete').textContent).not.toContain('Confirm canonical delete');
+    expect(document.querySelector('[role=dialog]:not([data-floating-presence=exiting])')).toBeNull();
     fixture.dispose();
   });
 

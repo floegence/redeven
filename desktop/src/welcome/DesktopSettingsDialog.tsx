@@ -1,7 +1,9 @@
 import { For, Show, createMemo, createSignal, createEffect, onCleanup, type JSX } from 'solid-js';
-import { Button, Input, Select, SettingsLayout, SettingsNavigation } from '@floegence/floe-webapp-core/ui';
+import { Button, SettingsLayout } from '@floegence/floe-webapp-core/ui';
 import { ChevronLeft, ChevronRight, X } from '@floegence/floe-webapp-core/icons';
-import { useResizeObserver } from '@floegence/floe-webapp-core';
+import { AppWindow, Cable, MonitorCog, Puzzle, Sparkles } from 'lucide-solid';
+import { SettingsCategoryPicker, SettingsCategorySidebar, type CategoryItem } from '../../../internal/settings_ui/src/SettingsCategoryNavigation';
+import { settingsNavigationLocale } from '../../../internal/settings_ui/src/settingsNavigationLocale';
 import { SettingsDialog } from '../../../internal/settings_ui/src/SettingsDialog';
 import { settingsProviderFocus, type createSettingsSession } from '../../../internal/settings_ui/src/settingsSession';
 import type { SettingsPanelRegistration } from '../../../internal/settings_ui/src/SettingsPanelHost';
@@ -14,38 +16,32 @@ import type { DesktopI18n } from '../shared/i18n';
 import { createDesktopFlowerSurfaceCopy } from './flower/desktopFlowerSurfaceCopy';
 
 export function DesktopSettingsDialog(props: {
+  onOpenFlower?: () => void;
   session: ReturnType<typeof createSettingsSession>; panels: readonly SettingsPanelRegistration[];
   i18n: DesktopI18n; createFlowerAdapter: (signal: AbortSignal) => FlowerSurfaceAdapter; flowerScope: string; available: boolean;
   appearance: () => JSX.Element; connections: () => JSX.Element; changed: () => void;
   settingsRevision?: number;
+  runtimeFeedback?: () => JSX.Element;
 }) {
-  const [search, setSearch] = createSignal('');
-  const [navigationOpen, setNavigationOpen] = createSignal(false);
-  const [navigationHost, setNavigationHost] = createSignal<HTMLDivElement>();
-  const navigationSize = useResizeObserver(() => props.session.present() && navigationHost()?.isConnected ? navigationHost() : undefined);
-  // IMPORTANT: A retained mobile control loses popup authority when its
-  // container hides at the desktop breakpoint, even while Settings stays open.
-  const navigationVisible = () => (navigationSize()?.width ?? 0) > 0;
-  const navigationPresented = createMemo(() => props.session.present() && navigationVisible() && navigationOpen());
-  createEffect(() => { if (!props.session.present() || !navigationVisible()) setNavigationOpen(false); });
   const target = props.session.target;
   const copy = createMemo(() => createDesktopFlowerSurfaceCopy(props.i18n));
   const ids = ['appearance', 'connection', 'ai', 'browser', 'extensions'] as const;
-  const items = () => [
-    { id: 'appearance', label: props.i18n.t('settings.interfaceTitle') },
-    { id: 'connection', label: props.i18n.t('settings.settingsWindowTitle') },
-    { id: 'ai', label: props.i18n.t('settings.flowerBasic') },
-    { id: 'browser', label: copy().computer.title },
-    { id: 'extensions', label: copy().extensions.t('title') },
-  ];
-  // IMPORTANT: These are Flower capabilities, not independent Desktop categories.
-  // Keep grouping in Floe's published navigation contract, including search.
-  const groups = () => [
-    { id: 'desktop', label: '', items: items().slice(0, 2) },
-    { id: 'ai_configuration', label: props.i18n.t('settings.aiConfiguration'), items: items().slice(2) },
-  ].map(group => ({ ...group, items: group.items.filter(item => item.label.toLocaleLowerCase().includes(search().toLocaleLowerCase()) || group.label.toLocaleLowerCase().includes(search().toLocaleLowerCase())) })).filter(group => group.items.length);
-  const unavailable = () => props.i18n.t('environmentCenter.environmentRegistrationUnavailable');
-  const withFlowerAdapter = (render: (adapter: FlowerSurfaceAdapter) => JSX.Element) => <Show when={props.flowerScope} keyed fallback={<p role="alert">{unavailable()}</p>}>{(_scope) => {
+  const navigation = () => settingsNavigationLocale[props.i18n.locale];
+  const items = createMemo<CategoryItem[]>(() => [
+    { id: 'appearance', label: props.i18n.t('settings.interfaceTitle'), icon: MonitorCog },
+    { id: 'connection', label: props.i18n.t('settings.settingsWindowTitle'), icon: Cable, keywords: [navigation().password, 'SSH', 'password'] },
+    { id: 'ai', label: navigation().models, icon: Sparkles, keywords: [props.i18n.t('settings.flowerBasic')] },
+    { id: 'browser', label: copy().computer.title, icon: AppWindow, keywords: ['Chrome', 'Chromium', 'computer use'] },
+    { id: 'extensions', label: copy().extensions.t('title'), icon: Puzzle },
+  ]);
+  // IMPORTANT: Keep all Flower capabilities together in both navigation modes.
+  const groups = createMemo(() => [
+    { id: 'desktop', label: navigation().general, items: items().slice(0, 2) },
+    { id: 'ai_configuration', label: 'Flower', items: items().slice(2) },
+  ]);
+  const unavailable = () => props.i18n.t('environmentCenter.runtimeUnavailableNow');
+  const runtimeFeedback = () => props.runtimeFeedback?.() ?? <p role="alert">{unavailable()}</p>;
+  const withFlowerAdapter = (render: (adapter: FlowerSurfaceAdapter) => JSX.Element) => <Show when={props.flowerScope} keyed fallback={runtimeFeedback()}>{(_scope) => {
     const lifetime = new AbortController(); onCleanup(() => lifetime.abort());
     return render(props.createFlowerAdapter(lifetime.signal));
   }}</Show>;
@@ -54,24 +50,27 @@ export function DesktopSettingsDialog(props: {
     ai: () => withFlowerAdapter(adapter => <FlowerSettingsPanel active={props.session.present() && props.available && target()?.section === 'ai' && (!target()?.resource || !!providerFocus())} adapter={adapter} copy={copy()} canEdit={props.available} providerFocusRequest={providerFocus()} onChanged={props.changed} />),
     extensions: () => withFlowerAdapter(adapter => <Show when={adapter.extensions}>{extensions => <FlowerExtensionsSurface presentation="embedded" active={props.session.present() && target()?.section === 'extensions' && !target()?.resource && props.available} adapter={extensions()} i18n={copy().extensions} />}</Show>),
   };
-  const select = (section: string) => { if (props.session.present()) props.session.open({ section: section as import('../../../internal/settings_ui/src/settingsSession').SettingsSection }); };
+  const select = (section: string) => { if (props.session.present() && target()) props.session.open({ section: section as import('../../../internal/settings_ui/src/settingsSession').SettingsSection }); };
   // IMPORTANT: The dialog header owns category identity. Scope remains bound
   // by flowerScope and the adapter, never by a decorative environment strip.
   const label = () => items().find(item => item.id === target()?.section)?.label ?? props.i18n.t('settings.unifiedTitle');
-  return <SettingsDialog open={target() !== null} present={props.session.present()} onClose={props.session.close} onPresenceChange={props.session.setPresent}
+  return <SettingsDialog section={target()?.section} open={target() !== null} present={props.session.present()} onClose={props.session.close} onPresenceChange={props.session.setPresent}
     title={props.i18n.t('settings.unifiedTitle')} closeLabel={props.i18n.t('common.close')} closeOnBackdropClick
     header={<div class="redeven-settings-dialog-heading">
       {/* IMPORTANT: Parent navigation stays in the modal header and never
           opens another environment or saves a retained connection draft. */}
       <Show when={target()?.resource}><Button variant="ghost" size="icon" class="shrink-0" data-settings-parent aria-label={props.i18n.t('common.back')} onClick={() => { const current = target(); if (props.session.present() && current?.resource) props.session.open({ section: current.section }); }}><ChevronLeft class="size-4" /></Button></Show>
       <div class="redeven-settings-dialog-breadcrumb"><span>{props.i18n.t('settings.unifiedTitle')}</span><ChevronRight aria-hidden="true" /><span>{label()}</span></div>
-      <div ref={setNavigationHost} class="redeven-settings-dialog-mobile"><Select open={navigationPresented()} onOpenChange={open => setNavigationOpen(open && props.session.present() && navigationVisible())} value={target()?.section ?? 'appearance'} onChange={section => { if (navigationVisible()) select(section); }} options={items().map(item => ({ value: item.id, label: ['ai', 'extensions', 'browser'].includes(item.id) ? `${props.i18n.t('settings.aiConfiguration')} · ${item.label}` : item.label }))} ariaLabel={props.i18n.t('settings.unifiedTitle')} /></div>
+      <SettingsCategoryPicker class="redeven-settings-dialog-mobile" groups={groups()} locale={props.i18n.locale}
+        label={props.i18n.t('settings.unifiedTitle')} value={target()?.section ?? 'appearance'} select={select}
+        present={props.session.present()} detail={!!target()?.resource} />
       <Button variant="ghost" size="icon" class="redeven-settings-dialog-close" aria-label={props.i18n.t('common.close')} onClick={props.session.close}><X class="h-4 w-4" /></Button>
     </div>}>
     <div class="redeven-desktop-settings h-full min-h-0">
-    <SettingsLayout class="h-full min-h-0 w-full" sidebar={<SettingsNavigation value={target()?.section ?? 'appearance'} onChange={select} label={props.i18n.t('settings.unifiedTitle')}
-      search={<Input value={search()} onInput={event => setSearch(event.currentTarget.value)} aria-label={props.i18n.t('floeControls.searchPlaceholder')} placeholder={props.i18n.t('floeControls.searchPlaceholder')} />}
-      groups={groups()} />}>
+    <SettingsLayout class="h-full min-h-0 w-full" sidebar={<SettingsCategorySidebar
+      groups={groups()} value={target()?.section ?? 'appearance'} select={select} revision={props.session.revision()}
+      locale={props.i18n.locale} label={props.i18n.t('settings.unifiedTitle')}
+      clear={props.i18n.t('floeControls.clear')} empty={props.i18n.t('floeControls.noResults')} />}>
       <div class="relative h-full min-h-0">
       <For each={ids}>{id => {
         const [mounted, setMounted] = createSignal(false);
@@ -81,13 +80,15 @@ export function DesktopSettingsDialog(props: {
         createEffect(() => { if (target()?.section === id) { setMounted(true); if (generic()) setGenericVisited(true); } });
         const content = (root: () => JSX.Element) => <>
           <Show when={genericVisited()}><div hidden={!generic()} inert={!generic()}>{root()}</div></Show>
-          <Show when={!registered() && !generic()}><p role="alert">{unavailable()}</p></Show>
+          <Show when={target()?.section === id && !registered() && !generic()}>
+            {id === 'connection' || id === 'appearance' ? <p role="alert">{props.i18n.t('environmentCenter.environmentRegistrationUnavailable')}</p> : runtimeFeedback()}
+          </Show>
           <For each={props.panels.filter(entry => entry.target.section === id)}>{entry => <Show when={props.session.present() && registered() === entry}>{entry.render()}</Show>}</For>
         </>;
-        return <Show when={mounted()}> <div class="redeven-settings-dialog-page absolute inset-0 overflow-auto" hidden={target()?.section !== id} inert={target()?.section !== id}>
-          {id !== 'browser' ? content(panels[id]) : <Show when={props.available} fallback={<p role="alert">{unavailable()}</p>}>{withFlowerAdapter(adapter =>
+        return <Show when={mounted()}> <div data-settings-content tabindex="-1" class="redeven-settings-dialog-page absolute inset-0 overflow-auto" hidden={target()?.section !== id} inert={target()?.section !== id}>
+          {id !== 'browser' ? content(panels[id]) : <Show when={props.available} fallback={runtimeFeedback()}>{withFlowerAdapter(adapter =>
             <FlowerComputerUseSettings adapter={adapter} copy={copy()} active={props.session.present() && target()?.section === 'browser'} canEdit={props.available} root={generic()} revision={props.settingsRevision} onChanged={props.changed} unavailable={unavailable()}>
-              {content(() => <FlowerComputerConnections embedded open={props.session.present() && target()?.section === 'browser' && generic()} onOpenChange={open => { if (!open) props.session.close(); }} threadID="" adapter={adapter} copy={copy().computer} />)}
+              {content(() => <FlowerComputerConnections embedded open={props.session.present() && target()?.section === 'browser' && generic()} onOpenChange={open => { if (!open) props.session.close(); }} threadID="" adapter={adapter} copy={copy().computer} onOpenFlower={props.onOpenFlower} />)}
             </FlowerComputerUseSettings>)}</Show>}
           </div>
         </Show>;

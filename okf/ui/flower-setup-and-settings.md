@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower setup and settings
 tags: [ai, flower, settings, onboarding]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -23,6 +23,8 @@ Settings edit the environment profile even with a Desktop model source. Flat sec
 
 ## Provider configuration
 [Provider configuration](flower-provider-configuration.md#provider-configuration) owns authentication, layout and connection-before-model sequencing.
+
+Show the affected models and default before removing a provider. Preserve per-brand drafts for the lifetime of the editor and scope batch actions to the filtered models. Read-only users can inspect model details with the keyboard. Keep failed profile edits until retry or discard, and stop automatic resubmission. Confirm the saved provider identity in the retained view.
 
 ## Retained panels
 Product settings commands enter the global [Settings host](runtime-settings.md#host-and-destinations), preserving Flower chat, composer, thread and extension owners. Standalone Flower retains its bounded fallback modal. Covered transcripts never acknowledge reads through modal exit. One canonical FlowerSettingsPanel/FlowerSettingsSurface owns provider/default edits; host adapters cannot duplicate its account or secret controller.

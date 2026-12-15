@@ -74,6 +74,8 @@ export function MCPPanel() {
     setDraft(server ? { sandbox: server.workspace?.sandbox ?? false, workspace: server.workspace?.mode ?? 'managed', directory: server.workspace?.path ?? '', auth: server.auth_method ?? 'headers', clientID: '', signIn: false, id: server.id, revision: server.revision, name: server.name, transport: server.transport, url: server.url ?? '', command: server.command ?? '', arguments: (server.args ?? []).join('\n'), credentials: '' } : freshDraft());
   }
   const field = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(previous => ({ ...previous, [key]: value }));
+  const requiresSignIn = (value: Draft) => value.transport === 'http' && value.auth === 'oauth'
+    && (value.signIn || editing()?.auth_method !== 'oauth' || editing()?.url !== value.url.trim());
   async function save() {
     if (!canManage()) return;
     if (draft().transport === 'stdio' && draft().workspace === 'directory' && !draft().directory.trim()) { setFormError(t('workspaceChoose')); return; }
@@ -86,7 +88,7 @@ export function MCPPanel() {
     try {
       const payload: MCPServerInput = { auth_method: value.transport === 'http' ? value.auth : 'headers', id: value.id.trim() || undefined, revision: value.revision, name: value.name.trim() || undefined, transport: value.transport, enabled: editing()?.enabled ?? true,
         ...(value.transport === 'http' ? { url: value.url.trim(), headers: credentials } : { workspace: { mode: value.workspace, ...(value.workspace === 'directory' ? { path: value.directory.trim() } : {}), ...(value.sandbox ? { sandbox: true } : {}) }, command: value.command.trim(), args: value.arguments.split('\n').filter(Boolean), env: credentials }) };
-      if (value.transport === 'http' && value.auth === 'oauth' && (value.signIn || editing()?.auth_method !== 'oauth' || editing()?.url !== payload.url)) {
+      if (requiresSignIn(value)) {
         if (!catalog()?.oauth_available || !ctx.oauthMCP) throw new Error(t('oauthLocalOnly'));
         const id = crypto.randomUUID(); setAuthorization({ id, connection: payload, clientID: value.clientID }); setBusy('authorize');
         await checkAuthorization(true); return;
@@ -126,7 +128,7 @@ export function MCPPanel() {
         <Show when={!filtered().length}><div class="flower-extension-empty"><h3>{t('noResults')}</h3><Button variant="ghost" onClick={() => { setQuery(''); setEnabledOnly(false); }}>{t('clear')}</Button></div></Show>
       </Show>
     </SettingsSection>
-    <Dialog open={ctx.isPresented?.('mcp') !== false && (editing() !== undefined)} onOpenChange={value => { if (!value && authorization()) { void cancelAuthorization(); return; } if (!value && !busy()) { setEditing(undefined); setDraft(freshDraft()); } }} title={t(editing() ? 'edit' : 'add')} bodyDescription={draft().transport === 'stdio' && (editing()?.enabled ?? true) ? t('localExecutionHint') : undefined} class="flower-extension-dialog w-[min(36rem,94vw)]" footer={<><Button variant="outline" disabled={Boolean(busy()) && !authorization()} onClick={() => { if (authorization()) { void cancelAuthorization(); return; } setEditing(undefined); setDraft(freshDraft()); }}>{t(authorization() ? 'oauthCancel' : 'common.actions.cancel')}</Button><Button loading={busy() === 'save'} disabled={!canManage() || !(draft().transport === 'http' ? draft().url.trim() : draft().command.trim())} onClick={() => void save()}>{t(draft().auth === 'oauth' && (draft().signIn || editing()?.auth_method !== 'oauth' || editing()?.url !== draft().url.trim()) ? 'oauthSignIn' : editing() ? 'save' : 'add')}</Button></>}>
+    <Dialog open={ctx.isPresented?.('mcp') !== false && (editing() !== undefined)} onOpenChange={value => { if (!value && authorization()) { void cancelAuthorization(); return; } if (!value && !busy()) { setEditing(undefined); setDraft(freshDraft()); } }} title={t(editing() ? 'edit' : 'add')} bodyDescription={draft().transport === 'stdio' && (editing()?.enabled ?? true) ? t('localExecutionHint') : undefined} class="flower-extension-dialog w-[min(36rem,94vw)]" footer={<><Button variant="outline" disabled={Boolean(busy()) && !authorization()} onClick={() => { if (authorization()) { void cancelAuthorization(); return; } setEditing(undefined); setDraft(freshDraft()); }}>{t(authorization() ? 'oauthCancel' : 'common.actions.cancel')}</Button><Button loading={busy() === 'save'} disabled={!canManage() || !(draft().transport === 'http' ? draft().url.trim() : draft().command.trim())} onClick={() => void save()}>{t(requiresSignIn(draft()) ? 'oauthSignIn' : editing() ? 'save' : 'add')}</Button></>}>
       <Show when={authorization()}><p role="status">{t(authError() ? 'oauthStatusFailed' : 'oauthWaiting')}</p><Show when={authError()}><Button variant="outline" onClick={() => void checkAuthorization(true)}>{t('common.actions.retry')}</Button></Show></Show>
       <Show when={formError()}><p class="flower-extension-error" role="alert">{formError()}</p></Show>
       <fieldset class="flower-extension-form" disabled={!ctx.canAdmin() || !ctx.canInteract() || Boolean(busy())}>

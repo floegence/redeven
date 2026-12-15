@@ -6208,6 +6208,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
             >
               <Show when={settingsVisited()}><Suspense><EnvSettingsDialog onOpenAutomation={() => { setViewMode("activity"); activateActivitySurface("automation"); }} onOpenServiceCanvas={openTessiven} onOpenPluginCenter={() => void openPluginCenter()} session={settingsSession} panels={settingsPanels()} pluginSettings={{
                 get items() { return pluginInventoryProjection()?.items ?? []; }, get ownerScope() { return pluginInventorySource(); },
+                get failed() { return Boolean(pluginInventoryError()); },
                 get loading() { return pluginInventoryInitialPending(); }, get canManage() { return Boolean(pluginInventorySource() && canAdmin() && env()?.permissions?.can_read && env()?.permissions?.can_write && env()?.permissions?.can_execute); },
                 api: pluginLifecycle, refresh: refetchPluginInventory,
               }} onThemeSourceChange={setThemeSourceWithRenderBoundary} onShellThemeChange={setShellThemeWithRenderBoundary} /></Suspense></Show>

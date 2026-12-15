@@ -184,6 +184,42 @@ const sections: SectionID[] = [
   "lifecycle",
 ];
 
+// Both reset and the unsaved summary use this ownership table. Compose
+// services share template parameters but own their runtime fields separately.
+const containerFields = {
+  parameters: ['entrypoint', 'command', 'restart_policy', 'labels'],
+  environment: ['environment'],
+  storage: ['mounts'],
+  resources: ['cpus', 'memory_bytes', 'pids_limit', 'shm_size_bytes'],
+  network: ['network_mode', 'pid_mode', 'ipc_mode', 'ports'],
+  security: ['privileged', 'read_only_root', 'user', 'cap_add', 'cap_drop', 'security_opts', 'devices'],
+} satisfies Record<Exclude<SectionID, 'general' | 'lifecycle'>, (keyof ContainerSettings)[]>;
+
+type DirtySection = { section: SectionID | 'source'; service?: string };
+
+function runtimeSections(original: SettingsView, current: SettingsView): DirtySection[] {
+  const changed: DirtySection[] = [];
+  if (current.selected_source_sha256) changed.push({ section: 'source' });
+  const parametersChanged = stable(original.parameters ?? {}) !== stable(current.parameters ?? {}) ||
+    stable(original.secret_parameters ?? {}) !== stable(current.secret_parameters ?? {});
+  if (stable(original.runtime.host) !== stable(current.runtime.host)) changed.push({ section: 'lifecycle' });
+  const compare = (baseline: ContainerSettings | undefined, draft: ContainerSettings, service?: string) => {
+    for (const section of Object.keys(containerFields) as (keyof typeof containerFields)[]) {
+      if (containerFields[section].some(field => stable(baseline?.[field]) !== stable(draft[field]))) {
+        changed.push({ section, service });
+      }
+    }
+  };
+  if (current.runtime.container) compare(original.runtime.container, current.runtime.container);
+  for (const [name, container] of Object.entries(current.runtime.compose ?? {})) {
+    compare(original.runtime.compose?.[name], container, name);
+  }
+  if (parametersChanged && !changed.some(item => item.section === 'parameters' && !item.service)) {
+    changed.push({ section: 'parameters' });
+  }
+  return changed;
+}
+
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
@@ -203,29 +239,58 @@ function splitLines(value: string): string[] {
     .filter(Boolean);
 }
 
-function NumberField(props: {
+const memoryUnits = { MiB: 2 ** 20, GiB: 2 ** 30, B: 1 };
+type MemoryUnit = keyof typeof memoryUnits;
+
+function ResourceLimit(props: {
   label: string;
+  serviceID: string;
   value?: number;
-  min?: number;
+  memory?: boolean;
   step?: string;
+  readOnly: boolean;
+  text: (key: string, values?: Record<string, string>) => string;
   onInput: (value: number) => void;
 }) {
+  const id = createUniqueId();
+  const initial = props.value ?? 0;
+  // Prefer whole binary units, falling back to bytes for non-aligned limits.
+  // Switching units only changes presentation. Never round the server value.
+  const defaultUnit = initial && initial % memoryUnits.GiB === 0 ? 'GiB' : initial % memoryUnits.MiB === 0 ? 'MiB' : 'B';
+  const [unit, setUnit] = createSignal<MemoryUnit>(defaultUnit);
+  const scale = () => props.memory ? memoryUnits[unit()] : 1;
+  const displayValue = () => props.value ? String(props.value / scale()) : '';
+  const [invalid, setInvalid] = createSignal(false);
   return (
-    <label class="managed-settings-field">
-      <span class="mb-1 block text-[11px] font-medium text-muted-foreground">
-        {props.label}
-      </span>
-      <Input
-        type="number"
-        min={props.min ?? 0}
-        step={props.step ?? "1"}
-        value={props.value ?? 0}
-        onInput={(event) =>
-          props.onInput(Number(event.currentTarget.value) || 0)
-        }
-        class="h-8 font-mono text-xs"
-      />
-    </label>
+    <div class="managed-settings-field managed-settings-limit">
+      <label for={id}>{props.label}</label>
+      <div class="managed-settings-limit-controls">
+        <Input id={id} type="number" min={0} step={props.memory ? 'any' : props.step ?? '1'}
+          value={displayValue()} readOnly={props.readOnly} placeholder={props.text('engineDefault')}
+          aria-invalid={invalid() || undefined} class="h-8 min-w-0 font-mono text-xs"
+          onInput={event => {
+            const input = event.currentTarget;
+            const next = input.valueAsNumber * scale();
+            const valid = Number.isFinite(next) && next >= 0 && (props.step !== undefined || Number.isSafeInteger(next));
+            setInvalid(!valid && (input.value !== '' || input.validity.badInput));
+            if (valid && next !== (props.value ?? 0)) props.onInput(next);
+          }}
+          onBlur={event => {
+            event.currentTarget.value = displayValue();
+            setInvalid(false);
+          }} />
+        <Show when={props.memory}>
+          <SettingsSelect section="services" resource={props.serviceID} class="managed-settings-unit"
+            ariaLabel={props.text('memoryUnit', { name: props.label })} value={unit()} disabled={props.readOnly}
+            options={Object.keys(memoryUnits).map(value => ({ value, label: value }))}
+            onChange={value => setUnit(value as MemoryUnit)} />
+        </Show>
+      </div>
+      <Show when={props.value && !props.readOnly}>
+        <Button size="sm" variant="ghost" class="managed-settings-default" aria-label={`${props.text('useDefault')} · ${props.label}`}
+          onClick={() => props.onInput(0)}>{props.text('useDefault')}</Button>
+      </Show>
+    </div>
   );
 }
 
@@ -245,7 +310,7 @@ function TextListField(props: {
         rows={3}
         value={lines(props.value)}
         placeholder={props.placeholder}
-        disabled={props.disabled}
+        readOnly={props.disabled}
         onInput={(event) =>
           props.onInput(splitLines(event.currentTarget.value))
         }
@@ -255,7 +320,12 @@ function TextListField(props: {
   );
 }
 
-function ServiceLabelFields(props: { value: Record<string, string>; onChange: (value: Record<string, string>) => void; text: (key: string) => string }) {
+function ServiceLabelFields(props: {
+  value: Record<string, string>;
+  readOnly: boolean;
+  onChange: (value: Record<string, string>) => void;
+  text: (key: string, values?: Record<string, string | number>) => string;
+}) {
   const [keys, setKeys] = createSignal<string[]>([]);
   // IMPORTANT: Names are editable keys, never DOM identities. Retain row order
   // independently of object insertion order; values have one draft owner.
@@ -271,13 +341,29 @@ function ServiceLabelFields(props: { value: Record<string, string>; onChange: (v
       props.onChange(Object.fromEntries(keys().map(key => [key, props.value[key === name ? previous : key]])));
     });
   };
-  return <div><div class="mb-2 flex flex-wrap items-center justify-between gap-2"><h4 class="text-xs font-semibold">{props.text('labels')}</h4>
-    <Button size="sm" variant="outline" disabled={Object.hasOwn(props.value, '')} onClick={() => props.onChange({ ...props.value, '': '' })}><Plus class="size-3.5" />{props.text('addLabel')}</Button>
-  </div><div class="space-y-2"><Index each={keys()}>{(key, index) => <div class="managed-settings-entry managed-settings-entry--pair">
-    <Input class="font-mono text-xs" value={key()} placeholder="com.example.role" onInput={event => { rename(index, event.currentTarget.value); if (event.currentTarget.value !== keys()[index]) event.currentTarget.value = keys()[index]; }} />
-    <Input class="font-mono text-xs" value={props.value[key()]} placeholder={props.text('labelValue')} onInput={event => props.onChange({ ...props.value, [key()]: event.currentTarget.value })} />
-    <Button size="icon" variant="ghost" aria-label={props.text('remove')} onClick={() => { const next = { ...props.value }; delete next[key()]; props.onChange(next); }}><Trash class="size-3.5" /></Button>
-  </div>}</Index></div></div>;
+  return <div>
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <h4 class="text-xs font-semibold">{props.text('labels')}</h4>
+      <Button size="sm" variant="outline" disabled={props.readOnly || Object.hasOwn(props.value, '')}
+        onClick={() => props.onChange({ ...props.value, '': '' })}><Plus class="size-3.5" />{props.text('addLabel')}</Button>
+    </div>
+    <div class="space-y-2"><Index each={keys()}>{(key, index) => <div class="managed-settings-entry managed-settings-entry--pair">
+      <label class="managed-settings-entry-field"><span>{props.text('name')}</span>
+        <Input class="font-mono text-xs" readOnly={props.readOnly} value={key()} placeholder="com.example.role"
+          onInput={event => {
+            rename(index, event.currentTarget.value);
+            if (event.currentTarget.value !== keys()[index]) event.currentTarget.value = keys()[index];
+          }} />
+      </label>
+      <label class="managed-settings-entry-field"><span>{props.text('labelValue')}</span>
+        <Input class="font-mono text-xs" readOnly={props.readOnly} value={props.value[key()]} placeholder={props.text('labelValue')}
+          onInput={event => props.onChange({ ...props.value, [key()]: event.currentTarget.value })} />
+      </label>
+      <Button size="icon" variant="ghost" disabled={props.readOnly}
+        aria-label={props.text('removeItem', { name: key() || `${props.text('labels')} ${index + 1}` })}
+        onClick={() => { const next = { ...props.value }; delete next[key()]; props.onChange(next); }}><Trash class="size-3.5" /></Button>
+    </div>}</Index></div>
+  </div>;
 }
 
 export function ManagedServiceSettingsDrawer(props: {
@@ -289,7 +375,7 @@ export function ManagedServiceSettingsDrawer(props: {
   canManage: boolean;
   onOpenChange: (open: boolean) => void;
   onChanged: () => void;
-  onRequestStop: () => void;
+  onRequestStop: () => void | Promise<void>;
   onDuplicateTemplate: () => void;
   onEditTemplate?: () => void;
   onApply: (request: {
@@ -320,6 +406,9 @@ export function ManagedServiceSettingsDrawer(props: {
   };
   const [section, setSection] = createSignal<SectionID>("general");
   const [composeService, setComposeService] = createSignal("");
+  const [sourceBaseline, setSourceBaseline] = createSignal<SettingsView>();
+  const [stopping, setStopping] = createSignal(false);
+  const [stopRequested, setStopRequested] = createSignal(false);
   const [loading, setLoading] = createSignal(false);
   const [readConfirmed, setReadConfirmed] = createSignal(false);
   const [savingMetadata, setSavingMetadata] = createSignal(false);
@@ -338,7 +427,7 @@ export function ManagedServiceSettingsDrawer(props: {
     createSignal<keyof HostSettings>("start_script");
 
   const picker = useEnvFilesystemPicker();
-  createEffect(() => { if (!props.open) setPickerOpen(false); });
+  createEffect(() => { if (!props.open || !props.canManage || !readConfirmed()) setPickerOpen(false); });
 
   let readGeneration = 0;
   let openingGeneration = 0;
@@ -380,6 +469,8 @@ export function ManagedServiceSettingsDrawer(props: {
         ? { name: draft()!.name, description: draft()!.description, access_mode: draft()!.access_mode }
         : undefined;
       appliedNeedsReload = false;
+      setSourceBaseline(undefined);
+      setStopRequested(false);
       setLoaded(clone(value));
       setDraft({ ...clone(value), ...metadata });
       setComposeService(
@@ -402,6 +493,7 @@ export function ManagedServiceSettingsDrawer(props: {
     setReadConfirmed(false);
     if (serviceID !== ownerService) {
       metadataSaveOwner = undefined; setSavingMetadata(false);
+      setStopRequested(false); setStopping(false); setSourceBaseline(undefined); setSection('general');
       ownerService = serviceID; appliedNeedsReload = false; setApplying(false);
       setLoaded(null); setDraft(null); setPlan(null); setAcceptedRisks({}); setError("");
     }
@@ -428,24 +520,26 @@ export function ManagedServiceSettingsDrawer(props: {
           (loaded()!.description ?? "") !== (draft()!.description ?? "") ||
           loaded()!.access_mode !== draft()!.access_mode),
     );
-  const runtimeDirty = () =>
-    Boolean(
-      loaded() &&
-        draft() &&
-        stable({
-          source:undefined,
-          parameters: loaded()!.parameters ?? {},
-          secret_parameters: {},
-          runtime: loaded()!.runtime,
-        }) !==
-          stable({
-            source:draft()!.selected_source_sha256,
-            parameters: draft()!.parameters ?? {},
-            secret_parameters: draft()!.secret_parameters ?? {},
-            runtime: draft()!.runtime,
-          }),
-    );
-  const dirtyCount = () => Number(metadataDirty()) + Number(runtimeDirty());
+  const changedRuntime = createMemo(() => {
+    const baseline = sourceBaseline() ?? loaded();
+    const value = draft();
+    return baseline && value ? runtimeSections(baseline, value) : [];
+  });
+  const runtimeDirty = () => changedRuntime().length > 0;
+  const pendingSections = createMemo<DirtySection[]>(() => metadataDirty()
+    ? [{ section: 'general' }, ...changedRuntime()]
+    : changedRuntime());
+  const dirtyCount = () => pendingSections().length;
+  const currentDirty = () => pendingSections().some(item => item.section === section() && (!item.service || item.service === composeService()));
+  const changeLabel = (item: DirtySection) => {
+    if (item.section === 'source') return i18n.t('webServices.market.sourceVersion');
+    const label = sectionTitle(item.section);
+    return item.service ? `${item.service} · ${label}` : label;
+  };
+  const canEdit = () => props.open && props.canManage && readConfirmed() && !loading() && !applying() && !stopping();
+  const canEditDetails = () => canEdit() && !['detached', 'uninstalled'].includes(draft()?.management_state ?? '');
+  const invalidName = () => !!draft() && !draft()?.name.trim();
+  const canSaveDetails = () => canEditDetails() && metadataDirty() && !savingMetadata() && !invalidName();
   const stopped = () => ["stopped", "missing"].includes(draft()?.observed_state ?? "") || ["detached","uninstalled"].includes(draft()?.management_state ?? "");
   const runtimeConfigurationEditable = () =>
     ["host", "container", "compose"].includes(draft()?.deployment ?? "");
@@ -459,7 +553,7 @@ export function ManagedServiceSettingsDrawer(props: {
     return null;
   };
   const loadedContainer = (): ContainerSettings | null => {
-    const value = loaded();
+    const value = sourceBaseline() ?? loaded();
     if (!value) return null;
     if (value.deployment === "container")
       return value.runtime.container ?? null;
@@ -476,6 +570,7 @@ export function ManagedServiceSettingsDrawer(props: {
       ),
     );
   const updateContainer = (mutate: (value: ContainerSettings) => void) => {
+    if (!canEdit()) return;
     const next = clone(draft());
     if (!next) return;
     const value =
@@ -490,12 +585,13 @@ export function ManagedServiceSettingsDrawer(props: {
   };
   // IMPORTANT: The published CodeEditor is read-only by default. Script editing
   // must explicitly follow the same confirmed authority as configuration apply.
-  const canEditScripts = createMemo(() => props.open && props.canManage && readConfirmed() && !applying() && draft()?.template_source !== "builtin");
+  const canEditScripts = createMemo(() => canEdit() && draft()?.template_source !== "builtin");
 
   const updateDraft = (
     mutate: (value: SettingsView) => void,
     runtime = true,
   ) => {
+    if (runtime ? !canEdit() : !canEditDetails()) return;
     const next = clone(draft());
     if (!next) return;
     mutate(next);
@@ -510,7 +606,7 @@ export function ManagedServiceSettingsDrawer(props: {
     // IMPORTANT: A stable reactive store is not a submission snapshot. Capture
     // immutable bytes so late acknowledgments cannot overwrite newer edits.
     const value = clone(draft());
-    if (savingMetadata() || !value || !value.name.trim() || !metadataDirty() || !readConfirmed() || !props.canManage || !props.open) return;
+    if (!value || !canSaveDetails()) return;
     // IMPORTANT: The admitted PATCH belongs to this service owner, not its
     // visible category. Navigation cannot unlock a duplicate write or lose its
     // settlement; a replacement owner cannot adopt the old result.
@@ -565,12 +661,14 @@ export function ManagedServiceSettingsDrawer(props: {
 
   const reviewSource = async () => {
     const source = loaded()?.available_source_version;
-    if (!source || loading() || runtimeDirty()) return;
+    if (!source || !canEdit() || runtimeDirty()) return;
     const generation = readGeneration;
     setLoading(true); setError('');
     try {
       const next = await fetchLocalApiJSON<SettingsView>(`/_redeven_proxy/api/managed-web-services/${encodeURIComponent(props.serviceID)}/settings?template_source_sha256=${encodeURIComponent(source.sha256)}`, {method:'GET'});
       if (generation !== readGeneration || !props.open) return;
+      setSourceBaseline(clone(next));
+      setComposeService(Object.keys(next.runtime.compose ?? {}).sort()[0] ?? '');
       setDraft(current => ({...next, name:current?.name ?? next.name, description:current?.description ?? next.description, access_mode:current?.access_mode ?? next.access_mode,selected_source_sha256:source.sha256,accepted_notice_revisions:{}}));
       setPlan(null); setAcceptedRisks({});
     } catch (reason) { if (generation === readGeneration) setError(reason instanceof Error ? reason.message : String(reason)); }
@@ -582,7 +680,7 @@ export function ManagedServiceSettingsDrawer(props: {
   };
   const preflight = async () => {
     const value = runtimeDraft();
-    if (applying() || !value || !runtimeDirty() || !readConfirmed() || !props.canManage || !props.open) return;
+    if (!value || !runtimeDirty() || !canEdit() || !stopped()) return;
     const generation = readGeneration;
     const serviceID = props.serviceID;
     setApplying(true);
@@ -607,7 +705,7 @@ export function ManagedServiceSettingsDrawer(props: {
   const apply = async () => {
     const value = runtimeDraft();
     const checked = plan();
-    if (applying() || !value || !checked || !readConfirmed() || !props.canManage || !props.open) return;
+    if (!value || !checked || !canEdit() || !stopped()) return;
     if ((checked.risks ?? []).some((risk) => !acceptedRisks()[risk.id])) return;
     const generation = readGeneration;
     const opening = openingGeneration;
@@ -637,23 +735,61 @@ export function ManagedServiceSettingsDrawer(props: {
   };
 
   const resetSection = () => {
-    const original = loaded();
-    if (!original) return;
     const active = section();
-    updateDraft((value) => {
-      if (active === "general") {
-        value.name = original.name;
-        value.description = original.description;
-        value.access_mode = original.access_mode;
-      } else if (active === "parameters")
-        value.parameters = clone(original.parameters ?? {});
-      else if (active === "lifecycle")
-        value.runtime.host = clone(original.runtime.host);
-      else value.runtime = clone(original.runtime);
-    }, active !== "general");
+    const original = active === 'general' ? loaded() : sourceBaseline() ?? loaded();
+    if (!original || !currentDirty() || savingMetadata()) return;
+    const baseline = clone(original);
+    updateDraft(value => {
+      if (active === 'general') {
+        value.name = baseline.name;
+        value.description = baseline.description;
+        value.access_mode = baseline.access_mode;
+        return;
+      }
+      if (active === 'lifecycle') {
+        value.runtime.host = baseline.runtime.host;
+        return;
+      }
+      if (active === 'parameters') {
+        value.parameters = baseline.parameters;
+        value.secret_parameters = baseline.secret_parameters;
+      }
+      const container = value.runtime.container ?? value.runtime.compose?.[composeService()];
+      const previous = baseline.runtime.container ?? baseline.runtime.compose?.[composeService()];
+      if (!container || !previous) return;
+      for (const field of containerFields[active]) {
+        if (Object.hasOwn(previous, field)) Object.assign(container, { [field]: previous[field] });
+        else delete container[field];
+      }
+    }, active !== 'general');
+  };
+
+  const requestStop = async () => {
+    if (!canEdit() || stopped() || !runtimeDirty()) return;
+    const id = props.serviceID;
+    setStopping(true);
+    setStopRequested(true);
+    try {
+      await props.onRequestStop();
+    } catch (reason) {
+      if (!disposed && props.serviceID === id) {
+        setStopRequested(false);
+        setError(reason instanceof Error ? reason.message : String(reason));
+      }
+    } finally {
+      if (!disposed && props.serviceID === id) setStopping(false);
+    }
+  };
+
+  const checkedScope = (id: string) => {
+    if (id === 'runtime') return settingText('runtimeConfiguration');
+    if (id === 'compose') return settingText('composeServices');
+    if (id === 'template_source') return i18n.t('webServices.market.sourceVersion');
+    return sections.includes(id as SectionID) ? sectionTitle(id as SectionID) : id;
   };
 
   const openPathPicker = (resourceID: string) => {
+    if (!canEdit()) return;
     setPickerTarget({
       service: draft()?.deployment === "compose" ? composeService() : undefined,
       resourceID,
@@ -674,18 +810,22 @@ export function ManagedServiceSettingsDrawer(props: {
   };
 
   const footer = () => (
-    <div class="flex w-full flex-wrap items-center gap-2">
-      <span role="status" class="mr-auto text-xs text-muted-foreground">
+    <div class="flex w-full flex-wrap items-center gap-x-2 gap-y-2">
+      <div role="status" class="managed-settings-summary mr-auto text-xs text-muted-foreground">
+        <Show when={stopRequested() && stopped() && runtimeDirty() && !plan() && readConfirmed()}>
+          <span class="block font-medium text-foreground">{settingText('stoppedReview')}</span>
+        </Show>
         {dirtyCount()
-          ? settingText("unsavedCount", { count: dirtyCount() })
+          ? settingText(dirtyCount() === 1 ? 'unsavedSingle' : 'unsavedCount', { count: dirtyCount() })
           : settingText("noUnsavedChanges")}
-      </span>
+        <Show when={dirtyCount()}><span class="block text-foreground">{pendingSections().map(changeLabel).join(' / ')}</span></Show>
+      </div>
       <Button
         size="sm"
         variant="ghost"
         class="cursor-pointer"
         onClick={resetSection}
-        disabled={!dirtyCount() || loading()}
+        disabled={!currentDirty() || !canEdit() || savingMetadata() || (section() === "general" && !canEditDetails())}
       >
         <Refresh class="mr-1.5 h-3.5 w-3.5" />
         {settingText("resetSection")}
@@ -695,10 +835,14 @@ export function ManagedServiceSettingsDrawer(props: {
         variant="ghost"
         class="cursor-pointer"
         onClick={() => {
-          if (loaded()) setDraft(clone(loaded()));
-          setPlan(null);
+          const original = loaded();
+          if (!canEdit() || !original || savingMetadata()) return;
+          setSourceBaseline(undefined);
+          setDraft(clone(original));
+          if (!original.runtime.compose?.[composeService()]) setComposeService(Object.keys(original.runtime.compose ?? {}).sort()[0] ?? '');
+          setPlan(null); setAcceptedRisks({}); setStopRequested(false);
         }}
-        disabled={!dirtyCount() || loading()}
+        disabled={!dirtyCount() || !canEdit() || savingMetadata()}
       >
         {settingText("resetAll")}
       </Button>
@@ -707,7 +851,7 @@ export function ManagedServiceSettingsDrawer(props: {
           size="sm"
           variant="outline"
           onClick={() => void saveMetadata()}
-          disabled={!readConfirmed() || !props.canManage || savingMetadata() || ["detached","uninstalled"].includes(draft()?.management_state ?? "")}
+          disabled={!canSaveDetails()}
         >
           {settingText("saveDetails")}
         </Button>
@@ -719,10 +863,10 @@ export function ManagedServiceSettingsDrawer(props: {
             <Button
               size="sm"
               variant="default"
-              onClick={props.onRequestStop}
-              disabled={!props.canManage}
+              onClick={() => void requestStop()}
+              disabled={!canEdit()}
             >
-              {settingText("stopBeforeApply")}
+              {stopping() ? i18n.t('webServices.managed.stages.stopping') : settingText('stopBeforeApply')}
             </Button>
           }
         >
@@ -730,7 +874,7 @@ export function ManagedServiceSettingsDrawer(props: {
             size="sm"
             variant="outline"
             onClick={() => void preflight()}
-            disabled={!readConfirmed() || !props.canManage || applying()}
+            disabled={!canEdit()}
           >
             {settingText("preflight")}
           </Button>
@@ -739,8 +883,7 @@ export function ManagedServiceSettingsDrawer(props: {
             variant="default"
             onClick={() => void apply()}
             disabled={
-              !readConfirmed() || !props.canManage ||
-              applying() ||
+              !canEdit() ||
               !plan() ||
               (plan()?.risks ?? []).some((risk) => !acceptedRisks()[risk.id])
             }
@@ -813,10 +956,14 @@ export function ManagedServiceSettingsDrawer(props: {
                 onChange={id => setSection(id as SectionID)} size="sm" features={{ indicator: { mode: 'pill' } }} />
               </Show>
               <div class="managed-settings-content" id={`${sectionDOMID}-content`} role={embedded() ? "tabpanel" : undefined} aria-labelledby={embedded() ? `${sectionDOMID}-${section()}` : undefined}>
-                <Show when={resolved().deployment === "compose"}>
-                  <Tabs class="managed-settings-tabs mb-4" ariaLabel={settingText('composeServices')} size="sm" activeId={composeService()}
-                    items={Object.keys(resolved().runtime.compose ?? {}).sort().map(name => ({ id: name, label: name }))}
-                    onChange={setComposeService} features={{ indicator: { mode: 'pill' } }} />
+                <Show when={resolved().deployment === 'compose' && section() !== 'general' && Object.keys(resolved().runtime.compose ?? {}).length > 0}>
+                  <div class="managed-settings-target">
+                    <span>{settingText('composeService')}</span>
+                    <SettingsSelect section="services" resource={props.serviceID} active={props.open}
+                      ariaLabel={settingText('composeService')} value={composeService()}
+                      options={Object.keys(resolved().runtime.compose ?? {}).sort().map(value => ({ value, label: value }))}
+                      onChange={setComposeService} />
+                  </div>
                 </Show>
                 <Show when={error()}>
                   <div
@@ -837,13 +984,13 @@ export function ManagedServiceSettingsDrawer(props: {
                         <p class="break-all text-xs text-muted-foreground">{loaded()?.source_version?.repository} · {loaded()?.source_version?.commit_sha.slice(0,12)}</p>
                       </div>
                       <Show when={loaded()?.available_source_version && (loaded()?.source_review_required || loaded()?.available_source_version?.sha256 !== loaded()?.source_version?.sha256)}>
-                        <Button size="sm" variant="outline" disabled={!props.canManage || loading() || runtimeDirty()} onClick={() => void reviewSource()}>{i18n.t('webServices.market.reviewUpdate')}</Button>
+                        <Button size="sm" variant="outline" disabled={!canEdit() || runtimeDirty()} onClick={() => void reviewSource()}>{i18n.t('webServices.market.reviewUpdate')}</Button>
                       </Show>
                     </div>
                     <Show when={draft()?.selected_source_sha256}>
                       <For each={draft()?.source_notices ?? []}>{notice => <div class="space-y-1 text-xs">
                         <p class="font-medium">{sourceNoticeText(notice,'title')}</p><p class="text-muted-foreground">{sourceNoticeText(notice,'description')}</p>
-                        <Show when={notice.acknowledgement_required}><Checkbox checked={draft()?.accepted_notice_revisions?.[notice.id] === notice.revision} onChange={checked => updateDraft(value => {value.accepted_notice_revisions = {...value.accepted_notice_revisions,[notice.id]:checked ? notice.revision : 0};})} label={i18n.t('webServices.managed.noticeAcceptance')} /></Show>
+                        <Show when={notice.acknowledgement_required}><Checkbox disabled={!canEdit()} checked={draft()?.accepted_notice_revisions?.[notice.id] === notice.revision} onChange={checked => updateDraft(value => {value.accepted_notice_revisions = {...value.accepted_notice_revisions,[notice.id]:checked ? notice.revision : 0};})} label={i18n.t('webServices.managed.noticeAcceptance')} /></Show>
                       </div>}</For>
                     </Show>
                     <Show when={loaded()?.source_review_required}><p role="status" class="text-xs text-muted-foreground">{i18n.t('webServices.market.sourceReviewRequired')}</p></Show>
@@ -865,6 +1012,9 @@ export function ManagedServiceSettingsDrawer(props: {
                         </span>
                         <Input
                           value={resolved().name}
+                          readOnly={!canEditDetails()}
+                          required aria-invalid={invalidName() || undefined}
+                          aria-describedby={invalidName() ? `${sectionDOMID}-name-error` : undefined}
                           maxlength={80}
                           onInput={(event) =>
                             updateDraft((value) => {
@@ -872,13 +1022,16 @@ export function ManagedServiceSettingsDrawer(props: {
                             }, false)
                           }
                         />
+                        <Show when={invalidName()}>
+                          <span id={`${sectionDOMID}-name-error`} role="alert" class="text-destructive">{i18n.t('webServices.dialog.nameRequired')}</span>
+                        </Show>
                       </label>
                       <label>
                         <span class="mb-1 block text-xs font-medium">
                           {settingText("accessMode")}
                         </span>
                         <SettingsSelect section="services" resource={props.serviceID} active={props.open} class="managed-settings-select" ariaLabel={settingText("accessMode")}
-                          value={resolved().access_mode} options={[{ value: 'unified_proxy', label: settingText('unifiedProxy') }, { value: 'desktop_loopback', label: settingText('desktopLoopback') }]}
+                          disabled={!canEditDetails()} value={resolved().access_mode} options={[{ value: 'unified_proxy', label: settingText('unifiedProxy') }, { value: 'desktop_loopback', label: settingText('desktopLoopback') }]}
                           onChange={next => updateDraft(value => { value.access_mode = next as AccessMode; }, false)} />
                         <Show when={resolved().access_mode === 'desktop_loopback'}><span class="mt-1 block min-h-4 text-[11px] text-muted-foreground">
                           {settingText("accessModeHelp")}
@@ -890,7 +1043,8 @@ export function ManagedServiceSettingsDrawer(props: {
                       </span>
                       <Textarea
                         rows={3}
-                        value={resolved().description ?? ""}
+                        readOnly={!canEditDetails()}
+                          value={resolved().description ?? ""}
                         maxlength={4000}
                         onInput={(event) =>
                           updateDraft((value) => {
@@ -923,7 +1077,7 @@ export function ManagedServiceSettingsDrawer(props: {
                                 size="sm"
                                 variant="ghost"
                                 class="mt-1 h-auto cursor-pointer p-0 text-xs text-primary hover:bg-transparent"
-                                onClick={props.onDuplicateTemplate}
+                                disabled={!canEdit()} onClick={props.onDuplicateTemplate}
                               >
                                 {settingText("duplicateToEdit")}
                               </Button>
@@ -953,7 +1107,7 @@ export function ManagedServiceSettingsDrawer(props: {
                             </span>
                             <Input
                               class="h-8 font-mono text-xs"
-                              value={container.entrypoint ?? ""}
+                              readOnly={!canEdit()} value={container.entrypoint ?? ""}
                               placeholder="/usr/local/bin/start"
                               onInput={(event) =>
                                 updateContainer((value) => {
@@ -967,12 +1121,12 @@ export function ManagedServiceSettingsDrawer(props: {
                               {settingText("restartPolicy")}
                             </span>
                             <SettingsSelect section="services" resource={props.serviceID} active={props.open} class="managed-settings-select" ariaLabel={settingText("restartPolicy")}
-                              value={container.restart_policy ?? 'no'} options={['no', 'unless-stopped', 'always', 'on-failure'].map(value => ({ value, label: value }))}
+                              disabled={!canEdit()} value={container.restart_policy ?? 'no'} options={['no', 'unless-stopped', 'always', 'on-failure'].map(value => ({ value, label: value }))}
                               onChange={next => updateContainer(value => { value.restart_policy = next; })} />
                           </label>
                           <div class="managed-settings-full-field">
                             <TextListField
-                              label={settingText("commandArguments")}
+                              disabled={!canEdit()} label={settingText("commandArguments")}
                               value={container.command}
                               placeholder={"--listen\n0.0.0.0"}
                               onInput={(value) =>
@@ -995,10 +1149,10 @@ export function ManagedServiceSettingsDrawer(props: {
                         <For each={resolved().parameter_definitions ?? Object.keys(resolved().parameters ?? {}).map(name => ({name,type:"string"}))}>
                           {(parameter) => (
                             <div class="managed-settings-parameter">
-                              <label class="text-xs" for={`service-parameter-${parameter.name}`}>{parameter.name}</label>
+                              <label class="text-xs" for={`${sectionDOMID}-parameter-${parameter.name}`}>{parameter.name}</label>
                               <Input
-                                id={`service-parameter-${parameter.name}`}
-                                type={parameter.type === "secret" ? "password" : "text"}
+                                id={`${sectionDOMID}-parameter-${parameter.name}`}
+                                readOnly={!canEdit()} type={parameter.type === "secret" ? "password" : "text"}
                                 autocomplete="off"
                                 class="h-8"
                                 placeholder={parameter.type === "secret" && resolved().configured_secret_parameters?.includes(parameter.name) ? settingText("secretConfigured") : undefined}
@@ -1025,7 +1179,7 @@ export function ManagedServiceSettingsDrawer(props: {
                         </Show>
                       </div>
                     </div>
-                    <Show when={currentContainer()} keyed>{container => <ServiceLabelFields value={container.labels ?? {}} text={settingText} onChange={labels => updateContainer(next => { next.labels = labels; })} />}</Show>
+                    <Show when={currentContainer()} keyed>{container => <ServiceLabelFields readOnly={!canEdit()} value={container.labels ?? {}} text={settingText} onChange={labels => updateContainer(next => { next.labels = labels; })} />}</Show>
                   </section>
                 </Show>
 
@@ -1042,7 +1196,7 @@ export function ManagedServiceSettingsDrawer(props: {
                             {settingText("environmentHelp")}
                           </p>
                         </div>
-                        <Button
+                        <Button disabled={!canEdit()}
                           size="sm"
                           variant="outline"
                           class="cursor-pointer"
@@ -1063,36 +1217,40 @@ export function ManagedServiceSettingsDrawer(props: {
                         <For each={container.environment ?? []}>
                           {(item, index) => (
                             <div class="managed-settings-entry managed-settings-entry--environment">
-                              <Input
-                                class="h-8 font-mono text-xs"
-                                value={item.name}
-                                placeholder="API_BASE_URL"
-                                onInput={(event) =>
-                                  updateContainer((value) => {
-                                    value.environment![index()].name =
-                                      event.currentTarget.value;
-                                  })
-                                }
-                              />
-                              <Input
-                                class="h-8 font-mono text-xs"
-                                type={item.secret ? "password" : "text"}
-                                value={item.value ?? ""}
-                                placeholder={
-                                  item.secret && item.has_value
-                                    ? settingText("secretConfigured")
-                                    : settingText("variableValue")
-                                }
-                                onInput={(event) =>
-                                  updateContainer((value) => {
-                                    value.environment![index()].value =
-                                      event.currentTarget.value;
-                                    value.environment![index()].clear = false;
-                                  })
-                                }
-                              />
+                              <label class="managed-settings-entry-field"><span>{settingText('name')}</span>
+                                <Input readOnly={!canEdit()}
+                                  class="h-8 font-mono text-xs"
+                                  value={item.name}
+                                  placeholder="API_BASE_URL"
+                                  onInput={(event) =>
+                                    updateContainer((value) => {
+                                      value.environment![index()].name =
+                                        event.currentTarget.value;
+                                    })
+                                  }
+                                />
+                              </label>
+                              <label class="managed-settings-entry-field"><span>{settingText('variableValue')}</span>
+                                <Input readOnly={!canEdit()}
+                                  class="h-8 font-mono text-xs"
+                                  type={item.secret ? "password" : "text"}
+                                  value={item.value ?? ""}
+                                  placeholder={
+                                    item.secret && item.has_value
+                                      ? settingText("secretConfigured")
+                                      : settingText("variableValue")
+                                  }
+                                  onInput={(event) =>
+                                    updateContainer((value) => {
+                                      value.environment![index()].value =
+                                        event.currentTarget.value;
+                                      value.environment![index()].clear = false;
+                                    })
+                                  }
+                                />
+                              </label>
                               <label class="flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs">
-                                <Checkbox
+                                <Checkbox disabled={!canEdit()}
                                   checked={Boolean(item.secret)}
                                   onChange={(checked) =>
                                     updateContainer((value) => {
@@ -1104,11 +1262,11 @@ export function ManagedServiceSettingsDrawer(props: {
                                 />
                                 {settingText("secret")}
                               </label>
-                              <Button
+                              <Button disabled={!canEdit()}
                                 size="icon"
                                 variant="ghost"
                                 class="cursor-pointer px-0"
-                                aria-label={settingText("remove")}
+                                aria-label={settingText('removeItem', { name: item.name || `${sectionTitle('environment')} ${index() + 1}` })}
                                 onClick={() =>
                                   updateContainer((value) => {
                                     value.environment =
@@ -1118,7 +1276,7 @@ export function ManagedServiceSettingsDrawer(props: {
                                   })
                                 }
                               >
-                                <Trash class="h-3.5 w-3.5" aria-hidden="true" /><span class="sr-only">{settingText("remove")}</span>
+                                <Trash class="h-3.5 w-3.5" aria-hidden="true" />
                               </Button>
                             </div>
                           )}
@@ -1145,7 +1303,7 @@ export function ManagedServiceSettingsDrawer(props: {
                           size="sm"
                           variant="outline"
                           class="cursor-pointer"
-                          disabled={resolved().template_source === "builtin"}
+                          disabled={!canEdit() || resolved().template_source === "builtin"}
                           onClick={() =>
                             updateContainer((value) => {
                               value.mounts = [
@@ -1168,77 +1326,86 @@ export function ManagedServiceSettingsDrawer(props: {
                         <For each={container.mounts ?? []}>
                           {(mount, index) => (
                             <div class="managed-settings-entry managed-settings-entry--mount">
-                              <SettingsSelect section="services" resource={props.serviceID} active={props.open} class="managed-settings-select" ariaLabel={settingText("section.storage")}
-                                value={mount.type} disabled={managedMountLocked(mount.resource_id)} options={['workspace', 'bind', 'volume', 'tmpfs'].map(value => ({ value, label: value }))}
+                              <div class="managed-settings-entry-field"><span>{settingText('mountType')}</span><SettingsSelect section="services" resource={props.serviceID} active={props.open} class="managed-settings-select" ariaLabel={settingText('mountType')}
+                                value={mount.type} disabled={!canEdit() || managedMountLocked(mount.resource_id)} options={['workspace', 'bind', 'volume', 'tmpfs'].map(value => ({ value, label: value }))}
                                 onChange={nextType => updateContainer(value => {
                                   const next = value.mounts![index()]; next.type = nextType as MountSetting['type'];
                                   next.source = nextType === 'volume' ? `service-${next.resource_id}` : '';
                                   next.tmpfs_options = nextType === 'tmpfs' ? ['rw', 'noexec', 'nosuid', 'nodev', 'size=536870912'] : undefined;
-                                })} />
-                              <div class="flex min-w-0 items-center gap-1">
+                                })} /></div>
+                              <div class="managed-settings-entry-field">
+                                <label for={`${sectionDOMID}-source-${index()}`}>
+                                  {mount.type === 'bind' ? i18n.t('containers.run.hostPath')
+                                    : mount.type === 'volume' ? i18n.t('containers.run.volumeName')
+                                    : mount.type === 'tmpfs' ? settingText('tmpfsOptions') : settingText('section.storage')}
+                                </label>
+                                <div class="flex min-w-0 items-center gap-1">
+                                  <Input id={`${sectionDOMID}-source-${index()}`}
+                                    class="h-8 min-w-0 font-mono text-xs"
+                                    value={
+                                      mount.type === "tmpfs"
+                                        ? (mount.tmpfs_options ?? []).join(",")
+                                        : (mount.source ?? "")
+                                    }
+                                    readOnly={!canEdit() ||
+                                      mount.type === "workspace" ||
+                                      managedMountLocked(mount.resource_id)
+                                    }
+                                    placeholder={
+                                      mount.type === "bind"
+                                        ? "/host/path"
+                                        : mount.type === "volume"
+                                          ? "service-data"
+                                          : mount.type === "tmpfs"
+                                            ? "rw,noexec,nosuid,nodev,size=536870912"
+                                            : mount.resource_id
+                                    }
+                                    onInput={(event) =>
+                                      updateContainer((value) => {
+                                        const next = value.mounts![index()];
+                                        if (next.type === "tmpfs") {
+                                          next.tmpfs_options = event.currentTarget.value
+                                            .split(",")
+                                            .map((item) => item.trim())
+                                            .filter(Boolean);
+                                        } else {
+                                          next.source = event.currentTarget.value;
+                                        }
+                                      })
+                                    }
+                                  />
+                                  <Show when={mount.type === "bind"}>
+                                    <Button aria-label={settingText('chooseMount', { name: mount.target || String(index() + 1) })} disabled={!canEdit()}
+                                      size="icon"
+                                      variant="ghost"
+                                      class="shrink-0 cursor-pointer px-0"
+                                      onClick={() =>
+                                        openPathPicker(mount.resource_id)
+                                      }
+                                    >
+                                      <FolderOpen class="h-3.5 w-3.5" />
+                                    </Button>
+                                  </Show>
+                                </div>
+                              </div>
+                              <label class="managed-settings-entry-field"><span>{i18n.t('containers.run.containerPath')}</span>
                                 <Input
-                                  class="h-8 min-w-0 font-mono text-xs"
-                                  value={
-                                    mount.type === "tmpfs"
-                                      ? (mount.tmpfs_options ?? []).join(",")
-                                      : (mount.source ?? "")
-                                  }
-                                  disabled={
-                                    mount.type === "workspace" ||
-                                    managedMountLocked(mount.resource_id)
-                                  }
-                                  placeholder={
-                                    mount.type === "bind"
-                                      ? "/host/path"
-                                      : mount.type === "volume"
-                                        ? "service-data"
-                                        : mount.type === "tmpfs"
-                                          ? "rw,noexec,nosuid,nodev,size=536870912"
-                                          : mount.resource_id
-                                  }
+                                  class="h-8 font-mono text-xs"
+                                  value={mount.target}
+                                  readOnly={!canEdit() || managedMountLocked(
+                                    mount.resource_id,
+                                  )}
+                                  placeholder="/workspace"
                                   onInput={(event) =>
                                     updateContainer((value) => {
-                                      const next = value.mounts![index()];
-                                      if (next.type === "tmpfs") {
-                                        next.tmpfs_options = event.currentTarget.value
-                                          .split(",")
-                                          .map((item) => item.trim())
-                                          .filter(Boolean);
-                                      } else {
-                                        next.source = event.currentTarget.value;
-                                      }
+                                      value.mounts![index()].target =
+                                        event.currentTarget.value;
                                     })
                                   }
                                 />
-                                <Show when={mount.type === "bind"}>
-                                  <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    class="shrink-0 cursor-pointer px-0"
-                                    onClick={() =>
-                                      openPathPicker(mount.resource_id)
-                                    }
-                                  >
-                                    <FolderOpen class="h-3.5 w-3.5" />
-                                  </Button>
-                                </Show>
-                              </div>
-                              <Input
-                                class="h-8 font-mono text-xs"
-                                value={mount.target}
-                                disabled={managedMountLocked(
-                                  mount.resource_id,
-                                )}
-                                placeholder="/workspace"
-                                onInput={(event) =>
-                                  updateContainer((value) => {
-                                    value.mounts![index()].target =
-                                      event.currentTarget.value;
-                                  })
-                                }
-                              />
+                              </label>
                               <label class="flex cursor-pointer items-center gap-1 text-xs">
-                                <Checkbox
+                                <Checkbox disabled={!canEdit()}
                                   checked={Boolean(mount.read_only)}
                                   onChange={(checked) =>
                                     updateContainer((value) => {
@@ -1247,13 +1414,13 @@ export function ManagedServiceSettingsDrawer(props: {
                                     })
                                   }
                                 />
-                                RO
+                                {i18n.t('runtimeConfig.readOnly')}
                               </label>
-                              <Button
+                              <Button aria-label={settingText('removeItem', { name: mount.target || `${sectionTitle('storage')} ${index() + 1}` })}
                                 size="icon"
                                 variant="ghost"
                                 class="cursor-pointer px-0"
-                                disabled={
+                                disabled={!canEdit() ||
                                   managedMountLocked(mount.resource_id)
                                 }
                                 onClick={() =>
@@ -1264,7 +1431,7 @@ export function ManagedServiceSettingsDrawer(props: {
                                   })
                                 }
                               >
-                                <Trash class="h-3.5 w-3.5" aria-hidden="true" /><span class="sr-only">{settingText("remove")}</span>
+                                <Trash class="h-3.5 w-3.5" aria-hidden="true" />
                               </Button>
                             </div>
                           )}
@@ -1287,43 +1454,18 @@ export function ManagedServiceSettingsDrawer(props: {
                         </p>
                       </header>
                       <div class="managed-settings-fields">
-                        <NumberField
-                          label={settingText("cpus")}
-                          value={container.cpus}
-                          step="0.25"
-                          onInput={(value) =>
-                            updateContainer((next) => {
-                              next.cpus = value;
-                            })
-                          }
-                        />
-                        <NumberField
-                          label={settingText("memoryBytes")}
-                          value={container.memory_bytes}
-                          onInput={(value) =>
-                            updateContainer((next) => {
-                              next.memory_bytes = value;
-                            })
-                          }
-                        />
-                        <NumberField
-                          label={settingText("pidsLimit")}
-                          value={container.pids_limit}
-                          onInput={(value) =>
-                            updateContainer((next) => {
-                              next.pids_limit = value;
-                            })
-                          }
-                        />
-                        <NumberField
-                          label={settingText("sharedMemoryBytes")}
-                          value={container.shm_size_bytes}
-                          onInput={(value) =>
-                            updateContainer((next) => {
-                              next.shm_size_bytes = value;
-                            })
-                          }
-                        />
+                        <ResourceLimit label={settingText('cpus')} value={container.cpus} step="0.25"
+                          serviceID={props.serviceID} readOnly={!canEdit()} text={settingText}
+                          onInput={value => updateContainer(next => { next.cpus = value; })} />
+                        <ResourceLimit label={i18n.t('containers.run.memory')} value={container.memory_bytes} memory
+                          serviceID={props.serviceID} readOnly={!canEdit()} text={settingText}
+                          onInput={value => updateContainer(next => { next.memory_bytes = value; })} />
+                        <ResourceLimit label={settingText('pidsLimit')} value={container.pids_limit}
+                          serviceID={props.serviceID} readOnly={!canEdit()} text={settingText}
+                          onInput={value => updateContainer(next => { next.pids_limit = value; })} />
+                        <ResourceLimit label={i18n.t('containers.run.sharedMemory')} value={container.shm_size_bytes} memory
+                          serviceID={props.serviceID} readOnly={!canEdit()} text={settingText}
+                          onInput={value => updateContainer(next => { next.shm_size_bytes = value; })} />
                       </div>
                     </section>
                   )}
@@ -1347,7 +1489,7 @@ export function ManagedServiceSettingsDrawer(props: {
                           <Input
                             class="mt-1 h-8 font-mono"
                             value={container.network_mode ?? ""}
-                            disabled={resolved().template_source === "builtin"}
+                            readOnly={!canEdit() || resolved().template_source === "builtin"}
                             placeholder="bridge"
                             onInput={(event) =>
                               updateContainer((value) => {
@@ -1361,7 +1503,7 @@ export function ManagedServiceSettingsDrawer(props: {
                           <Input
                             class="mt-1 h-8 font-mono"
                             value={container.pid_mode ?? ""}
-                            disabled={resolved().template_source === "builtin"}
+                            readOnly={!canEdit() || resolved().template_source === "builtin"}
                             placeholder="private"
                             onInput={(event) =>
                               updateContainer((value) => {
@@ -1375,7 +1517,7 @@ export function ManagedServiceSettingsDrawer(props: {
                           <Input
                             class="mt-1 h-8 font-mono"
                             value={container.ipc_mode ?? ""}
-                            disabled={resolved().template_source === "builtin"}
+                            readOnly={!canEdit() || resolved().template_source === "builtin"}
                             placeholder="private"
                             onInput={(event) =>
                               updateContainer((value) => {
@@ -1393,7 +1535,7 @@ export function ManagedServiceSettingsDrawer(props: {
                           size="sm"
                           variant="outline"
                           class="cursor-pointer"
-                          disabled={resolved().template_source === "builtin"}
+                          disabled={!canEdit() || resolved().template_source === "builtin"}
                           onClick={() =>
                             updateContainer((value) => {
                               value.ports = [
@@ -1417,7 +1559,7 @@ export function ManagedServiceSettingsDrawer(props: {
                         <For each={container.ports ?? []}>
                           {(port, index) => (
                             <div class="managed-settings-entry managed-settings-entry--port">
-                              <label class="managed-settings-entry-field"><span>{i18n.t('containers.run.listenAddress')}</span><Input aria-label={i18n.t('containers.run.listenAddress')}
+                              <label class="managed-settings-entry-field"><span>{i18n.t('containers.run.listenAddress')}</span><Input readOnly={!canEdit()} aria-label={i18n.t('containers.run.listenAddress')}
                                 class="h-8 font-mono text-xs"
                                 value={port.host_ip ?? ""}
                                 placeholder="127.0.0.1"
@@ -1428,7 +1570,7 @@ export function ManagedServiceSettingsDrawer(props: {
                                   })
                                 }
                               /></label>
-                              <label class="managed-settings-entry-field"><span>{i18n.t('containers.run.hostPort')}</span><Input aria-label={i18n.t('containers.run.hostPort')}
+                              <label class="managed-settings-entry-field"><span>{i18n.t('containers.run.hostPort')}</span><Input readOnly={!canEdit()} aria-label={i18n.t('containers.run.hostPort')}
                                 class="h-8 font-mono text-xs"
                                 type="number"
                                 value={port.host_port ?? 0}
@@ -1440,7 +1582,7 @@ export function ManagedServiceSettingsDrawer(props: {
                                   })
                                 }
                               /></label>
-                              <label class="managed-settings-entry-field"><span>{i18n.t('containers.run.containerPort')}</span><Input aria-label={i18n.t('containers.run.containerPort')}
+                              <label class="managed-settings-entry-field"><span>{i18n.t('containers.run.containerPort')}</span><Input readOnly={!canEdit()} aria-label={i18n.t('containers.run.containerPort')}
                                 class="h-8 font-mono text-xs"
                                 type="number"
                                 value={port.container_port}
@@ -1451,10 +1593,10 @@ export function ManagedServiceSettingsDrawer(props: {
                                   })
                                 }
                               /></label>
-                              <SettingsSelect section="services" resource={props.serviceID} active={props.open} class="managed-settings-select" ariaLabel={i18n.t('containers.run.protocol')}
+                              <div class="managed-settings-entry-field"><span>{i18n.t('containers.run.protocol')}</span><SettingsSelect disabled={!canEdit()} section="services" resource={props.serviceID} active={props.open} class="managed-settings-select" ariaLabel={i18n.t('containers.run.protocol')}
                                 value={port.protocol ?? 'tcp'} options={['tcp', 'udp'].map(value => ({ value, label: value }))}
-                                onChange={next => updateContainer(value => { value.ports![index()].protocol = next as 'tcp' | 'udp'; })} />
-                              <Button
+                                onChange={next => updateContainer(value => { value.ports![index()].protocol = next as 'tcp' | 'udp'; })} /></div>
+                              <Button aria-label={settingText('removeItem', { name: `${i18n.t('containers.run.containerPort')} ${port.container_port}/${port.protocol ?? 'tcp'}` })} disabled={!canEdit()}
                                 size="icon"
                                 variant="ghost"
                                 class="cursor-pointer px-0"
@@ -1466,7 +1608,7 @@ export function ManagedServiceSettingsDrawer(props: {
                                   })
                                 }
                               >
-                                <Trash class="h-3.5 w-3.5" aria-hidden="true" /><span class="sr-only">{settingText("remove")}</span>
+                                <Trash class="h-3.5 w-3.5" aria-hidden="true" />
                               </Button>
                             </div>
                           )}
@@ -1492,7 +1634,7 @@ export function ManagedServiceSettingsDrawer(props: {
                         <label class="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-xs">
                           <Checkbox
                             checked={Boolean(container.privileged)}
-                            disabled={resolved().template_source === "builtin"}
+                            disabled={!canEdit() || resolved().template_source === "builtin"}
                             onChange={(checked) =>
                               updateContainer((value) => {
                                 value.privileged = checked;
@@ -1504,7 +1646,7 @@ export function ManagedServiceSettingsDrawer(props: {
                         <label class="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-xs">
                           <Checkbox
                             checked={container.read_only_root}
-                            disabled={resolved().template_source === "builtin"}
+                            disabled={!canEdit() || resolved().template_source === "builtin"}
                             onChange={(checked) =>
                               updateContainer((value) => {
                                 value.read_only_root = checked;
@@ -1517,7 +1659,7 @@ export function ManagedServiceSettingsDrawer(props: {
                           <span class="mb-1 block text-xs">
                             {settingText("containerUser")}
                           </span>
-                          <Input
+                          <Input readOnly={!canEdit()}
                             class="h-8 font-mono text-xs"
                             value={container.user ?? ""}
                             placeholder="1000:1000"
@@ -1531,7 +1673,7 @@ export function ManagedServiceSettingsDrawer(props: {
                         <TextListField
                           label={settingText("capAdd")}
                           value={container.cap_add}
-                          disabled={resolved().template_source === "builtin"}
+                          disabled={!canEdit() || resolved().template_source === "builtin"}
                           placeholder="NET_ADMIN"
                           onInput={(value) =>
                             updateContainer((next) => {
@@ -1542,7 +1684,7 @@ export function ManagedServiceSettingsDrawer(props: {
                         <TextListField
                           label={settingText("capDrop")}
                           value={container.cap_drop}
-                          disabled={resolved().template_source === "builtin"}
+                          disabled={!canEdit() || resolved().template_source === "builtin"}
                           placeholder="ALL"
                           onInput={(value) =>
                             updateContainer((next) => {
@@ -1553,7 +1695,7 @@ export function ManagedServiceSettingsDrawer(props: {
                         <TextListField
                           label={settingText("securityOptions")}
                           value={container.security_opts}
-                          disabled={resolved().template_source === "builtin"}
+                          disabled={!canEdit() || resolved().template_source === "builtin"}
                           placeholder="no-new-privileges:true"
                           onInput={(value) =>
                             updateContainer((next) => {
@@ -1571,7 +1713,7 @@ export function ManagedServiceSettingsDrawer(props: {
                             size="sm"
                             variant="outline"
                             class="cursor-pointer"
-                            disabled={resolved().template_source === "builtin"}
+                            disabled={!canEdit() || resolved().template_source === "builtin"}
                             onClick={() =>
                               updateContainer((value) => {
                                 value.devices = [
@@ -1594,53 +1736,59 @@ export function ManagedServiceSettingsDrawer(props: {
                           <For each={container.devices ?? []}>
                             {(device, index) => (
                               <div class="managed-settings-entry managed-settings-entry--device">
-                                <Input
-                                  class="h-8 font-mono text-xs"
-                                  value={device.host_path}
-                                  placeholder="/dev/dri"
-                                  disabled={
-                                    resolved().template_source === "builtin"
-                                  }
-                                  onInput={(event) =>
-                                    updateContainer((value) => {
-                                      value.devices![index()].host_path =
-                                        event.currentTarget.value;
-                                    })
-                                  }
-                                />
-                                <Input
-                                  class="h-8 font-mono text-xs"
-                                  value={device.container_path}
-                                  placeholder="/dev/dri"
-                                  disabled={
-                                    resolved().template_source === "builtin"
-                                  }
-                                  onInput={(event) =>
-                                    updateContainer((value) => {
-                                      value.devices![index()].container_path =
-                                        event.currentTarget.value;
-                                    })
-                                  }
-                                />
-                                <Input
-                                  class="h-8 font-mono text-xs"
-                                  value={device.permissions ?? "rwm"}
-                                  placeholder="rwm"
-                                  disabled={
-                                    resolved().template_source === "builtin"
-                                  }
-                                  onInput={(event) =>
-                                    updateContainer((value) => {
-                                      value.devices![index()].permissions =
-                                        event.currentTarget.value;
-                                    })
-                                  }
-                                />
-                                <Button
+                                <label class="managed-settings-entry-field"><span>{i18n.t('containers.run.hostPath')}</span>
+                                  <Input
+                                    class="h-8 font-mono text-xs"
+                                    value={device.host_path}
+                                    placeholder="/dev/dri"
+                                    readOnly={!canEdit() ||
+                                      resolved().template_source === "builtin"
+                                    }
+                                    onInput={(event) =>
+                                      updateContainer((value) => {
+                                        value.devices![index()].host_path =
+                                          event.currentTarget.value;
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <label class="managed-settings-entry-field"><span>{i18n.t('containers.run.containerPath')}</span>
+                                  <Input
+                                    class="h-8 font-mono text-xs"
+                                    value={device.container_path}
+                                    placeholder="/dev/dri"
+                                    readOnly={!canEdit() ||
+                                      resolved().template_source === "builtin"
+                                    }
+                                    onInput={(event) =>
+                                      updateContainer((value) => {
+                                        value.devices![index()].container_path =
+                                          event.currentTarget.value;
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <label class="managed-settings-entry-field"><span>{i18n.t('containers.run.permissions')}</span>
+                                  <Input
+                                    class="h-8 font-mono text-xs"
+                                    value={device.permissions ?? "rwm"}
+                                    placeholder="rwm"
+                                    readOnly={!canEdit() ||
+                                      resolved().template_source === "builtin"
+                                    }
+                                    onInput={(event) =>
+                                      updateContainer((value) => {
+                                        value.devices![index()].permissions =
+                                          event.currentTarget.value;
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <Button aria-label={settingText('removeItem', { name: device.host_path || `${settingText('devices')} ${index() + 1}` })}
                                   size="icon"
                                   variant="ghost"
                                   class="cursor-pointer px-0"
-                                  disabled={
+                                  disabled={!canEdit() ||
                                     resolved().template_source === "builtin"
                                   }
                                   onClick={() =>
@@ -1651,7 +1799,7 @@ export function ManagedServiceSettingsDrawer(props: {
                                     })
                                   }
                                 >
-                                  <Trash class="h-3.5 w-3.5" aria-hidden="true" /><span class="sr-only">{settingText("remove")}</span>
+                                  <Trash class="h-3.5 w-3.5" aria-hidden="true" />
                                 </Button>
                               </div>
                             )}
@@ -1672,7 +1820,7 @@ export function ManagedServiceSettingsDrawer(props: {
                               size="sm"
                               variant="ghost"
                               class="mt-1 h-auto cursor-pointer p-0 text-xs text-primary hover:bg-transparent"
-                              onClick={props.onDuplicateTemplate}
+                              disabled={!canEdit()} onClick={props.onDuplicateTemplate}
                             >
                               {settingText("duplicateToEdit")}
                             </Button>
@@ -1697,70 +1845,72 @@ export function ManagedServiceSettingsDrawer(props: {
                             : settingText("lifecycleHelp")}
                         </p>
                       </header>
-                      <Tabs class="managed-settings-tabs mt-4" ariaLabel={settingText('section.lifecycle')} size="sm" activeId={scriptName()}
-                        items={(['install_script', 'start_script', 'stop_script', 'uninstall_script'] as const).map(name => ({ id: name, label: settingText(name) }))}
-                        onChange={name => setScriptName(name as keyof HostSettings)} features={{ indicator: { mode: 'pill' } }} />
-                      {/* IMPORTANT: The published editor measures its host. A
-                          minimum height cannot resolve its percentage height
-                          inside the content-sized settings scroll owner. */}
-                      <div class="managed-settings-script-editor mt-3 overflow-hidden rounded-md border">
-                        <Show
-                          when={resolved().template_source !== "builtin"}
-                          fallback={
-                            <pre class="h-full overflow-auto p-3 font-mono text-xs text-muted-foreground">
-                              {host[scriptName()] ?? ""}
-                            </pre>
-                          }
-                        >
-                          <ErrorBoundary
+                      <div class="managed-settings-script-shell mt-4 overflow-hidden rounded-md border">
+                        <Tabs class="managed-settings-script-toolbar" ariaLabel={settingText('section.lifecycle')} size="sm" activeId={scriptName()}
+                          items={(['install_script', 'start_script', 'stop_script', 'uninstall_script'] as const).map(name => ({ id: name, label: settingText(name) }))}
+                          onChange={name => setScriptName(name as keyof HostSettings)} features={{ indicator: { mode: 'activeBorder' } }} />
+                        {/* IMPORTANT: The published editor measures its host. A
+                            minimum height cannot resolve its percentage height
+                            inside the content-sized settings scroll owner. */}
+                        <div class="managed-settings-script-editor overflow-hidden">
+                          <Show
+                            when={resolved().template_source !== "builtin"}
                             fallback={
-                              <Textarea
-                                class="h-full min-h-[22rem] font-mono text-xs"
-                                disabled={!canEditScripts()}
-                                value={host[scriptName()] ?? ""}
-                                onInput={(event) =>
-                                  canEditScripts() && updateDraft((value) => {
-                                    if (value.runtime.host)
-                                      value.runtime.host[scriptName()] =
-                                        event.currentTarget.value;
-                                  })
-                                }
-                              />
+                              <pre class="h-full overflow-auto p-3 font-mono text-xs text-muted-foreground">
+                                {host[scriptName()] ?? ""}
+                              </pre>
                             }
                           >
-                            <Suspense
+                            <ErrorBoundary
                               fallback={
-                                <div class="p-4 text-xs text-muted-foreground">
-                                  {settingText("editorLoading")}
-                                </div>
+                                <Textarea
+                                  class="h-full min-h-[22rem] font-mono text-xs"
+                                  readOnly={!canEditScripts()}
+                                  value={host[scriptName()] ?? ""}
+                                  onInput={(event) =>
+                                    canEditScripts() && updateDraft((value) => {
+                                      if (value.runtime.host)
+                                        value.runtime.host[scriptName()] =
+                                          event.currentTarget.value;
+                                    })
+                                  }
+                                />
                               }
                             >
-                              <CodeEditor
-                                path={`managed-service-${props.serviceID}-${scriptName()}.sh`}
-                                language="shell"
-                                value={host[scriptName()] ?? ""}
-                                options={{
-                                  readOnly: !canEditScripts(),
-                                  wordWrap: "on",
-                                  minimap: { enabled: false },
-                                  lineNumbers: "on",
-                                }}
-                                runtimeOptions={
-                                  { profile: "editor_full" } as NonNullable<
-                                    CodeEditorProps["runtimeOptions"]
-                                  >
+                              <Suspense
+                                fallback={
+                                  <div class="p-4 text-xs text-muted-foreground">
+                                    {settingText("editorLoading")}
+                                  </div>
                                 }
-                                onChange={(value: string) =>
-                                  canEditScripts() && updateDraft((next) => {
-                                    if (next.runtime.host)
-                                      next.runtime.host[scriptName()] = value;
-                                  })
-                                }
-                                class="h-full"
-                              />
-                            </Suspense>
-                          </ErrorBoundary>
-                        </Show>
+                              >
+                                <CodeEditor
+                                  path={`managed-service-${props.serviceID}-${scriptName()}.sh`}
+                                  language="shell"
+                                  value={host[scriptName()] ?? ""}
+                                  options={{
+                                    readOnly: !canEditScripts(),
+                                    wordWrap: "on",
+                                    minimap: { enabled: false },
+                                    lineNumbers: "on",
+                                  }}
+                                  runtimeOptions={
+                                    { profile: "editor_full" } as NonNullable<
+                                      CodeEditorProps["runtimeOptions"]
+                                    >
+                                  }
+                                  onChange={(value: string) =>
+                                    canEditScripts() && updateDraft((next) => {
+                                      if (next.runtime.host)
+                                        next.runtime.host[scriptName()] = value;
+                                    })
+                                  }
+                                  class="h-full"
+                                />
+                              </Suspense>
+                            </ErrorBoundary>
+                          </Show>
+                        </div>
                       </div>
                     </section>
                   )}
@@ -1778,10 +1928,14 @@ export function ManagedServiceSettingsDrawer(props: {
                       <p class="mt-1 text-[11px] text-muted-foreground">
                         {settingText("preflightReadyHelp")}
                       </p>
+                      <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs" role="status">
+                        <span>{(checked.changed_sections ?? []).map(checkedScope).join(' · ')}</span>
+                        <span class="font-medium">{settingText(checked.requires_rebuild ? 'rebuildRequired' : 'noRebuild')}</span>
+                      </div>
                       <For each={checked.risks ?? []}>
                         {(risk) => (
                           <label class="mt-3 flex cursor-pointer items-start gap-2 rounded-md border border-warning/25 bg-warning/[0.04] px-3 py-2">
-                            <Checkbox
+                            <Checkbox disabled={!canEdit()}
                               checked={Boolean(acceptedRisks()[risk.id])}
                               onChange={(accepted) =>
                                 setAcceptedRisks((current) => ({

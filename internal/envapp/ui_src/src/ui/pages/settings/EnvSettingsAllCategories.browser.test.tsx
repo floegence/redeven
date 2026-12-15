@@ -89,7 +89,7 @@ function TerminalOwner() {
   return null;
 }
 const media = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void>; emulateMediaPreferences: (value: { reducedMotion: 'reduce' | 'no-preference'; colorScheme: 'dark' | 'light' }) => Promise<void> };
-const genericRefreshOwners = new Set<EnvSettingsSection>(['connection', 'agent', 'runtime', 'codespaces', 'permission_policy', 'config', 'logging', 'debug_console']);
+const genericRefreshOwners = new Set<EnvSettingsSection>(['connection', 'agent', 'runtime', 'codespaces', 'permission_policy', 'config', 'logging']);
 type Locale = 'en-US' | 'zh-CN' | 'zh-TW' | 'de-DE';
 
 async function mount(width: number, locale: Locale = 'en-US', dark = false, hostService = false) {
@@ -190,19 +190,29 @@ function inspectCategory(section: EnvSettingsSection, panel: HTMLElement, locale
   expect(refresh.length, `${section}: refresh belongs to its API owner`).toBe(genericRefreshOwners.has(section) || ['terminal', 'containers', 'services', 'apps'].includes(section) ? 1 : 0);
   expect(header.querySelector('[aria-label="Back to Flower"]')).toBeNull();
   expect(dialog.querySelectorAll('.flower-extensions-header')).toHaveLength(0);
+  if (section === 'extensions') {
+    const search = panel.querySelector<HTMLElement>('.flower-extension-search')!;
+    const input = search.querySelector('input')!;
+    const textStart = input.getBoundingClientRect().left + parseFloat(getComputedStyle(input).paddingLeft);
+    expect(textStart - search.querySelector('svg')!.getBoundingClientRect().right, 'Search text clears its icon').toBeGreaterThanOrEqual(4);
+    const scope = panel.querySelector<HTMLElement>('.flower-extension-filter button span')!;
+    expect(scope.scrollWidth, 'The default scope is readable').toBeLessThanOrEqual(scope.clientWidth + 1);
+  }
   expect([...panel.querySelectorAll<HTMLElement>('h1')].filter(node => node.checkVisibility() && !node.classList.contains('sr-only')), `${section}: no second visible page heading`).toHaveLength(0);
   // IMPORTANT: The dialog header owns category identity. Body headings name
   // real subgroups, never repeat the current localized destination.
   const categoryTitle = header.querySelector<HTMLElement>('.redeven-settings-breadcrumb [title]')!.title;
   expect([...panel.querySelectorAll<HTMLElement>('h1, h2, h3, [role=heading]')].filter(node => node.checkVisibility() && !node.classList.contains('sr-only') && node.textContent?.trim() === categoryTitle), `${section}: no duplicate category title`).toHaveLength(0);
   const selected = dialog.querySelector('.floe-settings-navigation__item[aria-current]');
-  if (selected) expect(getComputedStyle(selected, '::before').content).toBe('none');
+  expect(dialog.querySelectorAll('.floe-settings-navigation__item[aria-current=page]')).toHaveLength(1);
+  expect(selected?.getAttribute('data-settings-nav-item')).toBe(section);
+  expect(getComputedStyle(selected!, '::before').content).toBe('none');
   if (section === 'ai') expect(panel.querySelector('.flower-settings-title-row')).toBeNull();
   if (section === 'browser') {
     const navigation = dialog.querySelector<HTMLElement>('[data-settings-nav-item=browser]')!;
     expect(navigation.textContent).toBe(copy.t('flowerSurface.computer.title'));
     expect(categoryTitle).toBe(copy.t('flowerSurface.computer.title'));
-    expect(navigation.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe(copy.t('settings.groups.aiConfiguration'));
+    expect(navigation.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
   }
   if (section === 'appearance') {
     const rail = panel.querySelector<HTMLElement>('.floe-theme-picker__modes')!;
@@ -223,6 +233,9 @@ function inspectCategory(section: EnvSettingsSection, panel: HTMLElement, locale
   const groups = dialog.querySelector<HTMLElement>('.floe-settings-navigation__groups');
   if (groups?.checkVisibility()) {
     const bounds = groups.getBoundingClientRect();
+    const current = selected!.getBoundingClientRect();
+    expect(current.top, section).toBeGreaterThanOrEqual(bounds.top - 1);
+    expect(current.bottom, section).toBeLessThanOrEqual(bounds.bottom + 1);
     const geometry = [...groups.querySelectorAll<HTMLElement>('.floe-settings-navigation__item')].map(button => {
       const label = button.querySelector<HTMLElement>('span:last-child');
       const style = getComputedStyle(button), labelStyle = label ? getComputedStyle(label) : null;
@@ -247,7 +260,7 @@ it.each([1440, 1024, 768, 390, 320])('renders all 19 actual category owners with
   for (const item of SETTINGS_NAV_ITEMS) {
     const panel = await openCategory(item.id);
     inspectCategory(item.id, panel, 'en-US');
-    if (width === 1440 || width === 320) await page.screenshot({ path: `../../../../dist/settings-all-categories/${width}-${item.id}.png` });
+    if (width === 1440 || width === 320) await page.screenshot();
   }
 }, 60_000);
 
@@ -296,7 +309,7 @@ it.each([1440, 390, 320])('gives host settings deliberate feature rows and align
     expect(Math.abs(fields[0].width - controlWidth)).toBeLessThan(1);
     for (const field of fields) expect(Math.abs(field.left - fields[0].left)).toBeLessThan(1);
   }
-  await page.screenshot({ path: `../../../../dist/settings-all-categories/redesign-${width}-applications.png` });
+  await page.screenshot();
 });
 
 it.each(['en-US', 'de-DE'] as const)('keeps narrow permission rules readable and editable in %s', async locale => {
@@ -323,9 +336,124 @@ it.each(['en-US', 'de-DE'] as const)('keeps narrow permission rules readable and
   expect(document.activeElement).toBe(field);
   expect(field.value).toBe(original + '_edited');
   inspectCategory('permission_policy', panel, locale);
-  await page.screenshot({ path: `../../../../dist/settings-all-categories/redesign-${locale}-320-permission_policy.png` });
+  await page.screenshot();
 });
 
+
+it.each([1440, 320])('previews affected grants and cancels permission changes without writing at %ipx', async width => {
+  const warnings = vi.spyOn(console, 'warn');
+  await mount(width, 'zh-CN', width === 320);
+  const copy = createTestI18nHelpers('zh-CN');
+  const current = fixture.settings();
+  fixture.context.mutateSettings({ ...current, permission_policy: { ...current.permission_policy!, by_app: { 'com.example.editor': { read: true, write: false, execute: false } } } });
+  const panel = await openCategory('permission_policy');
+  const ceiling = panel.querySelector<HTMLInputElement>('.settings-permission-ceiling input')!;
+  const read = panel.querySelector<HTMLInputElement>('.settings-permission-table input[type=checkbox]')!;
+  await userEvent.click(ceiling.labels![0]);
+  const preview = panel.querySelector<HTMLElement>('[data-permission-preview]')!;
+  expect(preview.textContent).toContain('user_design_reviewer');
+  expect(preview.textContent).toContain('com.example.editor');
+  expect(read.checked).toBe(true);
+  expect(preview.scrollWidth).toBeLessThanOrEqual(preview.clientWidth + 1);
+  await page.screenshot();
+  await userEvent.click(ceiling.labels![0]);
+  expect(ceiling.checked).toBe(true);
+  expect(panel.querySelector('[data-permission-preview]')).toBeNull();
+  expect(read.checked).toBe(true);
+  await new Promise(resolve => setTimeout(resolve, 800));
+  expect(fixture.requests.filter(request => request.init.method === 'PUT')).toHaveLength(0);
+  await page.getByRole('button', { name: copy.t('permissionPolicy.addRule'), exact: true }).first().click();
+  const added = panel.querySelectorAll<HTMLInputElement>('.settings-permission-subject input')[1];
+  expect(document.activeElement).toBe(added);
+  expect(added.placeholder).toBe(copy.t('settingsDesign.publicUserID'));
+  await new Promise(resolve => setTimeout(resolve, 800));
+  expect(panel.querySelector('.settings-permission-subject [role=alert]')).toBeNull();
+  expect(panel.textContent).not.toContain('is incomplete');
+  added.blur();
+  expect(added.getAttribute('aria-invalid')).toBe('true');
+  expect(document.getElementById(added.getAttribute('aria-describedby')!)?.textContent).toBe(copy.t('settingsDesign.subjectRequired'));
+  await userEvent.type(added, 'user_design_reviewer');
+  added.blur();
+  expect(document.getElementById(added.getAttribute('aria-describedby')!)?.textContent).toBe(copy.t('settingsDesign.duplicateSubject'));
+  await page.screenshot();
+  expect(fixture.requests.filter(request => request.init.method === 'PUT')).toHaveLength(0);
+  expect(warnings.mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toHaveLength(0);
+});
+
+it('keeps only local debug actions available in an offline settings dialog', async () => {
+  await mount(320, 'zh-CN', true);
+  Object.assign(context, { canInteract: () => false, protocol: { status: () => 'disconnected' } });
+  const panel = await openCategory('debug_console');
+  const toggle = panel.querySelector<HTMLInputElement>('[role=switch]')!;
+  expect(toggle.disabled).toBe(false);
+  await userEvent.click(toggle.labels![0]);
+  expect(fixture.context.env.debugConsoleEnabled()).toBe(true);
+  const refresh = createTestI18nHelpers('zh-CN').t('common.actions.refresh');
+  expect(document.querySelector(`[data-floe-dialog-header] [aria-label="${refresh}"]`)).toBeNull();
+  expect(panel.querySelector('.redeven-settings-read-error')).toBeNull();
+  expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
+  await page.screenshot();
+});
+
+it('replaces bound storage locations with an access message after losing administrator access', async () => {
+  await mount(320, 'zh-CN', true);
+  const panel = await openCategory('storage');
+  const copy = createTestI18nHelpers('zh-CN');
+  api.request.mockResolvedValueOnce({ entries: [{ id: 'run1', owner: 'automation', path: '/external/run1', role: 'run_files', backup: 'external' }], next_cursor: '' });
+  await page.getByRole('button', { name: copy.t('storage.placement.externalLocations'), exact: true }).click();
+  await expect.element(page.getByText('/external/run1', { exact: true })).toBeVisible();
+  fixture.setCanAdmin(false);
+  expect(panel.textContent).not.toContain('/external/run1');
+  expect(panel.querySelector('.storage-overview [role=status]')?.textContent).toBe(copy.t('storage.adminOnly'));
+  expect(panel.querySelector('.storage-view-tabs')).toBeNull();
+  await page.screenshot();
+});
+
+it.each([1440, 320])('shows a selectable configuration path after denied copying at %ipx', async width => {
+  await mount(width, 'zh-CN', width === 320);
+  const panel = await openCategory('config');
+  const path = panel.querySelector<HTMLElement>('.settings-copy-value code')!;
+  const copy = panel.querySelector<HTMLButtonElement>('.settings-copy-value button')!;
+  const write = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('denied')).mockResolvedValue(undefined);
+  vi.spyOn(document, 'execCommand').mockReturnValue(false);
+  await userEvent.click(copy);
+  expect(path.textContent).toBe(fixture.settings().config_path);
+  expect(getComputedStyle(path).userSelect).toBe('text');
+  expect(copy.getBoundingClientRect().left).toBeGreaterThanOrEqual(path.getBoundingClientRect().right);
+  expect(panel.querySelector('.settings-copy-error')?.textContent).toBe(createTestI18nHelpers('zh-CN').t('settingsDesign.copyManually'));
+  expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
+  await page.screenshot();
+  await userEvent.click(copy);
+  expect(write).toHaveBeenCalledTimes(2);
+  await expect.poll(() => copy.dataset.copied).toBe('true');
+  expect(panel.querySelector('.settings-copy-error')).toBeNull();
+});
+
+it.each([1440, 320])('checks the Flower recovery target, controls and cancellation at %ipx', async width => {
+  await mount(width, 'zh-CN', width === 320);
+  const copy = createTestI18nHelpers('zh-CN');
+  fixture.setReadinessSnapshot({ state: 'degraded', reason_code: 'host_thread_settings_missing', issue_count: 1, retryable: false, safe_to_retry: false });
+  const panel = await openCategory('flower_recovery');
+  const threadID = 'thread_01e580ad-1db7-49e3-a8cf-55aead401487';
+  api.request.mockResolvedValueOnce({ issue_count: 1, items: [{ thread_id: threadID, phase: 'idle', status: 'idle' }] });
+  await page.getByRole('button', { name: copy.t('aiReadiness.actions.reviewIssues'), exact: true }).click();
+  const row = panel.querySelector<HTMLElement>('[data-orphan-thread-id]')!;
+  expect(row.querySelectorAll('dt')).toHaveLength(2);
+  expect(row.querySelectorAll('[role=combobox]')).toHaveLength(2);
+  expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+  expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
+  await page.screenshot();
+  await page.getByRole('button', { name: copy.t('common.actions.delete'), exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: copy.t('aiReadiness.settings.confirmDelete'), exact: true });
+  await expect.element(dialog).toBeVisible();
+  await expect.element(dialog).toHaveTextContent(threadID);
+  await expect.poll(() => dialog.element().getAttribute('data-floating-presence')).toBe('open');
+  await Promise.all(dialog.element().getAnimations().map(animation => animation.finished));
+  await page.screenshot();
+  await dialog.getByRole('button', { name: copy.t('common.actions.cancel'), exact: true }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(api.request.mock.calls.some(([url]) => url.endsWith('/orphan_roots/delete'))).toBe(false);
+});
 
 it.each([1440, 320])('preserves live permission controls through editing, ceilings, deletion and resize at %ipx', async width => {
   await mount(width);
@@ -343,6 +471,7 @@ it.each([1440, 320])('preserves live permission controls through editing, ceilin
   expect(originalRead.isConnected).toBe(true);
   expect(originalRead.checked).toBe(false);
   await userEvent.click((page.getByRole('checkbox', { name: 'Write', exact: true }).element() as HTMLInputElement).labels![0]);
+  await page.getByRole('button', { name: 'Apply limit', exact: true }).click();
   const originalWrite = original.closest('tr')!.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1];
   expect(original.isConnected).toBe(true);
   expect(originalWrite.disabled).toBe(true);
@@ -534,7 +663,7 @@ it.each([
   for (const section of ['appearance', 'terminal', 'browser', 'applications', 'containers', 'services', 'extensions', 'apps', 'runtime', 'connection', 'codespaces', 'storage', 'flower_recovery', 'agent'] as const) {
     const panel = await openCategory(section);
     inspectCategory(section, panel, locale);
-    await page.screenshot({ path: `../../../../dist/settings-all-categories/${locale}-${width}-${dark ? 'dark' : 'light'}-${section}.png` });
+    await page.screenshot();
   }
 }, 60_000);
 
@@ -613,13 +742,13 @@ it.each([320, 1024])('uses one icon list and header-owned resource navigation at
       await image.decode();
       expect(image.naturalWidth).toBeGreaterThan(0);
     }
-    await page.screenshot({ path: `../../../../dist/settings-resources/list-${width}-${section}.png` });
+    await page.screenshot();
     live().querySelector<HTMLButtonElement>('[data-settings-resource-list] button')!.click();
     await expect.poll(() => document.querySelector('.redeven-settings-header-resource [role=combobox]')).not.toBeNull();
     expect(live().querySelector('[data-settings-resource-list]')).toBeNull();
     const header = document.querySelector<HTMLElement>('.redeven-settings-header-resource')!;
     if (width === 320) expect(header.querySelector('[role=combobox]')!.getBoundingClientRect().width).toBeGreaterThan(150);
-    await page.screenshot({ path: `../../../../dist/settings-resources/detail-${width}-${section}.png` });
+    await page.screenshot();
     expect(panel?.querySelector('[data-settings-resource-toolbar]')).toBeNull();
   }
 });
@@ -647,7 +776,7 @@ it.each([320, 1440])('keeps the header stable without a back button when enterin
     expect(path.querySelector('[role=combobox]')!.getBoundingClientRect().width).toBeGreaterThan(150);
     expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
     expect(path.getBoundingClientRect().right).toBeLessThanOrEqual(header.getBoundingClientRect().right);
-    await page.screenshot({ path: `../../../../dist/settings-breadcrumbs/${section}-${width}.png` });
+    await page.screenshot();
     const parent = header.querySelector<HTMLButtonElement>('[data-settings-category-parent]')!;
     if (width >= 768) await userEvent.click(parent);
     else {
@@ -675,11 +804,89 @@ it.each([320, 1440])('embeds a usable lifecycle editor in the full settings dial
   await userEvent.click(editor.querySelector<HTMLElement>('.view-line')!);
   await userEvent.keyboard('{End}'); await userEvent.keyboard(' edited');
   await expect.poll(() => editor.textContent?.replaceAll('\u00a0', ' ')).toContain('echo start edited');
-  await page.screenshot({ path: `../../../../dist/settings-completeness/lifecycle-dialog-${width}.png` });
+  await page.screenshot();
   session.open({ section: 'storage' });
   session.open({ section: 'services', resource: 'design-service' });
   await expect.element(page.getByTestId('settings-section-services')).toBeVisible();
   await expect.poll(() => panel.querySelector('.floe-code-editor')).toBe(editor);
   await expect.poll(() => editor.textContent?.replaceAll('\u00a0', ' ')).toContain('echo start edited');
   expect(warnings.mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toEqual([]);
+});
+
+it('finds translated fields and reveals the current category when reopening or following a target', async () => {
+  await mount(1280, 'zh-CN');
+  await openCategory('appearance');
+  const search = () => page.getByRole('searchbox');
+  for (const [word, section] of [['字体', 'terminal'], ['模型', 'ai'], ['代理', 'containers'], ['MCP', 'extensions'], ['插件', 'extensions'], ['技能', 'extensions']]) {
+    await search().fill(word);
+    expect(document.querySelector(`[data-settings-nav-item=${section}]`), word).not.toBeNull();
+  }
+  await search().fill('密码');
+  expect(document.querySelectorAll('[data-settings-nav-item]')).toHaveLength(0);
+  session.close();
+  await expect.poll(session.present).toBe(false);
+  const panel = await openCategory('logging');
+  await expect.element(search()).toHaveValue('');
+  inspectCategory('logging', panel, 'zh-CN');
+  await search().fill('MCP');
+  await openCategory('appearance');
+  await expect.element(search()).toHaveValue('');
+  expect(api.mutations).not.toHaveBeenCalled();
+});
+
+it('keeps the active category visible in the searchable mobile menu', async () => {
+  await mount(390, 'zh-CN');
+  await openCategory('logging');
+  await userEvent.click(document.querySelector<HTMLElement>('.redeven-settings-mobile-nav [role=combobox]')!);
+  await expect.poll(() => {
+    const list = document.querySelector<HTMLElement>('[role=listbox]');
+    const row = list?.querySelector('[aria-selected=true]')?.getBoundingClientRect();
+    const viewport = list?.getBoundingClientRect();
+    return row && viewport && row.top >= viewport.top && row.bottom <= viewport.bottom;
+  }).toBe(true);
+  await page.screenshot();
+  await page.getByRole('searchbox').fill('MCP');
+  await page.getByRole('option').click();
+  await expect.poll(() => document.activeElement?.getAttribute('aria-selected')).toBe('true');
+  expect(document.activeElement?.textContent).toContain('MCP');
+});
+
+it('cancels a pending category change on reselection and explicit close', async () => {
+  await mount(1280);
+  await openCategory('debug_console');
+  const choose = (section: string) => document.querySelector<HTMLElement>(`[data-settings-nav-item=${section}]`)!.click();
+  choose('logging');
+  choose('debug_console');
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(session.target()?.section).toBe('debug_console');
+  choose('logging');
+  session.close();
+  await expect.poll(session.present).toBe(false);
+  expect(session.target()).toBeNull();
+});
+
+it('opens matching panels and focuses the requested field without a write', async () => {
+  await mount(1280, 'zh-CN');
+  for (const [query, section, selector] of [
+    ['MCP', 'extensions', '[role=tab][id$="-mcp-tab"]'],
+    ['插件', 'extensions', '[role=tab][id$="-plugins-tab"]'],
+    ['模型提供商', 'ai', '.flower-settings-providers-section'],
+    ['字体', 'terminal', '[data-terminal-preview=font][open] > summary'],
+    ['主题', 'appearance', '.floe-theme-picker'],
+    ['模型', 'ai', '.flower-settings-current-model'],
+  ]) {
+    await page.getByRole('searchbox', { name: '搜索设置', exact: true }).fill(query);
+    await userEvent.click(document.querySelector<HTMLElement>(`[data-settings-nav-item=${section}]`)!);
+    await expect.poll(() => document.activeElement?.matches(selector), { message: query }).toBe(true);
+  }
+  expect(api.mutations).not.toHaveBeenCalled();
+});
+
+it.each(['terminal', 'containers', 'services', 'apps'] as const)('returns to the %s index on active sidebar selection', async section => {
+  await mount(1280);
+  await openCategory(section);
+  await userEvent.click(document.querySelector<HTMLElement>(`[data-settings-nav-item=${section}]`)!);
+  await expect.poll(session.target).toEqual({ section });
+  expect(session.present()).toBe(true);
+  expect(api.mutations).not.toHaveBeenCalled();
 });

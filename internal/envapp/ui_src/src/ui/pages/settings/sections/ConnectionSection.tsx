@@ -1,4 +1,4 @@
-import { Show } from 'solid-js';
+import { Show, createMemo, createEffect, createSignal, onCleanup } from 'solid-js';
 import { Globe, Home } from '@floegence/floe-webapp-core/icons';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { useEnvSettingsPage } from '../EnvSettingsPageContext';
@@ -21,7 +21,26 @@ export function ConnectionSection() {
   const controlPlaneURL = () => String(conn()?.access_point_origin ?? '').trim();
   const environmentID = () => String(conn()?.environment_id ?? '').trim();
   const runtimeInstanceID = () => String(conn()?.agent_instance_id ?? '').trim();
-  const artifactReady = () => Boolean(conn()?.direct?.artifact_provisioned);
+  const artifactReady = () => conn()?.direct?.artifact_provisioned;
+  const expiry = createMemo(() => {
+    const seconds = conn()?.direct?.expires_at_unix_s;
+    if (!seconds || seconds <= 0) return;
+    const date = new Date(seconds * 1000);
+    return Number.isFinite(date.getTime()) ? date : undefined;
+  });
+  const [expired, setExpired] = createSignal(false);
+  createEffect(() => {
+    const deadline = expiry()?.getTime();
+    if (!deadline) return;
+    let timer: number | undefined;
+    const check = () => {
+      const remaining = deadline - Date.now();
+      setExpired(remaining <= 0);
+      if (remaining > 0) timer = window.setTimeout(check, Math.min(remaining, 2_147_483_647));
+    };
+    check();
+    onCleanup(() => window.clearTimeout(timer));
+  });
   const connected = () => ctx.protocol.status() === 'connected';
   const connectionStatus = () => i18n.t(connected() ? 'shell.framework.connected' : ctx.protocol.status() === 'connecting' ? 'shell.framework.connecting' : 'shell.framework.disconnected');
 
@@ -41,7 +60,9 @@ export function ConnectionSection() {
         <SettingRow title={i18n.t('settings.connection.connectionServiceAddress')}
           control={<ConnectionValue value={controlPlaneURL()} label={i18n.t('settings.connection.controlPlaneUrl')} />} />
         <SettingRow title={i18n.t('settings.connection.securityKey')} description={i18n.t('settings.connection.securityKeyDescription')}
-          control={<DotIndicator active={artifactReady()} label={i18n.t(artifactReady() ? 'settings.connection.keyProvisioned' : 'settings.connection.keyNotProvisioned')} />} />
+          control={<Show when={artifactReady() != null} fallback={i18n.t('runtimeStatus.unknown')}>
+            <DotIndicator active={!!artifactReady()} label={i18n.t(artifactReady() ? 'settings.connection.keyProvisioned' : 'settings.connection.keyNotProvisioned')} />
+          </Show>} />
       </SettingsList>
       <SettingsList>
         <SettingRow title={i18n.t('settings.connection.changeConnectionTitle')} description={i18n.t('settings.connection.changeConnectionDescription')}
@@ -57,7 +78,14 @@ export function ConnectionSection() {
           <SettingRow title={i18n.t('settings.connection.instanceId')}
             control={<ConnectionValue value={runtimeInstanceID()} label={i18n.t('settings.connection.instanceId')} />} />
           <SettingRow title={i18n.t('settings.connection.channelInitExpiresAt')}
-            control={<code class="text-xs">{conn()?.direct?.expires_at_unix_s || i18n.t('settings.connection.emptyValue')}</code>} />
+            control={<Show when={expiry()} fallback={i18n.t('settings.connection.emptyValue')}>{date =>
+              <div class="settings-copy-value">
+                <time class="text-xs" dateTime={date().toISOString()}>{date().toLocaleString(i18n.locale(), {
+                  year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short',
+                })} · {i18n.t(expired() ? 'settingsDesign.expiredKey' : 'settingsDesign.validKey')}</time>
+                <CopyButton value={String(date().getTime() / 1000)} label={i18n.t('settingsDesign.copyTimestamp')} iconOnly />
+              </div>
+            }</Show>} />
         </SettingsList>
       </details>
     </SettingsSection>

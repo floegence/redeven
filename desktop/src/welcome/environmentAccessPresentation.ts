@@ -3,6 +3,11 @@ import type { EnvironmentAccessRoute } from '../shared/environmentAccess';
 import type { DesktopI18n } from '../shared/i18n';
 import type { EnvironmentActionPresentation } from './viewModel';
 
+export function environmentSettingsLabel(entry: DesktopEnvironmentEntry, i18n: DesktopI18n): string {
+  return entry.kind === 'local_environment' && entry.label === 'Local Environment'
+    ? i18n.t('environmentFacts.localEnvironment') : entry.label;
+}
+
 export function environmentAccessRouteLabel(route: EnvironmentAccessRoute, i18n: DesktopI18n): string {
   return route.kind === 'gateway_member' ? i18n.t('gatewayAccess.viaNamedGateway', { gateway: route.gateway_label ?? route.label })
     : i18n.t('gatewayAccess.registeredConnection');

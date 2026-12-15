@@ -23,9 +23,10 @@ function mount(canAdmin = true, active = true, locale: 'en-US' | 'zh-CN' | 'zh-T
   Object.assign(host.style, { width: '320px', maxWidth: '100%', padding: '16px' });
   document.body.appendChild(host);
   const [allowed, setAllowed] = createSignal(canAdmin), [visible, setVisible] = createSignal(active), [scope, setScope] = createSignal('environment-a');
+  const [unavailable, setUnavailable] = createSignal<'loading' | 'disconnected' | 'failed'>();
   const manage = vi.fn();
-  dispose = render(() => <I18nProvider><FloeProvider config={{ theme: { storageKey: 'storage-design-theme', defaultTheme: dark ? 'dark' : 'light' } }}><StorageSettings canClean={allowed()} canAdmin={allowed()} active={visible()} scope={scope()} onManage={manage} /></FloeProvider></I18nProvider>, host);
-  return { setAllowed, setVisible, setScope, manage };
+  dispose = render(() => <I18nProvider><FloeProvider config={{ theme: { storageKey: 'storage-design-theme', defaultTheme: dark ? 'dark' : 'light' } }}><StorageSettings unavailable={unavailable()} canClean={allowed()} canAdmin={allowed()} active={visible()} scope={scope()} onManage={manage} /></FloeProvider></I18nProvider>, host);
+  return { setAllowed, setVisible, setScope, setUnavailable, manage };
 }
 it('accounts for conversation data, retained images and working files inside Flower', async () => {
   request.mockResolvedValue(snapshot([entry('flower', 100), entry('flower_media', 150, { path: '/environment/computer/keyframes' }), entry('task_files', 200), entry('computer', 40)]));
@@ -53,17 +54,17 @@ it.each(['pending', 'unavailable'] as const)('does not present a partial Flower 
 it('opens statistics before offering explicit feature navigation', async () => {
   request.mockResolvedValue(snapshot([entry('apps'), entry('skills', 500)]));
   const { manage } = mount();
-  const row = page.getByRole('button', { name: 'View Installed apps storage' });
+  const row = page.getByRole('button', { name: 'View Apps storage' });
   await expect.element(row).toBeVisible();
-  expect(host.querySelector('.storage-usage-list li')?.textContent).toContain('Installed apps');
+  expect(host.querySelector('.storage-usage-list li')?.textContent).toContain('Apps');
   expect(host.querySelector('.storage-detail')).toBeNull();
   await row.click();
   expect(manage).not.toHaveBeenCalled();
-  await expect.element(page.getByRole('region', { name: 'Storage details for Installed apps' })).toBeVisible();
+  await expect.element(page.getByRole('region', { name: 'Storage details for Apps' })).toBeVisible();
   await expect.element(page.getByText('Storage breakdown', { exact: true })).toBeVisible();
   expect(host.querySelector('.storage-detail')?.textContent).toContain('packages');
   expect(host.querySelector('.storage-detail')?.textContent).toContain('128');
-  await page.getByRole('button', { name: 'Open Installed apps', exact: true }).click();
+  await page.getByRole('button', { name: 'Open App Center', exact: true }).click();
   expect(manage).toHaveBeenCalledWith({ kind: 'apps' });
   await row.click();
   expect(host.querySelector('.storage-detail')).toBeNull();
@@ -74,7 +75,7 @@ it('shows capacity and completed locations while polling, preserving expanded co
   mount();
   await expect.element(page.getByText('640 GB', { exact: true })).toBeVisible();
   await expect.element(page.getByText('Updating · 1/2', { exact: true })).toBeVisible();
-  const row = page.getByRole('button', { name: 'View Installed apps storage' });
+  const row = page.getByRole('button', { name: 'View Apps storage' });
   await row.click();
   await expect.element(page.getByText('This location is being measured. You can keep browsing.', { exact: true })).toBeVisible();
   const element = host.querySelector('[aria-expanded=true]');
@@ -84,7 +85,7 @@ it('shows capacity and completed locations while polling, preserving expanded co
   expect(host.querySelector('.storage-detail')?.textContent).toContain('packages');
   await userEvent.keyboard('{Enter}');
   expect(host.querySelector('.storage-detail')).toBeNull();
-  expect(host.querySelector('.storage-usage-list li')?.textContent).toContain('Installed apps');
+  expect(host.querySelector('.storage-usage-list li')?.textContent).toContain('Apps');
 });
 it('does not read before presentation or without administrator access', async () => {
   request.mockResolvedValue(snapshot([]));
@@ -111,7 +112,7 @@ it.each(['permission', 'scope', 'hidden', 'unmount'] as const)('fences late inve
 it('clears published details on permission and scope loss and stops polling when hidden', async () => {
   request.mockResolvedValue(snapshot([entry('apps', 1, { path: '/secret-path' })], { scanning: true }));
   const control = mount();
-  await page.getByRole('button', { name: 'View Installed apps storage' }).click();
+  await page.getByRole('button', { name: 'View Apps storage' }).click();
   expect(host.textContent).toContain('/secret-path');
   control.setVisible(false);
   await new Promise(resolve => setTimeout(resolve, 850));
@@ -119,10 +120,47 @@ it('clears published details on permission and scope loss and stops polling when
   control.setAllowed(false);
   expect(host.textContent).not.toContain('/secret-path');
   control.setVisible(true); control.setAllowed(true);
-  await page.getByRole('button', { name: 'View Installed apps storage' }).click();
+  await page.getByRole('button', { name: 'View Apps storage' }).click();
   control.setScope('environment-b');
   expect(host.querySelector('.storage-detail')).toBeNull();
 });
+it('distinguishes storage loading, disconnected, failed and restricted access before reading', async () => {
+  request.mockResolvedValue(snapshot([entry('skills')]));
+  const control = mount(false);
+  const message = () => host.querySelector('.storage-overview [role=status]')?.textContent;
+  expect(message()).toContain('Administrator access');
+  control.setUnavailable('loading');
+  control.setAllowed(true);
+  expect(message()).toContain('Loading');
+  control.setUnavailable('disconnected');
+  expect(message()).toContain('Reconnect');
+  control.setUnavailable('failed');
+  expect(message()).toContain('Could not read settings');
+  expect(request).not.toHaveBeenCalled();
+  control.setUnavailable(undefined);
+  await expect.element(page.getByRole('button', { name: 'View Managed skills storage' })).toBeVisible();
+  expect(request).toHaveBeenCalledOnce();
+});
+
+it('replaces a failed first inspection with a single retry state', async () => {
+  request.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(snapshot([entry('skills')]));
+  mount();
+  await expect.element(page.getByRole('alert')).toBeVisible();
+  expect(host.querySelector('.storage-skeleton, .storage-capacity')).toBeNull();
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect.element(page.getByRole('button', { name: 'View Managed skills storage' })).toBeVisible();
+});
+
+it('names the configuration location when an owner has no dedicated editor', async () => {
+  request.mockResolvedValue(snapshot([entry('access')]));
+  const { manage } = mount();
+  await page.getByRole('button', { name: 'View Access credentials storage' }).click();
+  const action = host.querySelector<HTMLButtonElement>('.storage-detail-footer > button')!;
+  expect(action.textContent).toContain('View configuration file location');
+  await userEvent.click(action);
+  expect(manage).toHaveBeenCalledWith({ kind: 'settings', section: 'config' });
+});
+
 it('retains measurements and expansion after a failed refresh and offers retry', async () => {
   request.mockResolvedValueOnce(snapshot([entry('skills', 1)])).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(snapshot([entry('skills', 500)]));
   mount();
@@ -148,7 +186,7 @@ it('keeps missing locations collapsed and exposes only owner-bound cache actions
 it('does not present failed or unmeasured bytes as statistics', async () => {
   request.mockResolvedValue(snapshot([entry('apps', 123456789, { complete: false }), entry('runtime', 0, { complete: false, present: false, sampled_at: 0 })]));
   mount();
-  await page.getByRole('button', { name: 'View Installed apps storage' }).click();
+  await page.getByRole('button', { name: 'View Apps storage' }).click();
   expect(host.querySelector('.storage-usage-size')?.textContent).toBe('Unavailable');
   expect(host.querySelector('.storage-detail-metrics')).toBeNull();
   expect(host.querySelector('.storage-parts')).toBeNull();
@@ -172,12 +210,12 @@ it.each(([320, 768, 1280] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW'
   const group = host.querySelector<HTMLElement>('.storage-usage-group')!;
   expect(parseFloat(getComputedStyle(group).borderRadius)).toBeGreaterThan(0);
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
-  await page.screenshot({ path: `../../../../dist/storage-insights/overview-${width}-${locale}-${dark ? 'dark' : 'light'}.png` });
+  await page.screenshot();
   await userEvent.click(group.querySelectorAll('button.storage-usage-main')[1]);
   const detail = host.querySelector<HTMLElement>('.storage-detail')!;
   expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth);
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
-  await page.screenshot({ path: `../../../../dist/storage-insights/detail-${width}-${locale}-${dark ? 'dark' : 'light'}.png` });
+  await page.screenshot();
   if (locale === 'en-US' && width === 768) {
     const result = await axe.run(host, { rules: { region: { enabled: false } } });
     expect(result.violations.filter(item => ['critical', 'serious'].includes(item.impact ?? ''))).toEqual([]);
@@ -256,7 +294,16 @@ it('cleans working files through the existing exact-thread owner after confirmat
   await page.getByRole('button', { name: 'View Flower storage' }).click();
   await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
   await page.getByRole('button', { name: 'Clear working files', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Clear working files', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect.element(dialog).toBeVisible();
+  expect(dialog.element().textContent).toContain('Release preparation');
+  expect(dialog.element().textContent).toContain('thread-exact');
+  expect(dialog.element().textContent).toContain('300 byte');
+  expect(dialog.element().textContent).toMatch(/Files\s*3/);
+  await expect.poll(() => dialog.element().getAttribute('data-floating-presence')).toBe('open');
+  await Promise.all(dialog.element().getAnimations().map(animation => animation.finished));
+  await page.screenshot();
+  await dialog.getByRole('button', { name: 'Clear working files', exact: true }).click();
   await expect.element(page.getByText('Working files cleared. Storage is updating.', { exact: true })).toBeVisible();
   expect(request.mock.calls.find(([, init]) => init.method === 'DELETE')?.[0]).toBe('/_redeven_proxy/api/ai/threads/thread-exact/task-files');
 });
@@ -305,12 +352,16 @@ it.each(([320, 768] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW', 'de-
   await userEvent.click(host.querySelectorAll('.storage-usage-main')[0]);
   await userEvent.click(host.querySelector('.storage-threads-disclosure')!);
   await expect.poll(() => host.querySelectorAll('.storage-task-list > li').length).toBe(2);
+  const detail = host.querySelector<HTMLElement>('.storage-detail')!;
+  for (const element of detail.querySelectorAll<HTMLElement>('.storage-task-heading > span, .storage-task-meta button')) {
+    expect(element.getBoundingClientRect().right).toBeLessThanOrEqual(detail.getBoundingClientRect().right);
+  }
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
-  await page.screenshot({ path: `../../../../dist/storage-management/flower-${width}-${locale}.png` });
+  await page.screenshot();
   await userEvent.click(host.querySelectorAll('.storage-usage-main')[1]);
   await expect.poll(() => host.querySelectorAll('.storage-cache-list > li').length).toBe(2);
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
-  await page.screenshot({ path: `../../../../dist/storage-management/caches-${width}-${locale}.png` });
+  await page.screenshot();
   const result = await axe.run(host, { rules: { region: { enabled: false } } });
   expect(result.violations.filter(item => ['critical', 'serious'].includes(item.impact ?? ''))).toEqual([]);
 });
@@ -350,7 +401,7 @@ it.each(['hidden', 'access', 'scope'] as const)('dismisses storage explanations 
 it('does not infer removability from an unrecognized directory name', async () => {
   request.mockResolvedValue(snapshot([entry('apps', 100, { parts: [{ name: 'keyframes', kind: 'directory', bytes: 100, files: 1 }] })]));
   mount();
-  await page.getByRole('button', { name: 'View Installed apps storage' }).click();
+  await page.getByRole('button', { name: 'View Apps storage' }).click();
   await page.getByRole('button', { name: 'About keyframes', exact: true }).click();
   await expect.element(page.getByRole('tooltip')).toHaveTextContent('A file or folder name alone does not show whether deletion is safe');
   await expect.element(page.getByRole('tooltip')).not.toHaveTextContent('Screenshots');
@@ -375,7 +426,7 @@ it.each(([320, 768] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW', 'de-
   expect(bounds.left).toBeGreaterThanOrEqual(0); expect(bounds.right).toBeLessThanOrEqual(width);
   expect(bounds.top).toBeGreaterThanOrEqual(0); expect(bounds.bottom).toBeLessThanOrEqual(900);
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
-  await page.screenshot({ path: `../../../../dist/storage-explanations/keyframes-${width}-${locale}.png` });
+  await page.screenshot();
   if (locale === 'en-US') {
     const result = await axe.run(host, { rules: { region: { enabled: false } } });
     expect(result.violations.filter(item => ['critical', 'serious'].includes(item.impact ?? ''))).toEqual([]);
@@ -397,4 +448,5 @@ it('switches storage scope and pages owner bindings without double counting or l
   expect(control.manage).toHaveBeenCalledWith({kind:'automation'});
   control.setAllowed(false);
   expect(host.textContent).not.toContain('/external/run1');
+  expect(host.textContent).toContain('Administrator access is required to inspect storage.');
 });

@@ -1,5 +1,10 @@
 .container-service-configuration-dialog { width: min(880px, calc(100vw - 32px)); max-width: 880px; }
 .container-service-config-source-tabs { margin: -4px 0 12px; }
+.container-settings-configuration .container-config-map-row .floe-setting-row__main { flex-direction: row; align-items: center; gap: 8px; }
+.container-settings-configuration .floe-setting-row.container-config-map-row .floe-setting-row__control { flex: none; width: auto; }
+@container floe-settings (max-width: 600px) {
+  .container-settings-configuration .container-config-field { width: 100%; }
+}
 .container-service-config-source-meta { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0 14px; }
 .container-service-config-source-meta > div { display: flex; min-width: 0; align-items: baseline; gap: 9px; }
 .container-service-config-source-meta span { color: var(--muted-foreground); font-size: 11px; }

@@ -1,5 +1,5 @@
 {
-  "profileLink": {"title":"Preferencias vinculadas","detail":"Vincula esta sesión con la aplicación de escritorio para compartir carpetas favoritas y preferencias de navegación. Al desvincularla recuperarás tus preferencias originales.","request":"Vincular con la aplicación de escritorio","code":"Código de vinculación","linked":"Preferencias de escritorio activas","unlink":"Desvincular","review":"Revisar sesión","approve":"Compartir preferencias","expires":"Introduce este código en la aplicación de escritorio antes de las {time}.","failed":"No se pudo actualizar el vínculo. Comprueba el código y actualiza la vista."},
+  "profileLink": { "reviewExpires": "Verificación válida hasta las {time}","title":"Preferencias vinculadas","detail":"Vincula esta sesión con la aplicación de escritorio para compartir carpetas favoritas y preferencias de navegación. Al desvincularla recuperarás tus preferencias originales.","request":"Vincular con la aplicación de escritorio","code":"Código de vinculación","linked":"Preferencias de escritorio activas","unlink":"Desvincular","review":"Revisar sesión","approve":"Compartir preferencias","expires":"Introduce este código en la aplicación de escritorio antes de las {time}.","failed":"No se pudo actualizar el vínculo. Comprueba el código y actualiza la vista."},
   "terminalLayoutLimit": "Se ha alcanzado el límite de la disposición de terminales. Usa un panel existente.",
   "terminalPlacement": {"unavailable":"Terminal no disponible","move":"Mover a una ventana de terminal","detach":"Quitar de la vista","find":"Buscar un terminal existente","remove":"¿Quitar «{title}»?","end":"Finalizar sesiones y quitar","consequence":"Sesiones que finalizarán: {count}"},
   "flowerIsland": {"unreadResults":"Resultados sin leer","viewAll":"Ver todas las conversaciones","all":"Todas","active":"En curso","waiting":"Esperando respuesta","resume":"Continuar conversación"},
@@ -204,7 +204,7 @@
       "permission": "Permiso",
       "workingDirectory": "Directorio de trabajo",
       "adopt": "Vincular al host con esta configuración",
-      "confirmDelete": "Confirmar la eliminación del hilo canónico"
+      "confirmDelete": "¿Eliminar la conversación?"
     },
     "storage": {
       "backingUp": "Guardando tus conversaciones",
@@ -368,7 +368,7 @@
     "targetUnavailable": "Este destino de configuración ya no está disponible.",
     "operationUnknown": "El resultado de la operación no está confirmado. Actualiza el estado antes de realizar otro cambio.",
     "conversationDefaults": {
-      "title": "Preferencias personales de conversación",
+      "title": "Mis valores para nuevas conversaciones",
       "description": "Modelo, razonamiento y directorio de trabajo recordados para nuevas conversaciones. Las selecciones del editor también actualizan estos valores.",
       "environmentDirectory": "Usar el directorio de trabajo del entorno"
     },
@@ -2557,6 +2557,7 @@
     "originalImage": "Captura original"
   },
   "runtimeStatus": {
+    "sampledAt": "Lectura a las {time}",
     "title": "Estado del tiempo de ejecución",
     "description": "Controles de versión, estado y mantenimiento para este tiempo de ejecución.",
     "restartAction": "Reiniciar",
@@ -2666,6 +2667,8 @@
     "defaultInfo": "Predeterminado (info)"
   },
   "codeRuntime": {
+    "refreshEditor": "Actualizar estado del editor",
+    "statusReadFailed": "No se pudo cargar el estado del editor.",
     "title": "Browser Editor",
     "description": "Gestiona el editor basado en navegador usado por Codespaces.",
     "unavailable": "No disponible",
@@ -2901,7 +2904,7 @@
   },
   "permissionPolicy": {
     "title": "Política de permisos",
-    "description": "Controla los permisos de lectura, escritura y ejecución. Los cambios guardados se aplican tras un reinicio manual.",
+    "description": "Reinicia manualmente el entorno de ejecución para aplicar toda la política. Al guardar, se cierran de inmediato las sesiones de escritorio remoto que pierdan acceso.",
     "manualRestartRequired": "Reinicio manual requerido",
     "saveFailed": "Error al guardar.",
     "localMaxDescription": "para este tiempo de ejecución. Las reglas de usuario y aplicación están sujetas a estos límites.",
@@ -2989,6 +2992,7 @@
     }
   },
   "codespacesSettings": {
+    "invalidRange": "Usa enteros del 1024 al 65535. El puerto inicial debe ser menor que el final.",
     "title": "Puertos de Codespaces",
     "description": "Configura el rango de puertos usado por las instancias de Codespaces.",
     "portRange": "Rango de puertos",
@@ -3219,6 +3223,9 @@
       "general": "General",
       "credentials": "Credenciales",
       "dockerCLI": "Docker CLI",
+      "mapKeyInvalid": "Introduce un nombre único que no esté vacío.",
+      "proxySyncInvalid": "Corrige el documento en Avanzado para sincronizar la configuración del proxy.",
+      "changedSettings": "Ajustes modificados",
       "dockerCLIInvalid": "El archivo de Docker CLI no es válido. Corrige el JSON antes de editarlo en Redeven.",
       "dockerCLIScope": "Controla Docker CLI para este usuario. Las opciones de línea de comandos y las variables de entorno pueden sobrescribir estos valores.",
       "currentContext": "Contexto predeterminado",
@@ -4098,7 +4105,20 @@
         "resetSection": "Restablecer sección",
         "resetAll": "Restablecer todo",
         "saveDetails": "Guardar datos",
-        "stopBeforeApply": "Detener para aplicar",
+        "stopBeforeApply": "Detener servicio",
+        "stoppedReview": "Servicio detenido. Revisa los cambios.",
+        "runtimeConfiguration": "Configuración de ejecución",
+        "rebuildRequired": "Se requiere recompilar",
+        "noRebuild": "No se requiere recompilar",
+        "unsavedSingle": "{count} sección sin guardar",
+        "composeService": "Servicio de Compose",
+        "engineDefault": "Predeterminado",
+        "useDefault": "Usar valor predeterminado",
+        "memoryUnit": "Unidad de {name}",
+        "removeItem": "Quitar {name}",
+        "chooseMount": "Elegir directorio del host para {name}",
+        "mountType": "Tipo de montaje",
+        "tmpfsOptions": "Opciones de tmpfs",
         "preflight": "Revisar cambios",
         "apply": "Aplicar configuración",
         "operationRunning": "Aplicando configuración · {current}/{total}",
@@ -6770,6 +6790,8 @@
       "desktopMissingComponents": "Componentes ausentes",
       "desktopInstallTitle": "Instalar componentes del sistema",
       "desktopInstallWithFlower": "Pedir a Flower que instale",
+      "desktopOpenFlower": "Abrir Flower",
+      "desktopConversationHint": "Abre una conversación en este entorno y pide a Flower que instale los componentes de escritorio que faltan.",
       "desktopFlowerHint": "Flower gestionará la instalación en una conversación independiente de este entorno. La conversación actual se conservará.",
       "desktopRepairUnavailable": "No se pudo iniciar la conversación de instalación de Flower. Comprueba el modelo y la conexión del entorno y vuelve a intentarlo.",
       "desktopFlowerPrompt": "Prepara el escritorio privado de Linux de Computer Use en el host del entorno de ejecución actual. Comprueba el estado, instala o repara los componentes necesarios y verifica X11, D-Bus, accesibilidad y capturas de pantalla. Conserva los datos y la configuración existentes; pregúntame antes de cambiar una ruta personalizada. Respeta los permisos y las aprobaciones existentes. No solicites contraseñas ni otros secretos en el chat o en llamadas a herramientas; detente y explica el problema si no hay autorización privada del sistema. Informa del resultado real y de cualquier impedimento restante.",
@@ -7576,6 +7598,9 @@
       },
       "connections": {
         "title": "Conexiones",
+        "application": "Aplicación",
+        "reviewExpired": "La revisión ha caducado. Vuelve a revisar la conexión para aprobarla.",
+        "inventoryFailed": "No se han podido cargar las aplicaciones instaladas.",
         "connector": "Conector",
         "destination": "Destino",
         "scope": "Ámbito",
@@ -8338,6 +8363,25 @@
     "componentSettings": "Ajustes de componentes"
   },
   "settingsDesign": {
+    "publicUserID": "ID público de usuario",
+    "applicationID": "Identificador de la aplicación",
+    "subjectRequired": "Escribe un ID o quita esta regla.",
+    "duplicateSubject": "Ya hay una regla para este ID.",
+    "lowerPermission": "¿Quitar el permiso «{permission}»?",
+    "limitImpact": "Al guardar, se quita este permiso de las reglas afectadas y se cierran de inmediato las sesiones de escritorio remoto que pierdan acceso.",
+    "applyLimit": "Aplicar límite",
+    "viewConfigLocation": "Ver ubicación del archivo de configuración",
+    "copyManually": "Error al copiar. Selecciona el texto para copiarlo manualmente.",
+    "reconnectStorage": "Vuelve a conectarte al entorno para revisar el almacenamiento.",
+    "settingsReadFailed": "No se han podido leer los ajustes. Vuelve a intentarlo.",
+    "deleteOrphanWarning": "La conversación y su historial se eliminarán de forma permanente. Esta acción no se puede deshacer.",
+    "personalScope": "Mis preferencias del terminal",
+    "widgetScope": "Este widget de Workbench",
+    "currentScope": "Sesión actual",
+    "newSessionScope": "Valores para sesiones nuevas",
+    "validKey": "Válido",
+    "expiredKey": "Caducado",
+    "copyTimestamp": "Copiar marca de tiempo Unix",
     "editDirectory": "Editar directorio",
     "availableEditorVersion": "Disponible para nuevos Codespaces.",
     "computerRoot": "Equipo",
@@ -8615,6 +8659,8 @@
     "restorePermissions": "Restaura los permisos para volver a usar las aplicaciones.",
     "beforeUse": "Completa la configuración para abrir aplicaciones aquí.",
     "nativeReady": "Ya puedes abrir aplicaciones locales. No requieren permisos de grabación de pantalla ni accesibilidad.",
+    "pictureSaveFailed": "No se ha podido guardar la configuración de imagen.",
+    "enableApplications": "Activar el acceso a las aplicaciones",
     "showApplications": "Activar y ver aplicaciones",
     "updateFailed": "No se pudo confirmar el cambio. Actualiza para comprobar el estado actual.",
     "useMode": "Modo de uso",

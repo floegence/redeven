@@ -34,9 +34,13 @@
   font-size: var(--floe-type-control);
   line-height: var(--floe-line-control);
   padding-block: 6px;
-  padding-inline: var(--floe-control-padding-md);
   min-width: 0;
   max-width: 100%;
+
+  /* Floe Input reserves inline space for its leading and trailing icons. */
+  &:not(:where(input[data-floe-control='input'])) {
+    padding-inline: var(--floe-control-padding-md);
+  }
 }
 
 /* Hover brightens the edge, exactly as every other Floe field does. */

@@ -41,7 +41,7 @@ function mount(overrides: Partial<AppConnectionsAPI> = {}, initialManage = true,
   disposers.push(render(() => localized ? <I18nProvider>{view()}</I18nProvider> : view(), host));
   return { api, open, setOwner, setCanManage, setItem, setVisible };
 }
-async function ready() { await vi.waitFor(() => expect(document.querySelector('select')?.disabled).toBe(false)); }
+async function ready() { await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>('[role=combobox]')?.disabled).toBe(false)); }
 async function prepare() {
   await ready();
   await page.getByRole('textbox', { name: 'Destination', exact: true }).fill(reviewed.destination);
@@ -108,7 +108,7 @@ it('reconciles a lost approval response and never replays the one-use review', a
   expect(approve).toHaveBeenCalledTimes(1); expect(list).toHaveBeenCalledTimes(2);
   expect(document.querySelector('[role="alert"]')?.textContent).toContain('outcome is uncertain');
   expect(document.querySelector('[data-connection-review]')).toBeNull();
-  expect(document.querySelector('select')?.textContent).toContain('Active');
+  expect(document.querySelector('[role=combobox]')?.textContent).toContain('Active');
 });
 it('blocks further writes when reconciliation fails', async () => {
   const list = vi.fn().mockResolvedValueOnce({ connections: [connection] }).mockRejectedValue(new Error('Offline'));
@@ -142,7 +142,7 @@ it('ignores a stale response after owner replacement', async () => {
   const list = vi.fn().mockReturnValueOnce(first).mockResolvedValue({ connections: [connection] });
   const mounted = mount({ listConnections: list }); mounted.setOwner({}); await ready();
   resolve({ connections: [active] }); await Promise.resolve();
-  expect(document.querySelector('select')?.textContent).toContain('Not configured');
+  expect(document.querySelector('[role=combobox]')?.textContent).toContain('Not configured');
 });
 
 it.each([390, 1280])('keeps connection controls and review readable at %i pixels', async (width) => {
@@ -176,4 +176,45 @@ it('retains draft content and original CAS on refresh until an explicit discard'
   await expect.element(page.getByRole('textbox', { name: 'Destination', exact: true })).toHaveValue('https://confirmed.example/');
   await page.getByRole('button', { name: 'Review connection', exact: true }).click();
   expect(mounted.api.reviewConnection).toHaveBeenLastCalledWith(expect.objectContaining({ expected_revision: 9, destination: 'https://confirmed.example/' }), expect.anything());
+});
+
+it('retains each connector draft with its original revision when switching and refreshing', async () => {
+  const second = { ...active, connector_id: 'reports', revision: 8 };
+  const list = vi.fn().mockResolvedValue({ connections: [active, second] });
+  const mounted = mount({ listConnections: list, reviewConnection: vi.fn(async () => ({ review: { ...reviewed, expected_revision: 1 } })) });
+  mounted.setItem({ ...item, networkConnectors: [...item.networkConnectors!, { ...item.networkConnectors![0], connectorID: 'reports' }] });
+  await ready();
+  const destination = page.getByRole('textbox', { name: 'Destination', exact: true });
+  const select = async (id: string) => {
+    await page.getByRole('combobox').click();
+    await page.getByRole('option', { name: id }).click();
+  };
+  await destination.fill('https://api.example.com');
+  await select('reports');
+  await destination.fill('https://reports.example.com');
+  list.mockResolvedValue({ connections: [{ ...active, revision: 9 }, second] });
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await select('api');
+  await expect.element(destination).toHaveValue('https://api.example.com');
+  await page.getByRole('button', { name: 'Review connection', exact: true }).click();
+  expect(mounted.api.reviewConnection).toHaveBeenCalledWith(expect.objectContaining({ connector_id: 'api', expected_revision: 1 }), expect.anything());
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard changes' }).click();
+  await select('reports');
+  await expect.element(destination).toHaveValue('https://reports.example.com');
+});
+
+it('shows the exact review target and allows a fresh review after expiration', async () => {
+  await page.viewport(390, 840);
+  const review = vi.fn().mockResolvedValueOnce({ review: { ...reviewed, review_expires_at: new Date(0).toISOString() } }).mockResolvedValue({ review: reviewed });
+  const mounted = mount({ reviewConnection: review });
+  await prepare();
+  const summary = document.querySelector('[data-connection-review]')!;
+  expect(summary.textContent).toContain('Network');
+  expect(summary.textContent).toContain('api');
+  await expect.element(page.getByRole('alert')).toHaveTextContent('expired');
+  await page.getByRole('button', { name: 'Review connection', exact: true }).click();
+  await expect.element(page.getByRole('button', { name: 'Approve connection', exact: true })).toBeEnabled();
+  expect(review).toHaveBeenCalledTimes(2);
+  expect(mounted.api.approveConnection).not.toHaveBeenCalled();
 });

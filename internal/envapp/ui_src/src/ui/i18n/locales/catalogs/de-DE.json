@@ -1,5 +1,5 @@
 {
-  "profileLink": {"title":"Verknüpfte Einstellungen","detail":"Verknüpfen Sie diese Anmeldung mit der Desktop-App, um Ordnerfavoriten und Navigationseinstellungen zu teilen. Nach dem Trennen gelten wieder die ursprünglichen Einstellungen.","request":"Mit Desktop-App koppeln","code":"Kopplungscode","linked":"Desktop-Einstellungen aktiv","unlink":"Verknüpfung trennen","review":"Anmeldung prüfen","approve":"Einstellungen teilen","expires":"Geben Sie diesen Code vor {time} in der Desktop-App ein.","failed":"Die Verknüpfung konnte nicht aktualisiert werden. Prüfen Sie den Code und aktualisieren Sie die Ansicht."},
+  "profileLink": { "reviewExpires": "Prüfung gültig bis {time}","title":"Verknüpfte Einstellungen","detail":"Verknüpfen Sie diese Anmeldung mit der Desktop-App, um Ordnerfavoriten und Navigationseinstellungen zu teilen. Nach dem Trennen gelten wieder die ursprünglichen Einstellungen.","request":"Mit Desktop-App koppeln","code":"Kopplungscode","linked":"Desktop-Einstellungen aktiv","unlink":"Verknüpfung trennen","review":"Anmeldung prüfen","approve":"Einstellungen teilen","expires":"Geben Sie diesen Code vor {time} in der Desktop-App ein.","failed":"Die Verknüpfung konnte nicht aktualisiert werden. Prüfen Sie den Code und aktualisieren Sie die Ansicht."},
   "terminalLayoutLimit": "Das Limit für das Terminal-Layout ist erreicht. Verwende einen vorhandenen Bereich.",
   "terminalPlacement": {"unavailable":"Terminal nicht verfügbar","move":"In Terminalfenster verschieben","detach":"Aus Ansicht entfernen","find":"Vorhandenes Terminal suchen","remove":"„{title}“ entfernen?","end":"Sitzungen beenden und entfernen","consequence":"Anzahl der Sitzungen, die beendet werden: {count}"},
   "flowerIsland": {"unreadResults":"Ungelesene Ergebnisse","viewAll":"Alle Unterhaltungen anzeigen","all":"Alle","active":"In Arbeit","waiting":"Eingabe nötig","resume":"Unterhaltung fortsetzen"},
@@ -204,7 +204,7 @@
       "permission": "Berechtigung",
       "workingDirectory": "Arbeitsverzeichnis",
       "adopt": "Mit diesen Einstellungen übernehmen",
-      "confirmDelete": "Löschen des kanonischen Threads bestätigen"
+      "confirmDelete": "Unterhaltung löschen?"
     },
     "storage": {
       "backingUp": "Deine Unterhaltungen werden gesichert",
@@ -368,7 +368,7 @@
     "targetUnavailable": "Dieses Einstellungsziel ist nicht mehr verfügbar.",
     "operationUnknown": "Das Ergebnis ist noch nicht bestätigt. Aktualisieren Sie den Status, bevor Sie weitere Änderungen vornehmen.",
     "conversationDefaults": {
-      "title": "Persönliche Gesprächsvorgaben",
+      "title": "Meine Vorgaben für neue Gespräche",
       "description": "Gespeichertes Modell, Denkoptionen und Arbeitsverzeichnis für neue Gespräche. Die Auswahl im Eingabefeld aktualisiert diese Vorgaben ebenfalls.",
       "environmentDirectory": "Arbeitsverzeichnis der Umgebung verwenden"
     },
@@ -2557,6 +2557,7 @@
     "originalImage": "Originaler Screenshot"
   },
   "runtimeStatus": {
+    "sampledAt": "Erfasst um {time}",
     "title": "Laufzeitstatus",
     "description": "Version, Zustand und Wartungskontrollen für diese Laufzeit.",
     "restartAction": "Neu starten",
@@ -2666,6 +2667,8 @@
     "defaultInfo": "Standard (info)"
   },
   "codeRuntime": {
+    "refreshEditor": "Editorstatus aktualisieren",
+    "statusReadFailed": "Editorstatus konnte nicht geladen werden.",
     "title": "Browser Editor",
     "description": "Verwalte den browserbasierten Editor, den Codespaces verwendet.",
     "unavailable": "Nicht verfügbar",
@@ -2901,7 +2904,7 @@
   },
   "permissionPolicy": {
     "title": "Berechtigungsrichtlinie",
-    "description": "Lese-, Schreib- und Ausführungsrechte steuern. Gespeicherte Änderungen gelten nach einem manuellen Neustart.",
+    "description": "Für die vollständige Richtlinie ist ein manueller Neustart der Laufzeit nötig. Beim Speichern enden Remotedesktopsitzungen ohne Zugriffsrecht sofort.",
     "manualRestartRequired": "Manueller Neustart erforderlich",
     "saveFailed": "Speichern fehlgeschlagen.",
     "localMaxDescription": "Globale Berechtigungsobergrenze für diese Laufzeit. Benutzer- und App-Regeln sind auf diese Grenzen beschränkt.",
@@ -2989,6 +2992,7 @@
     }
   },
   "codespacesSettings": {
+    "invalidRange": "Ganze Zahlen von 1024 bis 65535 eingeben. Der Startport muss kleiner als der Endport sein.",
     "title": "Codespaces Ports",
     "description": "Konfigurieren Sie den Portbereich für Codespaces-Instanzen.",
     "portRange": "Portbereich",
@@ -3219,6 +3223,9 @@
       "general": "Allgemein",
       "credentials": "Anmeldedaten",
       "dockerCLI": "Docker CLI",
+      "mapKeyInvalid": "Geben Sie einen eindeutigen, nicht leeren Namen ein.",
+      "proxySyncInvalid": "Korrigieren Sie das Dokument unter „Erweitert“, um die Proxy-Einstellungen zu synchronisieren.",
+      "changedSettings": "Geänderte Einstellungen",
       "dockerCLIInvalid": "Die Docker-CLI-Datei ist ungültig. Korrigieren Sie das JSON vor der Bearbeitung in Redeven.",
       "dockerCLIScope": "Steuert die Docker CLI dieses Benutzers. Befehlsoptionen und Umgebungsvariablen können diese Werte überschreiben.",
       "currentContext": "Standardkontext",
@@ -4098,7 +4105,20 @@
         "resetSection": "Bereich zurücksetzen",
         "resetAll": "Alles zurücksetzen",
         "saveDetails": "Informationen speichern",
-        "stopBeforeApply": "Dienst zum Anwenden stoppen",
+        "stopBeforeApply": "Dienst stoppen",
+        "stoppedReview": "Dienst gestoppt. Änderungen prüfen.",
+        "runtimeConfiguration": "Laufzeitkonfiguration",
+        "rebuildRequired": "Neuer Build erforderlich",
+        "noRebuild": "Kein neuer Build erforderlich",
+        "unsavedSingle": "{count} ungespeicherter Abschnitt",
+        "composeService": "Compose-Dienst",
+        "engineDefault": "Standard",
+        "useDefault": "Standard verwenden",
+        "memoryUnit": "Einheit für {name}",
+        "removeItem": "{name} entfernen",
+        "chooseMount": "Hostverzeichnis für {name} auswählen",
+        "mountType": "Mount-Typ",
+        "tmpfsOptions": "tmpfs-Optionen",
         "preflight": "Änderungen prüfen",
         "apply": "Konfiguration anwenden",
         "operationRunning": "Konfiguration wird angewendet · {current}/{total}",
@@ -6770,6 +6790,8 @@
       "desktopMissingComponents": "Fehlende Komponenten",
       "desktopInstallTitle": "Systemkomponenten installieren",
       "desktopInstallWithFlower": "Flower mit der Installation beauftragen",
+      "desktopOpenFlower": "Flower öffnen",
+      "desktopConversationHint": "Öffnen Sie eine Unterhaltung in dieser Umgebung und bitten Sie Flower, die fehlenden Desktop-Komponenten zu installieren.",
       "desktopFlowerHint": "Flower bearbeitet die Installation in einer separaten Unterhaltung in dieser Umgebung. Die aktuelle Unterhaltung bleibt erhalten.",
       "desktopRepairUnavailable": "Die Flower-Unterhaltung zur Installation konnte nicht gestartet werden. Prüfe das Modell und die Umgebungsverbindung und versuche es erneut.",
       "desktopFlowerPrompt": "Bereite auf dem aktuellen Host der Laufzeitumgebung den privaten Linux-Desktop für Computer Use vor. Prüfe den aktuellen Zustand, installiere oder repariere die benötigten Komponenten und überprüfe X11, D-Bus, Barrierefreiheit und Bildschirmaufnahmen. Bewahre vorhandene Daten und Einstellungen; frage vor Änderungen an einem benutzerdefinierten Komponentenpfad. Beachte die vorhandenen Berechtigungen und Freigaben. Fordere keine Passwörter oder andere Geheimnisse im Chat oder in Werkzeugaufrufen an; halte an und erkläre das Problem, wenn eine private Systemautorisierung nicht möglich ist. Berichte das tatsächliche Ergebnis und verbleibende Hindernisse.",
@@ -7576,6 +7598,9 @@
       },
       "connections": {
         "title": "Verbindungen",
+        "application": "Anwendung",
+        "reviewExpired": "Die Prüfung ist abgelaufen. Prüfen Sie die Verbindung erneut, um sie zu genehmigen.",
+        "inventoryFailed": "Installierte Anwendungen konnten nicht geladen werden.",
         "connector": "Konnektor",
         "destination": "Ziel",
         "scope": "Geltungsbereich",
@@ -8338,6 +8363,25 @@
     "componentSettings": "Komponenteneinstellungen"
   },
   "settingsDesign": {
+    "publicUserID": "Öffentliche Benutzer-ID",
+    "applicationID": "App-Kennung",
+    "subjectRequired": "ID eingeben oder Regel entfernen.",
+    "duplicateSubject": "Für diese ID besteht bereits eine Regel.",
+    "lowerPermission": "Berechtigung „{permission}“ entfernen?",
+    "limitImpact": "Beim Speichern wird diese Berechtigung aus den betroffenen Regeln entfernt. Remotedesktopsitzungen ohne Zugriffsrecht enden sofort.",
+    "applyLimit": "Limit anwenden",
+    "viewConfigLocation": "Speicherort der Konfigurationsdatei anzeigen",
+    "copyManually": "Kopieren fehlgeschlagen. Markiere den Text und kopiere ihn manuell.",
+    "reconnectStorage": "Verbinde dich erneut mit der Umgebung, um den Speicher zu prüfen.",
+    "settingsReadFailed": "Einstellungen konnten nicht geladen werden. Versuche es erneut.",
+    "deleteOrphanWarning": "Diese Unterhaltung und ihr Verlauf werden dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+    "personalScope": "Meine Terminaleinstellungen",
+    "widgetScope": "Dieses Workbench-Widget",
+    "currentScope": "Aktuelle Sitzung",
+    "newSessionScope": "Standard für neue Sitzungen",
+    "validKey": "Gültig",
+    "expiredKey": "Abgelaufen",
+    "copyTimestamp": "Unix-Zeitstempel kopieren",
     "editDirectory": "Verzeichnis bearbeiten",
     "availableEditorVersion": "Für neue Codespaces verfügbar.",
     "computerRoot": "Computer",
@@ -8615,6 +8659,8 @@
     "restorePermissions": "Stellen Sie die Berechtigungen wieder her, um Anwendungen erneut zu nutzen.",
     "beforeUse": "Nach der Einrichtung können Sie hier Anwendungen öffnen.",
     "nativeReady": "Lokale Anwendungen können geöffnet werden. Bildschirmaufnahme und Bedienungshilfen sind dafür nicht erforderlich.",
+    "pictureSaveFailed": "Bildeinstellungen konnten nicht gespeichert werden.",
+    "enableApplications": "Anwendungszugriff aktivieren",
     "showApplications": "Aktivieren und Anwendungen ansehen",
     "updateFailed": "Die Änderung konnte nicht bestätigt werden. Aktualisieren Sie den Status.",
     "useMode": "Nutzungsart",

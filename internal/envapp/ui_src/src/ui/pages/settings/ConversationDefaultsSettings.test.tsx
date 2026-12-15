@@ -19,7 +19,7 @@ let dispose: (() => void) | undefined;
 beforeEach(() => vi.clearAllMocks()); afterEach(() => { dispose?.(); document.body.replaceChildren(); });
 const preferences = { model_id: 'p/a', working_dir: '/work', reasoning_by_model: {}, revision: 1 };
 function mount() {
- const snapshot: FlowerSettingsSnapshot = { ...settingsSnapshot(), conversation_preferences: preferences, model_directory: { current_model_id: 'p/a', sources: [], models: [{id:'p/a',label:'Model A', state:'ready'}, {id:'p/b',label:'Model B',state:'ready'}] } };
+ const snapshot: FlowerSettingsSnapshot = { ...settingsSnapshot(), conversation_preferences: preferences, model_directory: { current_model_id: 'p/a', sources: [], models: [{id:'p/a',label:'Model A', state:'ready',reasoning_capability:{kind:'effort',supported_levels:['high','low']}}, {id:'p/b',label:'Model B',state:'ready'}] } };
  const adapter = { loadSettings: vi.fn(async () => snapshot), saveConversationPreferences: vi.fn(async (patch: any) => ({ ...preferences, ...patch, revision:2 })), canMutate:true, getWorkingDirectoryPathContext:vi.fn(), listWorkingDirectoryEntries:vi.fn() } as unknown as FlowerSurfaceAdapter;
  const host = document.createElement('div'); document.body.append(host);
  const [allowed, setAllowed] = createSignal(true), [scope, setScope] = createSignal('env:a'); const changed = vi.fn();
@@ -62,4 +62,20 @@ it('keeps a failed write explicit and never retries it automatically', async () 
 it('renders the panel snapshot without starting another settings read', async () => {
  const fixture=mount(); await loaded();
  expect(fixture.adapter.loadSettings).not.toHaveBeenCalled(); expect(fixture.adapter.saveConversationPreferences).not.toHaveBeenCalled();
+});
+
+it('clears only the explicit personal override when restoring the environment model', async () => {
+  const fixture = mount(); await loaded();
+  const select = fixture.host.querySelector('select')!;
+  expect(select.options[0].textContent).toBe(DEFAULT_FLOWER_SURFACE_COPY.settings.read.restoreDefault);
+  select.value = '';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await vi.waitFor(() => expect(fixture.adapter.saveConversationPreferences).toHaveBeenCalledExactlyOnceWith({ model_id: '' }));
+});
+
+it('can restore the environment working directory independently', async () => {
+  const fixture = mount(); await loaded();
+  const reset = [...fixture.host.querySelectorAll('button')].find(button => button.textContent === DEFAULT_FLOWER_SURFACE_COPY.settings.read.restoreDefault)!;
+  reset.click();
+  await vi.waitFor(() => expect(fixture.adapter.saveConversationPreferences).toHaveBeenCalledExactlyOnceWith({ working_dir: '' }));
 });

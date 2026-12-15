@@ -4,7 +4,7 @@ import { ChevronRight, RefreshIcon, Database, Folder, Code, Terminal, Shield, Gl
 import { useI18n } from '../../i18n';
 import { fetchLocalApiJSON } from '../../services/localApi';
 import { CopyButton, SettingsSection } from './SettingsPrimitives';
-import { formatStorageBytes, groupStorageEntries, isFlowerStorageEntry, orderStorageEntries, storageDestination, type StorageDestination, type StorageEntry, type StorageSnapshot } from './storageOverview';
+import { formatStorageBytes, groupStorageEntries, isFlowerStorageEntry, orderStorageEntries, storageActionLabel, storageDestination, type StorageDestination, type StorageEntry, type StorageSnapshot } from './storageOverview';
 import { FlowerIcon } from '../../icons/FlowerIcon';
 import { Dynamic } from 'solid-js/web';
 import './storage-overview.css';
@@ -25,7 +25,7 @@ const ownerIcon = (id: string) => {
   return Database;
 };
 
-export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; active: boolean; scope: string; onManage: (destination: StorageDestination) => void }) {
+export function StorageSettings(props: { canAdmin: boolean; unavailable?: 'disconnected' | 'loading' | 'failed'; canClean?: boolean; active: boolean; scope: string; onManage: (destination: StorageDestination) => void }) {
   const i18n = useI18n();
   const [view, setView] = createSignal<"environment" | "device" | "external">("environment");
   const [snapshot, setSnapshot] = createSignal<StorageSnapshot | null>(null);
@@ -37,7 +37,16 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
   let abort: AbortController | undefined;
   let poll: ReturnType<typeof setTimeout> | undefined;
   let attempted = false;
-  const allowed = () => props.canAdmin && props.active;
+  const authorized = () => props.canAdmin && !props.unavailable;
+  const allowed = () => authorized() && props.active;
+  const unavailableMessage = () => {
+    switch (props.unavailable) {
+      case 'disconnected': return i18n.t('settingsDesign.reconnectStorage');
+      case 'loading': return i18n.t('floeControls.loading');
+      case 'failed': return i18n.t('settingsDesign.settingsReadFailed');
+      default: return i18n.t('storage.adminOnly');
+    }
+  };
   const stop = () => { epoch++; abort?.abort(); clearTimeout(poll); };
   const load = async (refresh = false) => {
     if (!allowed() || loading() || view() === "external") return;
@@ -57,14 +66,14 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
   // IMPORTANT: Retained pages are not read authority. Scope/access loss clears
   // sensitive paths; hiding aborts in-flight reads and cannot publish a late reply.
   createEffect(() => {
-    void props.scope; void props.canAdmin; void view();
+    void props.scope; void authorized(); void view();
     stop(); attempted = false;
     setSnapshot(null); setOrder([]); setExpanded(null); setLoading(false); setFailed(false);
   });
   createEffect(() => {
     void props.scope; void view();
     if (!props.active) { stop(); attempted = false; setLoading(false); return; }
-    if (props.canAdmin) untrack(() => { if (!attempted) void load(); });
+    if (authorized()) untrack(() => { if (!attempted) void load(); });
   });
   onCleanup(stop);
   createEffect(() => {
@@ -85,10 +94,6 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
   const pending = (entry: StorageEntry) => entry.sampled_at === 0;
   const size = (entry: StorageEntry) => pending(entry) ? i18n.t('storage.waiting') : !entry.complete ? i18n.t('storage.unavailable')
     : !entry.present ? i18n.t('storage.absent') : bytes(entry.bytes);
-  const manage = (entry: StorageEntry) => {
-    const destination = storageDestination(entry);
-    if (allowed() && destination) props.onManage(destination);
-  };
   const UsageRow = (row: { id: string }) => {
     const entry = () => byID().get(row.id)!;
     const open = () => expanded() === row.id;
@@ -136,20 +141,22 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
         <Show when={row.id !== 'flower'}><For each={[entry().path, ...(entry().related_paths ?? [])]}>{path => <div class="storage-detail-location"><code>{path}</code><CopyButton value={path} /></div>}</For></Show>
         <p class="storage-overview-note">{i18n.t('storage.placement.backupLabel')}: {i18n.t(`storage.placement.${entry().backup}` as Parameters<typeof i18n.t>[0])}</p>
         <div class="storage-detail-footer"><span><Show when={entry().sampled_at}><StorageHelp label={i18n.t('storage.updatedAt', { time: time(entry().sampled_at) })} content={i18n.t('storage.help.inspect')} active={allowed()} /></Show></span>
-          <Show when={storageDestination(entry())}><Button size="sm" variant="outline" disabled={!allowed()} onClick={() => manage(entry())}>{i18n.t('storage.openOwner', { owner: label('owners', row.id) })}<ChevronRight class="size-3.5" /></Button></Show>
+          <Show when={storageDestination(entry())}>{destination => <Button size="sm" variant="outline" disabled={!allowed()}
+            onClick={() => { if (allowed()) props.onManage(destination()); }}>{storageActionLabel(i18n, destination(), label('owners', row.id))}<ChevronRight class="size-3.5" /></Button>}</Show>
         </div>
       </section></Show>
     </li>;
   };
   return <SettingsSection variant="page" title={i18n.t('storage.title')}>
     <div class="storage-overview">
-      <Show when={props.canAdmin}><nav class="storage-view-tabs" aria-label={i18n.t('storage.title')}><For each={['environment', 'device', 'external'] as const}>{id => <Button variant={view() === id ? 'secondary' : 'ghost'} aria-pressed={view() === id} onClick={() => setView(id)}>{i18n.t(id === 'environment' ? 'storage.environmentData' : id === 'device' ? 'storage.placement.deviceData' : 'storage.placement.externalLocations')}</Button>}</For></nav></Show>
-      <Show when={view() === 'external' && props.canAdmin}><StorageLocations active={allowed()} scope={props.scope} onManage={props.onManage} /></Show>
-      <Show when={view() !== 'external'}>
-      <Show when={!props.canAdmin} fallback={<>
+      <Show when={authorized()} fallback={<p role="status" class="storage-overview-note">{unavailableMessage()}</p>}>
+      <nav class="storage-view-tabs" aria-label={i18n.t('storage.title')}><For each={['environment', 'device', 'external'] as const}>{id => <Button variant={view() === id ? 'secondary' : 'ghost'} aria-pressed={view() === id} onClick={() => setView(id)}>{i18n.t(id === 'environment' ? 'storage.environmentData' : id === 'device' ? 'storage.placement.deviceData' : 'storage.placement.externalLocations')}</Button>}</For></nav>
+      <Show when={view() !== 'external'} fallback={<StorageLocations active={allowed()} scope={props.scope} onManage={props.onManage} />}>
         <div class="storage-overview-heading"><div><h2>{i18n.t('storage.usage')}</h2></div>
           <Tooltip content={i18n.t('storage.help.inspect')} disabled={!allowed()} class="storage-help-tooltip"><Button size="icon" variant="ghost" icon={RefreshIcon} disabled={!allowed() || loading() || (!!snapshot()?.scanning && !failed())} aria-label={i18n.t('storage.inspect')} onClick={() => void load(true)} /></Tooltip>
         </div>
+        <Show when={failed()}><div class="storage-error" role="alert"><span>{i18n.t('storage.failed')}</span><Button size="sm" variant="outline" onClick={() => void load()} disabled={loading() || !allowed()}>{i18n.t('common.actions.retry')}</Button></div></Show>
+        <Show when={snapshot() || !failed()}>
         <div class="storage-capacity">
           <div class="storage-capacity-top"><span class="storage-capacity-icon"><Database /></span><StorageHelp label={i18n.t('storage.diskCapacity')} content={i18n.t('storage.diskScope')} active={allowed()} /></div>
           <Show when={snapshot()?.volume} fallback={<p class="storage-overview-note">{i18n.t(snapshot() ? 'storage.unavailable' : 'storage.loading')}</p>}>{volume => <>
@@ -162,7 +169,6 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
           {failed() ? i18n.t('storage.paused') : snapshot()?.scanning ? i18n.t('storage.progress', { count: snapshot()!.completed, total: snapshot()!.entries.length })
             : snapshot()?.sampled_at ? i18n.t('storage.updatedAt', { time: time(snapshot()!.sampled_at) }) : loading() ? i18n.t('storage.loading') : ''}
         </span></div>
-        <Show when={failed()}><div class="storage-error" role="alert"><span>{i18n.t('storage.failed')}</span><Button size="sm" variant="outline" onClick={() => void load()} disabled={loading() || !allowed()}>{i18n.t('common.actions.retry')}</Button></div></Show>
         <Show when={snapshot()} fallback={<div class="storage-skeleton" aria-hidden="true"><For each={[1, 2, 3, 4]}>{() => <div><span /><span /><span /></div>}</For></div>}>
           {/* IMPORTANT: Only completed location measurements produce numbers and
               bars. Failed reads stay unavailable; no partial prefix is a size. */}
@@ -170,7 +176,8 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
           <Show when={absent().length}><details class="storage-overview-details"><summary>{i18n.t('storage.absent')} <span>{absent().length}</span></summary><SettingsList class="storage-usage-group"><ul class="storage-usage-list"><For each={absent()}>{id => <UsageRow id={id} />}</For></ul></SettingsList></details></Show>
           <p class="storage-overview-footnote">{i18n.t('storage.measurementNote')}</p>
         </Show>
-      </>}><p class="storage-overview-note">{i18n.t('storage.adminOnly')}</p></Show>
+        </Show>
+      </Show>
       </Show>
     </div>
   </SettingsSection>;

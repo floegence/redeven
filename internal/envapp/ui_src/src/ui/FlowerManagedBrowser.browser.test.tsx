@@ -16,7 +16,7 @@ let dispose: (() => void) | undefined;
 afterEach(async () => { dispose?.(); dispose = undefined; document.documentElement.classList.remove('dark'); await page.viewport(1280, 800); });
 const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(item => item.textContent?.trim() === label)!;
 const wait = (predicate: () => boolean) => vi.waitFor(() => expect(predicate()).toBe(true), { timeout: 4000 });
-function mount(options: { pending?: boolean; upload?: boolean; state?: FlowerBrowserInstallation['state']; launch?: FlowerBrowserInstallation['launch']; copy?: FlowerComputerCopy; size?: number } = {}) {
+function mount(options: { initial?: Promise<FlowerBrowserInstallationSnapshot>; pending?: boolean; upload?: boolean; state?: FlowerBrowserInstallation['state']; launch?: FlowerBrowserInstallation['launch']; copy?: FlowerComputerCopy; size?: number } = {}) {
   let state: FlowerBrowserInstallationSnapshot = { storage_bytes: 999495418, enabled: true, state: options.state ?? 'not_installed', launch: options.launch ?? { state: options.state === 'installed' ? 'ready' : 'installation_required' }, directory: '/environment/state/computer/browser', received_bytes: 0,
     package: { name: 'Chrome for Testing', id: 'chromium-1223-linux-amd64', platform: 'linux', architecture: 'amd64', version: '148.0.7778.96', url: 'https://cdn.playwright.dev/example.zip', sha256: 'a'.repeat(64), size_bytes: options.size ?? 183945705, installed_bytes: 393407709 } };
   const observers = new Set<(value: FlowerBrowserInstallationSnapshot) => void>();
@@ -24,7 +24,7 @@ function mount(options: { pending?: boolean; upload?: boolean; state?: FlowerBro
     subscribeBrowserInstallation: listener => { observers.add(listener); return () => { observers.delete(listener); }; },
     listCandidates: vi.fn(), selectCandidate: vi.fn(), loadAccess: vi.fn(), saveAccess: vi.fn(),
     browserDesktopAvailable: options.upload ?? true,
-    loadBrowserInstallation: vi.fn(async () => ({ ...state })),
+    loadBrowserInstallation: vi.fn(async () => options.initial ?? { ...state }),
     saveBrowserEnabled: vi.fn(async enabled => { state = { ...state, enabled, state: state.state === 'uploading' ? 'cancelled' : state.state }; return state; }),
     installBrowser: vi.fn(async request => {
       if (request.action === 'prepare_system') state = { ...state, state: 'awaiting_authorization', operation_id: 'system-1', authorization_command: 'redeven browser-system-authorize /private/fixture/authorize' };
@@ -48,6 +48,16 @@ function mount(options: { pending?: boolean; upload?: boolean; state?: FlowerBro
   return { management, onContinue, setContinuationKey, update: (value: Partial<FlowerBrowserInstallationSnapshot>) => { state = { ...state, ...value }; for (const observer of observers) observer(state); } };
 }
 const ready = () => wait(() => Boolean(document.querySelector('[role="switch"]:not(:disabled)')));
+it('waits for the first browser snapshot before indicating whether the browser is enabled', async () => {
+  const { management, update } = mount({ initial: new Promise(() => {}) });
+  await wait(() => !!vi.mocked(management.loadBrowserInstallation!).mock.calls.length);
+  expect(document.querySelector('[role="switch"]')).toBeNull();
+  expect(document.body.innerText).not.toContain(copy.browserEnabledHint);
+  expect(document.body.innerText).toContain(copy.checking);
+  update({ enabled: false });
+  await ready();
+  expect(document.querySelector<HTMLInputElement>('[role="switch"]')!.checked).toBe(false);
+});
 it('keeps default-on, status reads and source selection free of downloads', async () => {
   const { management } = mount(); await ready();
   const toggle = document.querySelector<HTMLInputElement>('[role="switch"]')!;

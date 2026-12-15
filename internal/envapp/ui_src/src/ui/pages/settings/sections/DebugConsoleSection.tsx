@@ -1,4 +1,4 @@
-import { createMemo } from 'solid-js';
+import { useSettingsPresentation } from '../../../../../../../settings_ui/src/SettingsPanelHost';
 import { BugIcon } from '@floegence/floe-webapp-core/icons';
 import { useEnvSettingsPage } from '../EnvSettingsPageContext';
 import { SettingsSection } from '../SettingsPrimitives';
@@ -9,7 +9,8 @@ export function DebugConsoleSection() {
   const ctx = useEnvSettingsPage();
   const i18n = useI18n();
 
-  const debugConsoleEnabled = createMemo(() => ctx.env.debugConsoleEnabled());
+  const presented = useSettingsPresentation('debug_console');
+  const canInteract = () => presented() && ctx.activeSection() === 'debug_console';
 
   return (
     <SettingsSection
@@ -18,9 +19,9 @@ export function DebugConsoleSection() {
       title={i18n.t('debugConsoleSettings.title')}
     >
       <EnvDebugConsoleSettingsPanel
-        enabled={debugConsoleEnabled()}
-        canInteract={ctx.canInteract()}
-        onEnabledChange={(value) => ctx.env.setDebugConsoleEnabled(value)}
+        enabled={ctx.env.debugConsoleEnabled()}
+        canInteract={canInteract()}
+        onEnabledChange={value => { if (canInteract()) ctx.env.setDebugConsoleEnabled(value); }}
       />
     </SettingsSection>
   );

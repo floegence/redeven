@@ -120,7 +120,7 @@ assert.match(read('desktop/src/welcome/App.tsx'), /<SettingsSelect section="appe
 assert.match(read('desktop/src/welcome/App.tsx'), /connections=\{\(\) => <EnvironmentSettingsList/);
 const environmentList = read('desktop/src/welcome/EnvironmentSettingsList.tsx');
 assert.match(environmentList, /<SettingsList[^>]+data-environment-settings-list/);
-assert.match(environmentList, /props\.onOpen\(environment\.id\)/);
+assert.match(environmentList, /props\.onOpen\(environment\(\)\.id\)/);
 const environmentStyles = read('desktop/src/welcome/EnvironmentSettingsDialog.css');
 assert.doesNotMatch(environmentStyles, /#ssh-settings-ssh_port\s*\{|\.ssh-settings-timeout input\s*\{[^}]*width:\s*88px/);
 assert.match(read('desktop/src/welcome/SSHEnvironmentSettingsForm.tsx'), /<SettingsSelect\s+id="ssh-settings-auth_mode"/);

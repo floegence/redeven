@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n';
 import { fetchLocalApiJSON } from '../../services/localApi';
 import { desktopShellBridgeAvailable, getDesktopStorageLocations } from '../../services/desktopShellBridge';
 import { CopyButton } from './SettingsPrimitives';
-import { storageDestination, type StorageDestination, type StorageEntry } from './storageOverview';
+import { storageActionLabel, storageDestination, type StorageDestination, type StorageEntry } from './storageOverview';
 
 type Binding = Readonly<{ id: string; owner: string; path: string; role: string; backup: string }>;
 type Page = Readonly<{ entries: readonly Binding[]; next_cursor: string }>;
@@ -45,7 +45,7 @@ export function StorageLocations(props: { active: boolean; scope: string; onMana
     <For each={pages().flatMap(page => page.entries)}>{item => <article class="storage-binding">
       <div class="storage-detail-heading"><strong>{owner(item)}</strong><span>{t(item.role)}</span></div>
       <div class="storage-detail-location"><code>{item.path}</code><CopyButton value={item.path} /></div>
-      <div class="storage-detail-footer"><span>{t('backupLabel')}: {t(item.backup)}</span><Show when={destination(item)}>{target => <Button size="sm" variant="outline" disabled={!props.active} onClick={() => props.onManage(target())}>{i18n.t('storage.openOwner', { owner: owner(item) })}</Button>}</Show></div>
+      <div class="storage-detail-footer"><span>{t('backupLabel')}: {t(item.backup)}</span><Show when={destination(item)}>{target => <Button size="sm" variant="outline" disabled={!props.active} onClick={() => props.onManage(target())}>{storageActionLabel(i18n, target(), owner(item))}</Button>}</Show></div>
     </article>}</For>
     <Show when={loading()}><p role="status">{i18n.t('storage.loading')}</p></Show>
     <Show when={failed()}><p role="alert">{i18n.t('storage.failed')}</p><Button variant="outline" onClick={() => void load(next())}>{i18n.t('common.actions.retry')}</Button></Show>

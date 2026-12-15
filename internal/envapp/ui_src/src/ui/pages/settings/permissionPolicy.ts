@@ -4,6 +4,25 @@ function normalizeRuleKey(raw: string): string {
   return String(raw ?? '').trim();
 }
 
+export function permissionRuleErrors(rows: readonly PermissionRow[]) {
+  const errors = new Map<number, 'empty' | 'duplicate'>();
+  const subjects = new Map<string, number>();
+  rows.forEach((row, index) => {
+    const key = normalizeRuleKey(row.key);
+    if (!key) {
+      errors.set(index, 'empty');
+      return;
+    }
+    const previous = subjects.get(key);
+    if (previous !== undefined) {
+      errors.set(previous, 'duplicate');
+      errors.set(index, 'duplicate');
+    }
+    subjects.set(key, index);
+  });
+  return errors;
+}
+
 function mapRulePermissions(localMax: PermissionSet, row: PermissionRow): PermissionSet {
   return {
     read: localMax.read ? !!row.read : false,
@@ -31,7 +50,7 @@ function rowsToPermissionMap(
   rows: PermissionRow[],
   localMax: PermissionSet,
 ): Record<string, PermissionSet> {
-  const out: Record<string, PermissionSet> = {};
+  const out: Record<string, PermissionSet> = Object.create(null);
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index];
     const key = validateRuleKey(scope, index, normalizeRuleKey(row?.key ?? ''));

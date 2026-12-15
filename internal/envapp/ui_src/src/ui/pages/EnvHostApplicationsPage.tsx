@@ -68,6 +68,7 @@ export function EnvHostApplicationsPage(props: { registerPageContext?: FlowerPag
   const [desktopError, setDesktopError] = createSignal(false);
   const applicationTuningReady = () => applicationResource.ready() && accessState() === 'enabled' && Boolean(catalog()?.availability.ready);
   const desktopSettingsReady = () => applicationResource.ready() && !desktopError() && desktopState() === 'enabled' && Boolean(desktopStatus()?.capabilities.screen);
+  const [pictureError, setPictureError] = createSignal('');
   const [pictureExpanded, setPictureExpanded] = createSignal(false);
   // IMPORTANT: Select reads admission during events outside rendering. Resolve
   // this conditional under the page owner, never in a compiled JSX getter.
@@ -710,12 +711,12 @@ export function EnvHostApplicationsPage(props: { registerPageContext?: FlowerPag
           if (accessState() === 'paused' && catalog()?.availability.ready) void changeAccess('enabled').catch(() => {});
           else beginSetup();
         }}>
-          <SettingsDisclosure class="host-access-picture" hidden={!applicationTuningReady()} open={pictureExpanded()}
-            title={i18n.t('hostAccess.pictureSettings')} description={i18n.t('hostAccess.pictureOptional')}
+          <SettingsDisclosure class={pictureError() ? 'host-access-picture host-access-picture--error' : 'host-access-picture'} hidden={!applicationTuningReady()} open={pictureExpanded()}
+            title={i18n.t('hostAccess.pictureSettings')} description={pictureError() || i18n.t('hostAccess.pictureOptional')}
             onOpenChange={open => setPictureExpanded(open && presented() && applicationTuningReady())}>
             {/* Retain unsaved choices after collapse, pause or lost permissions;
                 only the current visible stage can open portals or submit changes. */}
-            <ApplicationPictureSettings active={picturePresented()} allowed={canLaunch()} macOS={isMac()} />
+            <ApplicationPictureSettings onErrorChange={setPictureError} active={picturePresented()} allowed={canLaunch()} macOS={isMac()} />
           </SettingsDisclosure>
         </HostAccessFeatureSettings>
         <Show when={desktopStatus() && !desktopError()} fallback={<div class="host-access-notice"><p>{i18n.t(desktopError() ? 'remoteDesktop.statusFailed' : 'remoteDesktop.checking')}</p><Button variant="outline" disabled={desktopRefreshing()} onClick={() => void refreshDesktop()}>{i18n.t('remoteDesktop.refresh')}</Button></div>}>
@@ -743,7 +744,7 @@ export function EnvHostApplicationsPage(props: { registerPageContext?: FlowerPag
       <Show when={(nativeLaunch()&&selectedApplication()?ready():catalog()?.availability.ready) && !setupManaging()}>
         <div class="space-y-4">
           <Show when={selectedApplication()}><p class="text-[length:var(--floe-type-body)] text-muted-foreground">{i18n.t('hostApplications.openDescription')}</p></Show>
-          <div class="flex justify-end"><Button disabled={!canLaunch() || accessBusy()} onClick={()=>void finishSetup()}>{i18n.t(selectedApplication()?'hostApplications.open':'hostAccess.showApplications')}</Button></div>
+          <div class="flex justify-end"><Button disabled={!canLaunch() || accessBusy()} onClick={()=>void finishSetup()}>{i18n.t(selectedApplication() ? 'hostApplications.open' : props.settingsOnly ? 'hostAccess.enableApplications' : 'hostAccess.showApplications')}</Button></div>
         </div>
       </Show>
 

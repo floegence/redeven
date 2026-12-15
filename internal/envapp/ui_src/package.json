@@ -47,6 +47,7 @@
   },
   "dependencies": {
     "@chenglou/pretext": "^0.0.5",
+    "@decimalturn/toml-patch": "3.3.6",
     "@floegence/floe-webapp-boot": "0.108.1",
     "@floegence/floe-webapp-core": "0.108.1",
     "@floegence/floe-webapp-protocol": "0.108.1",

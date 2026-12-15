@@ -204,6 +204,18 @@ try {
   await open(); await button('accessFlow.changeAccess').click(); await button('settings.sharedLocalNetworkLabel').click(); await button('accessFlow.checkChanges').click();
   await page.locator('#local-ui-password').fill('test-only-password'); await page.locator('#access-password-confirm').fill('mismatch'); await button('security.continue').click();
   await footer().getByRole('alert').waitFor(); assert.equal(await page.locator('#access-password-confirm').evaluate(el => el === document.activeElement), true);
+  const passwordDraft = () => page.evaluate(() => {
+    const draft = window.accessFixture.draft;
+    return { mode: draft.local_ui_password_mode, empty: draft.local_ui_password === '' };
+  });
+  assert.deepEqual(await passwordDraft(), { mode: 'keep', empty: true });
+  await button('common.cancel').click();
+  await footer().getByText(t('settings.unsavedChanges'), { exact: true }).waitFor();
+  await capture('network-after-cancel');
+  await button('accessFlow.checkChanges').click();
+  assert.equal(await page.locator('#local-ui-password').inputValue(), '');
+  assert.equal(await page.locator('#access-password-confirm').inputValue(), '');
+  await page.locator('#local-ui-password').fill('test-only-password');
   await page.locator('#access-password-confirm').fill('test-only-password'); await button('security.continue').click();
   assert.ok(!(await dialog.locator('.access-flow-review').innerText()).includes('test-only-password'));
   await capture('network-review'); await assertA11y(); await button('settings.saveForNextRestart').click();
@@ -309,6 +321,20 @@ try {
   assert.equal(await page.evaluate(() => window.accessFixture.security.enabled), true);
   report.cases.push('inline-enrollment-and-explicit-recovery-confirmation');
 
+  await open('zh-CN', 'classic-light', 'Local Environment', '&missing-certificate=1');
+  await dialog.locator('.access-flow-summary').getByText(t('settings.certificateMissing'), { exact: true }).waitFor();
+  await button('accessFlow.changeAccess').click();
+  await dialog.getByRole('radio', { name: t('settings.httpsLabel'), exact: true }).click();
+  await button('accessFlow.checkChanges').click();
+  await button('settings.generateCertificate').waitFor();
+  await button('accessFlow.checkChanges').click();
+  assert.equal(await button('settings.saveForNextRestart').isEnabled(), true);
+  assert.equal(await button('settings.saveAndRestart').isEnabled(), false);
+  await dialog.locator('.access-flow-review dd').getByText(t('security.off'), { exact: true }).waitFor();
+  await capture('https-review-prerequisite-zh-CN');
+  await button('security.configureHTTPS').click(); await button('settings.generateCertificate').waitFor();
+  report.cases.push('missing-certificate-allows-review-and-later-save-with-setup-return');
+
   await open('en-US', 'classic-light', 'Local Environment', '&missing-certificate=1');
   await button('accessFlow.manageProtection').click(); await button('security.configureHTTPS').click();
   const blocked = dialog.locator('[data-redeven-tooltip-anchor]').filter({ has: page.getByRole('button', { name: t('settings.saveAndRestart'), exact: true }) });
@@ -320,10 +346,34 @@ try {
   await capture('https-prepared'); await assertA11y();
   report.cases.push('https-prerequisite-tooltip-create-trust-export');
 
-  await open('en-US', 'classic-light', 'Local Environment', '&missing-certificate=1&certificate-error=1');
-  await button('accessFlow.manageProtection').click(); await button('security.configureHTTPS').click(); await button('settings.generateCertificate').click();
-  await inspectFeedback('settings.certificateOperationFailed', 'certificate-failure');
-  assert.equal(await button('settings.saveAndRestart').isEnabled(), false); report.cases.push('certificate-failure-blocks-restart');
+  for (const [locale, preset, width, failure] of [['en-US', 'classic-light', 1280, '1'], ['zh-CN', 'ocean', 390, 'once']]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(locale, preset, 'Local Environment', `&missing-certificate=1&certificate-error=${failure}`);
+    await button('accessFlow.manageProtection').click(); await button('security.configureHTTPS').click(); await button('settings.generateCertificate').click();
+    const alert = dialog.locator('.environment-certificate-body [role="alert"]');
+    await alert.waitFor();
+    assert.equal((await alert.innerText()).trim(), t('settings.certificateOperationFailed'));
+    assert.equal(await button('common.retry').getAttribute('aria-describedby'), await alert.getAttribute('id'));
+    assert.equal(await page.locator('[data-floe-status-details]').count(), 0);
+    assert.equal(await dialog.getByText(t('accessFlow.restartHandoff'), { exact: true }).count(), 1);
+    await footer().getByText(t('accessFlow.restartHandoff'), { exact: true }).waitFor();
+    assert.equal(await button('settings.saveAndRestart').isEnabled(), false);
+    await layout(`certificate-failure-${locale}`);
+    await capture(locale === 'en-US' ? 'certificate-failure' : 'certificate-failure-zh-CN');
+    await button('common.retry').click();
+    assert.deepEqual(await page.evaluate(() => window.accessFixture.requests.filter(r => r.operation && r.operation !== 'status').map(r => r.operation)), ['generate', 'generate']);
+    if (failure === 'once') {
+      await button('settings.trustCertificate').waitFor();
+      assert.equal(await alert.count(), 0);
+      assert.equal(await button('settings.saveAndRestart').isEnabled(), true);
+      await capture('certificate-recovered-zh-CN');
+    } else {
+      await alert.waitFor();
+      assert.equal(await button('settings.saveAndRestart').isEnabled(), false);
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  report.cases.push('inline-certificate-retry-recovers-or-blocks-restart-without-installing-trust');
   await open('en-US', 'classic-light', 'Local Environment', '&save-error=1'); await editAccess(); await page.locator('#local-ui-port').fill('25100'); await button('accessFlow.checkChanges').click();
   const reviewGeometry = () => dialog.locator('.access-flow-review, .environment-settings-actions:visible, .environment-access-actions:visible > button').evaluateAll(elements => elements.map(element => {
     const { x, y, width, height } = element.getBoundingClientRect(); return { x, y, width, height };
@@ -358,6 +408,18 @@ try {
     await layout(`single-line-${locale}-certificate-ready`);
     await button('settings.certificateManage').click();
     await layout(`single-line-${locale}-certificate-manage`);
+    await open(locale, 'ocean', 'Local Environment', '&missing-certificate=1&certificate-error=timeout');
+    await button('accessFlow.manageProtection').click(); await button('security.configureHTTPS').click(); await button('settings.generateCertificate').click();
+    const recovery = button('settings.certificateRefresh');
+    await dialog.locator('.environment-certificate-body [role="alert"]').waitFor();
+    await layout(`single-line-${locale}-certificate-timeout`);
+    assert.equal(await recovery.evaluate(el => {
+      const button = el.getBoundingClientRect(), group = el.parentElement.getBoundingClientRect();
+      return button.left >= group.left && button.right <= group.right;
+    }), true, `certificate recovery fits in ${locale}`);
+    if (locale === 'es-ES') await capture('certificate-timeout-es-ES');
+    await recovery.click(); await button('settings.generateCertificate').waitFor();
+    assert.equal(await page.evaluate(() => window.accessFixture.requests.at(-1).operation), 'status');
     await open(locale, 'ocean', 'Local Environment', '&secure=ready');
     await button('accessFlow.manageProtection').click(); await button('security.setup').click();
     await dialog.locator('#two-factor-verify input').fill('123456'); await button('security.continue').click();

@@ -5,6 +5,7 @@ import { Button, Tabs, TabPanel, createFloatingPresence } from '@floegence/floe-
 import type { DesktopI18n } from '../shared/i18n';
 import { X } from '@floegence/floe-webapp-core/icons';
 import { DesktopTargetFeedback } from './DesktopTargetFeedback';
+import { environmentSettingsLabel } from './environmentAccessPresentation';
 import type { DesktopEnvironmentEntry } from '../shared/desktopLauncherIPC';
 import { environmentHasAccessSettings, type EnvironmentSettingsTab } from './environmentSettingsSession';
 
@@ -29,6 +30,7 @@ export function EnvironmentSettingsReveal(props: { open: boolean; children: JSX.
 export function EnvironmentSettingsDialog(props: {
   open: boolean;
   unavailable?: boolean;
+  connectionWarning?: string;
   canRevalidate?: boolean;
   onRevalidate?: () => void;
   environment: DesktopEnvironmentEntry | null;
@@ -42,8 +44,8 @@ export function EnvironmentSettingsDialog(props: {
 }) {
   const settingsHost = useSettingsPanelHost();
   let heading: HTMLHeadingElement | undefined;
-  const feedback = () => <DesktopTargetFeedback i18n={props.i18n} unavailable={props.unavailable} disabled={!props.canRevalidate}
-    onRevalidate={props.onRevalidate} restoreFocus={() => heading} />;
+  const feedback = () => <DesktopTargetFeedback i18n={props.i18n} unavailable={props.unavailable} warning={props.tab === 'connection' ? props.connectionWarning : undefined} disabled={!props.canRevalidate}
+    onRevalidate={props.unavailable ? props.onRevalidate : undefined} restoreFocus={() => heading} />;
   const relationID = createUniqueId();
   const tabID = (tab: EnvironmentSettingsTab) => `${relationID}-tab-${tab}`;
   const panelID = (tab: EnvironmentSettingsTab) => `${relationID}-panel-${tab}`;
@@ -52,9 +54,13 @@ export function EnvironmentSettingsDialog(props: {
   const hasConnection = () => presentation()?.registration_ref?.kind !== 'local_environment' || (presentation()?.access_routes?.length ?? 0) > 1 || presentation()?.default_access_route_missing;
   const hasAccess = () => !!presentation() && environmentHasAccessSettings(presentation()!);
   const hasTabs = () => hasConnection() && hasAccess();
+  const resourceLabel = () => {
+    const entry = presentation();
+    return entry ? environmentSettingsLabel(entry, props.i18n) : '';
+  };
   const dialogTitle = createMemo(() => {
     const title = props.i18n.t('settings.settingsWindowTitle');
-    const label = presentation()?.label?.trim();
+    const label = resourceLabel().trim();
     return label ? `${title} · ${label}` : title;
   });
   return <HostedSettingsPanel target={{ section: 'connection', resource: props.environment?.id }} open={props.open} onClose={props.onClose}
@@ -70,7 +76,7 @@ export function EnvironmentSettingsDialog(props: {
 {body}</Dialog>)}><div class="redeven-environment-settings-content environment-settings-content h-full flex min-h-0 flex-col" classList={{ 'environment-settings-with-tabs': hasTabs() }}>
     {/* IMPORTANT: The enclosing dialog owns the settings title. A hosted
         resource needs only its environment name, never a repeated category. */}
-    <Show when={settingsHost}><div class="flex shrink-0 items-center gap-2 pr-4"><h2 ref={heading} tabindex="-1" class="environment-settings-resource-title min-w-0 flex-1 truncate">{presentation()?.label}</h2>{feedback()}</div></Show>
+    <Show when={settingsHost}><div class="flex shrink-0 items-center gap-2 pr-4"><h2 ref={heading} tabindex="-1" class="environment-settings-resource-title min-w-0 flex-1 truncate">{resourceLabel()}</h2>{feedback()}</div></Show>
     <Show when={hasTabs()}>
       <Tabs items={[
         { id: 'connection', domId: tabID('connection'), panelId: panelID('connection'), label: props.i18n.t('settings.connectionTab') },

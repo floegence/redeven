@@ -22,7 +22,7 @@ const waitFor = async (predicate: () => boolean) => {
 };
 const button = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(item => controlText(item) === text)!;
 const environment: FlowerComputerEnvironment = { hostname: 'Work Mac', platform: 'darwin', managed: { state: 'on_demand' }, desktop: { state: 'permission_required', reason: 'screen_recording_required' }, chrome: { installations: [{ id: "browser-aaaaaaaaaaaaaaaaaaaaaaaa", kind: "google_chrome" as const, name: "Google Chrome", installed: true, prepared: true, connected: false }], profiles: [] } };
-function mount(options: { current?: string; fullAccess?: boolean; readonly?: boolean; connectionOnly?: boolean; embedded?: boolean; installationOnly?: boolean; desktopSetup?: boolean; copy?: FlowerComputerCopy; environment?: FlowerComputerEnvironment } = {}) {
+function mount(options: { current?: string; fullAccess?: boolean; readonly?: boolean; connectionOnly?: boolean; embedded?: boolean; installationOnly?: boolean; desktopSetup?: boolean; copy?: FlowerComputerCopy; environment?: FlowerComputerEnvironment | Promise<FlowerComputerEnvironment>; globalSettings?: boolean } = {}) {
   const management = {
     loadEnvironment: vi.fn().mockResolvedValue(options.environment ?? environment),
     verifyDesktop: vi.fn<() => Promise<FlowerComputerCapability>>().mockResolvedValue({ state: 'ready' }),
@@ -40,20 +40,57 @@ function mount(options: { current?: string; fullAccess?: boolean; readonly?: boo
     createManagedProfile: vi.fn().mockResolvedValue([{ id: 'browser-main', name: 'Default' }, { id: 'work', name: 'Work' }]),
     setupExtension: vi.fn(), openExtension: vi.fn(), loadExtensionStatus: vi.fn().mockResolvedValue({ installations: [{ id: "browser-aaaaaaaaaaaaaaaaaaaaaaaa", kind: "google_chrome" as const, name: "Google Chrome", installed: true, prepared: true, connected: false }], profiles: [] }),
   };
-  const [thread, setThread] = createSignal('thread');
+  const [thread, setThread] = createSignal(options.globalSettings ? '' : 'thread');
   const [open, setOpen] = createSignal(true);
   const onContinue = vi.fn().mockResolvedValue(undefined);
   const onInstallDesktopWithFlower = vi.fn().mockResolvedValue(undefined);
+  const onOpenFlower = vi.fn();
   const editPermission = vi.fn();
   const host = document.createElement('div'); document.body.append(host);
   const stop = render(() => <FloeConfigProvider><LayoutProvider><FlowerComputerConnections embedded={options.embedded} installationOnly={options.installationOnly} desktopSetup={options.desktopSetup} open={open()} fullAccess={options.fullAccess} threadID={thread()} onOpenChange={setOpen}
-    connectionOnly={options.connectionOnly} onContinue={onContinue} onInstallDesktopWithFlower={onInstallDesktopWithFlower} onEditPermissionMode={editPermission}
+    connectionOnly={options.connectionOnly} onContinue={onContinue} onOpenFlower={options.globalSettings ? onOpenFlower : undefined} onInstallDesktopWithFlower={options.globalSettings ? undefined : onInstallDesktopWithFlower} onEditPermissionMode={editPermission}
     requested={{ origin: 'https://example.com', app: 'dev.fixture.Notes', foreground: true }}
     adapter={{ runtime: { display_name: 'Test environment', runtime_id: 'test', runtime_kind: 'env_local', carrier_kind: 'server', subtitle: '' }, canMutate: !options.readonly, computerManagement: management }} copy={options.copy ?? copy} /></LayoutProvider></FloeConfigProvider>, host);
   dispose = () => { stop(); host.remove(); };
-  return { management, setThread, setOpen, onContinue, onInstallDesktopWithFlower, editPermission, host };
+  return { management, setThread, setOpen, onContinue, onOpenFlower, onInstallDesktopWithFlower, editPermission, host };
 }
 async function ready() { await waitFor(() => !!button(copy.browserSettings) && !button(copy.browserSettings).disabled); }
+
+it('waits for the first environment snapshot and retains it during refresh', async () => {
+  let resolveFirst!: (value: FlowerComputerEnvironment) => void;
+  const first = new Promise<FlowerComputerEnvironment>(resolve => { resolveFirst = resolve; });
+  const { host, management } = mount({ embedded: true, globalSettings: true, environment: first });
+  await waitFor(() => !!management.loadEnvironment.mock.calls.length);
+  expect(host.innerText).not.toContain(copy.loadFailed);
+  expect(host.innerText).not.toContain(copy.chromeOfflineHint);
+  expect(host.innerText).toContain(copy.checking);
+  resolveFirst(environment);
+  await ready();
+  let rejectRefresh!: (error: Error) => void;
+  management.loadEnvironment.mockReturnValueOnce(new Promise((_, reject) => { rejectRefresh = reject; }));
+  button(copy.refresh).click();
+  expect(host.innerText).toContain(copy.chromeOfflineHint);
+  expect(host.innerText).toContain(copy.checking);
+  rejectRefresh(new Error('Disconnected'));
+  await waitFor(() => host.innerText.includes(copy.loadFailed));
+  expect(host.innerText).toContain(copy.chromeOfflineHint);
+  button(copy.refresh).click();
+  await ready();
+  expect(host.innerText).not.toContain(copy.loadFailed);
+});
+
+it('offers a conversation handoff in global desktop settings without starting a task', async () => {
+  await page.viewport(390, 800);
+  const { host, onOpenFlower, onInstallDesktopWithFlower } = mount({ embedded: true, globalSettings: true, environment: { ...environment, platform: 'linux', desktop: { state: 'setup_required' } } });
+  await ready();
+  button(copy.details).click();
+  expect(button(copy.desktopInstallWithFlower)).toBeUndefined();
+  expect(host.innerText).toContain(copy.desktopConversationHint);
+  if (import.meta.env.VITE_FLOWER_COMPUTER_SCREENSHOTS === '1') await page.screenshot({ element: host, path: '__screenshots__/desktop-open-flower.png' });
+  await userEvent.click(button(copy.desktopOpenFlower));
+  expect(onOpenFlower).toHaveBeenCalledOnce();
+  expect(onInstallDesktopWithFlower).not.toHaveBeenCalled();
+});
 
 it('embeds browser settings without extra outer padding or a category-root Back action', async () => {
   const { host } = mount({ embedded: true }); await ready();

@@ -18,7 +18,7 @@ import { AppConnectionsDialog, type AppConnectionsAPI } from './AppConnectionsDi
 import type { AppInventoryItem } from './appTypes';
 
 export type AppSettingsOwner = Readonly<{
-  items: readonly AppInventoryItem[]; ownerScope: object | false; loading: boolean;
+  items: readonly AppInventoryItem[]; ownerScope: object | false; loading: boolean; failed?: boolean;
   canManage: boolean; api: AppConnectionsAPI; refresh: () => unknown;
 }>;
 
@@ -34,7 +34,8 @@ export function AppSettingsPanel(props: { resource?: string; installed?: AppSett
   // changes. A transport session is only write admission, never draft ownership;
   // reconnects must preserve each exact instance's draft and original CAS revision.
   const installedOwnerScope = {};
-  const installedItems = createMemo(() => props.installed?.items.filter(item => item.appInstanceID) ?? []);
+  const inventoryFailed = () => !!props.installed?.failed;
+  const installedItems = createMemo(() => inventoryFailed() ? [] : props.installed?.items.filter(item => item.appInstanceID) ?? []);
   const installedItem = () => installedItems().find(item => item.appInstanceID === installedID());
   const [visitedInstalled, setVisitedInstalled] = createSignal<readonly AppInventoryItem[]>([]);
   createEffect(() => { const item = installedItem(); if (item?.networkConnectors?.length) setVisitedInstalled(previous => previous.some(entry => entry.appInstanceID === item.appInstanceID) ? previous : [...previous, item]); });
@@ -60,7 +61,7 @@ export function AppSettingsPanel(props: { resource?: string; installed?: AppSett
     onCleanup(() => { live = false; request?.abort(); });
     const data = () => availability.error ? undefined : availability();
     const configurable = () => active() && !!authority() && !availability.loading && data()?.hasOptions;
-    const name = () => row.draft.title.trim() || i18n.t('uiCopy.app.creation.untitled');
+    const name = () => draftLabel(row.draft);
     const status = () => availability.loading ? i18n.t('common.status.loading') : availability.error ? i18n.t('settings.apps.unavailable')
       : data() === null ? i18n.t('settings.apps.previewEmpty') : !data()?.hasOptions ? i18n.t('settings.apps.noOptions') : '';
     return <SettingsResourceRow label={name()} onClick={configurable() ? () => {
@@ -70,13 +71,35 @@ export function AppSettingsPanel(props: { resource?: string; installed?: AppSett
       <span class="settings-resource-copy"><span class="settings-resource-name">{name()}</span><Show when={status()}><span class="settings-resource-status" role="status">{status()}</span></Show></span>
     </SettingsResourceRow>;
   };
-  const [drafts] = createResource(() => active() && authority() ? `${authority()}:${refresh()}` : false, async () => {
+  const [drafts, { refetch: refetchDrafts }] = createResource(() => active() && authority() ? `${authority()}:${refresh()}` : false, async () => {
     const generation = resources.access().generation;
     const result = await listAppDrafts();
     if (disposed || !resources.ready() || resources.access().generation !== generation) throw new DOMException('Settings authority changed', 'AbortError');
     return result.filter(draft => draft.lifecycle === 'active' && !!draft.workspace_id);
   });
   const draftData = () => drafts.error ? undefined : drafts();
+  const titles = createMemo(() => {
+    const groups = new Map<string, string[]>();
+    for (const { title, id } of [
+      ...installedItems().map(item => ({ title: item.displayName, id: item.appInstanceID! })),
+      ...(draftData() ?? []).map(draft => ({ title: draftTitle(draft), id: draft.workspace_id! })),
+    ]) {
+      const ids = groups.get(title) ?? [];
+      ids.push(id);
+      groups.set(title, ids);
+    }
+    return groups;
+  });
+  function draftTitle(draft: AppDraft) { return draft.title.trim() || i18n.t('uiCopy.app.creation.untitled'); }
+  function distinguish(title: string, id: string) {
+    const ids = titles().get(title) ?? [];
+    if (ids.length < 2) return title;
+    const suffix = id.slice(-10);
+    const ambiguous = ids.some(other => other !== id && other.endsWith(suffix));
+    return `${title} · ${ambiguous || id.length <= 10 ? id : `…${suffix}`}`;
+  }
+  const installedLabel = (item: AppInventoryItem) => distinguish(item.displayName, item.appInstanceID!);
+  const draftLabel = (draft: AppDraft) => distinguish(draftTitle(draft), draft.workspace_id!);
   const selectedDraft = () => draftData()?.find(draft => draft.id === target()?.draftID && draft.workspace_id === target()?.workspaceID);
   const [preview] = createResource(() => {
     const selected = selectedDraft();
@@ -119,11 +142,14 @@ export function AppSettingsPanel(props: { resource?: string; installed?: AppSett
   // IMPORTANT: Select reads these props from event handlers. Compute conditional
   // option/value state under this panel's owner so those reads allocate no roots.
   const resourceValue = createMemo(() => selectedDraft() ? appAuthorSettingsResource({ draftID: selectedDraft()!.id, workspaceID: selectedDraft()!.workspace_id! }) : props.resource ?? '');
+  const waitingForTarget = () => installedID() ? props.installed?.loading : drafts.loading || preview.loading;
+  const targetFailure = () => installedID() ? inventoryFailed() : !!drafts.error;
+  const targetLabel = () => waitingForTarget() ? i18n.t('common.status.loading') : targetFailure() ? i18n.t('settings.apps.unavailable') : i18n.t('settings.targetUnavailable');
   const resourceOptions = createMemo(() => [{ value: '', label: i18n.t('settings.apps.target') },
-    ...installedItems().map(item => ({ value: appInstalledSettingsResource(item.appInstanceID!), label: item.displayName, disabled: !item.networkConnectors?.length, group: 'installed', groupLabel: i18n.t('settings.apps.installed') })),
-    ...(props.resource && !selectedDraft() && !installedItem() ? [{ value: props.resource, label: i18n.t('settings.targetUnavailable'), disabled: true }] : []),
+    ...installedItems().map(item => ({ value: appInstalledSettingsResource(item.appInstanceID!), label: installedLabel(item), disabled: !item.networkConnectors?.length, group: 'installed', groupLabel: i18n.t('settings.apps.installed') })),
+    ...(props.resource && !selectedDraft() && !installedItem() ? [{ value: props.resource, label: targetLabel(), disabled: true }] : []),
     ...(draftData() ?? []).map(draft => ({ value: appAuthorSettingsResource({ draftID: draft.id, workspaceID: draft.workspace_id! }),
-      label: draft.title.trim() || i18n.t('uiCopy.app.creation.untitled'), disabled: draftAvailability()[draft.workspace_id!] !== undefined && !draftAvailability()[draft.workspace_id!]?.hasOptions, group: 'plugin-generation', groupLabel: i18n.t('settings.apps.generation') }))]);
+      label: draftLabel(draft), disabled: draftAvailability()[draft.workspace_id!] !== undefined && !draftAvailability()[draft.workspace_id!]?.hasOptions, group: 'plugin-generation', groupLabel: i18n.t('settings.apps.generation') }))]);
   // IMPORTANT: Settings owns connection configuration only. Plugin Center's
   // catalog, installation, updates and removal remain in its standalone modal.
   return <div class="redeven-settings-stack" data-app-settings>
@@ -133,17 +159,22 @@ export function AppSettingsPanel(props: { resource?: string; installed?: AppSett
         onOptionSelect={option => choose(option.value)} /></div></Show>}><div class="settings-resource-header">
       <Button size="icon" variant="ghost" icon={Refresh} aria-label={i18n.t('common.actions.refresh')} title={i18n.t('common.actions.refresh')} disabled={!authority() || drafts.loading || preview.loading} onClick={retry} />
     </div></SettingsResourceHeader>
-    <Show when={drafts.error}><div role="alert" class="text-sm text-destructive">{i18n.t('uiCopy.app.creation.draftsLoadFailed')} <Button variant="ghost" onClick={retry}>{i18n.t('common.actions.retry')}</Button></div></Show>
+    <Show when={props.installed?.loading || (!props.resource && drafts.loading)}><p role="status" class="text-sm text-muted-foreground">{i18n.t('common.status.loading')}</p></Show>
+    <Show when={inventoryFailed() && !props.installed?.loading}><div role="alert" class="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive">
+      {i18n.t('uiCopy.app.connections.inventoryFailed')}
+      <Button size="sm" variant="outline" disabled={!authority()} onClick={() => { if (active() && authority()) void props.installed?.refresh(); }}>{i18n.t('common.actions.retry')}</Button>
+    </div></Show>
+    <Show when={drafts.error}><div role="alert" class="text-sm text-destructive">{i18n.t('uiCopy.app.creation.draftsLoadFailed')} <Button variant="ghost" disabled={!authority()} onClick={() => { if (active() && authority()) void refetchDrafts(); }}>{i18n.t('common.actions.retry')}</Button></div></Show>
     <Show when={!props.resource}>
       <Show when={installedItems().length}><SettingsResourceList label={i18n.t('settings.apps.installed')}>
-        <For each={installedItems()}>{item => <SettingsResourceRow label={item.displayName} onClick={item.networkConnectors?.length ? () => choose(appInstalledSettingsResource(item.appInstanceID!)) : undefined}><AppIcon item={item} size="card" /><span class="settings-resource-copy"><span class="settings-resource-name">{item.displayName}</span><Show when={!item.networkConnectors?.length}><span class="settings-resource-status">{i18n.t('settings.apps.noOptions')}</span></Show></span></SettingsResourceRow>}</For>
+        <For each={installedItems()}>{item => <SettingsResourceRow label={installedLabel(item)} onClick={item.networkConnectors?.length ? () => choose(appInstalledSettingsResource(item.appInstanceID!)) : undefined}><AppIcon item={item} size="card" /><span class="settings-resource-copy"><span class="settings-resource-name">{installedLabel(item)}</span><Show when={!item.networkConnectors?.length}><span class="settings-resource-status">{i18n.t('settings.apps.noOptions')}</span></Show></span></SettingsResourceRow>}</For>
       </SettingsResourceList></Show>
       <Show when={draftData()?.length}><section class="space-y-2"><h3 class="text-xs font-medium text-muted-foreground">{i18n.t('settings.apps.generation')}</h3><SettingsResourceList label={i18n.t('settings.apps.generation')}>
         <For each={draftData()}>{draft => <DraftRow draft={draft} />}</For>
       </SettingsResourceList></section></Show>
-      <Show when={!props.installed?.loading && !drafts.loading && !drafts.error && !installedItems().length && !draftData()?.length}><p class="text-xs text-muted-foreground">{i18n.t('uiCopy.app.connections.empty')}</p></Show>
+      <Show when={!inventoryFailed() && !props.installed?.loading && !drafts.loading && !drafts.error && !installedItems().length && !draftData()?.length}><p class="text-xs text-muted-foreground">{i18n.t('uiCopy.app.connections.empty')}</p></Show>
     </Show>
-    <Show when={installedID() && !props.installed?.loading && !installedItem()}><p role="alert">{i18n.t('settings.targetUnavailable')}</p></Show>
+    <Show when={installedID() && !inventoryFailed() && !props.installed?.loading && !installedItem()}><p role="alert">{i18n.t('settings.targetUnavailable')}</p></Show>
     <Show when={installedItem() && !installedItem()?.networkConnectors?.length}><p role="status" class="text-xs text-muted-foreground">{i18n.t('settings.apps.noOptions')}</p></Show>
     <Show when={props.installed}>{owner => <For each={visitedInstalled()}>{captured => {
       const item = () => installedItems().find(entry => entry.appInstanceID === captured.appInstanceID);
@@ -157,7 +188,7 @@ export function AppSettingsPanel(props: { resource?: string; installed?: AppSett
     }}</For>}</Show>
     <Show when={props.resource && !installedID()}>
       <Show when={drafts.loading || preview.loading}><p role="status" class="text-sm text-muted-foreground">{i18n.t('common.status.loading')}</p></Show>
-      <Show when={!drafts.loading && !preview.loading && !confirmed()}><p role="alert" class="text-sm text-destructive">{i18n.t(selectedDraft() && previewData() && !previewData()?.appInstanceID ? 'settings.apps.previewEmpty' : 'settings.targetUnavailable')}</p></Show>
+      <Show when={!drafts.error && !drafts.loading && !preview.loading && !confirmed()}><p role="alert" class="text-sm text-destructive">{i18n.t(selectedDraft() && previewData() && !previewData()?.appInstanceID ? 'settings.apps.previewEmpty' : 'settings.targetUnavailable')}</p></Show>
     </Show>
     <For each={visited()}>{entry => <div hidden={exactKey() !== entry.key || !props.resource} class="min-w-0">
       <AppAuthorAccess workspaceID={entry.target.workspaceID} appInstanceID={entry.target.appInstanceID}

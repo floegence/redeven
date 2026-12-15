@@ -1,13 +1,12 @@
 import { SettingsSelect as Select } from '../SettingsSelect';
-import { createSignal, createEffect, onCleanup } from 'solid-js';
+import { createSignal, createEffect } from 'solid-js';
 import { Database } from '@floegence/floe-webapp-core/icons';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { useEnvSettingsPage } from '../EnvSettingsPageContext';
 import { SettingsSection, SettingsList, AutoSaveIndicator, SettingRow } from '../SettingsPrimitives';
-import { formatUnknownError } from '../../../maintenance/shared';
+import { createSettingsAutosave } from '../createSettingsAutosave';
 import { useI18n } from '../../../i18n';
 
-const AUTO_SAVE_DELAY_MS = 700;
 
 export function LoggingSection() {
   const ctx = useEnvSettingsPage();
@@ -16,10 +15,11 @@ export function LoggingSection() {
 
   const [logFormat, setLogFormat] = createSignal('');
   const [logLevel, setLogLevel] = createSignal('');
-  const [dirty, setDirty] = createSignal(false);
-  const [saving, setSaving] = createSignal(false);
-  const [savedAt, setSavedAt] = createSignal<number | null>(null);
-  const [error, setError] = createSignal<string | null>(null);
+  const { dirty, saving, savedAt, error, changed, retry } = createSettingsAutosave(
+    canEdit,
+    () => ctx.saveSettings({ log_format: logFormat(), log_level: logLevel() }),
+    () => i18n.t('loggingSettings.saveFailed'),
+  );
 
   createEffect(() => {
     const s = ctx.settings();
@@ -30,36 +30,16 @@ export function LoggingSection() {
     }
   });
 
-  let autoSaveTimer: number | undefined;
-  const clearTimer = (t: number | undefined) => { if (t != null) { window.clearTimeout(t); return undefined; } return undefined; };
-
-  createEffect(() => {
-    if (!dirty() || saving() || error() || !canEdit()) { autoSaveTimer = clearTimer(autoSaveTimer); return; }
-    autoSaveTimer = clearTimer(autoSaveTimer);
-    autoSaveTimer = window.setTimeout(async () => {
-      autoSaveTimer = undefined;
-      if (!dirty() || saving() || error() || !canEdit()) return;
-      setSaving(true);
-      try {
-        await ctx.saveSettings({ log_format: logFormat(), log_level: logLevel() });
-        setSaving(false); setSavedAt(Date.now()); setDirty(false); setError(null);
-      } catch (e) {
-        setSaving(false); setError(formatUnknownError(e) || i18n.t('loggingSettings.saveFailed'));
-      }
-    }, AUTO_SAVE_DELAY_MS);
-  });
-
-  onCleanup(() => { autoSaveTimer = clearTimer(autoSaveTimer); });
 
   return (
     <SettingsSection
       variant="page"
       icon={Database}
       title={i18n.t('loggingSettings.title')}
-      feedback={error() ? [{ id: 'save', severity: 'error', summary: error()!, actions: <Button size="sm" variant="outline" disabled={!canEdit() || saving()} onClick={() => setError(null)}>{i18n.t('common.actions.retry')}</Button> }] : []}
+      feedback={error() ? [{ id: 'save', severity: 'error', summary: error()!, actions: <Button size="sm" variant="outline" disabled={!canEdit() || saving()} onClick={retry}>{i18n.t('common.actions.retry')}</Button> }] : []}
       badge={i18n.t('loggingSettings.restartRequired')}
       badgeVariant="warning"
-      actions={<AutoSaveIndicator dirty={dirty()} saving={saving()} savedAt={savedAt()} enabled={canEdit()} />}
+      actions={<AutoSaveIndicator dirty={dirty()} saving={saving()} error={error()} savedAt={savedAt()} enabled={canEdit()} />}
     >
       <SettingsList>
         <SettingRow
@@ -67,7 +47,7 @@ export function LoggingSection() {
           control={
           <Select section="logging"
             ariaLabel={i18n.t('loggingSettings.formatLabel')}
-            value={logFormat()} onChange={(v) => { setLogFormat(v); setError(null); setDirty(true); }} disabled={!canEdit()}
+            value={logFormat()} onChange={(v) => { setLogFormat(v); changed(); }} disabled={!canEdit()}
             options={[{ value: '', label: i18n.t('loggingSettings.defaultJson') }, { value: 'json', label: 'json' }, { value: 'text', label: 'text' }]}
             class="w-44"
           />
@@ -78,7 +58,7 @@ export function LoggingSection() {
           control={
           <Select section="logging"
             ariaLabel={i18n.t('loggingSettings.levelLabel')}
-            value={logLevel()} onChange={(v) => { setLogLevel(v); setError(null); setDirty(true); }} disabled={!canEdit()}
+            value={logLevel()} onChange={(v) => { setLogLevel(v); changed(); }} disabled={!canEdit()}
             options={[{ value: '', label: i18n.t('loggingSettings.defaultInfo') }, { value: 'debug', label: 'debug' }, { value: 'info', label: 'info' }, { value: 'warn', label: 'warn' }, { value: 'error', label: 'error' }]}
             class="w-44"
           />
