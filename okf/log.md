@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-15: Adopt Floret v7.164.2 for [Retry after a failed Resume](ai/model-context-usage-and-compaction.md#usage-and-recovery).
+
 - 2026-12-15: Guard [reply continuity](ui/flower-streaming-stability.md#incremental-owners) across delayed publication, overtaken reads and simultaneous line and viewport growth.
 
 - 2026-12-15: Adopt Floret v7.164.0 for [foreground summary progress and tool permissions](ai/model-context-usage-and-compaction.md#foreground-summary).

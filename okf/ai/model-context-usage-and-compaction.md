@@ -12,6 +12,9 @@ Floret owns confirmed usage, pressure, bounded compaction and canonical installa
 # Contract
 
 ## Usage and recovery
+
+After a failed Resume, Retry reuses the original instruction once. Floret selects the same history for execution, compaction, restart and Fork. When the environment changes after restart, its update stays with the pending input. Flower checks the failed turn and run IDs before Retry and shows one divider per installed checkpoint.
+
 ### Evidence and projection
 Retain frozen trigger candidates, pressure and validated replacement. Install complete actor context before publishing version. Changed context bypasses text cadence; equal snapshots coalesce bounded text. Never accumulate host usage, reconstruct lifecycle, invent budgets or infer capacity from weights.
 
@@ -23,7 +26,7 @@ RPC reconstructs typed upstream cause before Engine recovery; reject incompatibl
 ### Foreground summary
 When the runtime supplies a compaction snapshot, render its operation, phase and known batch directly from run progress, including after reconnect and for side conversations. Use server-sampled age and one monotonic UI clock across retries and batches. Announce phase changes only. Keep the composer and Stop available. Older runtimes may expose only a matching active timeline entry.
 
-The optional compaction preparer freezes the original request for replay and restricts execution at the transport. Verified official API-key Responses can declare hosted search with tool choice disabled. Other routes omit hosted declarations. Floret validates native ranges against previous input. Consumed history and unsplit fragment sources are for validation only. The wire excludes remote continuation and the summary cannot publish provider state. Compare actual provider cache reads separately from input measurement. Redeven calls the Floret v7.164.0 range and cache-report APIs directly. An absent cache count stays distinct from a reported zero.
+The optional compaction preparer freezes replay input and restricts execution at the transport. Only verified official API-key Responses can declare hosted search with tool choice disabled. Floret validates native ranges against previous input using consumed history and unsplit fragment sources. Summary requests exclude remote continuation and cannot publish provider state. Redeven reads native ranges and cache reports directly from Floret. Keep cache reads separate from input measurement and distinguish missing counts from zero.
 
 ### Timeline
 The threshold tooltip identifies a calibrated estimate, a whole-request estimate or a provider preflight count. It shows the recorded previous input with its reporting scope and flags a changed protocol prefix. Provider execution usage can span internal calls. Historical events expose the evidence recorded at decision time.
@@ -57,5 +60,7 @@ Pure compact ends on install/noop. Goal continuation prepares in same Engine exe
 Floret owns summary, convergence, installation, attempt, commit, persisted measurement/revalidation, pressure and recovery. No host usage store or retroactive `/compact` success. [Cache rates](model-request-reuse.md#cache-usage-presentation) require confirmed usage; reuse does not widen coverage. [Qualification](../operations/flower-compaction-qualification.md#contract) owns isolated checks.
 
 # Evidence
+
+[Resume recovery](../../internal/ai/flower_resume_retry_test.go) checks the provider input and Flower detail after Stop, a failed summary, restart and Retry.
 
 internal/ai/floret_thread_context.go and internal/flower_ui/src/runtimeCurrentView.test.ts own projection; HTTP proof-isolation/WebSocket lifetime/hidden-execution/explicit-zero tests cover boundaries.
