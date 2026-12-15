@@ -118,7 +118,7 @@ export function createFlowerScrollTailController(
   let smoothScroll: { startedAt: number; startTop: number } | undefined;
   const [followingLatest, setFollowingLatest] = createSignal(true);
   let userInterruptionRevision = 0;
-  let anchor: { title: HTMLElement; top: number; activated: boolean; finished?: boolean; reading?: boolean; range?: 'content'; fallbacks?: { title: HTMLElement; top: number }[]; turnHeaderID?: string; bodyTarget?: { messageID: string; tag: string; index: number }; textOffset?: { messageID: string; offset: string } } | undefined;
+  let anchor: { title: HTMLElement; top: number; activated: boolean; resumeOnClose?: boolean; finished?: boolean; reading?: boolean; range?: 'content'; fallbacks?: { title: HTMLElement; top: number }[]; turnHeaderID?: string; bodyTarget?: { messageID: string; tag: string; index: number }; textOffset?: { messageID: string; offset: string } } | undefined;
   type Gesture = {
     target: Element;
     pointerID?: number;
@@ -423,7 +423,7 @@ export function createFlowerScrollTailController(
     } else if (streamingTailSpace && naturalDelta > 0) {
       setStreamingTailSpace(Math.max(0, streamingTailSpace - naturalDelta));
       scrollHeight = target.scrollHeight;
-    } else if (live && followingLatest() && (options.canFollowLatest?.() ?? true)
+    } else if (live && !request?.smooth && !smoothScroll && followingLatest() && (options.canFollowLatest?.() ?? true)
       && !options.preparing?.() && !automaticFold && !presentationHidden && !options.reducedMotionPreferred()
       && viewportWidth === knownViewportWidth && viewportHeight === knownViewportHeight
       && Math.abs(Math.max(0, previousNaturalHeight - viewportHeight - knownScrollTop)) <= nearBottomThreshold
@@ -462,6 +462,7 @@ export function createFlowerScrollTailController(
       if (smoothScroll && !options.reducedMotionPreferred()) {
         const progress = Math.min(1, Math.max(0, (timestamp - smoothScroll.startedAt) / FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS));
         nextTop = smoothScroll.startTop + (bottom - smoothScroll.startTop) * (1 - (1 - progress) ** 3);
+        if (bottom >= smoothScroll.startTop) nextTop = Math.max(scrollTop, nextTop);
         if (progress >= 1) smoothScroll = undefined;
       } else {
         smoothScroll = undefined;
@@ -596,6 +597,13 @@ export function createFlowerScrollTailController(
     const inputTop = node.scrollTop;
     if (!measuredViewport) { knownScrollTop = inputTop; measuredViewport = true; }
     const notifyIntent = () => { if (direction) options.onScrollIntent?.(direction < 0 ? 'before' : 'after'); };
+    // A downward gesture can overtake paced output. Keep following from
+    // the position reached by the native scroll.
+    if (direction > 0 && followingLatest() && (growthScroll || smoothScroll || options.liveContentGrowing?.())
+      && (options.canFollowLatest?.() ?? true)) {
+      notifyIntent();
+      return;
+    }
     // Input cannot leave the tail while all content fits in the viewport.
     if (node.scrollHeight <= node.clientHeight) {
       notifyIntent();
@@ -659,10 +667,20 @@ export function createFlowerScrollTailController(
   const beginAnchor = (title: HTMLElement, activated: boolean) => {
     if (!node || !node.contains(title)) return;
     title = outerReadingTarget(title);
-    if (anchor?.title === title) {
-      anchor.activated ||= activated;
+    if (activated && anchor?.title === title) {
+      anchor.activated = true;
     } else {
-      anchor = { title, top: title.getBoundingClientRect().top, activated };
+      const resumeOnClose = (anchor?.title === title && anchor.resumeOnClose)
+        || (followingLatest() && options.liveContentGrowing?.());
+      anchor = { title, top: title.getBoundingClientRect().top, activated, resumeOnClose };
+    }
+    // A live disclosure temporarily holds its trigger. If the reader is
+    // already at the end, follow the closing animation's actual height.
+    if (activated && anchor.resumeOnClose && title.getAttribute('aria-expanded') === 'true' && distanceToLatest() <= 1
+      && (options.canFollowLatest?.() ?? true)) {
+      startFollowing();
+      scheduleLayout();
+      return;
     }
     stopFollowing();
     endUserScroll();
@@ -672,11 +690,11 @@ export function createFlowerScrollTailController(
   const beginGesture = (target: Element, identity: { pointerID?: number; key?: string }) => {
     if (gesture()) finishGesture();
     clearHistoryWheel();
-    clearAnchor();
     const latest = Boolean(target.closest('[data-flower-scroll-to-latest]'));
     setGesture({ target, ...identity, latest, wasFollowing: followingLatest(), activated: false, scrolled: false, latestVisible: latestVisible() });
     const title = target.closest<HTMLElement>('[data-flower-disclosure-trigger]');
     if (title && !latest) beginAnchor(title, false);
+    else clearAnchor();
     trackInteraction();
   };
   const onPointerDown = (event: PointerEvent) => {
@@ -710,6 +728,7 @@ export function createFlowerScrollTailController(
     if (!node) return;
     const scrollTop = node.scrollTop;
     const externalDelta = scrollTop - knownScrollTop;
+    if (growthScroll && externalDelta > 0) growthScroll.position = Math.max(growthScroll.position, scrollTop);
     // Animation writes already know the geometry. Avoid remeasuring and asking
     // the host to scan history on each intermediate frame; the final event
     // still publishes the settled viewport through the normal reading path.
@@ -809,6 +828,10 @@ export function createFlowerScrollTailController(
   const finishDisclosure = (title: HTMLElement) => {
     title = outerReadingTarget(title);
     if (anchor?.title !== title || !anchor.activated) return;
+    if (anchor.resumeOnClose && title.getAttribute('aria-expanded') === 'false' && (options.canFollowLatest?.() ?? true)) {
+      scrollToBottom({ smooth: true });
+      return;
+    }
     anchor.finished = true;
     scheduleLayout();
   };
@@ -874,9 +897,10 @@ export function createFlowerScrollTailController(
     };
     const onBlur = () => { finishGesture(); clearHistoryWheel(); clearAnchor(); endUserScroll(); };
     const onSelectionChange = () => {
-      if (!options.smoothContentGrowth || !followingLatest()) return;
+      if (!options.smoothContentGrowth || (!followingLatest() && !anchor?.resumeOnClose)) return;
       const selection = document.getSelection();
       if (!hasSelectedRange(selection) || !node?.contains(selection.anchorNode) && !node?.contains(selection.focusNode)) return;
+      if (anchor) anchor.resumeOnClose = false;
       clearHistoryWheel();
       stopFollowing();
       const current = gesture();

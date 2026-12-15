@@ -15,6 +15,8 @@ Validate references on definition change, replacement or removal. Long disclosur
 
 ## Shared conversation presentation
 
+While following live output, downward input can advance the animation. Opening a tool group holds its title for inspection. Closing it restores the previous follow intent unless scrolling away or selecting text interrupted the inspection. At the live edge the viewport follows the collapsing group without reserving space below it. [Browser coverage](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx)
+
 [FlowerConversationTimeline](../../internal/flower_ui/src/FlowerConversationTimeline.tsx) joins the published reading document to the live tail for the parent, private side reader and SubAgent detail. Automation design and execution, Tessiven and Build Studio embed the same Flower surface. Keep Latest with the viewport, including read-only execution. Every reader uses the same scroll controller, stable gutter, tail compensation, interruption checks and reduced-motion behavior. A fully clipped upward wheel moves the history anchor once when the page arrives.
 
 Use the [presentation queue](../../internal/flower_ui/src/flowerPresentationQueue.ts) for each authorized stream. Drain before changing the private reading revision. On reconnect retain the same authorized content and draft while pausing receipts and execution controls. Discard the reader on a terminal failure or owner change. Store only bounded position and disclosure choices for private returns, scoped to adapter, parent, child and generation. Restore after an authorized opening. Text and tool detail reads share the physical concurrency limit with isolated request identities. [Read state](flower-read-state.md)

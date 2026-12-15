@@ -302,7 +302,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         collapsedHeight: () => retainPreview() ? trigger!.offsetHeight + parseFloat(getComputedStyle(body).paddingBlockStart) : 0,
         openDurationMs: sequence ? undefined : 220,
         onBeforeClose: () => {
-          if (automaticFold()) props.scroll.beginAutomaticFold(() => motion.state() === 'closing');
+          if (automaticFold() || closing()) props.scroll.beginAutomaticFold(() => motion.state() === 'closing');
         },
         closeDurationMs: height => flowerVisibleDisclosureCloseDuration(height, props.scroll.viewport()?.clientHeight ?? height),
         get closeEasing() { return automaticFold() ? 'cubic-bezier(0.4, 0, 0.3, 1)' : undefined; },

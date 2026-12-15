@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-14: Document live [scroll following](ui/flower-streaming-stability.md#shared-conversation-presentation) during tool inspection and downward input.
+
 - 2026-12-14: Share Flower timeline, scrolling, live updates and body reads across conversation readers. Gate embedded read receipts on actual presentation.
 
 - 2026-12-14: Document default-on [message suggestions](ui/flower-conversation-preferences.md#message-suggestions), read-only sampling and the one-time preference migration.

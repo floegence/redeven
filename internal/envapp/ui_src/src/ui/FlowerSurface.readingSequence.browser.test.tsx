@@ -64,7 +64,9 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
       presentation: 'companion', engaged: true, transcriptVisible: true,
       embeddedConversation: {
         scope: pane + ':canvas', threadID: seed.thread_id, tessivenCanvasID: canvas, allowFork: pane !== 'plugin-creation',
-        render: parts => <div class="flower-surface flower-surface-companion"><div class="flower-chat-main">{parts.conversation}</div></div>,
+        render: parts => <div class="flower-surface flower-surface-companion" style={{ display: 'grid', height: '600px' }}>
+          <div class="flower-chat-main">{parts.conversation}</div>
+        </div>,
       },
     } : { focusThreadRequest: { request_id: 'select', thread_id: pane === 'main' ? seed.thread_id : parent.thread_id } });
   mount.style.height = '720px';
@@ -108,7 +110,100 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
   } };
 }
 
-it.each(['main', 'private', 'subagent', 'automation', 'automation-run', 'tessiven', 'plugin-creation'])(
+const livePanes = ['main', 'private', 'subagent', 'automation', 'automation-run', 'tessiven', 'plugin-creation'];
+
+async function openStreamingTools(pane: string) {
+  await page.viewport(1180, 900);
+  const prose = (id: string, count: number) => Array.from({ length: count }, (_, i) => id + ' paragraph ' + i).join('\n\n');
+  const rows = [text('lead', prose('Earlier', 30), 1), sequence('batch', 10), text('note', 'Checking the next file.', 12), tool('last')];
+  const children = new Map<string, ReadingNode[]>([['turn', rows], ['batch', Array.from({ length: 10 }, (_, i) => tool('check-' + i))]]);
+  const { buttons, publish } = await openTurn(children, () => process, true, [], undefined, pane);
+  const button = buttons()[0];
+  const viewport = button.closest<HTMLElement>('.flower-chat-transcript, .flower-side-transcript, .flower-subagent-detail-transcript')!;
+  const atLatest = () => viewport.scrollTop > 0 && viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1
+    && !viewport.style.getPropertyValue('--flower-reading-tail-space') && !viewport.parentElement?.querySelector('[data-flower-scroll-to-latest]');
+  await expect.poll(atLatest).toBe(true);
+  const toggle = async (state: 'open' | 'closed') => {
+    await userEvent.click(button);
+    const body = document.getElementById(button.getAttribute('aria-controls')!)!;
+    await expect.poll(() => body.dataset.motion, { timeout: 3000 }).toBe(state);
+  };
+  const wheel = async (deltaY: number) => {
+    const input = commands as unknown as { wheelScrollRegion: (request: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> };
+    await input.wheelScrollRegion({ regionSelector: '.' + viewport.classList[0], deltaY, preserveScroll: true });
+  };
+  const append = async (nudge = false) => {
+    const note = (id: string, ordinal: number) => ({ ...thought, kind: 'assistant' as const, id, ordinal, text: prose(id, 10) });
+    const next = [note('checkpoint', 14), occurrence('first', 15, 'success'), occurrence('second', 16)];
+    await publish(next);
+    await expect.poll(() => buttons().length).toBe(2);
+    if (nudge) await wheel(8);
+    await publish([...next, note('newest', 17)]);
+    await expect.poll(() => viewport.innerText).toContain('newest paragraph 9');
+  };
+  return { viewport, atLatest, toggle, wheel, append, publish };
+}
+
+it('follows continuous text and tool batches without input through publication', async () => {
+  const { viewport, atLatest, publish } = await openStreamingTools('main');
+  const items: FlowerRuntimeCurrentItem[] = [];
+  for (let index = 0; index < 16; index++) {
+    const ordinal = 14 + items.length;
+    items.push({ ...thought, kind: 'assistant', id: 'step-' + index, ordinal, text: 'Progress update ' + index },
+      occurrence('read-' + index, ordinal + 1, 'success'), occurrence('list-' + index, ordinal + 2, 'success'));
+    await publish([...items], 'initial', true);
+    expect(viewport.parentElement?.querySelector('[data-flower-scroll-to-latest]')).toBeNull();
+  }
+  await expect.poll(() => viewport.innerText).toContain('Progress update 15');
+  await expect.poll(atLatest, { timeout: 5000 }).toBe(true);
+});
+
+it.each(livePanes)('follows interleaved output after collapsing a live tool group at the bottom in %s', async pane => {
+  const { atLatest, toggle, wheel, append } = await openStreamingTools(pane);
+  await toggle('open');
+  await wheel(1000);
+  await expect.poll(atLatest).toBe(true);
+  await toggle('closed');
+  await expect.poll(atLatest).toBe(true);
+  await append();
+  await expect.poll(atLatest).toBe(true);
+});
+
+it('resumes following when a temporary inspection ends and a downward wheel overtakes the next reply', async () => {
+  const { atLatest, toggle, append } = await openStreamingTools('main');
+  await toggle('open');
+  expect(atLatest()).toBe(false);
+  await toggle('closed');
+  await expect.poll(atLatest).toBe(true);
+  await append(true);
+  await expect.poll(atLatest).toBe(true);
+});
+
+it.each(['reading', 'selection'])('keeps the reading position after tool inspection interrupted by %s', async mode => {
+  const { viewport, toggle, wheel, append } = await openStreamingTools('main');
+  await toggle('open');
+  if (mode === 'reading') await wheel(-60);
+  if (mode === 'selection') {
+    const paragraph = [...viewport.querySelectorAll('p')].at(-1)!;
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(range);
+    expect(document.getSelection()?.toString()).toBe('Checking the next file.');
+    await paint();
+  }
+  try {
+    const top = viewport.scrollTop;
+    await toggle('closed');
+    await append();
+    await expect.poll(() => viewport.parentElement?.querySelector('[data-flower-scroll-to-latest]')).toBeTruthy();
+    expect(Math.abs(viewport.scrollTop - top)).toBeLessThanOrEqual(1);
+  } finally {
+    document.getSelection()?.removeAllRanges();
+  }
+});
+
+it.each(livePanes)(
   'keeps earlier progress and tools out of the next response in %s', async pane => {
     const progress = { ...thought, kind: 'assistant' as const, id: 'progress', ordinal: 1, text: 'Inspecting the first request' };
     const calls = [occurrence('a', 2, 'success'), occurrence('b', 3)];

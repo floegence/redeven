@@ -317,6 +317,29 @@ describe('Flower scroll tail controller', () => {
     controller.dispose();
   });
 
+  it.each(['growth', 'return'])('continues %s from a faster downward wheel without reversing', mode => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false });
+    const metrics = createViewport();
+    controller.bind(metrics.viewport);
+    controller.flushLayout();
+    metrics.setScrollHeight(900);
+    if (mode === 'return') controller.scrollToBottom({ smooth: true });
+    else controller.measureAfterLayout();
+    raf.flushFrame();
+    controller.onWheel({ target: metrics.viewport, deltaY: 140 } as unknown as WheelEvent);
+    metrics.setScrollTop(540);
+    controller.onScroll();
+    raf.flushFrame();
+    expect(metrics.scrollTop()).toBeGreaterThanOrEqual(540);
+    expect(controller.followingLatest()).toBe(true);
+    metrics.setScrollHeight(960);
+    controller.measureAfterLayout();
+    raf.flushAll();
+    expect(metrics.scrollTop()).toBe(860);
+    controller.dispose();
+  });
+
   it('skips intermediate scroll-event geometry but publishes the settled viewport', () => {
     const raf = createRafHarness();
     const controller = createFlowerScrollTailController({ smoothContentGrowth: true, reducedMotionPreferred: () => false,
