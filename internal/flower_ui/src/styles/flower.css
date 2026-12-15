@@ -1454,10 +1454,16 @@
   color: var(--muted-foreground);
   background: color-mix(in srgb, currentColor 9%, transparent);
 }
-.flower-side-row-icon svg { width: 1rem; height: 1rem; }
+.flower-side-row-icon svg { width: 1.0625rem; height: 1.0625rem; stroke-width: 1.8; }
+.flower-side-row-icon .flower-thread-wave { display: flex; height: .875rem; }
+.flower-side-row-icon .flower-thread-wave-bar { height: .875rem; background: currentColor; }
 .flower-side-row-icon[data-status="success"] { color: color-mix(in srgb, var(--success) 78%, var(--foreground)); }
 .flower-side-row-icon[data-status="failed"] { color: var(--error); }
-.flower-side-row-icon:is([data-status="running"], [data-status^="waiting_"], [data-status="syncing"]) { color: var(--primary); }
+.flower-side-row-icon[data-status^="waiting_"] { color: var(--flower-reading-warning); }
+.flower-side-row-icon:is([data-status="running"], [data-status="syncing"]) { color: var(--primary); }
+@media (prefers-reduced-motion: no-preference) {
+  .flower-side-row-icon[data-status="syncing"] svg { animation: flower-sync-spin 900ms linear infinite; }
+}
 .flower-side-list-status, .flower-side-empty { padding: .5rem .25rem; color: var(--muted-foreground); font-size: var(--floe-type-caption); }
 .flower-side-list-status { position: sticky; top: 0; z-index: 1; padding: .45rem .625rem; background: color-mix(in srgb, var(--flower-chat-surface) 90%, transparent); backdrop-filter: blur(8px); }
 .flower-side-empty { margin-block: .5rem; padding: .875rem; text-align: center; }

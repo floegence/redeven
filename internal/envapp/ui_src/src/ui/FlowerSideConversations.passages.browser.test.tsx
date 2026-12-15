@@ -222,16 +222,30 @@ it('keeps child rows stable across refresh and returns focus to the selected row
   const rows = () => [...root.querySelectorAll<HTMLElement>('.flower-side-list li[data-side-id]')];
   await waitFor(() => rows().length === 2);
   const originalRows = rows();
+  const icon = () => originalRows[0]!.querySelector<HTMLElement>('.flower-side-row-icon')!;
+  const title = originalRows[0]!.querySelector<HTMLElement>('.flower-side-row-title')!;
+  const titleStart = title.offsetLeft;
+  const wave = icon().querySelector<HTMLElement>('.flower-thread-wave-bar')!;
+  expect(wave).toBeTruthy();
+  expect(wave.offsetHeight).toBeGreaterThan(0);
+  const initialTransform = getComputedStyle(wave).transform;
+  await waitFor(() => getComputedStyle(wave).transform !== initialTransform);
+  expect(title.offsetLeft).toBe(titleStart);
   for (const row of originalRows) {
     expect(row.getAnimations()).toHaveLength(0);
     expect(getComputedStyle(row).opacity).toBe('1');
   }
   await page.screenshot({path:'__screenshots__/side-index.png'});
   await motion.emulateMediaPreferences({reducedMotion:'reduce'});
+  expect(getComputedStyle(wave).animationName).toBe('none');
   expect(getComputedStyle(originalRows[0]!).animationName).toBe('none');
+  children[0] = { ...children[0]!, status: 'success' };
   panel.openList(root);
   await waitFor(() => list.mock.calls.length > 1);
-  await waitFor(() => rows().length === 2);
+  await waitFor(() => icon().dataset.status === 'success');
+  expect(wave.isConnected).toBe(false);
+  expect(icon().querySelector('svg')).toBeTruthy();
+  expect(title.offsetLeft).toBe(titleStart);
   expect(rows()[0]).toBe(originalRows[0]);
   expect(rows()[1]).toBe(originalRows[1]);
   await userEvent.click(rows()[0]!.querySelector('.flower-side-row')!);
@@ -1540,6 +1554,8 @@ it.each(['light', 'dark'] as const)('reads long Chinese branch titles at 300px i
     thread({thread_id: 'branch-0', title: '当前 thread 的工作是否经过了实际环境中的端到端验收？', status: 'running', created_at_ms: Date.now() - 120_000}),
     thread({thread_id: 'branch-1', title: '确认其他智能体是否已添加 observe 工具', status: 'success', created_at_ms: Date.now() - 3_600_000}),
     thread({thread_id: 'branch-2', title: '检查浏览器连接', status: 'failed', created_at_ms: Date.now() - 86_400_000}),
+    thread({thread_id: 'branch-3', title: '选择验收环境', status: 'waiting_user', created_at_ms: Date.now() - 86_400_000}),
+    thread({thread_id: 'branch-4', title: '确认工作目录权限', status: 'waiting_approval', created_at_ms: Date.now() - 86_400_000}),
   ];
   const api: SideConversationAdapter = {list: async () => ({threads:children}), reading:reader, start:vi.fn(), open:vi.fn(), send:vi.fn(),
     stop:vi.fn(), remove:vi.fn(), reviewDeletion:vi.fn(), deleteFamily:vi.fn()};
@@ -1559,7 +1575,7 @@ it.each(['light', 'dark'] as const)('reads long Chinese branch titles at 300px i
   expect(action.getBoundingClientRect().right).toBeGreaterThanOrEqual(title.getBoundingClientRect().right);
   expect(root.scrollWidth).toBe(root.clientWidth);
   await page.screenshot({path:`__screenshots__/side-index-zh-${mode}.png`});
-  await page.viewport(416, 320);
+  await page.viewport(416, 404);
   await page.screenshot({path:`__screenshots__/side-list-${mode}.png`});
   action.focus();
   await waitFor(() => getComputedStyle(action).opacity === '1');

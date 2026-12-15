@@ -6,7 +6,9 @@ import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
-import { Activity, AlertCircle, Check, CheckCircle, ChevronLeft, CircleStop, Copy, ExternalLink, Eye, MessageSquare, Pencil, Plus, Refresh, ShieldCheck, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
+import { Check, ChevronLeft, Copy, ExternalLink, Pencil, Plus, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
+import { CircleAlert, CircleCheck, CircleStop, Eye, LoaderCircle, MessageCircle, MessageCircleReply, ShieldQuestionMark } from 'lucide-solid';
+import { FlowerThreadWave } from './FlowerThreadWave';
 import { FlowerSideResizeHandle } from './FlowerSideResizeHandle';
 import { fmtFlowerShortTime } from './flowerTimestamp';
 import { flowerInteractionTime } from './threads/threadListModel';
@@ -55,8 +57,15 @@ type SidePendingPresentation = Readonly<{ parent: string; child: string; title: 
 type SideDeletionStatus = Readonly<{ parent: string; child: string; title: string; host: FlowerSurfaceAdapter; status: 'deleting' | 'unconfirmed' | 'not_deleted' | 'confirmed' | 'conflict' }>;
 
 const sideStatusIcons = {
-  idle: MessageSquare, running: Activity, waiting_user: MessageSquare, waiting_approval: ShieldCheck,
-  failed: AlertCircle, success: CheckCircle, canceled: CircleStop, read_only: Eye, syncing: Refresh,
+  idle: MessageCircle,
+  running: FlowerThreadWave,
+  waiting_user: MessageCircleReply,
+  waiting_approval: ShieldQuestionMark,
+  failed: CircleAlert,
+  success: CircleCheck,
+  canceled: CircleStop,
+  read_only: Eye,
+  syncing: LoaderCircle,
 };
 
 function SideRowContent(props: {
