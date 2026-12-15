@@ -1035,8 +1035,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 	const threads = createMemo<readonly FlowerThreadSnapshot[]>((previous) => retainEqualValue(previous, [...threadSummaries().values()].filter(thread => !thread.tessiven_canvas_id)));
   // The rail may acknowledge navigation before committing the expensive conversation projection.
   const [pendingThreadSelection, setPendingThreadSelection] = createSignal('');
-  const statusLayout = createFlowerStatusLayout(pendingThreadSelection);
-  const statusToggle = statusLayout.toggle;
   const activeThreadID = () => pendingThreadSelection() || selectedThreadID();
 	const setSelectedThreadID = (threadID: string) => {
 		setThreadCache((cache) => cache.select(trimString(threadID) || null));
@@ -16759,10 +16757,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       id: action.id, label: action.label(), icon: action.icon, disabled: action.disabled?.(), run: action.run,
     })));
 
+  const statusThread = () => conversationToolsVisible() && (transcriptVisible() || settingsPresent()) && selectedThreadID();
+  const statusShortcuts = () => Boolean(sideParent() || props.adapter.loadTaskFiles);
+  const statusLayout = createFlowerStatusLayout(pendingThreadSelection, () => Boolean(statusThread() && (statusShortcuts() || selectedChildCount())));
+  const statusToggle = statusLayout.toggle;
   const threadStatusCard = () => (
-    <Show when={conversationToolsVisible() && (transcriptVisible() || settingsPresent()) && !pendingThreadSelection() && selectedThreadID()} keyed>{thread =>
+    <Show when={!pendingThreadSelection() && statusThread()} keyed>{thread =>
       <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()}
-        layout={statusLayout} suspended={settingsPresent()} shortcuts={Boolean(sideParent() || props.adapter.loadTaskFiles)}
+        layout={statusLayout} suspended={settingsPresent()} shortcuts={statusShortcuts()}
         childLabel={selectedChildCount() ? subagentsCopy().activity.agentsCount(String(selectedChildCount())) : undefined}>
         <Show when={sideParent()}>
           <div class="flower-status-side-actions">

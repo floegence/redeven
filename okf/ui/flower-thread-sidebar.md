@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation sidebar
 tags: [flower, sidebar, navigation, pins, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-13"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -23,7 +23,7 @@ The desktop header uses a 32px row, 12px title and 28px actions (44px for touch)
 
 The conversation header or companion island owns one status button. Omit it when there are no actions, tasks, commands or errors. A closed button shows the command count or a child-task indicator. The panel provides side conversations, files and background commands. Each [subagent](flower-subagent-detail.md) row opens its detail directly. Embedded hosts own their action layout.
 
-When the chat viewport fits the full reading column, status card, trailing inset and two 2rem margins, center the column between navigation and the card. Undock below 1.5rem per side to avoid oscillation while resizing. Measure on inline resize only. The surface keeps the wide disclosure choice and the column position through pending selection. Card contents and actions belong to the selected thread. A manual toggle moves the transcript, composer, notices and Latest together over 200 ms, preserving line breaks, selection and vertical position. Reduced motion settles immediately.
+When the chat viewport fits the full reading column, status card, trailing inset and two 2rem margins, center the column between navigation and the card. Undock below 1.5rem per side to avoid oscillation while resizing. Measure on inline resize only. Keep the wide disclosure choice and column position through selection and replacement of the status button. Reserve space for known actions before command inventory loads. Each thread owns its controls and restores an open dock at full opacity. A manual toggle moves the transcript, composer, notices and Latest together over 200 ms, preserving line breaks, selection and vertical position. Reduced motion settles immediately.
 
 In compact layouts, center the column across the chat and open a temporary sheet above the composer on request. Reading, moving focus outside the sheet, clicking elsewhere in the chat or switching conversations dismisses it. Down Arrow enters the panel and Escape restores button focus.
 

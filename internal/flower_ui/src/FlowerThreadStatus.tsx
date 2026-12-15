@@ -199,14 +199,15 @@ const statusInsetRem = 0.625;
 
 // The viewport outlives keyed thread cards. Measure only on inline resize, against
 // the unshifted column width so opening a card cannot change its own eligibility.
-export function createFlowerStatusLayout(pending: () => string) {
+export function createFlowerStatusLayout(pending: () => string, hasActions: () => boolean) {
   const [toggle, registerToggle] = createSignal<HTMLButtonElement>();
   const [fits, setFits] = createSignal(false);
   const [dockOpen, setDockOpen] = createSignal(true);
   const [animate, setAnimate] = createSignal(false);
-  // Selection feedback removes the outgoing controls before the new card mounts.
-  // Retain only the space, never the old thread's actions.
-  const available = createMemo<boolean>(previous => pending() ? previous : !!toggle(), false);
+  // A layout read can occur between disposal and registration of keyed buttons.
+  // Reserve known actions immediately. The button also covers command-only cards.
+  const available = createMemo<boolean>(previous => pending() ? previous : hasActions() || !!toggle(), false);
+  createEffect(() => { if (!available()) setAnimate(false); });
   const placement = createMemo(() => {
     if (!fits() || !available()) return undefined;
     return dockOpen() ? 'docked' : 'closed';
@@ -261,6 +262,11 @@ export function FlowerThreadStatusCard(props: StatusProps & {
   };
   const panelInGutter = createMemo<boolean>(previous => open() ? inGutter() : previous, false);
   const presence = createFloatingPresence({ open, element: () => panel });
+  // A keyed card can inherit an already open dock. Only subsequent opens fade in.
+  const panelState = createMemo<ReturnType<typeof presence.state>>(previous => {
+    const state = presence.state();
+    return previous === undefined && props.layout && state === 'entering' ? 'open' : state;
+  });
   const displayedCount = createMemo<number>(previous => commands().length || previous, 0);
   let badge: HTMLElement | undefined;
   const badgePresence = createFloatingPresence({ open: () => !open() && commands().length > 0, element: () => badge });
@@ -361,7 +367,7 @@ export function FlowerThreadStatusCard(props: StatusProps & {
   return <>{!register && trigger}<aside ref={floating} class="flower-status-float" data-placement={inGutter() ? 'gutter' : 'sheet'} data-expanded={open()} aria-hidden={!open()} aria-label={props.copy.threadStatus.title}
     style={{ '--flower-status-width': `${statusWidthRem}rem`, '--flower-status-inset': `${statusInsetRem}rem` }}
     onKeyDown={escape}>
-    <Show when={presence.mounted() && panelInGutter() === inGutter()}><div ref={panel} id={panelID} class="flower-status-panel" data-presence={presence.state()} inert={!open()}>
+    <Show when={presence.mounted() && panelInGutter() === inGutter()}><div ref={panel} id={panelID} class="flower-status-panel" data-presence={panelState()} inert={!open()}>
       <h2 class="flower-status-heading">{props.copy.threadStatus.title}</h2>
       <div class="flower-status-card">
       <Show when={failed()}><button onClick={refresh}>{props.copy.threadStatus.failed} · {props.copy.taskFiles.retry}</button></Show>

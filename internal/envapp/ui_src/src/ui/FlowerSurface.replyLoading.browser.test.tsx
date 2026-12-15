@@ -258,6 +258,70 @@ it('moves the reading column and composer together without moving the history an
   expect(Math.abs(viewport.scrollTop - scrollTop)).toBeLessThanOrEqual(1);
 });
 
+it('keeps the reading column fixed when returning to a running conversation', async () => {
+  await page.viewport(1560, 1000);
+  const threads = (['running', 'success'] as const).map(status => thread({
+    thread_id: status, title: status, status, active_run_id: status === 'running' ? 'run' : undefined,
+    messages: [
+      { id: `${status}-prompt`, role: 'user', turn_id: 'turn', run_id: 'run', status: 'complete', content: 'Review the configuration', created_at_ms: 1 },
+      { id: `${status}-reply`, role: 'assistant', turn_id: 'turn', run_id: 'run', status: status === 'running' ? 'streaming' : 'complete', content: 'Review in progress', created_at_ms: 2 },
+    ],
+  }));
+  let measure: (() => void) | undefined;
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => threads, loadTaskFiles: vi.fn(),
+    listRunningCommands: async () => {
+      // Force layout while the incoming card starts its inventory read, before its button registers.
+      measure?.();
+      return [];
+    },
+    loadHistory: async id => liveBootstrap(threads.find(t => t.thread_id === id)!, 1),
+    async *connectLiveStream({ signal }) {
+      yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'switch', summaries: threads };
+      await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+    },
+  }, { focusThreadRequest: { request_id: 'open', thread_id: 'running' } });
+  root.style.height = '960px';
+  const node = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+  const ready = (id: string) => !!node(`[data-flower-message-id="${id}-reply"]`) && !node('[data-flower-tail-preparing="true"]');
+  await waitFor(() => ready('running') && !!node('.flower-status-panel'));
+  await document.fonts.ready;
+  await frames();
+  const stack = node('.flower-transcript-stack');
+  const lane = stack.getBoundingClientRect();
+  let maxShift = 0;
+  const sample = () => {
+    const rect = stack.getBoundingClientRect();
+    const composer = node('.flower-composer').getBoundingClientRect();
+    maxShift = Math.max(maxShift, Math.abs(rect.left - lane.left), Math.abs(rect.width - lane.width), Math.abs(composer.left - lane.left));
+  };
+  for (const reopen of [false, true]) {
+    if (reopen) {
+      node('.flower-thread-status-toggle').click();
+      await waitFor(() => !node('.flower-status-panel') && !stack.getAnimations().length);
+      node('.flower-thread-status-toggle').click();
+      await waitFor(() => !!node('.flower-status-panel') && !stack.getAnimations().length);
+    }
+    measure = sample;
+    for (const id of ['success', 'running']) {
+      node(`[data-thread-id="${id}"] .flower-thread-card-select-button`).click();
+      let exposed = 0;
+      const deadline = performance.now() + 2000;
+      while (exposed < 5 && performance.now() < deadline) {
+        await new Promise(requestAnimationFrame);
+        sample();
+        if (!ready(id)) continue;
+        expect(getComputedStyle(node('.flower-status-panel')).opacity).toBe('1');
+        expect(stack.getAnimations().some(animation => animation instanceof CSSTransition && animation.transitionProperty === 'translate')).toBe(false);
+        exposed++;
+      }
+      expect(exposed).toBe(5);
+    }
+    measure = undefined;
+  }
+  console.info('Running conversation navigation', { maxShift });
+  expect(maxShift).toBeLessThanOrEqual(1);
+});
+
 it('reverses a wide status transition, preserves editing and respects the resize buffer and reduced motion', async () => {
   await page.viewport(1820, 860);
   const seeds = [thread(), thread({ thread_id: 'thread-2', title: 'Review branch' })];
