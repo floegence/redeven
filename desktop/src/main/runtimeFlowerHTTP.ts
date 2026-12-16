@@ -111,9 +111,11 @@ export function readRuntimeFlowerHTTPResponse(response: IncomingMessage, maxByte
       if (settled) return;
       settled = true;
       const bytes = Buffer.concat(chunks);
+      let body: string | undefined;
       resolve({
         status: response.statusCode ?? 0,
-        body: bytes.toString('utf8'),
+        // Binary previews pass straight to IPC. Decode only JSON or error responses.
+        get body() { return body ??= bytes.toString('utf8'); },
         bytes,
         headers: response.headers,
       });

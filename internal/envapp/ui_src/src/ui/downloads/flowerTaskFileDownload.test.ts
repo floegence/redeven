@@ -59,6 +59,20 @@ it('previews authorized bytes without a destination and preserves text MIME', as
   expect(new URL(flowerTaskFilePath('thread', '/state/scratch/report.md', true, 0), 'http://local').searchParams.get('kind')).toBe('working');
 });
 
+it('stops inline HTML on its first authorized chunk and opens a large log directly at its tail', async () => {
+  const signal = new AbortController().signal;
+  const read = vi.fn(async () => ({bytes:btoa('x'),size:3 << 20,next_offset:1,version:'a'}));
+  await expect(loadFlowerTaskFile('/report.html',read,signal,{inline:true})).rejects.toMatchObject({code:'html_preview_deferred',data:{size:3 << 20}});
+  expect(read).toHaveBeenCalledOnce();
+  const offset = 680 << 20, progress = vi.fn();
+  const tail = vi.fn(async () => ({bytes:btoa('tail'),size:offset+4,next_offset:offset+4,version:'b'}));
+  const part = await loadFlowerTaskFile('/server.log',tail,signal,{offset,progress});
+  expect(tail).toHaveBeenCalledExactlyOnceWith(offset);
+  expect(part.textPage).toEqual({offset,size:offset+4});
+  expect(await part.text()).toBe('tail');
+  expect(progress).toHaveBeenCalledWith({loaded:4,total:4});
+});
+
 it('bounds preview memory and rejects changed bytes and cancelled reads', async () => {
   const oversized = vi.fn().mockResolvedValue({ bytes: btoa('x'), size: 21 * 1024 * 1024, next_offset: 1, version: 'v1' });
   await expect(loadFlowerTaskFile('/file.bin', oversized, new AbortController().signal)).rejects.toThrow('size limit');

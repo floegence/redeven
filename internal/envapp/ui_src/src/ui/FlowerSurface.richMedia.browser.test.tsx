@@ -1135,6 +1135,36 @@ describe('Flower inline media', () => {
     expect(loadMessageFile).toHaveBeenCalledTimes(1);
   });
 
+  it.each([true, false])('opens deferred HTML only on a gesture (host viewer %s)', async hostViewer => {
+    const path = '/workspace/report.html';
+    const seed = thread({ thread_id: 'deferred', messages: [{ id: 'reply', role: 'assistant', status: 'complete',
+      turn_id: 'turn', created_at_ms: 2, content: '[Report](/workspace/report.html)' }] });
+    const openMessageFile = vi.fn(async () => undefined);
+    const loadMessageFile = vi.fn().mockRejectedValueOnce(Object.assign(new Error('Deferred'),
+      {status: 413, code: 'html_preview_deferred', data: {size: 3 << 20}}))
+      .mockResolvedValue(new Blob(['<main>Report</main><!--', 'x'.repeat(3 << 20), '-->'], {type:'text/plain'}));
+    const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: async () => [seed],
+      loadThread: async () => liveBootstrap(seed, 1), loadMessageFile, openMessageFile: hostViewer ? openMessageFile : undefined });
+    await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="deferred"] button')));
+    runtime.querySelector<HTMLButtonElement>('[data-thread-id="deferred"] button')!.click();
+    await waitFor(() => Boolean(runtime.querySelector('[data-flower-deferred-html] button')));
+    const card = runtime.querySelector<HTMLElement>('[data-flower-deferred-html]')!;
+    expect(card.textContent).toContain('3.0 MiB');
+    expect(card.querySelector('iframe')).toBeNull();
+    expect(loadMessageFile).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({path, inline: true}));
+    expect(openMessageFile).not.toHaveBeenCalled();
+    await userEvent.click(card.querySelector('button')!);
+    if (hostViewer) {
+      expect(openMessageFile).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({path, action:'preview'}));
+      expect(loadMessageFile).toHaveBeenCalledTimes(1);
+    } else {
+      await waitFor(() => Boolean(document.querySelector('.flower-attachment-preview-window iframe')));
+      expect(loadMessageFile).toHaveBeenCalledTimes(2);
+      expect(loadMessageFile.mock.calls[1][0].inline).toBeUndefined();
+      expect(document.querySelector('.flower-attachment-preview-window iframe')?.getAttribute('sandbox')).toBe('allow-scripts allow-pointer-lock');
+    }
+  });
+
   it('retries a failed HTML file in place and restores its preview', async () => {
     const loadMessageFile = vi.fn().mockRejectedValueOnce(new Error('Unavailable'))
       .mockResolvedValueOnce(new Blob(['<h1>Recovered</h1>'], { type: 'text/plain' }));

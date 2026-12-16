@@ -146,7 +146,7 @@ export type FlowerRuntimeTransport = Readonly<{
   loadTaskFiles?(threadID: string, cursor?: string, signal?: AbortSignal): Promise<FlowerTaskFiles>;
   loadTaskMaterials?(threadID: string, cursor?: string, signal?: AbortSignal): Promise<FlowerTaskMaterials>;
   cleanTaskFiles?(threadID: string): Promise<void>;
-  loadTaskFile?(threadID: string, path: string, working: boolean, signal: AbortSignal): Promise<Blob>;
+  loadTaskFile?: FlowerSurfaceAdapter['loadTaskFile'];
   downloadTaskFile?(threadID: string, path: string, working: boolean): Promise<void>;
   downloadTaskMaterial?(threadID: string, item: FlowerTaskMaterial): Promise<void>;
   hasActiveTaskFileDownloads?(threadID: string): boolean;

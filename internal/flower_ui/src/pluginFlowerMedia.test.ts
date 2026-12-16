@@ -61,6 +61,29 @@ describe('plugin Flower media authority and delivery', () => {
     expect(bridge.request).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps full exports independent from paged logs and never serves partial HTML', async () => {
+    const signal = new AbortController().signal;
+    const size = (2 << 20) + 4;
+    const {media, bridge} = fixture(async (_effect, _op, raw) => {
+      const input = raw as {input?: {offset: number}; offset: number};
+      const offset = (input.input ?? input).offset;
+      const data = offset === (2 << 20) ? 'tail' : 'a'.repeat(256 << 10);
+      return {bytes:btoa(data), next_offset:offset + data.length, size, version:'v1', media_type:'text/plain'};
+    });
+    await expect(media.loadMessageFile!({path:'/report.html', signal, inline:true})).rejects.toMatchObject({code:'html_preview_deferred'});
+    expect(bridge.request).toHaveBeenCalledOnce();
+    const html = await media.loadMessageFile!({path:'/report.html', signal});
+    expect(html.textPage).toBeUndefined();
+    expect(html.size).toBe(size);
+    const page = await media.loadTaskFile!('thread', 'file.log', false, signal, {offset:2 << 20});
+    expect(page.textPage?.offset).toBe(2 << 20);
+    expect(await page.text()).toBe('tail');
+    const full = await media.loadTaskFile!('thread', 'file.log', false, signal, {complete:true});
+    expect(full.textPage).toBeUndefined();
+    expect(full.size).toBe(size);
+    expect(await full.slice(-4).text()).toBe('tail');
+  });
+
   it('rejects changed file versions and never presents a partial preview', async () => {
     const { media } = fixture(async (_effect, _op, input) => {
       const offset = (input as { input: { offset: number } }).input.offset;

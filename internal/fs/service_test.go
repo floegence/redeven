@@ -396,16 +396,36 @@ func entryByName(t *testing.T, entries []fsFileInfo, name string) fsFileInfo {
 func callReadFileStream(t *testing.T, svc *Service, path string) (fsReadFileStreamRespMeta, []byte) {
 	t.Helper()
 
+	return callReadFileStreamRequest(t, svc, fsReadFileStreamMeta{Path: path})
+}
+
+func TestServeReadFileRequireComplete(t *testing.T) {
+	root := t.TempDir()
+	svc := NewService(root)
+	path := filepath.Join(root, "report.html")
+	writeTestFile(t, path, "hello")
+	for _, tc := range []struct {
+		limit    int64
+		complete bool
+		want     string
+	}{{4, true, ""}, {4, false, "hell"}, {5, true, "hello"}} {
+		meta, body := callReadFileStreamRequest(t, svc, fsReadFileStreamMeta{Path: path, MaxBytes: tc.limit, RequireComplete: tc.complete})
+		if !meta.Ok || meta.FileSize != 5 || meta.Truncated != (tc.limit < 5) || string(body) != tc.want {
+			t.Fatalf("%+v: meta=%+v body=%q", tc, meta, body)
+		}
+	}
+}
+
+func callReadFileStreamRequest(t *testing.T, svc *Service, req fsReadFileStreamMeta) (fsReadFileStreamRespMeta, []byte) {
+	t.Helper()
 	serverConn, clientConn := net.Pipe()
 	defer serverConn.Close()
 	defer clientConn.Close()
-
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-
 	go svc.ServeReadFileStream(ctx, serverConn, &session.Meta{CanRead: true})
 
-	if err := writeJSONFrame(clientConn, fsReadFileStreamMeta{Path: path}); err != nil {
+	if err := writeJSONFrame(clientConn, req); err != nil {
 		t.Fatalf("WriteJSONFrame(request): %v", err)
 	}
 

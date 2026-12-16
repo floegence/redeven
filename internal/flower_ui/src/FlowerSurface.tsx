@@ -2949,7 +2949,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const resolve = (source: Parameters<NonNullable<MarkdownMediaProps['resolve']>>[0], signal: AbortSignal, itemID?: string) => {
         assertCurrent(signal);
         return resolveFlowerMarkdownMedia(source, signal, {
-          adapter, revealFile, threadID: owner, itemID, workingDirectory: directory, get copy() { return copy().chat.media; },
+          adapter, revealFile, threadID: owner, itemID, workingDirectory: directory,
+          openDeferred: path => {
+            const open = adapter.openMessageFile ?? openLoadedFile;
+            if (!open || !current() || props.engaged === false) return;
+            lastOpen?.abort();
+            lastOpen = new AbortController();
+            const signal = lastOpen.signal;
+            void open({path, action: 'preview', signal}).catch(error => {
+              if (!signal.aborted && current()) notifyThreadActionError(getErrorMessage(error));
+            });
+          }, get copy() { return copy().chat.media; },
           onActionError: error => notifyThreadActionError(getErrorMessage(error)),
         });
       };
@@ -2963,8 +2973,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         setAttachmentPreview({
           id: JSON.stringify(['message-file', filesystemScopeKey(), owner, target.path]),
           name: basenameFromAbsolutePath(target.path), mimeType: '', path: target.path, location: target.location,
-          load: signal => literal ? Promise.resolve(literal) : readMessageFilePreview(
-            load, target.path, signal, copy().chat.media, revealFile && (() => revealFile(target.path)),
+          load: (signal, read) => literal && read?.offset === undefined ? Promise.resolve(literal) : readMessageFilePreview(
+            load, target.path, signal, copy().chat.media, revealFile && (() => revealFile(target.path)), read,
           ),
         });
       });
@@ -9776,7 +9786,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const loadFile = props.adapter.loadMessageFile;
     if (!loadFile) return;
     captureSnapshotPreviewFocus();
-    setAttachmentPreview({ id, name, mimeType: '', load: signal => loadFile({ path, signal }) });
+    setAttachmentPreview({ id, name, mimeType: '', load: (signal, read) => readMessageFilePreview(loadFile, path, signal, copy().chat.media, undefined, read) });
   };
   const openQueuedPathPreview = async (
     target: Readonly<{ kind: 'file' | 'directory'; label: string; path: string }>,

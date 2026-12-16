@@ -12,7 +12,7 @@ import type { DesktopSecurityRequest, SecurityResult } from '../../shared/runtim
 import { computerManagementAdapter } from '../../../../internal/flower_ui/host/computerUseAdapter';
 import { computerFramePath } from '../../../../internal/flower_ui/host/computerFramePath';
 import { toolImagePath } from '../../../../internal/flower_ui/host/toolImagePath';
-import { messageFilePath } from '../../../../internal/flower_ui/host/messageFilePath';
+import { loadScopedPreview, type MessageTextPage } from '../../../../internal/flower_ui/host/messageFilePath';
 import { messageAttachmentPath } from '../../../../internal/flower_ui/host/messageAttachmentPath';
 import { COMPUTER_FRAME_RATE_KEY, computerFrameRate } from '../../../../internal/flower_ui/src/computerViewer';
 import type { DesktopCertificateRequest, DesktopCertificateReport } from '../../shared/desktopCertificate';
@@ -940,7 +940,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
       ),
       loadTaskFiles: (threadID, cursor, signal) => runtimeJSON(bridge, 'GET', '/_redeven_proxy/api/ai/threads/' + encodeURIComponent(threadID) + '/task-files' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), undefined, undefined, options.runtimeEnvironmentID, signal),
       loadTaskMaterials: (threadID, cursor, signal) => runtimeJSON(bridge, 'GET', '/_redeven_proxy/api/ai/threads/' + encodeURIComponent(threadID) + '/task-materials' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), undefined, undefined, options.runtimeEnvironmentID, signal),
-      loadTaskFile: (threadID, path, working, signal) => loadFlowerTaskFile(path, offset => runtimeJSON<FlowerTaskFileChunk>(bridge, 'GET', flowerTaskFilePath(threadID,path,working,offset), undefined, undefined, options.runtimeEnvironmentID, signal),signal),
+      loadTaskFile: (threadID, path, working, signal, read) => loadFlowerTaskFile(path, offset => runtimeJSON<FlowerTaskFileChunk>(bridge, 'GET', flowerTaskFilePath(threadID,path,working,offset), undefined, undefined, options.runtimeEnvironmentID, signal),signal,read),
       ...(options.downloadManager ? createFlowerDownloads(options.downloadManager, {
         readTaskFile: (threadID, path, working, offset, signal) => runtimeJSON<FlowerTaskFileChunk>(bridge, 'GET',
           flowerTaskFilePath(threadID, path, working, offset), undefined, undefined, options.runtimeEnvironmentID, signal),
@@ -1093,13 +1093,13 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
       }
       return new Blob([new Uint8Array(image.bytes)], { type: image.mime_type });
     },
-    loadMessageFile: async ({ path, signal }) => {
+    loadMessageFile: ({ path, signal, ...read }) => loadScopedPreview(path, read, signal, async url => {
       signal.throwIfAborted();
-      const media = await runtimeJSON<RuntimeFlowerMedia>(bridge, 'GET', messageFilePath(path), undefined, undefined, options.runtimeEnvironmentID, signal);
+      const media = await runtimeJSON<RuntimeFlowerMedia>(bridge, 'GET', url, undefined, undefined, options.runtimeEnvironmentID, signal);
       signal.throwIfAborted();
       if (!(media.bytes instanceof Uint8Array)) throw new Error('File preview is unavailable.');
       return new Blob([new Uint8Array(media.bytes)], { type: media.mime_type });
-    },
+    }, url => runtimeJSON<MessageTextPage>(bridge, 'GET', url, undefined, undefined, options.runtimeEnvironmentID, signal)),
     openMessageURL: options.openMessageURL,
     resolveCanonicalReference: async request => {
       if (Boolean(request.turn_id) === Boolean(request.queue_id)) throw new Error('Missing exact Flower reference scope.');

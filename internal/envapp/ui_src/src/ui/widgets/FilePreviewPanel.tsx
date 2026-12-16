@@ -13,6 +13,7 @@ import { WindowModal } from './WindowModal';
 import { useI18n } from '../i18n';
 
 export interface FilePreviewPanelProps {
+  controls?: import('../../../../../flower_ui/src/preview/PreviewReadControls').PreviewControls;
   location?: import('./FilePreviewContext').FilePreviewLocation;
   surface?: FilePreviewSurface;
   allowLocalWheel?: boolean;
@@ -104,6 +105,7 @@ export function FilePreviewPanel(props: FilePreviewPanelProps) {
             objectUrl={props.objectUrl}
             resourceUrl={props.resourceUrl}
             bytes={props.bytes}
+            controls={props.controls}
             truncated={props.truncated}
             loading={props.loading}
             error={props.error}

@@ -1,3 +1,4 @@
+import { isHTMLFile } from '../../../../../flower_ui/src/preview/filePreviewPolicy';
 import { loadFlowerTaskFile, openFlowerTaskFile, type FlowerTaskFileChunk } from "../downloads/flowerTaskFileDownload";
 import type { DownloadManager } from "../downloads/types";
 import type { FlowerSurfaceAdapter } from "../../../../../flower_ui/src";
@@ -45,9 +46,9 @@ export function automationFileNavigation(
         return loadMessageFile(input);
       }
       const target = { runID: current.id, path };
-      const blob = await loadFlowerTaskFile(path, offset => readAutomationFile(target, offset, input.signal), input.signal);
+      const blob = await loadFlowerTaskFile(path, offset => readAutomationFile(target, offset, input.signal), input.signal, input);
       // Flower's inline HTML contract consumes inert source, never a document URL.
-      return /\.html?$/iu.test(path) ? new Blob([blob], { type: "text/plain" }) : blob;
+      return isHTMLFile(path) ? blob.slice(0, blob.size, 'text/plain') : blob;
     },
     openMessageFile: async input => {
       input.signal?.throwIfAborted();

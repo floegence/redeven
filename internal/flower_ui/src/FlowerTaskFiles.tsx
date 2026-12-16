@@ -86,8 +86,8 @@ export function FlowerTaskFiles(props: {
   const openFile = (path: string, name: string, mime: string, temporary: boolean) => {
     const threadID = props.threadID;
     setPreview({ id: threadID + ':' + path, path, name, mimeType: mime,
-      load: signal => props.adapter.loadTaskFile ? props.adapter.loadTaskFile(threadID, path, temporary, signal)
-        : props.adapter.loadMessageFile!({ path, signal }),
+      load: (signal, read) => props.adapter.loadTaskFile ? props.adapter.loadTaskFile(threadID, path, temporary, signal, read)
+        : props.adapter.loadMessageFile!({ path, signal, ...read }),
       download: props.adapter.downloadTaskFile ? () => void download(path, () => props.adapter.downloadTaskFile!(threadID, path, temporary)) : undefined });
   };
   const materialTime = (value: string) => {

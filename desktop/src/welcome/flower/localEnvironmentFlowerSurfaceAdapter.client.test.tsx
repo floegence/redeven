@@ -365,6 +365,23 @@ describe('Local Environment Flower surface adapter', () => {
     }
   });
 
+  it('defers large inline files and reads a requested log section in the original environment', async () => {
+    const bridge = bridgeFor(() => ({offset: 2 << 20, size: (2 << 20) + 4, text:'tail'}));
+    const load = createLocalEnvironmentFlowerSurfaceAdapter(bridge, {runtimeEnvironmentID:'environment_files'}).loadMessageFile!;
+    const signal = new AbortController().signal;
+    vi.mocked(bridge.requestRuntimeFlower).mockResolvedValueOnce({ok:false, failureKind:'response', error:{
+      status:413, message:'Open to preview', code:'html_preview_deferred', data:{size:3 << 20},
+    }});
+    await expect(load({path:'/report.html', signal, inline:true})).rejects.toMatchObject({data:{size:3 << 20},code:'html_preview_deferred'});
+    expect(bridge.requestRuntimeFlower).toHaveBeenLastCalledWith(expect.objectContaining({path:'/_redeven_proxy/api/fs/file?path=%2Freport.html&preview=1&inline=1'}));
+    const result = await load({path:'/app.log',signal,offset:2 << 20});
+    expect(result.textPage?.offset).toBe(2 << 20);
+    expect(await result.text()).toBe('tail');
+    expect(bridge.requestRuntimeFlower).toHaveBeenLastCalledWith(expect.objectContaining({
+      path:'/_redeven_proxy/api/fs/file?path=%2Fapp.log&preview=1&text_offset=2097152',environment_id:'environment_files', read_id:expect.any(String),
+    }));
+  });
+
   it('loads local media through the bounded preview route and honors cancellation', async () => {
     const bytes = new Uint8Array([0, 128, 255]);
     const bridge = bridgeFor(() => ({ bytes, mime_type: 'video/mp4' }));

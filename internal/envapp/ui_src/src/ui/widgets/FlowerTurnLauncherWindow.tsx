@@ -20,6 +20,7 @@ import {
   type FilePreviewDescriptor,
 } from '../utils/filePreview';
 import { basenameFromPath, fileItemFromPath } from '../utils/filePreviewItem';
+import { TEXT_PAGE_BYTES, textPageBytes } from '../../../../../flower_ui/src/preview/filePreviewPolicy';
 import { getRedevenFilePreviewReadPlan } from '../file-preview/readPlan';
 import { useI18n, type EnvAppTranslationKey } from '../i18n';
 import { createFlowerTurnLauncherCopy } from '../flower/turnLauncherCopy';
@@ -180,117 +181,31 @@ function friendlyAttachmentPreviewError(error: unknown, copy: ReturnType<typeof 
   return copy.t('flowerTurnLauncher.preview.attachmentPreviewFailed');
 }
 
-async function buildFileLikeContextPreview(params: {
+function buildFileLikeContextPreview(params: {
   title: string;
   subtitle: string;
   item: FileItem;
-  name: string;
+  descriptor: FilePreviewDescriptor;
   bytes: Uint8Array<ArrayBuffer>;
-  truncated?: boolean;
-  helper?: string;
+  truncated: boolean;
   actionLabel?: string;
   onAction?: () => void;
   copy: ReturnType<typeof useI18n>;
-}): Promise<FlowerContextPreviewState> {
-  const descriptor = describeFilePreview(params.name);
-  const helperParts = params.helper ? [params.helper] : [];
-  const truncated = !!params.truncated;
-
-  if (descriptor.mode === 'html') {
-    if (truncated || params.bytes.length > getRedevenFilePreviewReadPlan(descriptor).maxBytes) {
-      return contextPreviewStateForMessage({ ...params, message: params.copy.t('flowerTurnLauncher.preview.documentTooLarge') });
-    }
-    return {
-      ...contextPreviewStateForText({ ...params, text: new TextDecoder('utf-8', { fatal: false }).decode(params.bytes) }),
-      descriptor,
-    };
+}): FlowerContextPreviewState {
+  const { descriptor, bytes, copy, truncated, ...base } = params;
+  if (descriptor.mode === 'text' || descriptor.mode === 'html' || descriptor.mode === 'markdown') {
+    return { ...base, descriptor, bytes, truncated, text: new TextDecoder().decode(bytes) };
   }
-
-  if (descriptor.mode === 'text') {
-    const preview = trimPreviewBody(new TextDecoder('utf-8', { fatal: false }).decode(params.bytes));
-    if (truncated) helperParts.push(params.copy.t('flowerTurnLauncher.preview.showingPartialContent'));
-    if (preview.truncated) helperParts.push(params.copy.t('flowerTurnLauncher.preview.showingFirstContentPart'));
-    return { ...contextPreviewStateForText({
-      title: params.title,
-      subtitle: params.subtitle,
-      item: params.item,
-      text: preview.body,
-      helper: helperParts.join(' ') || undefined,
-      actionLabel: params.actionLabel,
-      onAction: params.onAction,
-    }), bytes: params.bytes, truncated: truncated || preview.truncated };
+  if (['pdf', 'docx', 'pptx', 'xlsx'].includes(descriptor.mode)) {
+    return { ...base, descriptor, bytes };
   }
-
-  if (descriptor.mode === 'pdf' || descriptor.mode === 'docx' || descriptor.mode === 'pptx') {
-    if (truncated) {
-      return contextPreviewStateForMessage({
-        title: params.title,
-        subtitle: params.subtitle,
-        item: params.item,
-        message: descriptor.mode === 'pdf'
-          ? params.copy.t('flowerTurnLauncher.preview.pdfTooLarge')
-          : params.copy.t('flowerTurnLauncher.preview.documentTooLarge'),
-        helper: helperParts.join(' ') || undefined,
-      });
-    }
-    return {
-      title: params.title,
-      subtitle: params.subtitle,
-      item: params.item,
-      descriptor,
-      bytes: params.bytes,
-      helper: helperParts.join(' ') || undefined,
-      actionLabel: params.actionLabel,
-      onAction: params.onAction,
-    };
-  }
-
-  if (descriptor.mode === 'xlsx') {
-    if (truncated) {
-      return contextPreviewStateForMessage({
-        title: params.title,
-        subtitle: params.subtitle,
-        item: params.item,
-        message: params.copy.t('flowerTurnLauncher.preview.spreadsheetTooLarge'),
-        helper: helperParts.join(' ') || undefined,
-      });
-    }
-    return {
-      title: params.title,
-      subtitle: params.subtitle,
-      item: params.item,
-      descriptor,
-      bytes: params.bytes,
-      helper: helperParts.join(' ') || undefined,
-      actionLabel: params.actionLabel,
-      onAction: params.onAction,
-    };
-  }
-
-  if (isLikelyTextContent(params.bytes)) {
-    const preview = trimPreviewBody(new TextDecoder('utf-8', { fatal: false }).decode(params.bytes));
-    if (truncated) helperParts.push(params.copy.t('flowerTurnLauncher.preview.showingPartialContent'));
-    if (preview.truncated) helperParts.push(params.copy.t('flowerTurnLauncher.preview.showingFirstContentPart'));
-    return contextPreviewStateForText({
-      title: params.title,
-      subtitle: params.subtitle,
-      item: params.item,
-      text: preview.body,
-      helper: helperParts.join(' ') || undefined,
-      actionLabel: params.actionLabel,
-      onAction: params.onAction,
+  if (isLikelyTextContent(bytes)) {
+    const preview = trimPreviewBody(new TextDecoder().decode(bytes));
+    return contextPreviewStateForText({ ...base, text: preview.body,
+      helper: truncated || preview.truncated ? copy.t('flowerTurnLauncher.preview.showingPartialContent') : undefined,
     });
   }
-
-  return contextPreviewStateForMessage({
-    title: params.title,
-    subtitle: params.subtitle,
-    item: params.item,
-    message: params.copy.t('flowerTurnLauncher.preview.unavailableFileType'),
-    helper: helperParts.join(' ') || undefined,
-    actionLabel: params.actionLabel,
-    onAction: params.onAction,
-  });
+  return contextPreviewStateForMessage({ ...base, message: copy.t('flowerTurnLauncher.preview.unavailableFileType') });
 }
 
 export function FlowerTurnLauncherWindow(props: FlowerTurnLauncherWindowProps) {
@@ -354,6 +269,7 @@ export function FlowerTurnLauncherWindow(props: FlowerTurnLauncherWindowProps) {
 
   const openAttachmentPreview = async (
     action: Extract<FlowerTurnLauncherContextAction, { type: 'open_attachment_snapshot_preview' }>,
+    offset = 0,
   ) => {
     const seq = ++previewRequestSeq;
     const livePath = String(action.live_path ?? '').trim();
@@ -381,26 +297,38 @@ export function FlowerTurnLauncherWindow(props: FlowerTurnLauncherWindowProps) {
     }));
 
     try {
-      const plan = getRedevenFilePreviewReadPlan(descriptor);
+      const plan = getRedevenFilePreviewReadPlan(descriptor, action.file.name);
       const truncated = action.file.size > plan.maxBytes;
+      if (descriptor.mode === 'text' && !plan.rejectOversizedBeforeRead && truncated) {
+        const slice = action.file.slice(offset, offset + TEXT_PAGE_BYTES + 3);
+        const bytes = textPageBytes(await readBlobBytes(slice), offset);
+        if (seq !== previewRequestSeq) return;
+        updateContextPreview({ title: action.title, subtitle: action.subtitle, item, descriptor, actionLabel, onAction,
+          text: new TextDecoder('utf-8', { ignoreBOM: offset > 0 }).decode(bytes), truncated: true,
+          controls: { page: { offset, size: action.file.size }, seek: next => void openAttachmentPreview(action, next), cancel: closeContextPreview },
+        });
+        return;
+      }
+      if (truncated && plan.rejectOversizedBeforeRead) {
+        updateContextPreview(contextPreviewStateForMessage({ title: action.title, subtitle: action.subtitle, item, actionLabel, onAction,
+          message: i18n.t(descriptor.mode === 'pdf' ? 'flowerTurnLauncher.preview.pdfTooLarge'
+            : descriptor.mode === 'xlsx' ? 'flowerTurnLauncher.preview.spreadsheetTooLarge' : 'flowerTurnLauncher.preview.documentTooLarge'),
+        }));
+        return;
+      }
       const bytes = await readBlobBytes(truncated ? action.file.slice(0, plan.readBytes) : action.file);
       if (seq !== previewRequestSeq) return;
-      const nextPreview = await buildFileLikeContextPreview({
+      updateContextPreview(buildFileLikeContextPreview({
         title: action.title,
         subtitle: action.subtitle,
         item,
-        name: action.file.name || item.name,
+        descriptor,
         bytes,
         truncated,
         copy: i18n,
         actionLabel,
         onAction,
-      });
-      if (seq !== previewRequestSeq) {
-        revokeContextPreviewResources(nextPreview);
-        return;
-      }
-      updateContextPreview(nextPreview);
+      }));
     } catch (error) {
       if (seq !== previewRequestSeq) return;
       const message = friendlyAttachmentPreviewError(error, i18n);

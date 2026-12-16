@@ -33,9 +33,11 @@ The model sees the applicable `file_present` scope. Ordinary threads accept exis
 
 Verify identity/size/mtime and hash cancellably without copying or moving. Return title/path/MIME/size/hash/time and endpoint/thread/turn/run. Discover from canonical successes (50/page, 32 KiB each), across restart/Fork. No crawl/ledger. Size/mtime signal availability, not current digest. Automation adds `automation_run_id`/`run_path`; authorize exact run/thread and migrated alias. Cleanup excludes run outputs.
 
-Default listing to deliveries/uploads; Process files holds transients/tool images. Page on viewport demand (50 rows, 128-byte previews), traversing empty/search pages. Repeated cursor offers Retry. Pause for child/temporary preview. Retain rows/query/scroll on same-owner refresh/close and on failure; fence obsolete reads. Folder handoff closes. Env rich renderers; Desktop image/PDF/text/Markdown/opaque HTML or Download. `loadTaskFile` reauthorizes endpoint each 256 KiB; reject version/offset drift. Preview ≤20 MiB. Downloads stream; browser Blob still consumes memory.
+List deliveries/uploads by default and transients/tool images in Process files. Fetch 50 rows with 128-byte previews on viewport demand, crossing empty/search pages. Retry repeated cursors. Pause for child/temporary previews. Preserve rows/query/scroll across same-owner refresh, close and failure. Fence late reads. Close on folder handoff. Env uses rich renderers. Desktop offers image/PDF/text/Markdown/opaque HTML or Download.
 
-Material pagination uses the published bounded thread-item page contract. Its cursor carries the accepted leaf as an ancestor, so ordinary appends during a live turn remain pageable while a branch replacement invalidates the cursor. The Files dialog reserves its viewport height while pages and errors settle; temporary-file and process views keep their content-sized layout.
+`loadTaskFile` reauthorizes each 256 KiB and rejects offset/version drift. Require complete documents ≤20 MiB. For [paged text](../ui/file-preview-viewport-and-rendering.md#bounded-reads), read only the section and UTF-8 lookahead at the requested offset. Show progress and cancel on close. Streaming downloads still need browser Blob memory.
+
+The published thread-item cursor requires leaf ancestry, surviving appends and expiring on branch replacement. Reserve the Files viewport during paging/errors. Size temporary and process views to content.
 
 ## Downloads and panel
 

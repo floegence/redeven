@@ -1,5 +1,5 @@
 import { MarkdownPreviewUnavailable, safeMarkdownMediaURL, type MarkdownMediaSource } from '@floegence/floe-webapp-core/chat-media';
-import { HTML_FILE_PREVIEW_MAX_BYTES } from '../../htmlFilePreviewLimit';
+import { INLINE_HTML_BYTES, DOCUMENT_BYTES, PreviewTooLarge, SVG_BYTES, type PreviewRead } from '../../preview/filePreviewPolicy';
 import type { ResolvedMarkdownMedia } from '@floegence/floe-webapp-core/chat';
 import type { FlowerMarkdownMediaCopy } from './mediaCopy';
 import type { FlowerSurfaceAdapter } from '../../contracts/flowerSurfaceContracts';
@@ -67,23 +67,32 @@ function messageFileFailure(error: unknown, copy: FlowerMarkdownMediaCopy, revea
   }
 }
 
+export class DeferredHTMLPreview extends MarkdownPreviewUnavailable {
+  constructor(readonly size: number, readonly open: () => void, copy: FlowerMarkdownMediaCopy, reveal?: () => void) {
+    super(copy.previewHTML, reveal && { label: copy.revealInFolder, onSelect: reveal });
+  }
+}
+
 export async function readMessageFilePreview(
   load: NonNullable<FlowerSurfaceAdapter['loadMessageFile']>,
   path: string,
   signal: AbortSignal,
   copy: FlowerMarkdownMediaCopy,
   reveal?: () => void,
+  read?: PreviewRead,
 ): Promise<Blob> {
   signal.throwIfAborted();
   let blob: Blob;
   try {
-    blob = await load({ path, signal });
+    blob = await load({ path, signal, ...read });
   } catch (error) {
     signal.throwIfAborted();
+    if (read?.inline && error && typeof error === 'object' && 'status' in error && error.status === 413 && 'code' in error && error.code === 'html_preview_deferred') throw error;
+    if (error instanceof PreviewTooLarge && read?.inline) throw new MarkdownPreviewUnavailable(copy.htmlTooLarge, reveal && {label: copy.revealInFolder, onSelect: reveal});
     throw messageFileFailure(error, copy, reveal) ?? error;
   }
   signal.throwIfAborted();
-  if (blob.type.split(';', 1)[0] === 'image/svg+xml' && blob.size > 512 * 1024) {
+  if (blob.type.split(';', 1)[0] === 'image/svg+xml' && blob.size > SVG_BYTES) {
     throw new MarkdownPreviewUnavailable(copy.svgTooLarge, reveal && { label: copy.revealInFolder, onSelect: reveal });
   }
   return blob;
@@ -100,6 +109,7 @@ export async function resolveFlowerMarkdownMedia(
     copy: FlowerMarkdownMediaCopy;
     onActionError: (error: unknown) => void;
     revealFile?: (path: string) => void;
+    openDeferred?: (path: string) => void;
   }>,
 ): Promise<ResolvedMarkdownMedia> {
   const remote = safeMarkdownMediaURL(source.src ?? '');
@@ -126,7 +136,26 @@ export async function resolveFlowerMarkdownMedia(
     } else if (revealFile) {
       reveal = () => revealFile(path);
     }
-    blob = await readMessageFilePreview(context.adapter.loadMessageFile, path, signal, context.copy, reveal);
+    const defer = (size: number) => {
+      const activate = context.openDeferred ? () => context.openDeferred?.(path)
+        : open && (() => { void open({path, action: 'preview'}).catch(context.onActionError); });
+      if (activate && Number.isSafeInteger(size) && size > INLINE_HTML_BYTES && size <= DOCUMENT_BYTES) {
+        throw new DeferredHTMLPreview(size, activate, context.copy, reveal);
+      }
+      throw new MarkdownPreviewUnavailable(context.copy.htmlTooLarge, reveal && {label: context.copy.revealInFolder, onSelect: reveal});
+    };
+    try {
+      blob = await readMessageFilePreview(context.adapter.loadMessageFile, path, signal, context.copy, reveal,
+        source.kind === 'html' ? {inline: true} : undefined);
+    } catch (error) {
+      if (source.kind === 'html' && error && typeof error === 'object' && 'status' in error && error.status === 413 && 'code' in error && error.code === 'html_preview_deferred') {
+        const size = (error as {data?: {size?: number}}).data?.size;
+        if (typeof size === 'number' && Number.isSafeInteger(size) && size > INLINE_HTML_BYTES && size <= DOCUMENT_BYTES) defer(size);
+        throw new MarkdownPreviewUnavailable(context.copy.unavailable);
+      }
+      throw error;
+    }
+    if (source.kind === 'html' && blob.type.split(';', 1)[0] === 'text/plain' && blob.size > INLINE_HTML_BYTES) defer(blob.size);
   }
   signal.throwIfAborted();
   const folder = reveal && {
@@ -135,11 +164,11 @@ export async function resolveFlowerMarkdownMedia(
   };
   if (source.kind === 'html') {
     if (blob.type.split(';', 1)[0] !== 'text/plain') throw new MarkdownPreviewUnavailable(context.copy.unsupportedFile);
-    if (blob.size > HTML_FILE_PREVIEW_MAX_BYTES) {
+    if (blob.size > INLINE_HTML_BYTES) {
       throw new MarkdownPreviewUnavailable(context.copy.htmlTooLarge, reveal && { label: context.copy.revealInFolder, onSelect: reveal });
     }
     return {
-      htmlMaxBytes: HTML_FILE_PREVIEW_MAX_BYTES,
+      htmlMaxBytes: INLINE_HTML_BYTES,
       loadHTML: async () => blob.text(),
       ...(preview && { preview: { get label() { return context.copy.previewHTML; }, onSelect: preview } }),
       reveal: folder,

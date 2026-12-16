@@ -496,7 +496,8 @@ export function WorkbenchFilePreviewWidget(props: WorkbenchWidgetBodyProps) {
         objectUrl={controller.objectUrl()}
         resourceUrl={controller.resourceUrl()}
         bytes={controller.bytes()}
-        truncated={controller.truncated()}
+        controls={controller.controls}
+      truncated={controller.truncated()}
         loading={controller.loading()}
         error={controller.error()}
         errorType={controller.errorType()}

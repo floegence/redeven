@@ -5,7 +5,7 @@ import type { FlowerContextSnapshotPreviewProps } from '../../../../../flower_ui
 import { useI18n } from '../i18n';
 import { FALLBACK_TEXT_FILE_PREVIEW_DESCRIPTOR, type FilePreviewDescriptor } from '../utils/filePreview';
 import { fileItemFromPath } from '../utils/filePreviewItem';
-import { FilePreviewContent } from './FilePreviewContent';
+import { FilePreviewContent, type FilePreviewContentProps } from './FilePreviewContent';
 import { PreviewWindow } from './PreviewWindow';
 import { REDEVEN_WORKBENCH_TEXT_SELECTION_SCROLL_VIEWPORT_PROPS } from '../workbench/surface/workbenchTextSelectionSurface';
 
@@ -16,6 +16,7 @@ export type FlowerContextPreviewState = Readonly<{
   descriptor: FilePreviewDescriptor;
   text?: string;
   snapshot?: boolean;
+  controls?: FilePreviewContentProps['controls'];
   message?: string;
   objectUrl?: string;
   bytes?: Uint8Array<ArrayBuffer> | null;
@@ -78,7 +79,7 @@ export function FlowerContextPreviewWindow(props: { preview: FlowerContextPrevie
             {(preview) => (
               <Switch fallback={
                 <FilePreviewContent surface="window" showHeader={false}
-                  item={preview().item} descriptor={preview().descriptor} text={preview().text}
+                  item={preview().item} controls={preview().controls} descriptor={preview().descriptor} text={preview().text}
                   message={preview().message} objectUrl={preview().objectUrl} bytes={preview().bytes}
                   truncated={preview().truncated} loading={preview().loading} error={preview().error} />
               }>

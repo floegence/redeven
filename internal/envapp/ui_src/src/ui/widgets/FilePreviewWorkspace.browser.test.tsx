@@ -27,6 +27,14 @@ vi.mock('@floegence/floe-webapp-core', async original => ({ ...await original<ty
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.replaceChildren(); window.localStorage.clear(); vi.clearAllMocks(); });
 const file = (name: string, directory = '/workspace') => ({ id: directory + '/' + name, path: directory + '/' + name, name, type: 'file' as const });
+function byteReader(bytes: Uint8Array) {
+  let offset = 0;
+  return { readExactly: async (length: number) => {
+    const chunk = bytes.subarray(offset, offset + length);
+    offset += chunk.length;
+    return chunk;
+  }};
+}
 function mount(mode: 'light' | 'dark' = 'light') {
   let workspace!: FilePreviewWorkspace;
   transport.read.mockImplementation(async ({ path }: { path: string }) => {
@@ -35,7 +43,7 @@ function mount(mode: 'light' | 'dark' = 'light') {
     if (path.endsWith('.html')) text = '<h1>Persistent document</h1><input aria-label="Frame draft" />';
     if (path.endsWith('.svg')) text = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2030"><text y="40">Diagram</text></svg>';
     const bytes = new TextEncoder().encode(text);
-    return { meta: { content_len: bytes.length }, channel: { reader: { readExactly: async () => bytes }, close: vi.fn(), stream: { reset: vi.fn() } } };
+    return { meta: { content_len: bytes.length }, channel: { reader: byteReader(bytes), close: vi.fn(), stream: { reset: vi.fn() } } };
   });
   const host = document.createElement('div'); document.body.append(host);
   const sources = createFlowerContextSources();
@@ -48,6 +56,76 @@ function mount(mode: 'light' | 'dark' = 'light') {
   dispose = () => { renderDispose(); sources.dispose(); };
   return Object.assign(workspace, { contextSources: sources });
 }
+it.each([390, 1280])('pages a large log, searches one section and stays read-only at %i', async width => {
+  await page.viewport(width, 800);
+  const workspace = mount();
+  const total = (680 << 20) + 12;
+  transport.read.mockImplementation(async ({offset, maxBytes}) => {
+    const length = Math.min(total - offset, maxBytes);
+    const data = offset === (680 << 20) ? new TextEncoder().encode('last warning') : new Uint8Array(length).fill(97);
+    for (let i = 99; i < length; i+=100) data[i] = 10;
+    let position = 0;
+    return {meta:{file_size: total, content_len: length, truncated: offset + length < total}, channel:{
+      reader: {readExactly: async (size: number) => data.subarray(position, position += size)}, close: vi.fn(), stream:{reset:vi.fn()},
+    }};
+  });
+  await workspace.openPreview({...file('application.log'), size:total});
+  const ctrl = workspace.activeController();
+  expect(ctrl.canEdit()).toBe(false);
+  await expect.element(page.getByText('Read only · Find in this section', {exact:false})).toBeVisible();
+  expect(document.querySelectorAll('pre span').length).toBeLessThan(150);
+  const end = page.getByRole('button',{name:'File end', exact:true});
+  expect(end.element().getBoundingClientRect().right).toBeLessThanOrEqual(width);
+  await userEvent.click(end);
+  await expect.element(page.getByText('last warning')).toBeVisible();
+  expect(transport.read).toHaveBeenCalledTimes(2);
+  expect(transport.read).toHaveBeenLastCalledWith(expect.objectContaining({offset:680 << 20, maxBytes:(2 << 20)+3}));
+  expect(ctrl.canEdit()).toBe(false);
+  expect(ctrl.truncated()).toBe(true);
+  await userEvent.click(page.getByRole('button', {name:'Find',exact:true}));
+  await userEvent.fill(page.getByRole('searchbox'), 'warning');
+  await expect.element(page.getByText('1 / 1')).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(page.getByRole('button',{name:'Previous section'}));
+  await expect.poll(() => ctrl.controls?.page?.offset).toBe(678 << 20);
+  await userEvent.click(page.getByRole('button',{name:'File start'}));
+  await expect.poll(() => ctrl.controls?.page?.offset).toBe(0);
+  const input = page.getByRole('spinbutton', {name:'Section'});
+  await userEvent.fill(input, '5'); await userEvent.keyboard('{Enter}');
+  await expect.poll(() => ctrl.controls?.page?.offset).toBe(8 << 20);
+});
+
+it('cancels a stalled transfer and discards its late HTML bytes', async () => {
+  await page.viewport(1280, 800);
+  const workspace = mount();
+  let finish!: (bytes: Uint8Array) => void;
+  const reset = vi.fn();
+  const read = new Promise<Uint8Array>(resolve => { finish = resolve; });
+  transport.read.mockResolvedValueOnce({meta:{file_size: 5, content_len: 5}, channel:{reader:{readExactly: () => read}, close:vi.fn(), stream:{reset}}});
+  const loading = workspace.openPreview(file('report.html'));
+  await expect.element(page.getByRole('progressbar')).toBeVisible();
+  await userEvent.click(page.getByRole('button',{name:'Cancel',exact:true}));
+  await expect.element(page.getByText('Preview canceled')).toBeVisible();
+  expect(reset).toHaveBeenCalledOnce();
+  finish(new TextEncoder().encode('stale')); await loading;
+  expect(document.querySelector('iframe')).toBeNull();
+  expect(workspace.activeController().canEdit()).toBe(false);
+  await userEvent.click(page.getByRole('button',{name:'Retry',exact:true}));
+  await expect.poll(() => document.querySelector('iframe.html-preview-frame')).toBeTruthy();
+});
+
+it('offers download and folder instead of retry for an oversized report', async () => {
+  await page.viewport(390, 800);
+  const workspace = mount();
+  await workspace.openPreview({...file('large.html'),size:21 << 20});
+  await expect.element(page.getByText('Preview limit: 20 MiB',{exact:false})).toBeVisible();
+  expect(transport.read).not.toHaveBeenCalled();
+  expect(document.querySelector('iframe')).toBeNull();
+  await expect.element(page.getByRole('button',{name:'Open folder',exact:true})).toBeVisible();
+  await userEvent.click(page.getByRole('button',{name:'Download',exact:true}));
+  expect(transport.enqueue).toHaveBeenCalledOnce();
+});
+
 async function openFind() {
   await userEvent.click(page.getByRole('button', { name: 'More file actions', exact: true }));
   const item = page.getByRole('menuitem', { name: 'Find in file', exact: true });
@@ -143,7 +221,7 @@ it('opens the historical source citation at line 2232 and reuses the document fo
   const bytes = new TextEncoder().encode(automationSource);
   transport.read.mockImplementation(async ({ path: requested }) => {
     expect(requested).toBe(path);
-    return { meta: { content_len: bytes.length }, channel: { reader: { readExactly: async () => bytes }, close: vi.fn(), stream: { reset: vi.fn() } } };
+    return { meta: { content_len: bytes.length }, channel: { reader: byteReader(bytes), close: vi.fn(), stream: { reset: vi.fn() } } };
   });
   const checked: string[] = [];
   const adapter = createFlowerLinkedContextNavigation({ openFilePreview: workspace.openPreview, checkFileReadable: async requested => {
@@ -179,7 +257,7 @@ it('keeps a fitted image still in the floating window and restores it after scro
   canvas.width = 1440; canvas.height = 758;
   const blob = await new Promise<Blob>(resolve => canvas.toBlob(value => resolve(value!), 'image/png'));
   const bytes = new Uint8Array(await blob.arrayBuffer());
-  transport.read.mockResolvedValueOnce({ meta: { content_len: bytes.length }, channel: { reader: { readExactly: async () => bytes }, close: vi.fn(), stream: { reset: vi.fn() } } });
+  transport.read.mockResolvedValueOnce({ meta: { content_len: bytes.length }, channel: { reader: byteReader(bytes), close: vi.fn(), stream: { reset: vi.fn() } } });
   await workspace.openPreview(file('capture.png'));
   await expect.poll(() => document.querySelector<HTMLImageElement>('.image-preview-viewport img')?.naturalWidth).toBe(1440);
   const image = document.querySelector<HTMLImageElement>('.image-preview-viewport img')!;
@@ -221,7 +299,7 @@ it.each([
 ] as const)('opens %s search through More and finds document content', async (extension, url, query, count) => {
   await page.viewport(1280, 900); const workspace = mount();
   const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
-  transport.read.mockImplementationOnce(async () => ({ meta: { content_len: bytes.length }, channel: { reader: { readExactly: async () => bytes }, close: vi.fn(), stream: { reset: vi.fn() } } }));
+  transport.read.mockImplementationOnce(async () => ({ meta: { content_len: bytes.length }, channel: { reader: byteReader(bytes), close: vi.fn(), stream: { reset: vi.fn() } } }));
   await workspace.openPreview(file('search.' + extension));
   expect(document.querySelector('[data-floe-floating-window-titlebar] [data-redeven-preview-find]')).toBeNull();
   await openFind();
@@ -252,7 +330,7 @@ it.each(['csv', 'tsv', 'html'])('opens %s search through the same menu', async e
   await page.viewport(1280, 900); const workspace = mount();
   const text = extension === 'html' ? '<h1>Hello <b>world</b></h1><p>Hello world</p>' : 'name,id\nNeedle,0007';
   const bytes = new TextEncoder().encode(extension === 'tsv' ? text.replaceAll(',', '\t') : text);
-  transport.read.mockImplementationOnce(async () => ({ meta: { content_len: bytes.length }, channel: { reader: { readExactly: async () => bytes }, close: vi.fn(), stream: { reset: vi.fn() } } }));
+  transport.read.mockImplementationOnce(async () => ({ meta: { content_len: bytes.length }, channel: { reader: byteReader(bytes), close: vi.fn(), stream: { reset: vi.fn() } } }));
   await workspace.openPreview(file('search.' + extension));
   await openFind(); await expect.element(page.getByRole('searchbox')).toHaveFocus();
   await userEvent.fill(page.getByRole('searchbox'), extension === 'html' ? 'hello world' : 'Needle');
@@ -267,7 +345,7 @@ it.each(['csv', 'tsv', 'html'])('opens %s search through the same menu', async e
 it.each(['csv', 'xlsx'] as const)('keeps %s menu and keyboard search scoped without changing a narrow viewport', async extension => {
   await page.viewport(390, 844); const workspace = mount();
   const bytes = extension === 'xlsx' ? new Uint8Array(await (await fetch(xlsxURL)).arrayBuffer()) : new TextEncoder().encode('name,id\nNeedle,0007');
-  transport.read.mockImplementationOnce(async () => ({ meta: { content_len: bytes.length }, channel: { reader: { readExactly: async () => bytes }, close: vi.fn(), stream: { reset: vi.fn() } } }));
+  transport.read.mockImplementationOnce(async () => ({ meta: { content_len: bytes.length }, channel: { reader: byteReader(bytes), close: vi.fn(), stream: { reset: vi.fn() } } }));
   await workspace.openPreview(file('narrow.' + extension));
   await expect.element(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeEnabled();
   const body = document.querySelector<HTMLElement>('.flower-delimited-body')!;
@@ -622,7 +700,7 @@ it.each([{ width: 390, mode: 'light' as const }, { width: 1280, mode: 'light' as
   await page.viewport(width, 900); const workspace = mount(mode);
   transport.read.mockImplementation(async ({ path }: { path: string }) => {
     const bytes = new TextEncoder().encode('<style>html,body{margin:0;background:#0a1018;color:#eee}main{height:2400px;padding:24px}</style><main><h1>' + path + '</h1><input aria-label="Frame draft"></main><script>window.previewBoots=(window.previewBoots||0)+1</script>');
-    return { meta: { content_len: bytes.length }, channel: { reader: { readExactly: async () => bytes }, close: vi.fn(), stream: { reset: vi.fn() } } };
+    return { meta: { content_len: bytes.length }, channel: { reader: byteReader(bytes), close: vi.fn(), stream: { reset: vi.fn() } } };
   });
   await workspace.openPreview(file('one.html')); await workspace.openPreview(file('two.html'));
   await expect.poll(() => document.querySelectorAll('[data-floe-html-state="ready"]').length).toBe(2);
@@ -648,7 +726,7 @@ it('keeps late HTML reads local and makes rapid selection authoritative', async 
   expect(document.querySelector('.redeven-loading-curtain')).toBeNull();
   workspace.select('/workspace/ready.html');
   const bytes = new TextEncoder().encode('<h1>Late document</h1>');
-  complete({ meta: { content_len: bytes.length }, channel: { reader: { readExactly: async () => bytes }, close: vi.fn(), stream: { reset: vi.fn() } } });
+  complete({ meta: { content_len: bytes.length }, channel: { reader: byteReader(bytes), close: vi.fn(), stream: { reset: vi.fn() } } });
   await pending;
   await expect.poll(() => document.querySelectorAll('[data-floe-html-state="ready"]').length).toBe(2);
   expect(workspace.activeId()).toBe('/workspace/ready.html');

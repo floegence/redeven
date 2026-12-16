@@ -1,9 +1,10 @@
+import { isRichFilePreview } from '../../../../../flower_ui/src/preview/previewKinds';
 import type { FilePreviewDescriptor, PreviewMode } from '../utils/filePreview';
-import { HTML_FILE_PREVIEW_MAX_BYTES } from '../../../../../flower_ui/src/htmlFilePreviewLimit';
+import { DOCUMENT_BYTES, TEXT_PAGE_BYTES } from '../../../../../flower_ui/src/preview/filePreviewPolicy';
 
 export const REDEVEN_FILE_PREVIEW_LIMITS = {
-  defaultMaxBytes: 20 * 1024 * 1024,
-  textMaxBytes: HTML_FILE_PREVIEW_MAX_BYTES,
+  defaultMaxBytes: DOCUMENT_BYTES,
+  textMaxBytes: TEXT_PAGE_BYTES,
   sniffBytes: 64 * 1024,
 } as const;
 
@@ -36,7 +37,7 @@ export function getRedevenFilePreviewOversizedMessage(mode: PreviewMode): string
   }
 }
 
-export function getRedevenFilePreviewReadPlan(descriptor: FilePreviewDescriptor): RedevenFilePreviewReadPlan {
+export function getRedevenFilePreviewReadPlan(descriptor: FilePreviewDescriptor, name = ''): RedevenFilePreviewReadPlan {
   if (descriptor.mode === 'video' || descriptor.mode === 'audio') {
     return {
       strategy: 'resource',
@@ -47,12 +48,12 @@ export function getRedevenFilePreviewReadPlan(descriptor: FilePreviewDescriptor)
     };
   }
 
-  if (descriptor.mode === 'text' || descriptor.mode === 'html') {
+  if (descriptor.mode === 'text' && !isRichFilePreview(name)) {
     return {
       strategy: 'bytes',
       maxBytes: REDEVEN_FILE_PREVIEW_LIMITS.textMaxBytes,
       readBytes: REDEVEN_FILE_PREVIEW_LIMITS.textMaxBytes,
-      rejectOversizedBeforeRead: descriptor.mode === 'html',
+      rejectOversizedBeforeRead: false,
       oversizedMessage: getRedevenFilePreviewOversizedMessage(descriptor.mode),
     };
   }

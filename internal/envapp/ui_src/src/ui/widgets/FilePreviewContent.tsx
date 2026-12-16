@@ -1,8 +1,11 @@
-import { FilePreviewSearchScope } from './FilePreviewSearch';
+import { PagedTextPreview, PreviewLoading, previewSize, type PreviewControls } from '../../../../../flower_ui/src/preview/PreviewReadControls';
+import { taskFilesEnUS, type TaskFilesCopy } from '../../../../../flower_ui/src/taskFilesCopy';
+import { Button } from '@floegence/floe-webapp-core/ui';
+import { FilePreviewSearchScope, registerFilePreviewSearch } from './FilePreviewSearch';
 import { handlePreviewSearchShortcut } from './previewSearchShortcut';
 import type { FilePreviewErrorType } from './filePreviewErrorUtils';
 import type { BindPdfPreviewEditor } from './pdfPreviewEditor';
-import { Show, Suspense, createMemo, lazy } from 'solid-js';
+import { Match, Switch, Show, Suspense, createMemo, lazy } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
 import type { FileItem } from '@floegence/floe-webapp-core/file-browser';
 import { renderRedevenFilePreviewBody } from '../file-preview/rendererRegistry';
@@ -16,6 +19,7 @@ import { FilePreviewActions } from './FilePreviewActions';
 const ThemeImportAction = lazy(() => import('../file-preview/ThemeImportAction'));
 
 export interface FilePreviewContentProps {
+  controls?: PreviewControls;
   location?: import('./FilePreviewContext').FilePreviewLocation;
   /** Surface ownership for the preview shell. Window is reserved for desktop floating hosts. */
   surface?: FilePreviewSurface;
@@ -62,6 +66,7 @@ export interface FilePreviewContentProps {
 
 export function FilePreviewContent(props: FilePreviewContentProps) {
   const i18n = useI18n();
+  const copy = createMemo(() => Object.fromEntries(Object.keys(taskFilesEnUS).map(key => [key, i18n.t(('flowerSurface.taskFiles.' + key) as Parameters<typeof i18n.t>[0])])) as TaskFilesCopy);
   const resolvedError = () => props.error;
   const resolvedPath = () => String(props.item?.path ?? '').trim();
   const showHeader = () => props.showHeader !== false;
@@ -97,9 +102,31 @@ export function FilePreviewContent(props: FilePreviewContentProps) {
         {...REDEVEN_WORKBENCH_TEXT_SELECTION_SCROLL_VIEWPORT_PROPS}
         class={cn('redeven-file-preview-canvas relative flex-1 min-h-0 min-w-0', ownsViewport() ? 'overflow-hidden' : 'overflow-auto')}
       >
-        <Show when={!resolvedError()}>
-          {renderRedevenFilePreviewBody(props)}
-        </Show>
+        <Switch fallback={<Show when={!resolvedError()}>{renderRedevenFilePreviewBody(props)}</Show>}>
+          <Match when={props.loading && props.controls && !resolvedError()}>
+            <div class={props.descriptor.mode === 'html' ? 'redeven-html-preview-pending' : 'h-full'}>
+              <PreviewLoading copy={copy()} progress={props.controls?.progress} cancel={() => props.controls?.cancel()} />
+            </div>
+          </Match>
+          <Match when={props.controls?.canceled}>
+            <div class="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
+              {copy().previewCanceled}<Button size="sm" variant="outline" onClick={props.onRetry}>{copy().retry}</Button>
+            </div>
+          </Match>
+          <Match when={props.controls?.tooLarge}>
+            <div class="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-sm" role="alert">
+              <strong>{i18n.t('filePreview.errorFileTooLargeTitle')}</strong>
+              <span class="text-xs text-muted-foreground">{previewSize(props.controls!.tooLarge!)} · {copy().previewLimit}</span>
+              <div class="flex flex-wrap justify-center gap-1">
+                <Show when={props.onDownload}><Button size="sm" variant="primary" onClick={props.onDownload}>{copy().download}</Button></Show>
+                <Show when={props.onOpenParent}><Button size="sm" variant="ghost" onClick={props.onOpenParent}>{copy().folder}</Button></Show>
+              </div>
+            </div>
+          </Match>
+          <Match when={!resolvedError() && props.controls?.page} keyed>{page =>
+            <PagedTextPreview location={props.location} page={page} text={props.text ?? ''} copy={copy()} active={props.active} registerSearch={registerFilePreviewSearch} seek={offset => props.controls?.seek(offset)} />
+          }</Match>
+        </Switch>
 
         <Show when={resolvedError()}>
           <FilePreviewErrorState
@@ -114,7 +141,7 @@ export function FilePreviewContent(props: FilePreviewContentProps) {
         </Show>
 
         <RedevenLoadingCurtain
-          visible={!!props.loading && !resolvedError() && props.descriptor.mode !== 'html'}
+          visible={!props.controls && !!props.loading && !resolvedError() && props.descriptor.mode !== 'html'}
           eyebrow={i18n.t('filePreview.previewEyebrow')}
           message={props.message || i18n.t('filePreview.loadingFile')}
         />

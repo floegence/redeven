@@ -22,9 +22,9 @@ const fixture = (path = '/project/report.html'): TaskFiles => ({
   files: [
     {
       file_path: path,
-      name: 'report.html',
+      name: path.split('/').at(-1)!,
       title: 'Quarterly report',
-      mime: 'text/html',
+      mime: path.endsWith('.txt') ? 'text/plain' : 'text/html',
       size: 1024,
       sha256: 'a'.repeat(64),
       endpoint_id: 'runtime-one',
@@ -92,7 +92,7 @@ it('keeps deliverables usable and confirms only disposable cleanup at desktop an
     button('Preview').focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => preview.mock.calls.length === 1);
-    expect(preview).toHaveBeenCalledWith('one', '/project/report.html', false, expect.any(AbortSignal));
+    expect(preview).toHaveBeenCalledWith('one', '/project/report.html', false, expect.any(AbortSignal), expect.objectContaining({progress: expect.any(Function)}));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => !document.querySelector('.flower-task-file-preview-dialog'));
     button('Open folder').click();
@@ -655,7 +655,7 @@ for (const width of [1280, 390]) {
     const temporary = fileDialog().querySelector<HTMLButtonElement>('.flower-task-file-preview')!;
     temporary.focus(); temporary.click();
     await waitFor(() => document.querySelector('.flower-attachment-preview-text')?.textContent === 'print(1)');
-    expect(read).toHaveBeenCalledWith('one', '/state/task-files/one/scratch/helper.py', true, expect.any(AbortSignal));
+    expect(read).toHaveBeenCalledWith('one', '/state/task-files/one/scratch/helper.py', true, expect.any(AbortSignal), expect.objectContaining({progress: expect.any(Function)}));
     await userEvent.keyboard('{Escape}'); await waitFor(() => document.activeElement === temporary);
     expect(fileDialog().textContent).toContain(taskFilesEnUS.clean); expect(clean).not.toHaveBeenCalled();
     dialogButton(taskFilesEnUS.process).click();
@@ -665,7 +665,7 @@ for (const width of [1280, 390]) {
 
 it('retains search and filter while a failed preview retries or closes', async () => {
   const read = vi.fn().mockRejectedValueOnce(new Error('gone')).mockResolvedValue(new Blob(['Ready'], { type: 'text/plain' }));
-  renderFiles({ loadTaskFiles: async () => fixture(), loadTaskMaterials: async () => ({ items: [material()] }), loadTaskFile: read });
+  renderFiles({ loadTaskFiles: async () => fixture('/project/report.txt'), loadTaskMaterials: async () => ({ items: [material()] }), loadTaskFile: read });
   await waitFor(() => fileDialog()?.querySelectorAll('.flower-task-file-row').length === 2);
   dialogButton(taskFilesEnUS.results).click();
   const search = fileDialog().querySelector<HTMLInputElement>('input')!;

@@ -1,5 +1,6 @@
 import { createEffect, createSignal, onCleanup, Show, ErrorBoundary } from 'solid-js';
 import type { FlowerTaskFilePreviewContentProps } from '../../../../../flower_ui/src/FlowerTaskFilePreview';
+import { checkDocumentSize } from '../../../../../flower_ui/src/preview/filePreviewPolicy';
 import { FileMarkdown } from '../file-markdown/FileMarkdown';
 import { useMarkdownPreviewPreferences } from '../services/markdownPreviewPreferences';
 import { FilePreviewContent } from '../widgets/FilePreviewContent';
@@ -10,7 +11,7 @@ import { useI18n } from '../i18n';
 export function FlowerTaskFilePreviewContent(props: FlowerTaskFilePreviewContentProps) {
   const i18n = useI18n();
   const markdown = useMarkdownPreviewPreferences();
-  const [content, setContent] = createSignal<{ descriptor: FilePreviewDescriptor; bytes: Uint8Array<ArrayBuffer>; text: string; url: string }>();
+  const [content, setContent] = createSignal<{ descriptor: FilePreviewDescriptor; bytes?: Uint8Array<ArrayBuffer>; text: string; url: string }>();
   const [failed, setFailed] = createSignal(false);
   createEffect(() => {
     const blob = props.blob, name = props.name, mime = props.mime.toLowerCase().split(';', 1)[0].trim();
@@ -19,7 +20,12 @@ export function FlowerTaskFilePreviewContent(props: FlowerTaskFilePreviewContent
     void (async () => {
       let descriptor = describeFilePreview(name);
       if (descriptor.mode === 'binary' && (mime === 'text/html' || mime === 'application/xhtml+xml')) descriptor = { mode: 'html' };
-      if (descriptor.mode === 'html' && blob.size > 2 * 1024 * 1024) throw new Error('HTML preview exceeds 2 MiB');
+      if (descriptor.mode === 'html') {
+        checkDocumentSize(blob.size);
+        const text = await blob.text();
+        if (active) setContent({descriptor, text, url});
+        return;
+      }
       const bytes = new Uint8Array(await blob.arrayBuffer());
       if (descriptor.mode === 'binary') {
         if (mime.startsWith('image/')) descriptor = { mode: 'image' };
@@ -29,7 +35,7 @@ export function FlowerTaskFilePreviewContent(props: FlowerTaskFilePreviewContent
       }
       const text = isTextFilePreview(descriptor) ? new TextDecoder().decode(bytes) : '';
       if (!active) return;
-      url = URL.createObjectURL(new Blob([bytes], { type: mime || mimeFromExtDot(getExtDot(name)) || 'application/octet-stream' }));
+      if (['image', 'audio', 'video'].includes(descriptor.mode)) url = URL.createObjectURL(blob.type ? blob : blob.slice(0, blob.size, mimeFromExtDot(getExtDot(name))));
       setContent({ descriptor, bytes, text, url });
     })().catch(() => { if (active) setFailed(true); });
     onCleanup(() => { active = false; if (url) URL.revokeObjectURL(url); });

@@ -1,3 +1,5 @@
+import { readPreviewChunks } from '../../../../../flower_ui/src/preview/readPreviewChunks';
+import type { PreviewRead, PreviewBlob } from '../../../../../flower_ui/src/preview/filePreviewPolicy';
 import { describeFilePreview, getExtDot, isTextFilePreview, mimeFromExtDot } from '../utils/filePreview';
 import type { RuntimeDownloadSource } from './types';
 
@@ -33,15 +35,9 @@ export async function openFlowerTaskFile(
 export async function loadFlowerTaskFile(
   path: string,
   read: (offset: number) => Promise<FlowerTaskFileChunk>,
-  signal: AbortSignal,
-): Promise<Blob> {
-  const chunks: Uint8Array<ArrayBuffer>[] = [];
-  for await (const { bytes, size } of readFlowerTaskFileChunks(read, signal)) {
-    if (size > 20 * 1024 * 1024) throw new Error('File exceeds the preview size limit.');
-    chunks.push(bytes);
-  }
-  signal.throwIfAborted();
+  signal: AbortSignal, options: PreviewRead = {},
+): Promise<PreviewBlob> {
   const mime = mimeFromExtDot(getExtDot(path)) || (describeFilePreview(path).mode === 'markdown' ? 'text/markdown'
     : isTextFilePreview(describeFilePreview(path)) ? 'text/plain' : 'application/octet-stream');
-  return new Blob(chunks, { type: mime });
+  return readPreviewChunks(read, signal, options, path, mime);
 }

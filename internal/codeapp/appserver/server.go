@@ -2656,7 +2656,84 @@ var fsFileFallbackContentTypes = map[string]string{
 	".webm": "video/webm",
 }
 
-const htmlFilePreviewMaxBytes = 2 << 20
+const (
+	htmlFilePreviewMaxBytes = 20 << 20
+	inlineHTMLMaxBytes      = 2 << 20
+	previewTextPageBytes    = 2 << 20
+)
+
+// A rune that straddles a page boundary belongs to the page where it starts.
+// Validate both cuts, including the bytes before a nonzero offset.
+func servePreviewTextPage(w http.ResponseWriter, f *os.File, size int64, raw []string) {
+	offset, err := strconv.ParseInt(raw[0], 10, 64)
+	if len(raw) != 1 || err != nil || offset < 0 || offset > 1<<53-1 || strconv.FormatInt(offset, 10) != raw[0] {
+		http.Error(w, "invalid text offset", http.StatusBadRequest)
+		return
+	}
+	if offset >= size {
+		http.Error(w, "text offset out of range", http.StatusRequestedRangeNotSatisfiable)
+		return
+	}
+	if offset%previewTextPageBytes != 0 {
+		http.Error(w, "unaligned text offset", http.StatusBadRequest)
+		return
+	}
+	if offset > 0 {
+		// A printable suffix alone cannot establish that this is a text file.
+		var prefix [4096]byte
+		if _, err := f.ReadAt(prefix[:], 0); err != nil {
+			http.Error(w, "preview read failed", http.StatusInternalServerError)
+			return
+		}
+		end := len(prefix)
+		for end > 0 && !utf8.RuneStart(prefix[end-1]) {
+			end--
+		}
+		if end > 0 && !utf8.FullRune(prefix[end-1:]) {
+			end--
+		} else {
+			end = len(prefix)
+		}
+		if !validPreviewText(prefix[:end]) {
+			http.Error(w, "unsupported text preview", http.StatusUnsupportedMediaType)
+			return
+		}
+	}
+	start := max(int64(0), offset-3)
+	end := min(size, offset+previewTextPageBytes)
+	data := make([]byte, min(size, end+3)-start)
+	if _, err = f.ReadAt(data, start); err != nil {
+		http.Error(w, "preview read failed", http.StatusInternalServerError)
+		return
+	}
+	cut := func(index int64) int64 {
+		if index == int64(len(data)) || utf8.RuneStart(data[index]) {
+			return index
+		}
+		pos := index
+		for pos > 0 && index-pos < 3 && !utf8.RuneStart(data[pos]) {
+			pos--
+		}
+		_, n := utf8.DecodeRune(data[pos:])
+		if pos+int64(n) <= index {
+			return -1
+		}
+		return pos + int64(n)
+	}
+	lo, hi := cut(offset-start), cut(end-start)
+	if lo < 0 || hi < lo || !validPreviewText(data[lo:hi]) {
+		http.Error(w, "unsupported text preview", http.StatusUnsupportedMediaType)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"size": size, "offset": offset, "text": string(data[lo:hi])}})
+}
+
+func validPreviewText(data []byte) bool {
+	return utf8.Valid(data) && bytes.IndexFunc(data, func(char rune) bool { return char < ' ' && char != '\t' && char != '\r' && char != '\n' }) < 0
+}
 
 // handleFSServeFile serves a project file identified by the "path" query parameter.
 // Security: uses filesystem_scope so local preview cannot bypass configured roots.
@@ -2677,8 +2754,12 @@ func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
 
 	ct := fsFileContentType(resolvedPath)
 	preview := r.URL.Query().Get("preview") == "1"
+	if preview {
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+	}
 	svgPreview := preview && strings.EqualFold(filepath.Ext(resolvedPath), ".svg")
-	htmlPreview := preview && (strings.EqualFold(filepath.Ext(resolvedPath), ".html") || strings.EqualFold(filepath.Ext(resolvedPath), ".htm"))
+	htmlPreview := preview && (strings.EqualFold(filepath.Ext(resolvedPath), ".html") || strings.EqualFold(filepath.Ext(resolvedPath), ".htm") || strings.EqualFold(filepath.Ext(resolvedPath), ".xhtml"))
 	if htmlPreview {
 		ct = "text/plain; charset=utf-8"
 	}
@@ -2687,7 +2768,11 @@ func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unsupported file type", http.StatusUnsupportedMediaType)
 		return
 	}
-	if textPreview || svgPreview {
+	if preview && r.URL.Query().Has("inline") && !htmlPreview {
+		http.Error(w, "unsupported HTML preview", http.StatusUnsupportedMediaType)
+		return
+	}
+	if preview {
 		info, err := os.Stat(resolvedPath)
 		if err != nil {
 			status, message := fsListHTTPError(err)
@@ -2730,10 +2815,22 @@ func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
 			textPreview = false
 		}
 	}
+	if preview && !st.Mode().IsRegular() {
+		http.Error(w, "not a regular file", http.StatusConflict)
+		return
+	}
+	if offsets, ok := r.URL.Query()["text_offset"]; ok {
+		if !textPreview || r.URL.Query().Has("inline") {
+			http.Error(w, "unsupported text preview", http.StatusUnsupportedMediaType)
+			return
+		}
+		servePreviewTextPage(w, f, st.Size(), offsets)
+		return
+	}
 	if textPreview {
-		const maxTextBytes = 2 << 20
-		if !st.Mode().IsRegular() || st.Size() > maxTextBytes {
-			http.Error(w, "text preview unavailable", http.StatusRequestEntityTooLarge)
+		const maxTextBytes = previewTextPageBytes
+		if st.Size() > maxTextBytes {
+			writeJSON(w, http.StatusRequestEntityTooLarge, apiResp{ErrorCode: "text_preview_paged", Error: "Text requires paged preview"})
 			return
 		}
 		data, err := io.ReadAll(io.LimitReader(f, maxTextBytes+1))
@@ -2741,7 +2838,7 @@ func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "preview read failed", http.StatusInternalServerError)
 			return
 		}
-		if len(data) > maxTextBytes || !utf8.Valid(data) || bytes.IndexFunc(data, func(char rune) bool { return char < ' ' && char != '\t' && char != '\r' && char != '\n' }) >= 0 {
+		if len(data) > maxTextBytes || !validPreviewText(data) {
 			http.Error(w, "unsupported text preview", http.StatusUnsupportedMediaType)
 			return
 		}
@@ -2753,7 +2850,11 @@ func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if htmlPreview && st.Size() > htmlFilePreviewMaxBytes {
-		writeJSON(w, http.StatusRequestEntityTooLarge, apiResp{ErrorCode: "html_preview_too_large", Error: "HTML preview exceeds 2 MiB"})
+		writeJSON(w, http.StatusRequestEntityTooLarge, apiResp{ErrorCode: "html_preview_too_large", Error: "HTML preview exceeds 20 MiB", Data: map[string]int64{"size": st.Size()}})
+		return
+	}
+	if htmlPreview && r.URL.Query().Get("inline") == "1" && st.Size() > inlineHTMLMaxBytes {
+		writeJSON(w, http.StatusRequestEntityTooLarge, apiResp{ErrorCode: "html_preview_deferred", Error: "Open this HTML file to preview it", Data: map[string]int64{"size": st.Size()}})
 		return
 	}
 	if svgPreview {

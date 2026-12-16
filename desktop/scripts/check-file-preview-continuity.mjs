@@ -23,7 +23,22 @@ await session.run(async () => {
   const transport = { name: 'acceptance-file-transport', enforce: 'pre',
     resolveId(source, importer) { if (source.endsWith('/utils/fileStreamReader') && importer?.endsWith('/createFilePreviewController.ts')) return '\0acceptance-file-transport'; },
     load(id) { if (id !== '\0acceptance-file-transport') return;
-      return `export async function openReadFileStreamChannel({path}) { const test=window.filePreviewAcceptance; test.reads++; const bytes=test.files.get(path); if(!bytes)throw new Error('Missing acceptance file');let offset=0;return {meta:{content_len:bytes.length},channel:{reader:{readExactly:async length=>{const value=bytes.slice(offset,offset+length);offset+=length;return value}},close:async()=>{},stream:{reset(){}}}};}`;
+      return `export async function openReadFileStreamChannel({path, offset, maxBytes, requireComplete}) {
+        const test = window.filePreviewAcceptance;
+        test.reads++;
+        const bytes = test.files.get(path);
+        if (!bytes) throw new Error('Missing acceptance file');
+        const truncated = bytes.length - offset > maxBytes;
+        const length = truncated && requireComplete ? 0 : Math.min(bytes.length - offset, maxBytes);
+        const request = {path, offset, length, consumed: 0};
+        (test.requests ??= []).push(request);
+        return {meta:{content_len:length,file_size:bytes.length,truncated},channel:{reader:{readExactly:async count=>{
+          if (request.consumed + count > length) throw new Error('Read outside authorized section');
+          const start = offset + request.consumed;
+          request.consumed += count;
+          return bytes.subarray(start, start + count);
+        }},close:async()=>{},stream:{reset(){}}}};
+      }`;
     } };
   await build({ ...welcomeConfig, configFile: false, root: path.join(root, 'desktop/scripts/fixtures'), base: './', logLevel: 'warn', plugins: [...welcomeConfig.plugins, pdfAssetsPlugin(), transport],
     build: { outDir: dist, emptyOutDir: true, rolldownOptions: { input: path.join(root, 'desktop/scripts/fixtures/file-preview-workspace.html') } } });
@@ -234,6 +249,31 @@ await session.run(async () => {
       await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'More file actions');
       report.checks.push({ menuSearch: document.name, matches: document.count, viewportUnchanged: true });
     }
+    await page.evaluate(() => window.filePreviewAcceptance.close());
+    await page.waitForSelector('[data-preview-document]', {state:'detached'});
+    const openLarge = (name, size, tail) => page.evaluate(({name, size, tail}) => {
+      const bytes = new Uint8Array(size).fill(32);
+      if (name.endsWith('.log')) for (let i = 99; i < size; i += 100) bytes[i] = 10;
+      const end = new TextEncoder().encode(tail);
+      bytes.set(end, size - end.length);
+      return window.filePreviewAcceptance.open(name, bytes);
+    }, {name, size, tail});
+    const limit = 20 << 20;
+    await openLarge('limit.html', limit, '<p>End of report</p>');
+    const frame = page.locator('iframe.html-preview-frame');
+    await frame.contentFrame().getByText('End of report').waitFor();
+    assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-pointer-lock');
+    await openLarge('over.html', limit + 1, '<p>Not rendered</p>');
+    const rejected = page.locator('[data-preview-document="/acceptance/over.html"]');
+    await rejected.getByText('Preview limit: 20 MiB', {exact:false}).waitFor();
+    assert.equal(await rejected.locator('iframe').count(), 0);
+    await openLarge('events.log', (6 << 20) + 12, 'last warning');
+    await page.getByRole('button', {name:'File end', exact:true}).click();
+    await page.getByText('last warning', {exact:true}).waitFor();
+    const reads = await page.evaluate(() => window.filePreviewAcceptance.requests.slice(-4));
+    assert.deepEqual(reads.map(({offset, consumed}) => [offset,consumed]), [[0,limit],[0,0],[0,(2 << 20)+3],[6 << 20,12]]);
+    report.checks.push({largeFileReads: reads, sandboxedHTML: true, pagedLogTail: true});
+    await page.screenshot({path:path.join(output, 'log-tail.png')});
     const sources = process.env.REDEVEN_ACCEPTANCE_HTML ? JSON.parse(process.env.REDEVEN_ACCEPTANCE_HTML) : [];
     if (sources.length) {
       assert.equal(sources.length,2);

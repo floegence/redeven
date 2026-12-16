@@ -65,7 +65,8 @@ describe('createFilePreviewController', () => {
     try {
       await controller.openPreview(file);
       expect(controller.descriptor().mode).toBe(truncated ? 'unsupported' : 'pptx');
-      expect(Array.from(controller.bytes()!)).toEqual(Array.from(new TextEncoder().encode('PK synthetic presentation')));
+      if (truncated) expect(controller.bytes()).toBeNull();
+      else expect(Array.from(controller.bytes()!)).toEqual(Array.from(new TextEncoder().encode('PK synthetic presentation')));
       expect(controller.editing()).toBe(false);
       if (truncated) expect(controller.message()).toBe('This presentation is too large to preview.');
     } finally { dispose(); }
@@ -84,7 +85,8 @@ describe('createFilePreviewController', () => {
     try {
       await controller.openPreview(file);
       expect(controller.descriptor().mode).toBe(truncated ? 'unsupported' : 'xlsx');
-      expect(Array.from(controller.bytes()!)).toEqual(Array.from(new TextEncoder().encode(data)));
+      if (truncated) expect(controller.bytes()).toBeNull();
+      else expect(Array.from(controller.bytes()!)).toEqual(Array.from(new TextEncoder().encode(data)));
       expect(controller.error()).toBeNull();
       expect(controller.canEdit()).toBe(false);
     } finally { dispose(); }
@@ -303,7 +305,7 @@ describe('createFilePreviewController', () => {
   });
 
   it.each([true, false])('rejects incomplete HTML without executing a partial document (known size: %s)', async knownSize => {
-    const file = { id: '/report.html', name: 'report.html', path: '/report.html', type: 'file', size: knownSize ? 3 * 1024 * 1024 : undefined } satisfies FileItem;
+    const file = { id: '/report.html', name: 'report.html', path: '/report.html', type: 'file', size: knownSize ? 21 * 1024 * 1024 : undefined } satisfies FileItem;
     const channel = createTextChannel('<script>incomplete', true);
     openReadFileStreamChannelMock.mockResolvedValue(channel);
     let controller!: ReturnType<typeof createFilePreviewController>;
@@ -593,6 +595,8 @@ describe('createFilePreviewController', () => {
         path: '/workspace/demo.ts',
         offset: 0,
         maxBytes: expect.any(Number),
+        signal: expect.any(AbortSignal),
+        requireComplete: false,
       });
       expect(controller.loading()).toBe(false);
       expect(controller.error()).toBe(null);

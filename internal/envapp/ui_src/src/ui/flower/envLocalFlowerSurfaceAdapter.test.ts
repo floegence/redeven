@@ -403,6 +403,22 @@ describe('Env local Flower surface adapter', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('distinguishes inline requests, authorized text pages and terminal HTTP failures', async () => {
+    const load = createEnvLocalFlowerSurfaceAdapter({envPublicID:'env_media',envLabel:'Files',rpc:{ai:{}} as any}).loadMessageFile!;
+    const signal = new AbortController().signal;
+    fetchMock.mockResolvedValueOnce(Response.json({ok:false,error_code:'html_preview_deferred',data:{size:3 << 20}},{status:413}));
+    await expect(load({path:'/a.html',signal,inline:true})).rejects.toMatchObject({code:'html_preview_deferred',data:{size:3 << 20}});
+    expect(fetchMock).toHaveBeenLastCalledWith(expect.stringContaining('&preview=1&inline=1'),expect.objectContaining({signal}));
+    fetchMock.mockResolvedValueOnce(Response.json({ok:false,error_code:'text_preview_paged'},{status:413}))
+      .mockResolvedValueOnce(Response.json({ok:true,data:{offset:0,size:3 << 20,text:'first page'}}));
+    const page = await load({path:'/file.log',signal});
+    expect(page.textPage).toEqual({offset:0,size:3 << 20});
+    expect(fetchMock).toHaveBeenLastCalledWith(expect.stringContaining('&preview=1&text_offset=0'),expect.objectContaining({signal}));
+    fetchMock.mockResolvedValueOnce(new Response(null,{status:403}));
+    await expect(load({path:'/file.log',signal,offset:2 << 20})).rejects.toMatchObject({status:403});
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
   it('loads media through authenticated preview reads and preserves cancellation', async () => {
     const blob = new Blob(['preview'], { type: 'text/plain' });
     fetchMock.mockResolvedValueOnce({ ok: true, blob: async () => blob });

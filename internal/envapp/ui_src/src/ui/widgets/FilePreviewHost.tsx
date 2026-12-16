@@ -140,6 +140,7 @@ export function FilePreviewDocument(props: { controller: FilePreviewController; 
       objectUrl={filePreview.controller.objectUrl()}
       resourceUrl={filePreview.controller.resourceUrl()}
       bytes={filePreview.controller.bytes()}
+      controls={filePreview.controller.controls}
       truncated={filePreview.controller.truncated()}
       loading={filePreview.controller.loading()}
       error={filePreview.controller.error()}

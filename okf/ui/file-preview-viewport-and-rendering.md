@@ -3,42 +3,48 @@ type: UI Contract
 title: File preview rendering, formats and viewport
 tags: [ui, files, preview, viewport, rendering]
 lifecycle: contract
-reviewed_at: "2026-11-25"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Product owns source/authority/modes; released renderers own parsing/layout. More/headerless Find is a bounded overlay without viewport movement. Active-document keyboard/menu/content share ownership and restore focus. Local errors retain original bytes/Retry; switching themes,documents or windows never silently changes permissions.
+Redeven authorizes each source and mode. Published renderers parse and lay out documents. Keyboard, menu and content actions follow the active document and restore focus. Local errors retain original bytes and Retry. Theme, window and document changes never grant permissions.
 
 # Contract
 
 ## Viewport and formats
 
-[Floating layers](env-app-floating-layer-order.md) clamp controls with local scroll. Fit uses local CSS extent minus padding/scrollbar, not transformed canvas. Center the whole fitted image even at fractional sizes; actual/manual zoom scrolls to all edges. Fence one PDF/PPTX renderer per page. Published renderers own layout, including native PDF layers and Word math.
+[Layers](env-app-floating-layer-order.md) clamp controls and scroll locally. Fit to CSS extent excluding padding and scrollbars, ignoring canvas transforms. Center fractional fits. Actual and manual zoom reach every edge. Fence one renderer per PDF/PPTX page. Keep native PDF layers and Word math.
 
-More/Mod+F searches the active text, code, Markdown, PDF, Office, HTML or sheet document, not media. Literal case-insensitive counts/navigation and Enter/Shift+Enter/Escape must not replace nodes, select controls or reflow content. Reset on replacement; Escape closes Find first. Use native Monaco/PDF/sheet search, all-slide PPTX index, DOCX ranges and private HTML channel.
+More/Mod+F opens a bounded overlay for text, code, Markdown, PDF, Office, HTML and sheets. Count and navigate literal case-insensitive matches with Enter/Shift+Enter without replacing nodes, selecting controls or shifting content. Escape closes Find first. Reset on replacement. Use native Monaco/PDF/sheet search, all-slide PPTX index, DOCX ranges and private HTML channel.
 
-Lazy `@silurus/ooxml` opens copied XLSX/CSV/TSV via `XlsxWorkbook.load` and `XlsxSheetViewer.fromWorkbook`. Only visible sheets; upstream owns styles/merges/cache/comments. No ExcelJS, artificial 200×50 truncation or legacy binary Office fallback. Serialize/fence file/sheet/query. Use `findNext`, `setSelection`, `matchIndex` and `total`; distinguish match from selection. Delimited source/table preserves zeros, long IDs and formula literals. Edit/truncated uses source; encoding is table-only. Limits: 20 MiB, 100,000 rows, 1M cells, 64 MiB UTF-8, 128 MiB JSON. Disable links/GoogleFonts; comments XLSX only. Dispose viewer before workbook; retain errors. DOCX commits off-DOM by identity. Verify published license/router/WASM hashes; reject unknown. Build size is not installer size.
+Lazy `@silurus/ooxml` opens copied XLSX/CSV/TSV with `XlsxWorkbook.load` and `XlsxSheetViewer.fromWorkbook`. Show visible sheets with published styling, merges, cache and XLSX comments. Exclude ExcelJS, 200×50 clipping, legacy binary formats, links and GoogleFonts. Serialize and fence file/sheet/query. Keep `findNext`, `matchIndex` and `total` distinct from `setSelection`. Preserve zeros, long IDs and formula literals across source/table. Encoding applies to tables only. Edit and truncated views use source. Enforce 20 MiB, 100,000 rows, 1M cells, 64 MiB UTF-8 and 128 MiB JSON. Dispose viewer before workbook and retain errors. Commit DOCX off-DOM by identity. Require known license/router/WASM hashes. Measure installer size separately.
 
-Contents starts closed, resets per document, closes on jump and disables without headings. Floe/Pele own diagrams. Flat reading canvas defaults to shell roles; `file-preview-background` and `file-preview-foreground` override independently. Include Markdown margins, honor quote colors and semantic alerts. Only surrounds change for authored HTML, PDF, Office, media and Monaco. Chrome never consumes reading roles. Text contrast ≥4.5:1; theme changes preserve scroll/focus and DOM.
+Contents starts closed per document, closes on jump and requires headings. Floe/Pele own diagrams. Flat canvas uses shell roles with independent `file-preview-background` and `file-preview-foreground` overrides. Include Markdown margins, quotes and semantic alerts. Exclude chrome and authored HTML/PDF/Office/media/Monaco interiors. Preserve ≥4.5:1 text contrast, scroll, focus and DOM across themes.
+
+## Bounded reads
+
+Both hosts use [shared budgets](../../internal/flower_ui/src/preview/filePreviewPolicy.ts). Reject known oversize before transfer. Authorized fs/read_file with `require_complete` returns only size and truncation metadata above the remaining byte budget. Show delayed progress, Cancel and Retry for cancellation or transient errors. Ignore late results. Offer authorized download or folder actions at hard limits.
+
+Text, code and logs above 2 MiB use aligned read-only 2 MiB sections with direct, first and last jumps. Find stays local. Finish each UTF-8 character where it starts with ≤3 lookahead bytes. Avoid guessed line numbers. Reauthorize each `text_offset` on `text_preview_paged` routes. Page verified attachments locally.
 
 ## Conversation tables
 
-Keep authorized refs in cells; render deduped rich previews below each table at conversation width. Resize retains owner. Resolve message links from conversation directory, document links from source document, without new authority.
+Keep authorized references in cells and deduplicate full-width previews below. Preserve ownership on resize. Resolve relative to the conversation or source document without expanding access.
 
 ## HTML
 
-Case-insensitive HTML/HTM/XHTML uses opaque allow-scripts/allow-pointer-lock/no-referrer iframe in every host/attachments,never shell DOM/auth navigation. Existing placement reuses same file. Fill reading area/internal scroll,inactive frame inert to all input,unrelated updates retain document. Revision-fenced load opportunities prove presentation,not idle;pending feedback delays only notice. Loaded tabs don't reload,replacement fences messages/links. Pause inactive media,no autoplay/forced canvas suspension on return. Preserve CSP/size,attachment snapshots2MiB/read-only/no live reread.
+HTML/HTM/XHTML (case-insensitive) always uses a full-pane, internally scrolling opaque iframe with allow-scripts, allow-pointer-lock and no-referrer. Keep CSP through 20 MiB. Never mount prefixes or use shell DOM or authenticated navigation. [Inline limits](flower-inline-media.md) apply in chat. Source edits require write access and ≤2 MiB. Attachment snapshots stay immutable.
 
-Floe owns gesture-activated pointer lock/private bootstrap. Inactive/blur/minimize releases (including Desktop backgroundThrottling=false),return needs fresh gesture. First Escape releases before Find/window. Localized3s opaque hint moves no content;retain iframe/game. Existing source edit still requires write.
+Reuse placement and loaded frames across unrelated changes. Fence presentation, messages and links by revision. Load opportunities prove presentation only. Delay pending notices only. Inactive frames reject input and pause media. Avoid autoplay and forced canvas suspension. Floe owns private bootstrap and gesture-only pointer lock. Release on blur, inactivity, minimize (even with Desktop backgroundThrottling=false) or first Escape before Find/window. Require a new gesture. Localize the opaque 3s hint without moving content or replacing the game.
 
 ## PPTX
 
-Lazy published Floe/pptx loads only slides,opens directly,warning only for actual disabled/incomplete content. Distribute original licenses/ECMA/dependency/MPL source.
+Lazy Floe/pptx opens slides directly. Warn only for disabled or incomplete content. Ship original licenses, ECMA, dependency and MPL source.
 
 # Boundaries
 
-[Window actions](file-preview-window-actions.md) owns draft/close. Forged/sibling/synthetic/retired messages grant no actions;navigation grants no adjacent assets/editor. Preserve attachment/edit/wheel boundaries.
+[Window actions](file-preview-window-actions.md) own drafts and close. Reject forged, sibling, synthetic and retired actions. Navigation grants no adjacent asset or editor access. Preserve wheel and attachment boundaries.
 
 # Evidence
 
-November13 production HtmlPreviewPane,Floe0.101.23/Chromium/Electron45.1 private3D fixture passed real lock/camera/Escape/visibility/minimize/retention/cleanup;not full Flower or latency. check-office-preview covers offline formats/search/sheets/nativePDF,not Office/installer parity. Private workbook reproduced ExcelJS4.4 comment crash but unchanged4visible sheets rendered via OOXML;generated fixture covers comments/hidden sheets/merges/literal IDs/cache/BA301. Git retains fixture hashes;private bytes excluded.
+November 13 private 3D fixture passed lock, camera, Escape, visibility, minimize, retention and cleanup in production HtmlPreviewPane (Floe 0.101.23, Chromium, Electron 45.1). Flower and latency remain separate. check-office-preview covers offline formats, search, sheets and native PDF. Office and installer parity remain separate. OOXML rendered all four visible sheets from a private ExcelJS 4.4 comment crash. Generated tests cover comments, hidden sheets, merges, literal IDs, cache and BA301. Git retains hashes only.

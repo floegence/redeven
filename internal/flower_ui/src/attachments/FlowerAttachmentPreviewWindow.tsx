@@ -1,4 +1,5 @@
-import { MarkdownPreviewUnavailable } from '@floegence/floe-webapp-core/chat-media';
+import { LoadedFilePreview } from '../preview/LoadedFilePreview';
+import { isHTMLFile, type PreviewLoader } from '../preview/filePreviewPolicy';
 import { SandboxedHtmlFrame } from '@floegence/floe-webapp-core/html-preview';
 import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
 import type { Component } from 'solid-js';
@@ -9,7 +10,7 @@ import { isRichFilePreview } from '../preview/previewKinds';
 import type { TaskFilesCopy } from '../taskFilesCopy';
 const FlowerRichFilePreview = lazy(() => import('../preview/FlowerRichFilePreview').then(module => ({ default: module.FlowerRichFilePreview })));
 import { cn, deepActiveElement } from '@floegence/floe-webapp-core';
-import { Button, FloatingWindow, RetainedPanel, WindowTabs } from '@floegence/floe-webapp-core/ui';
+import { FloatingWindow, RetainedPanel, WindowTabs } from '@floegence/floe-webapp-core/ui';
 
 export type FlowerAttachmentPreviewSource = Readonly<{
   id: string;
@@ -17,7 +18,7 @@ export type FlowerAttachmentPreviewSource = Readonly<{
   location?: FilePreviewLocation;
   name: string;
   mimeType: string;
-  load: (signal: AbortSignal) => Promise<Blob>;
+  load: PreviewLoader;
 }>;
 
 type FlowerAttachmentPreviewWindowProps = Readonly<{
@@ -54,7 +55,7 @@ function mimeEssence(value: string): string {
 
 function previewKind(mimeType: string, name = ''): 'image' | 'pdf' | 'text' | 'html' | 'unsupported' {
   const essence = mimeEssence(mimeType);
-  if (/\.(html?|xhtml)$/i.test(name) || essence === 'text/html' || essence === 'application/xhtml+xml') return 'html';
+  if (isHTMLFile(name, essence)) return 'html';
   if (essence.startsWith('image/')) return 'image';
   if (essence === 'application/pdf') return 'pdf';
   if (essence === 'text/plain' || essence === 'text/markdown') return 'text';
@@ -62,130 +63,46 @@ function previewKind(mimeType: string, name = ''): 'image' | 'pdf' | 'text' | 'h
 }
 
 const AttachmentPreviewPanel: Component<FlowerAttachmentPreviewWindowProps & { source: FlowerAttachmentPreviewSource; location?: FilePreviewLocation; open: boolean; active: boolean }> = (props) => {
-  const [loading, setLoading] = createSignal(false);
-  const [revision, setRevision] = createSignal(0);
-  const [error, setError] = createSignal<Error>();
-  const failure = createMemo(() => {
-    const reason = error();
-    return reason instanceof MarkdownPreviewUnavailable ? reason : undefined;
-  });
-  const [resolvedMimeType, setResolvedMimeType] = createSignal('');
-  const [objectURL, setObjectURL] = createSignal('');
-  const [text, setText] = createSignal('');
-  const [sourceText, setSourceText] = createSignal(false);
-  const [blob, setBlob] = createSignal<Blob>();
-  let activeObjectURL = '';
-  let loadingController: AbortController | undefined;
-  createEffect(() => { if (!props.open) loadingController?.abort(); });
-
-  const clearContent = () => {
-    if (activeObjectURL) URL.revokeObjectURL(activeObjectURL);
-    activeObjectURL = '';
-    setObjectURL('');
-    setText('');
-    setSourceText(false);
-    setBlob(undefined);
-    setResolvedMimeType('');
-    setError(undefined);
-  };
-
-  createEffect(() => {
-    const source = props.source;
-    revision();
-    clearContent();
-    if (!source) {
-      setLoading(false);
-      return;
-    }
-    const controller = new AbortController();
-    loadingController = controller;
-    setLoading(true);
-    void source.load(controller.signal).then(async (blob) => {
-      if (controller.signal.aborted) return;
-      const mimeType = mimeEssence(blob.type) || mimeEssence(source.mimeType);
-      if (previewKind(mimeType, source.name) === 'html' && blob.size > 2 * 1024 * 1024) throw new Error(props.unavailableLabel);
-      setResolvedMimeType(mimeType);
-      setBlob(blob);
-      if ((previewKind(mimeType, source.name) === 'text' || previewKind(mimeType, source.name) === 'html') && !isRichFilePreview(source.name)) {
-        const content = await blob.text();
-        if (controller.signal.aborted) return;
-        setText(content);
-      } else if (source.path && previewKind(mimeType, source.name) === 'unsupported' && !isRichFilePreview(source.name)) {
-        const sample = new Uint8Array(await blob.slice(0, 4096).arrayBuffer());
-        if (controller.signal.aborted) return;
-        if (!sample.some(byte => byte < 9 || byte > 13 && byte < 32)) {
-          const content = await blob.text();
-          if (controller.signal.aborted) return;
-          setText(content); setSourceText(true);
-        }
-      } else if (previewKind(mimeType, source.name) === 'image' || previewKind(mimeType, source.name) === 'pdf') {
-        activeObjectURL = URL.createObjectURL(blob);
-        setObjectURL(activeObjectURL);
-      }
-    }).catch((reason) => {
-      if (controller.signal.aborted) return;
-      setError(reason instanceof Error ? reason : new Error(props.unavailableLabel));
-    }).finally(() => {
-      if (!controller.signal.aborted) setLoading(false);
-    });
-    onCleanup(() => controller.abort());
-  });
-
-  onCleanup(clearContent);
-
-  const kind = createMemo(() => previewKind(resolvedMimeType() || props.source?.mimeType || '', props.source.name));
-
-  return (
-        <div class="flower-attachment-preview-surface">
-          <Show when={!loading()} fallback={<div class="flower-attachment-preview-state">{props.loadingLabel}</div>}>
-            <Show when={!error()} fallback={
-              <div class="flower-attachment-preview-state flower-attachment-preview-error flex-col" role="alert">
-                <span>{error()?.message || props.unavailableLabel}</span>
-                <Show when={failure()} fallback={<Button size="sm" variant="ghost" disabled={!props.open} onClick={() => setRevision(value => value + 1)}>{props.copy.retry}</Button>}>
-                  <Show when={failure()?.reveal} keyed>{action => (
-                    <Button size="sm" variant="ghost" disabled={!props.open} onClick={action.onSelect}>{action.label}</Button>
-                  )}</Show>
-                </Show>
-              </div>
-            }>
-              <Switch fallback={(
+  return <div class="flower-attachment-preview-surface">
+    <LoadedFilePreview location={props.location} showError source={props.source} copy={props.copy} active={props.active} open={props.open} unavailable={props.unavailableLabel}
+      custom={!!props.renderContent && (isRichFilePreview(props.source.name) || isHTMLFile(props.source.name, props.source.mimeType))}>
+      {({blob, mime, text, url, sourceText}) => {
+        const kind = previewKind(mime, props.source.name);
+        return <Switch fallback={(
                 <div class="flower-attachment-preview-state">
                   <FileItemIcon size={40} item={{ name: props.source.name, type: 'file' }} class="size-10 shrink-0" />
                   <span>{props.unavailableLabel}</span>
                 </div>
               )}>
-                <Match when={props.renderContent && blob() && (isRichFilePreview(props.source.name) || kind() === 'html')}>
-                  <Show when={props.renderContent}>{Content => { const Renderer = Content(); return <Renderer active={props.active} name={props.source.name} mime={resolvedMimeType()} blob={blob()!} />; }}</Show>
+                <Match when={props.renderContent && (isRichFilePreview(props.source.name) || kind === 'html')}>
+                  <Show when={props.renderContent}>{Content => { const Renderer = Content(); return <Renderer active={props.active} name={props.source.name} mime={mime} blob={blob} />; }}</Show>
                 </Match>
-                <Match when={blob() && isRichFilePreview(props.source.name)}>
-                  <Suspense fallback={<div class="flower-attachment-preview-state">{props.loadingLabel}</div>}><FlowerRichFilePreview name={props.source.name} mime={resolvedMimeType()} blob={blob()!} copy={props.copy} /></Suspense>
+                <Match when={isRichFilePreview(props.source.name)}>
+                  <Suspense fallback={<div class="flower-attachment-preview-state">{props.loadingLabel}</div>}><FlowerRichFilePreview name={props.source.name} mime={mime} blob={blob} copy={props.copy} /></Suspense>
                 </Match>
-                <Match when={kind() === 'image' && objectURL()}>
-                  <img class="flower-attachment-preview-image" src={objectURL()} alt={props.source.name} />
+                <Match when={kind === 'image' && url}>
+                  <img class="flower-attachment-preview-image" src={url} alt={props.source.name} />
                 </Match>
-                <Match when={kind() === 'pdf' && objectURL()}>
-                  <object class="flower-attachment-preview-document" data={objectURL()} type="application/pdf">
+                <Match when={kind === 'pdf' && url}>
+                  <object class="flower-attachment-preview-document" data={url} type="application/pdf">
                     <div class="flower-attachment-preview-state">{props.unavailableLabel}</div>
                   </object>
                 </Match>
-                <Match when={kind() === 'html'}>
-                  <SandboxedHtmlFrame class="flower-task-preview-html" html={text()} title={props.source.name} active={props.active}
+                <Match when={kind === 'html'}>
+                  <SandboxedHtmlFrame class="flower-task-preview-html" html={text} title={props.source.name} active={props.active}
                     renderPending={() => <span class="flower-attachment-preview-state" role="status">{props.loadingLabel}</span>}
                     labels={{ pointerLocked: props.copy.pointerLocked, linkUnavailable: props.unavailableLabel, anchorUnavailable: props.unavailableLabel }} />
                 </Match>
-                <Match when={kind() === 'text' || sourceText()}>
-                  <Show when={props.location && 'line' in props.location} fallback={<pre class="flower-attachment-preview-text">{text()}</pre>}>
-                    <LocatedText text={text()} location={props.location!} unavailable={props.unavailableLabel} />
+                <Match when={kind === 'text' || sourceText}>
+                  <Show when={props.location && 'line' in props.location} fallback={<pre class="flower-attachment-preview-text">{text}</pre>}>
+                    <LocatedText text={text} location={props.location!} unavailable={props.unavailableLabel} />
                   </Show>
                 </Match>
-              </Switch>
-            </Show>
-          </Show>
-        </div>
-
-  );
+              </Switch>;
+      }}
+    </LoadedFilePreview>
+  </div>;
 };
-
 
 function LocatedText(props: {text: string; location: FilePreviewLocation; unavailable: string}) {
   let highlight!: HTMLElement;

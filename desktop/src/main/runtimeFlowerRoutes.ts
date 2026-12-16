@@ -94,7 +94,10 @@ const RUNTIME_FLOWER_ROUTES: readonly RuntimeFlowerRoute[] = [
   { path: '/_redeven_proxy/api/fs/list', methods: ['POST'] },
   { path: '/_redeven_proxy/api/fs/mkdir', methods: ['POST'] },
   { path: '/_redeven_proxy/api/fs/file', methods: ['GET'], allowsQuery: parsed => {
-    return [...parsed.searchParams.keys()].length === 2
+    const count = [...parsed.searchParams.keys()].length;
+    const offset = parsed.searchParams.get('text_offset');
+    const inline = parsed.searchParams.get('inline') === '1';
+    return (count === 2 || (count === 3 && (inline || (offset !== null && /^(0|[1-9][0-9]*)$/.test(offset) && Number.isSafeInteger(Number(offset))))))
       && parsed.searchParams.getAll('path').length === 1
       && Boolean(parsed.searchParams.get('path'))
       && (parsed.searchParams.get('path')?.length ?? 0) <= 8192

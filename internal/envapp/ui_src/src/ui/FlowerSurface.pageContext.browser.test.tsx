@@ -27,7 +27,7 @@ it.each([320, 720])('keeps the frozen page reference and native editor usable at
   const preview = reference.querySelector<HTMLButtonElement>('.flower-composer-reference-chip-preview')!;
   expect(getComputedStyle(preview).cursor).toBe('pointer');
   await userEvent.click(preview);
-  await expect.poll(() => Array.from(document.querySelectorAll('.flower-context-preview-window .view-line')).map(line => line.textContent?.replace(/\u00a0/g, ' ')).join('\n'), { timeout: 10_000 }).toBe(snapshot.content);
+  await expect.poll(() => document.querySelector('.flower-context-preview-window [data-flower-context-preview-text]')?.textContent).toBe(snapshot.content);
   const windowRoot = document.querySelector<HTMLElement>('.flower-context-preview-window')!.closest<HTMLElement>('[data-floe-geometry-surface]')!;
   expect(Number(windowRoot.style.zIndex)).toBeGreaterThan(2000);
   expect(windowRoot.querySelector('[data-floe-floating-window-resize-handle]')).not.toBeNull();

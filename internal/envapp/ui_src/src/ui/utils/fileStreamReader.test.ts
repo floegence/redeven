@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { openFileByteStream, readFileBytesOnce, streamFileBytes } from './fileStreamReader';
+import { openReadFileStreamChannel, openFileByteStream, readFileBytesOnce, streamFileBytes } from './fileStreamReader';
 
 function createSession(meta: Record<string, unknown>, bytes: Uint8Array) {
   const body = new TextEncoder().encode(`${JSON.stringify(meta)}\n`);
@@ -18,6 +18,21 @@ function createSession(meta: Record<string, unknown>, bytes: Uint8Array) {
 }
 
 describe('fileStreamReader', () => {
+  it('cancels while waiting for metadata and requests a complete document', async () => {
+    const {session, stream} = createSession({}, new Uint8Array());
+    const controller = new AbortController();
+    stream.read.mockReset().mockImplementationOnce(async () => {
+      controller.abort();
+      return new TextEncoder().encode('{"ok":true,"content_len":1}\n');
+    });
+    await expect(openReadFileStreamChannel({client: session as never, path: '/report.html',
+      maxBytes: 20 << 20, requireComplete: true, signal: controller.signal})).rejects.toMatchObject({name: 'AbortError'});
+    expect(JSON.parse(new TextDecoder().decode(stream.write.mock.calls[0][0]))).toEqual({
+      path: '/report.html', offset: 0, max_bytes: 20 << 20, require_complete: true,
+    });
+    expect(stream.reset).toHaveBeenCalledOnce();
+    expect(stream.close).toHaveBeenCalledOnce();
+  });
   it.each([0, 3])('finishes both directions before closing a completed %i-byte read', async (size) => {
     const bytes = new Uint8Array(size);
     const { session, stream } = createSession({ ok: true, content_len: size }, bytes);

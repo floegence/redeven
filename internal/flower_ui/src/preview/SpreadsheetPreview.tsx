@@ -1,3 +1,4 @@
+import { checkDocumentSize } from './filePreviewPolicy';
 import './preview.css';
 import type { RegisterPreviewSearch } from './previewSearch';
 import { Show, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from 'solid-js';
@@ -88,7 +89,7 @@ export function SpreadsheetPreview(props: {
     host.replaceChildren(canvas);
     const fail = () => { if (!disposed) { setFailed(true); setReady(false); } };
     void (async () => {
-      if (bytes.byteLength > 20 * 1024 * 1024) throw new Error('Spreadsheet preview exceeds 20 MiB');
+      checkDocumentSize(bytes.byteLength);
       const { XlsxSheetViewer: Viewer, XlsxWorkbook: Workbook } = await import('@silurus/ooxml/xlsx');
       if (disposed) return;
       const limits = { maxRows: 100000, maxCells: 1000000, maxOwnedUtf8Bytes: 64 * 1024 * 1024, maxJsonBytes: 128 * 1024 * 1024 };

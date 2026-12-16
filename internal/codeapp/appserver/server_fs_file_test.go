@@ -602,12 +602,12 @@ func TestFSFileChatHTMLPreviewIsInertAndBounded(t *testing.T) {
 	if ordinary.Code != http.StatusUnsupportedMediaType {
 		t.Fatalf("ordinary HTML response = %d", ordinary.Code)
 	}
-	for _, size := range []int{1_209_145, 2_097_152, 2_097_153} {
+	for _, size := range []int{1_209_145, 2_097_152, 2_097_153, 20 << 20, (20 << 20) + 1} {
 		if err := os.WriteFile(file, bytes.Repeat([]byte("x"), size), 0600); err != nil {
 			t.Fatal(err)
 		}
 		got := performFSAPIRequest(srv, http.MethodGet, fsFileResourcePath(file)+"&preview=1", origin, "")
-		if size <= 2_097_152 {
+		if size <= 20<<20 {
 			if got.Code != http.StatusOK || got.Body.Len() != size {
 				t.Fatalf("%d-byte document: status=%d length=%d", size, got.Code, got.Body.Len())
 			}
@@ -743,5 +743,71 @@ func TestServerFSFilePreviewServesOnlyBoundedStaticSVG(t *testing.T) {
 	denied, deniedOrigin := newFSFileTestServer(t, home, session.Meta{}, nil)
 	if got := performFSAPIRequest(denied, http.MethodGet, fsFileResourcePath(filepath.Join(home, "diagram.svg"))+"&preview=1", deniedOrigin, ""); got.Code != http.StatusForbidden {
 		t.Fatalf("unauthorized SVG preview = %d", got.Code)
+	}
+}
+
+func TestFSFilePreviewBudgetsAndPages(t *testing.T) {
+	home := t.TempDir()
+	srv, origin := newFSFileTestServer(t, home, session.Meta{CanRead: true}, nil)
+	file := filepath.Join(home, "report.XHTML")
+	get := func(query string) *httptest.ResponseRecorder {
+		return performFSAPIRequest(srv, http.MethodGet, fsFileResourcePath(file)+"&preview=1"+query, origin, "")
+	}
+	write := func(data string) {
+		if err := os.WriteFile(file, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(strings.Repeat("x", (2<<20)+1))
+	if r := get("&inline=1"); r.Code != 413 || !strings.Contains(r.Body.String(), "html_preview_deferred") || r.Body.Len() > 512 {
+		t.Fatalf("expected a small deferred response, got %d (%d)", r.Code, r.Body.Len())
+	}
+	if r := get(""); r.Code != 200 || r.Body.Len() != (2<<20)+1 || r.Header().Get("Content-Type") != "text/plain; charset=utf-8" {
+		t.Fatal("explicit HTML should open in full as inert text")
+	}
+	if r := get("&text_offset=0"); r.Code != 415 {
+		t.Fatal("HTML cannot be read as a text page")
+	}
+	file = filepath.Join(home, "large.log")
+	content := strings.Repeat("x", (2<<20)-1) + "🌺last line"
+	write(content)
+	if r := get(""); r.Code != 413 || !strings.Contains(r.Body.String(), "text_preview_paged") {
+		t.Fatal("expected page hint")
+	}
+	var joined string
+	for _, offset := range []string{"0", "2097152"} {
+		r := get("&text_offset=" + offset)
+		var response struct {
+			Data struct {
+				Text string
+				Size int64
+			}
+		}
+		if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &response) != nil || response.Data.Size != int64(len(content)) || r.Header().Get("Cache-Control") != "private, no-store" {
+			t.Fatalf("bad page at %s: %d", offset, r.Code)
+		}
+		joined += response.Data.Text
+	}
+	if joined != content {
+		t.Fatal("UTF-8 text lost at page boundary")
+	}
+	for _, q := range []string{"-1", "1", "bad", "9007199254740992", "0&text_offset=1"} {
+		if r := get("&text_offset=" + q); r.Code != 400 {
+			t.Errorf("invalid offset %q accepted (%d)", q, r.Code)
+		}
+	}
+	if r := get("&text_offset=3000000"); r.Code != 416 {
+		t.Errorf("out of bounds: %d", r.Code)
+	}
+	write("\x00" + content)
+	if r := get("&text_offset=2097152"); r.Code != 415 {
+		t.Fatal("binary prefix accepted on a later page")
+	}
+	if r := get("&inline=1"); r.Code != 415 {
+		t.Fatal("non-HTML file accepted as inline HTML")
+	}
+	write("invalid\x00file")
+	if r := get("&text_offset=0"); r.Code != 415 {
+		t.Fatal("binary text page accepted")
 	}
 }

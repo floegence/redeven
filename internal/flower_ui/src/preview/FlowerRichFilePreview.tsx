@@ -1,3 +1,4 @@
+import { checkDocumentSize } from './filePreviewPolicy';
 import './preview.css';
 import { Show, createEffect, createSignal, on, onCleanup } from 'solid-js';
 import { createPreviewZoom } from './createPreviewZoom';
@@ -30,7 +31,7 @@ export function FlowerRichFilePreview(props: FlowerTaskFilePreviewContentProps &
     let presentation: PptxDocumentSurface | undefined;
     setBytes(undefined); setFailed(false); setLoaded(false); setSlides(undefined); setPage(0); setDimensions(null); zoom.reset(); setPartial(false);
     void (async () => {
-      if (blob.size > 20 * 1024 * 1024) throw new Error('Preview exceeds 20 MiB');
+      checkDocumentSize(blob.size);
       const data = new Uint8Array(await blob.arrayBuffer());
       if (disposed) return;
       setBytes(data);

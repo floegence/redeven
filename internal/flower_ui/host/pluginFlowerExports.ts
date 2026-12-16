@@ -29,7 +29,11 @@ export function createPluginFlowerExports(adapter: FlowerSurfaceAdapter, bridge:
   };
   return Object.assign(Object.create(adapter) as FlowerSurfaceAdapter, { exportFile,
     hasActiveTaskFileDownloads: id => (active.get(id) ?? 0) > 0,
-    downloadTaskFile: (id, path, working) => download(id, () => adapter.loadTaskFile!(id, path, working, signal), path.split(/[\\/]/u).at(-1) || 'file'),
+    downloadTaskFile: (id, path, working) => download(id, async () => {
+      const file = await adapter.loadTaskFile!(id, path, working, signal, {complete: true});
+      if (file.textPage) throw new Error('Cannot export a partial preview.');
+      return file;
+    }, path.split(/[\\/]/u).at(-1) || 'file'),
     downloadTaskMaterial: (id, item) => download(id, () => adapter.loadMessageAttachment!({ url: item.url, signal }), item.name),
   } satisfies Partial<FlowerSurfaceAdapter>);
 }

@@ -13,6 +13,7 @@ it('exports exact binary and empty files through the trusted destination action 
   await vi.waitFor(() => expect(bridge.exportFile).toHaveBeenCalledOnce());
   expect(adapter.hasActiveTaskFileDownloads!('thread-one')).toBe(true);
   expect(adapter.hasActiveTaskFileDownloads!('thread-two')).toBe(false);
+  expect(loadTaskFile).toHaveBeenCalledWith('thread-one', '/project/report.pdf', false, abort.signal, {complete:true});
   expect(bridge.exportFile).toHaveBeenLastCalledWith({ fileName: 'report.pdf', mediaType: 'application/pdf', bytes }, { signal: abort.signal });
   finish(); await pending;
   expect(adapter.hasActiveTaskFileDownloads!('thread-one')).toBe(false);

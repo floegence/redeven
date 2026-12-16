@@ -17,7 +17,8 @@ import { FlowerSVGCodePreview } from './FlowerSVGCodePreview';
 import { createMarkdownRenderModel } from './streamingMarkdownModel';
 import { createIncrementalMarkdownDOM } from './incrementalMarkdownDOM';
 import { groupPictureParagraphs, type PictureLayout } from './inlinePictures';
-import { flowerMarkdownFilePath } from './flowerMarkdownMedia';
+import { previewSize } from '../../preview/filePreviewPolicy';
+import { DeferredHTMLPreview, flowerMarkdownFilePath } from './flowerMarkdownMedia';
 import { createIncrementalCitations } from './incrementalCitations';
 import { enhanceFlowerSourceIcons, flowerLinkIconAttributes, type FlowerSourceIconResolver } from './flowerSourceIcons';
 import { createFlowerFileLinkIcons } from './flowerFileLinkIcons';
@@ -67,7 +68,7 @@ const FlowerFileMedia: Component<MarkdownMediaProps> = props => {
       try {
         return await resolve(source, signal);
       } catch (error) {
-        if (!signal.aborted && error instanceof MarkdownPreviewUnavailable) setFailure(error);
+        if (!signal.aborted && error instanceof MarkdownPreviewUnavailable && (source.kind !== 'html' || error instanceof DeferredHTMLPreview)) setFailure(error);
         throw error;
       }
     });
@@ -75,10 +76,13 @@ const FlowerFileMedia: Component<MarkdownMediaProps> = props => {
   });
   return <Show when={request().failure()} keyed fallback={<MarkdownMedia {...props} resolve={request().read} />}>
     {failure => (
-      <span class={cn('chat-media', props.class)} data-media-kind={props.source.kind} data-media-layout={props.layout} data-flower-file-error>
+      <span class={cn('chat-media', props.class)} data-media-kind={props.source.kind} data-media-layout={props.layout} data-flower-file-error={failure instanceof DeferredHTMLPreview ? undefined : true} data-flower-deferred-html={failure instanceof DeferredHTMLPreview ? true : undefined}>
         <span class="chat-media-viewport">
           <span role="status" class="chat-media-placeholder flex-wrap content-center text-center">
-            <span>{failure.message}</span>
+            <Show when={failure instanceof DeferredHTMLPreview && failure} fallback={<span>{failure.message}</span>}>{deferred => <>
+              <span class="text-xs tabular-nums">{props.labels.html} · {previewSize(deferred().size)}</span>
+              <Button size="sm" variant="primary" onClick={() => deferred().open()}>{failure.message}</Button>
+            </>}</Show>
             <Show when={failure.reveal} keyed>{action => <Button size="sm" variant="ghost" onClick={action.onSelect}>{action.label}</Button>}</Show>
           </span>
         </span>
@@ -272,7 +276,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
     }
     const mountMedia = (node: HTMLElement, source: () => MarkdownMediaProps['source'], state?: () => MarkdownMediaProps['htmlState']) =>
       render(() => {
-        const Media = source().kind !== 'html' && flowerMarkdownFilePath(source().src ?? '', '/') ? FlowerFileMedia : MarkdownMedia;
+        const Media = flowerMarkdownFilePath(source().src ?? '', '/') ? FlowerFileMedia : MarkdownMedia;
         return <Media class={source().kind === 'image' ? 'flower-inline-picture' : undefined} layout="reading-column" loadTimeoutMs={15_000}
           source={source()} htmlState={state?.()} labels={resolvedMediaLabels()} resolve={props.resolveMedia} onOpenLink={props.onOpenMediaLink} />;
       }, node, undefined, { owner });

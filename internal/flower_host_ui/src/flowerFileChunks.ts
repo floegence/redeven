@@ -3,8 +3,10 @@ export type FlowerFileChunk = Readonly<{ bytes: string; next_offset: number; siz
 export async function* readFlowerFileChunks(
   read: (offset: number) => Promise<FlowerFileChunk>,
   signal: AbortSignal,
+  start = 0,
 ): AsyncGenerator<{ bytes: Uint8Array<ArrayBuffer>; size: number }> {
-  let offset = 0,
+  if (!Number.isSafeInteger(start) || start < 0) throw new Error('Invalid file offset.');
+  let offset = start,
     version: string | undefined,
     size: number | undefined;
   for (;;) {

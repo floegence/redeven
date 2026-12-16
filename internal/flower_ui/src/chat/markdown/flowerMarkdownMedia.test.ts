@@ -160,7 +160,8 @@ describe('Flower Markdown resource resolution', () => {
     });
     const accepted = await load(new Blob([doc], {type: 'text/plain'}));
     expect(await accepted.loadHTML?.(new AbortController().signal)).toBe(doc);
-    await expect(load(new Blob([doc, 'a'], {type: 'text/plain'}))).rejects.toMatchObject({ message: markdownMediaEnUS.htmlTooLarge, reveal: expect.any(Object) });
+    await expect(load(new Blob([doc, 'a'], {type: 'text/plain'}))).rejects.toMatchObject({ message: markdownMediaEnUS.previewHTML, size: 2097153, open: expect.any(Function), reveal: expect.any(Object) });
+    await expect(load(new Blob([new Uint8Array((20 << 20)+1)], {type:'text/plain'}))).rejects.toMatchObject({ message: markdownMediaEnUS.htmlTooLarge });
     await expect(load(new Blob([doc], {type: 'text/plain-other'}))).rejects.toMatchObject({message: markdownMediaEnUS.unsupportedFile, reveal: undefined});
   });
 

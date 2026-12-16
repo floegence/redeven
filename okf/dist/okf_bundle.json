@@ -1455,7 +1455,7 @@
               "ui",
               "viewport"
             ],
-            "summary": "Product owns source/authority/modes; released renderers own parsing/layout. More/headerless Find is a bounded overlay without viewport movement. Active-document keyboard/menu/content share ownership and restore focus. Local errors retain original bytes/Retry; switching themes,documents or windows never silently changes permissions.",
+            "summary": "Redeven authorizes each source and mode. Published renderers parse and lay out documents. Keyboard, menu and content actions follow the active document and restore focus. Local errors retain original bytes and Retry. Theme, window and document changes never grant permissions.",
             "section_count": 3
           },
           {
@@ -2203,7 +2203,7 @@
               "preview",
               "security"
             ],
-            "summary": "Shared Flower renders canonical images/video/audio/screenshots/self-contained HTML through released Floe media/isolation. Ready HTML exposes direct authorized file/floating expansion plus source/more in a compact top row. Until ready, expansion is disabled; controls/insets cannot cover content.",
+            "summary": "Flower uses released Floe components for canonical images, screenshots, audio, video and isolated HTML. Reserve a compact action row above HTML. Enable authorized file and floating views only when ready. Keep source, More and insets clear of content.",
             "section_count": 3
           },
           {
@@ -8459,15 +8459,15 @@
         "title": "Flower working files and deliverables",
         "type": "AI Runtime Contract"
       },
-      "body_length": 7838,
+      "body_length": 7867,
       "summary": "Every newly created Flower thread owns independent scratch in runtime state. Scratch retains working files across turns and is subject to explicit cleanup. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results, never crawled or mirrored. Settings/upload claims publish transactionally under deletion admission; original filesystem policy remains authoritative.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Placement and authority\n\nEvery new ordinary thread gets `StateDir/task-files/ThreadID/scratch` (`FLOWER_SCRATCH_DIR`). Relative operations use selected directory or, if none, scratch. Cleaning scratch never cleans the project. Unavailable/redirected cwd never retargets. Workflows keep attempt cwd. `WorkingDir` selects project; `WorkingDirBound` makes it execution cwd. Rules, grouping and recents keep project identity; Tessiven does not inherit it. Plugin Source and workflows remain owner-bound.\n\nPrepare scratch before publishing settings. `.workspace-owner` and `workspace_ready` distinguish first preparation from lost/foreign roots. Missing, foreign or linked scratch → `THREAD_WORKSPACE_UNAVAILABLE`, not project/Home/process fallback. Resolve StateDir physically for task paths only. Production uses installed assets/embedded skills, not checkout/cwd. Report paths, variables and cleanup, not prescribed deliverables. Children get scratch, not `FLOWER_STAGING_DIR`/`FLOWER_OUTPUT_DIR`; keep Home/cache/TMPDIR. Reject escaping links, sibling threads/runs and DBs. External historical roots use ordinary policy.\n\n## Historical admission\n\n14→15 removes per-command directory mode; 15→16 leaves existing settings unbound. Retained commands, Retry and Fork keep original cwd semantics even with a selected project. Never rewrite past files/paths/effects. Before live admission prepare outstanding scratch in indexed batches of 100. Restart never recreates lost storage. No workspace preparation during restore staging.\n\n## Fork and recovery\n\nContext-only side conversations stage just their provenance, then prepare fresh scratch as cwd without inheriting a project binding or reading the parent's working tree. The model sees inherited paths and terminal IDs as historical references.\n\nOrdinary Fork and explicit side copies copy current scratch even for historical cuts. External finals/projects stay shared. Replace owner/Fork markers; map scratch-relative paths with bounded ancestor access, not history rewriting. Gate source admission/cleanup and drain or reject unreaped processes. Preserve executable bits; verify identity, size, time and tree. Copy relative symlinks as links after staging files and directories. Resolve each through the staged root before publication; reject absolute, escaping, dangling and cyclic links. Reject hard links and special files. Publish by complete rename only. Exact canonical retry retains destination edits. Recheck ownership on removal. Gated 50-name sweeps skip in-flight work and reap unadmitted stages/marked Forks without settings, except matching staged/renamed [recoverable side forks](flower-thread-fork-coordination.md#parent-scoped-membership). Retain ownership markers and descendant files during source cleanup.\n\n## Delivery and discovery\n\nThe model sees the applicable `file_present` scope. Ordinary threads accept existing authorized regular files outside application state. Scratch holds intermediate files only. Managed attempts use the bound run’s `outputs/`. Rejections for scratch, state and non-output run files report `INVALID_PATH` with distinct reasons and required locations. Activity localizes the reason and keeps the original diagnostic expandable. Exact historical messages are display-only and never change status or authorize retries.\n\nVerify identity/size/mtime and hash cancellably without copying or moving. Return title/path/MIME/size/hash/time and endpoint/thread/turn/run. Discover from canonical successes (50/page, 32 KiB each), across restart/Fork. No crawl/ledger. Size/mtime signal availability, not current digest. Automation adds `automation_run_id`/`run_path`; authorize exact run/thread and migrated alias. Cleanup excludes run outputs.\n\nDefault listing to deliveries/uploads; Process files holds transients/tool images. Page on viewport demand (50 rows, 128-byte previews), traversing empty/search pages. Repeated cursor offers Retry. Pause for child/temporary preview. Retain rows/query/scroll on same-owner refresh/close and on failure; fence obsolete reads. Folder handoff closes. Env rich renderers; Desktop image/PDF/text/Markdown/opaque HTML or Download. `loadTaskFile` reauthorizes endpoint each 256 KiB; reject version/offset drift. Preview ≤20 MiB. Downloads stream; browser Blob still consumes memory.\n\nMaterial pagination uses the published bounded thread-item page contract. Its cursor carries the accepted leaf as an ancestor, so ordinary appends during a live turn remain pageable while a branch replacement invalidates the cursor. The Files dialog reserves its viewport height while pages and errors settle; temporary-file and process views keep their content-sized layout.\n\n## Downloads and panel\n\nEnqueue before choosing destination. Retry exact authorized source/thread/runtime via validated chunks or attachment reader, not cached URL/Blob. Manager owns progress/cancel/finalization; late results cannot reverse cancel, nor cancel during finalization. Navigation stops preview only. Native Reveal/Open, explicit browser handoff. Retain until exit/Clear finished; do not import OS history.\n\nScroll only bounded listing; keep search/navigation/storage actions visible. Filter known kinds, fall back to All if unavailable. Distinguish same names by relative parent/time/origin, act on exact file. No totals/manual paging. Temporary entries offer Back and confirmed owner cleanup. No blanket Process files delete.\n\n## Cleanup/deletion\n\nList ≤200 after scanning ≤10,000 entries; report truncation/lower bound. Confirm RWX, pin roots, reject links and verify opened identity. Active/queued/input/work, unreaped terminals and downloads block cleanup. Delete settles work and stops owned terminals; only force explicitly cancels. Resume settings cleanup only after Summary `ErrThreadDeleted`. Maintenance: 50 settings/pass, bounded waits, advance past failures and retry next cycle. Files before product/child records, anchors last. Preserve uploads/images on cleanup; delete releases claims subject to canonical queue/Fork/ref retention. Exclude finals, disclose project-local state. Archive implies no delete/TTL.\n\nClear ordinary task-root entries and recreate empty scratch, retaining owner/Fork markers. Hide markers in listing but include ordinary files and historical subdirectories. Read-only access never creates missing directories.",
-          "char_count": 6350
+          "body": "## Placement and authority\n\nEvery new ordinary thread gets `StateDir/task-files/ThreadID/scratch` (`FLOWER_SCRATCH_DIR`). Relative operations use selected directory or, if none, scratch. Cleaning scratch never cleans the project. Unavailable/redirected cwd never retargets. Workflows keep attempt cwd. `WorkingDir` selects project; `WorkingDirBound` makes it execution cwd. Rules, grouping and recents keep project identity; Tessiven does not inherit it. Plugin Source and workflows remain owner-bound.\n\nPrepare scratch before publishing settings. `.workspace-owner` and `workspace_ready` distinguish first preparation from lost/foreign roots. Missing, foreign or linked scratch → `THREAD_WORKSPACE_UNAVAILABLE`, not project/Home/process fallback. Resolve StateDir physically for task paths only. Production uses installed assets/embedded skills, not checkout/cwd. Report paths, variables and cleanup, not prescribed deliverables. Children get scratch, not `FLOWER_STAGING_DIR`/`FLOWER_OUTPUT_DIR`; keep Home/cache/TMPDIR. Reject escaping links, sibling threads/runs and DBs. External historical roots use ordinary policy.\n\n## Historical admission\n\n14→15 removes per-command directory mode; 15→16 leaves existing settings unbound. Retained commands, Retry and Fork keep original cwd semantics even with a selected project. Never rewrite past files/paths/effects. Before live admission prepare outstanding scratch in indexed batches of 100. Restart never recreates lost storage. No workspace preparation during restore staging.\n\n## Fork and recovery\n\nContext-only side conversations stage just their provenance, then prepare fresh scratch as cwd without inheriting a project binding or reading the parent's working tree. The model sees inherited paths and terminal IDs as historical references.\n\nOrdinary Fork and explicit side copies copy current scratch even for historical cuts. External finals/projects stay shared. Replace owner/Fork markers; map scratch-relative paths with bounded ancestor access, not history rewriting. Gate source admission/cleanup and drain or reject unreaped processes. Preserve executable bits; verify identity, size, time and tree. Copy relative symlinks as links after staging files and directories. Resolve each through the staged root before publication; reject absolute, escaping, dangling and cyclic links. Reject hard links and special files. Publish by complete rename only. Exact canonical retry retains destination edits. Recheck ownership on removal. Gated 50-name sweeps skip in-flight work and reap unadmitted stages/marked Forks without settings, except matching staged/renamed [recoverable side forks](flower-thread-fork-coordination.md#parent-scoped-membership). Retain ownership markers and descendant files during source cleanup.\n\n## Delivery and discovery\n\nThe model sees the applicable `file_present` scope. Ordinary threads accept existing authorized regular files outside application state. Scratch holds intermediate files only. Managed attempts use the bound run’s `outputs/`. Rejections for scratch, state and non-output run files report `INVALID_PATH` with distinct reasons and required locations. Activity localizes the reason and keeps the original diagnostic expandable. Exact historical messages are display-only and never change status or authorize retries.\n\nVerify identity/size/mtime and hash cancellably without copying or moving. Return title/path/MIME/size/hash/time and endpoint/thread/turn/run. Discover from canonical successes (50/page, 32 KiB each), across restart/Fork. No crawl/ledger. Size/mtime signal availability, not current digest. Automation adds `automation_run_id`/`run_path`; authorize exact run/thread and migrated alias. Cleanup excludes run outputs.\n\nList deliveries/uploads by default and transients/tool images in Process files. Fetch 50 rows with 128-byte previews on viewport demand, crossing empty/search pages. Retry repeated cursors. Pause for child/temporary previews. Preserve rows/query/scroll across same-owner refresh, close and failure. Fence late reads. Close on folder handoff. Env uses rich renderers. Desktop offers image/PDF/text/Markdown/opaque HTML or Download.\n\n`loadTaskFile` reauthorizes each 256 KiB and rejects offset/version drift. Require complete documents ≤20 MiB. For [paged text](../ui/file-preview-viewport-and-rendering.md#bounded-reads), read only the section and UTF-8 lookahead at the requested offset. Show progress and cancel on close. Streaming downloads still need browser Blob memory.\n\nThe published thread-item cursor requires leaf ancestry, surviving appends and expiring on branch replacement. Reserve the Files viewport during paging/errors. Size temporary and process views to content.\n\n## Downloads and panel\n\nEnqueue before choosing destination. Retry exact authorized source/thread/runtime via validated chunks or attachment reader, not cached URL/Blob. Manager owns progress/cancel/finalization; late results cannot reverse cancel, nor cancel during finalization. Navigation stops preview only. Native Reveal/Open, explicit browser handoff. Retain until exit/Clear finished; do not import OS history.\n\nScroll only bounded listing; keep search/navigation/storage actions visible. Filter known kinds, fall back to All if unavailable. Distinguish same names by relative parent/time/origin, act on exact file. No totals/manual paging. Temporary entries offer Back and confirmed owner cleanup. No blanket Process files delete.\n\n## Cleanup/deletion\n\nList ≤200 after scanning ≤10,000 entries; report truncation/lower bound. Confirm RWX, pin roots, reject links and verify opened identity. Active/queued/input/work, unreaped terminals and downloads block cleanup. Delete settles work and stops owned terminals; only force explicitly cancels. Resume settings cleanup only after Summary `ErrThreadDeleted`. Maintenance: 50 settings/pass, bounded waits, advance past failures and retry next cycle. Files before product/child records, anchors last. Preserve uploads/images on cleanup; delete releases claims subject to canonical queue/Fork/ref retention. Exclude finals, disclose project-local state. Archive implies no delete/TTL.\n\nClear ordinary task-root entries and recreate empty scratch, retaining owner/Fork markers. Hide markers in listing but include ordinary files and historical subdirectories. Read-only access never creates missing directories.",
+          "char_count": 6379
         },
         {
           "id": "boundaries",
@@ -8491,6 +8491,12 @@
           "path": "ai/flower-thread-fork-coordination.md",
           "concept_id": "ai.flower-thread-fork-coordination",
           "title": "Flower thread Fork and deletion coordination"
+        },
+        {
+          "label": "paged text",
+          "path": "ui/file-preview-viewport-and-rendering.md",
+          "concept_id": "ui.file-preview-viewport-and-rendering",
+          "title": "File preview rendering, formats and viewport"
         }
       ],
       "backlinks": [
@@ -21507,7 +21513,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-25",
+        "reviewed_at": "2026-12-15",
         "tags": [
           "files",
           "preview",
@@ -21518,35 +21524,35 @@
         "title": "File preview rendering, formats and viewport",
         "type": "UI Contract"
       },
-      "body_length": 4513,
-      "summary": "Product owns source/authority/modes; released renderers own parsing/layout. More/headerless Find is a bounded overlay without viewport movement. Active-document keyboard/menu/content share ownership and restore focus. Local errors retain original bytes/Retry; switching themes,documents or windows never silently changes permissions.",
+      "body_length": 4981,
+      "summary": "Redeven authorizes each source and mode. Published renderers parse and lay out documents. Keyboard, menu and content actions follow the active document and restore focus. Local errors retain original bytes and Retry. Theme, window and document changes never grant permissions.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Viewport and formats\n\n[Floating layers](env-app-floating-layer-order.md) clamp controls with local scroll. Fit uses local CSS extent minus padding/scrollbar, not transformed canvas. Center the whole fitted image even at fractional sizes; actual/manual zoom scrolls to all edges. Fence one PDF/PPTX renderer per page. Published renderers own layout, including native PDF layers and Word math.\n\nMore/Mod+F searches the active text, code, Markdown, PDF, Office, HTML or sheet document, not media. Literal case-insensitive counts/navigation and Enter/Shift+Enter/Escape must not replace nodes, select controls or reflow content. Reset on replacement; Escape closes Find first. Use native Monaco/PDF/sheet search, all-slide PPTX index, DOCX ranges and private HTML channel.\n\nLazy `@silurus/ooxml` opens copied XLSX/CSV/TSV via `XlsxWorkbook.load` and `XlsxSheetViewer.fromWorkbook`. Only visible sheets; upstream owns styles/merges/cache/comments. No ExcelJS, artificial 200×50 truncation or legacy binary Office fallback. Serialize/fence file/sheet/query. Use `findNext`, `setSelection`, `matchIndex` and `total`; distinguish match from selection. Delimited source/table preserves zeros, long IDs and formula literals. Edit/truncated uses source; encoding is table-only. Limits: 20 MiB, 100,000 rows, 1M cells, 64 MiB UTF-8, 128 MiB JSON. Disable links/GoogleFonts; comments XLSX only. Dispose viewer before workbook; retain errors. DOCX commits off-DOM by identity. Verify published license/router/WASM hashes; reject unknown. Build size is not installer size.\n\nContents starts closed, resets per document, closes on jump and disables without headings. Floe/Pele own diagrams. Flat reading canvas defaults to shell roles; `file-preview-background` and `file-preview-foreground` override independently. Include Markdown margins, honor quote colors and semantic alerts. Only surrounds change for authored HTML, PDF, Office, media and Monaco. Chrome never consumes reading roles. Text contrast ≥4.5:1; theme changes preserve scroll/focus and DOM.\n\n## Conversation tables\n\nKeep authorized refs in cells; render deduped rich previews below each table at conversation width. Resize retains owner. Resolve message links from conversation directory, document links from source document, without new authority.\n\n## HTML\n\nCase-insensitive HTML/HTM/XHTML uses opaque allow-scripts/allow-pointer-lock/no-referrer iframe in every host/attachments,never shell DOM/auth navigation. Existing placement reuses same file. Fill reading area/internal scroll,inactive frame inert to all input,unrelated updates retain document. Revision-fenced load opportunities prove presentation,not idle;pending feedback delays only notice. Loaded tabs don't reload,replacement fences messages/links. Pause inactive media,no autoplay/forced canvas suspension on return. Preserve CSP/size,attachment snapshots2MiB/read-only/no live reread.\n\nFloe owns gesture-activated pointer lock/private bootstrap. Inactive/blur/minimize releases (including Desktop backgroundThrottling=false),return needs fresh gesture. First Escape releases before Find/window. Localized3s opaque hint moves no content;retain iframe/game. Existing source edit still requires write.\n\n## PPTX\n\nLazy published Floe/pptx loads only slides,opens directly,warning only for actual disabled/incomplete content. Distribute original licenses/ECMA/dependency/MPL source.",
-          "char_count": 3396
+          "body": "## Viewport and formats\n\n[Layers](env-app-floating-layer-order.md) clamp controls and scroll locally. Fit to CSS extent excluding padding and scrollbars, ignoring canvas transforms. Center fractional fits. Actual and manual zoom reach every edge. Fence one renderer per PDF/PPTX page. Keep native PDF layers and Word math.\n\nMore/Mod+F opens a bounded overlay for text, code, Markdown, PDF, Office, HTML and sheets. Count and navigate literal case-insensitive matches with Enter/Shift+Enter without replacing nodes, selecting controls or shifting content. Escape closes Find first. Reset on replacement. Use native Monaco/PDF/sheet search, all-slide PPTX index, DOCX ranges and private HTML channel.\n\nLazy `@silurus/ooxml` opens copied XLSX/CSV/TSV with `XlsxWorkbook.load` and `XlsxSheetViewer.fromWorkbook`. Show visible sheets with published styling, merges, cache and XLSX comments. Exclude ExcelJS, 200×50 clipping, legacy binary formats, links and GoogleFonts. Serialize and fence file/sheet/query. Keep `findNext`, `matchIndex` and `total` distinct from `setSelection`. Preserve zeros, long IDs and formula literals across source/table. Encoding applies to tables only. Edit and truncated views use source. Enforce 20 MiB, 100,000 rows, 1M cells, 64 MiB UTF-8 and 128 MiB JSON. Dispose viewer before workbook and retain errors. Commit DOCX off-DOM by identity. Require known license/router/WASM hashes. Measure installer size separately.\n\nContents starts closed per document, closes on jump and requires headings. Floe/Pele own diagrams. Flat canvas uses shell roles with independent `file-preview-background` and `file-preview-foreground` overrides. Include Markdown margins, quotes and semantic alerts. Exclude chrome and authored HTML/PDF/Office/media/Monaco interiors. Preserve ≥4.5:1 text contrast, scroll, focus and DOM across themes.\n\n## Bounded reads\n\nBoth hosts use [shared budgets](../../internal/flower_ui/src/preview/filePreviewPolicy.ts). Reject known oversize before transfer. Authorized fs/read_file with `require_complete` returns only size and truncation metadata above the remaining byte budget. Show delayed progress, Cancel and Retry for cancellation or transient errors. Ignore late results. Offer authorized download or folder actions at hard limits.\n\nText, code and logs above 2 MiB use aligned read-only 2 MiB sections with direct, first and last jumps. Find stays local. Finish each UTF-8 character where it starts with ≤3 lookahead bytes. Avoid guessed line numbers. Reauthorize each `text_offset` on `text_preview_paged` routes. Page verified attachments locally.\n\n## Conversation tables\n\nKeep authorized references in cells and deduplicate full-width previews below. Preserve ownership on resize. Resolve relative to the conversation or source document without expanding access.\n\n## HTML\n\nHTML/HTM/XHTML (case-insensitive) always uses a full-pane, internally scrolling opaque iframe with allow-scripts, allow-pointer-lock and no-referrer. Keep CSP through 20 MiB. Never mount prefixes or use shell DOM or authenticated navigation. [Inline limits](flower-inline-media.md) apply in chat. Source edits require write access and ≤2 MiB. Attachment snapshots stay immutable.\n\nReuse placement and loaded frames across unrelated changes. Fence presentation, messages and links by revision. Load opportunities prove presentation only. Delay pending notices only. Inactive frames reject input and pause media. Avoid autoplay and forced canvas suspension. Floe owns private bootstrap and gesture-only pointer lock. Release on blur, inactivity, minimize (even with Desktop backgroundThrottling=false) or first Escape before Find/window. Require a new gesture. Localize the opaque 3s hint without moving content or replacing the game.\n\n## PPTX\n\nLazy Floe/pptx opens slides directly. Warn only for disabled or incomplete content. Ship original licenses, ECMA, dependency and MPL source.",
+          "char_count": 3906
         },
         {
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "[Window actions](file-preview-window-actions.md) owns draft/close. Forged/sibling/synthetic/retired messages grant no actions;navigation grants no adjacent assets/editor. Preserve attachment/edit/wheel boundaries.",
-          "char_count": 213
+          "body": "[Window actions](file-preview-window-actions.md) own drafts and close. Reject forged, sibling, synthetic and retired actions. Navigation grants no adjacent asset or editor access. Preserve wheel and attachment boundaries.",
+          "char_count": 221
         },
         {
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "November13 production HtmlPreviewPane,Floe0.101.23/Chromium/Electron45.1 private3D fixture passed real lock/camera/Escape/visibility/minimize/retention/cleanup;not full Flower or latency. check-office-preview covers offline formats/search/sheets/nativePDF,not Office/installer parity. Private workbook reproduced ExcelJS4.4 comment crash but unchanged4visible sheets rendered via OOXML;generated fixture covers comments/hidden sheets/merges/literal IDs/cache/BA301. Git retains fixture hashes;private bytes excluded.",
-          "char_count": 516
+          "body": "November 13 private 3D fixture passed lock, camera, Escape, visibility, minimize, retention and cleanup in production HtmlPreviewPane (Floe 0.101.23, Chromium, Electron 45.1). Flower and latency remain separate. check-office-preview covers offline formats, search, sheets and native PDF. Office and installer parity remain separate. OOXML rendered all four visible sheets from a private ExcelJS 4.4 comment crash. Generated tests cover comments, hidden sheets, merges, literal IDs, cache and BA301. Git retains hashes only.",
+          "char_count": 523
         }
       ],
-      "snippet": "Product owns source/authority/modes; released renderers own parsing/layout. More/headerless Find is a bounded overlay without viewport movement. Active-document keyboard/menu/content share ownership and restore focus. Local errors retain or",
+      "snippet": "Redeven authorizes each source and mode. Published renderers parse and lay out documents. Keyboard, menu and content actions follow the active document and restore focus. Local errors retain original bytes and Retry. Theme, window and docum",
       "links": [
         {
-          "label": "Floating layers",
+          "label": "Layers",
           "path": "ui/env-app-floating-layer-order.md",
           "concept_id": "ui.env-app-floating-layer-order",
           "title": "Env App floating layer order"
@@ -21556,9 +21562,21 @@
           "path": "ui/file-preview-window-actions.md",
           "concept_id": "ui.file-preview-window-actions",
           "title": "File preview actions and dismissal"
+        },
+        {
+          "label": "Inline limits",
+          "path": "ui/flower-inline-media.md",
+          "concept_id": "ui.flower-inline-media",
+          "title": "Flower inline media"
         }
       ],
       "backlinks": [
+        {
+          "label": "Flower working files and deliverables",
+          "path": "ai/flower-task-files.md",
+          "concept_id": "ai.flower-task-files",
+          "title": "Flower working files and deliverables"
+        },
         {
           "label": "Desktop shell theme state",
           "path": "desktop/desktop-shell-theme-state.md",
@@ -21575,6 +21593,12 @@
           "path": "ui/file-preview-window-actions.md",
           "concept_id": "ui.file-preview-window-actions",
           "title": "File preview actions and dismissal"
+        },
+        {
+          "label": "Flower inline media",
+          "path": "ui/flower-inline-media.md",
+          "concept_id": "ui.flower-inline-media",
+          "title": "Flower inline media"
         }
       ]
     },
@@ -23063,7 +23087,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-14",
+        "reviewed_at": "2026-12-15",
         "tags": [
           "flower",
           "media",
@@ -23073,35 +23097,41 @@
         "title": "Flower inline media",
         "type": "UI Contract"
       },
-      "body_length": 4933,
-      "summary": "Shared Flower renders canonical images/video/audio/screenshots/self-contained HTML through released Floe media/isolation. Ready HTML exposes direct authorized file/floating expansion plus source/more in a compact top row. Until ready, expansion is disabled; controls/insets cannot cover content.",
+      "body_length": 4082,
+      "summary": "Flower uses released Floe components for canonical images, screenshots, audio, video and isolated HTML. Reserve a compact action row above HTML. Enable authorized file and floating views only when ready. Keep source, More and insets clear of content.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Authoring and interaction\n\n`![Title](source)` embeds images, video or audio. A local `[Original](map.svg)` stays a file link in prose, standalone or in tables. Only `![Map](map.svg)` loads the SVG inline. A neighboring PNG keeps its own canvas. Remote prose links stay links; a completed link-only paragraph also previews. Preserve embed/local/table placement. Ready media survives health, labels and ordinary updates; context changes cancel stale loads. Decode failure offers Retry and authorized source, not a bypass. `html preview` accepts fragments; plain `html` previews only a complete doctype/html document.\n\nAssistant HTML, video, tables and single images use reading-column width. On initial completed presentation, group consecutive standalone pictures, including local image previews separated by whitespace or a single plain `·`, `•`, `|` or `｜`. Hide only grouping separators, stack below 41rem of reading space and otherwise pair with a full-width odd remainder. Never regroup a live picture on append or publication. Preserve prose, code, lists and tables. Keep caption, folder and preview together below each image; only the pixels trigger pointer preview. Audio, tool/user/queue thumbnails and task icons stay compact.\n\nReserve the canvas and action row before resolution. Unknown dimensions use 16:9, or 4:3 in a pair. Cap local previews and unknown-size pairs at 20rem. Only validated public computer frames or decoded snapshots with the same thread, target and digest can supply intrinsic dimensions for a new message. Pin the first choice, including unknown, in bounded surface memory. Never infer dimensions from paths, fetch metadata on mount or resize on decode. Contain without upscaling, cap height at 72vh/48rem and allow 6rem for errors on small known images. Loading, failure and retry preserve the next paragraph. The [reading layout](flower-streaming-stability.md) remains the sole scroll owner.\n\n## Request lifecycle and thread ownership\n\nLocal message links bind to the originating thread or document directory. Cite source with `#L42`, `#L42C3` or `#L42-L48`. Only a typed missing-file result permits interpreting a legacy `:line[:column]` suffix after checking the exact filename. Encode literal `#`, `%` and `:` as path data. Filesystem reads take the path and viewers take the location. A later citation reuses the file and moves the viewport. Desktop can display bounded UTF-8 source through its authorized file reader. Task and attachment reads retain their own authority.\n\nPublished headings carry display facts. Hover/focus/disclosure can fetch revision-bound target refs, not contents/listings. Image tool expansion loads admitted snapshot; thumbnail opens floating preview. File button opens current filesystem version. Show actions per confirmed file; folder requires independently confirmed target. Desktop uses shared preview/read-only folder picker, allowing navigation and preview. Authorize exact published tool item in one bounded lookup.\n\nOne entry per rendered thread serves Markdown/Activity media. No child fallback to parent's cwd. Close/Escape restores only that window's connected trigger, not at expense of composer/navigation focus.\n\n## Resource and document boundaries\n\n`/api/fs/file?preview=1` reads authorized SVG documents once up to 512 KiB. The static document profile admits text, markers, internal fragments and flat presentation styles. It rejects scripts, handlers, external references, XML base, CSS escapes, animation and foreign content. Source icons retain their narrower profile. Desktop accepts complete bounded SVG responses with nosniff and sandbox CSP. Render the returned bytes as a Blob image. Ordinary SVG navigation stays disabled. Env file links open the authorized file viewer.\n\nLocal HTML uses the viewer's 2 MiB limit and travels as inert text. Fences have a separate limit. Show localized reasons for terminal file errors and retry transient failures. Only confirmed oversized HTML/SVG or unsupported SVG responses can expose the containing folder on failure. Denied, missing and mismatched files grant no action.",
-          "char_count": 4103
+          "body": "## Authoring and interaction\n\nUse `![Title](source)` for media. Only image syntax embeds local SVG. Keep ordinary SVG links as files everywhere and adjacent PNG independent. Preserve Markdown placement. Remote links preview only in completed link-only paragraphs. Ready content survives routine updates. Cancel stale loads on context changes. Offer Retry and authorized source on decode failure. Only `html preview` accepts fragments. Plain `html` requires a complete doctype/html document.\n\nHTML, video, tables and single images fill the assistant column. Initially completed standalone pictures, including local previews, group across whitespace or one plain ·, •, | or ｜. Hide just the separator. Stack below 41rem, otherwise pair with a full-width odd remainder. Preserve live layout on append/publication and leave prose, code, lists and tables intact. Keep caption, folder and preview below each image. Only pixels trigger pointer preview. Keep audio, tool/user/queue thumbnails and task icons compact.\n\nReserve actions and canvas before loading. Pin dimensions in bounded surface memory from validated public frames or decoded snapshots matching thread, target and digest. Unknown stays 16:9 (pairs 4:3). Never infer from paths, fetch metadata on mount or resize on decode. Contain without upscaling within 72vh/48rem. Cap local and unknown paired previews at 20rem. Allow 6rem for errors on small known images. Keep the next paragraph stable through loads, failures and retries. [Reading layout](flower-streaming-stability.md) owns scrolling.\n\n## Request lifecycle and thread ownership\n\nResolve from the originating thread or document directory. Encode literal #, % and : in paths. Pass locations (`#L42`, `#L42C3`, `#L42-L48`) only to viewers and reposition reused files. Parse legacy `:line[:column]` only after typed missing-file for the exact path. Desktop reads authorized bounded UTF-8. Task files and attachments retain separate authority.\n\nPublished headings supply display facts. Hover, focus or disclosure may fetch revision-bound target refs only. Authorize the exact published tool item in one bounded lookup. Expansion loads the admitted image, thumbnail opens floating preview and file opens current bytes. Confirm each file and folder independently. Desktop shares preview and read-only folder navigation. Share one Markdown/Activity entry per rendered thread. Never inherit parent cwd. Restore connected window trigger on close/Escape without stealing composer or navigation focus.\n\n## Resource and document boundaries\n\nRead authorized SVG once via `/api/fs/file?preview=1` up to 512 KiB. Allow static text, markers, internal fragments and flat styles. Reject scripts, handlers, external refs, XML base, CSS escapes, animation and foreign content. Keep icons stricter. Desktop requires complete bytes, nosniff and sandbox CSP. Use Blob images. Disable SVG navigation. Env links open authorized viewer.\n\nFetch inert HTML with `preview=1\u0026inline=1`. Render ≤2 MiB automatically. Through 20 MiB, `html_preview_deferred` supplies size only. Show size and localized Open, rechecking ownership for [full preview](file-preview-viewport-and-rendering.md#html). Above that return `html_preview_too_large`. Fences have separate limits. Localize terminal errors and retry transient failures. Offer folder only for confirmed oversized HTML/SVG or unsupported SVG. Missing, denied or mismatched files grant nothing.",
+          "char_count": 3425
         },
         {
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Canonical Floret messages own display; explicit preview errors do not interrupt chat. No durable message, lifecycle or Floret API change.",
-          "char_count": 137
+          "body": "Canonical Floret messages own display. Preview failures stay local. No durable message, lifecycle or Floret API changes.",
+          "char_count": 120
         },
         {
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- [Inline media browser acceptance](../../internal/envapp/ui_src/src/ui/FlowerSurface.richMedia.browser.test.tsx): direct floating and file preview actions, focus restoration, retained inline state, and content geometry at desktop and narrow widths.\n\n- [Markdown integration](../../internal/flower_ui/src/chat/markdown/FlowerMarkdownBlock.tsx)",
-          "char_count": 343
+          "body": "- [Desktop and narrow actions, focus, retention and geometry](../../internal/envapp/ui_src/src/ui/FlowerSurface.richMedia.browser.test.tsx)\n- [Markdown integration](../../internal/flower_ui/src/chat/markdown/FlowerMarkdownBlock.tsx)",
+          "char_count": 232
         }
       ],
-      "snippet": "Shared Flower renders canonical images/video/audio/screenshots/self-contained HTML through released Floe media/isolation. Ready HTML exposes direct authorized file/floating expansion plus source/more in a compact top row. Until ready, expan",
+      "snippet": "Flower uses released Floe components for canonical images, screenshots, audio, video and isolated HTML. Reserve a compact action row above HTML. Enable authorized file and floating views only when ready. Keep source, More and insets clear o",
       "links": [
         {
-          "label": "reading layout",
+          "label": "full preview",
+          "path": "ui/file-preview-viewport-and-rendering.md",
+          "concept_id": "ui.file-preview-viewport-and-rendering",
+          "title": "File preview rendering, formats and viewport"
+        },
+        {
+          "label": "Reading layout",
           "path": "ui/flower-streaming-stability.md",
           "concept_id": "ui.flower-streaming-stability",
           "title": "Flower streaming stability"
@@ -23118,6 +23148,12 @@
           "label": "Redeven OKF Bundle",
           "path": "index.md",
           "title": "Redeven OKF Bundle"
+        },
+        {
+          "label": "File preview rendering, formats and viewport",
+          "path": "ui/file-preview-viewport-and-rendering.md",
+          "concept_id": "ui.file-preview-viewport-and-rendering",
+          "title": "File preview rendering, formats and viewport"
         },
         {
           "label": "Flower streaming stability",
@@ -27006,5 +27042,5 @@
       ]
     }
   ],
-  "source_sha256": "5b5792747902a35f0e7067e6749b17a4147023b1241724dbcc3b604de9813c8d"
+  "source_sha256": "fb3624ee560ca987c03c49a6b21af088b334bc7c62ba9e6d700c72d50e893f9b"
 }

@@ -1,3 +1,5 @@
+import { isHTMLFile } from '../src/preview/filePreviewPolicy';
+import { readPreviewChunks } from '../src/preview/readPreviewChunks';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import type { FlowerAttachmentStagingScope, FlowerSurfaceAdapter } from '../src/contracts/flowerSurfaceContracts';
@@ -51,7 +53,10 @@ export function createPluginFlowerMedia(bridge: PluginFlowerTransport, lifetime:
     return result;
   };
   return {
-    loadMessageFile: ({path,signal}) => blob(offset=>request('read','workspace.file.read',{path,offset},signal),AbortSignal.any([lifetime,signal])),
+    loadMessageFile: ({path, signal, ...options}) => readPreviewChunks(
+      offset => request('read', 'workspace.file.read', {path, offset}, signal), AbortSignal.any([lifetime, signal]),
+      options, path, isHTMLFile(path) ? 'text/plain' : undefined,
+    ),
     loadComputerFrame: async input => {
       const result = await blob(offset => thread('read', 'computer.frame', input.thread_id, { target_id: input.target_id, offset,
         ...(input.private_frame ? { private: { ...input.private_frame, thread_id: input.thread_id } } : { resource_ref: input.resource_ref }) }, input.signal), input.signal);
@@ -130,6 +135,6 @@ export function createPluginFlowerMedia(bridge: PluginFlowerTransport, lifetime:
         ...(parsed.searchParams.has('turn_id') ? { turn_id: parsed.searchParams.get('turn_id') } : { queue_id: parsed.searchParams.get('queue_id') }),
       }, signal), AbortSignal.any([lifetime, signal]), maxUploadBytes);
     },
-    loadTaskFile: (id, path, working, signal) => blob(offset => thread('read', 'files.read', id, { path, working, offset }, signal), AbortSignal.any([lifetime, signal])),
+    loadTaskFile: (id, path, working, signal, options) => readPreviewChunks(offset => thread('read', 'files.read', id, { path, working, offset }, signal), AbortSignal.any([lifetime, signal]), options ?? {}, path),
   };
 }

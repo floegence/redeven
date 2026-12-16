@@ -1,3 +1,4 @@
+import type { PreviewRead, PreviewBlob } from '../preview/filePreviewPolicy';
 import type { FlowerTurnKind } from './flowerTurnKind.generated';
 import type { ContextActionContextItem } from '../contextActionWire';
 import type { DirectoryFavorites } from '@floegence/floe-webapp-core/ui';
@@ -1963,7 +1964,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   openMessageFile?: (input: import('../preview/fileLinkTarget').FileLinkTarget & Readonly<{ action: 'preview' | 'reveal'; kind?: 'file' | 'directory'; signal?: AbortSignal }>) => Promise<void>;
   openMessageURL?: (input: Readonly<{ url: string; signal: AbortSignal }>) => Promise<void>;
   messageLink?: Readonly<{ matches: (href: string) => boolean; open: (href: string) => Promise<void>; openLabel: string; copyLabel: string }>;
-  loadMessageFile?: (input: Readonly<{ path: string; signal: AbortSignal }>) => Promise<Blob>;
+  loadMessageFile?: (input: Readonly<{ path: string; signal: AbortSignal } & PreviewRead>) => Promise<PreviewBlob>;
   computerFrameRate?: Readonly<{ read: () => number; write: (fps: number) => void; subscribe?: (listener: (fps: number) => void) => () => void }>;
   inputComputerControl?: (input: FlowerComputerUserInput) => Promise<void>;
   setComputerViewer?: (input: Readonly<{
@@ -1988,7 +1989,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   loadTaskMaterials?: (threadID: string, cursor?: string, signal?: AbortSignal) => Promise<FlowerTaskMaterials>;
   loadTaskFiles?: (threadID: string, cursor?: string, signal?: AbortSignal) => Promise<FlowerTaskFiles>;
   cleanTaskFiles?: (threadID: string) => Promise<void>;
-  loadTaskFile?: (threadID: string, path: string, working: boolean, signal: AbortSignal) => Promise<Blob>;
+  loadTaskFile?: (threadID: string, path: string, working: boolean, signal: AbortSignal, read?: PreviewRead) => Promise<PreviewBlob>;
   /** Trusted host destination selection for embedded or native carriers. */
   exportFile?: (file: Blob, name: string) => Promise<void>;
   /** Downloads are host-owned and continue after the file dialog closes. */

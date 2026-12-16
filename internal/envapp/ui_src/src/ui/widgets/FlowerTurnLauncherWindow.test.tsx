@@ -1001,7 +1001,7 @@ describe('FlowerTurnLauncherWindow', () => {
   it.each([false, true])('routes an HTML attachment snapshot through bounded page preview (oversized: %s)', async oversized => {
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const source = oversized ? 'x'.repeat(3 * 1024 * 1024) : '<h1>Attached report</h1>';
+    const source = oversized ? 'x'.repeat(21 * 1024 * 1024) : '<h1>Attached report</h1>';
     const attachment = setFlowerTurnLauncherAttachmentSourcePath(
       new File([source], 'report.html', { type: 'text/html' }), '/workspace/report.html',
     );
@@ -1016,9 +1016,9 @@ describe('FlowerTurnLauncherWindow', () => {
     } finally { dispose(); }
   });
 
-  it.each([false, true])('retains original CSV snapshot bytes and source truncation (truncated: %s)', async truncated => {
+  it.each([false, true])('retains complete CSV snapshot bytes without character truncation (large: %s)', async large => {
     const host = document.createElement('div'); document.body.append(host);
-    const source = truncated ? new TextEncoder().encode('x'.repeat(120001)) : new Uint8Array([0xc4, 0xe3, 0xba, 0xc3, 44, 48, 48, 49]);
+    const source = large ? new TextEncoder().encode('x'.repeat(120001)) : new Uint8Array([0xc4, 0xe3, 0xba, 0xc3, 44, 48, 48, 49]);
     const attachment = setFlowerTurnLauncherAttachmentSourcePath(new File([source], 'encoded.csv', { type: 'text/csv' }), '/workspace/encoded.csv');
     const dispose = render(() => <FlowerTurnLauncherWindow open intent={{ ...baseIntent, source_surface: 'file_browser',
       context_items: [{ kind: 'file_path', path: '/workspace/encoded.csv', is_directory: false }], pending_attachments: [attachment],
@@ -1026,7 +1026,7 @@ describe('FlowerTurnLauncherWindow', () => {
     try {
       host.querySelector<HTMLButtonElement>('button[aria-label="Preview attached snapshot for encoded.csv"]')!.click();
       await vi.waitFor(() => expect(host.querySelector('[data-preview-bytes]')?.getAttribute('data-preview-bytes')).toBe(JSON.stringify([...source])));
-      expect(host.querySelector('[data-preview-truncated]')?.getAttribute('data-preview-truncated')).toBe(String(truncated));
+      expect(host.querySelector('[data-preview-truncated]')?.getAttribute('data-preview-truncated')).toBe('false');
     } finally { dispose(); }
   });
 

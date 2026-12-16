@@ -25,6 +25,7 @@ export function FilePreviewControllerContent(props: FilePreviewControllerContent
       objectUrl={props.controller.objectUrl()}
       resourceUrl={props.controller.resourceUrl()}
       bytes={props.controller.bytes()}
+      controls={props.controller.controls}
       truncated={props.controller.truncated()}
       loading={props.controller.loading()}
       error={props.controller.error()}

@@ -3,7 +3,6 @@ import type { FileItem } from '@floegence/floe-webapp-core/file-browser';
 import type { Session } from '@floegence/flowersec-core';
 import type { RedevenV1Rpc } from '../protocol/redeven_v1';
 import {
-  getRedevenFilePreviewOversizedMessage,
   getRedevenFilePreviewReadPlan,
 } from '../file-preview/readPlan';
 import {
@@ -23,6 +22,9 @@ import { bytesToBase64 } from '../protocol/redeven_v1/codec/base64';
 import { prepareLocalApiRequestInit } from '../services/localApi';
 import { classifyFilePreviewError, type FilePreviewErrorType } from './filePreviewErrorUtils';
 import type { BindPdfPreviewEditor, PdfPreviewEditor } from './pdfPreviewEditor';
+
+import type { PreviewControls } from '../../../../../flower_ui/src/preview/PreviewReadControls';
+import { TEXT_PAGE_BYTES, textPageBytes, type PreviewProgress, type TextPage } from '../../../../../flower_ui/src/preview/filePreviewPolicy';
 
 type PendingPreviewAction =
   | { type: 'close' }
@@ -50,6 +52,7 @@ function getErrorMessage(error: unknown): string {
 }
 
 export interface FilePreviewController {
+  controls?: PreviewControls;
   location: Accessor<import('./FilePreviewContext').FilePreviewLocation | undefined>;
   navigate: (path: string, location?: import('./FilePreviewContext').FilePreviewLocation) => void;
   open: Accessor<boolean>;
@@ -98,6 +101,11 @@ export function createFilePreviewController(params: {
   onSaved?: (path: string) => void;
   onSaveError?: (path: string, message: string) => void;
 }): FilePreviewController {
+  const [progress, setProgress] = createSignal<PreviewProgress>();
+  const [page, setPage] = createSignal<TextPage>();
+  const [tooLarge, setTooLarge] = createSignal<number>();
+  const [canceled, setCanceled] = createSignal(false);
+  let requestedOffset = 0;
   const [previewOpen, setPreviewOpen] = createSignal(false);
   const [previewItem, setPreviewItem] = createSignal<FileItem | null>(null);
   const [destination, setDestination] = createSignal<{path: string; location?: import('./FilePreviewContext').FilePreviewLocation}>();
@@ -122,6 +130,7 @@ export function createFilePreviewController(params: {
   const [pendingConnectionLoad, setPendingConnectionLoad] = createSignal<PendingConnectionPreviewLoad | null>(null);
 
   const presentations = new Set<symbol>();
+  let pendingRead: AbortController | undefined;
   let activePreviewChannel: ReadFileStreamChannel | null = null;
   let activeObjectUrl: string | null = null;
   let previewReqSeq = 0;
@@ -146,6 +155,8 @@ export function createFilePreviewController(params: {
   const cancelPreviewLoad = () => {
     mediaErrorController?.abort();
     mediaErrorController=undefined;
+    pendingRead?.abort();
+    pendingRead = undefined;
     if (activePreviewChannel) {
       try {
 		void Promise.resolve(activePreviewChannel.stream.reset()).catch(() => undefined);
@@ -170,6 +181,10 @@ export function createFilePreviewController(params: {
       activeObjectUrl = null;
     }
 
+    setProgress(undefined);
+    setPage(undefined);
+    setTooLarge(undefined);
+    setCanceled(false);
     setPreviewObjectUrl('');
     setPreviewResourceUrl('');
     setPreviewBytes(null);
@@ -225,7 +240,8 @@ export function createFilePreviewController(params: {
       && (isTextFilePreview(previewDescriptor()) || previewDescriptor().mode === 'pdf')
       && !previewLoading()
       && !previewError()
-      && !previewTruncated(),
+      && !previewTruncated() && !canceled() && tooLarge() === undefined
+      && (!['html', 'text'].includes(previewDescriptor().mode) || (previewBytes()?.length ?? 0) <= TEXT_PAGE_BYTES),
     )
   );
 
@@ -242,7 +258,8 @@ export function createFilePreviewController(params: {
     setCloseConfirmOpen(true);
   };
 
-  const loadPreview = async (item: FileItem, retrying = false) => {
+  const loadPreview = async (item: FileItem, retrying = false, start = 0) => {
+    requestedOffset = start;
     const retainedError = retrying ? previewError() : null;
     const retainedType = retrying ? previewErrorType() : undefined;
     if (item.type !== 'file') return;
@@ -276,10 +293,11 @@ export function createFilePreviewController(params: {
     setPreviewDescriptor(baseDescriptor);
 
     const fileSize = typeof item.size === 'number' ? item.size : undefined;
-    const readPlan = getRedevenFilePreviewReadPlan(baseDescriptor);
+    const readPlan = getRedevenFilePreviewReadPlan(baseDescriptor, item.name);
     if (fileSize != null && readPlan.rejectOversizedBeforeRead && fileSize > readPlan.maxBytes) {
       setPreviewDescriptor({ mode: 'unsupported' });
       setPreviewMessage(readPlan.oversizedMessage);
+      setTooLarge(fileSize);
       setPreviewError(null);
       setPreviewErrorType(undefined);
       setPreviewLoading(false);
@@ -332,36 +350,62 @@ export function createFilePreviewController(params: {
 
     let failed = false;
     try {
-      const wantBytes = readPlan.readBytes;
+      const isPage = baseDescriptor.mode === 'text' && !readPlan.rejectOversizedBeforeRead;
+      const wantBytes = readPlan.readBytes + (isPage ? 3 : 0);
       let bytes = emptyBytes();
       let truncated = false;
       let mime = 'application/octet-stream';
 
+      pendingRead = new AbortController();
       const { channel, meta } = await openReadFileStreamChannel({
+        signal: pendingRead.signal,
+        requireComplete: readPlan.rejectOversizedBeforeRead && baseDescriptor.mode !== 'binary',
         client,
         path: item.path,
-        offset: 0,
+        offset: start,
         maxBytes: wantBytes,
       });
-      if (seq === previewReqSeq) activePreviewChannel = channel;
+      if (seq === previewReqSeq) {
+        pendingRead = undefined;
+        activePreviewChannel = channel;
+      }
 
       try {
         if (seq !== previewReqSeq) return;
 
-        const contentLength = Math.max(0, Math.floor(Number(meta.content_len ?? 0)));
+        const contentLength = meta.content_len ?? 0;
+        const size = meta.file_size ?? start + contentLength;
+        if (!Number.isSafeInteger(size) || !Number.isSafeInteger(contentLength) || contentLength < 0 || contentLength > wantBytes || size < start + contentLength) {
+          throw new Error('Invalid file stream length.');
+        }
+        if (readPlan.rejectOversizedBeforeRead && (size > readPlan.maxBytes || (meta.truncated && baseDescriptor.mode !== 'binary'))) {
+          setPreviewDescriptor({ mode: 'unsupported' });
+          setPreviewMessage(readPlan.oversizedMessage);
+          setTooLarge(meta.file_size ?? readPlan.maxBytes + 1);
+          return;
+        }
+        if (meta.file_size != null && contentLength !== Math.min(wantBytes, size - start)) throw new Error('Incomplete preview.');
+        if (contentLength) setProgress({loaded: 0, total: contentLength});
         bytes = new Uint8Array(new ArrayBuffer(contentLength));
         let offset = 0;
         while (offset < contentLength) {
           if (seq !== previewReqSeq) return;
           const take = Math.min(64 * 1024, contentLength - offset);
           const chunk = await channel.reader.readExactly(take);
+          if (seq !== previewReqSeq) return;
+          if (chunk.length !== take) throw new Error('Incomplete preview.');
           bytes.set(chunk, offset);
           offset += chunk.length;
+          if (offset % (256 << 10) === 0 || offset === contentLength) setProgress({loaded: offset, total: contentLength});
         }
 
         if (seq !== previewReqSeq) return;
 
-        truncated = Boolean(meta.truncated);
+        truncated = Boolean(meta.truncated) || start > 0 || size > readPlan.maxBytes;
+        if (isPage && truncated && size > TEXT_PAGE_BYTES) {
+          bytes = textPageBytes(bytes, start);
+          setPage({size, offset: start});
+        }
         setPreviewBytes(bytes);
         setPreviewTruncated(truncated);
 
@@ -369,12 +413,7 @@ export function createFilePreviewController(params: {
         mime = mimeFromExtDot(extDot) ?? 'application/octet-stream';
 
         if (isTextFilePreview(baseDescriptor)) {
-          if (baseDescriptor.mode === 'html' && truncated) {
-            setPreviewDescriptor({ mode: 'unsupported' });
-            setPreviewMessage(readPlan.oversizedMessage);
-            return;
-          }
-          const decodedText = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+          const decodedText = new TextDecoder('utf-8', { fatal: false, ignoreBOM: start > 0 }).decode(bytes);
           setPreviewText(decodedText);
           resetEditorState(decodedText);
           if (truncated) {
@@ -395,47 +434,15 @@ export function createFilePreviewController(params: {
       if (seq !== previewReqSeq) return;
 
       if (baseDescriptor.mode === 'image') {
-        if (truncated) {
-          setPreviewDescriptor({ mode: 'unsupported' });
-          setPreviewMessage(getRedevenFilePreviewOversizedMessage('image'));
-          return;
-        }
-
         const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
         activeObjectUrl = url;
         setPreviewObjectUrl(url);
         return;
       }
 
-      if (baseDescriptor.mode === 'pdf') {
-        if (truncated) {
-          setPreviewDescriptor({ mode: 'unsupported' });
-          setPreviewMessage(getRedevenFilePreviewOversizedMessage('pdf'));
-        }
-        return;
-      }
-
-      if (baseDescriptor.mode === 'docx' || baseDescriptor.mode === 'pptx') {
-        if (truncated) {
-          setPreviewDescriptor({ mode: 'unsupported' });
-          setPreviewMessage(getRedevenFilePreviewOversizedMessage(baseDescriptor.mode));
-        }
-        return;
-      }
-
-      if (baseDescriptor.mode === 'xlsx') {
-        if (truncated) {
-          setPreviewDescriptor({ mode: 'unsupported' });
-          setPreviewMessage(getRedevenFilePreviewOversizedMessage('xlsx'));
-          return;
-        }
-
-        return;
-      }
-
       if (baseDescriptor.mode === 'binary') {
         if (isLikelyTextContent(bytes)) {
-          const decodedText = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+          const decodedText = new TextDecoder('utf-8', { fatal: false, ignoreBOM: start > 0 }).decode(bytes);
           setPreviewDescriptor(FALLBACK_TEXT_FILE_PREVIEW_DESCRIPTOR);
           setPreviewText(decodedText);
           resetEditorState(decodedText);
@@ -456,6 +463,7 @@ export function createFilePreviewController(params: {
       setPreviewMessage('Failed to load file.');
     } finally {
       if (seq === previewReqSeq) {
+        pendingRead = undefined;
         if (!failed) { setPreviewError(null); setPreviewErrorType(undefined); }
         setPreviewLoading(false);
       }
@@ -465,7 +473,7 @@ export function createFilePreviewController(params: {
   const retry = async () => {
     const item = previewItem();
     if (!previewOpen() || !item || previewLoading() || previewDirty()) return;
-    await loadPreview(item, true);
+    await loadPreview(item, true, requestedOffset);
   };
 
   const reportRenderError = (path: string, message = 'Failed to render preview') => {
@@ -518,7 +526,7 @@ export function createFilePreviewController(params: {
         return;
       }
       setPendingConnectionLoad(null);
-      void loadPreview(pending.item, true);
+      void loadPreview(pending.item, true, requestedOffset);
     });
   });
 
@@ -676,6 +684,26 @@ export function createFilePreviewController(params: {
   });
 
   return {
+    controls: {
+      get page() { return page(); },
+      get tooLarge() { return tooLarge(); },
+      get progress() { return progress(); },
+      get canceled() { return canceled(); },
+      cancel: () => {
+        if (!previewOpen() || !previewLoading()) return;
+        previewReqSeq++;
+        batch(() => {
+          cleanupPreviewContent();
+          setCanceled(true);
+        });
+      },
+      seek: start => {
+        const current = page(), item = previewItem();
+        if (!item || !current || !previewOpen() || previewDirty() || previewLoading() || !Number.isSafeInteger(start)
+          || start < 0 || start >= current.size || start % TEXT_PAGE_BYTES !== 0 || start === current.offset) return;
+        void loadPreview(item, false, start);
+      },
+    },
     open: previewOpen,
     location: () => destination()?.path === previewItem()?.path ? destination()?.location : undefined,
     navigate: (path, location) => setDestination({ path, location }),

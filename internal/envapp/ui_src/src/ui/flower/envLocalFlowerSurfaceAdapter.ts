@@ -12,7 +12,7 @@ import { flowerExtensionsAdapter } from '../../../../../flower_ui/host/extension
 import { computerManagementAdapter } from '../../../../../flower_ui/host/computerUseAdapter';
 import { computerFramePath } from '../../../../../flower_ui/host/computerFramePath';
 import { toolImagePath } from '../../../../../flower_ui/host/toolImagePath';
-import { messageFilePath } from '../../../../../flower_ui/host/messageFilePath';
+import { loadScopedPreview, type MessageTextPage } from '../../../../../flower_ui/host/messageFilePath';
 import { messageAttachmentPath } from '../../../../../flower_ui/host/messageAttachmentPath';
 import { envComputerViewerFrameRate } from '../services/computerViewerPreferences';
 import type { FlowerComputerFrameSource } from '../../../../../flower_ui/src/contracts/flowerSurfaceContracts';
@@ -543,11 +543,30 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
   }, 'Flower settings read timed out.', signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal, 0);
 
   const messageFiles: Pick<FlowerSurfaceAdapter, 'loadMessageFile' | 'openMessageFile'> = {
-    loadMessageFile: async ({ path, signal }) => {
-      const response = await fetchFlowerHTTP(messageFilePath(path), { method: 'GET', signal });
+    loadMessageFile: ({ path, signal, ...read }) => loadScopedPreview(path, read, signal, async url => {
+      signal.throwIfAborted();
+      const response = await fetchFlowerHTTP(url, { method: 'GET', signal });
       if (!response.ok) await readApiJSONResponse(response);
-      return response.blob();
-    },
+      if (!read.progress || !response.body || response.headers.get('content-encoding')) return response.blob();
+      const total = Number(response.headers.get('content-length'));
+      if (!total) return response.blob();
+      const reader = response.body.getReader();
+      const parts: Uint8Array<ArrayBuffer>[] = [];
+      let loaded = 0;
+      try {
+        for (;;) {
+          signal.throwIfAborted();
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          loaded += chunk.value.byteLength;
+          if (loaded > total) throw new Error('File changed during preview.');
+          parts.push(chunk.value);
+          read.progress({loaded, total});
+        }
+        if (loaded !== total) throw new Error('Incomplete preview.');
+        return new Blob(parts, { type: response.headers.get('content-type') ?? '' });
+      } finally { await reader.cancel().catch(() => undefined); }
+    }, url => fetchFlowerJSON<MessageTextPage>(url, {method: 'GET', signal})),
     ...(options.openMessageFile ? { openMessageFile: options.openMessageFile } : {}),
   };
   const uploadAttachment: NonNullable<FlowerSurfaceAdapter['uploadAttachment']> = options.uploadAttachment
@@ -621,7 +640,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       loadTaskMaterials: (threadID, cursor, signal) => fetchFlowerJSON(
         '/_redeven_proxy/api/ai/threads/' + encodeURIComponent(threadID) + '/task-materials' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), { method: 'GET', signal }),
       cleanTaskFiles: async (threadID) => { await fetchFlowerJSON('/_redeven_proxy/api/ai/threads/' + encodeURIComponent(threadID) + '/task-files', { method: 'DELETE' }); },
-      loadTaskFile: (threadID, path, working, signal) => loadFlowerTaskFile(path, offset => fetchFlowerJSON<FlowerTaskFileChunk>(flowerTaskFilePath(threadID,path,working,offset), {method:'GET',signal}),signal),
+      loadTaskFile: (threadID, path, working, signal, options) => loadFlowerTaskFile(path, offset => fetchFlowerJSON<FlowerTaskFileChunk>(flowerTaskFilePath(threadID,path,working,offset), {method:'GET',signal}),signal,options),
       ...(options.downloadManager ? createFlowerDownloads(options.downloadManager, {
         readTaskFile: (threadID, path, working, offset, signal) => fetchFlowerJSON<FlowerTaskFileChunk>(
           flowerTaskFilePath(threadID, path, working, offset), { method: 'GET', signal }),

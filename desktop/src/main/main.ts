@@ -11949,7 +11949,7 @@ async function requestRuntimeFlower(request: RuntimeFlowerRequest, signal?: Abor
   if (method === 'GET' && /^\/_redeven_proxy\/api\/ai\/uploads\/[^/]+$/u.test(requestPathname) && (url.searchParams.get('preview') === '1' || (stagingCapability && !url.search)) && response.status === 200) {
     return { ok: true, data: runtimeFlowerMessageAttachment(response) };
   }
-  if (requestPathname === '/_redeven_proxy/api/fs/file' && response.status === 200) {
+  if (requestPathname === '/_redeven_proxy/api/fs/file' && !url.searchParams.has('text_offset') && response.status === 200) {
     return { ok: true, data: runtimeFlowerMessageFile(response) };
   }
   const parsed = parseRuntimeFlowerJSON(response.body);

@@ -155,6 +155,8 @@ describe('Desktop computer management routes', () => {
     expect(runtimeFlowerPath(path)).toBe(path);
     expect(runtimeFlowerMethodAllowed(path, 'GET')).toBe(true);
     expect(runtimeFlowerMethodAllowed(path, 'POST')).toBe(false);
+    for (const suffix of ['&inline=1','&text_offset=0','&text_offset=104857600']) expect(runtimeFlowerPath(path + suffix)).toBe(path + suffix);
+    for (const suffix of ['&inline=0','&inline=1&text_offset=0','&text_offset=-1','&text_offset=0&text_offset=1','&text_offset=9007199254740992']) expect(() => runtimeFlowerPath(path + suffix)).toThrow();
     for (const suffix of ['?path=x', '?path=x&preview=0', '?path=x&preview=1&preview=1', '?path=x&preview=1&secret=y']) {
       expect(() => runtimeFlowerPath('/_redeven_proxy/api/fs/file' + suffix)).toThrow();
     }

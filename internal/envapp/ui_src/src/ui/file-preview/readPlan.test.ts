@@ -26,8 +26,8 @@ describe('Redeven file preview read plan', () => {
 
     expect(getRedevenFilePreviewReadPlan({ mode: 'html' })).toEqual({
       strategy: 'bytes',
-      maxBytes: REDEVEN_FILE_PREVIEW_LIMITS.textMaxBytes,
-      readBytes: REDEVEN_FILE_PREVIEW_LIMITS.textMaxBytes,
+      maxBytes: 20 << 20,
+      readBytes: 20 << 20,
       rejectOversizedBeforeRead: true,
       oversizedMessage: 'This file is too large to preview.',
     });
@@ -39,6 +39,12 @@ describe('Redeven file preview read plan', () => {
       rejectOversizedBeforeRead: true,
       oversizedMessage: 'This file is too large to preview.',
     });
+  });
+
+  it('keeps structured text complete within the table budget', () => {
+    for (const name of ['sales.CSV', 'metrics.tsv']) {
+      expect(getRedevenFilePreviewReadPlan({mode:'text'}, name)).toMatchObject({readBytes: 20 << 20, rejectOversizedBeforeRead: true});
+    }
   });
 
   it('reads complete bounded presentations instead of a binary sniff', () => {

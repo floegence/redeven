@@ -134,7 +134,7 @@ describe('file preview wiring', () => {
     expect(envAppLayersSrc).toContain('productModal: 4000');
     expect(envAppLayersSrc).toContain('commandPalette: 5000');
 
-    expect(previewWindowSrc).toContain("import { Dialog } from '../primitives/EnvAppModal';");
+    expect(previewWindowSrc).toContain("import { Button, Dialog } from '@floegence/floe-webapp-core/ui';");
     expect(previewWindowSrc).toContain("from './PersistentFloatingWindow';");
     expect(previewWindowSrc).toContain('layout.isMobile()');
     expect(previewWindowSrc).toContain('<Dialog');
@@ -181,7 +181,7 @@ describe('file preview wiring', () => {
     expect(hostSrc).toContain('writeTextToClipboard');
 
     expect(shellSrc).toContain("import { createFilePreviewWorkspace } from './widgets/createFilePreviewWorkspace';");
-    expect(shellSrc).toContain('filePreviewWorkspace.openPreview(normalizedItem)');
+    expect(shellSrc).toContain('filePreviewWorkspace.openPreview(normalizedItem, options)');
     expect(hostSrc).toContain('WindowTabs');
     expect(hostSrc).toContain('workspace.retainEntry(entry)');
     expect(shellSrc).toContain("import { createFileBrowserSurfaceController } from './widgets/createFileBrowserSurfaceController';");

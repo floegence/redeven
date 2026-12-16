@@ -9,7 +9,7 @@ import type { DownloadManager } from '../../../internal/envapp/ui_src/src/ui/dow
 import '../../../internal/envapp/ui_src/src/index.css';
 
 declare global { interface Window { filePreviewAcceptance: {
-  files: Map<string, Uint8Array>; reads: number; open: (name: string, bytes: number[]) => Promise<void>; close: () => void;
+  files: Map<string, Uint8Array>; reads: number; open: (name: string, bytes: number[] | Uint8Array) => Promise<void>; close: () => void;
 } } }
 window.filePreviewAcceptance = { files: new Map(), reads: 0, open: async () => undefined, close: () => undefined };
 render(() => {

@@ -8,6 +8,7 @@ export type FsReadFileStreamMeta = {
   path: string;
   offset?: number;
   max_bytes?: number;
+  require_complete?: boolean;
 };
 
 export type FsReadFileStreamRespMeta = {
@@ -124,13 +125,20 @@ export async function openReadFileStreamChannel(params: {
   path: string;
   offset?: number;
   maxBytes?: number;
+  requireComplete?: boolean;
+  signal?: AbortSignal;
 }): Promise<{ channel: ReadFileStreamChannel; meta: FsReadFileStreamRespMeta }> {
+  params.signal?.throwIfAborted();
   const channel = await openReadFileChannel(params.client);
+  const abort = () => { void Promise.resolve(channel.stream.reset()).catch(() => undefined); };
+  params.signal?.addEventListener('abort', abort, { once: true });
   try {
+    params.signal?.throwIfAborted();
     const req: FsReadFileStreamMeta = {
       path: params.path,
       offset: params.offset ?? 0,
       max_bytes: params.maxBytes ?? 0,
+      ...(params.requireComplete && {require_complete: true}),
     };
     await writeStreamBytes(channel.stream, new TextEncoder().encode(`${JSON.stringify(req)}\n`));
     await channel.stream.closeWrite();
@@ -142,11 +150,12 @@ export async function openReadFileStreamChannel(params: {
       throw Object.assign(new Error(msg), { code });
     }
 
+    params.signal?.throwIfAborted();
     return { channel, meta };
   } catch (error) {
     await closeChannelBestEffort(channel);
     throw error;
-  }
+  } finally { params.signal?.removeEventListener('abort', abort); }
 }
 
 export async function readFileBytesOnce(params: {

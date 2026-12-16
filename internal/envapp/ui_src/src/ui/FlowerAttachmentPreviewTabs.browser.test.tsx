@@ -105,11 +105,25 @@ it.each([
   expect(document.querySelector('iframe')?.getAttribute('sandbox')).toBe('allow-scripts allow-pointer-lock');
 });
 
-it('rejects oversized HTML snapshots before mounting a sandbox document', async () => {
-  await page.viewport(1280, 900);
-  const source = { id: 'large', name: 'large.XHTML', mimeType: 'application/octet-stream', load: async () => new Blob([new Uint8Array(2 * 1024 * 1024 + 1)]) };
+it('pages a frozen log without refetching and preserves UTF-8 and a cited line', async () => {
+  await page.viewport(390, 780);
+  const first = 'first\nsecond\n';
+  const load = vi.fn(async () => new Blob([first, 'x'.repeat((2 << 20) - first.length - 1), '\u82b1tail'], {type:'text/plain'}));
+  const source = {id:'log', name:'run.log', mimeType:'text/plain', load, location:{line:2}};
   const host = document.createElement('div'); document.body.append(host);
   dispose = render(() => <FlowerAttachmentPreviewWindow source={source} copy={taskFilesEnUS} loadingLabel="Loading" unavailableLabel="Unavailable" onClose={() => undefined} />, host);
-  await expect.element(page.getByRole('alert')).toHaveTextContent('Unavailable');
+  await expect.poll(() => document.querySelector('pre mark')?.textContent).toBe('second');
+  expect(document.querySelector('pre')?.textContent?.endsWith('\u82b1')).toBe(true);
+  await userEvent.click(page.getByRole('button', {name:'File end'}));
+  await expect.poll(() => document.querySelector('pre')?.textContent).toBe('tail');
+  expect(load).toHaveBeenCalledOnce();
+});
+
+it('rejects oversized HTML snapshots before mounting a sandbox document', async () => {
+  await page.viewport(1280, 900);
+  const source = { id: 'large', name: 'large.XHTML', mimeType: 'application/octet-stream', load: async () => new Blob([new Uint8Array(20 * 1024 * 1024 + 1)]) };
+  const host = document.createElement('div'); document.body.append(host);
+  dispose = render(() => <FlowerAttachmentPreviewWindow source={source} copy={taskFilesEnUS} loadingLabel="Loading" unavailableLabel="Unavailable" onClose={() => undefined} />, host);
+  await expect.element(page.getByRole('alert')).toHaveTextContent('20 MiB');
   expect(document.querySelector('iframe')).toBeNull();
 });

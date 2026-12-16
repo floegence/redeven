@@ -151,6 +151,9 @@ func (s *Service) ServeReadFileStreamWithAccessGate(ctx context.Context, stream 
 	truncated := false
 	if req.MaxBytes > 0 && contentLen > req.MaxBytes {
 		contentLen = req.MaxBytes
+		if req.RequireComplete {
+			contentLen = 0
+		}
 		truncated = true
 	}
 	if contentLen < 0 {
@@ -177,9 +180,10 @@ func (s *Service) ServeReadFileStreamWithAccessGate(ctx context.Context, stream 
 }
 
 type fsReadFileStreamMeta struct {
-	Path     string `json:"path"`
-	Offset   int64  `json:"offset,omitempty"`
-	MaxBytes int64  `json:"max_bytes,omitempty"`
+	RequireComplete bool   `json:"require_complete,omitempty"`
+	Path            string `json:"path"`
+	Offset          int64  `json:"offset,omitempty"`
+	MaxBytes        int64  `json:"max_bytes,omitempty"`
 }
 
 type fsReadFileStreamRespMeta struct {
