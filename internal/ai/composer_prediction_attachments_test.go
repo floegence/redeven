@@ -179,7 +179,12 @@ func TestComposerPredictionHistoricalAttachments(t *testing.T) {
 			if tc.otherOwner {
 				principal.UserPublicID = "another-user"
 			}
-			req := ComposerPredictionRequest{sent.TurnID, d.Current.RunID.String(), d.Thread.SettingsRevision}
+			req := ComposerPredictionRequest{ExpectedTurnID: sent.TurnID, ExpectedRunID: d.Current.RunID.String(), ExpectedSettingsRevision: d.Thread.SettingsRevision}
+			if tc.upload && !tc.textOnly {
+				req.Trigger = "manual"
+				req.RequestID = "manual-image"
+				req.Draft = &ComposerPredictionDraft{BeforeCursor: "Next, "}
+			}
 			pred, err := svc.PredictComposer(ctx, &principal, th.ThreadID, req)
 			if tc.corrupt || tc.otherOwner {
 				if err == nil || pred.Suggestion != nil || calls.Load() != 2 {

@@ -340,6 +340,7 @@ import {
   type FlowerComposerAutosizeController,
 } from './composer/createFlowerComposerAutosizeController';
 import { createFlowerComposerPrediction } from './composer/createFlowerComposerPrediction';
+import { FlowerPredictionPreview } from './composer/FlowerPredictionPreview';
 import { composerQueueShortcut, FlowerComposerTextarea, submitComposerOnEnter } from './composer/FlowerComposerTextarea';
 import {
   createFlowerComposerReferenceIndex,
@@ -9639,7 +9640,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         }
       }
     }
-    if (composerPrediction.preview() && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey
+    if (!event.shiftKey && !event.altKey && event.metaKey !== event.ctrlKey && event.key === '/'
+      && composerPrediction.available()) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat && !composerPrediction.pending()) requestPrediction();
+      return;
+    }
+    const canDismiss = composerPrediction.preview() || composerPrediction.pending() || composerPrediction.notice();
+    if ((event.key === 'Escape' ? canDismiss : composerPrediction.preview()) && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey
       && (event.key === 'Tab' || event.key === 'Escape')) {
       event.preventDefault();
       event.stopPropagation();
@@ -11032,7 +11041,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const predictionID = createUniqueId();
   const composerPrediction = createFlowerComposerPrediction(() => {
     const adapter = props.adapter;
-    if (!adapter.predictComposer || adapter.canMutate === false || !snapshot()?.conversation_preferences?.composer_predictions
+    if (!adapter.predictComposer || adapter.canMutate === false || !snapshot()?.conversation_preferences
       || !livePresentationConfirmed() || !readPresentationVisible() || pendingThreadSelection() || sideChats.active()
       || props.embeddedConversation || activeSubagentID() || selectedThreadReadOnly()) return;
     const thread = selectedThread();
@@ -11046,26 +11055,63 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || selectedThreadSettings()?.settings_revision !== thread.settings_revision || modelPatchPending() || permissionPatchPending()
       || thread.queued_turn_count || selectedQueuedTurns().length || selectedInputRequest() || selectedComposerApprovalDisplayAction()
       || selectedGoal()?.status === 'active' || currentMessageEdit() || goalCommand() || goalEditor() || isComposing()
-      || composerTextValue() || composerHasAttachments() || composerHasReferences() || composerTextareaReadOnly()
+      || composerHasAttachments() || composerHasReferences() || composerTextareaReadOnly()
       || draftSubmissionActive(draft.value) || composerSendPreparing() || longTextPreparing() || composerHistoryBrowsing()
       || transportOutbox().forThread(thread.thread_id).some(entry => entry.delivery !== 'accepted')
       || pathPickerMenu.visible() || composerReferenceMenuVisible() || composerCommandMenuVisible()
       || modelMenuOpen() || permissionMenuOpen() || composerMoreOpen() || threadSwitcherOpen())) return;
+    const text = composerTextValue();
+    const { start, end } = composerSelection();
+    if (complete && (start !== end || text.trimStart().startsWith('/')
+      || (composerTextInspection()?.codePoints ?? 0) >= FLOWER_INLINE_TEXT_CODE_POINT_LIMIT)) return;
     return {
       adapter, epoch: liveTransport.connectionEpoch(), thread: thread.thread_id,
       turn: execution.turn_id, run: execution.run_id, model: thread.model_id, settings: thread.settings_revision,
-      complete, draft: draft.revision,
+      complete, revision: draft.revision, text, caret: start,
+      automatic: snapshot()?.conversation_preferences?.composer_predictions === true,
     };
   });
+  const requestPrediction = () => {
+    const editor = composerRef;
+    if (!(editor instanceof HTMLTextAreaElement) || isComposing()) return;
+    editor.focus({ preventScroll: true });
+    syncComposerSelection(editor);
+    composerPrediction.trigger(editor);
+  };
   const acceptPrediction = () => {
     const text = composerPrediction.preview();
-    if (!text || !composerRef || composerRef.value || isComposing()) return;
+    const editor = composerRef;
+    if (!text || !(editor instanceof HTMLTextAreaElement) || isComposing()) return;
     composerPrediction.dismiss();
+    if (!composerPrediction.matches(editor)) return;
     composerHistory.reset();
-    updateComposerText(text);
-    composerRef.focus({ preventScroll: true });
-    scheduleComposerSelection(text.length, text.length, currentComposerSessionKey(), text);
+    editor.focus({ preventScroll: true });
+    const before = editor.value;
+    const caret = editor.selectionStart;
+    // Native insertion preserves the user's undo stack in supporting webviews.
+    try { editor.ownerDocument.execCommand('insertText', false, text); } catch { /* Check the resulting value below. */ }
+    if (editor.value === before) editor.setRangeText(text, caret, caret, 'end');
+    if (composerTextValue() !== editor.value) updateComposerText(editor.value);
+    syncComposerSelection(editor);
+    composerAutosizeController?.schedule();
   };
+  const predictionAction = () => composerPrediction.pending() ? copy().chat.predictionCancel
+    : composerPrediction.preview() ? copy().chat.predictionRegenerate
+    : composerTextValue() ? copy().chat.predictionContinue : copy().chat.predictionGenerate;
+  const predictionShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ /' : 'Ctrl /';
+  const predictionButton = () => (
+    <Show when={composerPrediction.available()}>
+      <button type="button" class="flower-composer-generate flower-attachment-icon-button"
+        aria-label={predictionAction()} aria-description={copy().chat.predictionDisclosure}
+        aria-keyshortcuts={composerPrediction.pending() ? 'Escape' : 'Meta+/ Control+/'}
+        title={predictionAction() + ' (' + (composerPrediction.pending() ? 'Esc' : predictionShortcut) + ')\n' + copy().chat.predictionDisclosure}
+        onMouseDown={event => event.preventDefault()} onClick={requestPrediction}>
+        <Show when={composerPrediction.pending()} fallback={<Sparkles aria-hidden="true" />}>
+          <span class="flower-message-send-spinner flower-sync-spinner" aria-hidden="true" />
+        </Show>
+      </button>
+    </Show>
+  );
 
   const handleComposerBlankClick = (event: MouseEvent & { currentTarget: HTMLDivElement }) => {
     if (event.button !== 0 || event.defaultPrevented) return;
@@ -16234,7 +16280,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               setComposerFocused(false);
             }}
             onPointerDown={() => composerHistory.reset()}
-            onClick={requestCompanionForEditing}
+            onClick={event => {
+              syncComposerSelection(event.currentTarget);
+              requestCompanionForEditing();
+            }}
             onInput={handleComposerTextInput}
             onSelect={(event) => syncComposerSelection(event.currentTarget)}
             onKeyUp={(event) => syncComposerSelection(event.currentTarget)}
@@ -16259,12 +16308,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             onEditorKeyDown={handleComposerKeyDown}
           />
           <Show when={composerPrediction.preview()}>{text => (
-            <button type="button" class="flower-composer-prediction" id={predictionID} tabindex={-1}
-              title={text()} aria-keyshortcuts="Tab" onMouseDown={event => event.preventDefault()} onClick={acceptPrediction}>
-              <span class="truncate" dir="auto">{text()}</span>
-              <kbd aria-hidden="true">Tab</kbd>
-              <span class="sr-only">{copy().chat.composerPredictionHint}</span>
-            </button>
+            <FlowerPredictionPreview id={predictionID} text={text()} editor={composerRef as HTMLTextAreaElement}
+              hint={copy().chat.composerPredictionHint} accept={acceptPrediction} />
+          )}</Show>
+          <Show when={composerPrediction.notice()}>{status => (
+            <span class="flower-prediction-notice" role="status">{status() === 'empty' ? copy().chat.predictionEmpty : copy().chat.predictionFailed}</span>
           )}</Show>
         </>
       )}
@@ -16818,6 +16866,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     <div class="flower-composer-actions">
                   {composerMoreButton()}
                 {composerMorePanel()}
+                      {predictionButton()}
                       <Show when={selectedContextUsage() ?? (selectedThread()?.model_context ? {} : undefined)}>
                         {(contextUsage) => (
                           <FlowerComposerContextIndicator

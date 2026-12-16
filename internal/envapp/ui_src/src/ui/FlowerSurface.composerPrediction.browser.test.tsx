@@ -147,3 +147,168 @@ it('resumes predicting after closing the retained settings dialog', async () => 
   await finish();
   await expect.poll(() => host.querySelector(preview)).toBeTruthy();
 });
+
+const generateButton = '.flower-composer-generate';
+const manualReply: NonNullable<FlowerSurfaceAdapter['predictComposer']> = async (_, input) => ({
+  ...reply, request_id: input.request_id, suggestion: input.draft ? ' into Spanish' : reply.suggestion,
+});
+
+it('manually completes a saved draft in history with automatic suggestions disabled', async () => {
+  const { editor, host, predict, launch } = await conversation({ history: true, enabled: false, predict: manualReply });
+  await userEvent.fill(editor, 'Translate');
+  await expect.poll(() => host.querySelector(generateButton)).toBeTruthy();
+  await userEvent.click(host.querySelector<HTMLButtonElement>(generateButton)!);
+  await expect.poll(() => host.querySelector(preview)).toBeTruthy();
+  expect(predict.mock.calls[0]?.[1]).toMatchObject({ trigger: 'manual', request_id: expect.any(String), draft: { before_cursor: 'Translate', after_cursor: '' } });
+  expect(editor.value).toBe('Translate');
+  await userEvent.keyboard('{Tab}');
+  await expect.poll(() => editor.value).toBe('Translate into Spanish');
+  expect(editor.selectionStart).toBe(editor.value.length);
+  expect(launch).not.toHaveBeenCalled();
+});
+
+const shortcut = (editor: HTMLTextAreaElement, init: KeyboardEventInit = {}) =>
+  editor.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: '/', ctrlKey: true, ...init }));
+const setCaret = (editor: HTMLTextAreaElement, start: number, end = start) => {
+  editor.setSelectionRange(start, end);
+  editor.dispatchEvent(new Event('select', { bubbles: true }));
+};
+
+it.each([1280, 390])('shows a ghost completion without changing the draft and supports undo at %i px', async width => {
+  await page.viewport(width, 850);
+  const { editor, host, predict, launch } = await conversation({ history: true, predict: manualReply });
+  await userEvent.fill(editor, 'Translate');
+  expect(shortcut(editor, { ctrlKey: false, metaKey: true })).toBe(false);
+  await expect.poll(() => host.querySelector(preview)).toBeTruthy();
+  const button = host.querySelector<HTMLButtonElement>(preview)!;
+  expect(button.getBoundingClientRect().left).toBeGreaterThan(editor.getBoundingClientRect().left + 35);
+  expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(editor.getBoundingClientRect().right + 1);
+  expect(editor.value).toBe('Translate');
+  expect(predict.mock.calls).toHaveLength(1);
+  await userEvent.click(button);
+  await expect.poll(() => editor.value).toBe('Translate into Spanish');
+  expect(document.execCommand('undo')).toBe(true);
+  await expect.poll(() => editor.value).toBe('Translate');
+  expect(launch).not.toHaveBeenCalled();
+});
+
+it('inserts at a multiline caret without rewriting either side of an emoji', async () => {
+  const { editor, host, predict } = await conversation({ history: true, predict: manualReply });
+  const left = '中文 🍃\nTranslate';
+  const right = ' please.';
+  await userEvent.fill(editor, left + right);
+  setCaret(editor, left.length);
+  expect(shortcut(editor)).toBe(false);
+  await expect.poll(() => host.querySelector('.flower-prediction-row')).toBeTruthy();
+  expect(predict.mock.calls[0]?.[1].draft).toEqual({ before_cursor: left, after_cursor: right });
+  expect(editor.value).toBe(left + right);
+  await userEvent.keyboard('{Tab}');
+  expect(editor.value).toBe(left + ' into Spanish' + right);
+  expect(editor.selectionStart).toBe(left.length + ' into Spanish'.length);
+});
+
+it('leaves selections, IME, shortcuts with extra modifiers and slash commands alone', async () => {
+  const { editor, predict } = await conversation({ history: true, predict: manualReply });
+  await userEvent.fill(editor, 'Draft');
+  for (const init of [{ isComposing: true }, { keyCode: 229 }, { altKey: true }, { shiftKey: true }]) {
+    expect(shortcut(editor, init)).toBe(true);
+  }
+  setCaret(editor, 0, 3);
+  expect(shortcut(editor)).toBe(true);
+  await userEvent.fill(editor, '/goal');
+  expect(shortcut(editor)).toBe(true);
+  expect(predict).not.toHaveBeenCalled();
+});
+
+it.each(['escape', 'move', 'type', 'switch', 'composition', 'cancel'])('protects the draft from a late manual completion after %s', async mode => {
+  const deferredResult = deferred<string>();
+  const { editor, host, predict, switchThread } = await conversation({ history: true, predict: async (_, input) => ({
+    ...reply, request_id: input.request_id, suggestion: await deferredResult.promise,
+  }) });
+  await userEvent.fill(editor, 'Draft');
+  shortcut(editor);
+  shortcut(editor, { repeat: true });
+  shortcut(editor);
+  expect(predict.mock.calls).toHaveLength(1);
+  if (mode === 'move') setCaret(editor, 2);
+  if (mode === 'type') await userEvent.keyboard('!');
+  if (mode === 'switch') switchThread();
+  if (mode === 'composition') editor.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+  if (mode === 'escape') await userEvent.keyboard('{Escape}');
+  if (mode === 'cancel') await userEvent.click(host.querySelector<HTMLButtonElement>(generateButton)!);
+  await expect.poll(() => predict.mock.calls[0]?.[2].aborted).toBe(true);
+  deferredResult.resolve('unexpected');
+  await settle();
+  expect(host.querySelector(preview)).toBeNull();
+  if (mode !== 'switch') expect(editor.value).toBe(mode === 'type' ? 'Draft!' : 'Draft');
+});
+
+it('adopts automatic work and regenerates manually with fresh request IDs', async () => {
+  const wait = deferred<string>();
+  const { host, editor, finish, predict } = await conversation({ predict: async (_, input) => ({
+    ...reply, request_id: input.request_id, suggestion: await wait.promise,
+  }) });
+  await userEvent.click(editor);
+  await finish();
+  await expect.poll(() => predict.mock.calls.length).toBe(1);
+  shortcut(editor);
+  expect(predict.mock.calls).toHaveLength(1);
+  wait.resolve('First');
+  await expect.poll(() => host.querySelector(preview)).toBeTruthy();
+  for (const index of [1, 2]) {
+    shortcut(editor);
+    await expect.poll(() => host.querySelector(preview)).toBeTruthy();
+    expect(predict.mock.calls[index]?.[1]).toMatchObject({ trigger: 'manual', request_id: expect.any(String) });
+    expect(predict.mock.calls[index]?.[1].draft).toBeUndefined();
+  }
+  expect(predict.mock.calls[1]?.[1].request_id).not.toBe(predict.mock.calls[2]?.[1].request_id);
+  await userEvent.keyboard('{Escape}');
+  expect(editor.value).toBe('');
+});
+
+it.each(['error', 'empty', 'wrong-id'])('reports a manual %s without inserting text', async mode => {
+  const { editor, host } = await conversation({ history: true, predict: async (_, input) => {
+    if (mode === 'error') throw new Error('unavailable');
+    return { ...reply, request_id: mode === 'wrong-id' ? 'other' : input.request_id, suggestion: mode === 'empty' ? null : 'Ignore this' };
+  } });
+  await userEvent.fill(editor, 'Draft');
+  shortcut(editor);
+  await expect.poll(() => host.querySelector('.flower-prediction-notice')).toBeTruthy();
+  expect(host.querySelector(preview)).toBeNull();
+  expect(editor.value).toBe('Draft');
+  await userEvent.keyboard('{Escape}');
+  expect(host.querySelector('.flower-prediction-notice')).toBeNull();
+});
+
+it('sends only the original text when Enter is pressed with a continuation visible', async () => {
+  const { editor, host, launch } = await conversation({ history: true, predict: manualReply });
+  await userEvent.fill(editor, 'Translate');
+  shortcut(editor);
+  await expect.poll(() => host.querySelector(preview)).toBeTruthy();
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => vi.mocked(launch).mock.calls[0]?.[0].prompt).toBe('Translate');
+});
+
+it('replaces the automatic delay with one immediate manual request', async () => {
+  const { editor, host, finish, predict } = await conversation({ predict: manualReply });
+  await userEvent.click(editor);
+  await finish();
+  shortcut(editor);
+  await expect.poll(() => host.querySelector(preview)).toBeTruthy();
+  await settle();
+  expect(predict.mock.calls).toHaveLength(1);
+  expect(predict.mock.calls[0]?.[1].trigger).toBe('manual');
+});
+
+it('keeps a long continuation visible on a separate line on narrow screens', async () => {
+  await page.viewport(390, 820);
+  const { editor, host } = await conversation({ history: true, predict: manualReply });
+  const draft = '请翻译这句话，保留日期和名称。请继续';
+  await userEvent.fill(editor, draft);
+  shortcut(editor);
+  await expect.poll(() => host.querySelector('.flower-prediction-row')).toBeTruthy();
+  const insert = host.querySelector<HTMLButtonElement>(preview)!;
+  expect(insert.getBoundingClientRect().top).toBeGreaterThanOrEqual(editor.getBoundingClientRect().bottom - 1);
+  expect(insert.getBoundingClientRect().right).toBeLessThanOrEqual(editor.getBoundingClientRect().right + 1);
+  expect(editor.value).toBe(draft);
+});

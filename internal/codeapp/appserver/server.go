@@ -6654,7 +6654,8 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			var body ai.ComposerPredictionRequest
-			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+			// Allow escaped Unicode in a full inline draft and keep a bounded envelope.
+			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 640<<10))
 			dec.DisallowUnknownFields()
 			if r.URL.RawQuery != "" || dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF {
 				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid prediction request"})

@@ -14244,6 +14244,29 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
   line-height: 1.4;
 }
 .flower-composer-prediction:hover { color: var(--foreground); }
+.flower-composer-generate { flex: none; border-radius: 50%; }
+.flower-composer-generate:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.flower-prediction-measure {
+  visibility: hidden;
+  pointer-events: none;
+  position: absolute;
+  inset: 0 auto auto 0;
+  box-sizing: border-box;
+  height: 0;
+  overflow: hidden;
+  user-select: none;
+}
+.flower-composer-prediction > span:first-child { white-space: pre; }
+.flower-composer-entry:has(> :is(.flower-prediction-row, .flower-prediction-notice)) { flex-wrap: wrap; row-gap: 0.25rem; }
+.flower-composer-prediction.flower-prediction-row, .flower-prediction-notice {
+  position: static;
+  flex: 0 0 100%;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.flower-composer-prediction.flower-prediction-row > span:first-child { white-space: pre-wrap; overflow-wrap: anywhere; }
 .flower-composer-entry { position: relative; display: flex; align-items: flex-start; gap: 0.625rem; min-width: 0; }
 .flower-composer-entry > textarea, .flower-composer-entry > input { flex: 1; min-width: 0; }
 /* Share the editor's first line box so entering/exiting Goal never grows the row. */

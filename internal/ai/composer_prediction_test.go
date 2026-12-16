@@ -26,14 +26,14 @@ import (
 
 func TestComposerPredictionShape(t *testing.T) {
 	for _, raw := range []string{`{}`, `null`, `{"suggestion":false}`, `{"suggestion":""}`, `{"suggestion":" /goal do this"}`, `{"suggestion":"two\nlines"}`, `{"suggestion":"one", "other":1}`, `{"suggestion":"one", "suggestion":"two"}`, `{"suggestion":null} {}`, `{"suggestion":"` + strings.Repeat("界", 161) + `"}`} {
-		if _, err := parseComposerPrediction(raw); err == nil {
+		if _, err := parseComposerPrediction(raw, nil); err == nil {
 			t.Errorf("accepted %q", raw)
 		}
 	}
-	if v, err := parseComposerPrediction(`{"suggestion":null}`); err != nil || v != nil {
+	if v, err := parseComposerPrediction(`{"suggestion":null}`, nil); err != nil || v != nil {
 		t.Fatal("invalid abstention")
 	}
-	if v, err := parseComposerPrediction(`{"suggestion":"  翻译成西班牙语  "}`); err != nil || v == nil || *v != "翻译成西班牙语" {
+	if v, err := parseComposerPrediction(`{"suggestion":"  翻译成西班牙语  "}`, nil); err != nil || v == nil || *v != "翻译成西班牙语" {
 		t.Fatal("invalid suggestion")
 	}
 }
@@ -44,13 +44,14 @@ func TestComposerPredictionAttempts(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 32 {
 		wg.Go(func() {
-			if a.claim(predictionSource{thread: "t", turn: "turn", run: "run"}) {
+			if done, ok := a.begin(t.Context(), predictionSource{thread: "t", turn: "turn", run: "run"}); ok {
+				defer done()
 				count.Add(1)
 			}
 		})
 	}
 	wg.Wait()
-	if count.Load() != 1 || !a.claim(predictionSource{thread: "t", turn: "turn", run: "retry"}) {
+	if _, ok := a.begin(t.Context(), predictionSource{thread: "t", turn: "turn", run: "retry"}); count.Load() != 1 || !ok {
 		t.Fatal("attempt identity lost")
 	}
 }
@@ -142,7 +143,7 @@ func TestLiveComposerPrediction(t *testing.T) {
 					if *before.Current.LastOutcome != flruntime.TurnOutcomeCompleted {
 						t.Fatalf("source outcome=%s", *before.Current.LastOutcome)
 					}
-					req := ComposerPredictionRequest{resp.TurnID, before.Current.RunID.String(), before.Thread.SettingsRevision}
+					req := ComposerPredictionRequest{ExpectedTurnID: resp.TurnID, ExpectedRunID: before.Current.RunID.String(), ExpectedSettingsRevision: before.Thread.SettingsRevision}
 					prefs, err := svc.GetConversationPreferences(ctx, meta)
 					if err != nil {
 						t.Fatal(err)
@@ -219,6 +220,7 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 					writeOpenAIResponsesSSE(w, r, request.Model, "resp_source", "We reopen on Monday.")
 				case 2:
 					first := <-source
+					source <- first
 					if first.CacheKey == "" || request.CacheKey != first.CacheKey || strings.Contains(first.CacheKey, "thread-") || request.Previous != "" || request.Model != "gpt-5-mini" {
 						t.Error("wrong routing hint, continuation or model")
 					}
@@ -239,6 +241,14 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 					case <-resume:
 					}
 					writeOpenAIResponsesSSE(w, r, request.Model, "resp_sample", `{"suggestion":"Translate into Spanish."}`)
+				case 3, 4:
+					first := <-source
+					source <- first
+					n := len(first.Input)
+					if request.Previous != "" || request.ToolChoice != "none" || !reflect.DeepEqual(request.Tools, first.Tools) || request.CacheKey != first.CacheKey || len(request.Input) != n+2 || !reflect.DeepEqual(request.Input[:n], first.Input) || !strings.Contains(string(request.Input[n+1]), "draft-only") || strings.Contains(string(request.Input[n]), "draft-only") || strings.Contains(request.Instructions, "draft-only") {
+						t.Error("manual draft must only appear at the tail of a read-only sample")
+					}
+					writeOpenAIResponsesSSE(w, r, request.Model, "resp_manual", `{"suggestion":" in Spanish"}`)
 				default:
 					t.Error("unexpected provider call")
 					http.Error(w, "unexpected", 500)
@@ -257,7 +267,7 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 			d := waitForDeepSeekAskUserDetail(t, ctx, svc, &meta, th.ThreadID, func(d *FlowerThreadDetail) bool {
 				return d.Current.Activity == flruntime.ThreadActivityIdle && d.Current.LastOutcome != nil
 			})
-			req := ComposerPredictionRequest{sent.TurnID, d.Current.RunID.String(), d.Thread.SettingsRevision}
+			req := ComposerPredictionRequest{ExpectedTurnID: sent.TurnID, ExpectedRunID: d.Current.RunID.String(), ExpectedSettingsRevision: d.Thread.SettingsRevision}
 			prefs, err := svc.GetConversationPreferences(ctx, &meta)
 			if err != nil {
 				t.Fatal(err)
@@ -298,6 +308,31 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 			}
 			if attempts.Load() != 2 {
 				t.Fatal("expected a single auxiliary request")
+			}
+			manual := req
+			manual.Trigger = "manual"
+			manual.Draft = &ComposerPredictionDraft{BeforeCursor: "draft-only", AfterCursor: "."}
+			for _, id := range []string{"fresh-1", "fresh-2"} {
+				manual.RequestID = id
+				out, err := svc.PredictComposer(ctx, &meta, th.ThreadID, manual)
+				if err != nil || out.RequestID != id || out.Suggestion == nil || *out.Suggestion != " in Spanish" {
+					t.Fatalf("manual while automatic disabled=%v: %+v %v", revoke, out, err)
+				}
+				dup, err := svc.PredictComposer(ctx, &meta, th.ThreadID, manual)
+				if err != nil || dup.Suggestion != nil {
+					t.Fatal("replayed manual prediction")
+				}
+			}
+			if attempts.Load() != 4 {
+				t.Fatal("unexpected manual request count")
+			}
+			_, view, err := svc.ManageThreadGoal(ctx, &meta, ThreadGoalRequest{StorageGeneration: svc.storageGeneration, ClientRequestID: "save-goal", ThreadID: th.ThreadID, Operation: "set", Text: "Verify this notice"})
+			if err != nil || view.Goal == nil || view.Goal.Status != "active" {
+				t.Fatalf("save goal: %v", err)
+			}
+			manual.RequestID = "active-goal"
+			if out, err := svc.PredictComposer(ctx, &meta, th.ThreadID, manual); err != nil || out.Suggestion != nil || attempts.Load() != 4 {
+				t.Fatalf("prediction while goal active: %v", err)
 			}
 		})
 	}
@@ -356,5 +391,63 @@ func TestComposerPredictionHostedSearchPolicy(t *testing.T) {
 				t.Fatal("unexpected read-only declarations")
 			}
 		})
+	}
+}
+
+func TestComposerPredictionDraft(t *testing.T) {
+	draft := &ComposerPredictionDraft{BeforeCursor: "Translate", AfterCursor: "please."}
+	req := ComposerPredictionRequest{ExpectedTurnID: "turn", ExpectedRunID: "run", ExpectedSettingsRevision: 1, Draft: draft}
+	if req.valid() {
+		t.Fatal("automatic request accepted unsent text")
+	}
+	req.Trigger = "manual"
+	if req.valid() {
+		t.Fatal("missing manual request identity")
+	}
+	req.RequestID = "click-1"
+	if !req.valid() {
+		t.Fatal("valid request rejected")
+	}
+	for _, bad := range []string{"", "/goal do it", strings.Repeat("界", inlineTurnTextCodePointLimit), "a\x00b"} {
+		req.Draft = &ComposerPredictionDraft{BeforeCursor: bad}
+		if req.valid() {
+			t.Fatal("accepted invalid draft")
+		}
+	}
+	got, err := parseComposerPrediction(`{"suggestion":" this, "}`, draft)
+	if err != nil || got == nil || *got != " this, " {
+		t.Fatal("lost join spaces")
+	}
+	for _, raw := range []string{`{"suggestion":"Translate this"}`, `{"suggestion":"this please."}`, `{"suggestion":"   "}`, `{"suggestion":"a\nb"}`} {
+		if _, err := parseComposerPrediction(raw, draft); err == nil {
+			t.Fatalf("invalid insertion: %s", raw)
+		}
+	}
+}
+
+func TestComposerPredictionManualOverlap(t *testing.T) {
+	var a composerPredictionAttempts
+	first := predictionSource{thread: "t", turn: "turn", run: "run", request: "one"}
+	second := first
+	second.request = "two"
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	finish, ok := a.begin(ctx, first)
+	if !ok {
+		t.Fatal("not admitted")
+	}
+	if _, ok := a.begin(t.Context(), second); ok {
+		t.Fatal("concurrent generation")
+	}
+	cancel()
+	done, ok := a.begin(t.Context(), second)
+	if !ok {
+		t.Fatal("cancel prevented regeneration")
+	}
+	defer done()
+	finish()
+	second.request = "three"
+	if _, ok := a.begin(t.Context(), second); ok {
+		t.Fatal("stale release allowed concurrent generation")
 	}
 }

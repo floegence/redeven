@@ -93,33 +93,69 @@ func TestLiveComposerPredictionCache(t *testing.T) {
 			if count <= start {
 				t.Fatal("missing source")
 			}
-			req := ComposerPredictionRequest{before.Current.TurnID.String(), before.Current.RunID.String(), before.Thread.SettingsRevision}
-			started := time.Now()
-			pred, err := svc.PredictComposer(ctx, meta, th.ThreadID, req)
-			elapsed := time.Since(started)
-			records := recorder.snapshot()
-			if len(records) != count+1 {
-				t.Fatalf("sample requests=%d err=%v", len(records)-count, err != nil)
-			}
-			main, sample := records[count-1], records[count]
-			t.Logf("compactions=%d main_messages=%d sample_messages=%d", len(before.Thread.ContextCompactions), len(main.MessageHashes), len(sample.MessageHashes))
-			reported := func(r deepSeekContextObservation) string {
-				if r.NativeCacheRead == nil {
-					return "unreported"
+			req := ComposerPredictionRequest{ExpectedTurnID: before.Current.TurnID.String(), ExpectedRunID: before.Current.RunID.String(), ExpectedSettingsRevision: before.Thread.SettingsRevision}
+			main := recorder.snapshot()[count-1]
+			type sampleInput struct{ name, before, after, expected string }
+			cases := []sampleInput{{"auto", "", "", "spanish"}}
+			if os.Getenv("REDEVEN_FLOWER_MANUAL_PREDICTION_LIVE") == "1" {
+				cases = []sampleInput{{"english", "Please translate the notice into", "", "spanish"}}
+				if tc.name == "short" {
+					cases = append(cases,
+						sampleInput{"empty", "", "", "spanish"},
+						sampleInput{"chinese", "请把上面的开馆通知翻译成", "", "西班牙"},
+						sampleInput{"middle", "Translate the notice into ", " and keep it concise.", "spanish"},
+						sampleInput{"multiline", "Keep it brief.\nTranslate this notice into ", "", "spanish"},
+						sampleInput{"finished", "Thanks, that's all. No further changes are needed.", "", ""},
+					)
 				}
-				return fmt.Sprint(*r.NativeCacheRead)
 			}
-			shared := stringPrefix(main.MessageHashes, sample.MessageHashes)
-			t.Logf("main_input=%d main_cached=%s main_ms=%d sample_input=%d sample_cached=%s output=%d reasoning=%d provider_ms=%d end_to_end_ms=%d status=%d history=%t system=%t tools=%d/%d same_tools=%t disabled=%t same_reasoning=%t image=%t suggestion=%t hosted=%d/%d", main.InputTokens, reported(main), main.ElapsedMS, sample.InputTokens, reported(sample), sample.OutputTokens, sample.ReasoningTokens, sample.ElapsedMS, elapsed.Milliseconds(), sample.HTTPStatus, shared, main.SystemHash == sample.SystemHash, main.ToolCount, sample.ToolCount, main.ToolsHash == sample.ToolsHash, sample.ToolChoiceNone, bytes.Equal(main.Reasoning, sample.Reasoning), sample.HasImageInput, pred.Suggestion != nil, main.NativeSearchTools, sample.NativeSearchTools)
-			if err != nil {
-				t.Fatal(safePromptQualificationError(err))
+			for _, sampleCase := range cases {
+				t.Run(sampleCase.name, func(t *testing.T) {
+					if sampleCase.name != "auto" {
+						req.Trigger = "manual"
+						req.RequestID = "manual-" + sampleCase.name
+						req.Draft = nil
+						if sampleCase.before != "" {
+							req.Draft = &ComposerPredictionDraft{BeforeCursor: sampleCase.before, AfterCursor: sampleCase.after}
+						}
+					}
+					count := len(recorder.snapshot())
+					started := time.Now()
+					pred, err := svc.PredictComposer(ctx, meta, th.ThreadID, req)
+					elapsed := time.Since(started)
+					records := recorder.snapshot()
+					if len(records) != count+1 {
+						t.Fatalf("sample requests=%d err=%v", len(records)-count, err != nil)
+					}
+					sample := records[count]
+					t.Logf("compactions=%d main_messages=%d sample_messages=%d", len(before.Thread.ContextCompactions), len(main.MessageHashes), len(sample.MessageHashes))
+					reported := func(r deepSeekContextObservation) string {
+						if r.NativeCacheRead == nil {
+							return "unreported"
+						}
+						return fmt.Sprint(*r.NativeCacheRead)
+					}
+					shared := stringPrefix(main.MessageHashes, sample.MessageHashes)
+					t.Logf("main_input=%d main_cached=%s main_ms=%d sample_input=%d sample_cached=%s output=%d reasoning=%d provider_ms=%d end_to_end_ms=%d status=%d history=%t system=%t tools=%d/%d same_tools=%t disabled=%t same_reasoning=%t image=%t suggestion=%t hosted=%d/%d", main.InputTokens, reported(main), main.ElapsedMS, sample.InputTokens, reported(sample), sample.OutputTokens, sample.ReasoningTokens, sample.ElapsedMS, elapsed.Milliseconds(), sample.HTTPStatus, shared, main.SystemHash == sample.SystemHash, main.ToolCount, sample.ToolCount, main.ToolsHash == sample.ToolsHash, sample.ToolChoiceNone, bytes.Equal(main.Reasoning, sample.Reasoning), sample.HasImageInput, pred.Suggestion != nil, main.NativeSearchTools, sample.NativeSearchTools)
+					if err != nil {
+						t.Fatal(safePromptQualificationError(err))
+					}
+					if sample.HasPreviousResponseID || main.SummarySurfaceHash != sample.SummarySurfaceHash || len(sample.ResponseToolNames) != 0 || !shared || main.SystemHash != sample.SystemHash || main.ToolCount == 0 || main.ToolsHash != sample.ToolsHash || !sample.ToolChoiceNone || !bytes.Equal(main.Reasoning, sample.Reasoning) || tc.image != sample.HasImageInput {
+						t.Error("sample did not preserve the read-only source prefix")
+					}
+					if pred.RequestID != req.RequestID {
+						t.Error("request identity mismatch")
+					}
+					if sampleCase.expected == "" {
+						if pred.Suggestion != nil {
+							t.Error("expected abstention for finished draft")
+						}
+					} else if pred.Suggestion == nil || !strings.Contains(strings.ToLower(*pred.Suggestion), sampleCase.expected) {
+						t.Error("missing expected translation suggestion")
+					}
+				})
 			}
-			if sample.HasPreviousResponseID || main.SummarySurfaceHash != sample.SummarySurfaceHash || len(sample.ResponseToolNames) != 0 || !shared || main.SystemHash != sample.SystemHash || main.ToolCount == 0 || main.ToolsHash != sample.ToolsHash || !sample.ToolChoiceNone || !bytes.Equal(main.Reasoning, sample.Reasoning) || tc.image != sample.HasImageInput {
-				t.Error("sample did not preserve the read-only source prefix")
-			}
-			if pred.Suggestion == nil || !strings.Contains(strings.ToLower(*pred.Suggestion), "spanish") {
-				t.Error("missing expected translation suggestion")
-			}
+
 		})
 	}
 }

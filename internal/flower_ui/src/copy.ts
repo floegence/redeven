@@ -595,6 +595,13 @@ export type FlowerSurfaceCopy = Readonly<{
     openSettings: string;
     placeholder: string;
     composerPredictionHint: string;
+    predictionGenerate: string;
+    predictionContinue: string;
+    predictionRegenerate: string;
+    predictionCancel: string;
+    predictionEmpty: string;
+    predictionFailed: string;
+    predictionDisclosure: string;
     composerPlaceholder: (queueShortcut: string) => string;
     inputHistoryPosition: (position: number, total: number) => string;
     inputHistoryCleared: string;
@@ -1161,6 +1168,13 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     openSettings: 'Open Settings',
     placeholder: 'Ask Flower...',
     composerPredictionHint: "Press Tab to insert the suggestion or Esc to dismiss it.",
+    predictionGenerate: "Suggest a message",
+    predictionContinue: "Continue my draft",
+    predictionRegenerate: "Generate another suggestion",
+    predictionCancel: "Cancel suggestion",
+    predictionEmpty: "No suggestion right now.",
+    predictionFailed: "Couldn’t generate a suggestion. Try again.",
+    predictionDisclosure: "Shares this draft with the current model. Charges may apply.",
     composerPlaceholder: (queueShortcut) => `Enter to send, ${queueShortcut} to queue`,
     inputHistoryPosition: (position, total) => `Previous input ${position} of ${total}. Use Up or Down to browse, or Escape to clear.`,
     inputHistoryCleared: 'Returned to empty input.',
@@ -2006,7 +2020,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
 	computerUseLabel: 'Enable computer use',
     composerPredictionsTitle: "Message suggestions",
     composerPredictionsLabel: "Suggest my next message after a reply",
-    composerPredictionsDisclosure: "Uses the current model for an extra request that may incur charges. Press Tab or tap a suggestion to edit it before sending.",
+    composerPredictionsDisclosure: "You can always request a suggestion with the sparkle button. Manual requests include your draft. Each suggestion uses the current model and may incur charges. Press Tab or tap to insert.",
     modelCatalogAutoUpdateTitle: "Model list updates",
     globalRules: globalRulesCopy('en-US'),
     network: networkCopy('en-US'),

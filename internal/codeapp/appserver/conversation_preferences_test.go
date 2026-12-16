@@ -79,6 +79,11 @@ func TestServer_ConversationPreferencesPermissionsStrictJSONAndConflict(t *testi
 		t.Fatal(err)
 	}
 	request(http.MethodPost, string(req), http.StatusConflict)
+	manual := strings.TrimSuffix(string(req), "}") + `,"trigger":"manual","request_id":"test-1","draft":{"before_cursor":"` + strings.Repeat("x", 4500) + `","after_cursor":""}}`
+	request(http.MethodPost, manual, http.StatusConflict)
+	for _, bad := range []string{strings.Replace(manual, "manual", "silent", 1), strings.Replace(manual, "test-1", "", 1), strings.Replace(manual, "before_cursor", "prompt", 1), strings.Replace(manual, strings.Repeat("x", 4500), strings.Repeat("x", 50001), 1)} {
+		request(http.MethodPost, bad, http.StatusBadRequest)
+	}
 	path = preferencesPath
 	request(http.MethodPatch, `{"expected_revision":2,"composer_predictions":false}`, http.StatusOK)
 	path = "/_redeven_proxy/api/ai/threads/" + th.ThreadID + "/composer-prediction"

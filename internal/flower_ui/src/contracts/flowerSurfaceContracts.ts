@@ -1934,7 +1934,11 @@ export type FlowerSurfaceAdapter = Readonly<{
     expected_turn_id: string;
     expected_run_id: string;
     expected_settings_revision: number;
-  }>, signal: AbortSignal) => Promise<Readonly<{
+  } & (
+    | { trigger?: never; request_id?: never; draft?: never }
+    | { trigger: 'manual'; request_id: string; draft?: { before_cursor: string; after_cursor: string } }
+  )>, signal: AbortSignal) => Promise<Readonly<{
+    request_id?: string;
     source_turn_id: string;
     source_run_id: string;
     suggestion: string | null;

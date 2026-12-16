@@ -68,6 +68,7 @@ const EXCEPTIONS: readonly Exception[] = [
   { file: 'src/ui/automation/AutomationFlowerPanel.tsx', kind: 'title', text: 'Flower', reason: 'Protected product name.' },
   { file: 'src/ui/automation/AutomationRunFiles.tsx', kind: 'expression', text: '{} KB', reason: 'Standard kilobyte unit paired with the numeric file size.' },
   { file: 'src/ui/automation/AutomationWorkspace.tsx', kind: 'placeholder', text: 'https://', reason: 'Literal URL scheme example.' },
+  { file: '../../flower_ui/src/composer/FlowerPredictionPreview.tsx', kind: 'text', text: 'Tab', reason: 'Literal keyboard shortcut for inserting a message suggestion.' },
   { file: '../../flower_ui/src/composer/FlowerMessageEditor.tsx', kind: 'text', text: 'Tab', reason: 'Literal keyboard shortcut for accepting a file reference.' },
   { file: '../../flower_ui/src/FlowerChromeConnection.tsx', kind: 'text', text: 'chrome://extensions', reason: 'Literal browser destination opened by the adjacent host action.' },
   { file: '../../flower_ui/src/extensions/AgentPluginDetails.tsx', kind: 'text', text: 'MCP', reason: 'Standard Model Context Protocol identifier.' },
