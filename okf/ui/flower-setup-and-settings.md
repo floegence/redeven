@@ -23,6 +23,8 @@ Environment and Desktop list Models (`ai`), Permissions (`flower_permissions`), 
 
 Both pages share one retained settings snapshot. Switching preserves drafts and pending saves. Models keeps personal conversation defaults, suggestions and expandable global rules separate from the environment profile, even with a Desktop model source. Keep disclosure text inside each switch row. Immediate switches block duplicate edits and roll back on failure.
 
+In Permissions, administrators can test and save the environment's [sandbox network](../ai/terminal-tool-runtime.md) independently. The shared [editor](../../internal/flower_ui/src/settings/FlowerNetworkSettings.tsx) uses GET for the redacted profile, POST for a fixed isolated example.com:443 check of the draft, and PUT for a revision-checked save at `/_redeven_proxy/api/ai/sandbox_network`. Test results show isolation, detected virtual addresses, public resolution, CONNECT and HTTPS. Testing creates no conversation grant. Endpoint or username changes require new credentials. A terminal denial links to workspace access or network settings according to the observed error.
+
 ## Provider configuration
 [Provider configuration](flower-provider-configuration.md#provider-configuration) owns authentication, layout and connection-before-model sequencing.
 
