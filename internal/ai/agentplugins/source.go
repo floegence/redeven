@@ -34,9 +34,13 @@ func (s Source) Key() string {
 	if s.Type == "local" {
 		return "local:" + s.Directory
 	}
+	if s.Type == "builtin" {
+		return "builtin:" + strings.ToLower(s.Repository) + ":" + s.Path
+	}
 	return "github:" + strings.ToLower(s.Repository) + ":" + s.Path
 }
 
+var errSourceRequest = errors.New("source request failed")
 var repositoryName = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 var commitName = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
@@ -55,6 +59,10 @@ func (s Source) validate() error {
 		}
 		if s.Commit != "" && !commitName.MatchString(s.Commit) {
 			return errors.New("invalid commit")
+		}
+	case "builtin":
+		if s.Repository != officialRepository || !commitName.MatchString(s.Ref) || s.Ref != s.Commit || s.Path != officialPluginPath || s.Directory != "" {
+			return errors.New("unknown built-in plugin")
 		}
 	default:
 		return errors.New("unsupported package source")
@@ -77,6 +85,10 @@ func (s Source) Normalize() (Source, error) {
 			return s, err
 		}
 		s.Directory = resolved
+	}
+	// A stored revision is a receipt. Only the current bundle can be prepared.
+	if s.Type == "builtin" {
+		return officialSource(), nil
 	}
 	return s, nil
 }
@@ -133,7 +145,7 @@ func get(ctx context.Context, client *http.Client, raw string, limit int64) ([]b
 	req.Header.Set("User-Agent", "Redeven-Flower-Agent-Plugins")
 	resp, e := client.Do(req)
 	if e != nil {
-		return nil, errors.New("source request failed")
+		return nil, errSourceRequest
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -158,6 +170,9 @@ func Fetch(ctx context.Context, client *http.Client, s Source, dest string) (Sou
 	if s.Type == "local" {
 		e = Snapshot(ctx, s.Directory, dest)
 		return s, e
+	}
+	if s.Type == "builtin" {
+		return s, snapshotBuiltin(ctx, dest)
 	}
 	ref := s.Ref
 	if ref == "" {

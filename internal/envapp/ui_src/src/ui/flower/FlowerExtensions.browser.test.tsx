@@ -135,6 +135,61 @@ it('hides discovery until a catalog is configured', async () => {
   await expect.element(page.getByRole('button', { name: 'Install plugin', exact: true })).toBeVisible();
 });
 
+function bundledPlugin(adapter: FlowerExtensionsAdapter) {
+  let installed = false;
+  const pkg = { manifest: { name: 'cli-agents', version: '1.0.0', description: 'Delegate a task to an installed CLI agent.' }, skills: [{ key: 'skill:cli-agents', name: 'cli-agents', description: 'Delegate a one-shot task.', path: 'skills/cli-agents/SKILL.md' }], mcp: {}, diagnostics: [] };
+  const install = { id: 'official-install-1', revision: 1, source: { type: 'builtin' as const, repository: 'floegence/agent-plugins', path: 'plugins/cli-agents' }, digest: 'a'.repeat(64), package: pkg, enabled: true, components: { 'skill:cli-agents': { enabled: true } } };
+  vi.mocked(adapter.plugins.list).mockImplementation(async () => ({
+    items: installed ? [install] : [], operations: [], revision: 1, target: 'Environment', can_launch: true,
+    sources: [{ id: 'team', name: 'Team', url: 'https://example.com/unreachable.json' }],
+    official: [{ id: 'cli-agents', version: pkg.manifest.version, description: pkg.manifest.description, installed_id: installed ? install.id : undefined, enabled: installed }],
+  }));
+  vi.mocked(adapter.plugins.installOfficial).mockImplementation(async () => { installed = true; return install; });
+  vi.mocked(adapter.plugins.catalog).mockRejectedValue(new Error('catalog_unreachable'));
+}
+
+it('shows and installs the bundled official plugin without loading a remote catalog', async () => {
+  const { adapter, setAdmin } = await mount(900, false, 'en-US', false, 0, bundledPlugin, true);
+  await page.getByRole('tab', { name: 'Plugins', exact: true }).click();
+  const card = page.getByRole('article', { name: 'cli-agents' });
+  await expect.element(card).toBeVisible();
+  await expect.element(card).toHaveTextContent('Floegence');
+  const install = card.getByRole('button', { name: 'Install and enable' });
+  setAdmin(false);
+  await expect.element(install).toBeDisabled();
+  setAdmin(true);
+  await page.screenshot();
+  await install.click();
+  await expect.element(card.getByRole('button', { name: 'Manage' })).toBeVisible();
+  expect(adapter.plugins.installOfficial).toHaveBeenCalledExactlyOnceWith({ id: 'cli-agents' });
+  expect(adapter.plugins.prepare).not.toHaveBeenCalled();
+  expect(adapter.plugins.catalog).not.toHaveBeenCalled();
+  expect(host.querySelector('.flower-extension-error')).toBeNull();
+  await card.getByRole('button', { name: 'Manage' }).click();
+  await expect.element(page.getByRole('dialog', { name: 'cli-agents' })).toBeVisible();
+  await expect.element(page.getByRole('switch', { name: 'skill:cli-agents: Enabled', exact: true })).toBeChecked();
+  await expect.element(page.getByRole('dialog')).toHaveTextContent('verify the result');
+  expect(document.querySelector('.flower-plugin-detail .flower-plugin-terminal-icon')).not.toBeNull();
+});
+
+it('keeps the offline official gallery available after a catalog fails on a narrow screen', async () => {
+  const { adapter } = await mount(360, true, 'zh-CN', false, 0, bundledPlugin);
+  await page.getByRole('tab', { name: '插件', exact: true }).click();
+  await expect.element(page.getByRole('button', { name: '安装并启用' })).toBeVisible();
+  noOverflow();
+  expect(adapter.plugins.catalog).not.toHaveBeenCalled();
+  await page.getByRole('button', { name: '发现', exact: true }).click();
+  await expect.element(page.getByText('在线目录暂不可用，已安装的插件仍可使用。')).toBeVisible();
+  expect(host.querySelector('.flower-extension-empty [role=alert]')).toBeNull();
+  await page.getByRole('button', { name: '官方', exact: true }).click();
+  await expect.element(page.getByText('在线目录暂不可用，已安装的插件仍可使用。')).not.toBeInTheDocument();
+  await page.screenshot();
+  await page.getByRole('button', { name: '安装并启用' }).click();
+  await expect.element(page.getByRole('button', { name: '管理', exact: true })).toBeVisible();
+  expect(adapter.plugins.catalog).toHaveBeenCalledTimes(1);
+  noOverflow();
+});
+
 it('gives every entry a compact, stable identity icon across filtering and tabs', async () => {
   await mount();
   await expect.element(page.getByRole('heading', { name: 'code-review', exact: true })).toBeVisible();

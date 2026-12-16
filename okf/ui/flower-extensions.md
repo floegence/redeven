@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower extensions
 tags: [ui, flower, skills, mcp, plugins]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -27,11 +27,11 @@ Show type and endpoint or executable/arguments. Advanced optional name/ID defaul
 
 ## Agent Plugins
 
-No sources: installed management only, no discovery requests/placeholders/tabs. With sources: distinct accessible Installed/Discover control, responsive cards, separate searches/selected source. Load on Discover; switch/leave fences late replies. Distinguish primary/local tabs. No raw environment IDs or repeated headings. Empty: factual title and action, not marketing/dashed frames. Show installed search only with entries; discovery search persists through loading. Miss offers Clear filters. One detail prioritizes description/enable/components; disclose hashes/config. Gallery does not duplicate management. Show consequences at decision. Readable in both themes and narrow widths.
+Without configured catalogs, omit Discover and remote catalog requests. If the runtime includes official packages, show an Official tab by default using the locally bundled package list, including while the external network is unavailable. An administrator installs a bundled official Skill in one action. The card then shows the installation state and a Manage action. Keep installed management and catalog discovery as distinct accessible views, with responsive cards, separate searches and selected source. Load catalogs only on Discover. Switching or leaving fences late replies. Distinguish primary and local tabs. No raw environment IDs or repeated headings. Empty states use a factual title and action, not marketing or dashed frames. Show installed search only with entries; discovery search persists through loading. A miss offers Clear filters. One detail prioritizes description, enable state and components. Disclose hashes and configuration. Gallery does not duplicate management. Show consequences at decision. Readable in both themes and narrow widths.
 
 Retry a failed preparation status read against the same operation. Preserve filters and cards during refresh, then clear stale results when source or authority changes. Prepare executes nothing. Separate review/commit, explicit component/enable choice. Close fences late preview polls; operation remains resumable. Preserve failed input. Named password fields support replace/clear, never return secrets. Confirm uninstall separately; retain data by default. Owned Skills/MCP link back to plugin management. Changes invalidate mounted catalogs without resetting tabs/filters or reopening dismissed dialogs. Reader/admin/process permissions independent.
 
-Manage sources separately: admin mutations, keep failed input, cannot remove Runtime-managed sources. Last removal shows installed. Distinguish failure/Retry from empty/miss. Metadata inert; cards use existing preparation/review and package manifest preview, no official catalog. [Catalogs](../ai/flower-plugin-catalogs.md) owns schema/activation; [plugins](../ai/flower-agent-plugins.md) owns format/storage/updates/permissions.
+Manage sources separately with administrator-only mutations. Keep failed input and prevent removal of Runtime-managed sources. After removing the last catalog, return to installed management. An unreachable catalog shows a quiet status and Retry. An invalid catalog still shows an error. Neither state replaces the official gallery or installed plugins. Catalog metadata is inert. Community catalog cards use the existing preparation and review flow. The official gallery uses bytes bundled with the runtime and installs only the approved Skill through the existing plugin manager. [Catalogs](../ai/flower-plugin-catalogs.md) owns schema and activation. [Agent Plugins](../ai/flower-agent-plugins.md) owns format, storage, updates and permissions.
 
 # Boundaries
 

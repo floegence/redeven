@@ -165,6 +165,9 @@ func (m *Manager) ReadCatalog(ctx context.Context, id string) (Catalog, error) {
 		return Catalog{}, ErrUnavailable
 	}
 	b, e := get(ctx, m.http, raw, MaxConfigBytes)
+	if errors.Is(e, errSourceRequest) {
+		return Catalog{}, errors.New("catalog_unreachable")
+	}
 	if e != nil {
 		return Catalog{}, e
 	}

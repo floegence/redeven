@@ -5,16 +5,18 @@ import { useFlowerExtensions } from './context';
 import { retainEqualValue } from '../presentationIdentity';
 import { SettingsSection } from './primitives';
 import { AgentPluginCatalogView, AgentPluginSourcesDialog } from './AgentPluginCatalog';
-import { AgentPluginCard, AgentPluginDetails, pluginComponentKeys, pluginComponentName } from './AgentPluginDetails';
+import { AgentPluginOfficialGallery } from './AgentPluginOfficialGallery';
+import { AgentPluginCard, AgentPluginDetails, pluginDescription, pluginComponentKeys, pluginComponentName } from './AgentPluginDetails';
 import type { AgentPluginInstall, AgentPluginListing, AgentPluginOperation, AgentPluginSource } from './agentPluginTypes';
 
+type PluginView = 'official' | 'installed' | 'discover';
 const componentKeys = pluginComponentKeys;
 export function AgentPluginsPanel() {
   const ctx = useFlowerExtensions(); const api = ctx.plugins;
   const t = (key: string, params?: Record<string, string | number>) => ctx.i18n.t(key, params);
   const [listing, setListing] = createSignal<AgentPluginListing>();
   const [busy, setBusy] = createSignal(''); const [error, setError] = createSignal(''); const [notice, setNotice] = createSignal('');
-  const [view, setView] = createSignal<'installed' | 'discover'>('installed');
+  const [view, setView] = createSignal<PluginView>('official');
   const [installedQuery, setInstalledQuery] = createSignal(''); const [discoveryQuery, setDiscoveryQuery] = createSignal('');
   const [selectedSource, setSelectedSource] = createSignal('');
   const query = () => view() === 'installed' ? installedQuery() : discoveryQuery();
@@ -22,6 +24,14 @@ export function AgentPluginsPanel() {
   const [sourcesOpen, setSourcesOpen] = createSignal(false); const [catalogRefresh, setCatalogRefresh] = createSignal(0);
   const [installing, setInstalling] = createSignal(false);
   const hasSources = () => !!listing()?.sources.length;
+  const hasOfficial = () => !!listing()?.official?.length;
+  const views = createMemo(() => {
+    const tabs: PluginView[] = ['installed'];
+    if (hasOfficial()) tabs.unshift('official');
+    if (hasSources()) tabs.push('discover');
+    return tabs;
+  });
+  const searchable = () => view() === 'discover' || (view() === 'installed' && !!listing()?.items.length);
   const [updating, setUpdating] = createSignal<AgentPluginInstall>();
   const [source, setSource] = createSignal<AgentPluginSource>({ type: 'github', repository: '', ref: '', path: '.' });
   const [operation, setOperation] = createSignal<AgentPluginOperation>(); const [selected, setSelected] = createSignal<string[]>([]);
@@ -35,7 +45,7 @@ export function AgentPluginsPanel() {
   let disposed = false; let previewGeneration = 0; let polling: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => { disposed = true; previewGeneration++; clearTimeout(polling); });
   const canManage = () => ctx.canInteract() && ctx.canAdmin() && !busy();
-  const items = createMemo(() => (listing()?.items ?? []).filter(item => (item.package.manifest.name + ' ' + (item.package.manifest.description ?? '')).toLowerCase().includes(query().toLowerCase())));
+  const items = createMemo(() => (listing()?.items ?? []).filter(item => (item.package.manifest.name + ' ' + (pluginDescription(item.package.manifest.name, item.package.manifest.description, item.source.type === 'builtin', t) ?? '')).toLowerCase().includes(query().toLowerCase())));
   const fail = (value: unknown) => {
     const code = value instanceof Error ? value.message : String(value);
     const known = ['configuration_changed', 'plugin_in_use', 'package_changed', 'source_already_installed', 'process_permission_required', 'connection_failed', 'source_path_denied', 'component_unavailable'];
@@ -45,10 +55,13 @@ export function AgentPluginsPanel() {
   async function run(key: string, action: () => Promise<unknown>) {
     if (busy() || !ctx.canInteract()) return;
     setBusy(key); setError(''); setNotice('');
-    try { await action(); await load(); if (key !== 'load' && key !== 'catalog') ctx.catalogChanged?.(); } catch (e) { setError(fail(e)); } finally { setBusy(''); }
+    try {
+      await action();
+      if (key !== 'load') { await load(); ctx.catalogChanged?.(); }
+    } catch (e) { setError(fail(e)); } finally { setBusy(''); }
   }
   createEffect(on(ctx.canInteract, available => { if (available && !listing()) void run('load', load); }));
-  createEffect(() => { if (listing() && !hasSources()) setView('installed'); });
+  createEffect(() => { if (listing() && !views().includes(view())) setView('installed'); });
   createEffect(on(() => ctx.selectedPlugin?.(), selection => { if (selection?.id) { setDetail(selection.id); setView('installed'); setQuery(''); } }));
   const preview = (op: AgentPluginOperation, generation = ++previewGeneration) => {
     if (disposed || generation !== previewGeneration) return;
@@ -87,8 +100,18 @@ export function AgentPluginsPanel() {
   async function commit() {
     const op = operation(); if (!canManage() || !op?.digest || op.status !== 'ready') return;
     setBusy('commit'); setFormError('');
-    try { const installed = await api.commit({ operation_id: op.id, digest: op.digest, enabled: enable(), components: selected() }); setInstalling(false); setOperation(undefined); setView('installed'); setDetail(installed.id); setNotice(t('plugins.installedNotice')); await load(); ctx.catalogChanged?.(); }
+    try { const installed = await api.commit({ operation_id: op.id, digest: op.digest, enabled: enable(), components: selected() }); setInstalling(false); setOperation(undefined); setView('installed'); setDetail(installed.id); setNotice(installed.source.type === 'builtin' ? '' : t('plugins.installedNotice')); await load(); ctx.catalogChanged?.(); }
     catch (e) { setFormError(fail(e)); } finally { setBusy(''); }
+  }
+  async function installOfficial(id: string) {
+    if (!canManage()) return;
+    await run('official-install', async () => {
+      try { await api.installOfficial({ id }); }
+      catch (error) {
+        // A different administrator may already have installed it. Read back once, never replay.
+        if (!(error instanceof Error) || error.message !== 'source_already_installed') throw error;
+      }
+    });
   }
   function change(item: AgentPluginInstall, enabled: boolean, component?: string) { if (canManage()) void run(item.id, () => api.change({ id: item.id, revision: item.revision, enabled, component })); }
   async function saveCredentials(clear = false) {
@@ -107,15 +130,34 @@ export function AgentPluginsPanel() {
     setBusy(''); setInstalling(false); setOperation(undefined); setPollFailed(false); setFormError('');
   };
   return <>
-    <SettingsSection title={t('plugins')} filters={<><Show when={hasSources()}><div class="flower-plugin-segments" role="group" aria-label={t('plugins.view')}><For each={['installed', 'discover'] as const}>{value => <button type="button" aria-pressed={view() === value} onClick={() => setView(value)}>{t('plugins.' + value)}<Show when={value === 'installed' && listing()?.items.length}><span>{listing()?.items.length}</span></Show></button>}</For></div></Show><Show when={view() === 'discover' || !!listing()?.items.length}><div class="flower-extension-search"><Input leftIcon={<Search class="h-4 w-4" aria-hidden="true" />} type="search" aria-label={t('plugins.search')} placeholder={t('plugins.search')} value={query()} onInput={event => setQuery(event.currentTarget.value)} /></div></Show></>} actions={<><Button size="icon" variant="ghost" icon={Refresh} aria-label={t('skillsSettings.reload')} title={t('skillsSettings.reload')} loading={busy() === 'load'} disabled={!ctx.canInteract() || !!busy()} onClick={() => void run('load', async () => { await load(); setCatalogRefresh(value => value + 1); })} /><Show when={ctx.canAdmin() || hasSources()}><Button size="icon" variant="ghost" icon={Settings} aria-label={t('plugins.manageSources')} title={t('plugins.manageSources')} disabled={!ctx.canInteract() || !!busy()} onClick={() => setSourcesOpen(true)} /></Show><Show when={view() === 'discover' || !!listing()?.items.length}><Button size="sm" icon={Plus} disabled={!canManage()} onClick={() => newInstall()}>{t('plugins.install')}</Button></Show></>}>
+    <SettingsSection title={t('plugins')} filters={<>
+      <Show when={views().length > 1}>
+        <div class="flower-plugin-segments" role="group" aria-label={t('plugins.view')}>
+          <For each={views()}>{value => <button type="button" aria-pressed={view() === value} onClick={() => setView(value)}>
+            {t('plugins.' + value)}<Show when={value === 'installed' && listing()?.items.length}><span>{listing()?.items.length}</span></Show>
+          </button>}</For>
+        </div>
+      </Show>
+      <Show when={searchable()}><div class="flower-extension-search"><Input leftIcon={<Search class="h-4 w-4" aria-hidden="true" />} type="search" aria-label={t('plugins.search')} placeholder={t('plugins.search')} value={query()} onInput={event => setQuery(event.currentTarget.value)} /></div></Show>
+    </>} actions={<>
+      <Button size="icon" variant="ghost" icon={Refresh} aria-label={t('skillsSettings.reload')} title={t('skillsSettings.reload')} loading={busy() === 'load'} disabled={!ctx.canInteract() || !!busy()} onClick={() => void run('load', async () => { await load(); setCatalogRefresh(value => value + 1); })} />
+      <Show when={ctx.canAdmin() || hasSources()}><Button size="icon" variant="ghost" icon={Settings} aria-label={t('plugins.manageSources')} title={t('plugins.manageSources')} disabled={!ctx.canInteract() || !!busy()} onClick={() => setSourcesOpen(true)} /></Show>
+      <Show when={searchable() || hasOfficial() && view() === 'official'}><Button size="sm" variant={view() === 'official' ? 'outline' : 'default'} icon={Plus} disabled={!canManage()} onClick={() => newInstall()}>{t(view() === 'official' ? 'plugins.manualInstall' : 'plugins.install')}</Button></Show>
+    </>}>
       <Show when={!listing() && busy() === 'load'}><div class="flower-extension-skeleton" role="status" aria-label={t('loading')}><span /><span /><span /></div></Show>
       <Show when={error()}><p role="alert" class="flower-extension-error">{error()}</p></Show>
       <Show when={notice()}><p role="status" class="flower-extension-notice">{notice()}</p></Show>
       <Show when={busy() && !installing()}><p role="status" class="sr-only">{t(busy() === 'prepare' ? 'plugins.preparing' : 'loading')}</p></Show>
 
-      <Show when={view() === 'installed'} fallback={<>
+      <Show when={view() === 'official' && hasOfficial()}>
+        <AgentPluginOfficialGallery plugins={listing()?.official ?? []} canManage={!!canManage()} busy={busy() === 'official-install'}
+          onInstall={id => void installOfficial(id)} onOpen={setDetail}
+          onUpdate={id => { const installed = listing()?.items.find(item => item.id === id); if (installed) void prepare(installed); }} />
+      </Show>
+      <Show when={view() === 'discover' && hasSources()}>
         <AgentPluginCatalogView sources={listing()?.sources ?? []} selectedSource={selectedSource()} onSelectSource={setSelectedSource} query={query()} refresh={catalogRefresh()} canManage={!!canManage()} onInstall={newInstall} onClear={() => setQuery('')} />
-      </>}>
+      </Show>
+      <Show when={view() === 'installed'}>
         <For each={listing()?.operations ?? []}>{op => <div class="flower-plugin-recovery"><span>{t('plugins.pending')} · {op.package?.manifest.name ?? op.source.repository ?? op.source.directory}</span><Button size="sm" variant="outline" disabled={!canManage()} onClick={() => { setFormError(''); preview(op); }}>{t('plugins.resume')}</Button></div>}</For>
         <Show when={listing() && !items().length}><div class="flower-plugin-empty"><span class="flower-plugin-empty-icon"><Package class="h-6 w-6" aria-hidden="true" /></span><h3>{t(listing()?.items.length ? 'plugins.noResults' : 'plugins.emptyTitle')}</h3><Show when={listing()?.items.length} fallback={<Button size="sm" icon={Plus} disabled={!canManage()} onClick={() => newInstall()}>{t('plugins.install')}</Button>}><Button size="sm" variant="outline" onClick={() => setQuery('')}>{t('clear')}</Button></Show></div></Show>
         <div class="flower-plugin-grid"><For each={items()}>{item => <AgentPluginCard item={item} onOpen={() => setDetail(item.id)} />}</For></div>
@@ -137,17 +179,19 @@ export function AgentPluginsPanel() {
       <Show when={formError()}><p role="alert" class="flower-extension-error">{formError()}</p></Show>
       <Show when={preparing() && !pollFailed()}><p role="status" class="mb-3 text-muted-foreground">{t('plugins.preparing')}</p></Show>
       <Show when={operation()?.package} fallback={<fieldset class="flower-extension-form" disabled={!!busy() || preparing()}>
+        <Show when={source().type !== 'builtin'} fallback={<p>Floegence · {source().path}</p>}>
         <label><span>{t('plugins.source')}</span><Select value={source().type} options={[{ value: 'github', label: 'GitHub' }, { value: 'local', label: t('plugins.local') }]} onChange={value => setSource(value === 'local' ? { type: 'local', directory: '' } : { type: 'github', repository: '', path: '.' })} /></label>
         <Show when={source().type === 'github'} fallback={<label><span>{t('plugins.directory')}</span><Input value={source().directory ?? ''} onInput={event => field('directory', event.currentTarget.value)} /></label>}>
           <label><span>{t('plugins.repository')}</span><Input placeholder="owner/repository" value={source().repository ?? ''} onInput={event => field('repository', event.currentTarget.value)} /></label><label><span>{t('plugins.ref')}</span><Input value={source().ref ?? ''} onInput={event => field('ref', event.currentTarget.value)} /></label><label><span>{t('plugins.path')}</span><Input value={source().path ?? '.'} onInput={event => field('path', event.currentTarget.value)} /></label>
         </Show>
+        </Show>
       </fieldset>}>{pkg => <div class="flower-plugin-preview">
-        <h3>{pkg().manifest.name} {pkg().manifest.version}</h3><p>{pkg().manifest.description}</p><p class="flower-plugin-description">{operation()?.source.repository ?? operation()?.source.directory}</p>
+        <h3>{pkg().manifest.name} {pkg().manifest.version}</h3><p>{pkg().manifest.description}</p><p class="flower-plugin-description">{operation()?.source.type === 'builtin' ? t('plugins.official') : operation()?.source.repository ?? operation()?.source.directory}</p>
         <Show when={operation()?.previous}>{previous => <p>{t('plugins.versionChange', { before: previous().manifest.version ?? '—', after: pkg().manifest.version ?? '—' })}</p>}</Show>
         <For each={componentKeys(pkg())}>{key => <div class="flower-plugin-component"><label class="flower-plugin-component-title"><input type="checkbox" aria-label={key} checked={selected().includes(key)} disabled={!canManage()} onChange={event => setSelected(current => event.currentTarget.checked ? [...current, key] : current.filter(value => value !== key))} /><span>{pluginComponentName(key)}</span><small>{t(key.startsWith('skill:') ? 'skills' : 'mcp')}</small></label><Show when={key.startsWith('mcp:')} fallback={<p>{pkg().skills.find(skill => skill.key === key)?.description}</p>}><code>{pkg().mcp[key.slice(4)]?.url ?? [pkg().mcp[key.slice(4)]?.command, ...(pkg().mcp[key.slice(4)]?.args ?? [])].join(' ')}</code><details class="flower-plugin-disclosure"><summary>{t('plugins.connectionDetails')}</summary><pre>{JSON.stringify(pkg().mcp[key.slice(4)], null, 2)}</pre></details><Show when={operation()?.previous && JSON.stringify(operation()?.previous?.mcp[key.slice(4)]) !== JSON.stringify(pkg().mcp[key.slice(4)])}><p class="flower-extension-notice">{t('plugins.connectionChanged')}</p></Show></Show></div>}</For>
         <Show when={operation()?.previous}>{previous => <For each={componentKeys(previous()).filter(key => !componentKeys(pkg()).includes(key))}>{key => <p>{t('plugins.removed', { name: key })}</p>}</For>}</Show>
         <Show when={pkg().diagnostics.length}><p>{t('plugins.partial')}</p><For each={pkg().diagnostics}>{entry => <code>{entry.component}: {entry.code} {entry.detail}</code>}</For></Show>
-        <label class="flower-plugin-component-title"><Switch checked={enable()} disabled={!canManage()} onChange={setEnable} /><span>{t('plugins.enableAfterInstall')}</span></label><p class="flower-plugin-description">{t('plugins.executionHint')}</p>
+        <label class="flower-plugin-component-title"><Switch checked={enable()} disabled={!canManage()} onChange={setEnable} /><span>{t('plugins.enableAfterInstall')}</span></label><Show when={Object.keys(pkg().mcp).length}><p class="flower-plugin-description">{t('plugins.executionHint')}</p></Show>
       </div>}</Show>
     </Dialog>
     <Dialog open={ctx.isPresented?.('plugins') !== false && (!!credential())} onOpenChange={open => { if (!open && !busy()) { setCredential(undefined); setCredentialFields([{ name: '', value: '' }]); } }} title={t('plugins.credentials')} bodyDescription={t('plugins.credentialHint')} class="flower-extension-dialog w-[min(36rem,94vw)]" footer={<><Button variant="ghost" disabled={!canManage()} onClick={() => void saveCredentials(true)}>{t('plugins.clearCredentials')}</Button><Button loading={busy() === 'credentials'} disabled={!canManage() || !credentialFields().some(field => field.name.trim())} onClick={() => void saveCredentials()}>{t('plugins.replaceCredentials')}</Button></>}>

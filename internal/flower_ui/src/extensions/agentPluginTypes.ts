@@ -1,4 +1,4 @@
-export type AgentPluginSource = { type: 'local' | 'github'; directory?: string; repository?: string; ref?: string; path?: string; commit?: string };
+export type AgentPluginSource = { type: 'local' | 'github' | 'builtin'; directory?: string; repository?: string; ref?: string; path?: string; commit?: string };
 export type AgentPluginPackage = {
   manifest: { name: string; version?: string; description?: string; author?: { name?: string }; license?: string };
   skills: { key: string; name: string; description: string; path: string }[];
@@ -18,12 +18,14 @@ export type AgentPluginOperation = {
 export type AgentPluginCatalogSource = { id: string; name: string; url: string; managed?: boolean };
 export type AgentPluginCatalogEntry = { id: string; source: AgentPluginSource; display?: { name?: string; description?: string; author?: string } };
 export type AgentPluginCatalog = { id: string; plugins: AgentPluginCatalogEntry[] };
+export type OfficialAgentPlugin = { id: string; version: string; description: string; installed_id?: string; enabled?: boolean; update_available?: boolean };
 export type AgentPluginListing = {
-  items: AgentPluginInstall[]; sources: AgentPluginCatalogSource[]; operations: AgentPluginOperation[] | null;
+  items: AgentPluginInstall[]; sources: AgentPluginCatalogSource[]; official?: OfficialAgentPlugin[]; operations: AgentPluginOperation[] | null;
   revision: number; target: string; can_launch: boolean;
 };
 export type AgentPluginsAdapter = Readonly<{
   list: () => Promise<AgentPluginListing>;
+  installOfficial: (input: { id: string }) => Promise<AgentPluginInstall>;
   prepare: (input: { request_id: string; source: AgentPluginSource; install_id?: string; revision: number }) => Promise<AgentPluginOperation>;
   operation: (id: string) => Promise<AgentPluginOperation>;
   commit: (input: { operation_id: string; digest: string; enabled: boolean; components: string[] }) => Promise<AgentPluginInstall>;

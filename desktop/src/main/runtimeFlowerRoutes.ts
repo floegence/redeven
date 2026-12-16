@@ -68,6 +68,7 @@ const RUNTIME_FLOWER_ROUTES: readonly RuntimeFlowerRoute[] = [
   { path: '/_redeven_proxy/api/ai/agent-plugins', methods: ['GET', 'PUT', 'DELETE'] },
   { path: '/_redeven_proxy/api/ai/agent-plugins/prepare', methods: ['POST'] },
   { path: '/_redeven_proxy/api/ai/agent-plugins/commit', methods: ['POST'] },
+  { path: '/_redeven_proxy/api/ai/agent-plugins/official/install', methods: ['POST'] },
   { path: '/_redeven_proxy/api/ai/agent-plugins/check', methods: ['POST'] },
   { path: '/_redeven_proxy/api/ai/agent-plugins/credentials', methods: ['PUT'] },
   { path: '/_redeven_proxy/api/ai/agent-plugins/sources', methods: ['POST', 'DELETE'] },

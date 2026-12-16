@@ -5,11 +5,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/floegence/redeven/internal/persistence/sqliteutil"
 )
 
 func install(t *testing.T, m *Manager, root string) Install {
@@ -269,7 +272,7 @@ func TestRegistryRejectsFutureVersionAndUnsafeIdentityUnchanged(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, e = db.Exec("PRAGMA user_version=3"); e != nil {
+	if _, e = db.Exec("PRAGMA user_version=4"); e != nil {
 		t.Fatal(e)
 	}
 	db.Close()
@@ -277,6 +280,11 @@ func TestRegistryRejectsFutureVersionAndUnsafeIdentityUnchanged(t *testing.T) {
 	if reopened, e := Open(state); e == nil {
 		reopened.Close()
 		t.Fatal("future schema accepted")
+	} else {
+		var tooNew *sqliteutil.DatabaseTooNewError
+		if !errors.As(e, &tooNew) || tooNew.Version != 4 || tooNew.CurrentVersion != 3 {
+			t.Fatal(e)
+		}
 	}
 	after, _ := os.ReadFile(path)
 	if !bytes.Equal(before, after) {
@@ -289,7 +297,13 @@ func TestRegistryRejectsFutureVersionAndUnsafeIdentityUnchanged(t *testing.T) {
 	}
 }
 
-func TestRegistryOutputSchemaMigrationPreservesInstalls(t *testing.T) {
+func TestRegistryMigrationsPreserveInstalls(t *testing.T) {
+	for _, version := range []int{1, 2} {
+		t.Run(fmt.Sprintf("v%d", version), func(t *testing.T) { testRegistryMigration(t, version) })
+	}
+}
+
+func testRegistryMigration(t *testing.T, from int) {
 	state := t.TempDir()
 	manager, err := Open(state)
 	if err != nil {
@@ -304,7 +318,7 @@ func TestRegistryOutputSchemaMigrationPreservesInstalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.Exec("PRAGMA user_version=1"); err != nil {
+	if _, err = db.Exec(fmt.Sprintf("PRAGMA user_version=%d", from)); err != nil {
 		t.Fatal(err)
 	}
 	var before string
@@ -329,7 +343,7 @@ func TestRegistryOutputSchemaMigrationPreservesInstalls(t *testing.T) {
 		t.Fatal("migration rewrote user records")
 	}
 	var version int
-	if err = manager.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 2 {
+	if err = manager.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 3 {
 		t.Fatalf("migration version: %d %v", version, err)
 	}
 }

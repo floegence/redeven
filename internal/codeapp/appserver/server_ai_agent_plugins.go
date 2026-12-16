@@ -39,6 +39,14 @@ func (g *Server) handleAgentPlugins(w http.ResponseWriter, r *http.Request, svc 
 			return true
 		}
 		switch {
+		case r.Method == http.MethodPost && path == "/official/install":
+			var req struct {
+				ID string `json:"id"`
+			}
+			if !decode(&req) {
+				return
+			}
+			result, err = svc.InstallOfficialAgentPlugin(r.Context(), meta, req.ID)
 		case r.Method == http.MethodPost && path == "/prepare":
 			var req agentplugins.PrepareRequest
 			if !decode(&req) {

@@ -12,6 +12,7 @@ import (
 	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/settings"
+	"github.com/google/uuid"
 )
 
 type AgentPluginView struct {
@@ -27,9 +28,19 @@ type AgentPluginsView struct {
 	Operations []agentplugins.Operation     `json:"operations"`
 	Items      []AgentPluginView            `json:"items"`
 	Sources    []agentplugins.CatalogSource `json:"sources"`
+	Official   []OfficialAgentPluginView    `json:"official"`
 	Revision   int64                        `json:"revision"`
 	Target     string                       `json:"target"`
 	CanLaunch  bool                         `json:"can_launch"`
+}
+
+type OfficialAgentPluginView struct {
+	ID              string `json:"id"`
+	Version         string `json:"version"`
+	Description     string `json:"description"`
+	InstalledID     string `json:"installed_id,omitempty"`
+	Enabled         bool   `json:"enabled,omitempty"`
+	UpdateAvailable bool   `json:"update_available,omitempty"`
 }
 
 func (s *Service) initializeAgentPlugins() error {
@@ -69,6 +80,26 @@ func (s *Service) ListAgentPlugins(meta *session.Meta) (AgentPluginsView, error)
 	}
 	installs, _ := s.agentPlugins.List()
 	out.Sources, out.Revision = s.agentPlugins.Sources()
+	plugins, e := agentplugins.OfficialPlugins()
+	if e != nil {
+		return AgentPluginsView{}, e
+	}
+	out.Official = make([]OfficialAgentPluginView, 0, len(plugins))
+	for _, official := range plugins {
+		item := OfficialAgentPluginView{ID: official.Manifest.Name, Version: official.Manifest.Version, Description: official.Manifest.Description}
+		for i := range installs {
+			install := &installs[i]
+			if install.Source.Key() != official.Source.Key() {
+				continue
+			}
+			item.InstalledID = install.ID
+			item.Enabled = install.Enabled && install.Components["skill:"+item.ID].Enabled
+			item.UpdateAvailable = install.Source.Commit != official.Source.Commit || install.Package.Manifest.Version != official.Manifest.Version
+			install.Update.Available = item.UpdateAvailable
+			break
+		}
+		out.Official = append(out.Official, item)
+	}
 	out.Target = meta.EndpointID
 	out.CanLaunch = session.AllowsProcessLaunch(meta)
 	for _, in := range installs {
@@ -93,6 +124,44 @@ func (s *Service) ListAgentPlugins(meta *session.Meta) (AgentPluginsView, error)
 	}
 	return out, nil
 }
+
+// InstallOfficialAgentPlugin only admits a bundled, Skill-only first install.
+// Updates use the usual preview, revision and component selection flow.
+func (s *Service) InstallOfficialAgentPlugin(ctx context.Context, meta *session.Meta, id string) (agentplugins.Install, error) {
+	if err := pluginAdmin(meta); err != nil {
+		return agentplugins.Install{}, err
+	}
+	if s == nil || s.agentPlugins == nil || s.skillManager == nil {
+		return agentplugins.Install{}, errors.New("plugins_unavailable")
+	}
+	plugins, err := agentplugins.OfficialPlugins()
+	if err != nil {
+		return agentplugins.Install{}, err
+	}
+	for _, plugin := range plugins {
+		if plugin.Manifest.Name != id {
+			continue
+		}
+		op, err := s.agentPlugins.Prepare(ctx, pluginOwner(meta), agentplugins.PrepareRequest{
+			RequestID: uuid.NewString(), Source: plugin.Source,
+		})
+		if err != nil {
+			return agentplugins.Install{}, err
+		}
+		if err := ctx.Err(); err != nil {
+			return agentplugins.Install{}, err
+		}
+		pkg := op.Package
+		if op.Status != "ready" || pkg == nil || pkg.Manifest.Name != id || len(pkg.Diagnostics) != 0 || len(pkg.MCP) != 0 || len(pkg.Skills) != 1 || pkg.Skills[0].Key != "skill:"+id {
+			return agentplugins.Install{}, errors.New("official_package_changed")
+		}
+		return s.CommitAgentPlugin(meta, agentplugins.CommitRequest{
+			OperationID: op.ID, Digest: op.Digest, Enabled: true, Components: []string{pkg.Skills[0].Key},
+		})
+	}
+	return agentplugins.Install{}, agentplugins.ErrUnavailable
+}
+
 func (s *Service) PrepareAgentPlugin(ctx context.Context, meta *session.Meta, req agentplugins.PrepareRequest) (agentplugins.Operation, error) {
 	if e := pluginAdmin(meta); e != nil {
 		return agentplugins.Operation{}, e

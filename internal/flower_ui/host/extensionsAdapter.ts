@@ -13,6 +13,7 @@ export function flowerExtensionsAdapter(
     ...access,
     plugins: {
       list: () => request('GET', plugins),
+      installOfficial: input => request('POST', plugins + '/official/install', input),
       prepare: input => request('POST', plugins + '/prepare', input),
       operation: id => request('GET', plugins + '/operation?' + new URLSearchParams({ id })),
       commit: input => request('POST', plugins + '/commit', input),

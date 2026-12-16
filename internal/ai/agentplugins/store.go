@@ -112,6 +112,7 @@ type Manager struct {
 	configuredSources []CatalogSource
 }
 
+const registryVersion = 3
 const registryDDL = `CREATE TABLE agent_plugin_state (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL CHECK(revision>0), payload TEXT NOT NULL)`
 
 func Open(stateDir string) (*Manager, error) {
@@ -153,9 +154,29 @@ func OpenWithCatalogs(stateDir string, config []CatalogConfig) (*Manager, error)
 		if e := decodeState([]byte(payload), &s); e != nil {
 			return e
 		}
+		var version int
+		if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+			return err
+		}
+		if version < 3 {
+			for _, in := range s.Installs {
+				if in.Source.Type == "builtin" {
+					return errors.New("invalid legacy plugin source")
+				}
+			}
+			for _, op := range s.Operations {
+				if op.Source.Type == "builtin" {
+					return errors.New("invalid legacy operation source")
+				}
+			}
+		}
 		return validateState(s, rev)
 	}
-	db, e := sqliteutil.Open(filepath.Join(root, "registry.sqlite"), sqliteutil.Spec{Kind: "flower_agent_plugins", CurrentVersion: 2, MinimumVersion: 1, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: verify}}, Pragmas: []string{`PRAGMA journal_mode=WAL`, `PRAGMA busy_timeout=3000`}, Initialize: func(tx *sql.Tx) error {
+	migrations := []sqliteutil.Migration{
+		{FromVersion: 1, ToVersion: 2, Apply: verify},
+		{FromVersion: 2, ToVersion: 3, Apply: verify},
+	}
+	db, e := sqliteutil.Open(filepath.Join(root, "registry.sqlite"), sqliteutil.Spec{Kind: "flower_agent_plugins", CurrentVersion: registryVersion, MinimumVersion: 1, Migrations: migrations, Pragmas: []string{`PRAGMA journal_mode=WAL`, `PRAGMA busy_timeout=3000`}, Initialize: func(tx *sql.Tx) error {
 		if _, e := tx.Exec(registryDDL); e != nil {
 			return e
 		}
@@ -188,8 +209,8 @@ func OpenWithCatalogs(stateDir string, config []CatalogConfig) (*Manager, error)
 		if kind != "flower_agent_plugins" {
 			return &sqliteutil.WrongDatabaseKindError{ExpectedKind: "flower_agent_plugins", ActualKind: kind}
 		}
-		if version > 2 {
-			return &sqliteutil.DatabaseTooNewError{Kind: kind, Version: version, CurrentVersion: 2}
+		if version > registryVersion {
+			return &sqliteutil.DatabaseTooNewError{Kind: kind, Version: version, CurrentVersion: registryVersion}
 		}
 		if version < 1 {
 			return &sqliteutil.DatabaseTooOldError{Kind: kind, Version: version, MinimumVersion: 1}
@@ -494,8 +515,9 @@ func (m *Manager) prepare(ctx context.Context, owner string, req PrepareRequest,
 	if owner == "" || len(req.RequestID) < 8 || len(req.RequestID) > 128 {
 		return Operation{}, errors.New("invalid request identity")
 	}
-	// Installed commits are receipts; updates resolve the requested ref again.
-	if req.InstallID != "" {
+	// GitHub updates resolve the requested ref again. Built-in sources normalize
+	// to the embedded snapshot shipped by this runtime.
+	if req.InstallID != "" && req.Source.Type == "github" {
 		req.Source.Commit = ""
 	}
 	source, e := req.Source.Normalize()

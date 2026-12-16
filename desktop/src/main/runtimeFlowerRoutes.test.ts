@@ -216,6 +216,7 @@ describe('Flower extensions management routes', () => {
   });
   it.each<[string, RuntimeFlowerRequestMethod[]]>([
     ['agent-plugins', ['GET', 'PUT', 'DELETE']], ['agent-plugins/prepare', ['POST']], ['agent-plugins/commit', ['POST']], ['agent-plugins/check', ['POST']], ['agent-plugins/credentials', ['PUT']], ['agent-plugins/sources', ['POST', 'DELETE']], ['agent-plugins/operation?id=operation', ['GET']], ['agent-plugins/catalog?id=source', ['GET']],
+    ['agent-plugins/official/install', ['POST']],
     ['mcp', ['GET', 'PUT', 'DELETE']], ['mcp/check', ['POST']],
     ['skills', ['GET', 'POST', 'DELETE']], ['skills/sources', ['GET']], ['skills/reload', ['POST']],
     ['skills/toggles', ['PUT']], ['skills/reinstall', ['POST']], ['skills/import/github', ['POST']], ['skills/import/github/validate', ['POST']],

@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Flower plugin catalog integration
 tags: [ai, flower, plugins, discovery]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -26,7 +26,7 @@ Existing public-GitHub normalizer validates repository/ref/commit/path (default 
 ## Browse and install boundary
 Browse reads bounded JSON only, no archive/preparation/process/enablement. Install invokes the existing manual-GitHub preparation:resolve exact revision, snapshot package, validate real manifest/components. Preview uses actual metadata, not directory claims; commit binds reviewed digest/explicit selection. Listing/topic/manifest is no endorsement.
 
-Fetch failure exposes Retry, not empty success. Unconfigured/unavailable/removed discovery cannot affect installed management/execution. [Extensions](../ui/flower-extensions.md) owns UI; [Agent Plugins](flower-agent-plugins.md) owns snapshots/permissions.
+Transport failures return `catalog_unreachable` and show a status with Retry. Invalid catalogs still report an error. The official gallery uses bundled assets independently of these sources. Unconfigured/unavailable/removed discovery cannot affect installed management/execution. [Extensions](../ui/flower-extensions.md) owns UI; [Agent Plugins](flower-agent-plugins.md) owns snapshots/permissions.
 
 # Boundaries
 

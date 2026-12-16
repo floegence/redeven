@@ -50,7 +50,7 @@ func TestAgentPluginManagementRoutes(t *testing.T) {
 	const base = "/_redeven_proxy/api/ai/agent-plugins"
 	var listing struct{ Data ai.AgentPluginsView }
 	listed := request(reader, "GET", base, nil)
-	if listed.Code != 200 || json.Unmarshal(listed.Body.Bytes(), &listing) != nil || len(listing.Data.Sources) != 1 || !listing.Data.Sources[0].Managed || listing.Data.Sources[0].ID != "configured:team" {
+	if listed.Code != 200 || json.Unmarshal(listed.Body.Bytes(), &listing) != nil || len(listing.Data.Sources) != 1 || !listing.Data.Sources[0].Managed || listing.Data.Sources[0].ID != "configured:team" || len(listing.Data.Official) != 1 || listing.Data.Official[0].ID != "cli-agents" {
 		t.Fatal("configured source unavailable to readers", listed.Code, listed.Body)
 	}
 	removed := request(admin, "DELETE", base+"/sources", map[string]any{"id": "configured:team", "revision": listing.Data.Revision})
@@ -61,6 +61,18 @@ func TestAgentPluginManagementRoutes(t *testing.T) {
 		if w := request(reader, action.method, base+action.path, map[string]any{}); w.Code != 403 {
 			t.Fatalf("reader %s %s: %d", action.method, action.path, w.Code)
 		}
+	}
+	if w := request(reader, "POST", base+"/official/install", map[string]any{"id": "cli-agents"}); w.Code != 403 {
+		t.Fatal("reader installed an official plugin", w.Code, w.Body)
+	}
+	w := request(admin, "POST", base+"/official/install", map[string]any{"id": "cli-agents"})
+	var official struct{ Data ai.AgentPluginView }
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &official) != nil || official.Data.Package.Manifest.Name != "cli-agents" || !official.Data.Enabled || !official.Data.Components["skill:cli-agents"].Enabled {
+		t.Fatal("official plugin install failed", w.Code, w.Body)
+	}
+	w = request(reader, "GET", base, nil)
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &listing) != nil || len(listing.Data.Official) != 1 || listing.Data.Official[0].InstalledID != official.Data.ID {
+		t.Fatal("official plugin absent from installed gallery", w.Code, w.Body)
 	}
 	root := filepath.Join(state, "package")
 	if e = os.MkdirAll(root, 0700); e != nil {
@@ -74,7 +86,7 @@ func TestAgentPluginManagementRoutes(t *testing.T) {
 	if e = os.WriteFile(filepath.Join(root, "mcp.json"), mcp, 0600); e != nil {
 		t.Fatal(e)
 	}
-	w := request(admin, "POST", base+"/prepare", agentplugins.PrepareRequest{RequestID: "route-install", Source: agentplugins.Source{Type: "local", Directory: root}})
+	w = request(admin, "POST", base+"/prepare", agentplugins.PrepareRequest{RequestID: "route-install", Source: agentplugins.Source{Type: "local", Directory: root}})
 	if w.Code != 200 {
 		t.Fatal(w.Code, w.Body)
 	}

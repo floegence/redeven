@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-16: Document [one-click installation](ui/flower-extensions.md#agent-plugins) for the offline cli-agents bundle and the [registry schema 3 migration](ai/flower-agent-plugins.md).
+
 - 2026-12-16: Use the main conversation timeline for [SubAgent detail](ui/flower-subagent-detail.md#detail-window), including tool groups and final answer actions.
 
 - 2026-12-16: Stabilize [Flower message suggestions](ui/flower-conversation-preferences.md#message-suggestions) for reasoning models and keep failure notices outside composer layout.
