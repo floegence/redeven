@@ -24,6 +24,7 @@ import type { FlowerSurfaceCopy } from './copy';
 import { FlowerSideReading } from './FlowerSideReading';
 import { createFlowerSendMotion } from './flowerSendMotion';
 import { createFlowerMotionPreference } from './flowerMotionPreference';
+import { bindFlowerComposerMotion } from './composer/bindFlowerComposerMotion';
 import { createFlowerTimelineReceipt } from './flowerTimelineReceipt';
 import { activeFlowerReadingExecution, createFlowerReadingSession } from './flowerReadingSession';
 import { FlowerReplyOutcome, FlowerTurnError } from './FlowerTurnError';
@@ -1022,7 +1023,7 @@ export function createFlowerSideConversations(options: {
             <Show when={!submission()}><FlowerFailureRetry disabled={sendDisabled()} onClick={() => void submit()}>{copy().chat.retrySend}</FlowerFailureRetry></Show>
           </>}>{null}</FlowerInlineFailure>
       </Show>
-      <div class="flower-side-compose flower-composer p-3" data-floe-input-surface="" data-floe-surface="inset" data-flower-bottom-mode="chat">
+      <div ref={surface => bindFlowerComposerMotion(surface, reducedMotion)} class="flower-side-compose flower-composer p-3" data-floe-input-surface="" data-floe-surface="inset" data-flower-bottom-mode="chat">
         <div class="flower-composer-content">
         <Show when={draft()?.quotes.length}><ul class="flower-side-files" aria-label={copy().threadList.quotedText}><For each={draft()?.quotes}>{q => <li>
           <button type="button" class="flower-side-quote-comment" title={q.quoteComment} disabled={quoteLocked()} onClick={() => {const p=place(); if(p?.child && current(p)) setEditor({place:p, quote:q});}}>{q.quoteComment}</button>

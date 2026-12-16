@@ -24,6 +24,7 @@ export const fastTests = Object.freeze([
 ]);
 export const browserTests = Object.freeze([
   'FlowerSurface.pagedSend.browser.test.tsx', 'FlowerSurface.pagedInputResponse.browser.test.tsx',
+  'FlowerSurface.composerStability.browser.test.tsx',
   'FlowerReadingTimeline.layout.browser.test.tsx', 'FlowerSurface.activityFields.browser.test.tsx',
   'FlowerSurface.messageEdit.browser.test.tsx',
   'FlowerSurface.unavailableHistory.browser.test.tsx', 'FlowerSurface.historySyncRecovery.browser.test.tsx',

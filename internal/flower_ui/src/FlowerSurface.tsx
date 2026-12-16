@@ -96,6 +96,7 @@ import { FlowerApprovalLabel, FlowerApprovalRow, FlowerApprovalDecisionActions, 
 import { createFlowerPresentationQueue } from './flowerPresentationQueue';
 import { createFlowerSendMotion } from './flowerSendMotion';
 import { createFlowerMotionPreference } from './flowerMotionPreference';
+import { bindFlowerComposerMotion } from './composer/bindFlowerComposerMotion';
 import { retainEqualValue, retainKeyedItems } from './presentationIdentity';
 import { consumeFlowerComposerInput } from './composer/consumeFlowerComposerInput';
 import { WebSearchActivity } from './WebSearchActivity';
@@ -1606,6 +1607,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const transcriptScroll = createFlowerTranscriptScroll({
     document: () => mainReading.current()?.document,
     liveContentGrowing: () => selectedThreadLiveStatus() === 'running',
+    paceViewportContraction: () => bottomActionMode() === 'input_request',
     preparing: () => selectedThreadTailPreparing(),
     canFollowLatest: () => (selectedThreadHasContent() || selectedThreadHasLiveProgress() || visibleTransportOutbox().length > 0 || composerPreviews().length > 0),
     onUserInteraction: () => {
@@ -1907,8 +1909,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     selectedThreadReadOnlyReason()
       || (selectedThreadSummary()?.summary_unavailable || selectedThreadLiveStatus() === 'read_only' ? copy().chat.threadReference.unavailable : subagentsCopy().readOnlyComposerLabel)
   ));
+  const inputInComposer = (request: FlowerInputRequest) => !request.computer_assistance || computerUseEnabled();
   const visibleInputRequest = (thread: FlowerThreadSnapshot | null | undefined): FlowerInputRequest | null => (
-    thread?.status === 'waiting_user' && (!thread.input_request?.computer_assistance || computerUseEnabled()) ? thread.input_request ?? null : null
+    thread?.status === 'waiting_user' && thread.input_request && inputInComposer(thread.input_request) ? thread.input_request : null
   );
   const selectedInputRequest = createMemo(() => {
     const thread = selectedThread();
@@ -9165,7 +9168,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
 
   function transcriptTail(entries: readonly FlowerTimelineEntry[], edit?: ReturnType<typeof currentMessageEdit>) {
-    const selected = entries.filter(entry => entry.type !== 'queued_turn');
+    const selected = entries.filter(entry => entry.type !== 'queued_turn'
+      && (entry.type !== 'input_request' || !inputInComposer(entry.request)));
     // A live replacement may precede its HTTP receipt. Keep only the local editor
     // until explicit submission settles; never install its old row in ThreadCache.
     if (edit && !selected.some(entry => entry.key === edit.row.key)) {
@@ -11854,6 +11858,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     const focusHandoff = captureBottomActionFocus(threadID);
+    const previousTop = transcriptScroll.followingLatest() ? transcriptScroll.viewport()?.scrollTop : undefined;
     if (!setDecisionSubmitting(threadID, request.prompt_id, true)) return;
     if (!request.computer_assistance) scheduleBottomActionFocus(focusHandoff);
     const computer = isComputerInput(request);
@@ -11880,11 +11885,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         || transcriptScroll.userInterruptionRevision() !== interruption) return;
       // The submitted answer replaces a decision panel. It must be visible
       // on the first paint, including when a previous page is still installed.
-      transcriptScroll.scrollToBottom();
-      if (!transcriptScroll.followingLatest()) {
-        const viewport = transcriptScroll.viewport();
-        const row = viewport?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(messageID)}"]`);
-        if (viewport && row) transcriptScroll.restoreReadingAnchor(row, viewport.getBoundingClientRect().top + 16);
+      const viewport = transcriptScroll.viewport();
+      const row = viewport?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(messageID)}"]`);
+      const answer = row?.querySelector<HTMLElement>('[data-flower-input-response]');
+      transcriptScroll.scrollToBottom(answer && previousTop !== undefined
+        ? { send: true, reveal: { element: answer, from: previousTop } } : undefined);
+      if (!transcriptScroll.followingLatest() && viewport && row) {
+        transcriptScroll.restoreReadingAnchor(row, viewport.getBoundingClientRect().top + 16);
       }
       followLatestThread();
     });
@@ -14312,13 +14319,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   ) => {
     const reading = useReadingMessageOwner();
     const delivery = () => message().status === 'sending' && inputPreviews[previewKey(message().thread_id ?? '', message().id)]?.delivery;
+    const answered = () => chatCopyValue('inputRequestAnswered', 'Answered');
     const label = () => {
       switch (delivery()) {
         case 'sending': return copy().chat.pendingSending;
         case 'accepted': return copy().chat.sendAcceptedSyncing;
         case 'unknown': return copy().chat.sendUnknown;
         case 'failed': return copy().chat.sendFailed;
-        default: return chatCopyValue('inputRequestAnswered', 'Answered');
+        default: return answered();
       }
     };
     const handoff = (element: HTMLElement) => {
@@ -14347,11 +14355,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       data-flower-input-response
       aria-label={label()}
     >
-      <div class="flower-input-response-status">
-        <Show when={delivery() === 'sending'} fallback={<span role="status" class={delivery() === 'accepted' ? 'sr-only' : 'contents'}>
+      <div class="flower-input-response-status" data-answer-label={delivery() === 'sending' || delivery() === 'accepted' ? answered() : undefined}>
+        <Show when={delivery() === 'sending'} fallback={<>
           <span class="flower-input-response-status-icon" aria-hidden="true"><Show when={delivery()} fallback={<Check />}><Clock /></Show></span>
-          {label()}
-        </span>}><MessageSendSpinner label={label()} /></Show>
+          <span role="status" classList={{ 'sr-only': delivery() === 'accepted' }}>{label()}</span>
+        </>}><MessageSendSpinner label={label()} /></Show>
       </div>
       <dl class="flower-input-response-list">
         <For each={block().block.questions}>
@@ -14826,10 +14834,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const inputRequestEntry = (entry: Accessor<FlowerTimelineEntry>, thread: Accessor<FlowerThreadSnapshot | null | undefined>) => {
     const request = createMemo(() => {
       const value = entry();
-      if (value.type !== 'input_request') return null;
-      return trimString(visibleInputRequest(thread())?.prompt_id) === trimString(value.request.prompt_id)
-        ? null
-        : value.request;
+      return value.type === 'input_request' ? value.request : null;
     });
     return (
       <Show when={request()}>
@@ -16232,6 +16237,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       fallback={(
         <>
           <FlowerComposerTextarea
+            rows={1}
             bindEditor={(el, autosize) => {
               composerRef = el;
               composerAutosizeController?.dispose();
@@ -16455,7 +16461,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 data-flower-companion-compact={companionCompactComposer() ? 'true' : undefined}
                 data-flower-attachment-drag={attachmentDragActive() ? 'true' : undefined}
                 data-flower-text-entry={(bottomActionMode() === 'chat' || (bottomActionMode() === 'input_request' && activeInputQuestionUsesTextEditor())) && !composerTextareaDisabled() ? 'true' : undefined}
-                ref={composerSurfaceRef}
+                ref={surface => {
+                  composerSurfaceRef = surface;
+                  bindFlowerComposerMotion(surface, () => reducedMotionPreferred() || companionCollapsed());
+                }}
                 onFocusIn={() => setReferenceEditSessionKey(undefined)}
                 onClick={handleComposerBlankClick}
                 onDragEnter={(event) => {

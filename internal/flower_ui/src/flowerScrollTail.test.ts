@@ -306,6 +306,59 @@ describe('Flower scroll tail controller', () => {
     controller.dispose();
   });
 
+  it.each(['finish', 'next question', 'interrupt', 'reduce motion'])('handles an expanding answer viewport through %s', action => {
+    const raf = createRafHarness();
+    const metrics = createViewport(760);
+    let height = 360;
+    const controller = createFlowerScrollTailController({ ...raf, paceViewportContraction: () => true,
+      reducedMotionPreferred: () => action === 'reduce motion' });
+    const element = { getBoundingClientRect: () => ({ bottom: 848 - metrics.scrollTop() }) } as HTMLElement;
+    Object.assign(metrics.viewport, { contains: (candidate: unknown) => candidate === element, clientTop: 0,
+      firstElementChild: { getBoundingClientRect: () => ({ bottom: 880 - metrics.scrollTop() }) },
+      getBoundingClientRect: () => ({ top: 0, bottom: height }) });
+    Object.defineProperty(metrics.viewport, 'clientHeight', { get: () => height });
+    vi.stubGlobal('getComputedStyle', () => ({ paddingBottom: '0px' }));
+    try {
+      controller.bind(metrics.viewport);
+      raf.flushAll();
+      const from = metrics.scrollTop();
+      height = 540;
+      metrics.setScrollHeight(880);
+      metrics.setScrollTop(340);
+      controller.scrollToBottom({ send: true, reveal: { from, element } });
+      controller.scrollToBottom({ send: true });
+      if (action === 'reduce motion') {
+        expect(metrics.scrollTop()).toBe(340);
+      } else {
+        expect(metrics.scrollTop()).toBe(from);
+        expect(element.getBoundingClientRect().bottom).toBeLessThan(height);
+        for (let frame = 0; frame < 4; frame++) raf.flushFrame();
+        const during = metrics.scrollTop();
+        expect(during).toBeGreaterThan(340);
+        expect(during).toBeLessThan(from);
+        if (action === 'interrupt') {
+          controller.onWheel({ target: metrics.viewport, deltaY: -100 } as unknown as WheelEvent);
+          metrics.setScrollTop(during - 100);
+          controller.onScroll();
+          raf.flushAll();
+          expect(metrics.scrollTop()).toBe(during - 100);
+          expect(controller.followingLatest()).toBe(false);
+        } else if (action === 'next question') {
+          height = 360;
+          controller.measureAfterLayout();
+          raf.flushFrame();
+          expect(Math.abs(metrics.scrollTop() - during)).toBeLessThanOrEqual(16);
+          raf.flushAll();
+          expect(metrics.scrollTop()).toBe(520);
+        } else {
+          raf.flushAll();
+          expect(metrics.scrollTop()).toBe(340);
+        }
+      }
+      expect(metrics.tailSpace()).toBe(0);
+    } finally { controller.dispose(); vi.unstubAllGlobals(); }
+  });
+
   it('corrects native clamping before painting a settled reply during a send', () => {
     const raf = createRafHarness();
     const controller = createFlowerScrollTailController({ ...raf, reducedMotionPreferred: () => false });

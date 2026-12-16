@@ -664,7 +664,8 @@
 }
 
 .flower-surface-companion .flower-chat-transcript {
-  padding: 0.75rem clamp(0.75rem, 2.4vw, 2rem) 0.625rem;
+  --flower-transcript-insets: 0.75rem 0.625rem;
+  padding-inline: clamp(0.75rem, 2.4vw, 2rem);
 }
 
 .flower-surface-companion :is(.flower-chat-bottom-dock) {
@@ -3950,11 +3951,13 @@
 }
 
 .flower-chat-transcript {
+  --flower-transcript-insets: clamp(0.875rem, 1.8vw, 1.5rem) 1rem;
   min-width: 0;
   min-height: 0;
   flex: 1 1 auto;
   overflow-y: auto;
-  padding: clamp(0.875rem, 1.8vw, 1.5rem) clamp(0.875rem, 3vw, 1.5rem) 1rem;
+  padding-block: var(--flower-transcript-insets);
+  padding-inline: clamp(0.875rem, 3vw, 1.5rem);
 }
 
 /* This is the keyboard-scroll/context-menu owner, not an interactive field.
@@ -4142,13 +4145,21 @@
 }
 
 .flower-input-response-status {
-  display: flex;
+  display: grid;
+  grid-template-columns: 0.875rem auto;
+  justify-content: start;
+  justify-items: center;
   align-items: center;
   gap: 0.375rem;
   color: var(--flower-user-bubble-meta);
   font-size: var(--floe-type-supporting);
   font-weight: 400;
   line-height: 1.5;
+}
+
+.flower-input-response-status[data-answer-label]::after {
+  content: attr(data-answer-label);
+  visibility: hidden;
 }
 
 .flower-input-response-status-icon {
@@ -9792,17 +9803,12 @@ button.flower-chat-md-link {
   container: flower-approval-host / size;
 }
 
-/* Content padding lets the transcript shrink to zero in a short approval host. */
-.flower-chat-main[data-flower-action-layout='approval'] .flower-chat-transcript {
+.flower-chat-main:is([data-flower-action-layout='approval'], [data-flower-action-layout='input_request']) .flower-chat-transcript {
   padding-block: 0;
 }
 
-.flower-chat-main[data-flower-action-layout='approval'] .flower-transcript-stack {
-  padding-block: clamp(0.875rem, 1.8vw, 1.5rem) 1rem;
-}
-
-.flower-surface-companion .flower-chat-main[data-flower-action-layout='approval'] .flower-transcript-stack {
-  padding-block: 0.75rem 0.625rem;
+.flower-chat-main:is([data-flower-action-layout='approval'], [data-flower-action-layout='input_request']) .flower-transcript-stack {
+  padding-block: var(--flower-transcript-insets);
 }
 
 .flower-surface:not(.flower-surface-companion-collapsed) .flower-chat-bottom-dock[data-flower-action-layout='approval'] {
@@ -10137,7 +10143,6 @@ button.flower-chat-md-link {
 .flower-surface:not(.flower-surface-companion-collapsed) .flower-chat-main[data-flower-action-layout='input_request'] {
   container: flower-reply-host / size;
 }
-.flower-chat-main[data-flower-action-layout='input_request'] .flower-chat-transcript { padding-block: 0; }
 .flower-surface:not(.flower-surface-companion-collapsed) .flower-chat-bottom-dock[data-flower-action-layout='input_request']:has(.flower-input-request-surface:not(.flower-computer-control-panel)) {
   display: flex;
   min-height: 0;
@@ -10273,6 +10278,40 @@ button.flower-chat-md-link {
 .flower-surface:where(:not(.flower-surface-companion-collapsed)) .flower-composer[data-flower-bottom-mode='chat'] {
   min-height: 5.25rem;
   padding: 0.625rem;
+}
+
+.flower-surface:not(.flower-surface-companion-collapsed) :is(.flower-composer-anchor, .flower-side-detail) > .flower-composer[data-flower-bottom-mode='chat'] {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.flower-composer[data-flower-composer-motion] {
+  height: var(--flower-composer-height);
+  overflow: clip;
+  opacity: var(--flower-composer-opacity, 1);
+  justify-content: flex-end;
+}
+
+.flower-decision-surface[data-flower-composer-motion] > .flower-composer-content {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: inherit;
+  height: calc(100% + var(--flower-composer-target) - var(--flower-composer-height));
+}
+
+.flower-composer[data-flower-composer-motion='release'] {
+  margin-top: calc(var(--flower-composer-target) - var(--flower-composer-height));
+}
+
+.flower-transcript-region:has(~ .flower-chat-bottom-dock [data-flower-composer-motion='release']) {
+  z-index: 2;
+}
+
+.flower-chat-bottom-dock:has([data-flower-composer-motion='release']) .flower-model-status-lane {
+  position: relative;
+  z-index: 1;
 }
 
 /* A conversation is a persistent writing surface: moving focus into its toolbar
@@ -13520,7 +13559,7 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-turn-row-viewport { overflow: clip; min-width: 0; }
 .flower-turn-row-viewport[data-state='open'] { overflow: visible; }
 .flower-turn-row-content { display: flow-root; min-width: 0; padding-bottom: var(--flower-transcript-row-gap); }
-.flower-reading-timeline + .flower-turn-timeline .flower-turn-row:last-child > .flower-turn-row-viewport > .flower-turn-row-content:has([data-flower-pending-message]) { padding-bottom: 0; }
+.flower-reading-timeline + .flower-turn-timeline .flower-turn-row:last-child > .flower-turn-row-viewport > .flower-turn-row-content:has([data-flower-pending-message], [data-flower-input-response]) { padding-bottom: 0; }
 .flower-turn-summary {
   --flower-turn-foreground: oklch(from var(--muted-foreground) min(l, 0.48) c h);
   display: flex;

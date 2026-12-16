@@ -64,7 +64,7 @@ export function FlowerSideReading(props: {
     queue, connection, copy: () => props.copy, scroll: () => props.scroll, load: () => api().loadHistoryBody,
   });
   const project = createFlowerTimelineProjection();
-  const liveEntries = createMemo(() => project(props.view.thread).filter(belongsInReadingTail));
+  const liveEntries = createMemo(() => project(props.view.thread).filter(entry => entry.type !== 'input_request' && belongsInReadingTail(entry)));
   const process = createFlowerReadingProcess(session, () => props.view.thread, liveEntries);
   const choices = createFlowerTurnDisclosureStore();
   const reducedMotion = props.scroll.reducedMotionPreferred;

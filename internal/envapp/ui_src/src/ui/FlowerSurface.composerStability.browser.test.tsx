@@ -2,12 +2,74 @@ import '../index.css';
 import './flower-feature.css';
 
 import { createSignal } from 'solid-js';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import type { FlowerAttachmentCapability, FlowerSurfaceAdapter, FlowerThreadView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, settingsSnapshot, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+it.each(['full', 'companion'] as const)('resizes the %s editor from its current height without moving the footer', async presentation => {
+  await page.viewport(1280, 900);
+  const conversation = thread({ thread_id: 'resize-editor' });
+  const host = renderSurfaceWithAdapterProps({ ...adapter(), loadThread: async () => liveBootstrap(conversation) }, {
+    presentation, companionOpen: true, layout: true, focusThreadRequest: { request_id: 'open', thread_id: conversation.thread_id },
+  });
+  host.style.cssText = 'width:100%;height:800px';
+  await waitFor(() => !!host.querySelector('.flower-composer textarea:enabled'));
+  const composer = host.querySelector<HTMLElement>('.flower-composer')!;
+  const editor = composer.querySelector('textarea')!;
+  const footer = composer.querySelector<HTMLElement>('.flower-composer-footer')!;
+  const enter = (lines: number) => {
+    editor.value = Array.from({ length: lines }, (_, index) => 'Line ' + index).join('\n');
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const height = () => composer.getBoundingClientRect().height;
+  await document.fonts.ready;
+  await frame(); await frame();
+  editor.focus();
+  const bottom = footer.getBoundingClientRect().bottom;
+  const start = height();
+  const sample = async () => {
+    await frame();
+    expect(Math.abs(footer.getBoundingClientRect().bottom - bottom)).toBeLessThanOrEqual(1);
+    expect(document.activeElement).toBe(editor);
+    return height();
+  };
+  const travel = async (lines: number, direction: number) => {
+    const sizes = [height()];
+    enter(lines);
+    for (let tick = 0; tick < 50; tick++) {
+      sizes.push(await sample());
+      if (tick >= 3 && !composer.hasAttribute('data-flower-composer-motion')) break;
+    }
+    const steps = sizes.slice(1).map((size, index) => (size - sizes[index]) * direction);
+    expect(Math.min(...steps), sizes.join(',')).toBeGreaterThanOrEqual(-1);
+    expect(Math.max(...steps), sizes.join(',')).toBeLessThan(Math.abs(sizes.at(-1)! - sizes[0]) / 2);
+    expect(new Set(sizes).size).toBeGreaterThan(4);
+  };
+  await travel(7, 1);
+  const tall = height();
+  expect(tall).toBeGreaterThan(start + 60);
+  expect(editor.dataset.flowerComposerScrollable).toBe('true');
+  await travel(1, -1);
+  expect(height()).toBe(start);
+  enter(6);
+  await waitFor(() => height() > start + 10);
+  const interrupted = height();
+  expect(interrupted).toBeLessThan(tall);
+  enter(1);
+  expect(Math.abs((await sample()) - interrupted)).toBeLessThan((tall - start) / 2);
+  await waitFor(() => height() === start);
+  const media = commands as unknown as { emulateMediaPreferences: (preferences: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
+  try {
+    await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+    await frame();
+    enter(7);
+    await frame(); await frame();
+    expect(height()).toBe(tall);
+  } finally { await media.emulateMediaPreferences({ reducedMotion: 'no-preference' }); }
+});
 
 it.each(['light', 'dark'])('keeps the %s transcript free of focus lines while preserving keyboard interaction', async theme => {
   await page.viewport(1280, 900);

@@ -10,7 +10,7 @@ const SEND_RESPONSE_MS = 26;
 const GROWTH_SPEED_PX_PER_MS = 0.96;
 const GROWTH_BACKLOG_MS = 650;
 
-export type FlowerTailScrollOptions = Readonly<{ smooth?: boolean; send?: boolean }>;
+export type FlowerTailScrollOptions = Readonly<{ smooth?: boolean; send?: boolean; reveal?: { element: HTMLElement; from: number } }>;
 
 export type FlowerScrollTailController = Readonly<{
   reducedMotionPreferred: Accessor<boolean>;
@@ -54,6 +54,7 @@ export type FlowerScrollTailControllerOptions = Readonly<{
   observeChildren?: boolean;
   smoothContentGrowth?: boolean;
   liveContentGrowing?: () => boolean;
+  paceViewportContraction?: () => boolean;
   canFollowLatest?: () => boolean;
   canReadBefore?: () => boolean;
   preparing?: () => boolean;
@@ -127,7 +128,7 @@ export function createFlowerScrollTailController(
   let growthScrollEvent = false;
   let pendingScroll: Readonly<{ smooth?: boolean; force?: boolean; arrival?: boolean; send?: boolean }> | undefined;
   let lastLayoutLive = false;
-  let smoothScroll: { startedAt: number; startTop: number } | undefined;
+  let smoothScroll: { startedAt: number; startTop: number; send?: boolean } | undefined;
   const [followingLatest, setFollowingLatest] = createSignal(true);
   let userInterruptionRevision = 0;
   type Inspection = { trigger: HTMLElement; closing: boolean; resume?: 'always' | 'at-end' };
@@ -411,7 +412,7 @@ export function createFlowerScrollTailController(
     updateTailDistance(motion.bottom - motion.position);
     if (growthScroll) requestFrame();
   };
-  const preserveReadingRange = (top: number) => {
+  const preserveReadingRange = (top: number, extend = Boolean(anchor)) => {
     const content = node?.firstElementChild;
     if (!node || !content) return;
     // scrollHeight includes unused viewport space. Once older rows are
@@ -421,7 +422,7 @@ export function createFlowerScrollTailController(
     const extent = content.getBoundingClientRect().bottom - node.getBoundingClientRect().top
       - node.clientTop + node.scrollTop + (parseFloat(getComputedStyle(node).paddingBottom) || 0);
     const needed = Math.max(0, Math.ceil(top + node.clientHeight - extent));
-    setReadingTailSpace(anchor ? needed : Math.min(readingTailSpace, needed));
+    setReadingTailSpace(extend ? needed : Math.min(readingTailSpace, needed));
   };
   // Resize, tail-follow, smooth scrolling and disclosure anchoring share one
   // read/write pass. Notifications never cancel and restart the frame deadline.
@@ -446,8 +447,9 @@ export function createFlowerScrollTailController(
     const live = Boolean(options.smoothContentGrowth && (options.liveContentGrowing?.() ?? true));
     // A send can simultaneously add a row and release several composer lines.
     // Use the net distance to the measured bottom, including pre-paint resizes.
-    const sending = request?.send || growthScroll?.send;
-    const paceGrowth = sending || live || lastLayoutLive || request?.arrival || growthScroll;
+    const sending = request?.send || growthScroll?.send || smoothScroll?.send;
+    const contracting = viewportHeight < knownViewportHeight && options.paceViewportContraction?.();
+    const paceGrowth = sending || live || lastLayoutLive || request?.arrival || growthScroll || contracting;
     const previousNaturalHeight = knownNaturalScrollHeight;
     const naturalDelta = scrollHeight - readingTailSpace - streamingTailSpace - previousNaturalHeight;
     if (streamingTailSpace && (options.reducedMotionPreferred() || viewportWidth !== knownViewportWidth || viewportHeight !== knownViewportHeight
@@ -472,7 +474,7 @@ export function createFlowerScrollTailController(
     if (options.preparing?.() || automaticFold || presentationHidden) cancelSmoothScroll();
     else if ((request?.smooth || request?.send && scrollHeight - viewportHeight - scrollTop > viewportHeight) && !options.reducedMotionPreferred()) {
       growthScroll = undefined;
-      smoothScroll = { startedAt: timestamp, startTop: scrollTop };
+      smoothScroll = { startedAt: timestamp, startTop: scrollTop, send: request.send };
     }
     let nextTop = scrollTop + anchorDelta;
     if (anchor?.range === 'content' || anchor?.inspection?.closing) {
@@ -493,6 +495,7 @@ export function createFlowerScrollTailController(
     if (followingLatest() && (options.canFollowLatest?.() ?? true)) {
       const returningWithSpace = Boolean(smoothScroll && readingTailSpace);
       const bottom = Math.max(0, scrollHeight - (returningWithSpace ? readingTailSpace : 0) - viewportHeight);
+      if (returningWithSpace && smoothScroll?.send && bottom >= scrollTop) smoothScroll = undefined;
       if (smoothScroll && !options.reducedMotionPreferred()) {
         const progress = Math.min(1, Math.max(0, (timestamp - smoothScroll.startedAt) / FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS));
         nextTop = smoothScroll.startTop + (bottom - smoothScroll.startTop) * (1 - (1 - progress) ** 3);
@@ -500,8 +503,8 @@ export function createFlowerScrollTailController(
         if (progress >= 1) smoothScroll = undefined;
       } else {
         smoothScroll = undefined;
-        const growing = viewportWidth === knownViewportWidth && scrollHeight >= knownScrollHeight
-          && (growthScroll || scrollHeight > knownScrollHeight);
+        const growing = viewportWidth === knownViewportWidth && (contracting || scrollHeight >= knownScrollHeight
+          && (growthScroll || scrollHeight > knownScrollHeight));
         const animateGrowth = paceGrowth && !automaticFold && !presentationHidden && !options.preparing?.()
           && !options.reducedMotionPreferred() && bottom > scrollTop && (sending || !immediateTail && growing);
         if (animateGrowth) {
@@ -581,15 +584,22 @@ export function createFlowerScrollTailController(
   const scrollToBottom = (scrollOptions: FlowerTailScrollOptions = {}) => {
     if (!node || !(options.canFollowLatest?.() ?? true)) return;
     releaseTailExtent();
-    if (scrollOptions.send && growthScroll && followingLatest()) {
+    if (scrollOptions.send && !scrollOptions.reveal && followingLatest() && (pendingScroll?.send || smoothScroll?.send || growthScroll)) {
       // Steer an in-flight reply without discarding its current velocity.
-      growthScroll.send = true;
+      if (growthScroll) growthScroll.send = true;
       scheduleLayout();
       return;
     }
     startFollowing();
     if ((scrollOptions.smooth || scrollOptions.send) && !options.reducedMotionPreferred()) {
-      pendingScroll = scrollOptions;
+      const reveal = scrollOptions.reveal;
+      if (reveal && node.contains(reveal.element) && !presentationHidden && !options.preparing?.()) {
+        const bottom = node.scrollHeight - readingTailSpace - node.clientHeight;
+        if (reveal.from > bottom) preserveReadingRange(reveal.from, true);
+        const visible = node.scrollTop + reveal.element.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom;
+        setScrollTop(node, Math.max(reveal.from, Math.ceil(visible)));
+      }
+      pendingScroll = { send: scrollOptions.send, smooth: scrollOptions.smooth || Boolean(reveal && readingTailSpace) };
       scheduleLayout();
     } else {
       cancelSmoothScroll();

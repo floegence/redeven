@@ -9,7 +9,10 @@ import { fixtureChunk, liveStream, publishedItem, publishedTranscript } from './
 
 const nextPaint = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 
-it.each([false, true])('keeps the visible paragraph stable through Enter and short reply settlement (reading=%s)', async reading => {
+it.each([
+  { reading: false, lines: 1 }, { reading: true, lines: 1 }, { reading: false, lines: 5 },
+])('keeps the visible paragraph stable through Enter and short reply settlement (reading=$reading, lines=$lines)', async ({ reading, lines }) => {
+  const message = Array(lines).fill('Hello').join('\n');
   const seed = thread({ thread_id: 'ordinary-enter', updated_at_ms: Date.parse('2026-12-07T16:28:17Z'), messages: [] });
   const roots: ReadingNode[] = Array.from({ length: 24 }, (_, index) => publishedItem({ id: `old-${index}`, kind: 'assistant', ordinal: index + 1, canonical_ordinal: index + 1, text: `Earlier answer ${index}` }, true));
   const receipt = deferred<FlowerTurnLaunchReceipt>();
@@ -65,7 +68,12 @@ it.each([false, true])('keeps the visible paragraph stable through Enter and sho
   };
   try {
     const editor = root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
-    await userEvent.fill(editor, 'Hello');
+    await userEvent.fill(editor, message);
+    if (lines > 1) {
+      await waitFor(() => editor.clientHeight > 90 && !root.querySelector('[data-flower-composer-motion]')
+        && Math.abs(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop) <= 1);
+      anchor = visibleMessage();
+    }
     if (!reading) sample();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => submit.mock.calls.length === 1);
@@ -81,7 +89,7 @@ it.each([false, true])('keeps the visible paragraph stable through Enter and sho
       sample();
     }
     receipt.resolve({ client_request_id: request.client_request_id, thread_id: seed.thread_id });
-    roots.push(publishedItem({ ...execution, id: `user:${request.client_request_id}`, kind: 'user', ordinal: 25, canonical_ordinal: 25, text: 'Hello' }),
+    roots.push(publishedItem({ ...execution, id: `user:${request.client_request_id}`, kind: 'user', ordinal: 25, canonical_ordinal: 25, text: message }),
       { ...execution, key: { kind: 'process', id: execution.turn_id }, revision: 1, created_at: started });
     await publish();
     await waitFor(() => Boolean(root.querySelector('[data-flower-reading-node][data-flower-turn-id="new-turn"][hidden]')));
