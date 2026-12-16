@@ -203,7 +203,7 @@ func (s *Schedules) Claims(ctx context.Context, o Owner, id string) ([]schedule.
 		if json.Unmarshal(plan.Payload, &payload) != nil || payload.WorkflowID != id || schedulePlanID(id, payload.TriggerID) != plan.ID {
 			continue
 		}
-		claims, err := s.Store.Plans().History(ctx, scheduleOwner(o), plan.ID)
+		claims, err := s.Store.Plans().History(ctx, scheduleOwner(o), plan.ID, scopedRequestID(o, ""))
 		if err != nil {
 			return nil, scheduleError(err)
 		}

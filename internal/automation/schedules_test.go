@@ -10,6 +10,63 @@ import (
 	"github.com/floegence/redeven/internal/automation/schedule"
 )
 
+func TestProjectScheduleAtomicScopeAndRevocation(t *testing.T) {
+	ctx := t.Context()
+	store, engine, initial := fixture(t, []Node{agent("one")})
+	owner := testOwner
+	owner.Namespace = "namespace"
+	owner.ProjectID = "61ea95aa-fb77-45ab-a329-037ffac13a73"
+	other := owner
+	other.ProjectID = "67f978f8-a49b-47c8-bdd1-7f5a23f288ed"
+	grant, err := store.Grant(ctx, testOwner, initial.WorkflowID)
+	ckReview(t, err)
+	workflow, err := store.Create(ctx, owner, "create", initial.Definition)
+	ckReview(t, err)
+	publication, err := store.Publish(ctx, owner, workflow.ID, workflow.Revision, grant)
+	ckReview(t, err)
+	active := true
+	adapter := &Schedules{Store: store, Authorize: engine.Executor.Authorize, ProjectActive: func(_ context.Context, actual Owner) bool {
+		return actual == owner && active
+	}}
+	input := ScheduleInput{Version: publication.Version, Enabled: true, Cadence: schedule.Cadence{Kind: "interval", IntervalMS: 1000}, Overlap: "queue", Missed: "latest", QueueLimit: 2}
+	plan, err := adapter.Save(ctx, owner, workflow.ID, input)
+	ckReview(t, err)
+	ckReview(t, adapter.Tick(ctx, *plan.NextAt, false))
+	ckReview(t, adapter.Tick(ctx, *plan.NextAt, false))
+	claims, err := adapter.Claims(ctx, owner, workflow.ID)
+	ckReview(t, err)
+	if len(claims) != 1 || claims[0].Reference == "" {
+		t.Fatalf("expected a single linked occurrence, got %+v", claims)
+	}
+	admitted, err := store.RunForRequest(ctx, owner, claims[0].ID)
+	ckReview(t, err)
+	if !runInScope(admitted, owner) || admitted.ID != claims[0].Reference || len(admitted.Definition.Nodes) == 0 {
+		t.Fatal("scheduled run lost its scoped publication")
+	}
+	for _, denied := range []Owner{testOwner, other} {
+		if _, err = store.Run(ctx, denied, admitted.ID); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("out-of-scope run read: %v", err)
+		}
+		if _, err = adapter.Claims(ctx, denied, workflow.ID); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("out-of-scope claim read: %v", err)
+		}
+	}
+	separate, err := store.CreateRun(ctx, testOwner, initial.WorkflowID, claims[0].ID, 1, "test", *plan.NextAt)
+	ckReview(t, err)
+	if separate.ID == admitted.ID {
+		t.Fatal("request ID crossed project boundary")
+	}
+	active = false
+	ckReview(t, adapter.Tick(ctx, plan.NextAt.Add(time.Second), false))
+	paused, err := adapter.Get(ctx, owner, workflow.ID)
+	ckReview(t, err)
+	claims, err = adapter.Claims(ctx, owner, workflow.ID)
+	ckReview(t, err)
+	if paused == nil || paused.Enabled || len(claims) != 1 || claims[0].Reference != admitted.ID {
+		t.Fatal("revocation must stop new admissions and retain the existing receipt")
+	}
+}
+
 func TestScheduleDispatchPinnedVersionPauseRestartAndRevocation(t *testing.T) {
 	store, engine, run := fixture(t, []Node{agent("one")})
 

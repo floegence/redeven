@@ -94,8 +94,8 @@ func (s *Store) ForWorkflow(ctx context.Context, o Owner, id string) ([]Plan, er
 }
 
 // Accepted receipts link to one authoritative run. Never write a second lifecycle.
-func (s *Store) History(ctx context.Context, o Owner, id string) ([]Claim, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT c.id,c.plan_id,c.revision,c.owner,c.due,c.state,c.payload,c.reference,c.outcome,json_extract(r.body,'$.status') FROM timer_receipts c LEFT JOIN runs r ON r.id=c.reference AND r.owner_user=? AND r.owner_env=? AND r.request_id=c.id WHERE c.owner=? AND c.plan_id=? ORDER BY c.due DESC,c.id LIMIT 1000`, o.Subject, o.Environment, o.key(), id)
+func (s *Store) History(ctx context.Context, o Owner, id, requestPrefix string) ([]Claim, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT c.id,c.plan_id,c.revision,c.owner,c.due,c.state,c.payload,c.reference,c.outcome,json_extract(r.body,'$.status') FROM timer_receipts c LEFT JOIN runs r ON r.id=c.reference AND r.owner_user=? AND r.owner_env=? AND r.request_id=(? || c.id) WHERE c.owner=? AND c.plan_id=? ORDER BY c.due DESC,c.id LIMIT 1000`, o.Subject, o.Environment, requestPrefix, o.key(), id)
 	if err != nil {
 		return nil, err
 	}

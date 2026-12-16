@@ -660,7 +660,7 @@ func (m *Manager) ServeLiveStream(
 			}
 			err := activate(activateCtx, sessionID, cols, rows)
 			if err != nil && m.log != nil {
-				m.log.Error("terminal view activation failed", "session_id", sessionID, "cols", cols, "rows", rows, "error", err)
+				m.log.Error("terminal view activation failed", "session_id", sessionID, "cols", cols, "rows", rows, "permission_denied", errors.Is(err, os.ErrPermission))
 			}
 			return err
 		},
