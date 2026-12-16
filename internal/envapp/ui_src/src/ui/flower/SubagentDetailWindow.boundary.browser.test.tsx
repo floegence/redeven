@@ -224,7 +224,7 @@ describe('Subagent detail window boundary', () => {
       expect(surface.querySelector('[data-flower-subagent-dock]')).toBeNull();
       expect(getComputedStyle(titlebar!).backgroundImage).toBe('none');
       expect(getComputedStyle(titlebar!).backgroundColor).not.toBe(surfaceStyle.backgroundColor);
-      expect(getComputedStyle(overview!).backgroundColor).not.toBe(surfaceStyle.backgroundColor);
+      expect(titlebar!.contains(overview)).toBe(true);
       expect((await page.screenshot({ save: false })).length).toBeGreaterThan(1000);
 
       fixture.dispatchEvent(new PointerEvent('pointerdown', {

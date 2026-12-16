@@ -138,6 +138,7 @@ import { flowerMessageDate } from './flowerTimestamp';
 import { FlowerToday } from './FlowerMessageTime';
 import { FlowerUserMessageActions } from './chat/FlowerUserMessageActions';
 import { FlowerUserMessageBody } from './chat/FlowerUserMessageBody';
+import { SubagentTask, SubagentReportHeading } from './SubagentReading';
 import { hasVisibleFlowerText } from './authoredText';
 import { FlowerChatContextChips } from './chat/FlowerChatContextChips';
 import { FlowerChatContextPreview, type FlowerContextSnapshotPreviewProps } from './chat/FlowerChatContextPreview';
@@ -14293,6 +14294,21 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const selectedFinalItems = createFlowerFinalAnswerActionSubscriptions(selectedThread);
   const childFinalItems = createFlowerFinalAnswerActionSubscriptions(subagentDetailThread);
+  const childReportStarts = createFlowerFinalAnswerActionSubscriptions(subagentDetailThread, 'first');
+  // A bounded tail may start with a follow-up. Only the beginning of the
+  // authorized child history identifies its original assignment.
+  const childAssignmentID = createMemo(() => {
+    childReading.revision();
+    const owner = childReading.current();
+    if (owner) {
+      if (owner.document.hasMore(readingRoot, 'before')) return;
+      return owner.document.rows(readingRoot).find(node => node.item?.kind === 'user')?.key.id;
+    }
+    const thread = subagentDetailThread();
+    if (props.adapter.reading || thread?.history_window?.has_before) return;
+    return thread?.messages.find(message => message.role === 'user' && !message.steering
+      && !message.blocks?.some(block => block.type === 'input-response'))?.id;
+  });
   const messageEntry = (
     entry: Accessor<Extract<FlowerTimelineEntry, { type: 'message' }>>,
     viewportScope: FlowerScrollTailController,
@@ -14302,6 +14318,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const message = createMemo(() => entry().message);
     const [formattedUser, setFormattedUser] = createSignal(false);
     const reading = useReadingMessageOwner();
+    const assignment = () => viewportScope === subagentDetailScroll && message().id === childAssignmentID()
+      && !message().steering;
+    const assignmentKey = () => detailDisclosureKey(thread()?.thread_id ?? '', 'assignment', message().id);
+    const startsReport = () => {
+      if (viewportScope !== subagentDetailScroll) return false;
+      const current = message();
+      if (reading) {
+        if (!reading.node.item?.final) return false;
+        const answer = reading.document.finalResponseItems(reading.parent, current.turn_id ?? '', current.run_id ?? '');
+        return answer?.items[0] === reading.node;
+      }
+      return childReportStarts(thread()?.thread_id, current.turn_id, current.run_id, current.id)();
+    };
     const activeCursor = createMemo(() => (
       message().role === 'assistant' && message().active_cursor === true && livePresentationConfirmed()
       && (viewportScope === transcriptScroll ? selectedThreadLiveStatus() : subagentDetailActiveStatus()) === 'running'
@@ -14456,6 +14485,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             when={message().role === 'user'}
             fallback={
               <div class="flower-message-block-stack flower-message-block-stack-assistant">
+                <Show when={startsReport()}>
+                  <SubagentReportHeading label={subagentsCopy().detailReport} timestamp={message().created_at_ms} />
+                </Show>
                 <For each={blockKeys()}>
                   {(blockKey) => {
                     const block = createMemo(() => blocksByKey().get(blockKey) ?? null);
@@ -14481,6 +14513,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           >
             <Show when={viewportScope === transcriptScroll && thread()?.thread_id === currentMessageEdit()?.threadID
               && message().id === currentMessageEdit()?.target.item_id} fallback={(
+            <SubagentTask enabled={assignment()} copy={subagentsCopy()} originalLabel={copy().chat.viewOriginal}
+              description={subagentDetailMeta()} preview={message().content} timestamp={message().created_at_ms} scroll={viewportScope}
+              expanded={expandedDetails[assignmentKey()] === true} onExpandedChange={expanded => setExpandedDetails(assignmentKey(), expanded)}>
             <div class="flower-message-block-stack flower-message-block-stack-user">
               <FlowerUserMessageBody
                 blocks={blocks()}
@@ -14547,6 +14582,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 </div>
               }</Show>
             </div>
+            </SubagentTask>
             )}>{rootMessageEdit.editor()}</Show>
           </Show>
         </div>
@@ -14823,7 +14859,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const subagentDetailMeta = createMemo(() => {
     const summary = subagentDetailSummary();
     const item = activeSubagentItem();
-    return trimString(summary?.task_description || item?.taskDescription || summary?.task_name || item?.taskName || '');
+    return trimString(summary?.task_description || item?.taskDescription || '');
   });
   const subagentDetailElapsedLabel = createMemo(() => {
     const summary = subagentDetailSummary();
@@ -15063,19 +15099,30 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const subagentDetailMounted = createMemo<boolean>((mounted) => mounted || subagentDetailOpen(), false);
   const subagentDetailDialog = () => (
     <SubagentDetailWindow
-      agentSwitcher={<Show when={selectedSubagentItems().length > 1}>
-        <nav class="flower-subagent-switcher" data-flower-subagent-switcher aria-label={subagentsCopy().title}>
-          <FlowerKeyedList scope={selectedThreadID()} each={subagentSwitcherItems()} identity={(item) => item.threadID}>
-            {(item) => <button type="button" class="flower-subagent-switch" data-flower-subagent-switch={item().threadID}
-              aria-pressed={activeSubagentID() === item().threadID}
-              aria-label={[subagentRowTitle(item()), subagentStatusLabel(item().status), subagentsCopy().openThread].join('. ')}
-              title={[subagentRowTitle(item()), subagentStatusLabel(item().status)].join(' · ')}
-              onClick={() => void openSubagentDetail(item())}>
-              <SubagentAvatar threadID={item().threadID} class="flower-subagent-switch-avatar" />
-            </button>}
-          </FlowerKeyedList>
-        </nav>
-      </Show>}
+      agentCount={selectedChildCount()}
+      agentSwitcher={dismiss => <>
+        <FlowerKeyedList scope={selectedThreadID()} each={subagentSwitcherItems()} identity={(item) => item.threadID}>
+          {(item) => <button type="button" class="flower-subagent-switch" data-flower-subagent-switch={item().threadID}
+            aria-pressed={activeSubagentID() === item().threadID}
+            aria-label={[subagentRowTitle(item()), subagentStatusLabel(item().status), subagentsCopy().openThread].join('. ')}
+            title={[subagentRowTitle(item()), subagentStatusLabel(item().status)].join(' · ')}
+            onClick={() => {
+              dismiss();
+              if (activeSubagentID() !== item().threadID) openSubagentDetail(item());
+            }}>
+            <SubagentAvatar threadID={item().threadID} class="flower-subagent-switch-avatar" />
+            <span class="flower-subagent-switch-copy">
+              <span class="flower-subagent-switch-name">{subagentRowTitle(item())}</span>
+              <span class="flower-subagent-switch-meta">
+                {subagentStatusIndicator(item().status)}
+                <span>{subagentStatusLabel(item().status)}</span>
+                <span>{subagentElapsedDuration(item())}</span>
+              </span>
+            </span>
+          </button>}
+        </FlowerKeyedList>
+        {childDirectoryAction()}
+      </>}
       syncNotice={workspaceSyncNotice()}
       progressDock={<Show when={subagentDetailRunProgress()}>{(progress) => (
         <div class="flower-subagent-detail-progress">

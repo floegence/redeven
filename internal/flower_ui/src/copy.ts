@@ -451,6 +451,13 @@ export type FlowerSubagentsCopy = Readonly<{
   threadIDLabel: string;
   lastMessageLabel: string;
   detailTimelineLabel: string;
+  detailTask: string;
+  detailCollapse: string;
+  detailReport: string;
+  detailClose: string;
+  detailMaximize: string;
+  detailRestore: string;
+  detailFailures: string;
   detailRetry: string;
   input: Readonly<Record<'queueTitle' | 'steerNow' | 'remove' | 'resend' | 'pending' | 'applied' | 'cancelled' | 'stopped' | 'unknown' | 'ended' | 'failed' | 'changed' | 'busy', string>>;
   feedbackClose: string;
@@ -1844,6 +1851,13 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     lastMessageLabel: 'Latest handoff',
     events: {"title": "Important events", "readFailed": "Unable to load reports. Loaded content is preserved; retry to continue.", "readTimeout": "Loading reports timed out. Retry to continue.", "received": "Received", "admitted": "Added to context", "read": "Expand full report", "collapse": "Collapse full report", "open": "View subtask", "more": "Load more events", "report": "Report", "reportFailed": "Unable to load report.", "unavailable": "Report content is unavailable.", "input": "Input required", "approval": "Approval required", "interrupted": "Interrupted"},
     detailTimelineLabel: 'Subagent execution record',
+    detailTask: 'Task brief',
+    detailCollapse: 'Hide original',
+    detailReport: 'Subagent report',
+    detailClose: 'Close',
+    detailMaximize: 'Maximize',
+    detailRestore: 'Restore',
+    detailFailures: 'Show failed calls',
     detailRetry: 'Retry',
     input: {
       queueTitle: 'Queued instructions',

@@ -487,18 +487,25 @@ describe('Subagent inline capsules', () => {
       await settleDetailWindow(window);
       const switcher = document.querySelector<HTMLElement>('[data-flower-subagent-switcher]')!;
       expect(switcher.querySelectorAll('button')).toHaveLength(8);
-      expect(window.querySelector('.flower-subagent-detail-overview')?.contains(switcher)).toBe(true);
+      const picker = window.querySelector<HTMLButtonElement>('.flower-subagent-picker')!;
+      expect(switcher.checkVisibility({ visibilityProperty: true })).toBe(false);
+      await userEvent.click(picker);
+      await waitFor(() => getComputedStyle(switcher).opacity === '1');
+      expect(switcher.contains(document.activeElement)).toBe(true);
       const header = window.querySelector<HTMLElement>('[data-floe-floating-window-titlebar]')!;
-      expect(header.textContent).toContain(targets[0]!.task_description);
+      expect(header.textContent).not.toContain(targets[0]!.task_description);
+      expect(window.querySelector('.flower-subagent-brief')?.textContent).toBe(targets[0]!.task_description);
       expect(header.querySelector('[data-flower-subagent-avatar]')).not.toBeNull();
       expect(window.querySelector('.flower-subagent-detail-description')).toBeNull();
       const overview = window.querySelector<HTMLElement>('.flower-subagent-detail-overview')!;
-      expect(overview.getBoundingClientRect().height).toBeLessThan(56);
+      expect(header.contains(overview)).toBe(true);
       expect(switcher.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
       const second = switcher.querySelector<HTMLButtonElement>('[data-flower-subagent-switch="capsule-child-1"]')!;
-      second.click();
+      await userEvent.click(second);
       await waitFor(() => second.getAttribute('aria-pressed') === 'true');
-      expect(header.textContent).toContain(targets[1]!.task_description);
+      expect(document.activeElement).toBe(picker);
+      expect(picker.getAttribute('aria-expanded')).toBe('false');
+      await waitFor(() => window.querySelector('.flower-subagent-brief')?.textContent === targets[1]!.task_description);
       expect(loadDetail).toHaveBeenLastCalledWith(parentID, 'capsule-child-1', { reading_tail: true }, expect.any(AbortSignal));
       expect(document.querySelectorAll('[data-flower-subagent-detail="open"]')).toHaveLength(1);
       expect(document.querySelector('.flower-subagent-detail-window')).toBe(window);
@@ -535,16 +542,26 @@ describe('Subagent inline capsules', () => {
     const buttons = [...switcher.querySelectorAll<HTMLButtonElement>('button')];
     const bounds = (element: HTMLElement) => {
       const { x, y, width, height } = element.getBoundingClientRect();
-      return [x, y, width, height];
+      return [x, y + (switcher.contains(element) ? switcher.scrollTop : 0), width, height];
     };
+    const picker = surface.querySelector<HTMLButtonElement>('.flower-subagent-picker')!;
+    const openMenu = async () => {
+      picker.click();
+      await waitFor(() => getComputedStyle(switcher).opacity === '1');
+      await Promise.all(switcher.getAnimations().map(animation => animation.finished));
+    };
+    await openMenu();
     const positions = buttons.map(bounds);
+    await userEvent.keyboard('{Escape}');
+    expect(document.activeElement).toBe(picker);
     const windowBounds = bounds(surface);
     const overview = surface.querySelector<HTMLElement>('.flower-subagent-detail-overview')!;
-    const overviewBounds = bounds(overview);
+    const header = surface.querySelector<HTMLElement>('[data-floe-floating-window-titlebar]')!;
+    const headerBounds = bounds(header);
     const checkGeometry = () => {
-      expect(buttons.map(bounds)).toEqual(positions);
+      if (picker.getAttribute('aria-expanded') === 'true') expect(buttons.map(bounds)).toEqual(positions);
       expect(bounds(surface)).toEqual(windowBounds);
-      expect(bounds(overview)).toEqual(overviewBounds);
+      expect(bounds(header)).toEqual(headerBounds);
       expect(switcher.scrollWidth).toBeLessThanOrEqual(switcher.clientWidth + 1);
       expect(surface.scrollWidth).toBeLessThanOrEqual(surface.clientWidth + 1);
     };
@@ -564,6 +581,8 @@ describe('Subagent inline capsules', () => {
     expect(contextPanel.getBoundingClientRect().top).toBeGreaterThanOrEqual(overview.getBoundingClientRect().bottom);
     checkGeometry();
     for (const index of [1, 2, 6, 0]) {
+      await openMenu();
+      checkGeometry();
       const target = buttons.find(button => button.dataset.flowerSubagentSwitch === summaries[index]!.thread_id)!;
       target.focus();
       const requestCount = requests.length;
@@ -581,7 +600,7 @@ describe('Subagent inline capsules', () => {
       await waitFor(() => Boolean(surface.querySelector('.flower-subagent-detail-transcript'))
         && surface.querySelector('.flower-subagent-detail-transcript')?.getAttribute('data-flower-tail-preparing') !== 'true');
       checkGeometry();
-      expect(document.activeElement).toBe(target);
+      expect(document.activeElement).toBe(picker);
       expect(surface.querySelector('[data-flower-subagent-switch="' + summaries[index]!.thread_id + '"]')).toBe(target);
       expect(target.getAttribute('aria-pressed')).toBe('true');
     }
@@ -625,14 +644,17 @@ describe('Subagent inline capsules', () => {
     await settleDetailWindow(surface);
     const switcher = surface.querySelector<HTMLElement>('[data-flower-subagent-switcher]')!;
     const buttons = [...switcher.querySelectorAll<HTMLButtonElement>('button')];
-    const positions = buttons.map(button => button.getBoundingClientRect().x);
+    surface.querySelector<HTMLButtonElement>('.flower-subagent-picker')!.click();
+    await waitFor(() => getComputedStyle(switcher).opacity === '1');
+    await Promise.all(switcher.getAnimations().map(animation => animation.finished));
+    const positions = buttons.map(button => button.getBoundingClientRect().y);
     const focused = buttons.find(button => button.dataset.flowerSubagentSwitch === summaries[0]!.thread_id)!;
     focused.focus();
     await push([...inventory].reverse().map((summary, index) => ({ ...summary, status: index === 0 ? 'running' : 'completed', task_name: 'Renamed task ' + index, updated_at_ms: Date.now() + index * 100 })));
     await waitFor(() => Boolean(emit) && focused.title.includes('Completed'));
     expect([...switcher.querySelectorAll<HTMLButtonElement>('button')].map(button => button.dataset.flowerSubagentSwitch))
       .toEqual(buttons.map(button => button.dataset.flowerSubagentSwitch));
-    expect(buttons.map(button => button.getBoundingClientRect().x)).toEqual(positions);
+    expect(buttons.map(button => button.getBoundingClientRect().y)).toEqual(positions);
     expect(document.activeElement).toBe(focused);
     expect(buttons.map(button => button.dataset.flowerSubagentSwitch)).toEqual([1, 3, 0, 2, 4, 5, 6, 7].map(index => summaries[index]!.thread_id));
   });

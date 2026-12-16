@@ -7,7 +7,7 @@ import type { createFlowerProcessSubscriptions } from './flowerPresentationSubsc
 import type { FlowerTurnDisclosurePolicy } from './flowerTurnPresentation';
 import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
 import type { FlowerScrollTailController } from './flowerScrollTail';
-import { FlowerFoldStats, flowerFoldText, type FlowerFoldFields } from './FlowerFoldStats';
+import { FlowerFailureShortcut, FlowerFoldStats, flowerFoldText, type FlowerFoldFields } from './FlowerFoldStats';
 import { bindFlowerHeading } from './flowerHeadingFocus';
 
 export const FlowerToolSequenceContext = createContext<Readonly<{
@@ -18,6 +18,7 @@ export const FlowerToolSequenceContext = createContext<Readonly<{
   subscribe: (key: string) => Accessor<FlowerToolSequenceMember | undefined>;
   demand: (group: FlowerToolSequence, expanded: boolean) => void;
   expanded: (group: FlowerToolSequence) => boolean;
+  directSequence: (group: FlowerToolSequence) => boolean;
   toggle: (group: FlowerToolSequence, button: HTMLButtonElement) => void;
   scroll: FlowerScrollTailController;
   live: Accessor<boolean>;
@@ -119,7 +120,10 @@ function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: b
       </Show>
       <ChevronRight class="flower-tool-sequence-chevron" aria-hidden="true" />
     </span>
-  </button></div>;
+  </button>
+    <FlowerFailureShortcut label={parts().failed} controls={context.contentID(props.group.key)} expanded={props.expanded}
+      expand={() => { manual = true; context.toggle(props.group, button); }} />
+  </div>;
 }
 
 export function FlowerToolSequenceNode(props: Readonly<{ nodeKey: string; tool?: boolean; children: JSX.Element }>) {
@@ -150,7 +154,9 @@ export function FlowerToolSequenceNode(props: Readonly<{ nodeKey: string; tool?:
         classList={{ 'flower-activity-inline': Boolean(member()), 'flower-standalone-tool': props.tool && !member() }} data-flower-sequence={member()?.group.key}
         data-flower-sequence-start={member() && String(member()!.first)} data-flower-sequence-end={member() && String(member()!.last)}
         data-state={expanded() ? 'open' : 'closed'}>
-        <Show when={member()?.first}><SequenceHeader group={member()!.group} expanded={expanded()} viewport={() => viewport} content={() => body} /></Show>
+        <Show when={member()?.first && !context!.directSequence(member()!.group)}>
+          <SequenceHeader group={member()!.group} expanded={expanded()} viewport={() => viewport} content={() => body} />
+        </Show>
         <div id={member()?.first ? context!.contentID(member()!.group.key) : undefined} class="flower-tool-sequence-body" ref={viewport}>
           <div ref={body} class="flower-tool-sequence-interior">
             <div class="flower-tool-sequence-viewport" hidden={!expanded()} inert={!expanded()} aria-hidden={!expanded() ? 'true' : undefined}>

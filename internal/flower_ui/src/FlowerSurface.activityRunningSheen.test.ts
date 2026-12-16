@@ -78,7 +78,7 @@ describe('Flower activity status presentation', () => {
     const css = flowerStyles();
     const activityColors = cssRule(css, '.flower-chat-shell, .flower-side-conversation, .flower-subagent-detail-window, .flower-subagents-dropdown');
     const buttonRule = cssRule(css, '.flower-activity-inline-button');
-    const buttonHoverRule = cssRule(css, '.flower-activity-inline-button:is(button):hover,\n.flower-activity-inline-button:is(button):focus-visible');
+    const buttonHoverRule = cssRule(css, '.flower-activity-inline-button:is(button):hover,\n.flower-activity-inline-button:is(button):focus-visible,\n.flower-parent-event-heading:has(> .flower-parent-event-disclosure:is(:hover, :focus-visible))');
     const iconRule = cssRule(css, '.flower-tool-icon');
     expect(iconRule).toContain('overflow: visible');
     const titleRule = cssRule(css, '.flower-activity-inline-title');
@@ -189,7 +189,6 @@ describe('Flower activity status presentation', () => {
     const runningIndicatorRule = cssRule(css, '.flower-subagent-status-indicator-running');
     const detailWindowRule = cssRule(css, '.flower-subagent-detail-window');
     const detailActiveRule = cssRule(css, ".flower-subagent-detail-window[data-floe-floating-window-state='active']");
-    const detailOverviewRule = cssRule(css, '.flower-subagent-detail-overview');
     const detailAvatarRule = cssRule(css, '.flower-subagent-detail-window .flower-subagent-detail-avatar');
     const runningStatusRule = cssRule(css, '.flower-subagent-status-label-running');
     const detailScrollRule = cssRule(css, '.flower-scroll-to-latest-float');
@@ -228,7 +227,7 @@ describe('Flower activity status presentation', () => {
     expect(runningIndicatorRule).not.toContain('animation:');
     expect(css).not.toContain('.flower-subagent-thinking-orb');
     expect(detailWindowRule).toContain('--flower-subagent-window-surface: var(--redeven-chat-surface)');
-    expect(detailWindowRule).toContain('--flower-subagent-window-surface-soft: color-mix(in srgb, var(--redeven-chat-surface) 92%, var(--background) 8%)');
+    expect(detailWindowRule).toContain('--flower-subagent-window-surface-soft: color-mix(in srgb, var(--redeven-chat-surface) 97%, var(--foreground))');
     expect(detailWindowRule).toContain('--flower-subagent-window-surface-raised: var(--redeven-chat-surface-raised)');
     expect(detailWindowRule).toContain('--flower-subagent-window-border: var(--redeven-stroke-panel)');
     expect(detailWindowRule).toContain('border: 1px solid var(--flower-subagent-window-border)');
@@ -240,9 +239,8 @@ describe('Flower activity status presentation', () => {
     expect(detailWindowRule).not.toContain('0 18px 46px');
     expect(detailActiveRule).toContain('border-color: var(--flower-subagent-window-border-active)');
     expect(detailActiveRule).not.toContain('box-shadow:');
-    expect(detailOverviewRule).toContain('background: var(--flower-subagent-window-surface-soft)');
-    expect(detailAvatarRule).toContain('width: 1.5rem');
-    expect(detailAvatarRule).toContain('height: 1.5rem');
+    expect(detailAvatarRule).toContain('width: 1.875rem');
+    expect(detailAvatarRule).toContain('height: 1.875rem');
     expect(runningStatusRule).toContain('color: var(--foreground)');
     expect(detailScrollRule).toContain('position: absolute');
     expect(css).not.toContain('.flower-subagent-detail-bottom-dock');
@@ -277,20 +275,13 @@ describe('Flower activity status presentation', () => {
     expect(detail).not.toContain('data-text=');
   });
 
-  it('shares the compact SubAgent overview between switching and metadata inside narrow windows', () => {
+  it('keeps a single task directory outside the reading column in both layouts', () => {
     const css = flowerStyles();
-    const overviewRule = cssRule(css, '.flower-subagent-detail-overview');
-    const switcherRule = cssRule(css, '.flower-subagent-switcher');
-    const metaRule = cssRule(css, '.flower-subagent-detail-overview-meta');
-
-    expect(overviewRule).toContain('align-items: start');
-    expect(overviewRule).toContain('display: grid');
-    expect(overviewRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(0, 21rem)');
-    expect(switcherRule).toContain('flex-wrap: wrap');
-    expect(switcherRule).not.toContain('border-bottom');
-    expect(metaRule).toContain('flex-wrap: nowrap');
-    expect(metaRule).toContain('min-height: 2rem');
+    const directory = cssRule(css, '.flower-subagent-switcher');
+    expect(directory).toContain('overflow: auto');
+    expect(directory).toContain('overscroll-behavior: contain');
+    expect(cssRule(css, '.flower-subagent-reader')).toContain('flex-direction: column');
     expect(css).toContain('@container flower-subagent-window (max-width: 560px)');
-    expect(css).not.toContain('.flower-subagent-detail-agent-type');
+    expect(css).toContain('@container flower-subagent-window (min-width: 48rem)');
   });
 });

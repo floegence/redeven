@@ -167,13 +167,16 @@ it('tracks final answer ownership across run changes and explicit clearing', () 
     const subscribe = createFlowerFinalAnswerActionSubscriptions(thread);
     const first = subscribe('thread', 'turn', 'run', 'answer');
     const earlier = subscribe('thread', 'turn', 'run', 'earlier');
+    const report = createFlowerFinalAnswerActionSubscriptions(thread, 'first')('thread', 'turn', 'run', 'earlier');
     const next = subscribe('thread', 'turn', 'next', 'answer');
     expect(first()).toBeUndefined();
     setThread({ ...thread(), turns: [{ ...turn, final_boundary_complete: true, final_item_ids: ['earlier', 'answer'] }] });
     expect(first()).toBe(true); expect(next()).toBeUndefined();
     expect(earlier()).toBeUndefined();
+    expect(report()).toBe(true);
     setThread({ ...thread(), turns: [{ ...turn, run_id: 'next', final_boundary_complete: true, final_item_ids: ['answer'] }] });
     expect(first()).toBeUndefined(); expect(next()).toBe(true);
+    expect(report()).toBeUndefined();
     setThread({ ...thread(), turns: [] });
     expect(next()).toBeUndefined();
   } finally { dispose(); }

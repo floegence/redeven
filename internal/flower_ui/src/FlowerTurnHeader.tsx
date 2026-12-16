@@ -1,12 +1,12 @@
-import { Show, createEffect, createMemo, createSignal, onCleanup, type Accessor } from 'solid-js';
-import { ChevronRight } from '@floegence/floe-webapp-core/icons';
+import { Show, createEffect, createMemo, createSignal, onCleanup, useContext, type Accessor } from 'solid-js';
+import { ChevronRight, Layers } from '@floegence/floe-webapp-core/icons';
 import type { FlowerThreadStatus } from './contracts/flowerSurfaceContracts';
 import type { FlowerTurnProcessCopy } from './copy';
 import { flowerDurationParts, type FlowerTurnProcess } from './flowerTurnPresentation';
 import { flowerTurnElapsedMS, type FlowerTurnClockSample } from './flowerTurnClock';
 import { bindFlowerFoldSpace } from './flowerFoldMotion';
 import { bindFlowerHeading } from './flowerHeadingFocus';
-import { FlowerFoldStats, flowerFoldText } from './FlowerFoldStats';
+import { FlowerSubagentReading, FlowerFailureShortcut, FlowerFoldStats, flowerFoldText } from './FlowerFoldStats';
 
 export function FlowerTurnHeader(props: Readonly<{
   group: FlowerTurnProcess;
@@ -27,6 +27,8 @@ export function FlowerTurnHeader(props: Readonly<{
   onToggle: (button: HTMLButtonElement) => void;
 }>) {
   let header!: HTMLDivElement;
+  let toggle!: HTMLButtonElement;
+  const child = useContext(FlowerSubagentReading);
   const [onScreen, setOnScreen] = createSignal(false);
   const terminal = createMemo(() => Boolean(props.group.turn?.outcome && props.group.turn?.ended_at));
   createEffect(() => {
@@ -65,7 +67,7 @@ export function FlowerTurnHeader(props: Readonly<{
   const fields = createMemo(() => {
     const current = props.group;
     if (!terminal() || !current.countsComplete) return {};
-    const detailed = current.interleavedInputs || current.toolErrorCount !== undefined;
+    const detailed = child || current.interleavedInputs || current.toolErrorCount !== undefined;
     return {
       calls: detailed && current.toolCallCount ? props.copy.toolCalls(current.toolCallCount) : '',
       inputs: detailed && current.inputResponseCount ? props.copy.userResponses(current.inputResponseCount) : '',
@@ -76,6 +78,7 @@ export function FlowerTurnHeader(props: Readonly<{
   const details = () => flowerFoldText(fields());
   const headerStatus = () => terminal() && (phase() === 'failed' || phase() === 'interrupted') ? '' : status();
   const label = () => [headerStatus(), timeLabel(), details()].filter(Boolean).join(' · ');
+  const compact = () => child && phase() === 'completed' && fields().calls;
   const timingDetail = () => terminal() ? props.copy.timingDetail(duration(props.group.turn!.work_duration_ms), duration(props.group.turn!.waiting_ms)) : undefined;
   let text!: HTMLSpanElement;
   // Elapsed clock ticks update the visible value without replaying the heading.
@@ -89,9 +92,11 @@ export function FlowerTurnHeader(props: Readonly<{
   // Moving this node retains text identity and the active animation.
   const content = <span class="flower-turn-header-label">
     <span ref={text} class="flower-turn-header-text">
-      <span class="flower-turn-header-status" aria-live={terminal() ? 'off' : 'polite'}>{headerStatus()}</span>
-      <Show when={timeLabel()}><span class="flower-turn-header-time">{headerStatus() && ' · '}{timeLabel()}</span></Show>
-      <Show when={details()}><span class="flower-turn-header-details">{(headerStatus() || timeLabel()) && ' · '}<FlowerFoldStats turn fields={fields()} /></span></Show>
+      <Show when={!compact()}>
+        <span class="flower-turn-header-status" aria-live={terminal() ? 'off' : 'polite'}>{headerStatus()}</span>
+        <Show when={timeLabel()}><span class="flower-turn-header-time">{headerStatus() && ' · '}{timeLabel()}</span></Show>
+      </Show>
+      <Show when={details()}><span class="flower-turn-header-details">{!compact() && (headerStatus() || timeLabel()) && ' · '}<FlowerFoldStats turn fields={fields()} /></span></Show>
     </span>
   </span>;
   return <div ref={node => {
@@ -103,12 +108,14 @@ export function FlowerTurnHeader(props: Readonly<{
     <Show when={props.toggleable} fallback={<div class="flower-turn-summary-label" title={timingDetail()} aria-description={timingDetail()}>
       {content}
     </div>}>
-      <button type="button" class="flower-turn-summary-button" data-flower-disclosure-trigger
+      <button type="button" ref={toggle} class="flower-turn-summary-button" data-flower-disclosure-trigger
         aria-expanded={props.expanded} aria-controls={props.controls}
         aria-label={(props.expanded ? props.copy.collapse : props.copy.expand) + ': ' + label()}
         title={timingDetail()} aria-description={timingDetail()} onClick={event => props.onToggle(event.currentTarget)}>
+        <Show when={compact()}><Layers aria-hidden="true" /></Show>
         {content}<ChevronRight class="flower-turn-summary-chevron" aria-hidden="true" />
       </button>
+      <FlowerFailureShortcut label={fields().failed} controls={props.controls} expanded={props.expanded} expand={() => props.onToggle(toggle)} />
     </Show>
   </div>;
 }

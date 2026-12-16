@@ -366,6 +366,34 @@ it.each(['main', 'private', 'subagent'])('keeps each live tool sequence after in
 
 const readingPanes = ['main', 'private', 'subagent'] as const;
 
+it('opens a published child assignment and follows failures through a delayed nested sequence', async () => {
+  await page.viewport(1200, 860);
+  const children = new Map<string, ReadingNode[]>([['turn', []]]);
+  const { root, show, seed, hold, read } = await openTurn(children, () => process, false, [], undefined, 'subagent');
+  const question: ReadingNode = { ...process, key: { kind: 'item', id: 'original' },
+    item: { kind: 'user', text: 'Read the public contract.', canonical_ordinal: 1 } };
+  const answer: ReadingNode = { ...process, key: { kind: 'item', id: 'answer' },
+    item: { kind: 'assistant', text: 'Verified after a retry.', canonical_ordinal: 5, final: true } };
+  children.set('turn', [text('progress', 'Checking the adapter.', 2), sequence('checks', 2, 1)]);
+  children.set('checks', [tool('first'), tool('second', 'error')]);
+  const turn = { started_at: process.created_at, elapsed_ms: 1000, work_duration_ms: 1000, waiting_ms: 0,
+    run_id: 'run', outcome: 'completed' as const, ended_at: '2026-12-06T09:00:01Z', final_boundary_complete: true };
+  await show(publishedTranscript(seed, [question, { ...process, revision: 2, tool_count: 2, failure_count: 1 }, answer], 0, {
+    children, leaf: 'settled', turns: { turn }, current: { view_version: 2, activity: 'idle', turn_id: 'turn', run_id: 'run', last_outcome: 'completed', items: [] },
+  }));
+  await expect.poll(() => root.querySelector('.flower-subagent-report')?.textContent).toContain('Subagent report');
+  expect(root.innerText).not.toContain(question.item!.text);
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-subagent-original')!);
+  await expect.poll(() => root.innerText).toContain(question.item!.text);
+  const pending = hold('sequence');
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-turn-summary .flower-failure-shortcut')!);
+  await expect.poll(() => read.mock.calls.some(([, req]) => req.parent.id === 'checks')).toBe(true);
+  await paint();
+  pending.resolve();
+  await expect.poll(() => document.activeElement?.closest('.flower-activity-inline-row-error')).toBeTruthy();
+  expect(root.querySelectorAll('.flower-subagent-report')).toHaveLength(1);
+});
+
 it('keeps the reply visible when an earlier page lands between removal and publication', async () => {
   const draft = { ...thought, kind: 'assistant' as const, id: 'answer', text: 'Latest paragraph.' };
   const children = new Map<string, ReadingNode[]>([['turn', []]]);
