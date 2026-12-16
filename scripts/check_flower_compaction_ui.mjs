@@ -104,7 +104,14 @@ try {
   if (active.current.run_progress?.compaction || process.env.REDEVEN_EXPECT_COMPACTION_PROGRESS === '1') {
     await progress.waitFor({ timeout: 10000 });
     const metric = progress.locator('[aria-live="off"]');
-    assert.match(await progress.innerText(), /Batch 1/);
+    assert.doesNotMatch(await progress.innerText(), /Batch/);
+    assert.match(await progress.innerText(), /Sending summary request/);
+    await metric.click();
+    const panel = page.locator('.flower-summary-details');
+    await panel.waitFor();
+    assert.match(await panel.innerText(), /Batch 1/);
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
     const before = await metric.innerText();
     await page.waitForFunction(value => document.querySelector('[data-flower-compaction-phase="requesting"] [aria-live="off"]')?.innerText !== value, before);
     await page.evaluate(() => window.flowerQualification.dispose());
@@ -119,6 +126,10 @@ try {
     await page.locator('[data-flower-compaction-phase="waiting"]').waitFor({ timeout: 10000 });
     await api('writing');
     await page.locator('[data-flower-compaction-phase="generating"]').waitFor({ timeout: 10000 });
+    await page.locator('[data-flower-compaction-phase="generating"] .flower-summary-clock').click();
+    await panel.waitFor();
+    assert.match(await panel.innerText(), /First text after/);
+    await page.keyboard.press('Escape');
     assert.equal(await page.locator('.flower-composer textarea').inputValue(), 'Draft during compression');
     assert.equal(await page.getByText('Private planning', {exact:false}).count(), 0);
     assert.equal(await page.getByText('Preserve the canonical qualification evidence', {exact:false}).count(), 0);

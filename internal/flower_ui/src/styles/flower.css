@@ -5085,6 +5085,33 @@
   white-space: nowrap;
 }
 
+.flower-summary-clock {
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2rem;
+}
+
+.flower-summary-clock:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--foreground);
+}
+
+.flower-summary-details {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.flower-summary-details strong {
+  color: var(--foreground);
+}
+
 .flower-model-status-flower {
   display: inline-flex;
   width: 1rem;

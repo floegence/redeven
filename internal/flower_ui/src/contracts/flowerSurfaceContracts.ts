@@ -403,6 +403,9 @@ export type FlowerCompactionProgress = Readonly<{
   operation_id: string;
   phase: 'preparing' | 'requesting' | 'waiting' | 'generating' | 'retrying' | 'validating' | 'installing';
   batch?: number;
+  first_text_ms?: number;
+  retries?: number;
+  retry_reason?: string;
   attempt?: number;
   generation?: number;
   started_at: string;

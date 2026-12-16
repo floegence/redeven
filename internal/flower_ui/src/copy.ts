@@ -920,6 +920,16 @@ export type FlowerSurfaceCopy = Readonly<{
       generating: string;
       validating: string;
       installing: string;
+      summaryMerging: string;
+      summaryElapsed: (seconds: number) => string;
+      summaryDetails: string;
+      summaryFirstText: (seconds: number) => string;
+      summaryRetries: (count: number) => string;
+      summaryInterrupted: string;
+      summaryTimeout: string;
+      summaryLimited: string;
+      summaryUnavailable: string;
+      summaryOutputLimit: string;
       batch: (batch: number) => string;
       cancelledDetail: string;
       failedDetail: string;
@@ -1537,6 +1547,16 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       generating: 'Generating summary',
       validating: 'Checking summary',
       installing: 'Applying summary',
+      summaryMerging: 'Merging summary',
+      summaryElapsed: (seconds) => `Elapsed ${seconds}s`,
+      summaryDetails: 'Summary details',
+      summaryFirstText: (seconds) => `First text after ${seconds}s`,
+      summaryRetries: (count) => `Retries: ${count}`,
+      summaryInterrupted: 'Connection interrupted',
+      summaryTimeout: 'Request timed out',
+      summaryLimited: 'Rate limit reached',
+      summaryUnavailable: 'Service temporarily unavailable',
+      summaryOutputLimit: 'Output limit reached',
       batch: (batch) => 'Batch ' + batch,
       cancelledDetail: 'Compression stopped.',
       failedDetail: 'No summary was generated.',

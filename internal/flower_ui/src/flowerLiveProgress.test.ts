@@ -84,15 +84,18 @@ it.each(['preparing', 'requesting', 'waiting', 'generating', 'retrying', 'valida
     const progress = flowerRunProgress(current)!;
     expect(progress.kind).toBe('compacting');
     const label = flowerLiveProgressLabel(DEFAULT_FLOWER_SURFACE_COPY, 0, progress.kind, undefined, progress.compaction);
-    expect(label).toContain(phase === 'preparing' ? 'Preparing summary' : DEFAULT_FLOWER_SURFACE_COPY.chat.compactionDivider[phase]);
-    expect(label.includes('Batch 2')).toBe(!['validating', 'installing'].includes(phase));
+    const labels = DEFAULT_FLOWER_SURFACE_COPY.chat.compactionDivider;
+    const initial = phase === 'preparing' ? labels.compactingDetail : labels[phase];
+    expect(label).toBe(['preparing', 'requesting', 'waiting', 'generating'].includes(phase) ? 'Merging summary' : initial);
+    expect(flowerLiveProgressLabel(DEFAULT_FLOWER_SURFACE_COPY, 0, 'compacting', undefined, { ...compaction, batch: 1 })).toBe(initial);
+    expect(label).not.toContain('Batch');
     const reopened = mapFlowerCompactionProgress(compaction, Date.parse(operation.started_at), compaction);
     expect(reopened.anchor_monotonic_ms).toBe(compaction.anchor_monotonic_ms);
     expect(flowerRunProgress({ ...current, status: 'success' })).toBeNull();
   });
 
 it('rejects invalid compaction progress identities, timestamps, attempts and phases', () => {
-  for (const invalid of [{ operation_id: '' }, { updated_at: 'bad' }, { attempt: 0 }, { batch: -1 }, { phase: 'unknown' }]) {
+  for (const invalid of [{ operation_id: '' }, { updated_at: 'bad' }, { attempt: 0 }, { batch: -1 }, { retries: -1 }, { first_text_ms: -1 }, { retry_reason: 3 }, { phase: 'unknown' }]) {
     expect(() => mapFlowerCompactionProgress({ ...operation, phase: 'waiting', ...invalid }, Date.parse(operation.updated_at))).toThrow(/compaction/);
   }
 });

@@ -8,11 +8,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	flconfig "github.com/floegence/floret/v7/config"
+	"github.com/floegence/floret/v7/observation"
 	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	flstorage "github.com/floegence/floret/v7/storage"
@@ -218,7 +221,23 @@ func TestCompactionCannotChangeToolDecisionOrContinuation(t *testing.T) {
 	}
 }
 
+func TestCompactionDiagnosticExcludesTranscript(t *testing.T) {
+	facts := summaryDiagnostic(flruntime.Event{
+		CompactionDebug: &observation.CompactionDebugEvent{OperationID: "run", SummaryPhase: "stream_finished", SummaryBatch: 2, SummaryAttempt: 3},
+		Metadata:        map[string]any{"summary_first_text_ms": int64(45), "summary_cache_read_tokens": int64(0), "summary_cache_read_reported": true, "summary_content": "private", "prompt": "private", "history": "private"},
+	})
+	raw, err := json.Marshal(facts)
+	if err != nil || bytes.Contains(raw, []byte("private")) || facts["batch"] != 2 || facts["attempt"] != 3 || facts["summary_first_text_ms"] != int64(45) || facts["summary_cache_read_tokens"] != int64(0) || facts["summary_cache_read_reported"] != true {
+		t.Fatal("invalid summary diagnostic projection")
+	}
+}
+
 func TestHostedCompactionThroughFlowerRuntime(t *testing.T) {
+	t.Run("complete", func(t *testing.T) { runHostedCompaction(t, false) })
+	t.Run("interrupted_summary", func(t *testing.T) { runHostedCompaction(t, true) })
+}
+
+func runHostedCompaction(t *testing.T, interrupt bool) {
 	var sent atomic.Int32
 	bodies := make(chan frozenWireFields, 8)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -234,6 +253,12 @@ func TestHostedCompactionThroughFlowerRuntime(t *testing.T) {
 			return
 		}
 		bodies <- wire
+		if interrupt && index == 4 {
+			w.Header().Set("Content-Type", "text/event-stream")
+			writeOpenAISSEJSON(w, w.(http.Flusher), map[string]any{"type": "response.output_text.delta", "delta": "partial draft to discard"})
+			writeOpenAISSEJSON(w, w.(http.Flusher), map[string]any{"type": "response.failed", "response": map[string]any{"error": map[string]any{"code": "upstream_http2_stream_error", "message": "Stream closed"}}})
+			return
+		}
 		var output []any
 		if index == 1 {
 			output = append(output, map[string]any{
@@ -267,11 +292,13 @@ func TestHostedCompactionThroughFlowerRuntime(t *testing.T) {
 		t.Error("local tool dispatched during summary")
 		return fltools.Result{}, nil
 	})
+	policy := flruntime.DefaultProviderRetryPolicy()
+	policy.BaseDelay, policy.MaxDelay = time.Millisecond, time.Millisecond
 	agent, err := flruntime.NewAgent(flconfig.AgentConfig{
 		Profile: flconfig.AgentProfile{ID: "hosted", Name: "Hosted"}, SystemPrompt: "Preserve confirmed facts.",
 		Context: flconfig.ContextPolicy{ContextWindowTokens: 256000, CompactedContextTargetTokens: 2000,
 			RecentTailTokens: 100, RecentUserTokens: 100, ReservedSummaryTokens: 1000},
-	}, gw, flruntime.WithAgentTools(tool), flruntime.WithAgentEffectAuthorization(floretAllowTestEffect),
+	}, gw, flruntime.WithAgentTools(tool), flruntime.WithAgentEffectAuthorization(floretAllowTestEffect), flruntime.WithAgentProviderRetryPolicy(policy),
 		flruntime.WithAgentHostedTools(flprovider.HostedToolDefinition{Name: "web_search", Type: "web_search"}))
 	if err != nil {
 		t.Fatal(err)
@@ -310,10 +337,30 @@ func TestHostedCompactionThroughFlowerRuntime(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if v := waitDesktopContinuation(t, service, created.ThreadID); v.Failure != nil || len(bodies) != 1 {
+	want := 1
+	if interrupt {
+		want++
+	}
+	if v := waitDesktopContinuation(t, service, created.ThreadID); v.Failure != nil || len(bodies) != want {
 		t.Fatalf("compaction failed or repeated: %+v requests=%d", v.Failure, len(bodies))
 	}
 	writer := <-bodies
+	if interrupt {
+		retry := <-bodies
+		if !reflect.DeepEqual(writer, retry) {
+			t.Fatal("interrupted summary changed the frozen provider payload")
+		}
+		if _, err := service.Send(t.Context(), flruntime.SendInput{ThreadID: created.ThreadID, RequestKey: "follow", Input: flruntime.UserInput{Text: "Continue from the checkpoint."}}); err != nil {
+			t.Fatal(err)
+		}
+		if v := waitDesktopContinuation(t, service, created.ThreadID); v.Failure != nil || len(bodies) != 1 {
+			t.Fatalf("continuation failed: %+v", v.Failure)
+		}
+		input := (<-bodies)["input"]
+		if bytes.Contains(input, []byte("partial draft to discard")) || !bytes.Contains(input, []byte("Confirmed fact 5.")) {
+			t.Fatal("continuation did not use only the completed summary")
+		}
+	}
 	if !bytes.Contains(ordinary["tools"], []byte("web_search")) || bytes.Contains(writer["tools"], []byte("web_search")) ||
 		!bytes.Contains(writer["tools"], []byte("inspect")) || string(writer["tool_choice"]) != `"none"` || writer["previous_response_id"] != nil {
 		t.Fatal("compatible endpoint did not restrict tools and continuation before dispatch")

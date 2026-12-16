@@ -121,9 +121,23 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			meta := &session.Meta{EndpointID: "env_compaction_qualification", ChannelID: "channel_compaction", NamespacePublicID: "namespace_compaction", UserPublicID: "user_compaction", UserEmail: "compaction@example.invalid", CanRead: true, CanWrite: true, CanExecute: true, CanAdmin: true}
 			threadID := createDeepSeekCompactionThread(t, ctx, svc, meta, modelID, "Compaction qualification")
 			report := map[string]any{"scenario": scenario, "model": effective.EffectiveWireModelName(), "window": effective.EffectiveInputWindowTokens(), "output_budget": effective.MaxOutputTokens, "thread_id": threadID}
+			if localSurface {
+				// The shared-prefix control requires identical reasoning on both
+				// sides. The configured-window lanes exercise independent effort.
+				capability := effective.EffectiveReasoningCapability(provider.Type)
+				for _, level := range []config.AIReasoningLevel{config.AIReasoningLevelOff, config.AIReasoningLevelMinimal, config.AIReasoningLevelLow} {
+					if capability.SupportsLevel(level) {
+						if err := svc.SetThreadReasoningSelection(ctx, meta, threadID, config.AIReasoningSelection{Level: level}); err != nil {
+							t.Fatal(err)
+						}
+						report["shared_reasoning"] = level
+						break
+					}
+				}
+			}
 			if prefixLane {
 				report["local_tools_only_fixture"] = localSurface
-				report["configuration_fingerprint"] = sha256Hex([]byte(fmt.Sprintf("%s/%s/%s/%d/%d/%v", config.ModelCatalogIdentity(selected, key), selected.Type, effective.EffectiveWireModelName(), effective.EffectiveInputWindowTokens(), effective.MaxOutputTokens, localSurface)))
+				report["configuration_fingerprint"] = sha256Hex([]byte(fmt.Sprintf("%s/%s/%s/%d/%d/%v/%v", config.ModelCatalogIdentity(selected, key), selected.Type, effective.EffectiveWireModelName(), effective.EffectiveInputWindowTokens(), effective.MaxOutputTokens, localSurface, report["shared_reasoning"])))
 			}
 			defer func() {
 				report["passed"] = !t.Failed()
@@ -145,7 +159,10 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			}
 			initial := RunInput{Text: seed}
 			if localSurface {
-				initial = qualificationContextBallast(0, strings.Repeat(" A1 甲 2B 乙", 900), strings.Replace(seed, "7319", "4812", 1))
+				// Scale disposable references for smaller configured windows so the
+				// manual branch remains below automatic pressure after the fork.
+				repeats := min(900, effective.EffectiveInputWindowTokens()/330)
+				initial = qualificationContextBallast(0, strings.Repeat(" A1 甲 2B 乙", repeats), strings.Replace(seed, "7319", "4812", 1))
 				if sharedGenerations {
 					initial = prefixLongInput(0, 218, initial.Text)
 				}

@@ -15079,7 +15079,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       syncNotice={workspaceSyncNotice()}
       progressDock={<Show when={subagentDetailRunProgress()}>{(progress) => (
         <div class="flower-subagent-detail-progress">
-          <FlowerProgressIndicator progress={progress()} label={liveProgressLabel(progress().kind, progress().retry, progress().compaction)} outputCopy={copy().chat.outputProgress} />
+          <FlowerProgressIndicator progress={progress()} label={liveProgressLabel(progress().kind, progress().retry, progress().compaction)} outputCopy={copy().chat.outputProgress} compactionCopy={copy().chat.compactionDivider} />
         </div>
       )}</Show>}
       open={subagentDetailOpen() && transcriptVisible()}
@@ -16222,6 +16222,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <FlowerProgressIndicator
               progress={selectedRunProgress()}
               outputCopy={copy().chat.outputProgress}
+              compactionCopy={copy().chat.compactionDivider}
               label={selectedRunProgress() ? liveProgressLabel(selectedRunProgress()!.kind, selectedRunProgress()!.retry, selectedRunProgress()!.compaction) : ''}
             />
           </Show>

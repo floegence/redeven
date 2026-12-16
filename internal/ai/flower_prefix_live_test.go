@@ -29,6 +29,15 @@ import (
 	"github.com/floegence/redeven/internal/settings"
 )
 
+// Both routes name the same model family. Select the connection's exact wire
+// identity explicitly. Never fall back to another deployment on a missing route.
+func prefixSolRoute() (string, string) {
+	if os.Getenv("REDEVEN_FLOWER_SOL_ROUTE") == "bps/gpt-6.2-sol" {
+		return "bps%2Fgpt-6.2-sol", "bps/gpt-6.2-sol"
+	}
+	return "group%2Fmag-gpt-6.2-sol", "group/mag-gpt-6.2-sol"
+}
+
 func TestFlowerPrefixLive(t *testing.T) {
 	if os.Getenv("REDEVEN_FLOWER_PREFIX_LIVE") != "1" {
 		t.Skip("explicit local provider qualification")
@@ -38,10 +47,14 @@ func TestFlowerPrefixLive(t *testing.T) {
 	if err != nil || cfg.AI == nil {
 		t.Fatal("local model profile unavailable")
 	}
+	solModel, solWire := prefixSolRoute()
+	if requested := os.Getenv("REDEVEN_FLOWER_SOL_ROUTE"); requested != "" && requested != solWire {
+		t.Fatal("unsupported explicit Sol route")
+	}
 	for _, route := range []struct {
 		name, kind, model, wire string
 		window, output          int
-	}{{"DeepSeek", "deepseek", "deepseek-flash", "deepseek-flash", 400000, 393216}, {"magpie", "openai", "group%2Fmag-gpt-6.2-sol", "group/mag-gpt-6.2-sol", 322700, 128000}} {
+	}{{"DeepSeek", "deepseek", "deepseek-flash", "deepseek-flash", 400000, 393216}, {"magpie", "openai", solModel, solWire, 322700, 128000}} {
 		t.Run(route.name, func(t *testing.T) {
 			var selected []config.AIProvider
 			for _, p := range cfg.AI.Providers {
@@ -357,7 +370,8 @@ func observePrefixEndpoint(t *testing.T, endpoint, model string, recorder *deepS
 func switchPrefixService(opts Options, source *config.Config, selected config.AIProvider, recorder *deepSeekContextRecorder) (*Service, error) {
 	root := os.Getenv("REDEVEN_FLOWER_CONTEXT_SOURCE_STATE_ROOT")
 	get := settings.NewSecretsStore(filepath.Join(root, "secrets.json")).SnapshotAIProviderKey
-	name, wire := "magpie", "group/mag-gpt-6.2-sol"
+	name := "magpie"
+	_, wire := prefixSolRoute()
 	if selected.Name == name {
 		name, wire = "DeepSeek", "deepseek-flash"
 	}

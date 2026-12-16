@@ -81,6 +81,9 @@ func TestToolArgumentsStalledFailureClassification(t *testing.T) {
 		category   flprovider.RetryCategory
 		want       string
 	}{
+		{"http2", "upstream_http2_stream_error", 200, false, flprovider.RetryStreamInterrupted, runErrorCodeProviderStreamInterrupted},
+		{"http2_forbidden", "upstream_http2_stream_error", 200, true, flprovider.RetryStreamInterrupted, runErrorCodeProviderStreamInterrupted},
+		{"http2_permanent", "upstream_http2_stream_error", 403, false, flprovider.RetryPermanent, runErrorCodeProviderAuthFailed},
 		{"stream", "basispoints_tool_arguments_stalled", 200, false, flprovider.RetryStreamInterrupted, runErrorCodeProviderStreamInterrupted},
 		{"forbidden", "basispoints_tool_arguments_stalled", 200, true, flprovider.RetryStreamInterrupted, runErrorCodeProviderStreamInterrupted},
 		{"auth", "basispoints_tool_arguments_stalled", 401, false, flprovider.RetryPermanent, runErrorCodeProviderAuthFailed},

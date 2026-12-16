@@ -66,6 +66,8 @@ export function mapFlowerCompactionProgress(raw: unknown, sampledAt: unknown, pr
     || !['preparing', 'requesting', 'waiting', 'generating', 'retrying', 'validating', 'installing'].includes(value.phase)
     || !Number.isFinite(start) || !Number.isFinite(update) || update < start
     || typeof sampledAt !== 'number' || !Number.isFinite(sampledAt)
+    || [value.first_text_ms, value.retries].some(n => n !== undefined && (!Number.isSafeInteger(n) || n < 0))
+    || (value.retry_reason !== undefined && typeof value.retry_reason !== 'string')
     || [value.generation, value.batch, value.attempt].some(n => n !== undefined && (!Number.isSafeInteger(n) || n < 1))) {
     throw new Error('Flower contract error: invalid compaction progress or server sample.');
   }

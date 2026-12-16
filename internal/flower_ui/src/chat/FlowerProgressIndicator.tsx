@@ -1,5 +1,6 @@
+import { Popover } from '@floegence/floe-webapp-core/ui';
 import type { Component } from 'solid-js';
-import { createEffect, createMemo, createSignal, onCleanup, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
 
 import { FlowerIcon } from '../icons/FlowerIcon';
 import { trimString } from '../flowerSurfaceModel';
@@ -19,8 +20,21 @@ export type FlowerProgressIndicatorProps = Readonly<{
   progress: FlowerProgressIndicatorState | null;
   delivery?: 'sending' | 'syncing';
   label: string;
+  compactionCopy?: FlowerSurfaceCopy['chat']['compactionDivider'];
   outputCopy?: FlowerSurfaceCopy['chat']['outputProgress'];
 }>;
+
+function retryReason(labels: FlowerSurfaceCopy['chat']['compactionDivider'], reason?: string): string {
+  switch (reason) {
+    case 'stream_interrupted': return labels.summaryInterrupted;
+    case 'timeout': return labels.summaryTimeout;
+    case 'rate_limit': return labels.summaryLimited;
+    case 'transient': return labels.summaryUnavailable;
+    case 'provider_truncated':
+    case 'over_budget': return labels.summaryOutputLimit;
+    default: return '';
+  }
+}
 
 export const FlowerProgressIndicator: Component<FlowerProgressIndicatorProps> = (props) => {
   const runID = () => trimString(props.progress?.runID) || null;
@@ -70,6 +84,10 @@ export const FlowerProgressIndicator: Component<FlowerProgressIndicatorProps> = 
     const progress = props.progress;
     const request = progress?.request;
     if (!props.outputCopy) return null;
+    if (progress?.kind === 'compacting' && props.compactionCopy) {
+      const seconds = elapsedSeconds();
+      return seconds === null ? null : { label: props.compactionCopy.summaryElapsed(seconds) };
+    }
     if (waiting() || progress?.kind === 'compacting') {
       const seconds = elapsedSeconds();
       return seconds === null ? null : { label: props.outputCopy.elapsed(seconds) };
@@ -78,6 +96,18 @@ export const FlowerProgressIndicator: Component<FlowerProgressIndicatorProps> = 
     const seconds = stalledSeconds();
     const tokens = props.outputCopy.tokens(request.estimated_output_tokens);
     return { label: seconds === null ? tokens : `${tokens} · ${props.outputCopy.elapsed(seconds)}`, title: props.outputCopy.outputTooltip };
+  });
+
+  const summary = () => props.progress?.kind === 'compacting' ? props.progress.compaction : undefined;
+  const details = createMemo(() => {
+    const progress = summary();
+    const labels = props.compactionCopy;
+    if (!progress || !labels) return [];
+    return [
+      progress.batch ? labels.batch(progress.batch) : '',
+      progress.first_text_ms ? labels.summaryFirstText(Math.ceil(progress.first_text_ms / 100) / 10) : '',
+      progress.retries ? [labels.summaryRetries(progress.retries), retryReason(labels, progress.retry_reason)].filter(Boolean).join(' · ') : '',
+    ].filter(Boolean);
   });
 
   return (
@@ -99,9 +129,23 @@ export const FlowerProgressIndicator: Component<FlowerProgressIndicatorProps> = 
             </Show>
           </span>
           <Show when={metric()}>
-            {(value) => <span class="flower-model-status-metric" title={value().title} aria-live="off">
-              <span aria-hidden="true">· </span>{value().label}
-            </span>}
+            {(value) => <Show when={details().length > 0 && props.compactionCopy} fallback={
+              <span class="flower-model-status-metric" title={value().title} aria-live="off">
+                <span aria-hidden="true">· </span>{value().label}
+              </span>
+            }>{(labels) => (
+              <Popover placement="top-start" ariaLabel={labels().summaryDetails} width={248}
+                trigger={bindings => <button {...bindings} type="button" class="flower-model-status-metric flower-summary-clock"
+                  aria-live="off" aria-label={[labels().summaryDetails, value().label].join(' · ')}>
+                  <span aria-hidden="true">· </span>{value().label}
+                </button>}>
+                <div class="flower-summary-details">
+                  <strong>{label()}</strong>
+                  <span>{value().label}</span>
+                  <For each={details()}>{line => <span>{line}</span>}</For>
+                </div>
+              </Popover>
+            )}</Show>}
           </Show>
         </div>
       )}

@@ -79,6 +79,10 @@ func (s floretEventSink) EmitEvent(ev flruntime.Event) {
 		r.applyFloretStreamObservation(ev.Stream)
 	}
 	switch ev.Type {
+	case observation.EventTypeContextCompactDebug:
+		if ev.CompactionDebug != nil && ev.CompactionDebug.Stage == observation.CompactionDebugStageSummaryProgress {
+			r.recordRunDiagnostic("floret.compaction.summary", RealtimeStreamKindLifecycle, summaryDiagnostic(ev))
+		}
 	case floretEventProviderRequest:
 		r.recordRunDiagnostic("floret.provider.request", RealtimeStreamKindLifecycle, map[string]any{
 			"step_index": ev.Step,
@@ -106,6 +110,23 @@ func (s floretEventSink) EmitEvent(ev flruntime.Event) {
 			"metadata":  ev.Metadata,
 		})
 	}
+}
+
+// Only transport accounting and bounded classifications belong in the debug log.
+func summaryDiagnostic(ev flruntime.Event) map[string]any {
+	d := ev.CompactionDebug
+	facts := map[string]any{"operation_id": d.OperationID, "phase": d.SummaryPhase, "generation": d.CompactionConvergenceAttempt, "batch": d.SummaryBatch, "attempt": d.SummaryAttempt}
+	for _, key := range []string{
+		"summary_count_source", "summary_input_tokens", "summary_input_limit", "summary_output_cap_tokens", "summary_split_reason", "summary_retry_reason",
+		"summary_native_input_tokens", "summary_native_output_tokens", "summary_reasoning_tokens", "summary_cache_read_tokens", "summary_cache_read_reported",
+		"summary_first_text_ms", "summary_last_text_ms", "summary_stream_ms", "summary_stream_failed", "summary_truncated",
+		"summary_candidate_used", "summary_candidate_complete", "summary_candidate_ms", "summary_overlap_ms",
+	} {
+		if value, ok := ev.Metadata[key]; ok {
+			facts[key] = value
+		}
+	}
+	return facts
 }
 
 func (r *run) acceptsFloretStreamAttempt(stream *flruntime.StreamObservation) bool {

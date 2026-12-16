@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-15: Adopt Floret v7.165.0 for [adaptive summary requests and progress details](ai/model-context-usage-and-compaction.md#foreground-summary). Document [route-specific qualification](operations/flower-compaction-qualification.md#evidence).
+
 - 2026-12-15: Document [compact SubAgent reports](ui/flower-parent-events.md#contract) and on-demand reading from published receipts.
 
 - 2026-12-15: Adopt Floret v7.164.2 for [Retry after a failed Resume](ai/model-context-usage-and-compaction.md#usage-and-recovery).

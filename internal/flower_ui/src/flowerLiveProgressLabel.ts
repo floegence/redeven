@@ -26,7 +26,8 @@ export function flowerLiveProgressLabel(copy: FlowerSurfaceCopy, now: number, ki
   if (kind !== 'compacting') return modelStatusLabel(copy, kind);
   const labels = copy.chat.compactionDivider;
   if (!compaction) return labels.compacting;
-  const phase = compaction.phase === 'preparing' ? labels.compactingDetail : labels[compaction.phase];
-  return compaction.batch && compaction.phase !== 'validating' && compaction.phase !== 'installing'
-    ? phase + ' · ' + labels.batch(compaction.batch) : phase;
+  if ((compaction.batch ?? 0) > 1 && ['preparing', 'requesting', 'waiting', 'generating'].includes(compaction.phase)) {
+    return labels.summaryMerging;
+  }
+  return compaction.phase === 'preparing' ? labels.compactingDetail : labels[compaction.phase];
 }
