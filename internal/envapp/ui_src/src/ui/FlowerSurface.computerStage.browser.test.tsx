@@ -217,7 +217,7 @@ describe('Flower computer stage', () => {
     expect(loadComputerFrame).toHaveBeenCalledTimes(2);
     await waitFor(() => setComputerViewer.mock.calls.length > 0);
     expect(setComputerViewer).toHaveBeenCalledWith(expect.objectContaining({ observer_id: 'observer-1', thread_id: threadID, target_id: 'browser-main' }));
-    const frame = { viewer_revision: setComputerViewer.mock.calls.at(-1)![0].revision, session_id: 'observer-1', target_id: 'browser-main', resource_ref: `computer://browser-main/${'b'.repeat(64)}`, sha256: 'b'.repeat(64), mime_type: 'image/png', sequence: 2 };
+    const frame = { viewport_key: 'v'.repeat(36), viewer_revision: setComputerViewer.mock.calls.at(-1)![0].revision, session_id: 'observer-1', target_id: 'browser-main', resource_ref: `computer://browser-main/${'b'.repeat(64)}`, sha256: 'b'.repeat(64), mime_type: 'image/png', sequence: 2 };
     deliver({ schema_version: 3, kind: 'computer.frame', thread_id: 'another-thread', computer_frame: frame });
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(loadComputerFrame).toHaveBeenCalledTimes(2);
@@ -226,12 +226,29 @@ describe('Flower computer stage', () => {
     await waitFor(() => (document.querySelector('.flower-computer-stage-frame') as HTMLImageElement | null)?.naturalWidth === 1);
     expect(loadComputerFrame).toHaveBeenLastCalledWith(expect.objectContaining({ resource_ref: frame.resource_ref }));
     expect(document.querySelector('.flower-computer-stage')?.textContent).toContain('Computer');
+    const pointer = { kind: 'release' as const, x: 0.4, y: 0.3, viewport_key: frame.viewport_key };
+    const point = async (sequence: number, viewport_key = pointer.viewport_key, session_id = frame.session_id) => {
+      const previousDelivery = deliver;
+      deliver({ schema_version: 3, kind: 'computer.frame', thread_id: threadID, computer_frame: {
+        ...frame, session_id, sequence, pointer: { ...pointer, viewport_key }, mime_type: '', resource_ref: undefined, sha256: undefined,
+      } });
+      await waitFor(() => previousDelivery !== deliver);
+    };
+    await point(4, 'z'.repeat(36)); await point(5, undefined, 'another viewer');
+    expect(document.querySelector('.flower-agent-pointer')).toBeNull();
+    await point(3);
+    await waitFor(() => Boolean(document.querySelector('.flower-agent-pointer[data-kind="release"]')));
+    expect(loadComputerFrame).toHaveBeenCalledTimes(3);
+    const glyph = document.querySelector('.flower-agent-pointer');
+    await point(2);
+    expect(document.querySelector('.flower-agent-pointer')).toBe(glyph);
     // An unchanged sampled image must still be read, releasing the next sample.
-    deliver({ schema_version: 3, kind: 'computer.frame', thread_id: threadID, computer_frame: { ...frame, sequence: 3 } });
+    deliver({ schema_version: 3, kind: 'computer.frame', thread_id: threadID, computer_frame: { ...frame, sequence: 4 } });
     await waitFor(() => loadComputerFrame.mock.calls.length === 4);
     const lastPixels = document.querySelector<HTMLImageElement>('.flower-computer-stage img')!.src;
-    deliver({ schema_version: 3, kind: 'computer.frame', thread_id: threadID, computer_frame: { ...frame, sequence: 4, error_code: 'computer_view_unavailable' } });
+    deliver({ schema_version: 3, kind: 'computer.frame', thread_id: threadID, computer_frame: { ...frame, sequence: 5, error_code: 'computer_view_unavailable' } });
     await waitFor(() => document.querySelector('.flower-computer-stage .flower-computer-state')?.getAttribute('data-session-state') === 'paused');
+    expect(document.querySelector('.flower-agent-pointer')).toBeNull();
     expect(document.querySelector<HTMLImageElement>('.flower-computer-stage img')?.src).toBe(lastPixels);
     expect(loadComputerFrame).toHaveBeenCalledTimes(4);
     expect(document.querySelector('.flower-computer-stage')?.textContent).not.toContain('Resume control');

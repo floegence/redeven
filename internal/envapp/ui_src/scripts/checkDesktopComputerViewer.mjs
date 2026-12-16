@@ -16,13 +16,19 @@ import { createComputerTask, openComputerStage } from './computerTaskQualificati
 const cdp = process.env.REDEVEN_DESKTOP_CDP;
 const output = process.env.REDEVEN_COMPUTER_EVIDENCE_DIR;
 const archive = process.env.REDEVEN_COMPUTER_BROWSER_ARCHIVE;
-assert(cdp && /^http:\/\/127\.0\.0\.1:\d+$/u.test(cdp) && output && path.isAbsolute(output) && archive && path.isAbsolute(archive));
-assert.equal(process.env.REDEVEN_COMPUTER_ISOLATED_DESKTOP, '1');
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  assert(cdp && /^http:\/\/127\.0\.0\.1:\d+$/u.test(cdp) && output && path.isAbsolute(output) && archive && path.isAbsolute(archive));
+  assert.equal(process.env.REDEVEN_COMPUTER_ISOLATED_DESKTOP, '1');
+  const root = fileURLToPath(new URL('../../../../', import.meta.url));
+  const browser = await chromium.connectOverCDP(cdp);
+  const page = browser.contexts()[0].pages().find(p => p.url() === pathToFileURL(path.join(root, 'desktop/dist/welcome/index.html')).href);
+  assert(page, 'Expected this checkout Desktop');
+  try { await qualifyViewer(page); } finally { await browser.close(); }
+}
+
+export async function qualifyViewer(page) {
+  assert(output && path.isAbsolute(output) && archive && path.isAbsolute(archive));
 await mkdir(output, { recursive: true });
-const root = fileURLToPath(new URL('../../../../', import.meta.url));
-const browser = await chromium.connectOverCDP(cdp);
-const page = browser.contexts()[0].pages().find(p => p.url() === pathToFileURL(path.join(root, 'desktop/dist/welcome/index.html')).href);
-assert(page, 'Expected this checkout Desktop');
 const request = (method, route, body) => page.evaluate(async ({method, route, body}) => {
   const result = await window.redevenDesktopSettings.requestRuntimeFlower({ method, path: '/_redeven_proxy/api/ai/' + route, ...(body && { body }) });
   if (!result.ok) throw new Error(route + ' failed: ' + result.error?.code);
@@ -32,17 +38,47 @@ const report = { calls: 0, verifiedReads: 0, effects: 0, errors: [], pageLoads: 
 const task = Promise.withResolvers(), finish = Promise.withResolvers();
 const extended = process.env.REDEVEN_COMPUTER_VIEWER_INTERACTIONS === '1';
 const closing = Promise.withResolvers(), reopening = Promise.withResolvers();
+// Pause only the scripted provider between gestures. Browser input, transport
+// and rendering continue at their real cadence throughout each measurement.
+const gestures = extended ? [
+  ['hover', 'ui.hover(360,280)', 'mousemove', 'move'],
+  ['coordinate', 'ui.click(380,280)', 'click', 'release'],
+  ['double', 'ui.doubleClick(420,280)', 'dblclick', 'release'],
+  ['right', "ui.click(440,280,{button:'right'})", 'contextmenu', 'release'],
+  ['drag', 'ui.drag(360,300,500,320,450)', 'mouseup', 'release'],
+  ['wheel', 'ui.scrollAt(420,350,120)', 'wheel', 'scroll'],
+  ['keyboard', "ui.key('Tab')", 'keydown'],
+] : [];
+const gates = Array.from({ length: gestures.length + 1 }, () => Promise.withResolvers());
+const inputs = [];
+const probe = extended ? `<script>
+  for (const type of ['mousemove','mouseup','click','dblclick','contextmenu','wheel','keydown']) {
+    addEventListener(type, event => {
+      if (type === 'contextmenu') event.preventDefault();
+      if (!event.isTrusted) return;
+      fetch('/gesture?type='+type+'&x='+event.clientX+'&y='+event.clientY);
+    });
+  }
+</script>` : '';
 let step = 'setup';
 const listen = async server => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   return 'http://127.0.0.1:' + server.address().port;
 };
 const site = http.createServer((req, res) => {
-  if (req.url === '/applied') report.effects++;
+  if (req.url.startsWith('/gesture?')) {
+    const q = new URL(req.url, 'http://localhost').searchParams;
+    inputs.push({ type:q.get('type'), x:Number(q.get('x')), y:Number(q.get('y')) });
+  }
+  if (req.url.startsWith('/applied?')) {
+    report.effects++;
+    const query = new URL(req.url, 'http://localhost').searchParams;
+    report.hit = ['x','y','w','h'].map(key => Number(query.get(key)));
+  }
   if (req.url !== '/') { res.writeHead(204); res.end(); return; }
   report.pageLoads++;
   res.setHeader('Content-Type', 'text/html');
-  res.end('<!doctype html><title>Project board</title><style>body{background:#eff7f4;color:#174b49;padding:7%;font:28px system-ui}button{font:inherit}</style><h1>Project board</h1><button onclick="this.disabled=true;fetch(\'/applied\');setTimeout(()=>document.querySelector(\'h1\').textContent=\'Saved\',1300)">Save</button>');
+  res.end('<!doctype html><title>Project board</title><style>body{background:#eff7f4;color:#174b49;padding:7%;font:28px system-ui}button{font:inherit}</style><h1>Project board</h1><button onclick="this.disabled=true;fetch(\'/applied?x=\'+event.clientX+\'&y=\'+event.clientY+\'&w=\'+innerWidth+\'&h=\'+innerHeight);setTimeout(()=>document.querySelector(\'h1\').textContent=\'Saved\',1300)">Save</button>' + probe);
 });
 const url = await listen(site);
 function findCandidate(value) {
@@ -69,6 +105,7 @@ const provider = http.createServer(async (req, res) => {
     }
     if (n && n <= 71) {
       if (n === 4) await task.promise;
+      if (extended && gates[n - 11]) await gates[n - 11].promise;
       if (extended && n === 43) await closing.promise;
       if (extended && n === 56) await reopening.promise;
       const name = n === 1 ? 'computer_list_targets' : n === 2 ? 'computer_select_target' : 'computer_exec';
@@ -78,6 +115,7 @@ const provider = http.createServer(async (req, res) => {
         : { description: 'Inspect the project board ' + (n - 2), code:
           (n === 3 ? 'await browser.navigate(' + JSON.stringify(url) + ');' : '') +
           (n === 8 ? "await ui.getByRole('button',{name:'Save',exact:true}).click();await ui.getByRole('heading',{name:'Saved',exact:true}).requireState({timeout_ms:5000});" : '') +
+          (gestures[n - 11] ? 'await ' + gestures[n - 11][1] + ';' : '') +
           "const state=await ui.snapshot({limit:20,emit:false,on_invalidated:'return'});if(!state.nodes?.some(node=>node.name===" + JSON.stringify(n >= 8 ? 'Saved' : 'Project board') + ")) throw new Error('unexpected board');log('viewer-check-" + n + "');" };
       if (n === 2) assert(args.candidate_ref, 'Missing installed managed candidate');
       const item = { type: 'function_call', id: 'fc_view_' + n, call_id: 'view-' + n, name, arguments: JSON.stringify(args) };
@@ -170,8 +208,67 @@ try {
     window.stopViewerProbe = () => { observer.disconnect(); return changes; };
   });
   step = 'live actions';
+  await page.waitForFunction(() => document.querySelector('.flower-computer-frame-rate')?.textContent.includes('3 FPS'));
   task.resolve();
+  const cursor = viewer.locator('.flower-agent-pointer[data-kind="release"]');
+  await cursor.waitFor({ state: 'attached', timeout: 45000 });
+  await wait(() => report.hit, 'Save click');
+  await delay(180);
+  report.pointer = await cursor.evaluate(node => {
+    const plane = node.parentElement.getBoundingClientRect(), point = node.getBoundingClientRect();
+    return [(point.left-plane.left)/plane.width, (point.top-plane.top)/plane.height, window.getComputedStyle(node.parentElement).opacity];
+  });
+  await page.screenshot({ path: path.join(output, 'agent-click.png') });
+  const [x,y,w,h] = report.hit;
+  assert(Number(report.pointer[2]) > 0 && Math.abs(report.pointer[0]*w-x)<2 && Math.abs(report.pointer[1]*h-y)<2);
   if (extended) {
+    report.gestures = [];
+    const pointer = viewer.locator('.flower-agent-pointer');
+    await pointer.evaluate(node => {
+      window.pointerChanges = [];
+      const observer = new MutationObserver(() => window.pointerChanges.push(node.dataset.kind));
+      observer.observe(node, { attributes:true, attributeFilter:['data-kind'] });
+      window.stopPointerProbe = () => observer.disconnect();
+    });
+    for (const [index, [name, , type, kind]] of gestures.entries()) {
+      step = name;
+      await wait(() => report.calls === index + 11, name + ' ready');
+      if (name === 'coordinate') await viewer.locator('.flower-computer-zoom').last().click();
+      if (name === 'double') await viewer.locator('.flower-computer-zoom').first().click();
+      if (name === 'right') await page.emulateMedia({ reducedMotion: 'reduce' });
+      const before = await page.evaluate(() => window.pointerChanges.length);
+      inputs.length = 0;
+      gates[index].resolve();
+      await wait(() => report.calls === index + 12 && inputs.some(e => e.type === type), name + ' delivered');
+      if (kind) await page.waitForFunction(({ before, kind }) => window.pointerChanges.slice(before).includes(kind), {before, kind}, {timeout:3000});
+      const changes = await page.evaluate(from => window.pointerChanges.slice(from), before);
+      if (!kind) {
+        assert.deepEqual(changes, []);
+        report.gestures.push({ name, changes });
+        continue;
+      }
+      const hit = inputs.findLast(e => e.type === type);
+      await delay(200);
+      const tip = await pointer.evaluate((node, [w,h]) => {
+        const plane = node.parentElement.getBoundingClientRect(), p = node.getBoundingClientRect();
+        return { ...node.dataset, x:(p.left-plane.left)*w/plane.width, y:(p.top-plane.top)*h/plane.height,
+          transition:window.getComputedStyle(node).transitionDuration, wheel:node.style.getPropertyValue('--wheel-angle') };
+      }, [w,h]);
+      report.gestures.push({ name, hit, tip, changes });
+      assert.equal(tip.kind, kind);
+      assert(Math.abs(tip.x-hit.x)<2 && Math.abs(tip.y-hit.y)<2, name + ' alignment');
+      if (name === 'double') assert.equal(tip.count, '2');
+      if (name === 'right') {
+        assert.equal(tip.button, 'right');
+        assert.equal(tip.transition, '0s');
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      if (name === 'drag') assert(changes.filter(change => change === 'drag').length >= 2);
+      if (name === 'wheel') assert.equal(tip.wheel, Math.PI / 2 + 'rad');
+    }
+    await page.evaluate(() => window.stopPointerProbe());
+    gates.at(-1).resolve();
+    step = 'rate change';
     await wait(() => report.calls >= 43, 'before FPS change', 140000);
     await viewer.locator('.flower-computer-frame-rate [role="combobox"]').click();
     await page.getByRole('option', { name: '10 FPS', exact: true }).click();
@@ -190,6 +287,7 @@ try {
     assert.equal(await viewer.count(), 0);
     await openComputerStage(page);
     await page.waitForFunction(() => document.querySelector('.flower-computer-stage img')?.naturalWidth > 0);
+    assert.equal(await viewer.locator('.flower-agent-pointer').count(), 0);
     reopening.resolve();
     await wait(() => report.calls >= 72, 'actions after restore', 60000);
     report.changedFPS = 10;
@@ -213,10 +311,12 @@ try {
   await page.screenshot({ path: path.join(output, 'failure.png') }).catch(() => {});
   throw error;
 } finally {
+  for (const gate of gates) gate.resolve();
   task.resolve(); closing.resolve(); reopening.resolve(); finish.resolve();
   if (id) await request('DELETE', 'threads/' + id + '?force=true').catch(() => { report.cleanupPending = true; });
-  await browser.close();
+
   for (const server of [site, provider]) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
   await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
   console.log(report);
+}
 }

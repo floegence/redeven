@@ -472,6 +472,7 @@ func (r *ComputerUseRuntime) executeComputerToolLocked(ctx context.Context, call
 		}
 		result = TargetToolResult{TargetID: call.TargetID, Result: payload}
 	} else {
+		call.observePointer = r.pointerObserver(call)
 		result, err = executor.ExecuteTargetTool(captureCtx, call)
 	}
 	// Release every transient executor frame once, including validation failures.

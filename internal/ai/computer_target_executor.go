@@ -53,6 +53,8 @@ type playwrightTargetClient struct {
 }
 
 type playwrightTargetRequest struct {
+	ObservePointer        bool `json:"observe_pointer,omitempty"`
+	observe               func(computerPointer)
 	LiveFrame             bool           `json:"live_frame,omitempty"`
 	FullAccess            bool           `json:"full_access"`
 	AllowedOrigins        []string       `json:"allowed_origins"`
@@ -75,8 +77,9 @@ type playwrightTargetResponse struct {
 	Result       map[string]any             `json:"result"`
 	Error        string                     `json:"error,omitempty"`
 	Screenshot   *struct {
-		MIME string `json:"mime"`
-		Data string `json:"data"`
+		ViewportKey string `json:"viewport_key"`
+		MIME        string `json:"mime"`
+		Data        string `json:"data"`
 	} `json:"screenshot,omitempty"`
 }
 
@@ -181,6 +184,9 @@ func (e *PlaywrightTargetExecutor) executeTargetTool(ctx context.Context, call T
 	failedExchange := func(err error) (TargetToolResult, error) {
 		return computerBrowserExchangeFailure(call, userControl, err)
 	}
+	if !userControl && call.observePointer != nil {
+		request.ObservePointer, request.observe = true, call.observePointer
+	}
 	line, err := e.exchange(ctx, client, request)
 	if err != nil {
 		return failedExchange(err)
@@ -218,6 +224,9 @@ func (e *PlaywrightTargetExecutor) executeTargetTool(ctx context.Context, call T
 			return failedExchange(fmt.Errorf("decode browser screenshot: %w", err))
 		}
 		result.frameBytes = body
+		if call.liveFrame && !userControl && len(response.Screenshot.ViewportKey) == 36 {
+			result.viewportKey = response.Screenshot.ViewportKey
+		}
 		if userControl {
 			if response.Screenshot.MIME != "image/png" {
 				return failedExchange(errors.New("invalid private frame media"))
@@ -428,7 +437,7 @@ func (e *PlaywrightTargetExecutor) exchange(ctx context.Context, client *playwri
 	go func() {
 		if client.host != nil {
 			var body json.RawMessage
-			err := client.host.call(ctx, "source.tool", map[string]any{"target": client.target, "request": request}, &body)
+			err := client.host.callObserved(ctx, "source.tool", map[string]any{"target": client.target, "request": request}, &body, request.TargetID, request.observe)
 			done <- reply{body, err}
 			return
 		}
@@ -439,6 +448,12 @@ func (e *PlaywrightTargetExecutor) exchange(ctx context.Context, client *playwri
 		if err != nil {
 			done <- reply{err: err}
 			return
+		}
+		if request.observe != nil {
+			if err := readComputerPointers(client.reader, request.ID, request.TargetID, request.observe); err != nil {
+				done <- reply{err: err}
+				return
+			}
 		}
 		line, err := readComputerLine(client.reader, 24<<20)
 		done <- reply{bytes.TrimSpace(line), err}

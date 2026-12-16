@@ -31,21 +31,21 @@ async function bodyJSON(request) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 function sendJSON(response, value, status = 200) {
-  response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  if (!response.headersSent) response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
   response.end(JSON.stringify(value));
 }
 function errorCode(error) {
   // Debugger exceptions can contain page text, endpoints, or credentials.
   return /^BROWSER_[A-Z_]+$/u.test(error?.message ?? '') ? error.message : 'BROWSER_HOST_COMMAND_FAILED';
 }
-async function command(method, params) {
+async function command(method, params, observe) {
   switch (method) {
     case 'source.admit': return host.admit(params);
     case 'source.ready': return host.ready(params.target);
     case 'source.remove': return host.remove(params.target);
     case 'source.inventory': return host.publicInventory(params.endpoint, params.tabs);
     case 'source.cancel': return host.cancel(params.target);
-    case 'source.tool': return host.tool(params.target, params.request);
+    case 'source.tool': return host.tool(params.target, params.request, observe);
     case 'source.privacy': return host.privacy(params.target, params.private);
     default: throw new Error('BROWSER_COMMAND_INVALID');
   }
@@ -56,7 +56,12 @@ const server = http.createServer((request, response) => {
     if (closing || request.method !== 'POST' || request.url !== '/command') throw new Error('BROWSER_ROUTE_INVALID');
     const { id, method, params } = await bodyJSON(request);
     if (typeof id !== 'string' || !id || id.length > 128) throw new Error('BROWSER_REQUEST_INVALID');
-    try { sendJSON(response, { id, result: await command(method, params) }); }
+    const observe = method === 'source.tool' && params.request?.observe_pointer === true ? pointer => {
+      if (response.destroyed || response.writableNeedDrain) return;
+      if (!response.headersSent) response.writeHead(200, { 'content-type':'application/x-ndjson', 'cache-control':'no-store' });
+      response.write(JSON.stringify({pointer, id, target_id:params.request.target_id}) + '\n');
+    } : undefined;
+    try { sendJSON(response, { id, result: await command(method, params, observe) }); }
     catch (error) { sendJSON(response, { id, error: errorCode(error) }); }
   })().catch(error => sendJSON(response, { error: errorCode(error) }, 400));
 });

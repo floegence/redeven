@@ -261,7 +261,11 @@ type browserHostCallError struct {
 func (e *browserHostCallError) Error() string { return "browser host: " + e.reason }
 func (e *browserHostCallError) Unwrap() error { return e.cause }
 
-func (host *browserSourceHost) call(ctx context.Context, method string, params, result any) (err error) {
+func (host *browserSourceHost) call(ctx context.Context, method string, params, result any) error {
+	return host.callObserved(ctx, method, params, result, "", nil)
+}
+
+func (host *browserSourceHost) callObserved(ctx context.Context, method string, params, result any, target string, observe func(computerPointer)) (err error) {
 	reason := "response_unavailable"
 	defer func() {
 		if err != nil {
@@ -282,7 +286,15 @@ func (host *browserSourceHost) call(ctx context.Context, method string, params, 
 	if response.StatusCode != http.StatusOK {
 		return errors.New("browser host command unavailable")
 	}
-	payload, err := io.ReadAll(io.LimitReader(response.Body, (24<<20)+1))
+	var reader io.Reader = response.Body
+	if observe != nil && response.Header.Get("Content-Type") == "application/x-ndjson" {
+		stream := bufio.NewReader(reader)
+		if err := readComputerPointers(stream, id, target, observe); err != nil {
+			return err
+		}
+		reader = stream
+	}
+	payload, err := io.ReadAll(io.LimitReader(reader, (24<<20)+1))
 	if err != nil {
 		return err
 	}

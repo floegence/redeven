@@ -222,7 +222,7 @@ export async function createComputerBrowserHost(options) {
       void work.finally(() => pending.delete(descriptor.id)).catch(() => {});
       return work;
     },
-    async tool(id, request) {
+    async tool(id, request, observe) {
       // This owner can establish rejection before any controller or mode
       // transition runs. Return the ordinary tool result, not a carrier error.
       const source = sources.get(id);
@@ -242,7 +242,7 @@ export async function createComputerBrowserHost(options) {
         if (request.recovery_observation === true) await source.owner.prepareRecoveryObservation();
         else await source.owner.setUserBrowsing(false);
         if (task.cancelled) throw new Error('BROWSER_TOOL_CANCELLED');
-        return { ...provenance, ...await source.owner.controller.execute(request) };
+        return { ...provenance, ...await source.owner.controller.execute(request, observe) };
       } finally { source.busy = false; source.toolTask = undefined; completed(); }
     },
     async cancel(id) {

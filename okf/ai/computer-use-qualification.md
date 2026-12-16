@@ -24,7 +24,7 @@ With zoom/DPR verify CDP/AX preparation and one wheel event (zero on rejection).
 
 ## Viewer continuity
 
-[Viewer acceptance](../../internal/envapp/ui_src/scripts/checkDesktopComputerViewer.mjs) requires isolated dev Desktop, CDP, evidence and catalog archive. Verify one save over 69 results, decoded frames, drag position, window continuity and terminal closure. REDEVEN_COMPUTER_VIEWER_INTERACTIONS=1 checks rate changes and hiding for 13 calls before restore. Record requests/cleanup.
+[Viewer acceptance](../../internal/envapp/ui_src/scripts/checkDesktopComputerViewer.mjs) runs under [supervised Desktop](../../desktop/scripts/check-computer-viewer.mjs) or an isolated dev Desktop over CDP with an evidence directory and catalog archive. Compare the 3 FPS pointer tip against the local page's actual click coordinates. Verify one save over 69 results, decoded frames, drag position, window continuity and terminal closure. REDEVEN_COMPUTER_VIEWER_INTERACTIONS=1 compares hover, coordinate, double and secondary clicks, drag and wheel with trusted page events. Check keyboard silence, reduced motion, zoom, rate changes and hiding for 13 calls before restore. Record requests/cleanup.
 
 ## Carriers
 Observe built Desktop preload stream with isolated exact provider config and original identity. Linux Webtop may passively copy CDP. Fail missing decoded frames and list unqualified lanes. checkDesktopSystemBrowser.mjs uses real Runtime, extension and Native Messaging with deterministic provider, canonical help before selection and continuation after connection. Reap threads, servers, process trees and ports. Test late decode, expiry, queues, selection and close independently.

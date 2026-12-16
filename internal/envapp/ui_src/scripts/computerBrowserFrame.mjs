@@ -22,6 +22,11 @@ export async function viewportGeometry(transport) {
   // CSS content size from CDP and add only their DOM-measured layout extent.
   return {width:v.clientWidth,height:v.clientHeight,capture_width:v.clientWidth+bars.x/v.scale,capture_height:v.clientHeight+bars.y/v.scale,page_x:v.pageX,page_y:v.pageY,offset_x:v.offsetX,offset_y:v.offsetY,scale:v.scale};
 }
+export function matchesViewport(view, metrics) {
+  const v = metrics?.cssVisualViewport;
+  return v && view.width === v.clientWidth && view.height === v.clientHeight && view.scale === v.scale &&
+    view.offset_x === v.offsetX && view.offset_y === v.offsetY && view.page_x === v.pageX && view.page_y === v.pageY;
+}
 export const sameGeometry = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 export function screenshotGeometry(data, viewport, documentID, targetID) {
   const png = Buffer.from(data,'base64');

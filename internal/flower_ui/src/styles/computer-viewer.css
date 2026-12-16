@@ -193,3 +193,14 @@
   .flower-computer-state::before { background: CanvasText; }
   .flower-computer-zoom[aria-pressed='true'] { outline: 1px solid Highlight; outline-offset: -1px; }
 }
+
+.flower-computer-stage-frame-wrap { position: relative; }
+.flower-pointer-plane { position: absolute; overflow: clip; pointer-events: none; user-select: none; color: var(--viewer-live); }
+.flower-agent-pointer { position: absolute; width: 0; height: 0; transition-property: left, top; transition-timing-function: ease-out; }
+.flower-agent-pointer svg { position: absolute; left: -2px; top: -2px; transform-origin: 2px 2px; filter: drop-shadow(0 1px 2px var(--viewer-canvas)); }
+.flower-agent-pointer span { position: absolute; inset: -13px; border: 2px solid currentColor; border-radius: 50%; box-shadow: 0 0 0 1px var(--viewer-canvas); opacity: 0; }
+.flower-agent-pointer:is([data-kind='press'], [data-kind='drag']) svg { transform: scale(.84); }
+.flower-agent-pointer:is([data-kind='press'], [data-kind='drag']) span { opacity: 1; background: color-mix(in srgb, currentColor 22%, transparent); }
+.flower-agent-pointer[data-button='right'] span { border-style: dashed; }
+.flower-agent-pointer[data-kind='scroll']::after { content: ''; position: absolute; left: 16px; top: -9px; width: 10px; height: 10px; border: solid currentColor; border-width: 2.5px 2.5px 0 0; transform: rotate(calc(var(--wheel-angle) + 45deg)); filter: drop-shadow(0 1px 1px var(--viewer-canvas)); }
+@media (prefers-reduced-motion: reduce) { .flower-agent-pointer { transition: none; } }

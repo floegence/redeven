@@ -132,6 +132,7 @@ it('keeps live viewer controls legible, stable and reachable across themes and w
   const host = document.createElement('div'); document.body.append(host);
   const { blob, width: naturalWidth } = await browserFrame(false);
   const [boundary, setBoundary] = createSignal<HTMLElement>();
+  const [pointer, setPointer] = createSignal<import('../../../../flower_ui/src/contracts/flowerSurfaceContracts').FlowerComputerPointer>();
   const [width, setWidth] = createSignal(720);
   const [state, setState] = createSignal<FlowerComputerStageSessionState>('running');
   const [notice, setNotice] = createSignal<string>();
@@ -140,7 +141,7 @@ it('keeps live viewer controls legible, stable and reachable across themes and w
   const dispose = render(() => <FloeConfigProvider><LayoutProvider>
     <div ref={setBoundary} style={{ position: 'relative', width: `${width()}px`, height: '540px', background: 'var(--background)' }}>
       <FlowerComputerStage threadID="live-viewer" boundary={boundary()} open sessionState={state()} staleLabel={notice()}
-        frame={{ thread_id: 'live-viewer', target_id: 'browser-main', resource_ref: `computer://browser-main/${'a'.repeat(64)}`, sha256: 'a'.repeat(64) }} loadFrame={async () => blob}
+        pointer={pointer()} frame={{ viewport_key: 'p'.repeat(36), thread_id: 'live-viewer', target_id: 'browser-main', resource_ref: `computer://browser-main/${'a'.repeat(64)}`, sha256: 'a'.repeat(64) }} loadFrame={async () => blob}
         snapshot={{ targetID: 'browser-main', target: 'Chrome', action: 'Quarterly overview' }}
         copy={{ frameRate: '帧率', frameRateHint: 'Preview rate', receivedFrameRate: 'Receiving {fps} FPS', title: '电脑', close: '关闭', maximize: '最大化', restoreSize: '还原', zoomIn: '实际大小', zoomOut: '适应窗口', restore: 'Restore viewer', move: 'Move viewer', noFrame: '暂无截图', loading: '加载中…', retry: '重试', resumeControl: '重新连接', state: { ...states, running: '电脑任务执行中', paused: '查看已暂停' } }}
         frameRate={fps()} onFrameRateChange={setFPS} onReveal={reveal} revealLabel="显示目标" onRetry={() => setState('running')}
@@ -153,6 +154,25 @@ it('keeps live viewer controls legible, stable and reachable across themes and w
     const header = stage.querySelector<HTMLElement>('[data-floe-floating-window-titlebar]')!;
     const footer = stage.querySelector<HTMLElement>('[data-floe-floating-window-footer]')!;
     const image = stage.querySelector('img')!;
+    const checkTip = async () => {
+      await waitFor(() => {
+        const tip = stage.querySelector<HTMLElement>('.flower-agent-pointer')?.getBoundingClientRect();
+        const rect = image.getBoundingClientRect();
+        const scale = Math.min(rect.width / image.naturalWidth, rect.height / image.naturalHeight);
+        return Boolean(tip && Math.abs(tip.left - rect.left - rect.width / 2 - image.naturalWidth * scale * .15) < 1.5
+          && Math.abs(tip.top - rect.top - rect.height / 2 + image.naturalHeight * scale * .1) < 1.5);
+      });
+    };
+    setPointer({ viewport_key: 'p'.repeat(36), x: .65, y: .4, kind: 'release', button: 'left' });
+    await checkTip();
+    expect(getComputedStyle(stage.querySelector('.flower-pointer-plane')!).pointerEvents).toBe('none');
+    await page.screenshot({ element: stage, path: '__screenshots__/computer-agent.png' });
+    await userEvent.click(page.getByRole('button', { name: '实际大小' }));
+    image.parentElement!.scrollTo(150, 70);
+    await checkTip();
+    await userEvent.click(page.getByRole('button', { name: '适应窗口' }));
+    setPointer(undefined);
+    expect(stage.querySelector('.flower-pointer-plane')).toBeNull();
     const height = image.clientHeight;
     setNotice('操作进行中，等待画面更新');
     expect(image.clientHeight).toBe(height);

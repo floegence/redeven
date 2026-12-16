@@ -457,10 +457,13 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
   const modelContext = mapModelContext(value.model_context);
   const contextUsage = mapContextUsage(value.context_usage);
   const rawFrame = value.computer_frame && typeof value.computer_frame === 'object' ? value.computer_frame as Record<string, unknown> : undefined;
-  const computerFrame = rawFrame && typeof rawFrame.session_id === 'string' && typeof rawFrame.target_id === 'string'
+  const pointer = parseComputerPointer(rawFrame?.pointer);
+  const computerFrame = rawFrame && (rawFrame.pointer === undefined || pointer) && typeof rawFrame.session_id === 'string' && typeof rawFrame.target_id === 'string'
     && typeof rawFrame.mime_type === 'string' && Number.isSafeInteger(rawFrame.viewer_revision)
     ? {
       session_id: rawFrame.session_id,
+      ...(typeof rawFrame.viewport_key === 'string' && rawFrame.viewport_key.length === 36 ? { viewport_key: rawFrame.viewport_key } : {}),
+      ...(pointer ? { pointer } : {}),
       ...(rawFrame.busy === true ? { busy: true } : {}),
       target_id: rawFrame.target_id,
       viewer_revision: Number(rawFrame.viewer_revision),
@@ -964,4 +967,16 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     Object.defineProperty(adapter, key, { enumerable: true, get: () => mutations.has(key) && options.canMutate === false ? undefined : guarded });
   }
   return adapter;
+}
+
+function parseComputerPointer(value: unknown): import('./contracts/flowerSurfaceContracts').FlowerComputerPointer | undefined {
+  if (!value || typeof value !== 'object') return;
+  const { viewport_key, kind, x, y, button, count, dx, dy } = value as Record<string, unknown>;
+  if (typeof viewport_key !== 'string' || viewport_key.length !== 36
+    || typeof x !== 'number' || !(x >= 0 && x < 1) || typeof y !== 'number' || !(y >= 0 && y < 1)) return;
+  if (kind !== 'move' && kind !== 'press' && kind !== 'release' && kind !== 'drag' && kind !== 'scroll' && kind !== 'hide') return;
+  return { viewport_key, kind, x, y,
+    ...(button === 'left' || button === 'right' || button === 'middle' ? { button } : {}),
+    ...(count === 1 || count === 2 || count === 3 ? { count } : {}),
+    ...(dx === 1 || dx === -1 ? { dx } : {}), ...(dy === 1 || dy === -1 ? { dy } : {}) };
 }

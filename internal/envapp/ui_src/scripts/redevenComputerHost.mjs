@@ -88,7 +88,10 @@ for await (const line of rl) {
   if (line.length > 262144) break;
   let request;
   try { request = JSON.parse(line); } catch { break; }
-  const result = await controller.execute(request);
+  const observe = request.observe_pointer === true ? pointer => {
+    if (!process.stdout.writableNeedDrain) response({pointer, id:request.id, target_id:request.target_id});
+  } : undefined;
+  const result = await controller.execute(request, observe);
   response({ id: request.id, target_id: request.target_id, execution_location: executionLocation, ...result });
 }
 stopDownloads?.();

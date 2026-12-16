@@ -227,8 +227,11 @@ func (s *Service) setComputerViewer(ctx context.Context, meta *session.Meta, req
 	previous := subscriber.viewerRequest
 	subscriber.viewerRevision = request.Revision
 	subscriber.viewerRequest = request
+	clearComputerPointersLocked(s, subscriber)
 	select {
-	case <-subscriber.media:
+	case previous := <-subscriber.media:
+		subscriber.mediaBytes -= previous.bytes()
+		s.flowerLiveQueuedBytes -= previous.bytes()
 	default:
 	}
 	oldStop := subscriber.viewerStop
@@ -293,7 +296,12 @@ func (s *Service) setComputerViewer(ctx context.Context, meta *session.Meta, req
 		if subscriber.closed || liveCtx.Err() != nil || subscriber.viewerRequest.Revision != frame.ViewerRevision {
 			return
 		}
+		if frame.Pointer != nil {
+			enqueueComputerPointerLocked(s, subscriber, frame.Pointer.Kind, batch)
+			return
+		}
 		if frame.ErrorCode != "" {
+			clearComputerPointersLocked(s, subscriber)
 			subscriber.viewerRequest = ComputerViewerRequest{}
 		}
 		replaceFlowerLiveSubscriberMediaLocked(s, subscriber, batch)

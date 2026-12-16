@@ -1,3 +1,4 @@
+import { PreviewPointer } from './PreviewPointer';
 import { COMPUTER_FRAME_RATES } from './computerViewer';
 import type { Component } from 'solid-js';
 import { Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack } from 'solid-js';
@@ -5,7 +6,7 @@ import { ActualSize, AlertTriangle, Clock, ExternalLink, MonitorPointer, Refresh
 
 import { Button, FloatingWindow, Select, SurfaceFloatingPanel } from '@floegence/floe-webapp-core/ui';
 
-import type { FlowerActivityItem, FlowerComputerInputCommand, FlowerComputerFrameSource, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
+import type { FlowerActivityItem, FlowerComputerInputCommand, FlowerComputerPointer, FlowerComputerFrameSource, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
 
 export type FlowerComputerStageSnapshot = Readonly<{
   item?: FlowerActivityItem;
@@ -44,6 +45,7 @@ export type FlowerComputerStageSessionState = 'running' | 'awaiting_user' | 'com
 export type FlowerComputerStageProps = Readonly<{
   snapshot: FlowerComputerStageSnapshot;
   frame?: FlowerComputerFrameSource;
+  pointer?: FlowerComputerPointer;
   loading?: boolean;
   clearFrame?: boolean;
   blocked?: boolean;
@@ -78,6 +80,8 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
   const [resolvedURL, setResolvedURL] = createSignal<string>();
   const [failed, setFailed] = createSignal(false);
   const [actualSize, setActualSize] = createSignal(false);
+  let image: HTMLImageElement | undefined;
+  const [viewport, setViewport] = createSignal<string>();
   let frameWrap: HTMLDivElement | undefined;
   const [retry, setRetry] = createSignal(0);
   const targetID = createMemo(() => props.snapshot.targetID || '');
@@ -160,6 +164,7 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
     if (thread !== currentThread || target !== currentTarget || run !== currentRun || privacy !== currentPrivacy) {
       currentThread = thread; currentTarget = target; currentRun = run; currentPrivacy = privacy; lastOfferedFrame = '';
       currentFrame = undefined;
+      setViewport(undefined);
       frameGeneration++; pendingFrame = undefined; controller?.abort();
       setResolvedURL(undefined); setFailed(false);
       if (currentURL) URL.revokeObjectURL(currentURL);
@@ -289,6 +294,8 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
       </div>}>
         {(url) => (
           <img
+            ref={image}
+            onLoad={() => setViewport(currentFrame?.viewport_key)}
             class="flower-computer-stage-frame"
             src={url()}
             alt={props.snapshot.action}
@@ -317,6 +324,10 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
             }}
           />
         )}
+      </Show>
+      <Show when={props.open && Boolean(resolvedURL()) && !props.onInput && !props.historical && !props.blocked && !viewInterrupted()
+        && props.pointer && props.pointer.kind !== 'hide' && props.pointer.viewport_key === viewport() && image}>
+        {(element) => <PreviewPointer image={element()} event={props.pointer!} />}
       </Show>
     </div>
     </FloatingWindow>

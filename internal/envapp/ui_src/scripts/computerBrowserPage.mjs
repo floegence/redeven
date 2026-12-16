@@ -2,7 +2,7 @@
 import { browserSource, browserSelection, browserEditCommand, browserClipboard, browserPaste, withDOM } from './computerBrowserDetails.mjs';
 import { createHash } from 'node:crypto';
 import { validateBrowserAction } from './computerBrowserArguments.mjs';
-import { documentHitPoint } from './computerBrowserFrame.mjs';
+import { matchesViewport, documentHitPoint } from './computerBrowserFrame.mjs';
 import { evaluate, protocolRead, domSnapshotValue, adapterFailure } from './computerBrowserEvaluation.mjs';
 
 // Display budgets never define reference or collection identity.
@@ -145,6 +145,8 @@ export class BrowserComputerPage {
 
   invalidate(frameIDs, event = 'document_inventory') {
     this.revision++;
+    this.hidePointer();
+    this.preview = undefined;
     if (frameIDs === undefined) { for (const record of this.observedFrames.values()) record.invalidation = {frame_id:record.frame.id,event}; this.observedFrames.clear(); }
     else {
       const removed = new Set(frameIDs);
@@ -924,12 +926,13 @@ export class BrowserComputerPage {
       const state=await this.elementState(element),layout=await this.geometry(element),q=layout.quads[0];
       const point=options.point??(q?{x:(q[0]+q[2]+q[4]+q[6])/4,y:(q[1]+q[3]+q[5]+q[7])/4}:undefined);
       const inside=Boolean(point)&&point.x>=0&&point.y>=0&&point.x<layout.viewport.clientWidth&&point.y<layout.viewport.clientHeight;
-      const receives=inside&&await this.receivesPoint(element,point.x,point.y);
+      const projected = {};
+      const receives=inside&&await this.receivesPoint(element,point.x,point.y,projected);
       const sampledAt=performance.now();
       const stable=preparation.stability_timeout_ms===0||Boolean(previous)&&JSON.stringify(previous)===JSON.stringify(layout.quads);
       const checks={connected:state.connected,rendered:state.rendered,...(action==='hover'?{}:{enabled:state.enabled}),receives,layout_stable:stable};
       facts={...state,...checks,failed_checks:Object.keys(checks).filter(key=>!checks[key]),quads_truncated:layout.quads.length>8||(previous?.length??0)>8,previous_quads:previous?.slice(0,8),current_quads:layout.quads.slice(0,8),...(previousAt===undefined?{}:{sample_interval_ms:Math.round(sampledAt-previousAt)}),tested_point:point,coordinate_space:layout.coordinate_space,viewport:layout.viewport,preparation:{...preparation,elapsed_ms:Math.round(performance.now()-started)}};
-      if(allowed(state)&&receives&&stable){await this.validateIdentity(element);return {point,preparation:facts.preparation};}
+      if(allowed(state)&&receives&&stable){await this.validateIdentity(element);return {point,projected,preparation:facts.preparation};}
       previous=layout.quads;previousAt=sampledAt;
       if(performance.now()>=deadline)break;
       await this.delay(Math.min(32,Math.max(0,deadline-performance.now())));
@@ -992,7 +995,7 @@ export class BrowserComputerPage {
     throw new BrowserObservationInvalidated();
   }
 
-  async receivesPoint(element, x, y) {
+  async receivesPoint(element, x, y, projected) {
     const session = element.frame.session;
     const objects = [];
     let checkpoint = 'point_coordinates';
@@ -1036,7 +1039,10 @@ export class BrowserComputerPage {
       for (;;) {
         const {frameTree}=await current.send('Page.getFrameTree');
         const root=frameTree.frame;
-        if (!root.parentId) return true;
+        if (!root.parentId) {
+          if (projected && current === this.transport) Object.assign(projected, { x, y });
+          return true;
+        }
         const parent=this.observedFrames.get(root.parentId);
         if(parent) await this.validateFrameDocument(parent);
         if (!parent || parent.session===current) throw new Error('TARGET_OBSERVATION_UNAVAILABLE');
@@ -1095,7 +1101,46 @@ export class BrowserComputerPage {
     }, 'focus');
   }
 
-  async input(session, method, parameters, releasing = false) {
+  hidePointer() {
+    const pointer = this.pointer;
+    this.pointer = undefined;
+    if (pointer) {
+      try { pointer.observe({kind:'hide', viewport_key:pointer.preview.key}); } catch { /* Observer disconnected. */ }
+    }
+  }
+
+  // Check geometry alongside input. A late observation drops feedback.
+  previewInput(session, parameters, projected) {
+    const pointer = this.pointer;
+    if (!pointer || this.privateInput) return;
+    const {view, key, revision} = pointer.preview;
+    const point = session === this.transport ? parameters : projected;
+    const x = (point?.x - view.offset_x) / view.capture_width;
+    const y = (point?.y - view.offset_y) / view.capture_height;
+    if (!(x >= 0 && x < 1 && y >= 0 && y < 1)) return this.hidePointer();
+    const {type, button, buttons, clickCount, deltaX, deltaY} = parameters;
+    const kind = {mouseMoved: buttons ? 'drag' : 'move', mousePressed:'press', mouseReleased:'release', mouseWheel:'scroll'}[type];
+    if (!kind) return;
+    // A single command may span a scroll or resize. Recheck each button
+    // edge and bound geometry reads during rapid motion. Never await a sample
+    // in the input path, even when the top frame is slow to respond.
+    const now = performance.now();
+    if (!pointer.metrics || kind === 'press' || kind === 'release' || now - pointer.sampledAt >= 50) {
+      pointer.metrics = this.transport.send('Page.getLayoutMetrics').catch(() => undefined);
+      pointer.sampledAt = now;
+    }
+    const sample = pointer.metrics;
+    return () => {
+      pointer.feedback = Promise.all([pointer.feedback, sample]).then(([, metrics]) => {
+        if (this.pointer !== pointer) return;
+        if (this.stopped || this.operationCancelled || this.revision !== revision || !matchesViewport(view, metrics)) return this.hidePointer();
+        pointer.observe({kind, x, y, viewport_key:key, button, count:clickCount,
+          dx:Math.sign(deltaX || 0), dy:Math.sign(deltaY || 0)});
+      }).catch(() => {});
+    };
+  }
+
+  async input(session, method, parameters, releasing = false, projected) {
     if (!releasing && (this.stopped || this.operationCancelled) && !this.privateInput) throw new Error('TAKEOVER_REQUIRED');
     const heldKey = method === 'Input.dispatchKeyEvent' ? `key:${parameters.key}` : `mouse:${parameters.button}`;
     const down = ['keyDown', 'rawKeyDown', 'mousePressed'].includes(parameters.type);
@@ -1103,8 +1148,13 @@ export class BrowserComputerPage {
     if (down) this.heldInput.set(heldKey, { session, method, parameters });
     if (releasing) await session.send(method, parameters);
     else {
+      let acknowledged;
+      if (method === 'Input.dispatchMouseEvent' && this.pointer) {
+        try { acknowledged = this.previewInput(session, parameters, projected); } catch { this.hidePointer(); }
+      }
       await this.effect(() => { this.inputPosted++; return session.send(method, parameters); }, 'input_delivery');
       this.inputAcknowledged++;
+      acknowledged?.();
     }
     if (method === 'Input.dispatchMouseEvent' && parameters.type === 'mouseMoved') {
       for (const held of this.heldInput.values()) if (held.session === session && held.method === method) {
@@ -1344,21 +1394,22 @@ export class BrowserComputerPage {
       await this.editText(element, args.text, true);
     } else if (args.action === 'click' || args.action === 'pointer_click' || args.action === 'double_click' || args.action === 'hover') {
       let x = args.x, y = args.y;
-      let target = this.transport,pointerPreparation;
+      let target = this.transport,pointerPreparation,projected;
       if (element) {
         target = element.frame.session;
         const prepared=await this.actionable(element,args.action,args);
         ({x,y}=prepared.point);
         pointerPreparation=prepared.preparation;
+        projected=prepared.projected;
       }
       if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0) throw new Error('INVALID_REQUEST');
       const button=args.button??'left',modifiers=(args.modifiers??[]).reduce((mask,key)=>mask|({Alt:1,Control:2,Meta:4,Shift:8}[key]),0);
-      await this.input(target,'Input.dispatchMouseEvent',{type:'mouseMoved',x,y,modifiers});
+      await this.input(target,'Input.dispatchMouseEvent',{type:'mouseMoved',x,y,modifiers},false,projected);
       if(args.action==='hover')return {action_executed:true,input_dispatched:true,mechanism:'browser_input',execution_mode:'background',point:{x,y},preparation:pointerPreparation};
       for (let clickCount = 1; clickCount <= (args.click_count??(args.action === 'double_click' ? 2 : 1)); clickCount++) {
-        await this.input(target, 'Input.dispatchMouseEvent', { type: 'mousePressed', button, modifiers, clickCount, x, y });
+        await this.input(target, 'Input.dispatchMouseEvent', { type: 'mousePressed', button, modifiers, clickCount, x, y }, false, projected);
         if(args.duration_ms)await this.delay(args.duration_ms,this.revision);
-        await this.input(target, 'Input.dispatchMouseEvent', { type: 'mouseReleased', button, modifiers, clickCount, x, y });
+        await this.input(target, 'Input.dispatchMouseEvent', { type: 'mouseReleased', button, modifiers, clickCount, x, y }, false, projected);
       }
       return {action_executed:true,input_dispatched:true,mechanism:'browser_input',execution_mode:'background',point:{x,y},preparation:pointerPreparation};
     } else if (args.action === 'type') {
@@ -1380,10 +1431,11 @@ export class BrowserComputerPage {
       if ((args.x !== undefined || args.y !== undefined) && (!Number.isFinite(args.x) || !Number.isFinite(args.y) || args.x < 0 || args.y < 0)) throw new Error('INVALID_REQUEST');
       const point = element ? await this.scrollPoint(element) : {x:args.x ?? 1,y:args.y ?? 1};
       const {x,y}=point;
-      if(element && !await this.receivesPoint(element,x,y)) throw new Error('ELEMENT_NOT_ACTIONABLE');
+      const projected = {};
+      if(element && !await this.receivesPoint(element,x,y,projected)) throw new Error('ELEMENT_NOT_ACTIONABLE');
       const revision=this.revision, document=element?.document;
       const before=await this.scrollPosition(element);
-      await this.input(target, 'Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaY: args.delta_y, deltaX: args.delta_x || 0 });
+      await this.input(target, 'Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaY: args.delta_y, deltaX: args.delta_x || 0 }, false, projected);
       let after=await this.scrollPosition(element);
       if(revision!==this.revision || element && document!==this.observedFrames.get(element.frame.frame.id)) after=null;
       return {action_executed:true,input_dispatched:true,preparation_executed:Boolean(element&&element.nodeType!==9),execution_mode:'background',scroll_progress:{

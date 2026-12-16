@@ -1298,6 +1298,8 @@ export type FlowerLiveStreamEnvelope = Readonly<{
   timeline_decorations?: readonly FlowerTimelineDecoration[];
   read_status?: FlowerThreadReadStatus;
   computer_frame?: Readonly<{
+    viewport_key?: string;
+    pointer?: FlowerComputerPointer;
     busy?: boolean;
     session_id: string;
     target_id: string;
@@ -2020,7 +2022,17 @@ export type FlowerSurfaceAdapter = Readonly<{
   recoverModelSource?: () => Promise<void>;
 }>;
 
-export type FlowerComputerFrameSource = Readonly<{ thread_id: string; target_id: string }> & (
+export type FlowerComputerPointer = Readonly<{
+  viewport_key: string;
+  kind: 'move' | 'drag' | 'press' | 'release' | 'scroll' | 'hide';
+  x: number;
+  y: number;
+  button?: 'left' | 'right' | 'middle';
+  count?: number;
+  dx?: number;
+  dy?: number;
+}>;
+export type FlowerComputerFrameSource = Readonly<{ thread_id: string; target_id: string; viewport_key?: string }> & (
   Readonly<{ resource_ref: string; sha256: string; viewer_revision?: number; sequence?: number; private_frame?: never }>
   | Readonly<{ private_frame: Readonly<{ observer_id: string; viewer_revision: number; interaction_id: string; frame_id: string }>; resource_ref?: never; sha256?: never }>
 );

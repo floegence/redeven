@@ -1,7 +1,7 @@
 import { BrowserComputerPage, BrowserNavigationError, BrowserObservationInvalidated, navigationURL, redactedNavigationURL } from './computerBrowserPage.mjs';
 import { adapterFailure } from './computerBrowserEvaluation.mjs';
 import { argumentFailure, validateBrowserAction, validateNavigationOptions } from './computerBrowserArguments.mjs';
-import { viewportGeometry, sameGeometry, screenshotGeometry, imageCoordinates } from './computerBrowserFrame.mjs';
+import { matchesViewport, viewportGeometry, sameGeometry, screenshotGeometry, imageCoordinates } from './computerBrowserFrame.mjs';
 
 // Internal invocation metadata, removed before any result crosses the adapter.
 const observationRevision = Symbol('observationRevision');
@@ -66,7 +66,34 @@ export class BrowserComputerController {
     }
   }
 
-  async execute(request) {
+  // This transient mapping cannot authorize input or replace the model anchor.
+  async capturePreview() {
+    const page = this.page, revision = page.revision;
+    const view = await viewportGeometry(this.transport).catch(() => undefined);
+    const frame = await this.capture();
+    const after = view && await this.transport.send('Page.getLayoutMetrics').catch(() => undefined);
+    if (revision === page.revision && view && matchesViewport(view, after)) {
+      if (page.preview?.revision !== revision || !sameGeometry(page.preview.view, view)) {
+        page.preview = { revision, view, key: crypto.randomUUID() };
+      }
+      frame.viewport_key = page.preview.key;
+    } else page.preview = undefined;
+    return frame;
+  }
+
+  async execute(request, observe) {
+    const page = this.page;
+    if (observe && !request.user_control && !request.recovery_observation && !request.live_frame && page.preview) {
+      page.pointer = { observe, preview: page.preview };
+    }
+    try {
+      const response = await this.runCommand(request);
+      if (response.error || response.safety?.level === 'takeover' || response.result?.target_changed) page.hidePointer();
+      return response;
+    } finally { page.pointer = undefined; }
+  }
+
+  async runCommand(request) {
     const beforeEffects = this.page.effectCount;
     this.actionCompleted = false;
     this.effectStart = {preparations:this.page.preparationCount, posted:this.page.inputPosted, acknowledged:this.page.inputAcknowledged};
@@ -325,7 +352,7 @@ export class BrowserComputerController {
     }, 'semantic_read', identity);
     identity.bindRoutes=needsFrame||result.url===undefined;
     if(identity.bindRoutes) page.checkRoutes(identity);
-    const frame = needsFrame ? await this.readObservation(() => this.capture(request.live_frame ? undefined : request.target_id), 'capture') : undefined;
+    const frame = needsFrame ? await this.readObservation(() => request.live_frame ? this.capturePreview() : this.capture(request.target_id), 'capture') : undefined;
     const metadata = includeMetadata && result.url===undefined ? await this.readObservation(async () => {
       const {frameTree}=await this.transport.send('Page.getFrameTree');
       const sourceFrame=result.frame_id?identity.documents.get(result.frame_id):undefined;

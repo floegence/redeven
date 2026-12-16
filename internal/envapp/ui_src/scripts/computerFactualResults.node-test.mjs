@@ -169,3 +169,74 @@ for(const boundary of ['beginObservation','safety'])for(const privacy of [false,
   assert.equal(inputs,0);assert.equal(controller.page.listeners.size,0);
  }));
 }
+
+test('public preview tracks acknowledged input in the captured viewport only',()=>fixture('<style>body{margin:0}</style><button style="width:100px;height:60px">Act</button>',async({controller,tab,call})=>{
+  const events=[];
+  const observe=pointer=>events.push(pointer);
+  const execute=(args,listener=observe)=>controller.execute({target_id:'factual',tool_name:'computer.action',args,script_operation:true,full_access:true},listener);
+  const live=await controller.execute({target_id:'factual',tool_name:'computer_capture_screenshot',live_frame:true,full_access:true,args:{}});
+  assert.ok(live.screenshot?.viewport_key);
+  assert.equal(live.result.frame_geometry,undefined);
+  const observed=await call('computer_observe');
+  const ref=observed.result.observation.nodes.find(node=>node.role==='button').ref;
+  const click=await execute({action:'click',selector:{ref}});
+  assert.equal(click.error,undefined);
+  assert.deepEqual(events.map(p=>p.kind),['move','press','release']);
+  assert.equal(events[2].viewport_key,live.screenshot.viewport_key);
+  assert.equal(events[2].x,50/800);
+  assert.equal(events[2].y,30/600);
+  assert.equal(JSON.stringify(click).includes('viewport_key'),false);
+  events.length=0;
+  await execute({action:'click',selector:{ref:'invalid'}});
+  assert.deepEqual(events.map(p=>p.kind),['hide']);
+  events.length=0;
+  await execute({action:'key',key:'Tab'});
+  assert.deepEqual(events,[]);
+  const hover=await execute({action:'hover',x:55,y:31},()=>{throw new Error('disconnected')});
+  assert.equal(hover.error,undefined);
+  await tab.setViewportSize({width:400,height:300});
+  await execute({action:'pointer_click',x:10,y:10});
+  assert.deepEqual(events.map(p=>p.kind),['hide']);
+}));
+
+test('a changed viewport during a sequence stops feedback without interrupting delivery',()=>fixture('<main style="height:2000px" onmousemove="window.scrollTo(0,300)"></main>',async({controller,tab})=>{
+  const events=[];
+  const frame=await controller.execute({target_id:'test',tool_name:'computer_capture_screenshot',live_frame:true,full_access:true,args:{}});
+  assert.ok(frame.screenshot?.viewport_key);
+  const args={action:'input_sequence',events:[{type:'mouseMoved',x:200,y:120},{type:'wait',duration_ms:100},
+    {type:'mousePressed',x:200,y:120},{type:'mouseReleased',x:200,y:120}]};
+  const result=await controller.execute({target_id:'test',tool_name:'computer.action',args,script_operation:true,full_access:true},p=>events.push(p));
+  assert.equal(result.error,undefined);
+  assert.equal(await tab.evaluate(()=>globalThis.scrollY),300);
+  assert.equal(result.result.input_progress.observed,3);
+  assert.deepEqual(events.map(p=>p.kind),['move','hide']);
+}));
+
+test('pointer feedback follows real iframe and coordinate input without moving the system cursor',()=>fixture('<iframe style="position:absolute;left:50px;top:80px;border:0" srcdoc="<body style=margin:0><button style=width:100px;height:40px>Child</button>"></iframe>', async({controller,tab})=>{
+  const events=[];
+  const preview=()=>controller.execute({target_id:'test',tool_name:'computer_capture_screenshot',live_frame:true,full_access:true,args:{}});
+  const act=async args=>{
+    events.length=0;
+    const result=await controller.execute({target_id:'test',tool_name:'computer.action',args,script_operation:true,full_access:true},p=>events.push(p));
+    assert.equal(result.error,undefined,JSON.stringify(result.result));
+    return events.map(p=>p.kind);
+  };
+  const frame=await preview();
+  await tab.frameLocator('iframe').getByRole('button').waitFor();
+  assert.deepEqual(await act({action:'click',selector:{role:'button',name:'Child'}}),['move','press','release']);
+  assert.equal(events.at(-1).x,100/800);
+  assert.equal(events.at(-1).y,100/600);
+  assert.deepEqual(await act({action:'double_click',x:254,y:204}),['move','press','release','press','release']);
+  assert.equal(events.at(-1).count,2);
+  const steps=await act({action:'drag',from_x:360,from_y:220,to_x:501,to_y:285,duration_ms:80});
+  assert.deepEqual(steps,['press',...Array(5).fill('drag'),'release']);
+  assert.equal(events[5].x,501/800);
+  assert.deepEqual(await act({action:'scroll',x:420,y:400,delta_y:-120}),['scroll']);
+  assert.equal(events[0].dy,-1);
+  assert.deepEqual(await act({action:'pointer_click',x:300,y:240,button:'right'}),['move','press','release']);
+  assert.equal(events.at(-1).button,'right');
+  assert.equal(events.at(-1).viewport_key,frame.screenshot.viewport_key);
+  assert.equal(await tab.locator('.flower-agent-pointer').count(),0);
+  await tab.goto('data:text/html,<main>New</main>');
+  assert.notEqual((await preview()).screenshot.viewport_key,frame.screenshot.viewport_key);
+}));

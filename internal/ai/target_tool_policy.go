@@ -136,6 +136,7 @@ type TargetToolCall struct {
 	revalidate            func(context.Context) error
 	scriptOperation       bool
 	liveFrame             bool
+	observePointer        func(computerPointer)
 	recoveryObservation   bool
 	recoverySelection     bool
 	interactionID         string
@@ -154,6 +155,7 @@ type TargetToolCall struct {
 type TargetToolResult struct {
 	executionFacts    toolExecutionFacts
 	frameBytes        []byte
+	viewportKey       string
 	TargetID          string                     `json:"target_id"`
 	TargetName        string                     `json:"target_name,omitempty"`
 	ExecutionLocation string                     `json:"execution_location,omitempty"`

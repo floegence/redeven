@@ -89,7 +89,7 @@ import { FlowerComputerConnections, type FlowerRequestedComputerAccess } from '.
 import { computerAssistance } from './computerAssistance';
 import { desktopRepairPrompt } from './computerDesktopRepair';
 import { computerFrameRate } from './computerViewer';
-import type { FlowerComputerEnvironment, FlowerComputerFrameSource, FlowerComputerInputCommand, FlowerThreadPinMetadata, FlowerThreadPinPosition } from './contracts/flowerSurfaceContracts';
+import type { FlowerComputerEnvironment, FlowerComputerPointer, FlowerComputerFrameSource, FlowerComputerInputCommand, FlowerThreadPinMetadata, FlowerThreadPinPosition } from './contracts/flowerSurfaceContracts';
 import { FLOE_HOT_INTERACTION_ATTR, secureRandomUUID, useOverlayMask } from '@floegence/floe-webapp-core';
 import { FlowerKeyedList } from './FlowerKeyedList';
 import { FlowerApprovalLabel, FlowerApprovalRow, FlowerApprovalDecisionActions, FlowerApprovalScope, approvalScopeIDs } from './FlowerApprovalRow';
@@ -993,6 +993,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       signal.addEventListener('abort', abort, { once: true });
     });
   };
+  const [computerPointer, setComputerPointer] = createSignal<FlowerComputerPointer>();
+  let computerPointerSequence = 0;
   const [computerLiveFrame, setComputerLiveFrame] = createSignal<FlowerLiveStreamEnvelope>();
   let computerViewerRevision = 0;
   const companionRunTracker = new FlowerCompanionRunTracker();
@@ -6811,6 +6813,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (frame.error_code) { batch(() => { setComputerViewRevoked(frame.error_code === 'computer_view_disconnected'); setComputerViewerAssistance(frame.error_code === 'computer_control_required' ? frame.assistance_kind || 'inspection' : undefined); setComputerLiveFrame(undefined); setComputerViewFailed(true); }); return; }
       const previous = computerLiveFrame()?.computer_frame;
       if (previous?.session_id === frame.session_id && previous.viewer_revision === frame.viewer_revision && previous.sequence >= frame.sequence) return;
+      if (frame.pointer) {
+        if (frame.interaction_id || privateControlRequested() || previous?.interaction_id
+          || previous?.viewer_revision !== frame.viewer_revision || previous.viewport_key !== frame.pointer.viewport_key
+          || !Number.isSafeInteger(frame.sequence) || frame.sequence <= computerPointerSequence) return;
+        computerPointerSequence = frame.sequence;
+        setComputerPointer(frame.pointer.kind === 'hide' ? undefined : frame.pointer);
+        return;
+      }
+      if (!frame.busy && frame.sequence <= computerPointerSequence) return;
+      if (!frame.busy && previous?.viewport_key !== frame.viewport_key) setComputerPointer(undefined);
       computerLastFrameAt = Date.now();
       setComputerViewBusy(Boolean(frame.busy));
       if (frame.busy) { setReceivedComputerFPS(0); return; }
@@ -8994,6 +9006,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   createEffect(() => {
     const key = computerViewerKey();
+    setComputerPointer(undefined); computerPointerSequence = 0;
     setComputerLiveFrame(undefined); setComputerControlReady(false); setComputerViewBusy(false);
     setReceivedComputerFPS(0); computerRateWindow = Date.now(); computerLastFrameAt = computerRateWindow; computerRateFrames = 0;
     const update = props.adapter.setComputerViewer;
@@ -9010,6 +9023,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     createEffect(() => {
       const fps = privateFPS || viewerFPS();
       const revision = ++computerViewerRevision;
+      setComputerPointer(undefined); computerPointerSequence = 0;
       setActiveComputerViewerRevision(revision);
       void update({ observer_id, revision, thread_id, turn_id, run_id, target_id, resource_ref, ...(interaction_id ? { interaction_id } : {}), fps })
         .catch(() => { if (!disposed && revision === activeComputerViewerRevision()) setComputerViewFailed(true); });
@@ -9036,7 +9050,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     const resource_ref = computerViewerKey() && live?.resource_ref ? live.resource_ref : stage.frame;
     const sha256 = /^computer:\/\/[^/]+\/([a-f0-9]{64})$/u.exec(resource_ref ?? '')?.[1];
-    return resource_ref && sha256 ? { thread_id, target_id, resource_ref, sha256, ...(computerViewerKey() && live ? { viewer_revision: live.viewer_revision, sequence: live.sequence } : {}) } : undefined;
+    return resource_ref && sha256 ? { thread_id, target_id, resource_ref, sha256, ...(computerViewerKey() && live ? { viewer_revision: live.viewer_revision, sequence: live.sequence, viewport_key: live.viewport_key } : {}) } : undefined;
   });
   const computerStageAvailable = createMemo(() => {
     if (headerIsland()) return false;
@@ -17903,6 +17917,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               } : undefined}
               historical={computerStageHistorical()}
               frame={computerStageFrame()}
+              pointer={computerPointer()}
               retainLiveFrame={!computerViewerKey() || Boolean(selectedThread()?.computer_view)}
               clearFrame={computerViewRevoked() || computerControlDisconnected() || (privateControlRequested() && computerViewFailed())}
               loading={Boolean(computerViewerKey()) && !computerViewFailed()}

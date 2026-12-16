@@ -9,7 +9,56 @@ import (
 	"time"
 )
 
+type livePointer struct {
+	revision uint64
+	at       time.Time
+	value    computerPointer
+}
+
+// Snapshot only already admitted public viewers. A late response can never
+// reach a replacement observer, even if it reuses the same connection.
+func (r *ComputerUseRuntime) pointerObserver(call TargetToolCall) func(computerPointer) {
+	if call.userInput || call.liveFrame || call.recoveryObservation || call.interactionID != "" {
+		return nil
+	}
+	var sinks []func(computerPointer)
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for _, sampler := range r.liveFrames {
+		req := sampler.request
+		if req.InteractionID != "" || req.TargetID != call.TargetID || req.ThreadID != call.ThreadID || req.TurnID != call.TurnID || req.RunID != call.RunID || sampler.ctx.Err() != nil || len(sampler.frames) == 0 {
+			continue
+		}
+		frame := sampler.frames[len(sampler.frames)-1].frame
+		if frame.ViewportKey == "" || frame.ViewerRevision != req.Revision {
+			continue
+		}
+		sinks = append(sinks, func(p computerPointer) {
+			if p.ViewportKey != frame.ViewportKey || sampler.ctx.Err() != nil {
+				return
+			}
+			// Reserve space for button transitions when the observer falls behind.
+			if (p.Kind == "move" || p.Kind == "drag") && len(sampler.pointers) >= 16 {
+				return
+			}
+			select {
+			case sampler.pointers <- livePointer{req.Revision, time.Now(), p}:
+			default:
+			}
+		})
+	}
+	if len(sinks) == 0 {
+		return nil
+	}
+	return func(p computerPointer) {
+		for _, send := range sinks {
+			send(p)
+		}
+	}
+}
+
 type computerLiveSampler struct {
+	pointers     chan livePointer
 	awaitingRead bool
 	refresh      chan struct{}
 	disconnect   func()
@@ -174,7 +223,7 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 	}
 	liveCtx, stopWithCause := context.WithCancelCause(ctx)
 	cancel := func() { stopWithCause(nil) }
-	sampler := &computerLiveSampler{ctx: liveCtx, refresh: make(chan struct{}, 1), disconnect: func() { stopWithCause(errComputerViewerDisconnected) }, cancel: cancel, done: make(chan struct{}), request: request.ComputerViewerRequest}
+	sampler := &computerLiveSampler{ctx: liveCtx, pointers: make(chan livePointer, 32), refresh: make(chan struct{}, 1), disconnect: func() { stopWithCause(errComputerViewerDisconnected) }, cancel: cancel, done: make(chan struct{}), request: request.ComputerViewerRequest}
 	r.liveFrames[key] = sampler
 	r.liveWG.Add(1)
 	r.mu.Unlock()
@@ -319,6 +368,7 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 				frame.FrameID = strconv.FormatUint(sequence, 10)
 			} else {
 				frame.ResourceRef, frame.SHA256 = result.Attachments[0].ResourceRef, result.Attachments[0].SHA256
+				frame.ViewportKey = result.viewportKey
 				frame.Width, frame.Height = dimensions.Width, dimensions.Height
 			}
 			r.mu.Lock()
@@ -348,6 +398,17 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 			select {
 			case <-liveCtx.Done():
 				return
+			case event := <-sampler.pointers:
+				r.mu.RLock()
+				current := sampler.request.Revision == event.revision && len(sampler.frames) > 0 && sampler.frames[len(sampler.frames)-1].frame.ViewportKey == event.value.ViewportKey
+				r.mu.RUnlock()
+				if current && liveCtx.Err() == nil && time.Since(event.at) < time.Second {
+					frame := nextFrame()
+					frame.ViewerRevision, frame.CapturedAtMS, frame.Pointer = event.revision, event.at.UnixMilli(), &event.value
+					frame.MIMEType = ""
+					publish(frame)
+				}
+				continue
 			case <-sampler.refresh:
 				r.mu.RLock()
 				interval, _ = computerFrameInterval(sampler.request.FPS)

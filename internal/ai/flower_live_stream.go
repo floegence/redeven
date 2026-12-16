@@ -110,22 +110,24 @@ type FlowerLiveStreamEnvelope struct {
 }
 
 type FlowerComputerFrame struct {
-	Busy           bool   `json:"busy,omitempty"`
-	AssistanceKind string `json:"assistance_kind,omitempty"`
-	ViewerRevision uint64 `json:"viewer_revision"`
-	InteractionID  string `json:"interaction_id,omitempty"`
-	FrameID        string `json:"frame_id,omitempty"`
-	ErrorCode      string `json:"error_code,omitempty"`
-	ThreadID       string `json:"thread_id"`
-	SessionID      string `json:"session_id"`
-	TargetID       string `json:"target_id"`
-	ResourceRef    string `json:"resource_ref,omitempty"`
-	SHA256         string `json:"sha256,omitempty"`
-	MIMEType       string `json:"mime_type"`
-	Width          int    `json:"width,omitempty"`
-	Height         int    `json:"height,omitempty"`
-	Sequence       uint64 `json:"sequence"`
-	CapturedAtMS   int64  `json:"captured_at_ms,omitempty"`
+	ViewportKey    string           `json:"viewport_key,omitempty"`
+	Pointer        *computerPointer `json:"pointer,omitempty"`
+	Busy           bool             `json:"busy,omitempty"`
+	AssistanceKind string           `json:"assistance_kind,omitempty"`
+	ViewerRevision uint64           `json:"viewer_revision"`
+	InteractionID  string           `json:"interaction_id,omitempty"`
+	FrameID        string           `json:"frame_id,omitempty"`
+	ErrorCode      string           `json:"error_code,omitempty"`
+	ThreadID       string           `json:"thread_id"`
+	SessionID      string           `json:"session_id"`
+	TargetID       string           `json:"target_id"`
+	ResourceRef    string           `json:"resource_ref,omitempty"`
+	SHA256         string           `json:"sha256,omitempty"`
+	MIMEType       string           `json:"mime_type"`
+	Width          int              `json:"width,omitempty"`
+	Height         int              `json:"height,omitempty"`
+	Sequence       uint64           `json:"sequence"`
+	CapturedAtMS   int64            `json:"captured_at_ms,omitempty"`
 }
 
 // FlowerComputerStatus is an ephemeral, target-scoped fact for the current
@@ -148,7 +150,7 @@ func (s *Service) PublishFlowerComputerFrame(meta *session.Meta, frame FlowerCom
 	if strings.TrimSpace(frame.ThreadID) == "" {
 		return errors.New("computer frame thread is required")
 	}
-	if frame.InteractionID != "" || frame.FrameID != "" {
+	if frame.InteractionID != "" || frame.FrameID != "" || frame.Pointer != nil || frame.ViewportKey != "" {
 		return errors.New("private computer frames require an individual observer")
 	}
 	audience, ok := s.pluginEventAudience(frame.ThreadID)
@@ -321,6 +323,8 @@ type flowerLiveSubscriber struct {
 	userPublicID         string
 	queue                []*flowerLiveEncodedBatch
 	media                chan *flowerLiveEncodedBatch
+	pointers             []*flowerLiveEncodedBatch
+	lastPointerKind      string
 	queuedBytes          int
 	mediaBytes           int
 	initializing         bool
@@ -990,6 +994,39 @@ func retainFlowerLiveBatchLocked(service *Service, subscriber *flowerLiveSubscri
 
 // Media stays lossy and separate from the lifecycle queue, but its retained
 // bytes still count against the connection and global memory limits.
+func clearComputerPointersLocked(s *Service, sub *flowerLiveSubscriber) {
+	for _, batch := range sub.pointers {
+		sub.mediaBytes -= batch.bytes()
+		s.flowerLiveQueuedBytes -= batch.bytes()
+	}
+	sub.pointers = nil
+	sub.lastPointerKind = ""
+}
+
+// Pointer telemetry must never evict the PNG notification awaiting a read.
+func enqueueComputerPointerLocked(s *Service, sub *flowerLiveSubscriber, kind string, batch *flowerLiveEncodedBatch) {
+	if batch.err != nil || len(batch.data) == 0 {
+		return
+	}
+	if len(sub.pointers) >= 32 || kind == "hide" {
+		clearComputerPointersLocked(s, sub)
+	}
+	if n := len(sub.pointers); n > 0 && (kind == "move" || kind == "drag") && sub.lastPointerKind == kind {
+		cost := sub.pointers[n-1].bytes()
+		sub.mediaBytes -= cost
+		s.flowerLiveQueuedBytes -= cost
+		sub.pointers = sub.pointers[:n-1]
+	}
+	if sub.queuedBytes+sub.mediaBytes+batch.bytes() > flowerLiveEnvelopeByteLimit || s.flowerLiveQueuedBytes+batch.bytes() > flowerLiveGlobalQueuedByteLimit {
+		return
+	}
+	sub.lastPointerKind = kind
+	sub.pointers = append(sub.pointers, batch)
+	sub.mediaBytes += batch.bytes()
+	s.flowerLiveQueuedBytes += batch.bytes()
+	wakeFlowerLiveSubscriberLocked(sub)
+}
+
 func replaceFlowerLiveSubscriberMediaLocked(service *Service, subscriber *flowerLiveSubscriber, batch *flowerLiveEncodedBatch) bool {
 	if service == nil || subscriber == nil || subscriber.closed || batch == nil {
 		return false
@@ -1388,6 +1425,7 @@ func closeFlowerLiveSubscriberLocked(service *Service, subscriber *flowerLiveSub
 	service.flowerLiveQueuedBytes -= subscriber.queuedBytes + subscriber.mediaBytes
 	subscriber.queuedBytes = 0
 	subscriber.mediaBytes = 0
+	subscriber.pointers = nil
 	subscriber.initial = nil
 	subscriber.active = nil
 	subscriber.queue = nil
@@ -1569,6 +1607,10 @@ func (s *FlowerLiveStreamSubscription) Next(ctx context.Context) (*FlowerLiveStr
 				case subscriber.active = <-subscriber.media:
 					subscriber.activeAccounted = false
 				default:
+					if len(subscriber.pointers) > 0 {
+						subscriber.active, subscriber.pointers = subscriber.pointers[0], subscriber.pointers[1:]
+						subscriber.activeAccounted = false
+					}
 				}
 			}
 			subscriber.activeIndex = 0
