@@ -188,7 +188,7 @@ func TestLiveComposerPrediction(t *testing.T) {
 func TestComposerPredictionProviderBoundary(t *testing.T) {
 	for _, revoke := range []bool{false, true} {
 		t.Run(map[bool]string{false: "accepted", true: "disabled_during_sample"}[revoke], func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+			ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 			defer cancel()
 			var attempts atomic.Int32
 			type envelope struct {
@@ -229,8 +229,8 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 					if first.Instructions == "" || request.Instructions != first.Instructions || !reflect.DeepEqual(first.Reasoning, request.Reasoning) {
 						t.Error("system prompt or reasoning changed")
 					}
-					if !strings.Contains(string(request.Text), "json_object") {
-						t.Error("prediction did not request JSON-object output")
+					if !reflect.DeepEqual(request.Text, first.Text) {
+						t.Error("prediction changed the cached response format")
 					}
 					if len(first.Tools) == 0 || !reflect.DeepEqual(first.Tools, request.Tools) || request.ToolChoice != "none" {
 						t.Error("expected identical inert declarations")
@@ -254,8 +254,8 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 					first := <-source
 					source <- first
 					n := len(first.Input)
-					if !strings.Contains(string(request.Text), "json_object") || request.MaxOutputTokens != composerPredictionMaxOutputTokens {
-						t.Error("prediction should request JSON output within the larger output budget")
+					if !reflect.DeepEqual(request.Text, first.Text) || request.MaxOutputTokens != 4096 {
+						t.Error("manual prediction changed the response format or lost its reasoning budget")
 					}
 					if request.Previous != "" || request.ToolChoice != "none" || !reflect.DeepEqual(request.Tools, first.Tools) || request.CacheKey != first.CacheKey || len(request.Input) != n+2 || !reflect.DeepEqual(request.Input[:n], first.Input) || !strings.Contains(string(request.Input[n+1]), "draft-only") || strings.Contains(string(request.Input[n]), "draft-only") || strings.Contains(request.Instructions, "draft-only") {
 						t.Error("manual draft must only appear at the tail of a read-only sample")

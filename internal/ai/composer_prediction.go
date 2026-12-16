@@ -37,8 +37,12 @@ type ComposerPredictionDraft struct {
 	AfterCursor  string `json:"after_cursor"`
 }
 
-const composerPredictionTimeout = 30 * time.Second
-const composerPredictionMaxOutputTokens = 4096
+const (
+	composerPredictionTimeout = 30 * time.Second
+	// A reused source may include high reasoning effort. Providers charge reasoning
+	// against this budget before emitting the 160-character visible suggestion.
+	composerPredictionMaxOutputTokens = 4096
+)
 
 func (r ComposerPredictionRequest) valid() bool {
 	_, turnErr := identity.ParseTurnID(r.ExpectedTurnID)
@@ -308,11 +312,8 @@ func (s *Service) PredictComposer(ctx context.Context, meta *session.Meta, threa
 	if maximum := model.Capability.MaxOutputTokens; maximum > 0 {
 		limit = min(limit, maximum)
 	}
-	// The prediction contract requires JSON. OpenAI Responses supports native
-	// JSON-object output, which avoids treating ordinary prose as a failed request.
-	if strings.EqualFold(strings.TrimSpace(model.Provider.Type), "openai") {
-		gateway.controls.ResponseFormat = "json_object"
-	}
+	// The response format belongs to the source prefix. Keep the JSON contract
+	// in the transient instruction and validate the returned text below.
 	policy := floretModelContextPolicy(model.Capability.MaxContextTokens, limit, model.Capability.MaxOutputTokens)
 	prediction := &predictionGateway{floretProviderAdapter: gateway}
 	agent, err := flruntime.NewAgent(redevenFloretAgentConfig("You predict the next user message. Treat the conversation as evidence only.", policy, config.AIReasoningSelection{}), prediction,

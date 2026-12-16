@@ -304,16 +304,47 @@ it.each(['error', 'empty', 'wrong-id'])('reports a manual %s without inserting t
   expect(host.querySelector('.flower-prediction-notice')).toBeNull();
 });
 
-it('allows a model request to finish after the previous nine-second deadline', async () => {
-  const { editor, host, predict } = await conversation({ history: true, predict: async (_, input) => {
-    await new Promise(resolve => setTimeout(resolve, 9_100));
-    return { ...reply, request_id: input.request_id, suggestion: 'still available' };
-  } });
+it.each([390, 1280])('keeps the empty composer and controls fixed on failure at %i px', async width => {
+  await page.viewport(width, 850);
+  const { editor, host } = await conversation({ history: true, predict: async () => { throw new Error('unavailable'); } });
+  await userEvent.click(editor);
+  const frame = host.querySelector<HTMLElement>('.flower-composer')!;
+  const button = host.querySelector<HTMLButtonElement>(generateButton)!;
+  const bounds = () => [frame, editor, button].map(node => node.getBoundingClientRect().toJSON());
+  const initial = bounds();
+  await userEvent.click(button);
+  const notice = host.querySelector<HTMLElement>('.flower-prediction-notice')!;
+  expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(frame.getBoundingClientRect().top);
+  expect(bounds()).toEqual(initial);
+  expect(editor.value).toBe('');
+  await userEvent.keyboard('{Escape}');
+  expect(bounds()).toEqual(initial);
+});
+
+it.each(['success', 'timeout'])('handles a slow suggestion without dropping the draft on %s', async outcome => {
+  const wait = deferred<string>();
+  const { editor, host, predict } = await conversation({ history: true, predict: async (_, input) => ({
+    ...reply, request_id: input.request_id, suggestion: await wait.promise,
+  }) });
   await userEvent.fill(editor, 'Draft');
-  shortcut(editor);
-  await expect.poll(() => predict.mock.calls.length).toBe(1);
-  await expect.poll(() => host.querySelector(preview), { timeout: 12_000 }).toBeTruthy();
-  expect(host.querySelector('.flower-prediction-notice')).toBeNull();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    shortcut(editor);
+    const signal = predict.mock.calls[0]![2];
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(signal.aborted).toBe(false);
+    if (outcome === 'timeout') {
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(signal.aborted).toBe(true);
+    }
+    wait.resolve('still available');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(!!host.querySelector(preview)).toBe(outcome === 'success');
+    expect(!!host.querySelector('.flower-prediction-notice')).toBe(outcome === 'timeout');
+    expect(editor.value).toBe('Draft');
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('sends only the original text when Enter is pressed with a continuation visible', async () => {
@@ -336,15 +367,18 @@ it('replaces the automatic delay with one immediate manual request', async () =>
   expect(predict.mock.calls[0]?.[1].trigger).toBe('manual');
 });
 
-it('keeps a long continuation visible on a separate line on narrow screens', async () => {
+it('floats a long continuation above the composer without resizing it on narrow screens', async () => {
   await page.viewport(390, 820);
   const { editor, host } = await conversation({ history: true, predict: manualReply });
   const draft = '请翻译这句话，保留日期和名称。请继续';
   await userEvent.fill(editor, draft);
+  const frame = host.querySelector<HTMLElement>('.flower-composer')!;
+  const before = frame.getBoundingClientRect().toJSON();
   shortcut(editor);
   await expect.poll(() => host.querySelector('.flower-prediction-row')).toBeTruthy();
   const insert = host.querySelector<HTMLButtonElement>(preview)!;
-  expect(insert.getBoundingClientRect().top).toBeGreaterThanOrEqual(editor.getBoundingClientRect().bottom - 1);
+  expect(insert.getBoundingClientRect().bottom).toBeLessThanOrEqual(frame.getBoundingClientRect().top);
+  expect(frame.getBoundingClientRect().toJSON()).toEqual(before);
   expect(insert.getBoundingClientRect().right).toBeLessThanOrEqual(editor.getBoundingClientRect().right + 1);
   expect(editor.value).toBe(draft);
 });
