@@ -6988,9 +6988,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       isReady: envelope => envelope.kind === 'ready',
       onState: state => {
         const previous = untrack(liveSyncState).status;
+        const reconnecting = state.status === 'reconnecting' && previous !== 'reconnecting';
+        // The next handshake republishes the same error. Report the transition
+        // once, without logging the rejected frame or its reference identities.
+        if (reconnecting && state.error instanceof FlowerTurnPresentationError) {
+          console.warn('Flower live synchronization is reconnecting.', {
+            error_code: state.error.code, contract_field: state.error.field, contract_reason: state.error.reason,
+          });
+        }
         if (state.status === 'failed' && previous === 'reconnecting') { releaseNavigationReads(); detailLoader.reset(); }
         setLiveSyncState(state);
-        if ((state.status === 'reconnecting' && previous !== 'reconnecting' || canReadAfterStreamFailure(state)) && props.adapter.loadHistory) untrack(() => {
+        if ((reconnecting || canReadAfterStreamFailure(state)) && props.adapter.loadHistory) untrack(() => {
           if (state.status === 'reconnecting' && !props.embeddedConversation && threadListState() !== 'ready') {
             void refreshThreads();
           }

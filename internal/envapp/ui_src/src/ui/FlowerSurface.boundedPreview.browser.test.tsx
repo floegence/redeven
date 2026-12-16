@@ -39,40 +39,70 @@ it('hydrates published whitespace prefixes without interrupting sync or replayin
 });
 
 
-it('retains accepted content and reports safe field diagnostics for a real malformed delta', async () => {
+it('reconnects after an unscoped malformed delta without replacing accepted content or replaying work', async () => {
   const source = fixture as unknown as FlowerRuntimeCurrentView;
   const current: FlowerRuntimeCurrentView = { ...source, items: source.items!.map(item => ({ ...item, body: undefined, text: item.id + ' accepted answer' })) };
   const selected = applyFlowerRuntimeCurrentView(thread({ thread_id: current.thread_id }), current);
+  const recovered = { ...current, view_version: 2, items: current.items!.map(item => item.id === 'final' ? { ...item, text: 'Recovered answer' } : item) };
   const fail = deferred<void>();
-  const diagnostic = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const resume = deferred<void>();
+  const connections: AbortSignal[] = [];
+  const diagnostic = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const terminal = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const base = adapter();
-  try {
-    const runtime = renderSurfaceWithAdapterProps({ ...base,
-      loadThread: vi.fn(async () => ({ thread: selected, current })),
-      connectLiveStream: async function* (input) {
-        yield { schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [selected] };
+  const runtime = renderSurfaceWithAdapterProps({ ...base,
+    listThreads: async () => [selected],
+    loadThread: async () => ({ thread: selected, current }),
+    connectLiveStream: async function* ({ signal }) {
+      connections.push(signal);
+      const initial = connections.length === 1;
+      if (!initial) await resume.promise;
+      yield { schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [selected] };
+      if (initial) {
         await fail.promise;
         yield { schema_version: 3, kind: 'thread.batch', thread_id: current.thread_id,
           update: { thread_id: current.thread_id, turn_id: current.turn_id, run_id: current.run_id, base_version: 1, view_version: 2,
             facts: { activity: 'idle', attention: {}, queue_count: 0 }, items: [],
             turns: { value: [{ ...current.turns![0], intermediate_item_ids: ['private-missing-source'] }] } } };
-        if (!input.signal.aborted) await new Promise<void>(resolve => input.signal.addEventListener('abort', () => resolve(), { once: true }));
-      },
-    }, { focusThreadRequest: { request_id: 'malformed-delta', thread_id: selected.thread_id } });
-    await waitFor(() => Boolean(runtime.querySelector('[data-flower-message-id="final"]')));
-    const answer = runtime.querySelector('[data-flower-message-id="final"]');
+      } else {
+        yield { schema_version: 3, kind: 'thread.batch', thread_id: current.thread_id, current: recovered };
+      }
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+    },
+  }, { focusThreadRequest: { request_id: 'malformed-delta', thread_id: selected.thread_id } });
+  try {
+    const answer = () => runtime.querySelector('[data-flower-message-id="final"]');
+    await waitFor(() => Boolean(answer()?.textContent?.includes('final accepted answer')));
+    const accepted = answer();
     fail.resolve();
-    await waitFor(() => Boolean(runtime.querySelector('[data-flower-sync-state="failed"]')));
-    expect(runtime.querySelector('[data-flower-message-id="final"]')).toBe(answer);
-    expect(answer?.textContent).toContain('final accepted answer');
-    expect(diagnostic).toHaveBeenCalledWith('Flower live synchronization stopped.', expect.objectContaining({
-      error_code: 'flower_turn_presentation_error', contract_field: 'intermediate_item_ids', contract_reason: 'missing_item',
-    }));
-    expect(JSON.stringify(diagnostic.mock.calls)).not.toContain('private-missing-source');
+    // Hold the replacement handshake so the assertions do not race the retry timer.
+    await waitFor(() => connections.length === 2, 5000);
+    expect(connections[0].aborted).toBe(true);
+    expect(runtime.querySelector('[data-flower-sync-state="reconnecting"]')).not.toBeNull();
+    expect(answer()).toBe(accepted);
+    expect(accepted?.textContent).toContain('final accepted answer');
+    expect(runtime.textContent).not.toContain('private-missing-source');
+    resume.resolve();
+    await waitFor(() => Boolean(answer()?.textContent?.includes('Recovered answer')), 5000);
+    expect(runtime.querySelector('[data-flower-sync-state="failed"], [data-flower-sync-state="reconnecting"]')).toBeNull();
+    expect(connections).toHaveLength(2);
+    expect(connections[1].aborted).toBe(false);
     expect(base.launchTurn).not.toHaveBeenCalled();
-  } finally { diagnostic.mockRestore(); }
+    expect(terminal).not.toHaveBeenCalledWith('Flower live synchronization stopped.', expect.anything());
+    const reports = diagnostic.mock.calls.filter(([label]) => label === 'Flower live synchronization is reconnecting.');
+    expect(reports).toEqual([['Flower live synchronization is reconnecting.', {
+      error_code: 'flower_turn_presentation_error', contract_field: 'intermediate_item_ids', contract_reason: 'missing_item',
+    }]]);
+    expect(JSON.stringify([diagnostic.mock.calls, terminal.mock.calls])).not.toContain('private-missing-source');
+  } finally {
+    fail.resolve();
+    resume.resolve();
+    disposeRenderedSurface(runtime);
+    runtime.remove();
+    diagnostic.mockRestore();
+    terminal.mockRestore();
+  }
 });
-
 
 it('renders the complete published host-work history after reopening without replay', async () => {
   await page.viewport(1280, 900);

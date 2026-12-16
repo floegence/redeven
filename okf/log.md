@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-15: Verify [automatic recovery](ui/flower-failure-recovery.md#live-reading-recovery) and redacted diagnostics for invalid turn deltas.
+
 - 2026-12-15: Align [inline HTML](ui/flower-inline-media.md), [complete document limits and paged text](ui/file-preview-viewport-and-rendering.md#bounded-reads) across Redeven and [Flower files](ai/flower-task-files.md).
 
 - 2026-12-15: Document [sandbox DNS and proxy routing](ai/terminal-tool-runtime.md), [administrator diagnostics](ui/flower-setup-and-settings.md) and [live network qualification](ai/tool-permission-runtime.md#evidence).
