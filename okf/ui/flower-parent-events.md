@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower parent event timeline
 tags: [ai, flower, subagent_manage, ui]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -15,11 +15,11 @@ A parent awaiting selected child results has one in-flight wait Activity with th
 
 Published Floret v7.61.0 supplies optional parent_turn_id from canonical receipt order.
 
-Event headers keep the received time directly after the source/status in one compact row. Long source names truncate within the available width, including narrow companion surfaces. Below 16rem of available inline space, headers reflow to preserve readable status and time with enlarged text. The source-name button is the only child-navigation action; report expansion stays independent. Preserve the default header row height for disclosure anchoring. Layout uses CSS without measurement listeners, polling or extra reads.
+Reports use one Activity row with avatar, source, short label, received time and chevron. Only the source button opens the child. The rest of the row toggles inline details with the shared motion and scroll anchor. Status events have no disclosure. Long names truncate and headers reflow below 16rem.
+
+Published reading nodes can carry a summary outside the retained event page. On expansion, the queried thread's reader supplies full text by event ID, sharing in-flight reads and keeping the body with its read state. A collapsed report requests nothing. Show loading, unavailable content or a read failure inline and retry the same event in place. Preserve whitespace and selection. Release unused pending reads, ignore late responses and discard cached bodies on thread change.
 
 Explicit group expansion completes only its finite canonical receipt interval. Source notifications coalesce into the existing reader. A one-record frozen-leaf read validates ancestry before reusing settled non-interaction admission facts; unadmitted and all interaction receipts require status pages. A rejected old path triggers canonical interval replacement. Authorization and transport errors never establish ancestry. This avoids retransmitting an expanded settled archive on every source notification, without adding polling, subscriptions or a durable projection.
-
-An isolated Service/SQLite/scripted-provider browser qualification exercises actual fork, detail and report JSON through the production adapter and FlowerSurface, including read failures and restart.
 
 # Boundaries
 
@@ -27,5 +27,6 @@ An isolated Service/SQLite/scripted-provider browser qualification exercises act
 
 # Evidence
 
-- The parent-event browser suite covers inline timestamp geometry at 292/420/960 px, long names, unavailable sources, mouse/keyboard name navigation, report expansion/scroll anchoring, themes and localized disclosure controls. The prior layout fails all three new geometry cases. Existing ResizeObserver delivery diagnostics also reproduce on the unmodified baseline.
+- Browser tests cover published receipts inside and outside the current page, loading, retry, keyboard and pointer targets, scroll anchoring, themes and localized layouts.
+- The SQLite fork scenario exercises bounded history and report reads through the production adapter and FlowerSurface, including failure, restart and navigation without additional provider requests.
 - `redeven:internal/flower_ui/src/parentEvents.tsx` - Source.
