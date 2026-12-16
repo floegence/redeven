@@ -14,13 +14,17 @@ import (
 	"github.com/floegence/floret/v7/identity"
 	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/sandbox"
 	"github.com/floegence/redeven/internal/session"
 )
 
-const workspaceReviewTimeout = 15 * time.Second
+const (
+	workspaceReviewTimeout = 15 * time.Second
+	reviewToolLimit        = 16
+)
 
 const workspaceReviewPrompt = `You are an independent permission reviewer for one sandboxed tool invocation. Return exactly one JSON object with five string fields:
 {"minimum_access":"none|read|write|connect|unused|unknown","decision":"allow|ask|deny","risk":"low|medium|high|critical","authorization":"explicit|implicit|unclear|forbidden","reason":"necessary|confirmation|scope|impact|uncertain|prohibited"}
@@ -195,55 +199,7 @@ func (r *run) workspaceIntent(ctx context.Context, turn identity.TurnID, scratch
 	if err != nil {
 		return nil
 	}
-	// Bind backward pagination to one canonical leaf. A partial scan cannot
-	// establish that previous restrictions were preserved.
-	input := flruntime.ThreadItemPageInput{ThreadID: identity.ThreadID(r.threadID), Direction: flruntime.ThreadWindowBefore, Limit: 64, PreviewBytes: 8192}
-	var instructions []flruntime.ThreadItem
-	size := 0
-	for batch := 0; ; batch++ {
-		if batch >= 16 {
-			return nil
-		}
-		page, err := reader.ItemPage(ctx, scope, input)
-		if err != nil || page.ThreadID != input.ThreadID || batch == 0 && page.HasAfter {
-			return nil
-		}
-		for _, item := range slices.Backward(page.Items) {
-			switch item.Kind {
-			case flruntime.ThreadItemTool:
-				if item.TurnID == turn {
-					history.recordFileRefusal(item.Interaction)
-				}
-				if item.Activity == nil || len(history.Facts) >= 16 {
-					continue
-				}
-				when := "earlier turn"
-				if item.TurnID == turn {
-					if history.callID != "" && item.RunID == history.runID && item.Activity.ToolID == history.callID {
-						continue
-					}
-					when = "current turn"
-				}
-				history.Facts = append(history.Facts, when+": "+item.Activity.ToolName+": "+string(item.Activity.Status))
-			case flruntime.ThreadItemUser, flruntime.ThreadItemSteering:
-				size += len(item.Text)
-				if size > 32768 {
-					return nil
-				}
-				instructions = append(instructions, item)
-			}
-		}
-		if !page.HasBefore {
-			break
-		}
-		if batch == 0 {
-			input.AncestorLeafID = page.LeafID
-		}
-		if input.AncestorLeafID == "" || page.FirstItemID == "" || page.FirstItemID == input.AnchorID {
-			return nil
-		}
-		input.AnchorID = page.FirstItemID
-	}
+	instructions := r.reviewInstructions(ctx, reader, scope, turn, history)
 	slices.Reverse(history.Facts)
 	var intent []string
 	for _, item := range slices.Backward(instructions) {
@@ -277,6 +233,116 @@ func (r *run) workspaceIntent(ctx context.Context, turn identity.TurnID, scratch
 		intent = append(intent, item.Text)
 	}
 	return intent
+}
+
+func (history *reviewHistory) recordTool(turn identity.TurnID, item flruntime.ThreadItem) {
+	if item.TurnID == turn {
+		history.recordFileRefusal(item.Interaction)
+	}
+	if item.Activity == nil || len(history.Facts) >= reviewToolLimit {
+		return
+	}
+	when := "earlier turn"
+	if item.TurnID == turn {
+		if history.callID != "" && item.RunID == history.runID && item.Activity.ToolID == history.callID {
+			return
+		}
+		when = "current turn"
+	}
+	history.Facts = append(history.Facts, when+": "+item.Activity.ToolName+": "+string(item.Activity.Status))
+}
+
+func (r *run) reviewInstructions(ctx context.Context, reader flruntime.ThreadItemPageReader, scope threadquery.Scope, turn identity.TurnID, history *reviewHistory) []flruntime.ThreadItem {
+	// Read the tail once for recent tool statuses. Older assistant messages and
+	// tool results can span thousands of items between two user instructions.
+	const instructionBytes = 32 << 10
+	id := identity.ThreadID(r.threadID)
+	page, err := reader.ItemPage(ctx, scope, flruntime.ThreadItemPageInput{ThreadID: id, Direction: flruntime.ThreadWindowBefore, Limit: 64, PreviewBytes: instructionBytes})
+	if err != nil || page.ThreadID != id || page.HasAfter || len(page.Items) == 0 || page.LeafID == "" {
+		return nil
+	}
+	readItem := func(anchor string, ordinal uint64) (flruntime.ThreadItem, bool) {
+		p, err := reader.ItemPage(ctx, scope, flruntime.ThreadItemPageInput{ThreadID: id, AncestorLeafID: page.LeafID,
+			AnchorID: anchor, Direction: flruntime.ThreadWindowAround, Limit: 1, PreviewBytes: instructionBytes})
+		if err != nil || p.ThreadID != id || p.LeafID != page.LeafID || len(p.Items) != 1 || p.Items[0].ID != anchor || p.Items[0].Ordinal != ordinal {
+			return flruntime.ThreadItem{}, false
+		}
+		return p.Items[0], true
+	}
+	var instructions []flruntime.ThreadItem
+	size := 0
+	collect := func(item flruntime.ThreadItem) bool {
+		switch item.Kind {
+		case flruntime.ThreadItemTool:
+			history.recordTool(turn, item)
+		case flruntime.ThreadItemUser, flruntime.ThreadItemSteering:
+			size += len(item.Text)
+			if size > instructionBytes {
+				return false
+			}
+			instructions = append(instructions, item)
+		}
+		return true
+	}
+	for _, item := range slices.Backward(page.Items) {
+		// Floret shares a preview budget across the page. Read a long instruction
+		// individually before treating its text as incomplete.
+		if (item.Kind == flruntime.ThreadItemUser || item.Kind == flruntime.ThreadItemSteering) && item.Body != nil && item.Body.Bytes > len(item.Text) {
+			full, ok := readItem(item.ID, item.Ordinal)
+			if !ok || full.Kind != item.Kind || full.TurnID != item.TurnID {
+				return nil
+			}
+			item = full
+		}
+		if !collect(item) {
+			return nil
+		}
+	}
+	// Only skip contiguous, source-backed ranges at the same canonical leaf.
+	// Approvals stay individually addressable even after the status budget fills.
+	ranges, _ := r.threadRuntime.(flruntime.ThreadItemRangePageReader)
+	input := flruntime.ThreadItemRangePageInput{ThreadID: id, LeafID: page.LeafID, AnchorID: page.FirstItemID, Direction: flruntime.ThreadWindowBefore, Limit: 32}
+	before := page.Items[0].Ordinal
+	if before == 0 || page.HasBefore != (before > 1) || page.FirstItemID != page.Items[0].ID {
+		return nil
+	}
+	for before > 1 {
+		if ranges == nil || input.AnchorID == "" || ctx.Err() != nil {
+			return nil
+		}
+		kinds := []flruntime.ThreadItemKind{flruntime.ThreadItemThinking, flruntime.ThreadItemAssistant, flruntime.ThreadItemInteraction, flruntime.ThreadItemGoal}
+		if len(history.Facts) >= reviewToolLimit {
+			kinds = append(kinds, flruntime.ThreadItemTool)
+		}
+		input.Predicate = flruntime.ThreadWindowRange{Kinds: kinds, Exclude: flruntime.ThreadItemRangeApproval}
+		spans, err := ranges.ItemRangePage(ctx, scope, input)
+		if err != nil || len(spans) == 0 {
+			return nil
+		}
+		for _, span := range slices.Backward(spans) {
+			if span.ThreadID != id || span.LeafID != page.LeafID || span.FirstItemID == "" || span.FirstOrdinal == 0 ||
+				span.LastOrdinal != before-1 || span.FirstOrdinal > span.LastOrdinal || span.HasBefore != (span.FirstOrdinal > 1) {
+				return nil
+			}
+			before, input.AnchorID = span.FirstOrdinal, span.FirstItemID
+			needInstruction := span.Counts.User > 0 || span.Counts.Steering > 0
+			needApproval := span.TurnID == turn && span.Facts&flruntime.ThreadItemRangeApproval != 0
+			needStatus := span.Counts.Tool > 0 && len(history.Facts) < reviewToolLimit
+			if !needInstruction && !needApproval && !needStatus {
+				continue
+			}
+			if span.Matched || span.FirstOrdinal != span.LastOrdinal {
+				return nil
+			}
+			item, ok := readItem(span.FirstItemID, span.FirstOrdinal)
+			if !ok || item.TurnID != span.TurnID || (item.Kind == flruntime.ThreadItemUser) != (span.Counts.User == 1) ||
+				(item.Kind == flruntime.ThreadItemSteering) != (span.Counts.Steering == 1) ||
+				(item.Kind == flruntime.ThreadItemTool) != (span.Counts.Tool == 1) || !collect(item) {
+				return nil
+			}
+		}
+	}
+	return instructions
 }
 
 type workspaceReviewPermit struct {
@@ -318,6 +384,8 @@ func (p *workspaceReviewPermit) valid(ctx context.Context, r *run, turn identity
 		return false
 	}
 	if p.autoIntent != nil {
+		ctx, cancel := context.WithTimeout(ctx, workspaceReviewTimeout)
+		defer cancel()
 		var history reviewHistory
 		intent := r.workspaceIntent(ctx, turn, p.policy.Scratch, &history)
 		if len(intent) == 0 || *p.autoIntent != workspaceIntentHash(intent) || !slices.Equal(p.history.Prior, history.Prior) || p.refusedByUser(history) {

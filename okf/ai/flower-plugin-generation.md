@@ -3,7 +3,7 @@ type: AI Product Contract
 title: Flower plugin generation
 tags: [ai, flower, plugins, floret]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -19,7 +19,7 @@ Upstream owns doctor/build/test/package, watch, roots, candidates and sessions. 
 
 Bind one [private conversation](flower-plugin-conversations.md) and opaque workspace per draft. Page past owned/deleting/deleted roots. Preserve embed on empty reconnect. Route `/plugin` before model setup. Attach ordinary refs only to new first sends without adoption, deletion or synthetic prompts.
 
-Map authenticated `app.author` to `work_binding` ModelContextSnapshot. Floret tracks chronology. Continue over authenticated Environment HTTP. Freeze create and bind owner/user/Environment before settings. Reconcile by original request without turn replay. Separate [cwd](flower-task-files.md) from source. Admitted builds/captures can outlive disconnect under original owner/current policy. Retry preserves failed records/options and rechecks authorization and session install readiness.
+Map authenticated `app.author` to `work_binding` ModelContextSnapshot. Floret tracks chronology. Continue over authenticated Environment HTTP. Freeze create and bind owner/user/Environment before settings. Reconcile by original request without turn replay. Keep [scratch](flower-task-files.md) as the default cwd. Both [sandbox modes](tool-permission-runtime.md) allow read/write access to the active draft’s source through the current owner and thread binding. Resolve the source again at execution and reject redirects inside the private workspace. Keep siblings and parent metadata private. Admitted builds/captures can outlive disconnect under original owner/current policy. Retry preserves failed records/options and rechecks authorization and session install readiness.
 
 ## Capability references and preview facts
 

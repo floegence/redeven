@@ -186,6 +186,7 @@ func (s *Service) WorkspaceAccess(ctx context.Context, meta *session.Meta, threa
 	}
 	s.mu.Lock()
 	r := &run{endpointID: meta.EndpointID, threadID: thread, sessionMeta: meta, scope: s.scope, agentHomeDir: s.agentHomeDir, stateDir: s.stateDir, taskFiles: &s.taskFiles, permissionType: FlowerPermissionType(settings.PermissionType)}
+	r.host = runHostCapabilities{authorityThreadID: thread, pluginCreation: s.pluginCreation, workspaceGrants: &s.workspaceGrants}
 	s.mu.Unlock()
 	space, err := existingTaskFiles(r.stateDir, thread)
 	if err != nil {
@@ -278,7 +279,7 @@ func (r *run) workspaceScope(grants []WorkspaceGrant) (runPathScope, error) {
 		if resolved.RealAbs != path || !resolved.Permissions.Read {
 			return filesystemscope.ErrPathOutsideScope
 		}
-		if path != space.Scratch && !safeWorkspaceDirectory(path, state, r.agentHomeDir) {
+		if path != space.Scratch && path != base.draftSource && !safeWorkspaceDirectory(path, state, r.agentHomeDir) {
 			return filesystemscope.ErrPathOutsideScope
 		}
 		for i, root := range p.Roots {
@@ -301,9 +302,17 @@ func (r *run) workspaceScope(grants []WorkspaceGrant) (runPathScope, error) {
 	if err = add(cwd, resolved.Permissions.Write); err != nil {
 		return runPathScope{}, err
 	}
+	if base.draftSource != "" {
+		if err = add(base.draftSource, true); err != nil {
+			return runPathScope{}, err
+		}
+	}
 	for _, g := range grants {
 		switch g.Kind {
 		case "read", "write":
+			if g.Value == base.draftSource {
+				return runPathScope{}, errors.New("directory is already part of the workspace")
+			}
 			err = add(g.Value, g.Kind == "write")
 		case "connect":
 			err = sandbox.ValidateDestination(g.Value)

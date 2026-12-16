@@ -157,6 +157,156 @@ func (b pluginScopeBackend) AuthorOperation(context.Context, *session.Meta, stri
 	return nil, nil
 }
 
+func TestPluginDraftSandboxScope(t *testing.T) {
+	svc := newWorkingDirTestService(t, t.TempDir())
+	meta := workingDirTestMeta()
+	id, source, other := createSandboxDraft(t, svc, meta, "auto_approval")
+	for _, mode := range []string{"workspace", "auto_approval"} {
+		t.Run(mode, func(t *testing.T) {
+			r, err := svc.workspaceForAdmission(t.Context(), meta, SendUserTurnRequest{ThreadID: id, Options: RunOptions{PermissionType: mode}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			scope, err := r.runPathScope()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if scope.WorkingDirAbs != scope.Sandbox.Scratch || len(scope.Sandbox.Roots) != 2 {
+				t.Fatalf("unexpected workspace: %+v", scope.Sandbox)
+			}
+			file := filepath.Join(source, mode+".ts")
+			if _, err := r.toolFileWrite(t.Context(), FileWriteArgs{FilePath: file, Content: "const reasoning = false"}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := scope.ResolveExistingPath(file); err != nil {
+				t.Fatal(err)
+			}
+			if _, cwd, err := r.commandScope(r.currentPermissionType(), map[string]any{"cwd": source}); err != nil || cwd != source {
+				t.Fatalf("draft cwd %q: %v", cwd, err)
+			}
+			snapshot, err := r.collectModelContextSnapshot(t.Context(), r.currentPermissionType(), time.Now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if text := modelContextSnapshotText(snapshot); !strings.Contains(text, source) || strings.Contains(text, other) {
+				t.Fatal("unexpected model-visible source scope")
+			}
+			alias := filepath.Join(source, "alias-"+mode)
+			if err := os.Symlink(other, alias); err != nil {
+				t.Fatal(err)
+			}
+			if os.Getenv("FLOWER_NATIVE_SANDBOX_TEST") == "1" {
+				checkDraftProcess(t, scope, source, other, alias, file)
+			}
+			for _, path := range []string{other, filepath.Dir(source), alias, svc.stateDir, filepath.Dir(scope.Sandbox.Scratch), filepath.Join(source, ".env")} {
+				if _, err := scope.ResolveTargetPath(filepath.Join(path, "unexpected")); err == nil {
+					t.Errorf("unexpected access to %s", path)
+				}
+				if _, err := r.workspaceScope([]WorkspaceGrant{{Kind: "write", Value: path}}); err == nil {
+					t.Errorf("unexpected grant for %s", path)
+				}
+			}
+			if _, err := svc.WorkspaceAccess(t.Context(), meta, id, &WorkspaceAccessChange{Action: "add", Grant: WorkspaceGrant{Kind: "write", Value: source}}); err == nil {
+				t.Error("draft source persisted as an additional grant")
+			}
+			r.host.authorityThreadID = "ordinary-thread"
+			ordinary, err := r.runPathScope()
+			if err != nil || len(ordinary.Sandbox.Roots) != 1 {
+				t.Fatal("project path without a live binding granted access", err)
+			}
+			r.host.authorityThreadID = id
+			foreign := *meta
+			foreign.UserPublicID = "another-user"
+			r.sessionMeta = &foreign
+			if _, err := r.runPathScope(); err == nil {
+				t.Error("foreign user acquired draft source")
+			}
+		})
+	}
+	if err := os.Rename(source, source+"-moved"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, source); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.workspaceForAdmission(t.Context(), meta, SendUserTurnRequest{ThreadID: id, Options: RunOptions{PermissionType: "auto_approval"}}); !errors.Is(err, ErrPluginWorkspaceUnavailable) {
+		t.Fatalf("redirected source: %v", err)
+	}
+}
+
+func checkDraftProcess(t *testing.T, scope runPathScope, source, other, alias, file string) {
+	t.Helper()
+	for _, path := range []string{filepath.Join(other, "private"), filepath.Join(source, ".env"), filepath.Join(filepath.Dir(source), "metadata")} {
+		if err := os.WriteFile(path, []byte("private"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const command = `set -eu
+cd "$1"
+cat "$2" > result
+for target in .env ../metadata "$3/private" "$4/private"; do
+  if cat "$target" 2>/dev/null; then exit 41; fi
+  if (echo unexpected > "$target") 2>/dev/null; then exit 42; fi
+done`
+	launch, err := scope.Sandbox.Prepare(scope.WorkingDirAbs, []string{"/bin/sh", "-c", command, "draft", source, file, other, alias})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer launch.Close()
+	if output, err := launch.Cmd.CombinedOutput(); err != nil {
+		t.Fatalf("draft process: %v %s", err, output)
+	}
+	if data, err := os.ReadFile(filepath.Join(source, "result")); err != nil || string(data) != "const reasoning = false" {
+		t.Fatal("missing draft output", err)
+	}
+}
+
+func createSandboxDraft(t *testing.T, svc *Service, meta *session.Meta, mode string) (string, string, string) {
+	t.Helper()
+	state, err := filepath.EvalSymlinks(svc.stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := plugincreation.Open(filepath.Join(state, "drafts.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	product := plugincreation.New(store)
+	product.SetBackend(pluginScopeBackend{filepath.Join(state, "author-workspaces")})
+	svc.pluginCreation = product
+	create := func(key string) (string, plugincreation.SourceScope) {
+		draft, err := product.Create(t.Context(), meta, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		src, err := product.SourceScope(t.Context(), meta, draft.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return draft.ID, src
+	}
+	draft, source := create("current-draft")
+	_, other := create("other-draft")
+	owner, err := plugincreation.OwnerFromSession(meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := CreateThreadRequest{ClientRequestID: "draft-launch", WorkingDir: new(source.Directory), managedSource: &source, appDraftID: draft, PermissionType: mode}
+	raw, err := json.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.FreezeLaunch(t.Context(), owner, draft, req.ClientRequestID, string(raw)); err != nil {
+		t.Fatal(err)
+	}
+	thread, err := svc.CreateThreadWithOptions(t.Context(), meta, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return thread.ThreadID, source.Directory, other.Directory
+}
+
 func TestPluginDraftManagedSourceAdmissionRecoveryAndScope(t *testing.T) {
 	svc := newWorkingDirTestService(t, t.TempDir())
 	store, err := plugincreation.Open(filepath.Join(t.TempDir(), "drafts.sqlite"))

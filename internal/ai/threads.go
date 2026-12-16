@@ -970,19 +970,13 @@ func (s *Service) buildThreadCreateSettings(ctx context.Context, meta *session.M
 	if req.WorkingDir == nil && req.TessivenCanvasID == "" && req.automationWork == nil && req.appDraftID == "" {
 		workingDir = preferences.WorkingDir
 	}
-	scope := s.scope
 	if req.managedSource != nil {
-		workingDir = req.managedSource.Directory
-		scope, err = scope.WithPrivateRoot(req.managedSource.PrivateRoot, req.managedSource.Directory)
-		if err != nil {
-			return threadstore.ThreadSettings{}, err
-		}
+		_, workingDir, err = withDraftSource(s.scope, *req.managedSource)
+	} else if workingDir != "" {
+		workingDir, err = validateThreadWorkingDir(workingDir, s.scope)
 	}
-	if workingDir != "" {
-		workingDir, err = validateThreadWorkingDir(workingDir, scope)
-		if err != nil {
-			return threadstore.ThreadSettings{}, err
-		}
+	if err != nil {
+		return threadstore.ThreadSettings{}, err
 	}
 	now := time.Now().UnixMilli()
 	endpoint, namespace := strings.TrimSpace(meta.EndpointID), strings.TrimSpace(meta.NamespacePublicID)

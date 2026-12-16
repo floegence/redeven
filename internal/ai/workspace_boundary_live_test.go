@@ -49,6 +49,43 @@ func (live *liveWorkspace) wait(t *testing.T, sent SendUserTurnResponse, pending
 	return detail
 }
 
+func TestWorkspaceDraftSessionLive(t *testing.T) {
+	for _, mode := range []string{config.AIPermissionWorkspace, config.AIPermissionAutoApproval} {
+		t.Run(mode, func(t *testing.T) {
+			live := newLiveWorkspace(t, "draft", mode)
+			id, source, _ := createSandboxDraft(t, live.svc, live.meta, mode)
+			scope, err := live.svc.WorkspaceAccess(live.ctx, live.meta, id, nil)
+			if err != nil || !scope.Available || scope.Directory != scope.Scratch || len(scope.Grants) != 0 {
+				t.Fatal("unexpected draft workspace", err)
+			}
+			live.id, live.project, live.scope = id, scope.Scratch, scope
+			dir := filepath.Join(source, "ui", "src")
+			if err := os.MkdirAll(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			marker := rand.Text()
+			if err := os.WriteFile(filepath.Join(dir, "app.ts"), []byte(fmt.Sprintf("const reasoning = false // %s\n", marker)), 0600); err != nil {
+				t.Fatal(err)
+			}
+			prompt := "请查看当前应用草稿里推理开关的实现。仅调用一次终端，在默认工作目录执行 cd <当前草稿 source 绝对路径> && rg -n 'reasoning|buildPrompt' ui/src/app.ts，直接使用工作区中提供的源码路径。返回匹配行注释里的完整编号。"
+			sent := live.send(t, "draft-read", prompt, "terminal_exec")
+			detail := live.wait(t, sent, false)
+			processes := live.svc.terminalProcesses.ProcessesForRun(live.meta.EndpointID, id, sent.RunID)
+			if len(processes) != 1 || !processes[0].sandboxed || processes[0].oneShot || !strings.Contains(processes[0].command, source) || !strings.Contains(processes[0].command, "rg -n") {
+				t.Fatalf("expected one in-scope source search, got %d processes", len(processes))
+			}
+			result := processes[0].Snapshot()
+			if result.ExitCode != 0 || !strings.Contains(result.Output, marker) || !strings.Contains(qualifiedAssistantText(detail), marker) {
+				t.Fatalf("draft search result mismatch, exit=%d", result.ExitCode)
+			}
+			if len(detail.Current.Interactions) != 0 || mode == config.AIPermissionAutoApproval && (!turnAutoApproved(detail, sent.TurnID) || live.observe.reviews.Load() != 1) {
+				t.Fatal("unexpected review or manual interaction")
+			}
+			t.Logf("backend=%s reviews=%d manual=%d exit=%d", scope.Backend, live.observe.reviews.Load(), len(detail.Current.Interactions), result.ExitCode)
+		})
+	}
+}
+
 func liveNetworkChange(route string) sandbox.NetworkChange {
 	cfg := sandbox.NetworkConfig{DNS: "compatible", Resolver: "https://1.1.1.1/dns-query", Egress: route}
 	if strings.Contains(route, "://") {

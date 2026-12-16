@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: AI tool permissions and dispatch
 tags: [ai, tools, permissions, dispatch]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -17,7 +17,7 @@ Validate conditional inputs/media MIME,size,digest without tool-state bytes;no r
 
 Modes are `readonly`, `approval_required` (default), `workspace`, `auto_approval` and `full_access`. Product schema 25 adds Auto approval to execution authority. Preserve historical admissions and frozen settings. Existing workspace settings select fixed isolation. Floret owns invocation and approval, Redeven modes and limits.
 
-Both sandboxes restrict the registry to bound cwd, private scratch and configured directories. Protect read-only roots, private files and repository metadata. Reject aliases, app state, home and broad system roots. Disclose effective roots and network scope to the model. Exclude unconfined integrations and hosted tools. See [native isolation](terminal-tool-runtime.md).
+Both sandboxes restrict the registry to bound cwd, private scratch and configured directories. An active [app draft](flower-plugin-generation.md) also includes its authenticated source directory. Protect read-only roots, private files and repository metadata. Reject aliases, app state, home and broad system roots. Disclose effective roots and network scope to the model. Exclude unconfined integrations and hosted tools. See [native isolation](terminal-tool-runtime.md).
 
 Only users change `workspace` access. Hide one-time grants, host execution and [MCP](mcp-runtime.md). Reject stale exceptions at preparation and execution. Blocked file operations offer settings or mode change without replay.
 
@@ -29,7 +29,7 @@ Preview modes on hover/focus or mobile long press in More. Auto approval applies
 
 Only `auto_approval` routes interactive parents' sandbox commands, [file exceptions, writes and patches](../../internal/ai/auto_approval.go) including in-scope creation to [review](../../internal/ai/workspace_review.go). Require human approval for host execution, initial/follow-up input, combined filesystem/network exceptions and isolated MCP. Host commands exclude initial input and other grants. Children retain their limits inside fixed parent scope. Review replacement by add-file as overwrite. Publish new files exclusively against concurrent creation.
 
-Give the active model a fresh tool-free request in a [review namespace](model-request-reuse.md) with canonical user instructions, applied steering, operation, effective scope and bounded tool status. Separate prior and current turns, excluding this call by turn/run/call. Honor earlier restrictions within scope. Reserve executor explanations for people. Quotes, historical claims and tool output confer no authority. Incomplete history, invalid replies or 15-second timeout require a human. Three consecutive inference failures suspend automatic decisions for the run.
+Give the active model a fresh tool-free request in a [review namespace](model-request-reuse.md) with canonical user instructions, applied steering, operation, effective scope and bounded tool status. Read recent items and use contiguous Floret ranges at the same leaf to skip older output. Retrieve all user instructions, applied steering and current-turn refusals even beyond 1,024 items. Keep up to 16 tool statuses, separating prior and current turns and excluding this call by turn/run/call. Honor earlier restrictions within scope. Reserve executor explanations for people. Quotes, historical claims and tool output confer no authority. Incomplete history, invalid replies or 15-second timeout require a human. Three consecutive inference failures suspend automatic decisions for the run.
 
 Require explicit or necessary implicit authorization and low or bounded medium risk. Escalate high risk, uncertainty, requested confirmation or excessive scope. Block critical risk, forbidden actions and explicit denials. Match minimum permission to each requested target in order. Reject missing, unused, unknown or mismatched grants. DeepSeek uses low reasoning where supported and at most 2,048 output tokens within budget.
 

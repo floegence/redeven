@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/filesystemscope"
+	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/session"
 )
 
@@ -37,6 +40,28 @@ func (s *Service) executionWorkingDir(ctx context.Context, meta *session.Meta, s
 	return settings.EffectiveWorkingDir(scratch), nil
 }
 
+// The environment itself can live behind a volume alias. Below the private
+// root, the backend's workspace and source must resolve to that exact location.
+func withDraftSource(registry *filesystemscope.Registry, source plugincreation.SourceScope) (*filesystemscope.Registry, string, error) {
+	root, err := filepath.EvalSymlinks(source.PrivateRoot)
+	if err != nil {
+		return nil, "", err
+	}
+	dir := source.Directory
+	if rel, err := filepath.Rel(source.PrivateRoot, dir); err == nil && filepath.IsLocal(rel) {
+		dir = filepath.Join(root, rel)
+	}
+	scope, err := registry.WithPrivateRoot(root, dir)
+	if err != nil {
+		return nil, "", err
+	}
+	resolved, err := validateThreadWorkingDir(dir, scope)
+	if err != nil || resolved != dir {
+		return nil, "", filesystemscope.ErrPathOutsideScope
+	}
+	return scope, dir, nil
+}
+
 func (s *Service) executionProjectDir(ctx context.Context, meta *session.Meta, settings *threadstore.ThreadSettings) (string, error) {
 	if settings != nil && s.pluginCreation != nil {
 		source, found, err := s.pluginCreation.ThreadSourceScope(ctx, meta, settings.ThreadID)
@@ -47,11 +72,7 @@ func (s *Service) executionProjectDir(ctx context.Context, meta *session.Meta, s
 			return "", err
 		}
 		if found {
-			scope, err := s.scope.WithPrivateRoot(source.PrivateRoot, source.Directory)
-			if err != nil {
-				return "", fmt.Errorf("%w: %w", ErrPluginWorkspaceUnavailable, err)
-			}
-			directory, err := validateThreadWorkingDir(source.Directory, scope)
+			_, directory, err := withDraftSource(s.scope, source)
 			if err != nil {
 				return "", fmt.Errorf("%w: %w", ErrPluginWorkspaceUnavailable, err)
 			}

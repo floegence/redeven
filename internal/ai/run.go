@@ -3459,6 +3459,7 @@ func (r *run) selectedDirectoryAvailable() bool {
 }
 
 type runPathScope struct {
+	draftSource      string
 	OverwriteTargets []string
 	ReviewedTargets  []string
 	Extra            []WorkspaceGrant
@@ -3534,15 +3535,19 @@ func (r *run) basePathScope() (runPathScope, error) {
 			return runPathScope{}, err
 		}
 	}
+	var draftSource string
 	if r.host.pluginCreation != nil && r.host.authorityThreadID != "" {
 		source, found, err := r.host.pluginCreation.ThreadSourceScope(context.Background(), r.sessionMeta, r.host.authorityThreadID)
 		if err != nil {
 			return runPathScope{}, err
 		}
 		if found {
-			registry, err = registry.WithPrivateRoot(source.PrivateRoot, source.Directory)
+			registry, draftSource, err = withDraftSource(registry, source)
 			if err != nil {
 				return runPathScope{}, err
+			}
+			if r.threadID != r.host.authorityThreadID {
+				draftSource = ""
 			}
 		}
 	}
@@ -3564,7 +3569,7 @@ func (r *run) basePathScope() (runPathScope, error) {
 	if err != nil || resolved.RealAbs != workingDir && workingDir == r.projectDir {
 		return runPathScope{}, errInvalidWorkingDir
 	}
-	return runPathScope{Registry: registry, WorkingDirAbs: resolved.RealAbs}, nil
+	return runPathScope{Registry: registry, WorkingDirAbs: resolved.RealAbs, draftSource: draftSource}, nil
 }
 
 func mapToolCwdError(err error) error {
