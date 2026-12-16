@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Computer use safety pauses and user control
 tags: [ai, computer-use, safety, takeover]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -21,6 +21,13 @@ Use `resolveComputerInputEvidence` alone. Titles, wording, addresses and refs gr
 
 ## Answer, observe, continue or stop
 Preserve question IDs, choices and editor. Setup failure allows retry, close, answer, Stop or switching threads. Keep controls process-local.
+
+## Recover a browser connection
+A thread keeps its selected target ID across Runtime restarts. An extension may retry the confirmed transport five times with increasing delays before relying on its periodic alarm. Discovery matches the browser library and native page identity. A match without a live executor requires reselection. Recheck identity, permissions and ownership at selection and observe before further input. Never repeat an uncertain effect or substitute a similar tab.
+
+A published browser failure in the same turn can expose settings even if a question omits evidence references. This shortcut grants no authority. Recheck availability after returning from settings and before an explicit reply. Preserve drafts and reject stale results after thread, prompt or target changes.
+
+Built-in Chromium admission verifies the exact target and context. Retry only transient read-only page probes. Release failed directory connections and retain the failure stage, completed actions and cleanup outcome. Keep debugger details private.
 
 # Boundaries
 

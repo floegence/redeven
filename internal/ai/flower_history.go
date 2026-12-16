@@ -563,32 +563,69 @@ func (s *Service) flowerHistoryComputerEvidence(ctx context.Context, scope threa
 		if strings.HasPrefix(interaction.ID, "tool-input:") {
 			refs, run = []string{interaction.ToolCallID}, interaction.RunID
 		}
-		if len(refs) == 0 {
+		shortcut := len(refs) == 0
+		if shortcut && interaction.TurnID == "" {
 			continue
 		}
 		reader, ok := s.threadRuntime.(flruntime.ThreadReadingToolLinkReader)
 		if !ok {
+			if shortcut {
+				continue
+			}
 			return nil, flruntime.ErrUnsupportedStoreCapability
 		}
-		if query.Generation == 0 {
+		if query.Generation == 0 || query.Revision == 0 {
 			if window != nil {
 				query.Generation, query.Revision = window.ReadingGeneration, window.PublicationRevision
 			}
-			if query.Generation == 0 {
+			if query.Generation == 0 || query.Revision == 0 {
 				opener, ok := s.threadRuntime.(flruntime.ThreadReadingOpener)
 				if !ok {
+					if shortcut {
+						continue
+					}
 					return nil, flruntime.ErrUnsupportedStoreCapability
 				}
 				head, err := opener.OpenThread(ctx, scope, current.ThreadID, 1)
-				if err != nil {
-					return nil, err
+				if err == nil && window != nil && window.LeafID != head.Page.LeafID {
+					err = threadquery.ErrCursorInvalid
 				}
-				if window != nil && window.LeafID != head.Page.LeafID {
-					return nil, threadquery.ErrCursorInvalid
+				if err != nil {
+					if shortcut {
+						continue
+					}
+					return nil, err
 				}
 				query.Generation, query.Revision = head.Page.Generation, head.Revision
 			}
 			query.ThreadID, query.ToolNames = current.ThreadID, computerUseToolNames
+		}
+		// Missing citations may expose settings for this turn, never grant
+		// control. Use the same publication as cited evidence on live and cold opens.
+		if shortcut {
+			linkQuery := query
+			linkQuery.TurnID, linkQuery.CallID, linkQuery.RunID = interaction.TurnID, "", ""
+			linkQuery.ToolNames = []string{"computer_list_targets", "computer_select_target"}
+			// An actual selection supersedes earlier discovery and admission
+			// failures. Keep the personal browser first if both are still down.
+			linkQuery.TargetKind, linkQuery.ResourceRef = "computer_browser_ready", "selected"
+			selected, err := reader.ReadPublishedToolLinks(ctx, scope, linkQuery)
+			if err != nil {
+				continue
+			}
+			linkQuery.TargetKind = "computer_browser_source"
+			for _, source := range []string{"system", "managed"} {
+				linkQuery.ResourceRef = source
+				links, lookupErr := reader.ReadPublishedToolLinks(ctx, scope, linkQuery)
+				if lookupErr == nil && links.LatestTargetOrdinal > selected.LatestTargetOrdinal {
+					if result.browserSettings == nil {
+						result.browserSettings = make(map[string]string)
+					}
+					result.browserSettings[interaction.ID] = source
+					break
+				}
+			}
+			continue
 		}
 		query.TurnID, query.RunID = interaction.TurnID, run
 		for _, ref := range refs {
@@ -616,7 +653,7 @@ func (s *Service) flowerHistoryComputerEvidence(ctx context.Context, scope threa
 			}
 		}
 	}
-	if query.Generation == 0 {
+	if query.Generation == 0 || query.Revision == 0 {
 		return nil, nil
 	}
 	slices.SortFunc(result.Items, func(left, right flruntime.ThreadItem) int {

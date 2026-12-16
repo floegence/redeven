@@ -123,6 +123,8 @@ test('a confirmed profile reconnects after disconnect and worker restart, while 
     assert.equal((await ui({ command: 'status' })).error, 'native_host_missing');
     assert.equal(ports.length, 3, 'an unavailable Runtime must not cause a tight reconnect loop');
     assert.equal(saved.autoConnect, true, 'temporary unavailability must retain confirmed consent');
+    await new Promise(resolve => setTimeout(resolve, 800));
+    assert.equal(ports.length, 4, 'a short Runtime restart must not wait for the next 30s alarm');
     chrome.alarms.onAlarm.emit({ name: [...alarms.keys()][0] }); await ready();
     assert.equal(ports.length, 4, 'the alarm must recover when Runtime becomes available');
     assert.equal((await ui({ command: 'status' })).connected, true);

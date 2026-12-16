@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import electron from 'electron';
@@ -13,12 +13,16 @@ await session.run(async () => {
   const state = await session.directory(await mkdtemp(path.join(tmpdir(), 'viewer-')));
   await session.target(path.join(bundle, 'redeven'), state);
   const manifest = JSON.parse(await readFile(path.join(bundle, 'desktop-bundle-manifest.json'), 'utf8'));
+  // Keep the native host registration and staged extension inside this session.
+  const home = path.join(state, 'home');
+  await mkdir(home, { mode: 0o700 });
   const app = await session.launchElectron(_electron, {
     executablePath: electron,
     chromiumSandbox: true,
     args: [path.resolve('.'), '--user-data-dir=' + state + '/profile'],
     env: {
       ...process.env,
+      HOME: home,
       ELECTRON_RUN_AS_NODE: undefined,
       REDEVEN_STATE_ROOT: state,
       REDEVEN_DESKTOP_USER_DATA_ROOT: state + '/profile',
@@ -40,6 +44,6 @@ await session.run(async () => {
     }))).ok) await new Promise(resolve => setTimeout(resolve, 100));
   }, 30000, 'Runtime ready');
   const { qualifyViewer } = await import('../../internal/envapp/ui_src/scripts/checkDesktopComputerViewer.mjs');
-  await qualifyViewer(page);
+  await qualifyViewer(page, { home });
   await session.closeElectron(app);
 });

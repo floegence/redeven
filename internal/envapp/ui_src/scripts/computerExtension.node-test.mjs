@@ -487,6 +487,10 @@ test('extension binds one tab, creates background tabs, preserves login, and fai
       for (const transport of transports.values()) transport.close();
       await worker.evaluate(() => { fixtureResponses.length = 0; fixtureDisconnect(); });
       await worker.evaluate(() => fixtureWait('hello'));
+      // The first attempt races a Runtime restart. No alarm or user action
+      // should be necessary to get the next transport handshake.
+      await worker.evaluate(() => { fixtureResponses.length = 0; fixtureDisconnect(); });
+      await worker.evaluate(() => fixtureWait('hello'));
       await worker.evaluate(() => fixtureDeliver({ type: 'connection_error', code: 'extension_update_required' }));
       await popup.locator('#repair').waitFor({ state: 'visible' });
       await popup.locator('#connect-button').waitFor({ state: 'hidden' });

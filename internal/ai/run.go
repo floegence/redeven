@@ -1628,6 +1628,9 @@ func (r *run) handleToolCall(ctx context.Context, toolID string, toolName string
 			switch startup.Code {
 			case "TARGET_CONNECTION_REQUIRED", "TARGET_PERMISSION_REQUIRED", "TARGET_SETUP_REQUIRED", "TARGET_NOT_READY", "TARGET_EXECUTOR_UNAVAILABLE":
 				failure := &targetToolPolicyError{code: strings.ToLower(startup.Code)}
+				if startup.Code == "TARGET_NOT_READY" && strings.HasPrefix(startup.Reason, "browser_source_") {
+					failure.repairAction = "check_managed_browser"
+				}
 				setToolError(aitools.ClassifyError(failure), partial)
 				return outcome, nil
 			}
@@ -3417,8 +3420,14 @@ func (e *targetToolPolicyError) Error() string {
 		}
 		return "computer use requires target permissions"
 	case "target_connection_required":
+		if e.tool == "computer_list_targets" && e.repairAction == "connect_current_browser" {
+			return "No usable system browser was found during discovery."
+		}
 		return "The selected page is disconnected."
 	case "target_not_ready":
+		if e.repairAction == "check_managed_browser" {
+			return "Built-in Chromium could not initialize the selected page."
+		}
 		return "computer use target is not ready"
 	case "target_in_use":
 		return "This page or application is being used by another task."
@@ -3429,6 +3438,9 @@ func (e *targetToolPolicyError) Error() string {
 	case "target_not_allowed":
 		return "the selected target is not allowed for this Flower thread"
 	case "target_unavailable":
+		if e.repairAction == "rediscover_computer_target" {
+			return "The saved target is unavailable. This call did not start. A current target listing is required to identify the original page."
+		}
 		return "The selected page or window is unavailable."
 	case "target_observation_unavailable":
 		return "The page could not be inspected."

@@ -7,6 +7,7 @@
 - Preserve [effective summary prefixes](ai/model-context-usage-and-compaction.md#foreground-summary) with Floret v7.168.0 and Desktop RPC v9. Expose hosted search conflicts before dispatch.
 - Open [Extensions](ui/flower-extensions.md) on Plugins and group searchable Skills and MCP servers by scope and transport.
 - Pin [cli-agents 1.1.0](ai/flower-agent-plugins.md#distribution) for OpenCode and document [offline previews and responsive extension lists](ui/flower-extensions.md).
+- Clarify [browser recovery](ai/computer-use-takeover.md#recover-a-browser-connection), page reselection and settings shortcuts.
 - Remove the duplicate [Apps launcher](ui/plugin-center-interaction.md) tooltip.
 - Add [Projects](architecture/project-workspaces.md): scoped Flower conversations, [manager and specialists](architecture/project-management.md), [verified delivery](architecture/project-worker-development.md), [channels](architecture/project-channels.md), [sources](architecture/project-sources.md) and [interaction](architecture/project-interaction.md).
 - Review the corpus for the documentation cap. Keep constraints and evidence with their owners; use Git for history.

@@ -61,7 +61,7 @@ func floretComputerResources(r *run, inv fltools.Invocation[map[string]any]) (re
 	}
 	if err != nil {
 		if errors.Is(err, errTargetNotRegistered) || errors.Is(err, errTargetAmbiguous) {
-			return nil, &targetToolPolicyError{code: "target_unavailable", tool: inv.Name, target: alias, targetState: "unavailable"}
+			return nil, &targetToolPolicyError{code: "target_unavailable", tool: inv.Name, target: alias, targetState: "unavailable", repairAction: "rediscover_computer_target"}
 		}
 		return nil, err
 	}

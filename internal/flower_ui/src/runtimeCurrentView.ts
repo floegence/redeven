@@ -408,6 +408,7 @@ function runtimeInputRequest(
     ...(input.reason_code ? { reason_code: input.reason_code } : {}),
     ...(input.required_from_user ? { required_from_user: [...input.required_from_user] } : {}),
     ...(input.evidence_refs ? { evidence_refs: [...input.evidence_refs] } : {}),
+    ...(interaction.browser_settings ? { browser_settings: interaction.browser_settings } : {}),
     ...(interaction.computer_assistance ? { computer_assistance: interaction.computer_assistance } : {}),
     questions: questions.map((question) => {
       const choices = question.choices?.length ? question.choices.map((choice) => ({

@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/browserbridge"
 )
 
@@ -200,5 +202,112 @@ func TestExtensionAdmissionCancellationPreservesExistingSource(t *testing.T) {
 	}
 	if runtime.executors[id] != previous || previous.pipe.ctx.Err() != nil || len(runtime.extensionAdmissions) != 0 {
 		t.Fatal("canceled caller retired another viewer's source")
+	}
+}
+
+func TestChromeRecoveryUsesExactLiveIdentity(t *testing.T) {
+	rt, _, store, _ := computerBindingFixture(t)
+	hub, client, peer := extensionFixture(t, rt)
+	rt.extension = hub
+	tab := ComputerBrowserTab{ID: "7", NativeTargetID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", URL: "https://example.test/", Title: "Work"}
+	selected := extensionNativeTargetID(client, tab.NativeTargetID)
+	if err := store.SetComputerTarget(t.Context(), "thread-first", selected); err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		for i := 0; ; i++ {
+			raw, err := browserbridge.ReadMessage(peer, 1<<20)
+			if err != nil {
+				return
+			}
+			var command struct{ ID, Command string }
+			_ = json.Unmarshal(raw, &command)
+			if command.Command != "inventory" {
+				t.Errorf("unexpected effect %s", command.Command)
+				return
+			}
+			current := tab
+			if i > 0 {
+				current.NativeTargetID = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+			}
+			if browserbridge.WriteMessage(peer, map[string]any{"id": command.ID, "result": []ComputerBrowserTab{current}}, 1<<20) != nil {
+				return
+			}
+		}
+	}()
+	call := TargetToolCall{ThreadID: "thread-first", ToolName: "computer_list_targets", Arguments: json.RawMessage(`{"browser_source":"system"}`)}
+	inventory, err := rt.ComputerTargets(t.Context(), call, ToolTargetPolicy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ref string
+	for _, item := range inventory.Candidates {
+		if item.TargetID == selected && !item.NewTab && item.RequiresReselection {
+			ref = item.CandidateRef
+		}
+	}
+	if ref == "" {
+		t.Fatalf("original tab was lost across reconnect: %+v", inventory)
+	}
+	if _, err := rt.ResolveTarget(t.Context(), selected); err == nil {
+		t.Fatal("discovery registered an executor")
+	}
+	call.ToolName = "computer_select_target"
+	if _, err := rt.SelectComputerCandidate(t.Context(), call, ref, ToolTargetPolicy{}); ComputerSelectionErrorCode(err) != "target_selection_stale" {
+		t.Fatalf("replacement accepted: %v", err)
+	}
+	if id, _ := store.GetComputerTarget(t.Context(), call.ThreadID); id != selected {
+		t.Fatal("selection changed")
+	}
+}
+
+func TestBrowserAdmissionErrorsDistinguishManagedFromSystem(t *testing.T) {
+	for _, code := range []string{"BROWSER_SOURCE_CONNECTION_FAILED", "BROWSER_SOURCE_PROBE_FAILED", "BROWSER_SOURCE_INVENTORY_FAILED", "untrusted page details"} {
+		t.Run(code, func(t *testing.T) {
+			host, _ := browserHostFixture(t, func(w http.ResponseWriter, r *http.Request) {
+				var command struct{ ID string }
+				_ = json.NewDecoder(r.Body).Decode(&command)
+				_ = json.NewEncoder(w).Encode(map[string]string{"id": command.ID, "error": code})
+			})
+			for _, managed := range []bool{true, false} {
+				executor := NewPlaywrightTargetExecutor("", "", t.TempDir())
+				executor.sourceHost = host
+				executor.ManagedAttachment = managed
+				var failure *TargetStartupError
+				if err := executor.EnsureTargetReady(t.Context(), "page"); !errors.As(err, &failure) {
+					t.Fatalf("missing startup classification %v", err)
+				}
+				if managed {
+					want := strings.ToLower(code)
+					if !strings.HasPrefix(code, "BROWSER_") {
+						want = "browser_source_unavailable"
+					}
+					if failure.Code != "TARGET_NOT_READY" || failure.Reason != want {
+						t.Fatal(failure)
+					}
+				} else if failure.Code != "TARGET_CONNECTION_REQUIRED" || failure.Reason != "browser_connection_failed" {
+					t.Fatal(failure)
+				}
+			}
+		})
+	}
+}
+
+func TestManagedSourceFailureKeepsPartialEffectAndSettings(t *testing.T) {
+	data := map[string]any{"browser_source": "managed", "action_executed": true, "selected": false, "completed_actions": []string{"new_tab"}, "failure_stage": "source_ready", "cleanup_state": "closed", "browser_diagnostic": "browser_source_probe_failed"}
+	failure := &targetToolPolicyError{code: "target_not_ready", repairAction: "check_managed_browser"}
+	source := ToolResult{ToolID: "admit", ToolName: "computer_select_target", Status: toolResultStatusError, Error: aitools.ClassifyError(failure), Data: data}
+	result, err := floretToolResultFromFlower(nil, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fact := range []string{"TARGET_NOT_READY", "browser_source_probe_failed", "source_ready", "new_tab", "closed"} {
+		if !strings.Contains(result.Text, fact) {
+			t.Fatalf("missing %s in %s", fact, result.Text)
+		}
+	}
+	activity := string(mustMarshalComputerError(t, result.Activity))
+	if !strings.Contains(activity, "computer_browser_source") || !strings.Contains(activity, "managed") || strings.Contains(activity, "computer_assistance") {
+		t.Fatal(activity)
 	}
 }

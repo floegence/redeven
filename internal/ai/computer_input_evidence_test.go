@@ -196,3 +196,30 @@ type computerLinkRuntime struct {
 func (r computerLinkRuntime) ReadPublishedToolLinks(ctx context.Context, scope threadquery.Scope, input flruntime.ThreadReadingToolLinkInput) (flruntime.ThreadReadingToolLinks, error) {
 	return r.read(ctx, scope, input)
 }
+
+func TestComputerBrowserShortcutExpiresAfterSuccessfulSelection(t *testing.T) {
+	full, interaction := computerEvidenceFixture()
+	interaction.Input.EvidenceRefs = nil
+	full.Items = nil
+	for _, test := range []struct {
+		system, managed, selected uint64
+		want                      string
+	}{
+		{3, 0, 0, "system"}, {0, 3, 0, "managed"}, {3, 4, 5, ""}, {3, 6, 5, "managed"}, {6, 0, 5, "system"},
+	} {
+		service := Service{threadRuntime: computerLinkRuntime{read: func(ctx context.Context, scope threadquery.Scope, input flruntime.ThreadReadingToolLinkInput) (flruntime.ThreadReadingToolLinks, error) {
+			if input.TurnID != interaction.TurnID || input.Revision != 7 || input.Generation != 2 {
+				t.Fatal(input)
+			}
+			ordinal := map[string]uint64{"system": test.system, "managed": test.managed, "selected": test.selected}[input.ResourceRef]
+			return flruntime.ThreadReadingToolLinks{LatestTargetOrdinal: ordinal}, nil
+		}}}
+		evidence, err := service.flowerHistoryComputerEvidence(t.Context(), threadquery.Scope{}, full, &FlowerHistoryWindow{ReadingGeneration: 2, PublicationRevision: 7})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := projectFlowerInteraction(interaction, evidence); got.BrowserSettings != test.want || got.ComputerAssistance != nil {
+			t.Fatalf("%+v produced %q", test, got.BrowserSettings)
+		}
+	}
+}

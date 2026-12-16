@@ -76,6 +76,7 @@ type flowerPublicAttachment struct {
 	URL          string                                `json:"url,omitempty"`
 }
 type flowerPublicInteraction struct {
+	BrowserSettings    string                           `json:"browser_settings,omitempty"`
 	ID                 string                           `json:"id"`
 	TurnID             identity.TurnID                  `json:"turn_id"`
 	RunID              identity.RunID                   `json:"run_id"`
@@ -179,6 +180,9 @@ func projectFlowerInteraction(value flruntime.ThreadInteraction, evidence *Flowe
 	out := flowerPublicInteraction{ID: value.ID, TurnID: value.TurnID, RunID: value.RunID, Kind: value.Kind, ToolCallID: value.ToolCallID, Resolved: value.Resolved, Approved: value.Approved, Approval: value.Approval, Input: value.Input, Resolution: value.Resolution}
 	if evidence != nil {
 		out.ComputerAssistance = assistanceForEvidence(evidence.lookup(value))
+		if !value.Resolved && out.ComputerAssistance == nil {
+			out.BrowserSettings = evidence.browserSettings[value.ID]
+		}
 	}
 	return out
 }

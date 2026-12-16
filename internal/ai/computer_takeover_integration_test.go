@@ -21,7 +21,11 @@ import (
 )
 
 func writeComputerEvidenceQuestion(w http.ResponseWriter, flush http.Flusher, evidence, questionID, prompt, choice string) {
-	args, _ := json.Marshal(map[string]any{"evidence_refs": []string{evidence}, "questions": []any{map[string]any{"id": questionID, "header": "Continue the task", "question": prompt, "response_mode": "select_or_write", "is_secret": false, "choices": []any{map[string]any{"choice_id": "continue", "label": choice}}}}})
+	refs := []string{}
+	if evidence != "" {
+		refs = append(refs, evidence)
+	}
+	args, _ := json.Marshal(map[string]any{"evidence_refs": refs, "questions": []any{map[string]any{"id": questionID, "header": "Continue the task", "question": prompt, "response_mode": "select_or_write", "is_secret": false, "choices": []any{map[string]any{"choice_id": "continue", "label": choice}}}}})
 	item := map[string]any{"type": "function_call", "id": "fc_ask_" + evidence, "call_id": "ask_" + evidence, "name": "user_ask", "arguments": string(args)}
 	writeOpenAISSEJSON(w, flush, map[string]any{"type": "response.output_item.added", "output_index": 0, "item": item})
 	writeOpenAISSEJSON(w, flush, map[string]any{"type": "response.output_item.done", "output_index": 0, "item": item})
@@ -454,6 +458,11 @@ func TestSampledCaptchaStopsProductionProviderLoop(t *testing.T) {
 }
 
 func TestSystemBrowserConnectionAnswerDoesNotGrantOrRequireConnection(t *testing.T) {
+	t.Run("cited failure", func(t *testing.T) { checkSystemBrowserQuestion(t, "discover-system") })
+	t.Run("settings without cited evidence", func(t *testing.T) { checkSystemBrowserQuestion(t, "") })
+}
+
+func checkSystemBrowserQuestion(t *testing.T, evidence string) {
 	var calls atomic.Int32
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var body map[string]any
@@ -476,7 +485,7 @@ func TestSystemBrowserConnectionAnswerDoesNotGrantOrRequireConnection(t *testing
 			return
 		}
 		if n == 2 {
-			writeComputerEvidenceQuestion(w, flush, "discover-system", "browser_connection", "Connect Chrome or reply to choose another permitted route.", "Continue with connected browser")
+			writeComputerEvidenceQuestion(w, flush, evidence, "browser_connection", "Connect Chrome or reply to choose another permitted route.", "Continue with connected browser")
 			return
 		}
 		writeAskUserIntegrationTextResponse(w, flush, "continued", "Browser connected.")
@@ -507,6 +516,22 @@ func TestSystemBrowserConnectionAnswerDoesNotGrantOrRequireConnection(t *testing
 	view := waitForAskUserIntegrationThread(t, svc, meta, thread.ThreadID, func(v *ThreadView) bool { return v.WaitingPrompt != nil || calls.Load() > 2 })
 	if view.WaitingPrompt == nil || calls.Load() != 2 {
 		t.Fatal("connection did not stop the provider")
+	}
+	raw, err := svc.MarshalFlowerHistoryCurrent(t.Context(), meta, thread.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var current flowerPublicCurrent
+	if err := json.Unmarshal(raw, &current); err != nil || len(current.Interactions) != 1 {
+		t.Fatalf("pending question missing: %v", err)
+	}
+	prompt := current.Interactions[0]
+	if evidence == "" {
+		if prompt.BrowserSettings != "system" || prompt.ComputerAssistance != nil {
+			t.Fatalf("display-only link changed assistance: %+v", prompt)
+		}
+	} else if prompt.ComputerAssistance == nil || prompt.ComputerAssistance.Kind != "connection" || prompt.BrowserSettings != "" {
+		t.Fatalf("cited connection lost its assistance: %+v", prompt)
 	}
 	request := SubmitRequestUserInputResponseRequest{ThreadID: thread.ThreadID, Response: RequestUserInputResponse{PromptID: view.WaitingPrompt.PromptID, Answers: map[string]RequestUserInputAnswer{"browser_connection": {ChoiceID: "Continue with connected browser"}}}}
 	if _, err := svc.SubmitRequestUserInputResponse(t.Context(), meta, request); err != nil {

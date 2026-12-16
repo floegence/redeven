@@ -16,7 +16,7 @@ export function createFlowerComputerActivities(entries: Accessor<readonly Flower
       const activity = readPresentationValue(block.block);
       for (let index = 0; index < activity.items.length; index++) {
         if (!activity.items[index].target_refs?.some(ref =>
-          ref.kind === 'computer_frame' || ref.kind === 'computer_control' || ref.kind === 'computer_target')) continue;
+          ref.kind === 'computer_browser_source' || ref.kind === 'computer_frame' || ref.kind === 'computer_control' || ref.kind === 'computer_target')) continue;
         candidates.push({ item: block.block.items[index], runID: activity.run_id, turnID: activity.turn_id });
       }
     }

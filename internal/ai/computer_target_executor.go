@@ -255,6 +255,18 @@ func (e *PlaywrightTargetExecutor) executeTargetTool(ctx context.Context, call T
 	return result, nil
 }
 
+func (e *PlaywrightTargetExecutor) sourceFailure(err error) error {
+	if !e.ManagedAttachment {
+		return &TargetStartupError{Code: "TARGET_CONNECTION_REQUIRED", Reason: "browser_connection_failed"}
+	}
+	reason := "browser_source_unavailable"
+	var admission *browserAdmissionError
+	if errors.As(err, &admission) {
+		reason = admission.reason
+	}
+	return &TargetStartupError{Code: "TARGET_NOT_READY", Reason: reason}
+}
+
 func (e *PlaywrightTargetExecutor) clientLocked(ctx context.Context, targetID string) (*playwrightTargetClient, error) {
 	if strings.TrimSpace(targetID) == "" {
 		return nil, errors.New("target_id is required")
@@ -265,7 +277,7 @@ func (e *PlaywrightTargetExecutor) clientLocked(ctx context.Context, targetID st
 	if client := e.clients[targetID]; client != nil {
 		if client.host != nil {
 			if err := client.host.call(ctx, "source.ready", map[string]string{"target": targetID}, nil); err != nil {
-				return nil, &TargetStartupError{Code: "TARGET_CONNECTION_REQUIRED", Reason: "browser_connection_failed"}
+				return nil, e.sourceFailure(err)
 			}
 		}
 		return client, nil
@@ -277,7 +289,7 @@ func (e *PlaywrightTargetExecutor) clientLocked(ctx context.Context, targetID st
 		}
 		var admitted string
 		if err := e.sourceHost.call(ctx, "source.admit", descriptor, &admitted); err != nil {
-			return nil, &TargetStartupError{Code: "TARGET_CONNECTION_REQUIRED", Reason: "browser_connection_failed"}
+			return nil, e.sourceFailure(err)
 		}
 		if admitted != targetID {
 			return nil, errors.New("browser source admission provenance mismatch")

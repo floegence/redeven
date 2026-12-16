@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -312,6 +313,13 @@ func (host *browserSourceHost) callObserved(ctx context.Context, method string, 
 	}
 	if reply.Error != "" {
 		reason = "helper_rejected"
+		if method == "source.admit" {
+			switch reply.Error {
+			case "BROWSER_SOURCE_CONNECTION_FAILED", "BROWSER_SOURCE_IDENTITY_CHANGED", "BROWSER_SOURCE_DISCONNECTED", "BROWSER_SOURCE_PROBE_FAILED", "BROWSER_SOURCE_PAGE_TIMEOUT", "BROWSER_SOURCE_INVENTORY_FAILED", "BROWSER_SOURCE_ALREADY_ADMITTED":
+				reason = strings.ToLower(reply.Error)
+				return &browserAdmissionError{reason}
+			}
+		}
 		return errors.New("browser host rejected command")
 	}
 	if result != nil {
@@ -341,3 +349,8 @@ func (host *browserSourceHost) Close() error {
 	})
 	return nil
 }
+
+// Only closed, page-content-free helper codes cross the host boundary.
+type browserAdmissionError struct{ reason string }
+
+func (e *browserAdmissionError) Error() string { return e.reason }

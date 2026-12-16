@@ -747,6 +747,7 @@ export type FlowerInputRequestQuestion = Readonly<{
 }>;
 
 export type FlowerInputRequest = Readonly<{
+  browser_settings?: 'system' | 'managed';
   computer_assistance?: Readonly<{ kind: string; target_id?: string; tool_call_id: string }>;
   prompt_id: string;
   message_id: string;
@@ -1099,6 +1100,7 @@ export type FlowerRuntimeCurrentItem = Readonly<{
 }>;
 
 export type FlowerRuntimeInteraction = Readonly<{
+  browser_settings?: FlowerInputRequest['browser_settings'];
   computer_assistance?: FlowerInputRequest['computer_assistance'];
   id: string;
   turn_id: string;
@@ -1792,7 +1794,7 @@ export type FlowerTargetDescriptor = Readonly<{
 export type FlowerComputerCandidate = Readonly<{
   candidate_ref: string; target_id?: string; kind: string; display_name: string;
   profile_name?: string; title?: string; url?: string; app_bundle_id?: string;
-  state: string; new_tab?: boolean;
+  state: string; new_tab?: boolean; requires_reselection?: boolean;
 }>;
 export type FlowerComputerInventory = Readonly<{
   browser_source?: 'auto' | 'system' | 'managed'; connection_required?: boolean;

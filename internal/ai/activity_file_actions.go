@@ -181,7 +181,7 @@ func sanitizeActivityTargetRefsValue(value any) []any {
 			case "computer_app":
 				allowed = (ComputerAccess{Apps: []string{resource}}).Validate() == nil
 			case "computer_browser_source":
-				allowed = resource == "system"
+				allowed = resource == "system" || resource == "managed"
 			case "computer_desktop_setup":
 				allowed = resource == "xvfb-main"
 			case "computer_foreground":

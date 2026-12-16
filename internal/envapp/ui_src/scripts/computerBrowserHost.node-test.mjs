@@ -3,10 +3,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import { once } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import test from 'node:test';
 import { chromium } from 'playwright';
-import { createComputerBrowserHost } from './computerBrowserHost.mjs';
+import { admittedPage, createComputerBrowserHost } from './computerBrowserHost.mjs';
 
 test('the Runtime host shares one connection, isolates pending navigation, and fences private Flower control', { timeout: 30000 }, async t => {
   let navigationStarted, finishNavigation;
@@ -22,8 +22,24 @@ test('the Runtime host shares one connection, isolates pending navigation, and f
   await once(server, 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;
   const directory = await mkdtemp(path.join(tmpdir(), 'redeven-shared-browser-'));
+  t.after(async () => { server.closeAllConnections(); server.close(); });
   const context = await chromium.launchPersistentContext(directory, { headless: true, args: ['--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'] });
-  const port = (await readFile(path.join(directory, 'DevToolsActivePort'), 'utf8')).split('\n')[0];
+  let host;
+  const connect = chromium.connectOverCDP.bind(chromium);
+  t.after(async () => {
+    chromium.connectOverCDP = connect;
+    finishNavigation?.();
+    await host?.close();
+    await context.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  let port;
+  for (let attempt = 0; !port; attempt++) {
+    try { port = (await readFile(path.join(directory, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+    if (!port && attempt >= 100) throw new Error('DevTools port was not published');
+    if (!port) await new Promise(resolve => setTimeout(resolve, 25));
+  }
   const endpoint = `http://127.0.0.1:${port}`;
   const pages = [await context.newPage(), await context.newPage(), await context.newPage()];
   const descriptors = [];
@@ -34,18 +50,21 @@ test('the Runtime host shares one connection, isolates pending navigation, and f
     await probe.detach();
     descriptors.push({ id: `source-${index}`, endpoint, tab: targetInfo.targetId, context: targetInfo.browserContextId || 'default' });
   }
-  const connect = chromium.connectOverCDP.bind(chromium);
+  // Inject one attach race on the real, already-created page. The helper
+  // must find it without opening or navigating a second tab.
+  const attach = context.newCDPSession.bind(context);
+  let attempts = 0;
+  context.newCDPSession = async page => {
+    if (page === pages[0] && ++attempts === 1) throw new Error('attachment pending');
+    return attach(page);
+  };
+  try {
+    assert.equal(await admittedPage(context.browser(), descriptors[0].tab, descriptors[0].context), pages[0]);
+    assert.equal(attempts, 2);
+  } finally { context.newCDPSession = attach; }
   let connections = 0;
   chromium.connectOverCDP = (...args) => { connections++; return connect(...args); };
-  const host = await createComputerBrowserHost({});
-  t.after(async () => {
-    chromium.connectOverCDP = connect;
-    finishNavigation?.();
-    await host.close();
-    await context.close();
-    server.closeAllConnections(); server.close();
-    await rm(directory, { recursive: true, force: true });
-  });
+  host = await createComputerBrowserHost({});
   await Promise.all([host.admit(descriptors[0]), host.admit(descriptors[0]), host.admit(descriptors[1])]);
   assert.equal(connections, 1, 'Flower sources reuse the Runtime browser connection');
   await assert.rejects(host.admit({ ...descriptors[0], id: 'alias' }), /BROWSER_SOURCE_ALREADY_ADMITTED/u);
@@ -143,4 +162,68 @@ test('missing sources return a confirmed pre-dispatch rejection', async () => {
       assert.equal(result.screenshot, undefined);
     }
   } finally { await host.close(); }
+});
+
+function pageAdmissionFixture(probe) {
+  const browser = new EventEmitter();
+  const context = new EventEmitter();
+  const page = { context: () => context, isClosed: () => false };
+  browser.contexts = () => [context];
+  context.pages = () => [page];
+  const targetInfo = { type: 'page', targetId: 'A', browserContextId: 'work' };
+  browser.newBrowserCDPSession = async () => ({ send: async () => ({ targetInfo }), detach: async () => {} });
+  context.newCDPSession = async () => ({ send: () => probe(targetInfo), detach: async () => {} });
+  return { browser, context, page };
+}
+
+test('page admission recovers a transient identity probe without creating another page', async () => {
+  let probes = 0;
+  const { browser, context, page } = pageAdmissionFixture(targetInfo => {
+    if (++probes === 1) throw new Error('temporary session failure');
+    return { targetInfo };
+  });
+  assert.equal(await admittedPage(browser, 'A', 'work'), page);
+  assert.equal(probes, 2);
+  assert.equal(context.listenerCount('page'), 0);
+  assert.equal(browser.listenerCount('disconnected'), 0);
+});
+
+test('a wrong browser context and a lost transport retire admission observers', async () => {
+  let attempts = 0;
+  const { browser, context } = pageAdmissionFixture(() => {
+    attempts++;
+    throw new Error('pending');
+  });
+  await assert.rejects(admittedPage(browser, 'A', 'other'), /BROWSER_SOURCE_IDENTITY_CHANGED/u);
+  assert.equal(attempts, 0);
+  const pending = admittedPage(browser, 'A', 'work');
+  await new Promise(resolve => setImmediate(resolve));
+  browser.emit('disconnected');
+  await assert.rejects(pending, /BROWSER_SOURCE_DISCONNECTED/u);
+  await new Promise(resolve => setTimeout(resolve, 130));
+  assert.equal(attempts, 1);
+  assert.equal(context.listenerCount('page'), 0);
+  assert.equal(browser.listenerCount('disconnected'), 0);
+});
+
+test('a failed directory initialization releases the connection and allows a clean new admission', async t => {
+  const connect = chromium.connectOverCDP;
+  const host = await createComputerBrowserHost({});
+  const sessions = [];
+  t.after(async () => { chromium.connectOverCDP = connect; await host.close(); });
+  chromium.connectOverCDP = async () => {
+    const browser = new EventEmitter();
+    browser.closed = false;
+    browser.isConnected = () => !browser.closed;
+    browser.newBrowserCDPSession = async () => { throw new Error('private debugger endpoint'); };
+    browser.close = async () => { browser.closed = true; };
+    sessions.push(browser);
+    return browser;
+  };
+  const descriptor = { id: 'source', endpoint: 'fixture', tab: 'a'.repeat(32), context: 'work', managed: true };
+  for (let i = 1; i <= 2; i++) {
+    await assert.rejects(host.admit(descriptor), /BROWSER_SOURCE_INVENTORY_FAILED/u);
+    assert.equal(sessions.length, i);
+    assert.ok(sessions.every(browser => browser.closed));
+  }
 });

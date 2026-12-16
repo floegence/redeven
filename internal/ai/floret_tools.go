@@ -1621,6 +1621,9 @@ func floretActivityForToolResult(r *run, result ToolResult) (*fltools.ActivityPr
 				activity.Chips = append(activity.Chips, fltools.ActivityChip{Kind: "computer_result", Label: "result", Value: value})
 			}
 			if rawPayload["selected"] == true {
+				if kind := anyToString(rawPayload["target_kind"]); toolName == "computer_select_target" && (kind == "browser.connected" || kind == "browser.managed") {
+					activity.TargetRefs = append(activity.TargetRefs, fltools.ActivityTargetRef{Kind: "computer_browser_ready", ResourceRef: "selected", Label: "Browser selected"})
+				}
 				activity.Chips = append(activity.Chips, fltools.ActivityChip{Kind: "computer_result", Label: "result", Value: "selected"})
 			}
 			if computerActivityBlankPage(rawPayload) {
@@ -1629,6 +1632,10 @@ func floretActivityForToolResult(r *run, result ToolResult) (*fltools.ActivityPr
 		}
 		if mode := anyToString(rawPayload["execution_mode"]); mode == "foreground" || mode == "background" {
 			activity.Chips = append(activity.Chips, fltools.ActivityChip{Kind: "execution_mode", Label: "mode", Value: mode})
+		}
+		if status == toolResultStatusError && rawPayload["browser_source"] == "managed" && rawPayload["failure_stage"] != nil {
+			activity.TargetRefs = append(activity.TargetRefs, fltools.ActivityTargetRef{Kind: "computer_browser_source", ResourceRef: "managed", Label: "Built-in browser"})
+			activity.Chips = append(activity.Chips, fltools.ActivityChip{Kind: "browser_diagnostic", Label: "Built-in browser", Value: "initialization_failed", Tone: "warning"})
 		}
 		if rawPayload["browser_installation_required"] == true || rawPayload["connection_required"] == true || rawPayload["desktop_setup_required"] == true || rawPayload["safety"] != nil {
 			if rawPayload["browser_installation_required"] == true {

@@ -415,9 +415,10 @@ async function connect(name, label, remember = false) {
       }
     })();
   });
-  port.postMessage({ type: 'hello', protocol_version: 9, profile_id: profile.id, profile_name: profile.name });
   try {
+    port.postMessage({ type: 'hello', protocol_version: 9, profile_id: profile.id, profile_name: profile.name });
     await handshake;
+    resetReconnect();
     if (remember) await chrome.storage.local.set({ autoConnect: true });
     await ensureReconnectAlarm();
     notifyConnectionChanged();
@@ -431,15 +432,31 @@ async function ensureReconnectAlarm() {
   if (!await chrome.alarms.get(reconnectAlarm)) await chrome.alarms.create(reconnectAlarm, { periodInMinutes: 0.5 });
 }
 
+// A waking worker can outlive a Runtime restart. Keep the alarm for worker
+// eviction and long outages, and bridge short restarts with one bounded burst.
+let retryTimer, retryCount = 0;
+function resetReconnect() {
+  clearTimeout(retryTimer);
+  retryTimer = undefined;
+  retryCount = 0;
+}
+function retryTransport() {
+  if (retryTimer !== undefined || retryCount >= 5) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = undefined;
+    void schedule(restoreConnection);
+  }, 500 * 2 ** retryCount++);
+}
+
 async function restoreConnection() {
   const saved = await chrome.storage.local.get(['profile', 'nativeName', 'autoConnect']);
-  if (saved.autoConnect !== true) { await chrome.alarms.clear(reconnectAlarm); return; }
+  if (saved.autoConnect !== true) { resetReconnect(); await chrome.alarms.clear(reconnectAlarm); return; }
   await ensureReconnectAlarm();
   if (native || ready) return;
   // This restores only the confirmed host transport. Runtime still owns every
   // tab binding and permission; cancelled commands are never replayed.
   try { await connect(saved.nativeName, saved.profile?.name); }
-  catch { /* The classified connection error remains available to the popup. */ }
+  catch { if (lastError !== 'extension_update_required') retryTransport(); }
 }
 
 chrome.alarms.onAlarm.addListener(alarm => {
@@ -452,6 +469,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   // Only this extension's own UI can confirm a host or disable reconnection.
   if (sender.id !== chrome.runtime.id || sender.url?.split('#')[0] !== chrome.runtime.getURL('popup.html')) return false;
   const run = async () => {
+    if (message.command === 'connect' || message.command === 'disconnect') resetReconnect();
     if (message.command === 'connect') await connect(message.nativeHost, message.profileName, true);
     else if (message.command === 'disconnect') {
       await chrome.storage.local.set({ autoConnect: false });

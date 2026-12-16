@@ -16,18 +16,19 @@ import (
 // Candidates are short-lived discovery facts, not grants or a second selection
 // store. Only the Runtime can turn their opaque references into connections.
 type ComputerCandidate struct {
-	CandidateRef  string `json:"candidate_ref"`
-	TargetID      string `json:"target_id,omitempty"`
-	Kind          string `json:"kind"`
-	DisplayName   string `json:"display_name"`
-	ProfileName   string `json:"profile_name,omitempty"`
-	Title         string `json:"title,omitempty"`
-	URL           string `json:"url,omitempty"`
-	AppBundleID   string `json:"app_bundle_id,omitempty"`
-	ApplicationID string `json:"application_id,omitempty"`
-	OpenerTabID   string `json:"opener_tab_id,omitempty"`
-	State         string `json:"state"`
-	NewTab        bool   `json:"new_tab,omitempty"`
+	CandidateRef        string `json:"candidate_ref"`
+	TargetID            string `json:"target_id,omitempty"`
+	Kind                string `json:"kind"`
+	DisplayName         string `json:"display_name"`
+	ProfileName         string `json:"profile_name,omitempty"`
+	Title               string `json:"title,omitempty"`
+	URL                 string `json:"url,omitempty"`
+	AppBundleID         string `json:"app_bundle_id,omitempty"`
+	ApplicationID       string `json:"application_id,omitempty"`
+	OpenerTabID         string `json:"opener_tab_id,omitempty"`
+	State               string `json:"state"`
+	RequiresReselection bool   `json:"requires_reselection,omitempty"`
+	NewTab              bool   `json:"new_tab,omitempty"`
 }
 
 type ComputerTargetInventory struct {
@@ -322,8 +323,9 @@ func (r *ComputerUseRuntime) ComputerTargets(ctx context.Context, call TargetToo
 		}
 		for _, tab := range tabs {
 			var targetID string
+			var recoverable bool
 			if connection.ExtensionProfileID != "" {
-				targetID = r.extensionTabTargetID(connection.ExtensionProfileID, tab.ID)
+				targetID, recoverable = r.extensionTabTargetID(connection.ExtensionProfileID, tab, selected)
 			} else {
 				endpoint := connection.CDPURL
 				if connection.ManagedProfileID != "" {
@@ -339,8 +341,11 @@ func (r *ComputerUseRuntime) ComputerTargets(ctx context.Context, call TargetToo
 				continue
 			}
 			target := TargetDescriptor{ID: targetID, Ready: true}
-			view := ComputerCandidate{TargetID: targetID, Kind: profile.kind, DisplayName: computerBrowserDisplayName(profile), ProfileName: profileName, Title: tab.Title, URL: tab.URL, OpenerTabID: tab.OpenerTabID, State: r.computerTargetState(target, call.ThreadID)}
+			view := ComputerCandidate{TargetID: targetID, RequiresReselection: recoverable, Kind: profile.kind, DisplayName: computerBrowserDisplayName(profile), ProfileName: profileName, Title: tab.Title, URL: tab.URL, OpenerTabID: tab.OpenerTabID, State: r.computerTargetState(target, call.ThreadID)}
 			tabConnection := connection
+			if connection.ExtensionProfileID != "" {
+				tabConnection.nativeTargetID = tab.NativeTargetID
+			}
 			tabConnection.NewTab, tabConnection.TabID, tabConnection.TabTitle, tabConnection.TabURL = false, tab.ID, tab.Title, tab.URL
 			if err := r.appendComputerCandidate(&inventory, call.ThreadID, view, &tabConnection); err != nil {
 				return inventory, err
@@ -377,16 +382,28 @@ func (r *ComputerUseRuntime) browserTargetHasInventory(targetID string) bool {
 	}
 }
 
-func (r *ComputerUseRuntime) extensionTabTargetID(profileID, tabID string) string {
+// A new transport has no executors. A matching library and native page can
+// identify the saved resource but do not authorize or bind it during discovery.
+func (r *ComputerUseRuntime) extensionTabTargetID(profileID string, tab ComputerBrowserTab, selected string) (string, bool) {
+	client, err := r.extensionClient(profileID)
+	if err != nil {
+		return "", false
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	for id, executor := range r.executors {
-		if e, ok := executor.(*extensionTargetExecutor); ok && e.client.profile.ID == profileID && e.tabID == tabID {
-			return id
+		if e, ok := executor.(*extensionTargetExecutor); ok && e.client == client && e.tabID == tab.ID && e.nativeTargetID == tab.NativeTargetID {
+			return id, false
 		}
 	}
-	return ""
+	if len(tab.NativeTargetID) == 32 && selected != "" && client.profile.LibraryID != "" {
+		if _, err := hex.DecodeString(tab.NativeTargetID); err == nil && extensionNativeTargetID(client, tab.NativeTargetID) == selected {
+			return selected, true
+		}
+	}
+	return "", false
 }
+
 func (r *ComputerUseRuntime) managedTabTargetID(endpoint, tabID string) string {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -432,7 +449,7 @@ func (r *ComputerUseRuntime) SelectComputerCandidate(ctx context.Context, call T
 			tabs, tabsErr := r.candidateBrowserTabs(ctx, connection)
 			matched := false
 			for _, tab := range tabs {
-				if tab.ID == connection.TabID && tab.URL == connection.TabURL && tab.Title == connection.TabTitle {
+				if tab.ID == connection.TabID && tab.URL == connection.TabURL && tab.Title == connection.TabTitle && (connection.ExtensionProfileID == "" || tab.NativeTargetID == connection.nativeTargetID) {
 					matched = true
 					break
 				}
@@ -442,7 +459,23 @@ func (r *ComputerUseRuntime) SelectComputerCandidate(ctx context.Context, call T
 			}
 		}
 		if candidate.view.TargetID != "" {
+			if candidate.view.RequiresReselection {
+				store := r.computerStore(ctx)
+				if store == nil {
+					return target, &targetToolPolicyError{code: "target_selection_stale"}
+				}
+				saved, readErr := store.GetComputerTarget(ctx, call.ThreadID)
+				if readErr != nil {
+					return target, readErr
+				}
+				if saved != candidate.view.TargetID {
+					return target, &targetToolPolicyError{code: "target_selection_stale"}
+				}
+			}
 			target, err = r.ResolveTarget(ctx, candidate.view.TargetID)
+			if candidate.view.RequiresReselection && errors.Is(err, errTargetNotRegistered) {
+				target, err = TargetDescriptor{ID: candidate.view.TargetID}, nil
+			}
 			if err == nil && r.computerTargetState(target, call.ThreadID) == "in_use" {
 				return target, computerTargetFailure(call, "TARGET_IN_USE")
 			}
@@ -464,7 +497,10 @@ func (r *ComputerUseRuntime) SelectComputerCandidate(ctx context.Context, call T
 			createdTarget = target
 		}
 	} else {
-		if candidate.view.TargetID == "" {
+		if candidate.view.Kind == "desktop.screen" && candidate.view.State == "permission_required" {
+			return target, &targetToolPolicyError{code: "target_permission_required"}
+		}
+		if candidate.view.TargetID == "" || candidate.view.Kind == "desktop.screen" && candidate.view.State == "setup_required" {
 			return target, &targetToolPolicyError{code: "target_setup_required"}
 		}
 		target, err = r.ResolveTarget(ctx, candidate.view.TargetID)
@@ -480,6 +516,9 @@ func (r *ComputerUseRuntime) SelectComputerCandidate(ctx context.Context, call T
 	}
 	if err != nil {
 		return target, err
+	}
+	if candidate.view.TargetID != "" && candidate.view.TargetID != target.ID {
+		return target, &targetToolPolicyError{code: "target_selection_stale"}
 	}
 	if !targetAllowedByPolicy(policy, target.ID) {
 		return target, computerTargetFailure(call, "TARGET_NOT_ALLOWED")
@@ -633,6 +672,16 @@ func (r *run) execComputerManagement(ctx context.Context, toolID, toolName strin
 			return toolExecutionOutput{Payload: map[string]any{"selected": false, "action_executed": true, "state": application.state, "candidates": application.candidates}}, application.cause
 		}
 		payload := map[string]any{"selected": false}
+		var startup *TargetStartupError
+		if candidateErr == nil && candidate.view.Kind == "browser.managed" && errors.As(err, &startup) {
+			payload["browser_source"] = "managed"
+			payload["failure_stage"] = "initialization"
+			payload["browser_diagnostic"] = strings.ToLower(BrowserErrorCode(startup))
+			switch startup.Reason {
+			case "browser_source_connection_failed", "browser_source_identity_changed", "browser_source_disconnected", "browser_source_probe_failed", "browser_source_page_timeout", "browser_source_inventory_failed", "browser_source_already_admitted", "browser_source_unavailable", "browser_launch_timeout", "browser_launch_failed", "browser_handshake_missing", "browser_handshake_invalid", "browser_host_handshake_invalid":
+				payload["browser_diagnostic"] = startup.Reason
+			}
+		}
 		var created *computerTabCreatedError
 		if errors.As(err, &created) {
 			if created.stage != "" {

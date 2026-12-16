@@ -414,15 +414,8 @@ func TestExtensionUnavailableEventRetiresExactTabBeforeNextReply(t *testing.T) {
 	}
 }
 
-func TestExtensionAutonomousConversationsCreateIndependentBackgroundTabs(t *testing.T) {
-	host, _, store, _ := computerBindingFixture(t)
-	hub, client, peer := extensionFixture(t, host)
-	host.extension = hub
-	sourceHost, _ := browserHostFixture(t, func(w http.ResponseWriter, r *http.Request) {
-		var request struct{ ID, Method string }
-		_ = json.NewDecoder(r.Body).Decode(&request)
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": request.ID, "result": map[string]any{"result": map[string]any{"selected": true}, "safety": map[string]any{"level": "routine", "safe_to_capture": false, "safe_to_send_to_model": false}}})
-	})
+func serveExtensionCarrier(t *testing.T, sourceHost *browserSourceHost) {
+	t.Helper()
 	directory, listener := extensionTestListener(t)
 	sourceHost.directory = directory
 	go func() {
@@ -442,6 +435,112 @@ func TestExtensionAutonomousConversationsCreateIndependentBackgroundTabs(t *test
 			}()
 		}
 	}()
+}
+
+func TestChromeRecoveryRebindsOnlyTheSavedNativePage(t *testing.T) {
+	host, _, store, _ := computerBindingFixture(t)
+	hub, client, peer := extensionFixture(t, host)
+	host.extension = hub
+	original := ComputerBrowserTab{ID: "7", NativeTargetID: strings.Repeat("a", 32), URL: "https://fixture.test/", Title: "Work"}
+	other := original
+	other.ID, other.NativeTargetID = "8", strings.Repeat("b", 32)
+	tabs := []ComputerBrowserTab{other, original}
+	saved := extensionNativeTargetID(client, original.NativeTargetID)
+	const thread = "thread-first"
+	ctx := computerPermissionContext(t, "full_access")
+	if err := store.SetComputerTarget(ctx, thread, saved); err != nil {
+		t.Fatal(err)
+	}
+	var bindings atomic.Int32
+	source, _ := browserHostFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		var cmd struct{ ID, Method string }
+		_ = json.NewDecoder(r.Body).Decode(&cmd)
+		var result any = true
+		switch cmd.Method {
+		case "source.inventory":
+			result = tabs
+		case "source.ready", "source.remove":
+		case "source.admit":
+			result = saved
+		case "source.tool":
+			result = map[string]any{"result": map[string]any{"selected": true}, "safety": map[string]any{"level": "routine"}}
+		default:
+			t.Errorf("unexpected source operation %s", cmd.Method)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": cmd.ID, "result": result})
+	})
+	serveExtensionCarrier(t, source)
+	host.browserHost = source
+	go func() {
+		for {
+			raw, err := browserbridge.ReadMessage(peer, 1<<20)
+			if err != nil {
+				return
+			}
+			var cmd struct {
+				ID, Command string
+				Arguments   map[string]string
+			}
+			_ = json.Unmarshal(raw, &cmd)
+			var result any = true
+			switch cmd.Command {
+			case "inventory":
+				result = tabs
+			case "bind":
+				if cmd.Arguments["tab_id"] != original.ID || cmd.Arguments["native_target_id"] != original.NativeTargetID {
+					t.Error("reselected a same-title replacement")
+				}
+				bindings.Add(1)
+				result = map[string]any{"tab_id": original.ID, "native_target_id": original.NativeTargetID, "title": original.Title, "binding": "12345678-1234-1234-1234-123456789abc", "created": true}
+			case "unbind":
+			default:
+				t.Errorf("unexpected native action %s", cmd.Command)
+			}
+			if browserbridge.WriteMessage(peer, map[string]any{"id": cmd.ID, "result": result}, 1<<20) != nil {
+				return
+			}
+		}
+	}()
+	call := TargetToolCall{ThreadID: thread, ToolName: "computer_list_targets", Arguments: json.RawMessage("{\"browser_source\":\"system\"}")}
+	check := func(reselect bool) string {
+		t.Helper()
+		inventory, err := host.ComputerTargets(ctx, call, ToolTargetPolicy{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range inventory.Candidates {
+			if item.TargetID == saved && item.RequiresReselection == reselect && item.State == "ready" {
+				return item.CandidateRef
+			}
+		}
+		t.Fatalf("missing exact page %+v", inventory)
+		return ""
+	}
+	ref := check(true)
+	if bindings.Load() != 0 {
+		t.Fatal("discovery performed a bind")
+	}
+	selection := TargetToolCall{ThreadID: thread, ToolName: "computer_select_target"}
+	target, err := host.SelectComputerCandidate(ctx, selection, ref, ToolTargetPolicy{})
+	if err != nil || target.ID != saved || !target.Ready {
+		t.Fatalf("selection failed %+v %v", target, err)
+	}
+	check(false)
+	if bindings.Load() != 1 {
+		t.Fatal("binding count", bindings.Load())
+	}
+}
+
+func TestExtensionAutonomousConversationsCreateIndependentBackgroundTabs(t *testing.T) {
+	host, _, store, _ := computerBindingFixture(t)
+	hub, client, peer := extensionFixture(t, host)
+	host.extension = hub
+	sourceHost, _ := browserHostFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		var request struct{ ID, Method string }
+		_ = json.NewDecoder(r.Body).Decode(&request)
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": request.ID, "result": map[string]any{"result": map[string]any{"selected": true}, "safety": map[string]any{"level": "routine", "safe_to_capture": false, "safe_to_send_to_model": false}}})
+	})
+	serveExtensionCarrier(t, sourceHost)
 	host.browserHost = sourceHost
 	done := make(chan struct{})
 	created := 0

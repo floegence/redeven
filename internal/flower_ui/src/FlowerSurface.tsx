@@ -85,6 +85,8 @@ import { FlowerWorkspaceAccessDialog } from './FlowerWorkspaceAccess';
 import { FlowerActivityRows } from './FlowerActivityRows';
 import type { FlowerSettingsPage } from '../../settings_ui/src/settingsSession';
 import { useSettingsPanelHost } from '../../settings_ui/src/SettingsPanelHost';
+import { FlowerComputerBrandIcon } from './FlowerComputerIdentity';
+import { FlowerBrowserRecovery, browserFailureSource } from './FlowerBrowserRecovery';
 import { FlowerComputerConnections, type FlowerRequestedComputerAccess } from './FlowerComputerConnections';
 import { computerAssistance } from './computerAssistance';
 import { desktopRepairPrompt } from './computerDesktopRepair';
@@ -8683,11 +8685,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return createMemo(() => timeline().entries);
   }
   const selectedTimelineEntries = createTimelineEntries(selectedThread, parentEventReading);
+  const [browserCheckRevision, refreshBrowserCheck] = createSignal(0);
   const [computerDialog, setComputerDialog] = createSignal<'settings' | 'connection' | 'installation' | 'desktop_setup' | null>(null);
   const [settingsComputerThreadID, setSettingsComputerThreadID] = createSignal('');
   const [computerSettingsAdapter, setComputerSettingsAdapter] = createSignal<FlowerSurfaceAdapter>();
   const connectionsOpen = () => computerUseEnabled() && !props.adapter.openComputerSettings && computerDialog() !== null;
   createEffect(on(computerDialog, (value, previous) => {
+    if (!value && previous && !props.adapter.openComputerSettings) refreshBrowserCheck(n => n + 1);
     if (value && !previous) setComputerSettingsAdapter(props.createComputerSettingsAdapter?.() ?? props.adapter);
   }));
   createEffect(on(computerDialog, value => { if (value) setSettingsComputerThreadID(trimString(selectedThreadID())); }));
@@ -8700,7 +8704,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     void props.adapter.openComputerSettings(threadID, kind).then(async () => {
       if (surfaceDisposed || selectedThreadID() !== threadID || selectedInputRequest()?.prompt_id !== promptID) return;
       const request = selectedInputRequest();
-      if ((kind === 'connection' || kind === 'installation') && request && isToolOriginComputerInput(request)) {
+      refreshBrowserCheck(n => n + 1);
+      if (kind === 'installation' && request && isBrowserInstallInput(request) && isToolOriginComputerInput(request)) {
         const question = request.questions[0], choice = question?.choices?.[0];
         if (question && choice) { selectInputChoice(question,choice); await submitInputRequest(); }
       }
@@ -8880,6 +8885,25 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setComputerResponseSubmitting(false); setComputerResponseCommitting(false); setComputerResponseError(''); setComputerViewFailed(false);
   });
   const computerActivities = createFlowerComputerActivities(selectedTimelineEntries);
+  // The optional settings shortcut is not evidence for the pending question.
+  // Never infer a control request or an answer from prose or a prior turn.
+  const pendingBrowserFailure = createMemo(() => {
+    const request = selectedInputRequest();
+    if (!computerUseEnabled() || !request || (!props.adapter.computerManagement && !props.adapter.openComputerSettings)) return;
+    if (isBrowserConnectionInput(request)) return 'system';
+    if (request.computer_assistance || request.tool_name !== 'user_ask') return;
+    let fallback: 'managed' | undefined;
+    const activities = computerActivities();
+    for (let index = activities.length - 1; index >= 0; index--) {
+      const { turnID, item } = activities[index];
+      if (!turnID || turnID !== request.message_id) continue;
+      const failure = browserFailureSource(item);
+      if (failure === 'system') return failure;
+      if (failure === 'managed') fallback = failure;
+      if (item.status === 'success' && item.target_refs?.some(ref => ref.kind === 'computer_target')) return fallback;
+    }
+    return request.browser_settings ?? fallback;
+  });
   const selectedComputerStage = createMemo<FlowerComputerStageSnapshot | null>(() => {
     if (!computerUseEnabled()) return null;
     const activities = computerActivities();
@@ -10435,6 +10459,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       choice_id: choice.choice_id,
       text: questionDraft(question.id).text,
     });
+  };
+
+  // Offer an explicit, labelled reply only for a single empty public text
+  // field. Never choose a model-defined option or overwrite a user's draft.
+  const canReplyConnected = (request: FlowerInputRequest) => {
+    const [question] = request.questions;
+    return request.tool_name === 'user_ask' && request.questions.length === 1 && !!question
+      && !question.is_secret && questionMode(question) === 'write' && !questionDraft(question.id).text;
   };
 
   const selectInputCustomAnswer = (question: FlowerInputRequestQuestion) => {
@@ -12218,7 +12250,37 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             </nav>
           </Show>
           </Show>
+          <Show when={composerSurface && pendingBrowserFailure() === 'managed'}>
+            <div class="flower-browser-recovery" data-browser-recovery="managed">
+              <FlowerComputerBrandIcon kind="chromium" />
+              <div class="flower-browser-recovery-copy" role="status">
+                <strong>{copy().computer.managed}</strong>
+                <div>{copy().computer.managedInitFailed}</div>
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => setComputerDialog('installation')}>{copy().computer.browserSettings}</Button>
+            </div>
+          </Show>
+          <Show when={composerSurface && pendingBrowserFailure() === 'system'}>
+            <FlowerBrowserRecovery threadID={selectedThreadID()} promptID={inputRequest().prompt_id}
+              management={props.adapter.computerManagement} copy={copy().computer} revision={browserCheckRevision()}
+              mutable={props.adapter.canMutate !== false && !surfaceReadOnly() && selectedDecisionAvailable() && !inputRequestIsSubmitting()}
+              settings={connected => setComputerDialog(connected ? 'settings' : 'connection')}
+              continueLabel={canReplyConnected(inputRequest()) ? copy().computer.replyConnected : copy().chat.computerContinueCheck}
+              onContinue={isToolOriginComputerInput(inputRequest()) && isBrowserConnectionInput(inputRequest()) ? () => {
+                const request = inputRequest();
+                if (request.prompt_id !== selectedInputRequest()?.prompt_id || !selectedDecisionAvailable() || inputRequestIsSubmitting()) return;
+                const question = request.questions[0], choice = question?.choices?.[0];
+                if (question && choice) { selectInputChoice(question, choice); void submitInputRequest(); }
+              } : canReplyConnected(inputRequest()) ? () => {
+                const request = inputRequest();
+                if (request.prompt_id !== selectedInputRequest()?.prompt_id || !canReplyConnected(request)
+                  || !selectedDecisionAvailable() || pendingThreadSelection() || inputRequestIsSubmitting()) return;
+                updateInputText(request.questions[0], copy().computer.connected);
+                void submitInputRequest();
+              } : undefined} />
+          </Show>
           <Show when={isComputerAssistanceInput(inputRequest())}>
+            <Show when={!(composerSurface && pendingBrowserFailure() === 'system')}>
             <div class="flower-computer-control-heading">
               <span class="flower-computer-control-icon" aria-hidden="true"><MonitorPointer class="h-4 w-4" /></span>
               <div class="flower-computer-control-copy">
@@ -12230,6 +12292,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 <Show when={selectedComputerStage()?.target}><p class="flower-computer-control-hint">{selectedComputerStage()?.target}</p></Show>
               </div>
             </div>
+            </Show>
             <Show when={computerControlError() || computerViewFailed() || computerResponseError()}>
               <div class="flower-computer-control-notice" role="alert">
                 <AlertCircle class="h-4 w-4" aria-hidden="true" />
@@ -12251,7 +12314,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               <Button variant="secondary" data-computer-control-action="take" disabled={computerResponseSubmitting() || !computerObserverID() || !computerCurrentVerified() || !props.adapter.inputComputerControl || (privateControlRequested() && computerStageOpen() && computerControlReady() && !computerControlError() && !computerViewFailed())} onClick={(event) => takeComputerControl(event.currentTarget)}>{computerControlDisconnected() ? copy().chat.computerResumeControl : privateControlRequested() && computerControlReady() && !computerControlError() && !computerViewFailed() ? copy().chat.computerControlTaken : copy().chat.computerTakeControl}</Button>
               </Show>
               <Show when={selectedComputerAssistance().kind === 'installation'}><Button variant="primary" disabled={!selectedDecisionAvailable() || inputRequestIsSubmitting()} onClick={() => setComputerDialog('installation')}>{copy().computer.browserInstallTitle}</Button></Show>
-              <Show when={selectedComputerAssistance().kind === 'connection'}><Button variant="primary" disabled={!selectedDecisionAvailable() || inputRequestIsSubmitting()} onClick={() => setComputerDialog('connection')}>{copy().computer.connectionTitle}</Button></Show>
+              <Show when={selectedComputerAssistance().kind === 'connection' && !(composerSurface && pendingBrowserFailure() === 'system')}><Button variant="primary" disabled={!selectedDecisionAvailable() || inputRequestIsSubmitting()} onClick={() => setComputerDialog('connection')}>{copy().computer.connectionTitle}</Button></Show>
               <Show when={isToolOriginComputerInput(inputRequest()) && selectedComputerAssistance().kind !== 'desktop_setup' && selectedComputerAssistance().kind !== 'connection' && selectedComputerAssistance().kind !== 'installation'}><Button variant="primary" icon={selectedComputerAssistance().kind === 'access' || selectedComputerAssistance().kind === 'authorized' ? Check : Refresh} data-computer-control-action={selectedComputerAssistance().kind === 'access' ? 'grant' : 'return'} disabled={!selectedDecisionAvailable() || inputRequestIsSubmitting() || (selectedComputerAssistance().kind === 'access' && !props.adapter.computerManagement)} loading={inputRequestIsSubmitting()} onClick={() => {
                 const question = inputRequest().questions.find((question) => question.id === 'computer_control');
                 const choice = question?.choices?.[0];
@@ -13866,6 +13929,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               {activityRowContent}
             </button>
           </Show>
+          <Show when={!privateRow && computerUseEnabled() && (props.adapter.computerManagement || props.adapter.openComputerSettings) && timeline().thread_id === selectedThreadID() && browserFailureSource(item())} keyed>{source => (
+            <Button size="sm" variant="ghost" data-browser-failure={source} onClick={() => setComputerDialog(source === 'managed' ? 'installation' : 'connection')}>
+              {source === 'managed' ? copy().computer.browserSettings : copy().computer.chromeTitle}
+            </Button>
+          )}</Show>
           {fileActionButtons(rowFileAction, rowAttachmentPreviewTarget)}
         </div>
         <Show when={!committed && (subagentOperation() || compactReports())}>
@@ -17223,7 +17291,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           const request = selectedInputRequest();
           if ((!isBrowserConnectionInput(request) && !isBrowserInstallInput(request)) || !request) return;
           setComputerDialog(null);
-          if (!isToolOriginComputerInput(request)) return;
+          if (!isToolOriginComputerInput(request) || isBrowserConnectionInput(request)) return;
           const question = request.questions[0], choice = question.choices?.[isBrowserInstallInput(request) && enabled === false ? 1 : 0];
           if (!choice) return;
           selectInputChoice(question, choice);

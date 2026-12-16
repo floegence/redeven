@@ -7178,6 +7178,16 @@ button.flower-chat-md-link {
 }
 
 .flower-computer-control-panel { gap: 0.875rem; }
+.flower-browser-recovery { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block: 0.375rem; padding: 0.625rem 0.75rem; border: 1px solid var(--border); border-radius: var(--floe-radius-control); background: var(--floe-well); }
+.flower-browser-recovery > .flower-computer-brand { width: 1.25rem; height: 1.25rem; }
+.flower-browser-recovery-copy { display: grid; flex: 1 1 11rem; min-width: 0; color: var(--muted-foreground); font-size: var(--floe-type-supporting); line-height: 1.5; }
+.flower-browser-recovery-copy strong { color: var(--foreground); font-weight: 600; }
+.flower-browser-status { display: inline-block; width: 0.4375rem; height: 0.4375rem; margin-inline-end: 0.375rem; border-radius: 50%; background: var(--warning, #d97706); vertical-align: 0.1em; }
+.flower-browser-recovery[data-ready="true"] .flower-browser-status { background: var(--success, #059669); }
+.flower-browser-recovery-copy > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.flower-browser-recovery-pages { display: flex; flex: 1 0 100%; min-width: 0; align-items: center; gap: 0.5rem; }
+.flower-browser-recovery-pages select { flex: 1; min-width: 0; height: 2rem; padding-inline: 0.5rem; color: var(--foreground); background: var(--background); border: 1px solid var(--border); border-radius: var(--floe-radius-sm); font-size: var(--floe-type-supporting); }
+.flower-browser-recovery-pages select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .flower-computer-control-heading { display: flex; align-items: flex-start; gap: 0.75rem; }
 .flower-computer-control-icon { display: grid; place-items: center; flex: 0 0 2rem; height: 2rem; border-radius: 0.625rem; background: var(--muted); color: var(--foreground); }
 .flower-computer-control-copy { display: grid; min-width: 0; gap: 0.25rem; }

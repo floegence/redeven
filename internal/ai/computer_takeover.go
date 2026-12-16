@@ -76,7 +76,9 @@ type computerInputEvidence struct {
 }
 
 type FlowerComputerEvidence struct {
-	view *computerView
+	// Settings links are display-only and never participate in lookup or grants.
+	browserSettings map[string]string
+	view            *computerView
 	flruntime.ThreadView
 	latest map[computerTurnTarget]uint64
 }

@@ -6,45 +6,71 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { createComputerBrowserSource, createExtensionBrowserSource } from './computerBrowserSource.mjs';
 
-async function admittedPage(browser, tab, contextID) {
+export async function admittedPage(browser, tab, contextID) {
   // Runtime creation and Playwright page readiness travel through different
   // debugger sessions. Subscribe before probing, so their event ordering does
   // not turn a freshly created page into a missing target.
+  const contexts = browser.contexts();
+  const inspected = new Set();
+  const retries = new Set();
+  let finished = false, identityFailed = false;
   let resolvePage, rejectPage;
   const ready = new Promise((resolve, reject) => { resolvePage = resolve; rejectPage = reject; });
-  const seen = new Set();
   const inspect = page => {
-    if (seen.has(page)) return;
-    seen.add(page);
-    void (async () => {
+    if (finished || inspected.has(page)) return;
+    inspected.add(page);
+    const probeIdentity = async attempt => {
+      if (finished || page.isClosed()) return;
       let probe;
       try {
         probe = await page.context().newCDPSession(page);
         const { targetInfo } = await probe.send('Target.getTargetInfo');
-        if (targetInfo.targetId === tab && (targetInfo.browserContextId || 'default') === contextID) resolvePage(page);
-      } catch { /* A different page can close while the directory is read. */ }
-      finally { await probe?.detach().catch(() => {}); }
-    })();
+        if (targetInfo.targetId !== tab) return;
+        if ((targetInfo.browserContextId || 'default') !== contextID) rejectPage(new Error('BROWSER_SOURCE_IDENTITY_CHANGED'));
+        else if (!page.isClosed()) resolvePage(page);
+      } catch {
+        // The page event can race debugger attachment. Retry only read-only
+        // identification on this exact Page, never target creation or input.
+        if (finished || page.isClosed()) return;
+        if (attempt >= 4) { identityFailed = true; return; }
+        const retry = setTimeout(() => {
+          retries.delete(retry);
+          void probeIdentity(attempt + 1);
+        }, 100 * 2 ** attempt);
+        retries.add(retry);
+      } finally { await probe?.detach().catch(() => {}); }
+    };
+    void probeIdentity(0);
   };
-  const unavailable = () => rejectPage(new Error('BROWSER_SOURCE_UNAVAILABLE'));
-  const contexts = browser.contexts();
-  for (const context of contexts) context.on('page', inspect);
-  browser.on('disconnected', unavailable);
-  const timer = setTimeout(unavailable, 20000);
-  let inventory;
-  try {
-    inventory = await browser.newBrowserCDPSession();
-    const { targetInfo } = await inventory.send('Target.getTargetInfo', { targetId: tab });
-    if (targetInfo.type !== 'page' || (targetInfo.browserContextId || 'default') !== contextID) throw new Error('BROWSER_SOURCE_UNAVAILABLE');
-    for (const context of contexts) for (const page of context.pages()) inspect(page);
-    return await ready;
-  } finally {
+  const disconnected = () => rejectPage(new Error('BROWSER_SOURCE_DISCONNECTED'));
+  browser.on('disconnected', disconnected);
+  const timer = setTimeout(() => rejectPage(new Error(identityFailed ? 'BROWSER_SOURCE_PROBE_FAILED' : 'BROWSER_SOURCE_PAGE_TIMEOUT')), 20000);
+  const verify = async () => {
+    let inventory;
+    try {
+      inventory = await browser.newBrowserCDPSession();
+      if (finished) return;
+      const { targetInfo } = await inventory.send('Target.getTargetInfo', { targetId: tab });
+      if (targetInfo.targetId !== tab || targetInfo.type !== 'page' || (targetInfo.browserContextId || 'default') !== contextID) {
+        rejectPage(new Error('BROWSER_SOURCE_IDENTITY_CHANGED'));
+        return;
+      }
+      if (finished) return;
+      for (const context of contexts) {
+        context.on('page', inspect);
+        for (const page of context.pages()) inspect(page);
+      }
+    } catch { rejectPage(new Error('BROWSER_SOURCE_INVENTORY_FAILED')); }
+    finally { await inventory?.detach().catch(() => {}); }
+  };
+  void verify();
+  try { return await ready; }
+  finally {
+    finished = true;
     clearTimeout(timer);
+    for (const retry of retries) clearTimeout(retry);
     for (const context of contexts) context.off('page', inspect);
-    browser.off('disconnected', unavailable);
-    // Install a handler even when the exact target inventory failed first.
-    void ready.catch(() => {});
-    await inventory?.detach().catch(() => {});
+    browser.off('disconnected', disconnected);
   }
 }
 
@@ -83,24 +109,34 @@ export async function createComputerBrowserHost(options) {
   const connection = endpoint => {
     if (!connections.has(endpoint)) {
       const work = chromium.connectOverCDP(endpoint, { timeout: 20000, noDefaults: true }).then(async browser => {
-        const directory = await browser.newBrowserCDPSession();
-        directories.set(endpoint, directory);
-        const inventory = new Set(); setNativeDirectory(endpoint, inventory);
-        const remember = ({ targetInfo }) => {
-          if (targetInfo.type !== 'page') return;
-          try {
-            inventory.add(nativeIdentity(targetInfo.targetId)); lineage.observe(nativeScope, targetInfo.targetId, targetInfo.openerId);
-          }
-          catch { void browser.close(); }
-        };
-        directory.on('Target.targetCreated', remember);
-        directory.on('Target.targetInfoChanged', remember);
-        directory.on('Target.targetDestroyed', ({ targetId }) => { inventory.delete(targetId); reconcileNative(); });
-        await directory.send('Target.setDiscoverTargets', { discover: true, filter: [{ type: 'page', exclude: false }, { exclude: true }] });
-        return browser;
-      });
+        try {
+          const directory = await browser.newBrowserCDPSession();
+          directories.set(endpoint, directory);
+          const inventory = new Set(); setNativeDirectory(endpoint, inventory);
+          const remember = ({ targetInfo }) => {
+            if (targetInfo.type !== 'page') return;
+            try {
+              inventory.add(nativeIdentity(targetInfo.targetId)); lineage.observe(nativeScope, targetInfo.targetId, targetInfo.openerId);
+            }
+            catch { void browser.close(); }
+          };
+          directory.on('Target.targetCreated', remember);
+          directory.on('Target.targetInfoChanged', remember);
+          directory.on('Target.targetDestroyed', ({ targetId }) => { inventory.delete(targetId); reconcileNative(); });
+          await directory.send('Target.setDiscoverTargets', { discover: true, filter: [{ type: 'page', exclude: false }, { exclude: true }] });
+          if (!browser.isConnected()) throw new Error('BROWSER_SOURCE_DISCONNECTED');
+          return browser;
+        } catch {
+          // Release the CDP client even if directory setup failed before
+          // the connection could acquire its normal disconnect listener.
+          const disconnected = !browser.isConnected();
+          await browser.close().catch(() => {});
+          throw new Error(disconnected ? 'BROWSER_SOURCE_DISCONNECTED' : 'BROWSER_SOURCE_INVENTORY_FAILED');
+        }
+      }, () => { throw new Error('BROWSER_SOURCE_CONNECTION_FAILED'); });
       connections.set(endpoint, work);
       void work.then(browser => browser.on('disconnected', () => {
+        if (connections.get(endpoint) !== work) return;
         connections.delete(endpoint);
         directories.delete(endpoint);
         for (const source of sources.values()) if (source.descriptor.endpoint === endpoint) retire(source,'browser_disconnected');
