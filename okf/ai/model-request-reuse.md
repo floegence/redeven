@@ -15,12 +15,19 @@ Adapters cannot broaden it.
 
 Full input always owns estimates and fingerprints.
 
-Official OpenAI Responses and Chat Completions requests use a deterministic,
+OpenAI Responses and official OpenAI Chat Completions requests use a deterministic,
 URL-safe prompt cache key bounded to 64 ASCII characters. Redeven derives it
 from Floret's namespace and the provider, normalized endpoint and account
-identity without sending those values in plaintext. Disabled reuse and
-non-official endpoints do not receive this key. A key-format change creates a
-new provider cache namespace; it does not change canonical conversation state.
+identity without sending those values in plaintext. Disabled reuse suppresses this key. Custom API-key endpoints configured as
+`openai` receive it on Responses. Generic `openai_compatible` endpoints do not.
+
+## Composer predictions
+
+[Composer predictions](../ui/flower-conversation-preferences.md) use a separately authorized gateway. Floret checks the completed source, model route and canonical history against the latest request. A match reuses its system prompt, reasoning, ordered declarations and prompt namespace. The prediction instruction follows the source answer. A changed model, missing checkpoint or ephemeral overlay uses isolated sampling without declarations.
+
+Local OpenAI Responses transports send `tool_choice: "none"` with retained definitions. Only the OpenAI API-key protocol can retain an enabled native search declaration on a sample. Generic compatible routes omit hosted tools. Other transports that cannot disable execution receive no definitions. Floret rejects tool output. Only locally validated Responses history may restore native items. Sampling never sends a remote continuation ID or changes the next ordinary request's state.
+
+Service logs distinguish prefix selection from reported cache reads and include the outcome and elapsed time. Missing counts are distinct from zero. Divide reported reads by total input tokens across measured samples. Suggestions and request contents stay out of these metrics and thread usage totals.
 
 ## Workspace review
 

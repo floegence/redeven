@@ -9601,15 +9601,15 @@
         "title": "Model request reuse",
         "type": "AI Runtime Contract"
       },
-      "body_length": 3477,
+      "body_length": 4722,
       "summary": "Floret owns reuse decisions/canonical state; Redeven runs one prepared request/Responses consumer. Failure follows ordinary turn recovery; supplemental context never enables reuse. Runtime/Desktop epoch 68 and model-source RPC v4 preserve Floret's effective request reuse policy.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Adapters cannot broaden it.\n\nFull input always owns estimates and fingerprints.\n\nOfficial OpenAI Responses and Chat Completions requests use a deterministic,\nURL-safe prompt cache key bounded to 64 ASCII characters. Redeven derives it\nfrom Floret's namespace and the provider, normalized endpoint and account\nidentity without sending those values in plaintext. Disabled reuse and\nnon-official endpoints do not receive this key. A key-format change creates a\nnew provider cache namespace; it does not change canonical conversation state.\n\n## Workspace review\n\nEach [Auto approval review](tool-permission-runtime.md) uses the active provider with a separate request, scope and attempt. The cache routing hint hashes the review instructions, provider, model and environment principal. An explicit cache-off control suppresses the hint. Providers such as DeepSeek decide prefix hits from the rendered input. The static policy precedes current user instructions and operation evidence. Each request supplies its own complete scope, with permission arguments represented once. Review receives bounded canonical user instructions and tool status facts. Provider continuation, tool execution and reuse of earlier grants are disabled.\n\n`Service.FlowerLiveMetrics().WorkspaceReviews` counts requests, elapsed time and native usage reports separately over the service lifetime. Uncached input, cache reads and cache writes are disjoint. Output includes reasoning exactly once. Divide cache reads by the sum of the three input counters for a token-weighted rate when the denominator is positive. Interrupted requests can lack a report. These auxiliary counters do not enter Floret's thread totals, latest request or context pressure.\n\n## Responses continuation configuration\n`config.AIProvider.EffectiveResponsesContinuation` is the sole provider-level decision. Complete canonical input remains available when the ID is omitted.\n\nNo gateway-specific retry or alternative history owner is introduced.\n\n## Cache usage presentation\nThe existing context tooltip shows the latest completed request and cumulative session cache hit rates. Recent counters project Floret's canonical confirmed usage directly and clear with its existing model/compaction boundaries. Historical cumulative usage is neither rewritten nor backfilled.",
-          "char_count": 2311
+          "body": "Adapters cannot broaden it.\n\nFull input always owns estimates and fingerprints.\n\nOpenAI Responses and official OpenAI Chat Completions requests use a deterministic,\nURL-safe prompt cache key bounded to 64 ASCII characters. Redeven derives it\nfrom Floret's namespace and the provider, normalized endpoint and account\nidentity without sending those values in plaintext. Disabled reuse suppresses this key. Custom API-key endpoints configured as\n`openai` receive it on Responses. Generic `openai_compatible` endpoints do not.\n\n## Composer predictions\n\n[Composer predictions](../ui/flower-conversation-preferences.md) use a separately authorized gateway. Floret checks the completed source, model route and canonical history against the latest request. A match reuses its system prompt, reasoning, ordered declarations and prompt namespace. The prediction instruction follows the source answer. A changed model, missing checkpoint or ephemeral overlay uses isolated sampling without declarations.\n\nLocal OpenAI Responses transports send `tool_choice: \"none\"` with retained definitions. Only the OpenAI API-key protocol can retain an enabled native search declaration on a sample. Generic compatible routes omit hosted tools. Other transports that cannot disable execution receive no definitions. Floret rejects tool output. Only locally validated Responses history may restore native items. Sampling never sends a remote continuation ID or changes the next ordinary request's state.\n\nService logs distinguish prefix selection from reported cache reads and include the outcome and elapsed time. Missing counts are distinct from zero. Divide reported reads by total input tokens across measured samples. Suggestions and request contents stay out of these metrics and thread usage totals.\n\n## Workspace review\n\nEach [Auto approval review](tool-permission-runtime.md) uses the active provider with a separate request, scope and attempt. The cache routing hint hashes the review instructions, provider, model and environment principal. An explicit cache-off control suppresses the hint. Providers such as DeepSeek decide prefix hits from the rendered input. The static policy precedes current user instructions and operation evidence. Each request supplies its own complete scope, with permission arguments represented once. Review receives bounded canonical user instructions and tool status facts. Provider continuation, tool execution and reuse of earlier grants are disabled.\n\n`Service.FlowerLiveMetrics().WorkspaceReviews` counts requests, elapsed time and native usage reports separately over the service lifetime. Uncached input, cache reads and cache writes are disjoint. Output includes reasoning exactly once. Divide cache reads by the sum of the three input counters for a token-weighted rate when the denominator is positive. Interrupted requests can lack a report. These auxiliary counters do not enter Floret's thread totals, latest request or context pressure.\n\n## Responses continuation configuration\n`config.AIProvider.EffectiveResponsesContinuation` is the sole provider-level decision. Complete canonical input remains available when the ID is omitted.\n\nNo gateway-specific retry or alternative history owner is introduced.\n\n## Cache usage presentation\nThe existing context tooltip shows the latest completed request and cumulative session cache hit rates. Recent counters project Floret's canonical confirmed usage directly and clear with its existing model/compaction boundaries. Historical cumulative usage is neither rewritten nor backfilled.",
+          "char_count": 3556
         },
         {
           "id": "boundaries",
@@ -9645,6 +9645,12 @@
           "path": "ai/tool-permission-runtime.md",
           "concept_id": "ai.tool-permission-runtime",
           "title": "AI tool permissions and dispatch"
+        },
+        {
+          "label": "Composer predictions",
+          "path": "ui/flower-conversation-preferences.md",
+          "concept_id": "ui.flower-conversation-preferences",
+          "title": "Flower personal conversation preferences"
         }
       ],
       "backlinks": [
@@ -9664,6 +9670,12 @@
           "label": "Redeven OKF Bundle",
           "path": "index.md",
           "title": "Redeven OKF Bundle"
+        },
+        {
+          "label": "Flower personal conversation preferences",
+          "path": "ui/flower-conversation-preferences.md",
+          "concept_id": "ui.flower-conversation-preferences",
+          "title": "Flower personal conversation preferences"
         }
       ]
     },
@@ -22675,15 +22687,15 @@
         "title": "Flower personal conversation preferences",
         "type": "UI Contract"
       },
-      "body_length": 4855,
+      "body_length": 5022,
       "summary": "Explicit model, directory and model-owned reasoning choices are remembered per authenticated namespace, endpoint and user. The originating surface consumes its authoritative response/settings revision without reloading shared model resources; other surfaces refresh persisted preferences.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Ownership and persistence\n`ai_conversation_preferences` belongs to product schema v11. Transactional v10→v11 validates source/target shapes, preserves data and never infers preferences from old threads. Missing stable scope cannot read another user's defaults.\n\n## Global settings\nEnv App Settings → Flower exposes personal defaults separately from the runtime model profile. It reuses the composer adapter and CAS endpoint, model directory, reasoning control and scoped directory picker. Opening never writes effective fallbacks; each explicit selection patches only its chosen field. Scope, connection generation and current permissions fence late completions. Composer choices remain direct shortcuts to this same memory.\n\nAn omitted model field preserves the stored choice. An explicit empty model ID restores inheritance, including in configured-models-only mode. Resetting the working directory is independent. Reasoning edits still require a model identity.\n\n## Message suggestions\n\nPersonal `composer_predictions` defaults to true, including before the first preference write. A visible ordinary root Turn can trigger one additional billable request to the current model on completion. Disabling suggestions in Flower settings persists across restarts and unrelated preference changes. An empty, editable composer waits 300 ms. An existing draft, attachments, references, menu, active Goal, queue or pending interaction suppresses it. Historical opens never initiate sampling. Typing, composition, navigation and settings changes invalidate late results.\n\n`POST /_redeven_proxy/api/ai/threads/{thread}/composer-prediction` requires full session access, the expected TurnID, RunID and settings revision. The service verifies the owner preference and current execution around a tool-free Floret `ThreadSampler` call, with an eight-second deadline and up to 256 output tokens. The latest 256 attempt identities are held in memory. The response echoes both IDs and carries one plain line or null. Suggestions never enter history or drafts automatically. Tab or a tap inserts editable text, Escape dismisses it, and Send remains explicit.\n\nAttachments in completed history use the same access checks and model-specific rendering as ordinary turns. The sampler reads stored tool images and authorized uploads without reopening workspace files or running tools. Models without native support receive the usual attachment manifests. If resolution fails, the service stops before sending a partial history to the model.\n\n## Selection events\nPatch only the chosen field. Existing-thread edits must succeed before saving memory; memory failure cannot roll back confirmed thread state. Explicit Default differs from absent memory; Default/budget and Off/budget semantics remain.\n\n## Drafts and admission\nDraft overrides remain distinct from effective model/directory admission values; old selection cannot seed a new draft. Without explicit/remembered reasoning, root launch freezes explicit Default so retries cannot acquire later memory. Server [canonicalization](../ai/model-reasoning-runtime.md#runtime-capability) owns model capability. Existing busy/queued/unresolved-input edit restrictions apply.\n\n## Concurrency and failure\nAdapters serialize captured patches and load latest revision; the store atomically merges with compare-and-set. Stale writes return 409 without auto-retry. Captured target/model identity fences late responses against navigation or retargeting.\n\nCatalog refresh is reserved for configuration changes, preventing model/reasoning selection from replacing the composer with loading UI.",
-          "char_count": 3613
+          "body": "## Ownership and persistence\n`ai_conversation_preferences` belongs to product schema v11. Transactional v10→v11 validates source/target shapes, preserves data and never infers preferences from old threads. Missing stable scope cannot read another user's defaults.\n\n## Global settings\nEnv App Settings → Flower exposes personal defaults separately from the runtime model profile. It reuses the composer adapter and CAS endpoint, model directory, reasoning control and scoped directory picker. Opening never writes effective fallbacks; each explicit selection patches only its chosen field. Scope, connection generation and current permissions fence late completions. Composer choices remain direct shortcuts to this same memory.\n\nAn omitted model field preserves the stored choice. An explicit empty model ID restores inheritance, including in configured-models-only mode. Resetting the working directory is independent. Reasoning edits still require a model identity.\n\n## Message suggestions\n\nPersonal `composer_predictions` defaults to true, including before the first preference write. A visible ordinary root Turn can trigger one additional billable request to the current model on completion. Disabling suggestions in Flower settings persists across restarts and unrelated preference changes. An empty, editable composer waits 300 ms. An existing draft, attachments, references, menu, active Goal, queue or pending interaction suppresses it. Historical opens never initiate sampling. Typing, composition, navigation and settings changes invalidate late results.\n\n`POST /_redeven_proxy/api/ai/threads/{thread}/composer-prediction` requires full session access, the expected TurnID, RunID and settings revision. The service verifies the owner preference and current execution around a [read-only Floret sample](../ai/model-request-reuse.md#composer-predictions), with an eight-second deadline and up to 256 output tokens. The latest 256 attempt identities are held in memory. The response echoes both IDs and carries one plain line or null. Suggestions never enter history or drafts automatically. Tab or a tap inserts editable text, Escape dismisses it, and Send remains explicit.\n\nAttachments in completed history use the same access checks and model-specific rendering as ordinary turns. The sampler reads stored tool images and authorized uploads without reopening workspace files or running tools. Models without native support receive the usual attachment manifests. If resolution fails, the service stops before sending a partial history to the model.\n\n## Selection events\nPatch only the chosen field. Existing-thread edits must succeed before saving memory; memory failure cannot roll back confirmed thread state. Explicit Default differs from absent memory; Default/budget and Off/budget semantics remain.\n\n## Drafts and admission\nDraft overrides remain distinct from effective model/directory admission values; old selection cannot seed a new draft. Without explicit/remembered reasoning, root launch freezes explicit Default so retries cannot acquire later memory. Server [canonicalization](../ai/model-reasoning-runtime.md#runtime-capability) owns model capability. Existing busy/queued/unresolved-input edit restrictions apply.\n\n## Concurrency and failure\nAdapters serialize captured patches and load latest revision; the store atomically merges with compare-and-set. Stale writes return 409 without auto-retry. Captured target/model identity fences late responses against navigation or retargeting.\n\nCatalog refresh is reserved for configuration changes, preventing model/reasoning selection from replacing the composer with loading UI.",
+          "char_count": 3652
         },
         {
           "id": "boundaries",
@@ -22696,8 +22708,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/ai/conversation_preferences.go` - Personal settings.\n- `redeven:internal/ai/composer_prediction.go` - Sampling and output validation.\n- `redeven:internal/ai/composer_prediction_test.go` - Provider isolation and live qualification.\n- `redeven:internal/ai/composer_prediction_attachments_test.go` - Historical tool images, upload ownership and manifest rendering.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerPrediction.browser.test.tsx` - Editor interaction and cancellation.",
-          "char_count": 512
+          "body": "- `redeven:internal/ai/conversation_preferences.go` - Personal settings.\n- `redeven:internal/ai/composer_prediction.go` - Sampling and output validation.\n- `redeven:internal/ai/composer_prediction_test.go` - Provider isolation and live qualification.\n- `redeven:internal/ai/composer_prediction_cache_live_test.go` - Opt-in Sol wire comparisons, native cache reports and timings.\n- `redeven:internal/ai/composer_prediction_attachments_test.go` - Historical tool images, upload ownership and manifest rendering.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerPrediction.browser.test.tsx` - Editor interaction and cancellation.",
+          "char_count": 640
         }
       ],
       "evidence": [
@@ -22717,6 +22729,11 @@
           "description": "Provider isolation and live qualification."
         },
         {
+          "id": "redeven:internal/ai/composer_prediction_cache_live_test.go:0:opt-in sol wire comparisons, native cache reports and timings.",
+          "source": "redeven:internal/ai/composer_prediction_cache_live_test.go",
+          "description": "Opt-in Sol wire comparisons, native cache reports and timings."
+        },
+        {
           "id": "redeven:internal/ai/composer_prediction_attachments_test.go:0:historical tool images, upload ownership and manifest rendering.",
           "source": "redeven:internal/ai/composer_prediction_attachments_test.go",
           "description": "Historical tool images, upload ownership and manifest rendering."
@@ -22734,6 +22751,12 @@
           "path": "ai/model-reasoning-runtime.md",
           "concept_id": "ai.model-reasoning-runtime",
           "title": "Model reasoning capability, selection and transport"
+        },
+        {
+          "label": "read-only Floret sample",
+          "path": "ai/model-request-reuse.md",
+          "concept_id": "ai.model-request-reuse",
+          "title": "Model request reuse"
         }
       ],
       "backlinks": [
@@ -22748,6 +22771,12 @@
           "path": "ai/model-reasoning-runtime.md",
           "concept_id": "ai.model-reasoning-runtime",
           "title": "Model reasoning capability, selection and transport"
+        },
+        {
+          "label": "Model request reuse",
+          "path": "ai/model-request-reuse.md",
+          "concept_id": "ai.model-request-reuse",
+          "title": "Model request reuse"
         },
         {
           "label": "Redeven OKF Bundle",
@@ -26933,5 +26962,5 @@
       ]
     }
   ],
-  "source_sha256": "d3eea198f35e138efb0b51c24779800d6fc8ef7b94b8395b66368ec2582c113e"
+  "source_sha256": "ac59acfb719f460122e3efea5e4ab2850393a922406cbe6b64b385d156e79931"
 }
