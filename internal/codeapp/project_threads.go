@@ -68,7 +68,7 @@ func toAIProjectThreadBinding(binding projects.ThreadBinding) ai.ProjectThreadBi
 	}
 	return ai.ProjectThreadBinding{
 		Delivery: binding.Delivery,
-		Manager: binding.Manager, Disabled: binding.Disabled,
+		Manager:  binding.Manager, Disabled: binding.Disabled,
 		WorkItemID: binding.WorkItemID,
 		ProjectID:  binding.ProjectID, RoleID: binding.RoleID, RoleName: binding.RoleName,
 		RoleSoul: binding.RoleSoul, RoleVersion: binding.RoleVersion,

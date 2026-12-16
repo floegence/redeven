@@ -64,8 +64,8 @@ func (group Group) forClient(scoped, choices bool) Group {
 
 type GroupCatalogSnapshot struct {
 	ProjectID string  `json:"project_id,omitempty"`
-	Revision uint64  `json:"revision"`
-	Groups   []Group `json:"groups"`
+	Revision  uint64  `json:"revision"`
+	Groups    []Group `json:"groups"`
 }
 
 type groupCatalog struct {

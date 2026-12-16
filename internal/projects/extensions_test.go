@@ -35,7 +35,7 @@ func TestProjectExtensionsAndGuides(t *testing.T) {
 	}
 	bindTestThread(t, ctx, store, owner, first, workspace.Roles[0].ID, 1, "manager")
 	bindTestThread(t, ctx, store, owner, first, workspace.Roles[1].ID, 1, "editor")
-	if _, err = store.db.Exec(dropChannelLinks+`DROP TABLE project_extensions; DROP TABLE project_resource_guides; PRAGMA user_version=11`); err != nil {
+	if _, err = store.db.Exec(dropChannelLinks + `DROP TABLE project_extensions; DROP TABLE project_resource_guides; PRAGMA user_version=11`); err != nil {
 		t.Fatal(err)
 	}
 	if err = store.Close(); err != nil {

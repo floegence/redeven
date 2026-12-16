@@ -54,7 +54,7 @@ func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
 			if err := restrictClaudeNamingToClaudeGroups(tx); err != nil {
 				return err
 			}
-		return migrateProjectTerminalGroups(tx)
+			return migrateProjectTerminalGroups(tx)
 		},
 		Migrations: []sqliteutil.Migration{
 			{FromVersion: 0, ToVersion: 1, Apply: initialize},

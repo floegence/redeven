@@ -162,7 +162,7 @@ func TestProjectConnectionsMigrateV10(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = store.db.Exec(dropChannelLinks+`DROP TABLE project_extensions; DROP TABLE project_resource_guides; DROP TABLE project_connections; PRAGMA user_version=10`); err != nil {
+	if _, err = store.db.Exec(dropChannelLinks + `DROP TABLE project_extensions; DROP TABLE project_resource_guides; DROP TABLE project_connections; PRAGMA user_version=10`); err != nil {
 		t.Fatal(err)
 	}
 	if err = store.Close(); err != nil {
