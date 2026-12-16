@@ -7,7 +7,7 @@ reviewed_at: "2026-12-15"
 ---
 # Summary
 
-SSH creation and editing share connection controls, advanced fields, canonical normalizers and the registration API. Delivery, directory, release source and timeout share the advanced disclosure. Failures preserve drafts. Registration contracts own connections and secrets.
+SSH creation and editing share connection controls, canonical normalizers and the registration API. Advanced options group delivery, directory, release source and timeout. Users can enter a destination manually when host lookup fails. Errors preserve drafts. Registration owns connections and secrets.
 
 # Contract
 

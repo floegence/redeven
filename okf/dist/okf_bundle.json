@@ -1235,7 +1235,7 @@
               "settings",
               "ssh"
             ],
-            "summary": "SSH creation and editing share connection controls, advanced fields, canonical normalizers and the registration API. Delivery, directory, release source and timeout share the advanced disclosure. Failures preserve drafts. Registration contracts own connections and secrets.",
+            "summary": "SSH creation and editing share connection controls, canonical normalizers and the registration API. Advanced options group delivery, directory, release source and timeout. Users can enter a destination manually when host lookup fails. Errors preserve drafts. Registration owns connections and secrets.",
             "section_count": 3
           },
           {
@@ -17293,8 +17293,8 @@
         "title": "Desktop SSH environment settings",
         "type": "Desktop Contract"
       },
-      "body_length": 1351,
-      "summary": "SSH creation and editing share connection controls, advanced fields, canonical normalizers and the registration API. Delivery, directory, release source and timeout share the advanced disclosure. Failures preserve drafts. Registration contracts own connections and secrets.",
+      "body_length": 1379,
+      "summary": "SSH creation and editing share connection controls, canonical normalizers and the registration API. Advanced options group delivery, directory, release source and timeout. Users can enter a destination manually when host lookup fails. Errors preserve drafts. Registration owns connections and secrets.",
       "sections": [
         {
           "id": "contract",
@@ -17330,7 +17330,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "SSH creation and editing share connection controls, advanced fields, canonical normalizers and the registration API. Delivery, directory, release source and timeout share the advanced disclosure. Failures preserve drafts. Registration contr",
+      "snippet": "SSH creation and editing share connection controls, canonical normalizers and the registration API. Advanced options group delivery, directory, release source and timeout. Users can enter a destination manually when host lookup fails. Error",
       "links": [
         {
           "label": "creation dialog",
@@ -27006,5 +27006,5 @@
       ]
     }
   ],
-  "source_sha256": "dc06123984bfaee190a85be98ab78ebbe1aa87d785d9cda8f5b29b1e643c056e"
+  "source_sha256": "5b5792747902a35f0e7067e6749b17a4147023b1241724dbcc3b604de9813c8d"
 }
