@@ -79,7 +79,7 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			recorder := &deepSeekContextRecorder{markers: []string{marker, "7319"}}
 			provider := selected
 			effective := model
-			sharedGenerations := scenario == "automatic_shared_generations"
+			sharedGenerations := scenario == "automatic_shared_generations" || scenario == "automatic_window_generations"
 			if sharedGenerations {
 				recorder.markers = append(recorder.markers, prefixNewPermit)
 			}
@@ -221,9 +221,6 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			if !automatic && !longSummary {
 				maxRounds = 3
 			}
-			if sharedGenerations {
-				sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "extend-source", prefixLongInput(1, 218, prefixDisposablePrompt))
-			}
 			if localSurface {
 				maxRounds = 0
 				fork, err := svc.ForkThread(ctx, meta, threadID, "Independent synthetic prefix")
@@ -233,6 +230,10 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 				report["source_thread_id"] = threadID
 				threadID = fork.ThreadID
 				report["thread_id"] = threadID
+				if sharedGenerations {
+					checkAutomaticSharedGenerations(t, ctx, svc, meta, threadID, marker, scenario, recorder, effective, report)
+					return
+				}
 				detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "fork-warm", RunInput{Text: "Correction: the rollout port is now 7319. Keep the earlier durable marker. The other reference notes are disposable. Reply with just the concatenation of TAIL and _RECEIPT_91, no tools."})
 			}
 			tailHash := ""
@@ -242,10 +243,6 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 					t.Fatal("missing admitted assistant tail")
 				}
 				tailHash = sha256Hex([]byte(actual))
-			}
-			if sharedGenerations {
-				checkAutomaticSharedGenerations(t, ctx, svc, meta, threadID, marker, tailHash, recorder, effective, report)
-				return
 			}
 			before := earliest
 			for round := 0; round < maxRounds; round++ {
@@ -437,7 +434,7 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			if longSummary {
 				window := int64(effective.EffectiveInputWindowTokens())
 				assertPrefixSamples(t, recorder.snapshot(), window, false)
-				assertLongNativeSummary(t, installed, window, report)
+				assertLongNativeSummary(t, installed, window, longSummaryMinimumInput, report)
 				assertQualificationContextAttribution(t, detail)
 				return
 			}

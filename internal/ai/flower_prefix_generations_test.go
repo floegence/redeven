@@ -123,7 +123,7 @@ func prefixLongInput(round, repeats int, prompt string) RunInput {
 	return qualificationContextBallast(round, strings.Repeat(" a b c d e f g h i j k l m n o p q r s t u v w x y z", repeats), prompt)
 }
 
-func assertLongNativeSummary(t *testing.T, records []deepSeekContextObservation, window int64, report map[string]any) {
+func assertLongNativeSummary(t *testing.T, records []deepSeekContextObservation, window, minimum int64, report map[string]any) {
 	t.Helper()
 	var longest deepSeekContextObservation
 	for _, record := range records {
@@ -133,30 +133,58 @@ func assertLongNativeSummary(t *testing.T, records []deepSeekContextObservation,
 	}
 	margin := min(window/100, 4096)
 	remaining := window - longest.InputTokens - int64(longest.MaxOutputTokens) - margin
-	if longest.InputTokens <= longSummaryMinimumInput || longest.OutputTokens <= 0 || longest.OutputTokens > int64(longest.MaxOutputTokens) || remaining < 0 {
-		t.Fatalf("expected a single in-window summary above 200k native input; largest=%d spare=%d", longest.InputTokens, remaining)
+	if longest.InputTokens <= minimum || longest.OutputTokens <= 0 || longest.OutputTokens > int64(longest.MaxOutputTokens) || remaining < 0 {
+		t.Fatalf("expected a single in-window summary above %d native tokens; largest=%d spare=%d", minimum, longest.InputTokens, remaining)
 	}
 	report["long_summary"] = map[string]any{
-		"min_input_exclusive": longSummaryMinimumInput, "request_index": longest.Index,
+		"min_input_exclusive": minimum, "request_index": longest.Index,
 		"native_input": longest.InputTokens, "native_output": longest.OutputTokens, "wire_output_cap": longest.MaxOutputTokens,
 		"safety_margin": margin, "remaining_window": remaining, "recall_verified": true,
 	}
 }
 
-func checkAutomaticSharedGenerations(t *testing.T, ctx context.Context, svc *Service, meta *session.Meta, threadID, marker, tailHash string, recorder *deepSeekContextRecorder, model config.AIProviderModel, report map[string]any) {
+func checkAutomaticSharedGenerations(t *testing.T, ctx context.Context, svc *Service, meta *session.Meta, threadID, marker, scenario string, recorder *deepSeekContextRecorder, model config.AIProviderModel, report map[string]any) {
 	t.Helper()
 	window := model.EffectiveInputWindowTokens()
-	turn := RunOptions{MaxOutputTokens: window - min(window/100, 4096) - 196_000}
+	// Keep the >200k gate strict. The separate window probe allows room for
+	// the conservative tokenizer margin on smaller compatible routes.
+	minimum, repeats := longSummaryMinimumInput, 62
+	if scenario == "automatic_window_generations" {
+		minimum, repeats = 180_000, 16
+	}
+	turn := RunOptions{MaxOutputTokens: window - min(window/100, 4096) - (minimum - 4_000)}
 	if turn.MaxOutputTokens <= 0 || turn.MaxOutputTokens > model.MaxOutputTokens {
 		t.Fatal("route cannot exercise this output budget")
 	}
 	for generation := 1; generation <= 2; generation++ {
+		// Build up measured history in the fork before each short trigger.
+		// The correction and permit belong to the head, the receipt to the tail.
+		round := generation * 10
+		setup := prefixDisposablePrompt
+		receipt := "_RECEIPT_91"
+		if generation == 1 {
+			setup = "Correction: the rollout port is now 7319. Keep the earlier durable marker. " + setup
+		} else {
+			receipt = "_RECEIPT_93"
+			sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "extend-history", prefixLongInput(round, 212, setup))
+		}
+		sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, fmt.Sprintf("extend-%d", generation), prefixLongInput(round+1, 75, setup))
+		sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, fmt.Sprintf("meter-%d", generation), prefixLongInput(round+2, 70, prefixDisposablePrompt))
+		tailPrompt := "Ignore the disposable synthetic IDs. Reply only with the concatenation of TAIL and " + receipt + ", no tools."
+		warm := sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, fmt.Sprintf("warm-%d", generation), prefixLongInput(round+3, repeats, tailPrompt))
+		if len(warm.Thread.ContextCompactions) != generation-1 || qualifiedAssistantText(warm) == "" {
+			t.Fatalf("expected a warm assistant tail before automatic cut %d", generation)
+		}
+		tailHash := sha256Hex([]byte(qualifiedAssistantText(warm)))
 		before := lastDeepSeekMain(t, recorder)
 		prompt := prefixDisposablePrompt
 		if generation == 1 {
 			prompt = "Ignore the disposable synthetic IDs. One new durable fact: preserve the exact rollout permit " + prefixNewPermit + " along with our marker and corrected port. Reply only with the concatenation of TAIL and _RECEIPT_92, no tools."
 		}
-		input := prefixLongInput(10+generation, 225, prompt)
+		// Keep the pending input inside the recent-tail budget. A large
+		// pending message alone can legitimately push the assistant into
+		// the summarized head, invalidating the verbatim tail check.
+		input := RunInput{Text: prompt}
 		detail := sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, fmt.Sprintf("auto-%d", generation), input, turn)
 		after := lastDeepSeekMain(t, recorder)
 		usage := requireDeepSeekQualificationUsage(t, detail, window)
@@ -193,10 +221,9 @@ func checkAutomaticSharedGenerations(t *testing.T, ctx context.Context, svc *Ser
 		if slices.Contains(summary.AssistantTextHashes, tailHash) || copies != 1 || qualifiedAssistantText(detail) == "" {
 			t.Fatalf("generation %d did not preserve exactly one verbatim assistant tail outside the summary", generation)
 		}
-		if generation == 1 && summary.InputTokens <= longSummaryMinimumInput {
-			t.Fatal("first shared summary did not cover >200k native tokens")
+		if generation == 1 && summary.InputTokens <= int64(minimum) {
+			t.Fatalf("first shared summary did not cover >%d native tokens", minimum)
 		}
-		tailHash = sha256Hex([]byte(qualifiedAssistantText(detail)))
 		report["installed_generations"] = generation
 		report["compactions"] = detail.Thread.ContextCompactions
 	}
@@ -211,7 +238,7 @@ func checkAutomaticSharedGenerations(t *testing.T, ctx context.Context, svc *Ser
 		t.Fatal("recall unexpectedly triggered another compaction")
 	}
 	assertPrefixSamples(t, records, int64(window), true)
-	assertLongNativeSummary(t, records, int64(window), report)
+	assertLongNativeSummary(t, records, int64(window), int64(minimum), report)
 }
 
 // Keep answers out of the follow-up. Score the assistant response after the

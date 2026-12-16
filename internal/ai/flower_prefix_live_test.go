@@ -92,7 +92,7 @@ func TestFlowerPrefixLive(t *testing.T) {
 				t.Logf("catalog drift: plan window=%d output=%d; current catalog=%d local percent=%d window=%d output=%d", route.window, route.output, model.ContextWindow, model.EffectiveContextWindowPercent, model.EffectiveInputWindowTokens(), model.MaxOutputTokens)
 			}
 			dir := filepath.Join(os.Getenv("REDEVEN_FLOWER_COMPACTION_REPORT_DIR"), route.name)
-			scenarios := []string{"automatic_shared_generations", "long_native_summary", "small_history", "manual_configured_surface", "manual_1", "manual_2", "manual_3", "automatic_configured_window", "automatic_explicit_output", "summary_faults", "multibatch_media", "lineage_boundaries"}
+			scenarios := []string{"automatic_shared_generations", "automatic_window_generations", "long_native_summary", "small_history", "manual_configured_surface", "manual_1", "manual_2", "manual_3", "automatic_configured_window", "automatic_explicit_output", "summary_faults", "multibatch_media", "lineage_boundaries"}
 			if os.Getenv("REDEVEN_FLOWER_PREFIX_CONSTRUCTION") == "baseline" {
 				scenarios = []string{"manual_1", "manual_2", "manual_3"}
 			}
