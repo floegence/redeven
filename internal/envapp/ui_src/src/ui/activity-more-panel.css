@@ -1,18 +1,20 @@
 @layer components {
   [aria-controls='redeven-activity-more'][aria-current='page'] { color: var(--activity-bar-foreground-active); }
+
   .activity-more-panel {
+    padding: var(--floe-pad-tight);
+    border-radius: var(--floe-radius-card);
     max-height: var(--floe-anchored-layer-max-height, calc(100dvh - 24px));
     overflow-y: auto;
     overscroll-behavior: contain;
-    opacity: 1;
-    transform: translateX(0);
-    transition: opacity var(--floe-duration-fast) var(--floe-ease-out), transform var(--floe-duration-fast) var(--floe-ease-out);
+    scroll-padding-block: var(--floe-pad-tight);
   }
-  .activity-more-panel[data-floating-presence='entering'],
-  .activity-more-panel[data-floating-presence='exiting'] { opacity: 0; transform: translateX(-4px); }
-  .activity-more-anchor[data-placement='left'] .activity-more-panel:not([data-floating-presence='open']) { transform: translateX(4px); }
-  .navigation-more-workbench .activity-more-panel { max-height: calc(100dvh - 128px); }
-  .navigation-more-workbench .activity-more-panel:not([data-floating-presence='open']) { transform: translateY(4px); }
+  .activity-more-anchor .activity-more-panel { border: 1px solid var(--redeven-stroke-overlay); }
+  .navigation-more-workbench .activity-more-panel {
+    max-height: calc(100dvh - 128px);
+    border-radius: inherit;
+  }
+
   .navigation-more-row-motion {
     display: grid;
     grid-template-rows: 1fr;
@@ -20,11 +22,79 @@
     transition: grid-template-rows var(--floe-duration-base) var(--floe-ease-out), opacity var(--floe-duration-fast) var(--floe-ease-out);
   }
   .navigation-more-row-motion[data-floating-presence='exiting'] { grid-template-rows: 0fr; opacity: 0; }
-  .activity-more-open { min-height: 44px; }
-  .activity-more-row[data-active='true'] { background: var(--floe-state-selected); }
-  .activity-more-open:hover { background: var(--floe-state-hover); }
-  .activity-more-open:focus-visible { box-shadow: none; }
-  @media (pointer: coarse) { .activity-more-row > button:last-child { width: 44px; height: 44px; } }
-  @media (prefers-reduced-motion: reduce) { .activity-more-panel, .navigation-more-row-motion { transition: none; transform: none; } }
-  @media (forced-colors: active) { .activity-more-row[data-active='true'], .activity-more-open:focus-visible { outline: 1px solid Highlight; outline-offset: -1px; } }
+
+  .activity-more-row {
+    margin-block: 1px;
+    padding-inline-end: var(--floe-pad-tight);
+    border-radius: var(--floe-radius-group);
+    transition: background-color var(--floe-duration-fast) var(--floe-ease-out);
+  }
+  @media (forced-colors: none) {
+    .activity-more-row:hover,
+    .activity-more-row:has(:focus-visible) { background-color: var(--floe-state-hover); }
+    .activity-more-row:has(.activity-more-open:active) { background-color: var(--floe-state-press); }
+    .activity-more-row[data-active='true'] {
+      background-color: var(--floe-accent-soft);
+      color: color-mix(in srgb, var(--primary) 55%, var(--popover-foreground));
+    }
+  }
+  .activity-more-open {
+    min-height: 44px;
+    padding: var(--floe-pad-tight) var(--floe-pad-control);
+    gap: 10px;
+    border-radius: inherit;
+    font-size: var(--floe-type-control);
+    line-height: var(--floe-line-control);
+  }
+  .activity-more-open:focus-visible {
+    box-shadow: none;
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  /* Keep each rail glyph recognizable when pinned. Dock icons already include their own tiles. */
+  .activity-more-icon { width: var(--floe-control-height-sm); height: var(--floe-control-height-sm); }
+  .activity-more-anchor .activity-more-icon {
+    padding: 3px;
+    color: color-mix(in srgb, var(--glyph-ink, var(--primary)) 86%, var(--foreground));
+    background: color-mix(in srgb, currentColor 10%, var(--popover));
+    border: 1px solid color-mix(in srgb, currentColor 9%, transparent);
+    border-radius: var(--floe-radius-md);
+  }
+  [data-activity-more-open='codespaces'], [data-activity-more-open='ports'] { --glyph-ink: var(--chart-5); }
+  [data-activity-more-open='tessiven'], [data-activity-more-open='files'] { --glyph-ink: var(--chart-3); }
+  [data-activity-more-open='containers'], [data-activity-more-open='monitor'] { --glyph-ink: var(--chart-2); }
+  [data-activity-more-open='automation'], [data-activity-more-open='applications'] { --glyph-ink: var(--chart-4); }
+  [data-activity-more-open='terminal'] { --glyph-ink: var(--floe-ink-quiet); }
+  .activity-more-open[aria-current='page'] .activity-more-icon {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-color: transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) { .navigation-more-row-motion, .activity-more-row { transition: none; } }
+  @media (forced-colors: active) {
+    .activity-more-row:hover { outline: 1px solid Highlight; outline-offset: -1px; }
+    .activity-more-row button:focus-visible,
+    .activity-more-pin:hover { outline: 2px solid Highlight; outline-offset: -2px; }
+    .activity-more-open[aria-current='page'] { text-decoration: underline; text-underline-offset: .2em; }
+  }
+}
+
+@layer utilities {
+  .activity-more-panel.floe-floating-presence {
+    --floe-floating-enter-duration: var(--floe-duration-fast);
+    --floe-floating-exit-duration: var(--floe-duration-instant);
+    --floe-floating-exit-x: var(--floe-floating-enter-x);
+    --floe-floating-exit-y: var(--floe-floating-enter-y);
+  }
+  .activity-more-anchor[data-placement='right'] .activity-more-panel {
+    --floe-floating-enter-x: -4px;
+  }
+  .activity-more-anchor[data-placement='left'] .activity-more-panel {
+    --floe-floating-enter-x: 4px;
+  }
+  .navigation-more-workbench .activity-more-panel {
+    --floe-floating-enter-y: 4px;
+  }
 }

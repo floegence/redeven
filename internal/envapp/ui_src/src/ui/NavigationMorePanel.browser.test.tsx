@@ -54,6 +54,50 @@ it('returns focus on keyboard selection without reclaiming focus released before
   expect(document.activeElement).toBe(document.body);
 });
 
+it('keeps the current page, keyboard targets and long labels visible in a short window', async () => {
+  await page.viewport(720, 280);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const [open, setOpen] = createSignal(false);
+  const [trigger, setTrigger] = createSignal<HTMLButtonElement | null>(null);
+  const current = 'Canevas de services Tessiven';
+  const labels = ['Files', 'Terminal', 'Monitoring', 'Codespaces', 'Applications', 'Containers', current];
+  dispose = render(() => (
+    <I18nProvider>
+      <button ref={setTrigger} onClick={() => setOpen(true)}>More</button>
+      <NavigationMorePanel
+        open={open()}
+        trigger={trigger()}
+        activeID={current}
+        entries={labels.map(label => ({ id: label, label, icon: ActivityBarFolderIcon }))}
+        onClose={() => setOpen(false)}
+        onPin={() => {}}
+        onOpen={() => {}}
+      />
+    </I18nProvider>
+  ), host);
+  await userEvent.click(trigger()!);
+  const panel = page.getByRole('dialog', { name: 'More', exact: true });
+  await expect.element(panel).toBeVisible();
+  const checkFocus = async (name: string) => {
+    const button = panel.getByRole('button', { name, exact: true });
+    await expect.element(button).toHaveFocus();
+    const bounds = panel.element().getBoundingClientRect();
+    const row = button.element().getBoundingClientRect();
+    expect(row.top).toBeGreaterThanOrEqual(bounds.top);
+    expect(row.bottom).toBeLessThanOrEqual(bounds.bottom);
+  };
+  await checkFocus(current);
+  const label = panel.getByText(current, { exact: true }).element();
+  const pin = panel.getByRole('button', { name: current + ': Pin to Activity Bar' }).element();
+  expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+  expect(label.getBoundingClientRect().right).toBeLessThan(pin.getBoundingClientRect().left);
+  await userEvent.keyboard('{Home}');
+  await checkFocus('Files');
+  await userEvent.keyboard('{End}');
+  await checkFocus(current);
+});
+
 it.each([
   ['activity', 'reduce'],
   ['activity', 'no-preference'],

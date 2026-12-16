@@ -27,7 +27,9 @@ Reserve rail width before identity/preferences arrive. A confirmed user's cached
 
 Floe owns thresholded sorting and reversible neighbor motion. Alt+Shift+Up/Down sorts Activity, Left/Right sorts Dock. Release on Dock reorders; canvas drop creates at the point. Cancel, Escape or invalid drop does not commit. Preserve last presented rail scroll position when unpin clamps it. Reduced motion retains direct manipulation.
 
-More opens by click, Enter/Space or orientation arrow. Row navigation/creation uses normal leave/focus rules. A Workbench More drag transfers capture to the stable Dock; invalid drop/Escape restores row focus, blur/hide cancels without reopening. Retiring rows become inert and yield focus to neighbor; pinning last row focuses the new bar entry. Unpinned current Activity marks More `aria-current`. Arrow/Home/End move; Tab can leave. Escape returns focus; outside input, blur/hide, Settings, recovery or leaving dismisses. More and plugin launcher are mutually exclusive. Mobile placement is independent.
+More opens by click, Enter/Space or orientation arrow. Each row pairs the destination with a separately focusable pin. Long labels wrap before the pin. Hover highlights the row while the current Activity keeps its selection and marks More `aria-current`. The panel scrolls to reveal the focused destination on open and on Arrow/Home/End. Tab can leave. Escape returns focus. Outside input, blur/hide, Settings, recovery or leaving dismisses. More and the plugin launcher are mutually exclusive. Mobile placement is independent.
+
+Row navigation/creation uses normal leave/focus rules. A Workbench More drag transfers capture to the stable Dock. Invalid drop/Escape restores row focus and blur/hide cancels without reopening. Retiring rows become inert and yield focus to a neighbor. Pinning the last row focuses the new bar entry.
 
 # Boundaries
 
@@ -40,5 +42,5 @@ A late restoration cannot replace explicit user navigation. Transient directory 
 - `redeven:internal/envapp/ui_src/src/ui/services/navigationPlacement.test.ts` - Legacy migration, environment/placement isolation, normalization and retained ordering.
 - `redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx` - Real shell launcher/pin/focus behavior, retained selection, remount persistence and creation leave review; compact light/dark panel geometry.
 - `redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx` - Shared rail icon selection and theme readability.
-- `redeven:internal/envapp/ui_src/src/ui/NavigationMorePanel.browser.test.tsx` - Row retirement, reduced motion, last-pin dismissal and focus.
+- `redeven:internal/envapp/ui_src/src/ui/NavigationMorePanel.browser.test.tsx` - Short-window focus visibility, long labels, row retirement, reduced motion and last-pin dismissal.
 - `redeven:internal/envapp/ui_src/src/ui/workbench/WorkbenchNavigation.browser.test.tsx` - Published Dock placement, window retention, mixed plugin ordering and persistence.

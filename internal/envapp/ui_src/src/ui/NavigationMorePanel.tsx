@@ -83,7 +83,7 @@ export function NavigationMorePanel(props: {
           [...element.querySelectorAll<HTMLButtonElement>('[data-activity-more-open]')].find(button => button.dataset.activityMoreOpen === props.focusID) ??
           element.querySelector<HTMLButtonElement>('[aria-current="page"]') ??
           element.querySelector<HTMLButtonElement>('[data-activity-more-open]')
-        )?.focus({ preventScroll: true });
+        )?.focus();
     });
     onCleanup(() => {
       canceled = true;
@@ -104,7 +104,7 @@ export function NavigationMorePanel(props: {
       const rows = [...(panel()?.querySelectorAll<HTMLButtonElement>('[data-activity-more-open]') ?? [])].filter(
         (button) => !button.closest('[inert]'),
       );
-      rows[Math.min(index, rows.length - 1)]?.focus({ preventScroll: true });
+      rows[Math.min(index, rows.length - 1)]?.focus();
     });
   };
   const content = () => (
@@ -113,7 +113,8 @@ export function NavigationMorePanel(props: {
       ref={setPanel}
       role="dialog"
       aria-label={i18n.t('shell.mobileTools.more')}
-      class={`activity-more-panel rounded-2xl p-2 text-popover-foreground ${props.placement === 'workbench' ? '' : 'border bg-popover shadow-2xl'}`}
+      class="activity-more-panel floe-floating-presence text-popover-foreground"
+      data-floe-surface={props.placement === 'workbench' ? undefined : 'floating'}
       data-floating-presence={presence.state()}
       inert={!props.open}
       aria-hidden={!props.open || undefined}
@@ -138,10 +139,9 @@ export function NavigationMorePanel(props: {
               ? controls.length - 1
               : (index + (event.key === 'ArrowUp' ? -1 : 1) + controls.length) % controls.length;
         event.preventDefault();
-        controls[next]?.focus({ preventScroll: true });
+        controls[next]?.focus();
       }}
     >
-      <h2 class="px-2 pb-2 pt-1 text-xs font-medium text-muted-foreground">{i18n.t('shell.mobileTools.more')}</h2>
       <For each={retainedEntries().map(entry => entry.id)}>
         {(id) => {
           // A row retains its last record through the reactive disposal boundary.
@@ -197,8 +197,8 @@ export function NavigationMorePanel(props: {
             gap={12}
             estimatedSize={{ width: 264, height: 240 }}
             onOwnerDisconnect={() => close()}
-            class="navigation-more-workbench rounded-2xl shadow-2xl"
-            style={{ width: '264px' }}
+            class="navigation-more-workbench"
+            style={{ width: 'min(264px, 100dvw - 24px)' }}
           >
             {content()}
           </WorkbenchDockPopoverSurface>
@@ -235,31 +235,33 @@ function NavigationMoreRow(props: {
       aria-hidden={!props.visible || undefined}
     >
       <div class="min-h-0 overflow-hidden">
-        <div class="activity-more-row flex items-center gap-1 rounded-lg" data-active={props.active}>
+        <div class="activity-more-row flex items-center" data-active={props.active}>
           <button
             type="button"
             data-activity-more-open={props.entry.id}
             aria-current={props.active ? 'page' : undefined}
-            class="activity-more-open flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 text-left text-sm outline-none focus-visible:bg-[var(--floe-state-hover)]"
+            class="activity-more-open flex min-w-0 flex-1 items-center text-left font-medium"
             classList={{ 'cursor-grab': Boolean(props.entry.beginDrag) }}
             style={{ 'touch-action': props.entry.beginDrag ? 'none' : undefined }}
             onPointerDown={props.onPointerDown}
             onDragStart={event => event.preventDefault()}
             onClick={(event) => props.onOpen(event.currentTarget)}
           >
-            <props.entry.icon class="h-5 w-5 shrink-0" active={props.active} />
-            <span class="truncate">{props.entry.label}</span>
+            <span class="activity-more-icon grid shrink-0 place-items-center" aria-hidden="true">
+              <props.entry.icon class="size-full" active={props.active} />
+            </span>
+            <span class="whitespace-normal wrap-anywhere">{props.entry.label}</span>
           </button>
           <Button
             variant="ghost"
             size="icon"
             type="button"
-            class="mr-1 h-8 w-8 shrink-0 text-muted-foreground"
+            class="activity-more-pin size-8 shrink-0 hover:bg-[var(--floe-accent-soft)] hover:text-primary"
             aria-label={`${props.entry.label}: ${props.pinLabel}`}
             title={props.pinLabel}
             onClick={props.onPin}
           >
-            <PinIcon class="h-4 w-4" />
+            <PinIcon class="size-[17px]" />
           </Button>
         </div>
       </div>
