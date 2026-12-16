@@ -277,7 +277,7 @@ func (s *Service) persistTimeout() time.Duration {
 func terminalProcessActivity(snapshot terminalProcessSnapshot) *fltools.ActivityPresentation {
 	snapshot.Command, _ = contractSafeString(snapshot.Command, activityPayloadStringLimit)
 	payload := terminalProcessResultPayload(snapshot)
-	return contractSafeActivityPresentationForTool("terminal_exec", &fltools.ActivityPresentation{
+	activity := contractSafeActivityPresentationForTool("terminal_exec", &fltools.ActivityPresentation{
 		Description: activityPresentationDescription(snapshot.Description),
 		Renderer:    fltools.ActivityRendererTerminal,
 		Chips: []fltools.ActivityChip{
@@ -286,4 +286,12 @@ func terminalProcessActivity(snapshot terminalProcessSnapshot) *fltools.Activity
 		},
 		Payload: activityPayloadForRenderer(fltools.ActivityRendererTerminal, payload),
 	})
+	markNetworkObservation(activity, string(snapshot.NetworkError))
+	return activity
+}
+
+func markNetworkObservation(activity *fltools.ActivityPresentation, code string) {
+	if activity != nil && code != "" {
+		activity.Chips = append(activity.Chips, fltools.ActivityChip{Kind: "network_error", Label: "Sandbox network", Value: code})
+	}
 }

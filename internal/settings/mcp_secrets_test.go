@@ -41,7 +41,7 @@ func TestMCPCredentialMigrationAndImmutableReferences(t *testing.T) {
 	}
 	data, _ := os.ReadFile(path)
 	var migrated secretsFile
-	if json.Unmarshal(data, &migrated) != nil || migrated.SchemaVersion != 5 || migrated.AI.ProviderAPIKeys["model"] != "model-secret" || migrated.AgentPlugins["existing"]["key"] != "plugin-secret" {
+	if json.Unmarshal(data, &migrated) != nil || migrated.SchemaVersion != 6 || migrated.AI.ProviderAPIKeys["model"] != "model-secret" || migrated.AgentPlugins["existing"]["key"] != "plugin-secret" {
 		t.Fatal("migration lost unrelated secrets")
 	}
 	info, err := os.Stat(path)
@@ -58,7 +58,7 @@ func TestMCPCredentialMigrationAndImmutableReferences(t *testing.T) {
 
 func TestMCPCredentialUnsupportedFilesRemainUnchanged(t *testing.T) {
 	for _, raw := range []string{
-		`{"schema_version":6,"mcp":{}}`,
+		`{"schema_version":7,"mcp":{}}`,
 		`{"schema_version":4,"mcp":null}`,
 		`{"schema_version":5,"mcp":{"invalid":{"env":{"SECRET":"private"}}}}`,
 	} {

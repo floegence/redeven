@@ -1051,6 +1051,11 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
       return result;
     },
     discoverProviderModels: (input) => runtimeJSON(bridge, 'POST', '/_redeven_proxy/api/ai/model_catalog', input),
+    sandboxNetwork: {
+      load: signal => runtimeJSON(bridge, 'GET', '/_redeven_proxy/api/ai/sandbox_network', undefined, undefined, options.runtimeEnvironmentID, signal),
+      test: (input, signal) => runtimeJSON(bridge, 'POST', '/_redeven_proxy/api/ai/sandbox_network', input, undefined, options.runtimeEnvironmentID, signal),
+      save: (input, signal) => runtimeJSON(bridge, 'PUT', '/_redeven_proxy/api/ai/sandbox_network', input, undefined, options.runtimeEnvironmentID, signal),
+    },
     saveDefaultPermission: async (permissionType) => {
       await runtimeJSON<unknown>(bridge, 'PUT', '/_redeven_proxy/api/ai/default_permission', {
         permission_type: normalizePermissionType(permissionType),

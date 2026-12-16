@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -72,4 +73,47 @@ func TestServerWorkspaceAccess(t *testing.T) {
 	if got := performServerRequest(server, http.MethodPatch, path, origin, add); got.Code < 400 {
 		t.Fatal("wrong permission accepted")
 	}
+}
+
+func TestServerSandboxNetwork(t *testing.T) {
+	const path = "/_redeven_proxy/api/ai/sandbox_network"
+	state := t.TempDir()
+	svc, err := ai.NewService(ai.Options{StateDir: state, AgentHomeDir: state, Shell: "/bin/sh", Config: appserverTestAIConfig()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	provider := &controlledAIServiceProvider{service: svc, snapshot: AIReadinessSnapshot{State: AIReadinessReady}}
+	user := session.Meta{CanRead: true, CanWrite: true, CanExecute: true}
+	reader, origin := newAIReadinessTestServer(t, provider, user)
+	for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodPost} {
+		if res := serveAIReadinessTestRequest(reader, origin, method, path, nil); res.Code != 403 {
+			t.Fatalf("non-admin %s status=%d", method, res.Code)
+		}
+	}
+	if acquires, _, _ := provider.counts(); acquires != 0 {
+		t.Fatal("service acquired before authorization")
+	}
+	user.CanAdmin = true
+	admin, origin := newAIReadinessTestServer(t, provider, user)
+	request := func(method, body string, want int) string {
+		t.Helper()
+		res := serveAIReadinessTestRequest(admin, origin, method, path, []byte(body))
+		if res.Code != want || strings.Contains(res.Body.String(), "fixture-password") {
+			t.Fatal("unexpected network response", method, res.Code)
+		}
+		return res.Body.String()
+	}
+	request(http.MethodGet, "", 200)
+	for _, body := range []string{`{}`, `{"dns":"unknown","egress":"host"}`, `{"dns":"compatible","resolver":"https://127.0.0.1/dns-query","egress":"host"}`, `{"dns":"system","egress":"host","domain":"unrequested.example"}`, `{"dns":"system","egress":"host"}{}`} {
+		request(http.MethodPut, body, 400)
+		request(http.MethodPost, body, 400)
+	}
+	const config = `{"dns":"compatible","egress":"proxy","proxy":"http://127.0.0.1:8080","username":"fixture","password":"fixture-password","resolver":"https://1.1.1.1/dns-query"}`
+	saved := request(http.MethodPut, config, 200)
+	if !strings.Contains(saved, `"password_set":true`) || request(http.MethodGet, "", 200) != saved {
+		t.Fatal("profile view mismatch")
+	}
+	request(http.MethodPut, config, 409)
+	request(http.MethodPost, config, 409)
 }

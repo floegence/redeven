@@ -13594,6 +13594,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return title.kind === 'web_search' ? title.operation : undefined;
     });
     const displayStatus = createMemo(() => item().status);
+    const networkError = createMemo(() => item().chips?.find(chip => chip.kind === 'network_error')?.value);
     const reviewLabel = createMemo(() => {
       const chips = item().chips;
       if (!chips?.some(chip => chip.kind === 'workspace_review' && chip.value === 'allow')) return '';
@@ -13744,6 +13745,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   terminalDisclosure() && 'flower-activity-inline-details-content-terminal',
                 )}
               >
+                <Show when={networkError()}>{code => (
+                  <div class="flower-activity-error-panel">
+                    <div class="flower-activity-error-message">{copy().settings.network.error(code())}</div>
+                    <Show when={code() === 'network_not_granted' && props.adapter.workspaceAccess && composerPermissionInteractive()}>
+                      <Button size="sm" variant="secondary" onClick={() => setWorkspaceAccessThread(selectedThreadID())}>{copy().settings.workspaceManage}</Button>
+                    </Show>
+                    <Show when={code() !== 'network_not_granted' && props.adapter.sandboxNetwork && !surfaceReadOnly()}>
+                      <Button size="sm" variant="secondary" onClick={() => {
+                        if (settingsHost) settingsHost.open({ section: 'flower_permissions' });
+                        else { void openSettings(); setShowPermissions(true); }
+                      }}>{copy().settings.network.title}</Button>
+                    </Show>
+                  </div>
+                )}</Show>
                 <Show when={reviewLabel()}>
                   <div class="flower-workspace-approved"><ShieldCheck aria-hidden="true" />{reviewLabel()}</div>
                 </Show>
@@ -17338,6 +17353,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <div inert={!settingsReady() || surfaceReadOnly()} aria-busy={settingsLoading()}>
           <FlowerSettingsSurface
             permissions={showPermissions()}
+            sandboxNetwork={settingsDialogPresent() && settingsReady() && !surfaceReadOnly() ? props.adapter.sandboxNetwork : undefined}
             permissionOptions={permissionOptions()}
             modelFile={props.adapter.modelFile ? async command => { const result = await props.adapter.modelFile!(command); if (command.action === 'apply') await refreshSettingsForRevision(true); return result; } : undefined}
             onDiscoverModels={props.adapter.discoverProviderModels}

@@ -12475,6 +12475,31 @@ button.flower-attachment-preview-trigger:disabled {
   background: var(--redeven-status-success);
 }
 
+.flower-network-settings[hidden] { display: none; }
+.flower-network-settings { margin-top: 20px; overflow-wrap: anywhere; }
+.flower-network-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.flower-network-advanced > div { margin-top: 10px; }
+.flower-network-advanced summary,
+.flower-network-result span { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.flower-network-advanced summary { cursor: pointer; min-height: 32px; color: var(--muted-foreground); }
+.flower-network-advanced summary::-webkit-details-marker { display: none; }
+.flower-network-advanced:not([open]) summary svg { transform: rotate(-90deg); }
+.flower-network-result svg, .flower-network-advanced summary svg { width: 14px; height: 14px; }
+.flower-network-result svg { color: var(--redeven-status-success); }
+.flower-network-footer, .flower-network-result {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+}
+.flower-network-footer { justify-content: space-between; }
+.flower-network-result { border-radius: 8px; padding: 10px; background: var(--muted); }
+
 .flower-settings-policy-section {
   min-width: 0;
 }

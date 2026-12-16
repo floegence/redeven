@@ -1673,7 +1673,35 @@ export type FlowerTerminalProcessReadRequest = Readonly<{
 
 export type FlowerRunningCommand = Readonly<{ access_mode?: 'host_once' | 'workspace' | 'workspace_once'; process_id: string; run_id: string; command: string; command_complete?: boolean; started_at_ms: number; latest_seq: number }>;
 
+export type FlowerNetworkConfig = Readonly<{
+  revision: string;
+  dns: 'system' | 'compatible' | 'doh';
+  resolver?: string;
+  bootstrap?: string;
+  fake_ranges?: string;
+  domains?: string;
+  egress: 'host' | 'system' | 'proxy';
+  proxy?: string;
+  username?: string;
+}>;
+
+export type FlowerNetworkDiagnostic = Readonly<{
+  isolated: boolean;
+  fake_ip: boolean;
+  resolved: boolean;
+  connected: boolean;
+  https: boolean;
+  error?: string;
+}>;
+
+export type FlowerNetworkAccess = Readonly<{
+  load(signal: AbortSignal): Promise<FlowerNetworkConfig & { password_set: boolean }>;
+  save(input: FlowerNetworkConfig & { password?: string }, signal: AbortSignal): Promise<FlowerNetworkConfig & { password_set: boolean }>;
+  test(input: FlowerNetworkConfig & { password?: string }, signal: AbortSignal): Promise<FlowerNetworkDiagnostic>;
+}>;
+
 export type FlowerTerminalProcessSnapshot = Readonly<{
+  network_error?: string;
   output_ref?: string;
   retention?: Readonly<{ retained_bytes: number; observed_bytes: number; sha256: string; sealed: boolean; complete: boolean; reason?: string }>;
   observation?: string;
@@ -1858,6 +1886,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   }>;
   loadModelDirectory?: (refresh?: boolean) => Promise<FlowerModelDirectory>;
   subscribeModelDirectory?: (listener: (directory: FlowerModelDirectory) => void) => () => void;
+  sandboxNetwork?: FlowerNetworkAccess;
   saveDefaultPermission: (permissionType: FlowerPermissionType) => Promise<FlowerSettingsSnapshot>;
   saveComputerUseEnabled?: (enabled: boolean) => Promise<FlowerSettingsSnapshot>;
   saveAutoUpdateModelCatalog?: (enabled: boolean) => Promise<FlowerSettingsSnapshot>;

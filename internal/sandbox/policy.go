@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -19,6 +20,7 @@ type Root struct {
 	Write bool
 }
 type Policy struct {
+	Route   *Route `json:"-"`
 	Roots   []Root
 	Scratch string
 	Connect []string
@@ -80,8 +82,18 @@ func (p Policy) Validate(cwd string) error {
 // Launch owns the setup descriptors and the lifetime of the outbound proxy.
 // The caller closes descriptors after Start, and closes the launch after Wait.
 type Launch struct {
-	Cmd   *exec.Cmd
-	close func()
+	failure atomic.Pointer[NetworkError]
+	Cmd     *exec.Cmd
+	close   func()
+}
+
+func (l *Launch) NetworkError() NetworkError {
+	if l != nil {
+		if code := l.failure.Load(); code != nil {
+			return *code
+		}
+	}
+	return ""
 }
 
 func (l *Launch) Started() {
@@ -132,7 +144,11 @@ func (p Policy) PrepareWithEnv(cwd string, argv []string, variables map[string]s
 		script.WriteString(`exec "$@"`)
 		argv = append([]string{"/bin/sh", "-ec", script.String(), "flower-mcp"}, argv...)
 	}
-	l, err := prepare(p, cwd, argv, env, dialPublic)
+	dial := dialPublic
+	if p.Route != nil {
+		dial = p.Route.dial
+	}
+	l, err := prepare(p, cwd, argv, env, dial)
 	if err != nil {
 		return nil, fmt.Errorf("workspace sandbox unavailable: %w", err)
 	}

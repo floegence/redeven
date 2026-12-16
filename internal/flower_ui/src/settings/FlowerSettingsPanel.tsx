@@ -83,6 +83,7 @@ export function FlowerSettingsPanel(props: {
       <section class="flower-settings-environment" aria-label={props.permissions ? props.copy.settings.read.permissions : props.copy.settings.read.environmentTitle}>
         <FlowerSettingsSurface permissions={props.permissions} adminNotice={readOnly() && !snapshot.error} active={props.active} snapshot={snapshotData() ?? null} copy={props.copy.settings} dialog
           providerFocusRequest={props.providerFocusRequest}
+          sandboxNetwork={props.adapter.sandboxNetwork}
           modelFile={props.adapter.modelFile ? async command => { assertCurrent(); const result = await props.adapter.modelFile!(command); assertCurrent(); if (command.action === 'apply') await refetch(); return result; } : undefined}
           onDiscoverModels={props.adapter.discoverProviderModels ? async input => { assertCurrent(); const result = await props.adapter.discoverProviderModels!(input); assertCurrent(); return result; } : undefined}
           chatGPTAuth={props.adapter.chatGPTAuth ? accountAction : undefined} loadChatGPTAccounts={props.adapter.loadChatGPTAccounts ? async () => { assertCurrent(); const result = await props.adapter.loadChatGPTAccounts!(); assertCurrent(); return result; } : undefined}

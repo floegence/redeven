@@ -370,6 +370,7 @@ func replaceReviewDirectory(extra string) error {
 
 type sessionReviewObservation struct {
 	strict                               bool
+	networkDenied                        atomic.Bool
 	sandboxDenied                        atomic.Bool
 	mu                                   sync.Mutex
 	total, recent                        FlowerThreadTokenUsage
@@ -413,6 +414,9 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 							return nil, errors.New("unexpected scope request in tool definition")
 						}
 					}
+				}
+				if bytes.Contains(b, []byte("network_not_granted")) {
+					o.networkDenied.Store(true)
 				}
 				if bytes.Contains(b, []byte("sandbox_access_denied")) {
 					o.sandboxDenied.Store(true)

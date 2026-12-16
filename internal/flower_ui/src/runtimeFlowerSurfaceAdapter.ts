@@ -174,6 +174,7 @@ export type FlowerRuntimeTransport = Readonly<{
 }>;
 
 export type RuntimeFlowerSurfaceAdapterOptions = Readonly<{
+  sandboxNetwork?: FlowerSurfaceAdapter['sandboxNetwork'];
   globalRules?: FlowerSurfaceAdapter['globalRules'];
   prepareThreadDeletion?: FlowerSurfaceAdapter['prepareThreadDeletion'];
   extensions?: FlowerSurfaceAdapter['extensions'];
@@ -588,6 +589,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     chatGPTAuth: options.chatGPTAuth,
     loadChatGPTAccounts: options.loadChatGPTAccounts,
     discoverProviderModels: options.discoverProviderModels,
+    sandboxNetwork: options.sandboxNetwork,
     saveDefaultPermission: options.saveDefaultPermission,
     ...(options.saveComputerUseEnabled ? { saveComputerUseEnabled: options.saveComputerUseEnabled } : {}),
     ...(options.saveAutoUpdateModelCatalog ? { saveAutoUpdateModelCatalog: options.saveAutoUpdateModelCatalog } : {}),

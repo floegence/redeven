@@ -303,7 +303,7 @@ func (p *workspaceReviewPermit) refusedByUser(history reviewHistory) bool {
 func (p *workspaceReviewPermit) valid(ctx context.Context, r *run, turn identity.TurnID, scope runPathScope, cwd string) bool {
 	if ctx.Err() != nil || p.owner != r.workspaceOwner() || p.cwd != cwd || scope.Sandbox == nil ||
 		!slices.Equal(scope.Grants, p.grants) || !slices.Equal(scope.Sandbox.Roots, p.policy.Roots) || !slices.Equal(scope.Sandbox.Connect, p.policy.Connect) ||
-		p.policy.Scratch != scope.Sandbox.Scratch {
+		p.policy.Route != scope.Sandbox.Route || p.policy.Scratch != scope.Sandbox.Scratch {
 		return false
 	}
 	if p.autoIntent != nil {

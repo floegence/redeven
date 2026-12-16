@@ -91,6 +91,7 @@ func (r *run) workspaceOwner() workspaceOwner {
 }
 
 type workspaceGrants struct {
+	network    *sandbox.Network
 	boundaries map[string]*workspaceBoundary
 	mu         sync.Mutex
 	entries    map[workspaceOwner][]liveWorkspaceGrant
@@ -263,6 +264,9 @@ func (r *run) workspaceScope(grants []WorkspaceGrant) (runPathScope, error) {
 		return runPathScope{}, err
 	}
 	p := &sandbox.Policy{Scratch: space.Scratch}
+	if g := r.host.workspaceGrants; g != nil {
+		p.Route = g.network.Route()
+	}
 	add := func(path string, write bool) error {
 		if !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.TrimSpace(path) != path {
 			return filesystemscope.ErrPathOutsideScope

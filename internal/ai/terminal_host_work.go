@@ -153,6 +153,9 @@ func (r *run) bindTerminalWork(ctx context.Context, req *terminalProcessStartReq
 
 func terminalCompletionNotice(s terminalProcessSnapshot) string {
 	notice := fmt.Sprintf("Terminal %s finished: status=%s, exit_code=%d. Retained output sequences %d..%d; truncated=%t.", s.ProcessID, s.Status, s.ExitCode, s.FirstSeq, s.LatestSeq, s.Truncated)
+	if s.NetworkError != "" {
+		notice += " Sandbox network observation: " + string(s.NetworkError) + "."
+	}
 	if !s.HasMore && !s.Truncated && len(s.Output) <= 1100 {
 		notice += " Output: " + s.Output
 	} else {

@@ -32,7 +32,7 @@ func TestConnectPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	closeProxy := serveProxy(listener, []string{"example.com:443"}, dialPublic)
+	closeProxy := new(Launch).serveProxy(listener, Policy{Connect: []string{"example.com:443"}}, dialPublic)
 	defer closeProxy()
 	conn, err := net.DialTimeout("tcp", listener.Addr().String(), time.Second)
 	if err != nil {
@@ -59,7 +59,7 @@ func TestConnectForwarding(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		proxyConnect(ctx, proxy, []string{"example.com:443"}, func(_ context.Context, target string) (net.Conn, error) {
+		new(Launch).proxyConnect(ctx, proxy, []string{"example.com:443"}, func(_ context.Context, target string) (net.Conn, error) {
 			if target != "example.com:443" {
 				t.Errorf("unexpected destination %q", target)
 			}

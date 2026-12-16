@@ -11,6 +11,7 @@ import (
 
 var ErrWorkspaceProcesses = errors.New("workspace_processes_running")
 
+type launchRouteKey struct{}
 type releaseLaunchBoundaryKey struct{}
 
 const sandboxRevisionKey = "flower_sandbox_revision"
@@ -34,7 +35,9 @@ func (g *workspaceGrants) boundary(thread string) *workspaceBoundary {
 	return g.boundaries[thread]
 }
 
-func (b *workspaceBoundary) stamp() string { return strconv.FormatUint(b.revision.Load(), 10) }
+func (g *workspaceGrants) stamp(b *workspaceBoundary) string {
+	return strconv.FormatUint(b.revision.Load(), 10) + "/" + g.network.Route().Revision()
+}
 
 func (r *run) workspaceAuthority() string {
 	if r.parentPermissionThread != "" {

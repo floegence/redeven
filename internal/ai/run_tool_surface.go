@@ -210,7 +210,7 @@ func (r *run) liveFloretToolSurface(cfg runToolSurfaceConfig) flruntime.ToolSurf
 		}
 		var boundaryStamp string
 		if g := r.host.workspaceGrants; g != nil {
-			boundaryStamp = g.boundary(r.workspaceAuthority()).stamp()
+			boundaryStamp = g.stamp(g.boundary(r.workspaceAuthority()))
 		}
 		permission, childLimit, err := r.liveThreadPermissions(ctx)
 		if err != nil {

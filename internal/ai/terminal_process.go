@@ -97,6 +97,7 @@ type terminalProcessOutputChunk struct {
 }
 
 type terminalProcessSnapshot struct {
+	NetworkError        sandbox.NetworkError           `json:"network_error,omitempty"`
 	AccessMode          string                         `json:"access_mode,omitempty"`
 	Read                *threadquery.ContentRange      `json:"read,omitempty"`
 	OutputPreview       string                         `json:"output_preview,omitempty"`
@@ -1167,7 +1168,8 @@ func (p *terminalProcess) snapshotWithOutputLocked(output string, firstSeq int64
 		retention = &copy
 	}
 	return terminalProcessSnapshot{
-		OutputRef: p.outputRef, Retention: retention,
+		NetworkError: p.launch.NetworkError(),
+		OutputRef:    p.outputRef, Retention: retention,
 		ProcessID:           p.id,
 		EndpointID:          p.endpointID,
 		ThreadID:            p.threadID,
@@ -1235,6 +1237,9 @@ func terminalProcessResultPayload(snapshot terminalProcessSnapshot) map[string]a
 	}
 	if snapshot.Observation != "" {
 		out["observation"] = snapshot.Observation
+	}
+	if snapshot.NetworkError != "" {
+		out["network_error"] = string(snapshot.NetworkError)
 	}
 	if snapshot.OutputAvailability != "" {
 		out["output_availability"] = snapshot.OutputAvailability

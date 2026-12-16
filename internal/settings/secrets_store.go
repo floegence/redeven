@@ -41,12 +41,13 @@ func (s *SecretsStore) Path() string {
 }
 
 type secretsFile struct {
-	MCP           map[string]MCPCredential     `json:"mcp,omitempty"`
-	AgentPlugins  map[string]map[string]string `json:"agent_plugins,omitempty"`
-	SchemaVersion int                          `json:"schema_version"`
-	AI            *aiSecrets                   `json:"ai,omitempty"`
-	WebSearch     *webSearchSecrets            `json:"web_search,omitempty"`
-	ChatGPT       *chatGPTSecrets              `json:"chatgpt,omitempty"`
+	SandboxNetwork *SandboxNetworkProfile       `json:"sandbox_network,omitempty"`
+	MCP            map[string]MCPCredential     `json:"mcp,omitempty"`
+	AgentPlugins   map[string]map[string]string `json:"agent_plugins,omitempty"`
+	SchemaVersion  int                          `json:"schema_version"`
+	AI             *aiSecrets                   `json:"ai,omitempty"`
+	WebSearch      *webSearchSecrets            `json:"web_search,omitempty"`
+	ChatGPT        *chatGPTSecrets              `json:"chatgpt,omitempty"`
 }
 
 type aiSecrets struct {
@@ -433,7 +434,7 @@ func (s *SecretsStore) readSnapshot(publishMigration bool) (*secretsFile, error)
 	b, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return &secretsFile{SchemaVersion: 5}, nil
+			return &secretsFile{SchemaVersion: 6}, nil
 		}
 		return nil, err
 	}
@@ -441,15 +442,18 @@ func (s *SecretsStore) readSnapshot(publishMigration bool) (*secretsFile, error)
 	if err := json.Unmarshal(b, &sf); err != nil {
 		return nil, err
 	}
-	if sf.SchemaVersion < 0 || sf.SchemaVersion > 5 || sf.SchemaVersion < 5 && sf.MCP != nil {
+	if sf.SchemaVersion < 0 || sf.SchemaVersion > 6 || sf.SchemaVersion < 5 && sf.MCP != nil || sf.SchemaVersion < 6 && sf.SandboxNetwork != nil {
 		return nil, errors.New("unsupported secrets schema")
 	}
-	if sf.SchemaVersion < 5 {
+	if sf.SchemaVersion < 6 {
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(b, &fields); err != nil {
 			return nil, err
 		}
-		if _, exists := fields["mcp"]; exists {
+		if _, exists := fields["sandbox_network"]; exists {
+			return nil, errors.New("unsupported secrets schema")
+		}
+		if _, exists := fields["mcp"]; exists && sf.SchemaVersion < 5 {
 			return nil, errors.New("unsupported secrets schema")
 		}
 	}
@@ -461,7 +465,7 @@ func (s *SecretsStore) readSnapshot(publishMigration bool) (*secretsFile, error)
 			return nil, err
 		}
 	}
-	migrated := sf.SchemaVersion < 5
+	migrated := sf.SchemaVersion < 6
 	// Keep every contiguous migration edge; existing API keys remain intact.
 	if sf.SchemaVersion == 0 {
 		sf.SchemaVersion = 1
@@ -479,6 +483,10 @@ func (s *SecretsStore) readSnapshot(publishMigration bool) (*secretsFile, error)
 	}
 	if sf.SchemaVersion == 4 {
 		sf.SchemaVersion = 5
+	}
+	if sf.SchemaVersion == 5 {
+		// No network profile selects the existing system resolver and host route.
+		sf.SchemaVersion = 6
 	}
 	if migrated && publishMigration {
 		if err := s.saveLocked(&sf); err != nil {

@@ -1666,6 +1666,9 @@ func floretActivityForToolResult(r *run, result ToolResult) (*fltools.ActivityPr
 			}
 		}
 	}
+	if renderer == fltools.ActivityRendererTerminal && (r == nil || !r.shouldRouteTargetTool(toolName)) {
+		markNetworkObservation(activity, anyToString(rawPayload["network_error"]))
+	}
 	if result.effectUncertain {
 		activity.Chips = append(activity.Chips, fltools.ActivityChip{Kind: "effect_outcome", Label: "result", Value: "uncertain", Tone: "warning"})
 	}

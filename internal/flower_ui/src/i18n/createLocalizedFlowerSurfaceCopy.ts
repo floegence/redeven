@@ -1,6 +1,7 @@
 import { localizedDiagramLabels } from '../chat/markdown/diagramCopy';
 import { threadStatusCopy } from './threadStatusCopy';
 import { globalRulesCopy } from '../settings/globalRulesCopy';
+import { networkCopy } from '../settings/networkCopy';
 import { settingsReadCopy } from '../settings/settingsReadCopy';
 import { modelFileCopy } from '../settings/modelFileCopy';
 import { taskFilesEnUS, type TaskFilesCopy } from '../taskFilesCopy';
@@ -1256,6 +1257,7 @@ function createLocalizedFlowerSettingsCopy(i18n: FlowerSurfaceTranslator): Flowe
     composerPredictionsDisclosure: t(i18n, k('composerPredictionsDisclosure')),
     modelCatalogAutoUpdateTitle: t(i18n, k('modelCatalogAutoUpdateTitle')),
     globalRules: globalRulesCopy(i18n.locale),
+    network: networkCopy(i18n.locale),
     read: settingsReadCopy(i18n.locale),
     files: modelFileCopy(i18n.locale),
     modelCatalogAutoUpdateDescription: t(i18n, k('modelCatalogAutoUpdateDescription')),

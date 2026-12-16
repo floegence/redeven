@@ -3685,7 +3685,8 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 	if sandboxedPermission(auth.PermissionType) {
 		authorized, ok := ctx.Value(workspaceCommandKey{}).(string)
 		review, _ := ctx.Value(workspaceReviewKey{}).(*workspaceReviewPermit)
-		if !ok || len(extra) > 0 && review == nil || authorized != cwdAbs || !host && scope.Sandbox == nil || review != nil && !review.valid(ctx, r, identity.TurnID(r.turnID), scope, cwdAbs) {
+		route, _ := ctx.Value(launchRouteKey{}).(*sandbox.Route)
+		if !ok || len(extra) > 0 && review == nil || authorized != cwdAbs || !host && (scope.Sandbox == nil || scope.Sandbox.Route != route) || review != nil && !review.valid(ctx, r, identity.TurnID(r.turnID), scope, cwdAbs) {
 			return outcome, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "Workspace authorization changed. No command was started."}
 		}
 	}

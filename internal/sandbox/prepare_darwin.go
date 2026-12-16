@@ -51,7 +51,7 @@ func prepare(p Policy, cwd string, argv, env []string, dial connectDialer) (*Lau
 		if err != nil {
 			return nil, err
 		}
-		l.close = serveProxy(listener, p.Connect, dial)
+		l.close = l.serveProxy(listener, p, dial)
 		fmt.Fprintf(&policy, "(allow network-outbound (remote tcp \"localhost:%d\"))\n", listener.Addr().(*net.TCPAddr).Port)
 		env = proxyEnv(env, listener.Addr().String())
 	}

@@ -3799,6 +3799,21 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"issue_count": issueCount}})
 		return
 
+	case r.URL.Path == "/_redeven_proxy/api/ai/sandbox_network":
+		meta, ok := g.requirePermission(w, r, requiredPermissionAdmin)
+		if !ok || !g.requireAIService(w, aiSvc) {
+			return
+		}
+		err := handleSandboxNetwork(w, r, aiSvc)
+		if r.Method == http.MethodPut || r.Method == http.MethodPost {
+			status := "success"
+			if err != nil {
+				status = "failure"
+			}
+			g.appendAudit(meta, "ai_sandbox_network", status, map[string]any{"method": r.Method}, err)
+		}
+		return
+
 	case r.Method == http.MethodPut && r.URL.Path == "/_redeven_proxy/api/ai/default_permission":
 		meta, ok := g.requirePermission(w, r, requiredPermissionAdmin)
 		if !ok {

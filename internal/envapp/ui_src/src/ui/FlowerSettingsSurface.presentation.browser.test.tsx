@@ -71,7 +71,7 @@ it('persists native provider aliases and uses them in the provider gallery and m
   await expect.element(page.getByRole('option', { name: 'Work DeepSeek / deepseek-v4-pro', exact: true })).toBeVisible();
 });
 
-async function mount(locale: RedevenLocale = 'en-US', width = 1000, dark = false, initial = settings(), auth?: FlowerChatGPTAuth, loadAccounts?: FlowerSurfaceAdapter['loadChatGPTAccounts']) {
+async function mount(locale: RedevenLocale = 'en-US', width = 1000, dark = false, initial = settings(), auth?: FlowerChatGPTAuth, loadAccounts?: FlowerSurfaceAdapter['loadChatGPTAccounts'], network?: FlowerSurfaceAdapter['sandboxNetwork']) {
   await page.viewport(1280, 960);
   const i18n = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
   const copy = createLocalizedFlowerSurfaceCopy({ locale,
@@ -103,7 +103,7 @@ async function mount(locale: RedevenLocale = 'en-US', width = 1000, dark = false
     onMount(() => theme.selectShellTheme(dark ? 'dark' : 'light', dark ? 'porcelain-dark' : 'porcelain-light'));
     return null;
   }
-  dispose = render(() => <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets } }}><SettingsTheme /><FlowerSettingsSurface permissions={permissions()} snapshot={snapshot()} chatGPTAuth={auth} loadChatGPTAccounts={loadAccounts} copy={copy.settings}
+  dispose = render(() => <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets } }}><SettingsTheme /><FlowerSettingsSurface sandboxNetwork={network} permissions={permissions()} snapshot={snapshot()} chatGPTAuth={auth} loadChatGPTAccounts={loadAccounts} copy={copy.settings}
     onSaveComposerPredictions={savePredictions}
     onSaveDefaultPermission={savePermission}
     onSaveAutoUpdateModelCatalog={saveModelUpdates}
@@ -206,6 +206,44 @@ it('closes model editing by keyboard without saving and keeps default reasoning 
   expect(profile.current_model_id).toBe('deepseek/deepseek-v4-flash-vision-exp');
   expect(profile.providers[0].models[0].default_reasoning_selection).toEqual({ level: 'max' });
 });
+
+for (const [locale, width] of [['zh-CN', 860], ['en-US', 320]] as const) {
+  it(`tests the sandbox network before saving in a ${width}px permission panel`, async () => {
+    const initial = { revision: 'old', egress: 'host', dns: 'system', password_set: false } as const;
+    const load = vi.fn(async () => initial);
+    const save = vi.fn(async () => ({ ...initial, revision: 'new', egress: 'system' as const, dns: 'compatible' as const, resolver: 'https://1.1.1.1/dns-query' }));
+    const test = vi.fn(async () => ({ isolated: true, fake_ip: true, resolved: true, connected: true, https: true }));
+    const { copy, setPermissions } = await mount(locale, width, false, settings(), undefined, undefined, { load, save, test });
+    const labels = copy.settings.network;
+    expect(load).not.toHaveBeenCalled();
+    setPermissions(true);
+    await page.getByRole('combobox', { name: labels.exit }).click();
+    await page.getByRole('option', { name: labels.systemProxy }).click();
+    await page.getByRole('combobox', { name: labels.dns }).click();
+    await page.getByRole('option', { name: labels.compatible }).click();
+    await expect.element(page.getByRole('option', { name: labels.compatible })).not.toBeInTheDocument();
+    setPermissions(false);
+    await expect.element(page.getByRole('button', { name: labels.test })).not.toBeInTheDocument();
+    setPermissions(true);
+    expect(load).toHaveBeenCalledTimes(1);
+    await page.getByRole('button', { name: labels.test }).click();
+    await expect.element(page.getByText('CONNECT', { exact: true })).toBeVisible();
+    const config = { revision: 'old', dns: 'compatible', resolver: 'https://1.1.1.1/dns-query', egress: 'system' };
+    expect(test).toHaveBeenCalledWith(expect.objectContaining(config), expect.any(AbortSignal));
+    expect(save).not.toHaveBeenCalled();
+    const panel = host.querySelector<HTMLElement>('.flower-network-settings')!;
+    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+    if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') {
+      const transitions = document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity);
+      await Promise.all(transitions.map(animation => animation.finished.catch(() => undefined)));
+      await page.screenshot({ element: panel, path: `__screenshots__/flower-sandbox-network-${locale}.png` });
+    }
+    await page.getByRole('button', { name: labels.save, exact: true }).click();
+    expect(save).toHaveBeenCalledWith(expect.objectContaining(config), expect.any(AbortSignal));
+    await expect.element(page.getByRole('button', { name: labels.save, exact: true })).toBeDisabled();
+    await expect.element(page.getByText('CONNECT', { exact: true })).not.toBeInTheDocument();
+  });
+}
 
 for (const [locale, dark, width] of [
   ['en-US', false, 1000], ['zh-CN', false, 1000], ['zh-CN', true, 1200],

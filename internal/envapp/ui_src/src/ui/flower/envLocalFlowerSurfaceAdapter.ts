@@ -734,6 +734,11 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       return result;
     },
     discoverProviderModels: (input) => settingsJSON('/_redeven_proxy/api/ai/model_catalog', { method: 'POST', body: JSON.stringify(input) }),
+    sandboxNetwork: {
+      load: signal => settingsJSON('/_redeven_proxy/api/ai/sandbox_network', { method: 'GET', signal }),
+      test: (input, signal) => settingsJSON('/_redeven_proxy/api/ai/sandbox_network', { method: 'POST', body: JSON.stringify(input), signal }),
+      save: (input, signal) => settingsJSON('/_redeven_proxy/api/ai/sandbox_network', { method: 'PUT', body: JSON.stringify(input), signal }),
+    },
     saveDefaultPermission: async (permissionType) => {
       await settingsJSON('/_redeven_proxy/api/ai/default_permission', { method: 'PUT', body: JSON.stringify({ permission_type: normalizePermissionType(permissionType) }) });
       resource.invalidate();

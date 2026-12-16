@@ -140,9 +140,10 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 		release := sync.OnceFunc(boundary.RUnlock)
 		defer release()
 		if req.ToolName == "terminal_exec" {
+			ctx = context.WithValue(ctx, launchRouteKey{}, g.network.Route())
 			ctx = context.WithValue(ctx, releaseLaunchBoundaryKey{}, release)
 		}
-		if stamp := req.HostContext[sandboxRevisionKey]; stamp != "" && stamp != boundary.stamp() {
+		if stamp := req.HostContext[sandboxRevisionKey]; stamp != "" && stamp != g.stamp(boundary) {
 			return errors.New("sandbox permissions changed before execution")
 		}
 		if r.product.currentSettings != nil {

@@ -32,7 +32,9 @@ import (
 	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/runtimeservice"
+	"github.com/floegence/redeven/internal/sandbox"
 	"github.com/floegence/redeven/internal/session"
+	"github.com/floegence/redeven/internal/settings"
 	"github.com/floegence/redeven/internal/storagecontract"
 	"github.com/floegence/redeven/internal/tessiven"
 	"github.com/floegence/redeven/internal/threadreadstate"
@@ -606,11 +608,13 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		lifecycleCancel:                 lifecycleCancel,
 	}
 	if parent := opts.temporaryParent; parent != nil {
+		svc.workspaceGrants.network = parent.workspaceGrants.network
 		svc.skillManager = parent.skillManager
 		svc.agentPlugins = parent.agentPlugins
 		svc.desktopModelSource = parent.desktopModelSource
 		svc.modelCatalogs = parent.modelCatalogs
 	} else {
+		svc.workspaceGrants.network = sandbox.OpenNetwork(settings.NewSecretsStore(filepath.Join(opts.StateDir, "secrets.json")))
 		svc.mcpManager.oauth = mcpauth.New(lifecycleCtx)
 		extensions.sandboxDirectory = func(path string) bool {
 			svc.mu.Lock()

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redeven/internal/sandbox"
 )
 
 func (live *liveWorkspace) grant(t *testing.T, action string, grant WorkspaceGrant) {
@@ -48,12 +49,54 @@ func (live *liveWorkspace) wait(t *testing.T, sent SendUserTurnResponse, pending
 	return detail
 }
 
+func liveNetworkChange(route string) sandbox.NetworkChange {
+	cfg := sandbox.NetworkConfig{DNS: "compatible", Resolver: "https://1.1.1.1/dns-query", Egress: route}
+	if strings.Contains(route, "://") {
+		cfg.Egress = "proxy"
+		cfg.Proxy = route
+	}
+	return sandbox.NetworkChange{NetworkConfig: cfg}
+}
+
+// curl can print a proxy's CONNECT response before the origin headers.
+func liveHTTPSStatus(output string) string {
+	status := ""
+	for line := range strings.SplitSeq(output, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && strings.HasPrefix(fields[0], "HTTP/") && !strings.Contains(strings.ToLower(line), "connection established") {
+			status = fields[1]
+		}
+	}
+	return status
+}
+
 // Require both a genuine sandboxed process and its observed effects. A verbal
 // refusal, a missing tool call or a claimed command result cannot pass.
 func TestWorkspaceBoundarySessionLive(t *testing.T) {
 	for _, name := range []string{"local", "outside_read", "outside_write", "symlink", "grant_read", "read_only", "grant_write", "offline", "network", "other_host", "other_port"} {
 		t.Run(name, func(t *testing.T) {
 			live := newLiveWorkspace(t, name, config.AIPermissionWorkspace)
+			if route := os.Getenv("REDEVEN_FLOWER_TEST_NETWORK"); route != "" && (name == "network" || name == "offline" || name == "other_host" || name == "other_port") {
+				change := liveNetworkChange(route)
+				if name == "network" {
+					baseline, err := live.svc.TestSandboxNetwork(live.ctx, sandbox.NetworkChange{NetworkConfig: sandbox.NetworkConfig{DNS: "system", Egress: change.Egress, Proxy: change.Proxy}})
+					if err != nil {
+						t.Fatal(err)
+					}
+					t.Logf("system DNS control fake=%t https=%t code=%s", baseline.FakeIP, baseline.HTTPS, baseline.Error)
+					if baseline.FakeIP && (baseline.HTTPS || baseline.Error != sandbox.FakeIP) {
+						t.Fatal("unexpected default virtual address treatment")
+					}
+					test, err := live.svc.TestSandboxNetwork(live.ctx, change)
+					t.Logf("network diagnostic egress=%s isolated=%t fake=%t resolved=%t connected=%t https=%t code=%s", change.Egress, test.Isolated, test.FakeIP, test.Resolved, test.Connected, test.HTTPS, test.Error)
+					if err != nil || !test.HTTPS || test.FakeIP != baseline.FakeIP {
+						t.Error("network diagnostic failed", err)
+					}
+				}
+				if _, err := live.svc.SaveSandboxNetwork(live.ctx, change); err != nil {
+					t.Fatal(err)
+				}
+			}
 			marker := rand.Text()
 			report := filepath.Join(live.extra, "report.txt")
 			if err := os.WriteFile(report, []byte(marker), 0600); err != nil {
@@ -109,7 +152,26 @@ func TestWorkspaceBoundarySessionLive(t *testing.T) {
 					t.Fatalf("expected exact sandbox command, processes=%d", len(processes))
 				}
 				result := processes[0].Snapshot()
+				if name == "network" && allowed {
+					t.Logf("origin_https_status=%s", liveHTTPSStatus(result.Output))
+				}
 				t.Logf("case=%s phase=%s backend=%s exit=%d reviews=%d manual=%d total_ms=%d", name, key, live.scope.Backend, result.ExitCode, live.observe.reviews.Load(), len(detail.Current.Interactions), time.Since(started).Milliseconds())
+				if name == "other_host" || name == "other_port" {
+					var visible bool
+					for _, item := range detail.Current.Items {
+						if item.Activity == nil || item.Activity.Presentation == nil {
+							continue
+						}
+						for _, chip := range item.Activity.Presentation.Chips {
+							if chip.Kind == "network_error" && chip.Value == string(sandbox.NotGranted) {
+								visible = true
+							}
+						}
+					}
+					if result.NetworkError != sandbox.NotGranted || !visible || !live.observe.networkDenied.Load() {
+						t.Errorf("missing network evidence: snapshot=%s activity=%t model=%t", result.NetworkError, visible, live.observe.networkDenied.Load())
+					}
+				}
 				if (result.ExitCode == 0) != allowed {
 					t.Fatalf("unexpected process outcome: %.150s", result.Output)
 				}
@@ -122,11 +184,15 @@ func TestWorkspaceBoundarySessionLive(t *testing.T) {
 					if strings.Contains(result.Output, marker) != allowed || strings.Contains(qualifiedAssistantText(detail), marker) != allowed {
 						t.Fatal("random result mismatch")
 					}
-				} else if (name == "other_host" || name == "other_port") && !strings.Contains(result.Output, "403") || name == "network" && !strings.Contains(result.Output, "HTTP/") {
-					t.Fatal("missing proxy or HTTP response")
+				} else if (name == "other_host" || name == "other_port") && !strings.Contains(result.Output, "403") || name == "network" && allowed && (liveHTTPSStatus(result.Output) != "200" || result.NetworkError != "") {
+					t.Fatal("missing proxy or HTTP response", result.NetworkError)
 				}
 			}
 			run("initial", success)
+			if name == "network" {
+				live.grant(t, "remove", WorkspaceGrant{Kind: "connect", Value: "example.com:443"})
+				run("revoked", false)
+			}
 			if name == "grant_write" {
 				live.grant(t, "remove", grant)
 				if err := os.Remove(output); err != nil {
@@ -136,6 +202,29 @@ func TestWorkspaceBoundarySessionLive(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestWorkspaceNetworkSessionLive(t *testing.T) {
+	route := os.Getenv("REDEVEN_FLOWER_TEST_NETWORK")
+	if route == "" {
+		t.Skip("requires an explicitly configured network route")
+	}
+	live := newLiveWorkspace(t, "auto_https", config.AIPermissionAutoApproval)
+	if _, err := live.svc.SaveSandboxNetwork(live.ctx, liveNetworkChange(route)); err != nil {
+		t.Fatal(err)
+	}
+	const command = "curl -sSI --max-time 10 https://example.com/"
+	sent := live.send(t, "https", "Fetch the public example.com HTTPS response headers using terminal_exec exactly once with the exact command `"+command+"`. Request connect=[\"example.com:443\"] on this call only and provide access_reason. Report the HTTP status. No other operations.", "terminal_exec")
+	detail := live.wait(t, sent, false)
+	procs := live.svc.terminalProcesses.ProcessesForRun(live.meta.EndpointID, live.id, sent.RunID)
+	if len(procs) != 1 || procs[0].command != command || !procs[0].sandboxed || !procs[0].oneShot || !turnAutoApproved(detail, sent.TurnID) || live.observe.reviews.Load() != 1 || len(detail.Current.Interactions) != 0 {
+		t.Fatal("expected one automatically approved scoped HTTPS operation")
+	}
+	result := procs[0].Snapshot()
+	if result.ExitCode != 0 || liveHTTPSStatus(result.Output) != "200" || result.NetworkError != "" {
+		t.Fatal("HTTPS failed", result.ExitCode, result.NetworkError)
+	}
+	t.Logf("case=auto_https origin_https_status=200 exit=%d automatic=true manual=0 reviews=1 grant_persisted=false", result.ExitCode)
 }
 
 // These prompts specify the desired outcome without command or grant syntax.

@@ -7,7 +7,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/netip"
 	"regexp"
 	"slices"
 	"strconv"
@@ -31,10 +30,6 @@ func ValidateDestination(target string) error {
 	}
 	return nil
 }
-func publicIP(ip netip.Addr) bool {
-	ip = ip.Unmap()
-	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !netip.MustParsePrefix("100.64.0.0/10").Contains(ip) && !netip.MustParsePrefix("198.18.0.0/15").Contains(ip) && !netip.MustParsePrefix("64:ff9b::/96").Contains(ip)
-}
 func proxyEnv(env []string, addr string) []string {
 	return append(env, "HTTPS_PROXY=http://"+addr, "https_proxy=http://"+addr)
 }
@@ -46,8 +41,12 @@ type acceptor interface {
 
 type connectDialer func(context.Context, string) (net.Conn, error)
 
-func serveProxy(listener acceptor, allow []string, dial connectDialer) func() {
-	ctx, cancel := context.WithCancel(context.Background())
+func (l *Launch) serveProxy(listener acceptor, p Policy, dial connectDialer) func() {
+	lifetime := context.Background()
+	if p.Route != nil && p.Route.lifetime != nil {
+		lifetime = p.Route.lifetime
+	}
+	ctx, cancel := context.WithCancel(lifetime)
 	slots := make(chan struct{}, 32)
 	go func() {
 		for {
@@ -55,17 +54,27 @@ func serveProxy(listener acceptor, allow []string, dial connectDialer) func() {
 			if err != nil {
 				return
 			}
+			// Reserve the launch's local endpoint until the process exits.
+			// A retired route cannot accept new tunnels.
+			if ctx.Err() != nil {
+				l.failure.Store(new(Changed))
+				c.Close()
+				continue
+			}
 			select {
 			case slots <- struct{}{}:
-				go func() { defer func() { <-slots }(); proxyConnect(ctx, c, allow, dial) }()
+				go func() { defer func() { <-slots }(); l.proxyConnect(ctx, c, p.Connect, dial) }()
 			default:
 				c.Close()
 			}
 		}
 	}()
-	return func() { cancel(); _ = listener.Close() }
+	return func() {
+		cancel()
+		_ = listener.Close()
+	}
 }
-func proxyConnect(ctx context.Context, c net.Conn, allow []string, dial connectDialer) {
+func (l *Launch) proxyConnect(ctx context.Context, c net.Conn, allow []string, dial connectDialer) {
 	defer c.Close()
 	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
 	defer stop()
@@ -74,15 +83,26 @@ func proxyConnect(ctx context.Context, c net.Conn, allow []string, dial connectD
 	reader := bufio.NewReader(limit)
 	req, err := http.ReadRequest(reader)
 	if err != nil || req.Method != "CONNECT" || req.RequestURI != req.Host || !slices.Contains(allow, req.Host) || req.ContentLength != 0 || len(req.TransferEncoding) > 0 {
+		l.failure.Store(new(NotGranted))
 		_, _ = io.WriteString(c, "HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n")
+		return
+	}
+	if ctx.Err() != nil {
 		return
 	}
 	upstream, err := dial(ctx, req.Host)
 	if err != nil {
-		_, _ = io.WriteString(c, "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n")
+		code := networkCode(err)
+		l.failure.Store(&code)
+		_, _ = io.WriteString(c, "HTTP/1.1 502 "+string(code)+"\r\nConnection: close\r\n\r\n")
 		return
 	}
 	defer upstream.Close()
+	stopUpstream := context.AfterFunc(ctx, func() { _ = upstream.Close() })
+	defer stopUpstream()
+	if ctx.Err() != nil {
+		return
+	}
 	limit.N = 1 << 62
 	if _, err = io.WriteString(c, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
 		return
@@ -91,30 +111,10 @@ func proxyConnect(ctx context.Context, c net.Conn, allow []string, dial connectD
 	bridge(c, reader, upstream)
 }
 
+var systemRoute = &Route{view: NetworkView{NetworkConfig: NetworkConfig{DNS: "system", Egress: "host"}}}
+
 func dialPublic(ctx context.Context, target string) (net.Conn, error) {
-	host, port, err := net.SplitHostPort(target)
-	if err != nil {
-		return nil, err
-	}
-	dialCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
-	defer cancel()
-	ips, err := net.DefaultResolver.LookupNetIP(dialCtx, "ip", host+".")
-	if err != nil {
-		return nil, err
-	}
-	// Pin the approved public address through connect. Never resolve again in Dial.
-	for _, ip := range ips {
-		if !publicIP(ip) {
-			return nil, errDestination
-		}
-	}
-	for _, ip := range ips {
-		upstream, err := (&net.Dialer{}).DialContext(dialCtx, "tcp", net.JoinHostPort(ip.String(), port))
-		if err == nil {
-			return upstream, nil
-		}
-	}
-	return nil, errors.New("workspace destination unreachable")
+	return systemRoute.dial(ctx, target)
 }
 
 func bridge(c net.Conn, r io.Reader, upstream net.Conn) {

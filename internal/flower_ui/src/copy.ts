@@ -1,6 +1,7 @@
 import type { DiagramLabels } from '@floegence/floe-webapp-core/diagrams';
 import { threadStatusCopy } from './i18n/threadStatusCopy';
 import { globalRulesCopy } from './settings/globalRulesCopy';
+import { networkCopy } from './settings/networkCopy';
 import { settingsReadCopy } from './settings/settingsReadCopy';
 import { modelFileCopy } from './settings/modelFileCopy';
 import { diagramEnUS } from './chat/markdown/diagramCopy';
@@ -198,6 +199,7 @@ export type FlowerAutoSaveCopy = Readonly<{
 export type FlowerSettingsCopy = Readonly<{
   files: ReturnType<typeof modelFileCopy>;
   globalRules: ReturnType<typeof globalRulesCopy>;
+  network: ReturnType<typeof networkCopy>;
   read: ReturnType<typeof settingsReadCopy>;
   reasoningControl: ReasoningControlCopy;
   title: string;
@@ -2007,6 +2009,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     composerPredictionsDisclosure: "Uses the current model for an extra request that may incur charges. Press Tab or tap a suggestion to edit it before sending.",
     modelCatalogAutoUpdateTitle: "Model list updates",
     globalRules: globalRulesCopy('en-US'),
+    network: networkCopy('en-US'),
     read: settingsReadCopy('en-US'),
     files: modelFileCopy('en-US'),
     modelCatalogAutoUpdateDescription: "Automatic updates are off by default. Normal chat uses built-in model metadata and your saved settings.",

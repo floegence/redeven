@@ -130,7 +130,7 @@ func prepare(p Policy, cwd string, argv, env []string, dial connectDialer) (laun
 			conn.Close()
 			return nil, e
 		}
-		l.close = serveProxy(server, p.Connect, dial)
+		l.close = l.serveProxy(server, p, dial)
 		args = append(args, "--ro-bind", self, bridgePath)
 		argv = append([]string{bridgePath, "--flower-connect"}, argv...)
 	}

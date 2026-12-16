@@ -31,6 +31,7 @@ import {
 } from './providerCatalog';
 import { applyFlowerModelDiscovery, defaultFlowerProviderModels, resolveFlowerProviderModels } from './modelSelection';
 import { useSettingsSearchTarget } from '../../../settings_ui/src/settingsSearch';
+import { FlowerNetworkSettings } from './FlowerNetworkSettings';
 import { FlowerModelSettings } from './FlowerModelSettings';
 import { FlowerModelFiles } from './FlowerModelFiles';
 import { FlowerProviderDialog, type FlowerProviderDialogMode } from './FlowerProviderDialog';
@@ -146,6 +147,7 @@ function normalizeProviderForSave(provider: FlowerProviderDraft): FlowerProvider
 
 export type FlowerSettingsSurfaceProps = Readonly<{
   permissions?: boolean;
+  sandboxNetwork?: import('../contracts/flowerSurfaceContracts').FlowerNetworkAccess;
   adminNotice?: boolean;
   permissionOptions?: readonly FlowerPermissionType[];
   modelFile?: import('../contracts/flowerSurfaceContracts').FlowerSurfaceAdapter['modelFile'];
@@ -191,6 +193,8 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const [modelSavedAt, setModelSavedAt] = createSignal<number | null>(null);
   const [paused, setPaused] = createSignal(false);
   const modelBusy = () => props.saving || modelSaving() || providerToggleSaving();
+  const networkActive = () => props.active !== false && !!props.permissions;
+  const networkVisited = createMemo<boolean>(visited => visited || networkActive(), false);
   const modelsActive = () => props.active !== false && !props.permissions;
   const modelsVisited = createMemo<boolean>(visited => visited || modelsActive(), false);
   const modelDisabled = () => props.readOnly || !modelsActive() || modelBusy() || paused();
@@ -724,6 +728,9 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
               </div>
             </section>
           </Show>
+          <Show when={networkVisited() && !props.readOnly && props.sandboxNetwork} keyed>{access => (
+            <FlowerNetworkSettings access={access} copy={copy()} active={networkActive()} />
+          )}</Show>
           <Show when={modelsVisited()}>
             <div class="flower-settings-model-sections" hidden={props.permissions} inert={props.permissions}>
               <FlowerModelSettings adminNotice={props.adminNotice} actions={props.dialog ? <SaveFeedback /> : undefined} copy={copy()} providers={providers()} currentModelID={currentModelID()}
