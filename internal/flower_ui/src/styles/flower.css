@@ -11133,6 +11133,8 @@ button.flower-attachment-preview-trigger:disabled {
 }
 
 .flower-settings-switcher { position: sticky; top: 0; z-index: 1; display: flex; padding: 10px 16px; background: var(--background); }
+.flower-settings-switcher > [role="radiogroup"] { min-width: 0; max-width: 100%; }
+.flower-settings-switcher [role="radio"] { white-space: normal; overflow-wrap: anywhere; }
 .flower-settings-rules-slot { padding: 0 16px 12px; }
 .flower-settings-dialog .flower-settings-provider-card { padding-block: 12px; }
 
@@ -12638,7 +12640,13 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-settings-toggle-group:has(:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 .flower-settings-toggle-group .flower-body-copy { margin: 3px 0 0; font-size: var(--floe-type-supporting); line-height: 1.5; overflow-wrap: anywhere; }
 @media (pointer: coarse) { .flower-settings-policy-card { min-height: 44px; } }
-.flower-settings-provider-add { margin: 0; }
+.flower-settings-providers-section > .flower-settings-provider-toolbar {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px 8px;
+  & .flower-settings-subsection-description { margin: 0; overflow-wrap: anywhere; }
+  & .flower-settings-title-actions, & .flower-settings-title-feedback { min-width: 0; flex-shrink: 1; overflow-wrap: anywhere; }
+  & .flower-settings-provider-add { margin: 0; grid-column: -2; }
+}
 .flower-settings-provider-default { border-radius: 4px; background: color-mix(in srgb, var(--primary) 8%, transparent); padding: 1px 5px; color: var(--muted-foreground); font-size: var(--floe-type-caption); font-weight: 400; }
 .flower-settings-provider-status { display: flex; min-width: 0; align-items: center; justify-content: flex-end; color: var(--muted-foreground); font-size: var(--floe-type-supporting); overflow-wrap: anywhere; }
 .flower-settings-provider-details { grid-column: 1 / -1; grid-row: 2; min-width: 0; overflow: hidden; opacity: 0; transform: translateY(-2px); }
@@ -12902,7 +12910,11 @@ button.flower-attachment-preview-trigger:disabled {
   .flower-settings-provider-details { grid-row: 3; }
   .flower-settings-provider-model-table col:nth-child(1) { width: 34%; }
   .flower-settings-provider-model-table col:nth-child(5) { width: 24%; }
-  .flower-settings-providers-section > .flower-settings-subsection-header { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .flower-settings-providers-section > .flower-settings-provider-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    & .flower-settings-subsection-description { grid-column: 1 / -1; }
+    & .flower-settings-title-actions { margin-left: 0; }
+  }
 }
 
 @container (max-width: 760px) {

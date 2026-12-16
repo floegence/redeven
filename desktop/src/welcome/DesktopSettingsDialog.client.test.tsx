@@ -65,7 +65,7 @@ it('gives appearance one dialog identity and no separate scope strip', async () 
   const groups = [...document.querySelectorAll('.floe-settings-navigation__group')];
   expect(groups).toHaveLength(2);
   expect(groups[1].querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
-  expect([...groups[1].querySelectorAll('button')].map(node => node.textContent)).toEqual(['Models', 'Permissions', 'Browser and desktop', 'Extensions']);
+  expect([...groups[1].querySelectorAll('button')].map(node => node.textContent)).toEqual(['Models', 'Providers', 'Permissions', 'Browser and desktop', 'Extensions']);
   expect(document.querySelector('.redeven-unified-settings-dialog-header')?.textContent).toContain('Appearance & Language');
   document.querySelector<HTMLButtonElement>('.redeven-settings-dialog-mobile [role=combobox]')!.click();
   await vi.waitFor(() => expect(document.querySelectorAll('[role=listbox]')).toHaveLength(1));
@@ -95,6 +95,9 @@ it('shares one Flower owner across categories and finishes a permission save aft
   session.open({ section: 'ai' });
   await vi.waitFor(() => expect(document.querySelector('.flower-settings-current-model')).not.toBeNull());
   expect(document.querySelector('.flower-settings-policy-card')).toBeNull();
+  expect(document.querySelector('.flower-settings-provider-add')).toBeNull();
+  session.open({ section: 'flower_providers' });
+  await vi.waitFor(() => expect(document.querySelector('.flower-settings-provider-add')).not.toBeNull());
   await vi.waitFor(() => expect(saveDefaultPermission).toHaveBeenCalledExactlyOnceWith('readonly'), { timeout: 2000 });
   session.open({ section: 'flower_permissions' });
   expect(selected()).toBe('Read only');
@@ -119,7 +122,7 @@ it('keeps the environment switch on the Chinese browser page, including after a 
   expect(load).not.toHaveBeenCalled();
   const group = document.querySelectorAll('.floe-settings-navigation__group')[1];
   expect(group.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
-  expect([...group.querySelectorAll('button')].map(button => button.textContent)).toEqual(['模型', '权限', '浏览器与桌面', '扩展']);
+  expect([...group.querySelectorAll('button')].map(button => button.textContent)).toEqual(['模型', '模型提供商', '权限', '浏览器与桌面', '扩展']);
   session.open({ section: 'browser' });
   await vi.waitFor(() => expect(document.querySelector('[role=alert]')?.textContent).toContain('Settings unavailable'));
   expect(document.querySelector('[data-flower-computer-panel]')).toBeNull();

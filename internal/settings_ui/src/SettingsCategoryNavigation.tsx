@@ -29,11 +29,11 @@ function createNavigation(props: NavigationProps) {
     const copy = settingsNavigationLocale[props.locale];
     const names: Record<SettingsField, string> = { ...copy, mcp: 'MCP' };
     const sections: Partial<Record<SettingsSection, SettingsField[]>> = {
-      appearance: ['font', 'theme'], terminal: ['font', 'history'], ai: ['model', 'provider'], flower_permissions: ['permissions'],
+      appearance: ['font', 'theme'], terminal: ['font', 'history'], ai: ['model'], flower_providers: ['provider'], flower_permissions: ['permissions'],
       containers: ['proxy'], extensions: ['mcp', 'skills', 'plugins'],
     };
     return (section: SettingsSection) => (sections[section] ?? []).map(field => ({
-      field, label: names[field], aliases: [names[field], field, ...(field === 'provider' ? ['API key'] : [])],
+      field, label: names[field], aliases: [names[field], field, ...(field === 'provider' ? ['API key', 'OpenAI', 'Anthropic', 'GPT', 'Claude', 'DeepSeek'] : [])],
     }));
   });
   const groups = createMemo(() => props.groups.map(group => ({ ...group, items: group.items.map(item => ({

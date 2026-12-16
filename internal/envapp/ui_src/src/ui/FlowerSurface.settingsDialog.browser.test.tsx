@@ -106,6 +106,7 @@ it.each([{ width: 1280, dark: false }, { width: 390, dark: true }])(
     await userEvent.keyboard('{Escape}');
     await expect.element(page.getByRole('dialog', { name: copy.settings.changeModel, exact: true })).not.toBeInTheDocument();
     await expect.element(dialog).toBeVisible();
+    await page.getByRole('radio', { name: copy.settings.providersTitle, exact: true }).click();
     await userEvent.click(page.getByRole('button', { name: copy.settings.editProvider, exact: true }));
     const provider = page.getByRole('dialog', { name: `${copy.settings.dialog.editTitle} · OpenAI`, exact: true });
     await expect.element(provider).toBeVisible();
@@ -152,6 +153,7 @@ for (const surface of ['env', 'desktop'] as const) for (const width of [1280, 39
     await userEvent.click(page.getByRole('button', { name: copy.settings.changeModel, exact: true }));
     await assertBounds(copy.settings.changeModel);
     await userEvent.keyboard('{Escape}');
+    await page.getByRole('radio', { name: copy.settings.providersTitle, exact: true }).click();
     await userEvent.click(page.getByRole('button', { name: copy.settings.editProvider, exact: true }));
     const provider = await assertBounds(`${copy.settings.dialog.editTitle} · OpenAI`);
     await userEvent.click(provider.getByRole('button', { name: copy.settings.dialog.discard, exact: true }));

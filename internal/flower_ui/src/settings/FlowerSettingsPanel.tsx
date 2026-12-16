@@ -1,3 +1,4 @@
+import type { FlowerSettingsPage } from '../../../settings_ui/src/settingsSession';
 import { Show, createMemo, createResource, createSignal, createEffect, on, onCleanup, type Accessor, type JSX } from 'solid-js';
 import { withFlowerModelDirectory } from '../modelDirectory';
 import { FlowerPredictionSetting } from './FlowerPredictionSetting';
@@ -10,7 +11,7 @@ import type { FlowerSurfaceCopy } from '../copy';
 /** One provider/default editor, shared by every product carrier. */
 export function FlowerSettingsPanel(props: {
   active?: boolean;
-  permissions?: boolean;
+  page: FlowerSettingsPage;
   adapter: FlowerSurfaceAdapter; copy: FlowerSurfaceCopy; canEdit: boolean;
   onChanged?: () => void;
   revision?: string | number;
@@ -55,15 +56,23 @@ export function FlowerSettingsPanel(props: {
       return result;
     } finally { if (!lifetime.signal.aborted) setSaving(false); }
   };
-  const modelsActive = () => props.active !== false && !props.permissions;
+  const modelsActive = () => props.active !== false && props.page === 'models';
   const personalEditable = () => modelsActive() && props.adapter.canMutate !== false;
   const predictionsDisabled = () => !personalEditable() || !!snapshot.error;
   const modelsVisited = createMemo<boolean>(visited => visited || modelsActive(), false);
-  return <div class="flower-settings-stack">
+  let root!: HTMLDivElement;
+  // The profile editor retains drafts across destinations. Its host also
+  // retains the scroll container, so start each selected page at its heading.
+  createEffect(on(() => props.active !== false && props.page, page => {
+    if (!page) return;
+    const viewport = root.closest<HTMLElement>('.overflow-auto');
+    if (viewport) viewport.scrollTop = 0;
+  }));
+  return <div ref={root} class="flower-settings-stack">
     <Show when={snapshot.error}><FlowerSettingsNotice message={snapshotData() ? props.copy.settings.read.stale : props.copy.settings.read.failed} retryLabel={props.copy.settings.read.retry} busy={snapshot.loading} onRetry={() => void refetch()} /></Show>
     <Show when={!snapshotData() && !snapshot.error}><p role="status">{props.copy.chat.loadingSettings}</p></Show>
     <Show when={modelsVisited()}>
-      <div class="flower-settings-stack" hidden={props.permissions} inert={props.permissions}>
+      <div class="flower-settings-stack" hidden={!modelsActive()} inert={!modelsActive()}>
         <Show when={snapshotData()}>{data => props.personalDefaults?.(data, acceptPreferences, () => void refetch())}</Show>
         <Show when={props.adapter.predictComposer && props.adapter.saveConversationPreferences && snapshotData()?.conversation_preferences}>
           <FlowerPredictionSetting copy={props.copy.settings} enabled={snapshotData()?.conversation_preferences?.composer_predictions === true}
@@ -80,8 +89,8 @@ export function FlowerSettingsPanel(props: {
       </div>
     </Show>
     <Show when={snapshotData()}>
-      <section class="flower-settings-environment" aria-label={props.permissions ? props.copy.settings.read.permissions : props.copy.settings.read.environmentTitle}>
-        <FlowerSettingsSurface permissions={props.permissions} adminNotice={readOnly() && !snapshot.error} active={props.active} snapshot={snapshotData() ?? null} copy={props.copy.settings} dialog
+      <section class="flower-settings-environment" aria-label={props.page === 'permissions' ? props.copy.settings.read.permissions : props.page === 'providers' ? props.copy.settings.providersTitle : props.copy.settings.read.environmentTitle}>
+        <FlowerSettingsSurface page={props.page} adminNotice={readOnly() && !snapshot.error} active={props.active} snapshot={snapshotData() ?? null} copy={props.copy.settings} dialog
           providerFocusRequest={props.providerFocusRequest}
           sandboxNetwork={props.adapter.sandboxNetwork}
           modelFile={props.adapter.modelFile ? async command => { assertCurrent(); const result = await props.adapter.modelFile!(command); assertCurrent(); if (command.action === 'apply') await refetch(); return result; } : undefined}

@@ -1239,7 +1239,14 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       throw new Error(`built Flower settings must retain the inactive editor: ${JSON.stringify(retainedEditor)}`);
     }
     // Expand the provider disclosure so this checks retained state as well as identity.
-    const settingsDisclosure = settingsPanel.locator('.flower-settings-provider-disclosure').first();
+    const providersPanel = settingsDialog.locator('[data-testid="settings-section-flower_providers"]');
+    const openProviders = async () => {
+      await settingsDialog.locator('[data-settings-nav-item="flower_providers"]').click();
+      await providersPanel.locator('.flower-settings-provider-add').waitFor({ state: 'visible' });
+      assert.equal(new URL(page.url()).searchParams.get('settings'), 'flower_providers');
+    };
+    await openProviders();
+    const settingsDisclosure = providersPanel.locator('.flower-settings-provider-disclosure').first();
     await settingsDisclosure.click();
     if (await settingsDisclosure.getAttribute('aria-expanded') !== 'true') {
       throw new Error('built Flower provider disclosure must expand before retention checks');
@@ -1255,7 +1262,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'collapsed'
       && globalThis.document.querySelector('#redeven-flower-surface')?.getAttribute('data-flower-side-panel') === 'chat'
     ));
-    await settingsPanel.waitFor({ state: 'hidden' });
+    await providersPanel.waitFor({ state: 'hidden' });
     const entryAfterSettings = await companion.boundingBox();
     if (!entryAfterSettings || entryAfterSettings.height <= 0 || await composer.inputValue() !== 'Retained settings transition draft') {
       throw new Error('leaving built Flower settings must restore the ordinary compact entry and draft');
@@ -1266,7 +1273,8 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     ));
     await page.getByRole('button', { name: 'Flower settings', exact: true }).click();
     await settingsPanel.waitFor({ state: 'visible' });
-    const settingsRetained = await settingsPanel.evaluate(element => ({
+    await openProviders();
+    const settingsRetained = await providersPanel.evaluate(element => ({
       same: element.querySelector('.flower-settings-surface') === globalThis.__redevenBuiltFlowerSettings,
       disclosureOpen: element.querySelector('.flower-settings-provider-disclosure')?.getAttribute('aria-expanded') === 'true',
     }));
@@ -1294,7 +1302,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'collapsed'
     ));
-    await settingsPanel.waitFor({ state: 'hidden' });
+    await providersPanel.waitFor({ state: 'hidden' });
     await resumeIsland();
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'expanded'

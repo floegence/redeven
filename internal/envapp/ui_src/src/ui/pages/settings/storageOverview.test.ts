@@ -5,6 +5,7 @@ it('routes only declared owners and preserves plugin independence and opaque sto
   expect(storageDestination(entry('automation'))).toEqual({ kind: 'automation' });
   expect(storageDestination(entry('apps'))).toEqual({ kind: 'apps' });
   expect(storageDestination(entry('snapshots'))).toBeUndefined();
+  expect(storageDestination(entry('credentials'))).toEqual({ kind: 'settings', section: 'flower_providers' });
   expect(storageDestination(entry('task_files'))).toEqual({ kind: 'surface', surface: 'ai' });
   expect(storageDestination(entry('flower_media'))).toEqual({ kind: 'surface', surface: 'ai' });
   for (const id of ['cache', 'runtime', 'audit', 'diagnostics', 'unknown']) expect(storageDestination(entry(id))).toBeUndefined();

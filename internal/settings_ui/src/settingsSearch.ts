@@ -28,7 +28,7 @@ export function useSettingsSearchTarget(section: SettingsSection, field: Setting
       const target = element.querySelector<HTMLElement>(':scope > summary') ?? element;
       if (target.tabIndex < 0) target.tabIndex = -1;
       target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: 'center', inline: 'nearest' });
+      target.scrollIntoView({ block: field === 'provider' ? 'start' : 'center', inline: 'nearest' });
     });
     onCleanup(() => cancelAnimationFrame(frame));
   });

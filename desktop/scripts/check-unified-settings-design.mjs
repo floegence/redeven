@@ -104,9 +104,17 @@ try {
       await page.setViewportSize({ width, height: 900 }); await settle();
       assert.equal(await page.getByRole('listbox').count(), 0, 'resizing back cannot revive a hidden header popup');
     }
-    for (const category of ['appearance', 'connection', 'ai', 'flower_permissions', 'extensions', 'browser']) {
+    for (const category of ['appearance', 'connection', 'ai', 'flower_providers', 'flower_permissions', 'extensions', 'browser']) {
       await page.evaluate(section => window.unifiedSettingsFixture.session.open({ section }), category);
       if (category === 'ai') await page.locator('.flower-settings-current-model').waitFor();
+      if (category === 'flower_providers') {
+        await dialog.locator('.flower-settings-provider-add').waitFor();
+        assert.equal(await dialog.locator('.flower-settings-current-model').isVisible(), false);
+        assert.ok(await dialog.locator('.flower-settings-provider-card').first().evaluate(row => {
+          const viewport = row.closest('.redeven-settings-dialog-page');
+          return viewport.scrollTop === 0 && row.getBoundingClientRect().top < viewport.getBoundingClientRect().bottom;
+        }), 'the first provider appears without scrolling');
+      }
       if (category === 'flower_permissions') {
         await page.locator('.flower-settings-permission-grid').waitFor();
         assert.equal(await page.locator('.flower-settings-current-model:visible').count(), 0);
@@ -132,7 +140,7 @@ try {
       assert.equal(metrics.overflow, false, `${locale}/${mode}/${width}/${category}: overflow`);
       assert.equal(metrics.selectedCount, 1);
       assert.equal(metrics.selected, category);
-      assert.equal(metrics.icons, 6);
+      assert.equal(metrics.icons, 7);
       assert.equal(metrics.rail, 'none', 'selected rows never have a left rail');
       assert.equal(new Set(metrics.colors).size, 1, 'header/sidebar/body use a continuous background');
       if (category === 'ai') {
@@ -150,7 +158,7 @@ try {
       await dialog.locator('.flower-computer-host').waitFor({ state: 'hidden' });
       await computer.press('Space');
       await dialog.locator('.flower-computer-host').waitFor();
-      await page.evaluate(() => window.unifiedSettingsFixture.session.open({ section: 'ai' }));
+      await page.evaluate(() => window.unifiedSettingsFixture.session.open({ section: 'flower_providers' }));
       await dialog.getByRole('switch', { name: 'Disable OpenAI' }).click();
       await dialog.getByRole('switch', { name: 'Enable OpenAI' }).click();
       await dialog.getByRole('switch', { name: 'Disable OpenAI' }).waitFor();

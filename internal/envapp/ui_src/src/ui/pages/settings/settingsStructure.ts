@@ -1,7 +1,7 @@
 import type { JSX } from 'solid-js';
 import {
   Activity, AppWindow, Bug, Cable, Code, Container, Database, FileCode,
-  FileTerminal, Logs, MonitorCog, PanelsTopLeft, Puzzle, Server, Shield, ShieldCheck, Sparkles,
+  FileTerminal, Logs, MonitorCog, Network, PanelsTopLeft, Puzzle, Server, Shield, ShieldCheck, Sparkles,
   SquareActivity, Terminal, Workflow,
 } from 'lucide-solid';
 import type { EnvSettingsSection } from '../EnvContext';
@@ -45,6 +45,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = Object.freeze([
   { id: 'services', navLabel: 'Services', icon: Server, group: 'apps' },
   { id: 'apps', navLabel: 'App connections', icon: Workflow, group: 'apps' },
   { id: 'ai', navLabel: 'Models', icon: Sparkles, group: 'ai_configuration' },
+  { id: 'flower_providers', navLabel: 'Providers', icon: Network, group: 'ai_configuration' },
   { id: 'flower_permissions', navLabel: 'Permissions', icon: ShieldCheck, group: 'ai_configuration' },
   { id: 'browser', navLabel: 'Browser and desktop', icon: AppWindow, group: 'ai_configuration' },
   { id: 'extensions', navLabel: 'Extensions', icon: Puzzle, group: 'ai_configuration' },

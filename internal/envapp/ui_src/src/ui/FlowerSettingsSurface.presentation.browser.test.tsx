@@ -57,7 +57,7 @@ function settings(): FlowerSettingsSnapshot {
 }
 
 it('persists native provider aliases and uses them in the provider gallery and model picker', async () => {
-  const { copy, saveModel } = await mount();
+  const { setPage, copy, saveModel } = await mount();
   await userEvent.click(page.getByRole('button', { name: copy.settings.editProvider, exact: true }).nth(0));
   await userEvent.click(page.getByRole('button', { name: copy.settings.dialog.connectionName, exact: true }));
   await userEvent.fill(page.getByRole('textbox', { name: copy.settings.dialog.connectionName, exact: true }), 'Work DeepSeek');
@@ -66,6 +66,7 @@ it('persists native provider aliases and uses them in the provider gallery and m
   await expect.poll(() => saveModel.mock.calls.length).toBe(1);
   expect(saveModel.mock.calls[0][0].model_profile?.providers[0]).toMatchObject({ id: 'deepseek', type: 'deepseek', name: 'Work DeepSeek' });
   await expect.poll(() => host.querySelector('.flower-settings-provider-title > span')?.textContent).toBe('Work DeepSeek');
+  setPage('models');
   expect(host.querySelector('.flower-settings-model-provider')?.textContent).toBe('Work DeepSeek');
   await userEvent.click(page.getByRole('button', { name: copy.settings.changeModel, exact: true }));
   await expect.element(page.getByRole('option', { name: 'Work DeepSeek / deepseek-v4-pro', exact: true })).toBeVisible();
@@ -78,7 +79,7 @@ async function mount(locale: RedevenLocale = 'en-US', width = 1000, dark = false
     t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
     tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params),
   });
-  const [permissions, setPermissions] = createSignal(false);
+  const [selectedPage, setPage] = createSignal<'providers' | 'models' | 'permissions'>('providers');
   const [snapshot, setSnapshot] = createSignal(initial);
   const savePermission = vi.fn(async (permission_type: FlowerSettingsSnapshot['defaults']['permission_type']) => {
     const next = { ...snapshot(), defaults: { ...snapshot().defaults, permission_type } };
@@ -103,13 +104,13 @@ async function mount(locale: RedevenLocale = 'en-US', width = 1000, dark = false
     onMount(() => theme.selectShellTheme(dark ? 'dark' : 'light', dark ? 'porcelain-dark' : 'porcelain-light'));
     return null;
   }
-  dispose = render(() => <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets } }}><SettingsTheme /><FlowerSettingsSurface sandboxNetwork={network} permissions={permissions()} snapshot={snapshot()} chatGPTAuth={auth} loadChatGPTAccounts={loadAccounts} copy={copy.settings}
+  dispose = render(() => <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets } }}><SettingsTheme /><FlowerSettingsSurface sandboxNetwork={network} page={selectedPage()} snapshot={snapshot()} chatGPTAuth={auth} loadChatGPTAccounts={loadAccounts} copy={copy.settings}
     onSaveComposerPredictions={savePredictions}
     onSaveDefaultPermission={savePermission}
     onSaveAutoUpdateModelCatalog={saveModelUpdates}
     onSaveModelProfile={saveModel}
   /></FloeProvider>, host);
-  return { copy, setPermissions, savePermission, saveModel, setSnapshot, saveModelUpdates, savePredictions };
+  return { copy, setPage, savePermission, saveModel, setSnapshot, saveModelUpdates, savePredictions };
 }
 
 for (const dark of [false, true]) {
@@ -149,7 +150,8 @@ for (const dark of [false, true]) {
 }
 
 it('opens a searchable model dialog with metadata and saves a selection', async () => {
-  const { copy, saveModel } = await mount();
+  const { setPage, copy, saveModel } = await mount();
+  setPage('models');
   const currentModel = host.querySelector<HTMLElement>('.flower-settings-current-model')!;
   expect(document.querySelector('.flower-model-selection-dialog')).toBeNull();
   expect(currentModel.textContent).toContain('DeepSeek V4 Flash Vision Exp');
@@ -190,7 +192,8 @@ it('balances provider identity, readiness, and actions across a compact row', as
 });
 
 it('closes model editing by keyboard without saving and keeps default reasoning editable', async () => {
-  const { copy, saveModel } = await mount();
+  const { setPage, copy, saveModel } = await mount();
+  setPage('models');
   const edit = host.querySelector<HTMLButtonElement>('.flower-settings-model-edit')!;
   edit.focus();
   await userEvent.keyboard('{Enter}');
@@ -213,18 +216,19 @@ for (const [locale, width] of [['zh-CN', 860], ['en-US', 320]] as const) {
     const load = vi.fn(async () => initial);
     const save = vi.fn(async () => ({ ...initial, revision: 'new', egress: 'system' as const, dns: 'compatible' as const, resolver: 'https://1.1.1.1/dns-query' }));
     const test = vi.fn(async () => ({ isolated: true, fake_ip: true, resolved: true, connected: true, https: true }));
-    const { copy, setPermissions } = await mount(locale, width, false, settings(), undefined, undefined, { load, save, test });
+    const { copy, setPage } = await mount(locale, width, false, settings(), undefined, undefined, { load, save, test });
     const labels = copy.settings.network;
     expect(load).not.toHaveBeenCalled();
-    setPermissions(true);
+    setPage('permissions');
     await page.getByRole('combobox', { name: labels.exit }).click();
     await page.getByRole('option', { name: labels.systemProxy }).click();
     await page.getByRole('combobox', { name: labels.dns }).click();
     await page.getByRole('option', { name: labels.compatible }).click();
     await expect.element(page.getByRole('option', { name: labels.compatible })).not.toBeInTheDocument();
-    setPermissions(false);
+    setPage('providers');
+    await expect.element(page.getByRole('button', { name: copy.settings.addProvider })).toBeVisible();
     await expect.element(page.getByRole('button', { name: labels.test })).not.toBeInTheDocument();
-    setPermissions(true);
+    setPage('permissions');
     expect(load).toHaveBeenCalledTimes(1);
     await page.getByRole('button', { name: labels.test }).click();
     await expect.element(page.getByText('CONNECT', { exact: true })).toBeVisible();
@@ -251,7 +255,7 @@ for (const [locale, dark, width] of [
   ['en-US', false, 320], ['de-DE', true, 390], ['zh-TW', true, 544],
 ] as const) {
   it(`keeps ${locale} settings readable in a ${width}px ${dark ? 'dark' : 'light'} container`, async () => {
-    const { copy, setPermissions } = await mount(locale, width, dark);
+    const { copy, setPage } = await mount(locale, width, dark);
     const frame = host.querySelector<HTMLElement>('.flower-settings-frame')!;
     expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
     expect(getComputedStyle(frame.querySelector('.flower-settings-title')!).fontSize).toBe('16px');
@@ -259,7 +263,7 @@ for (const [locale, dark, width] of [
     expect(getComputedStyle(frame.querySelector('.flower-settings-subsection-description')!).fontSize).toBe('12px');
     expect(document.querySelector('.flower-model-selection-dialog')).toBeNull();
     const sections = [...frame.querySelectorAll<HTMLElement>('.flower-settings-model-sections > section')];
-    expect(sections).toHaveLength(3);
+    expect(sections).toHaveLength(2);
     expect(frame.querySelector('.flower-settings-policy-section')).toBeNull();
     for (let index = 0; index < sections.length; index++) {
       expect(sections[index].scrollWidth).toBeLessThanOrEqual(sections[index].clientWidth);
@@ -273,7 +277,7 @@ for (const [locale, dark, width] of [
     for (const control of frame.querySelectorAll<HTMLElement>('.flower-settings-policy-card, .flower-settings-provider-card')) {
       expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth);
     }
-    setPermissions(true);
+    setPage('permissions');
     const permission = frame.querySelector<HTMLElement>('[role="radiogroup"]')!;
     expect(getComputedStyle(permission).gridTemplateColumns.split(' ')).toHaveLength(1);
     const types = copy.settings.permissionTypes;
@@ -296,7 +300,7 @@ for (const [locale, dark, width] of [
       expect(control.contains(description)).toBe(false);
       expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(32);
     }
-    setPermissions(false);
+    setPage('models');
     const currentModel = frame.querySelector<HTMLElement>('.flower-settings-current-model')!;
     const modelField = currentModel.querySelector<HTMLElement>('.flower-settings-model-field')!;
     expect(modelField.scrollWidth).toBeLessThanOrEqual(modelField.clientWidth);
@@ -312,6 +316,7 @@ for (const [locale, dark, width] of [
     }
     expect(currentModel.textContent).toContain(copy.settings.dialog.contextWindow);
     expect(currentModel.textContent).toContain(copy.settings.dialog.maxOutput);
+    setPage('providers');
     const thumb = frame.querySelector<HTMLElement>('.flower-settings-toggle-thumb')!;
     expect(getComputedStyle(thumb).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     expect(getComputedStyle(thumb).backgroundColor).not.toBe(getComputedStyle(thumb.parentElement!).backgroundColor);
@@ -363,6 +368,7 @@ for (const [locale, dark, width] of [
       surface.scrollTop = surface.scrollHeight;
       await page.screenshot({ element: surface, path: `__screenshots__/flower-settings-bottom-${locale}-${width}.png` });
     }
+    setPage('models');
     const edit = currentModel.querySelector<HTMLButtonElement>('.flower-settings-model-edit')!;
     await userEvent.click(edit);
     await expect.element(page.getByRole('dialog', { name: copy.settings.changeModel })).toBeVisible();
@@ -385,7 +391,7 @@ it('aligns section headings separately from controls and discloses provider deta
   const { copy } = await mount();
   const sections = [...host.querySelectorAll<HTMLElement>('.flower-settings-model-sections > section')];
   expect(sections.map(section => section.getAttribute('aria-label'))).toEqual([
-    copy.settings.currentModel, copy.settings.providersTitle,
+    copy.settings.providersTitle,
     copy.settings.modelCatalogAutoUpdateTitle,
   ]);
   const contentEdges = sections.map(section => {
@@ -411,8 +417,8 @@ it('aligns section headings separately from controls and discloses provider deta
 });
 
 it('saves permission by keyboard', async () => {
-  const { savePermission, setPermissions } = await mount();
-  setPermissions(true);
+  const { savePermission, setPage } = await mount();
+  setPage('permissions');
   const selected = host.querySelector<HTMLButtonElement>('[role="radio"][aria-checked="true"]')!;
   selected.focus();
   await userEvent.keyboard('{ArrowLeft}');
@@ -435,7 +441,7 @@ it('keeps the independently portaled provider dialog on the Flower reading scale
 });
 
 it('persists provider switches, preserves the disabled default, and excludes its models from editing', async () => {
-  const { copy, saveModel } = await mount();
+  const { setPage, copy, saveModel } = await mount();
   const toggle = () => host.querySelector<HTMLButtonElement>('.flower-settings-provider-toggle')!;
   toggle().focus();
   await userEvent.keyboard('{Enter}');
@@ -443,6 +449,7 @@ it('persists provider switches, preserves the disabled default, and excludes its
   expect(document.activeElement).toBe(toggle());
   expect(saveModel.mock.calls[0][0].model_profile?.providers[0].enabled).toBe(false);
   expect(saveModel.mock.calls[0][0].model_profile?.current_model_id).toBe('deepseek/deepseek-v4-flash-vision-exp');
+  setPage('models');
   expect(host.querySelector('.flower-settings-model-name')?.textContent).toBe('DeepSeek V4 Flash Vision Exp');
   expect(host.textContent).toContain(copy.settings.currentProviderDisabled);
   const statuses = [...host.querySelectorAll('.flower-settings-provider-status')];
@@ -455,6 +462,7 @@ it('persists provider switches, preserves the disabled default, and excludes its
   await expect.element(page.getByRole('option', { name: 'Ollama Qwen 3.8 27B / qwen3.8:27b', exact: true })).toBeVisible();
   await userEvent.keyboard('{Escape}');
   await expect.poll(() => document.querySelector('.flower-model-selection-dialog')).toBeNull();
+  setPage('providers');
   await userEvent.click(toggle());
   await expect.poll(() => toggle().getAttribute('aria-checked')).toBe('true');
   expect(saveModel.mock.lastCall?.[0].model_profile?.providers[0].enabled).toBe(true);
@@ -476,9 +484,11 @@ it('rolls back a failed provider switch and permits retry without changing crede
 it('keeps an all-disabled profile visible and requires credentials before re-enabling', async () => {
   const initial = settings();
   const disabled = { ...initial, provider_secrets: [], model_profile: { ...initial.model_profile!, providers: initial.model_profile!.providers.map(provider => ({ ...provider, enabled: false })) } };
-  const { copy, saveModel } = await mount('en-US', 1000, false, disabled);
+  const { setPage, copy, saveModel } = await mount('en-US', 1000, false, disabled);
+  setPage('models');
   expect(host.querySelector('.flower-settings-model-name')?.textContent).toBe('DeepSeek V4 Flash Vision Exp');
   expect(host.querySelector<HTMLButtonElement>('.flower-settings-model-edit')?.disabled).toBe(true);
+  setPage('providers');
   await userEvent.click(host.querySelector<HTMLButtonElement>('.flower-settings-provider-toggle')!);
   await expect.poll(() => host.textContent).toContain(copy.settings.needsKey);
   expect(saveModel).not.toHaveBeenCalled();
@@ -489,7 +499,8 @@ it('keeps an all-disabled profile visible and requires credentials before re-ena
 it('searches provider names and wire identities, reports empty results, and resets after dismissal', async () => {
   let initial = settings();
   initial = { ...initial, model_profile: { ...initial.model_profile!, providers: initial.model_profile!.providers.map((provider, index) => index === 1 ? { ...provider, models: [{ model_name: 'local-alias', wire_model_name: 'qwen3.8:27b', display_name: 'Local assistant', context_window: 128000 }] } : provider) } };
-  const { copy, saveModel } = await mount('en-US', 1000, false, initial);
+  const { setPage, copy, saveModel } = await mount('en-US', 1000, false, initial);
+  setPage('models');
   const edit = host.querySelector<HTMLButtonElement>('.flower-settings-model-edit')!;
   await userEvent.click(edit);
   await expect.element(page.getByRole('dialog')).toBeVisible();
@@ -521,7 +532,8 @@ it('searches provider names and wire identities, reports empty results, and rese
 });
 
 it('navigates the model dialog by keyboard and leaves the current selection unchanged on reselect', async () => {
-  const { saveModel } = await mount();
+  const { setPage, saveModel } = await mount();
+  setPage('models');
   const edit = host.querySelector<HTMLButtonElement>('.flower-settings-model-edit')!;
   await userEvent.click(edit);
   await expect.element(page.getByRole('dialog')).toBeVisible();
@@ -551,7 +563,8 @@ it.each([360, 1000])('scrolls large model catalogs within a %ipx dialog while ke
   initial = { ...initial, model_profile: { ...initial.model_profile!, providers: initial.model_profile!.providers.map((provider, index) => index === 0 ? { ...provider, models: [...provider.models,
     ...Array.from({ length: 30 }, (_, index) => ({ model_name: `catalog-model-${index}`, display_name: `Catalog model ${index}`, context_window: 1000000, max_output_tokens: 128000, input_modalities: ['text', 'image'] })),
     { model_name: 'unavailable', unavailable: true }] } : provider) } };
-  const { saveModel } = await mount('zh-CN', width, false, initial);
+  const { setPage, saveModel } = await mount('zh-CN', width, false, initial);
+  setPage('models');
   await page.viewport(width, 720);
   await userEvent.click(host.querySelector<HTMLButtonElement>('.flower-settings-model-edit')!);
   await expect.element(page.getByRole('dialog')).toBeVisible();
@@ -694,9 +707,10 @@ it('ignores a saved-account response when the trusted binding changes while the 
 });
 
 it('allows opting out of default suggestions and rolls back a rejected toggle', async () => {
-  const { savePredictions, saveModel, copy } = await mount('zh-CN', 390, false, {
+  const { setPage, savePredictions, saveModel, copy } = await mount('zh-CN', 390, false, {
     ...settings(), conversation_preferences: { revision: 0, composer_predictions: true, reasoning_by_model: {} },
   });
+  setPage('models');
   const toggle = [...host.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(button => button.textContent === copy.settings.composerPredictionsLabel)!;
   expect(toggle.getAttribute('aria-checked')).toBe('true');
   expect(document.getElementById(toggle.getAttribute('aria-describedby')!)?.textContent).toBe(copy.settings.composerPredictionsDisclosure);
@@ -727,7 +741,7 @@ async function mountPanel(editable: boolean, width = 720, personal = false) {
     t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
     tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params),
   });
-  const [permissions, setPermissions] = createSignal(false);
+  const [selectedPage, setPage] = createSignal<'providers' | 'models' | 'permissions'>('providers');
   const base = settings();
   const preferences = { model_id: 'local/qwen3.8:27b', revision: 1, working_dir: '/projects/redeven', reasoning_by_model: {} };
   const savePreferences = vi.fn(async (patch: { model_id?: string; working_dir?: string }) => ({ ...preferences, ...patch, revision: 2 }));
@@ -751,11 +765,11 @@ async function mountPanel(editable: boolean, width = 720, personal = false) {
   host.className = 'redeven-unified-settings-dialog redeven-settings-shell';
   Object.assign(host.style, { background: 'var(--background)', height: 'auto', maxHeight: 'none' });
   document.body.append(host);
-  dispose = render(() => <FloeProvider><I18nProvider><div class="redeven-settings-page" style={{ container: 'floe-settings / inline-size' }}><div class="redeven-settings-stack"><FlowerSettingsPanel permissions={permissions()} adapter={adapter} canEdit={editable} copy={copy}
+  dispose = render(() => <FloeProvider><I18nProvider><div class="redeven-settings-page" style={{ container: 'floe-settings / inline-size' }}><div class="redeven-settings-stack"><FlowerSettingsPanel page={selectedPage()} adapter={adapter} canEdit={editable} copy={copy}
     personalDefaults={personal ? (data, accept, reload) => <ConversationDefaultsSettings adapter={adapter} canEdit active scope="env" generation={1}
       snapshot={data()} copy={copy} onSaved={accept} reload={reload} /> : undefined} /></div></div></I18nProvider></FloeProvider>, host);
   await expect.poll(() => host.querySelectorAll('.flower-settings-provider-card').length).toBe(2);
-  return { copy, setPermissions, save, savePreferences };
+  return { copy, setPage, save, savePreferences };
 }
 
 it('exposes keyboard-readable model details and guards only mutations in a read-only panel', async () => {
@@ -772,11 +786,12 @@ it('exposes keyboard-readable model details and guards only mutations in a read-
 });
 
 it('isolates permission feedback from models and reserves the check mark for successful saves', async () => {
-  const { setPermissions } = await mountPanel(true);
-  setPermissions(true);
+  const { setPage } = await mountPanel(true);
+  setPage('permissions');
   host.querySelector<HTMLButtonElement>('[role=radio]')!.click();
   const status = (section: string) => host.querySelector<HTMLElement>(`.flower-settings-${section} [role=status]`)!;
-  expect.soft(getComputedStyle(status('current-model')).visibility).toBe('hidden');
+  expect(host.querySelector('.flower-settings-providers-section')?.checkVisibility()).toBe(false);
+  expect(host.querySelector('.flower-settings-current-model')).toBeNull();
   expect(getComputedStyle(status('policy-section')).visibility).toBe('visible');
   expect(status('policy-section').querySelector('svg')).toBeNull();
 });
@@ -811,7 +826,7 @@ it('keeps new brand drafts private until the dialog is dismissed and omits the l
 
 for (const decision of ['retry', 'revert'] as const) {
   it(`confirms ordinary removal and waits for an explicit ${decision} after a failed save`, async () => {
-    const { copy, save } = await mountPanel(true);
+    const { copy, save, setPage } = await mountPanel(true);
     const remove = () => host.querySelector<HTMLButtonElement>('.flower-settings-provider-actions button:last-child')!;
     const dialog = page.getByRole('dialog', { name: copy.settings.removeProvider, exact: true });
     await userEvent.click(remove());
@@ -848,14 +863,17 @@ for (const decision of ['retry', 'revert'] as const) {
     } else {
       expect(save).toHaveBeenCalledOnce();
       expect(host.querySelectorAll('.flower-settings-provider-card')).toHaveLength(2);
+      setPage('models');
       expect(host.querySelector('.flower-settings-model-name')?.textContent).toBe('DeepSeek V4 Flash Vision Exp');
+      setPage('providers');
     }
     expect(remove().disabled).toBe(false);
   });
 }
 
 it('restores the environment model from the personal selector and preserves its distinct scope', async () => {
-  const { copy, save, savePreferences } = await mountPanel(true, 720, true);
+  const { setPage, copy, save, savePreferences } = await mountPanel(true, 720, true);
+  setPage('models');
   const personal = host.querySelector<HTMLElement>('[data-testid=conversation-defaults-settings]')!;
   const picker = page.getByRole('combobox', { name: copy.chat.modelLabel, exact: true });
   await expect.element(picker).toHaveTextContent('Ollama Qwen 3.8 27B / qwen3.8:27b');

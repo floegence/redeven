@@ -6,7 +6,7 @@ import { onMount } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { FlowerModelSettings } from '../../../../flower_ui/src/settings/FlowerModelSettings';
+import { FlowerProviderSettings } from '../../../../flower_ui/src/settings/FlowerModelSettings';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import { createI18nHelpers } from './i18n/createI18n';
 import { loadEnvAppDictionary, type EnvAppTranslationKey } from './i18n/locales';
@@ -33,7 +33,7 @@ async function mount(surface: 'desktop' | 'env', narrow = false) {
     onMount(() => theme.selectShellTheme(narrow ? 'dark' : 'light', narrow ? 'porcelain-dark' : 'porcelain-light'));
     return null;
   }
-  dispose = render(() => <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets, defaultSurfaceStyle: 'soft-neumorphic' } }}><Theme /><div class="flower-settings-frame"><FlowerModelSettings
+  dispose = render(() => <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets, defaultSurfaceStyle: 'soft-neumorphic' } }}><Theme /><div class="flower-settings-frame"><FlowerProviderSettings
     copy={copy} currentModelID="deepseek/vision" providerReady={() => true}
     providers={[
       { id: 'deepseek', type: 'deepseek', models: [
@@ -42,7 +42,7 @@ async function mount(surface: 'desktop' | 'env', narrow = false) {
       ] },
       { id: 'local', type: 'ollama', name: 'Ollama Qwen 3.8 27B', models: [{ model_name: 'qwen3.8:27b', context_window: 128000 }] },
     ]}
-    onChooseModel={vi.fn()} onChangeReasoning={vi.fn()} onAddProvider={vi.fn()} onEditProvider={vi.fn()} onRemoveProvider={vi.fn()} onToggleProvider={vi.fn()}
+    onAddProvider={vi.fn()} onEditProvider={vi.fn()} onRemoveProvider={vi.fn()} onToggleProvider={vi.fn()}
   /></div></FloeProvider>, host);
   const card = host.querySelector<HTMLElement>('.flower-settings-provider-card')!;
   const trigger = card.querySelector<HTMLButtonElement>('.flower-settings-provider-disclosure')!;

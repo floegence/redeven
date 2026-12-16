@@ -1,12 +1,19 @@
 import { createSignal, onCleanup } from 'solid-js';
 
-export const SETTINGS_DESTINATIONS = ['appearance', 'storage', 'flower_recovery', 'terminal', 'browser', 'extensions', 'applications', 'containers', 'services', 'apps', 'config', 'connection', 'agent', 'runtime', 'logging', 'debug_console', 'codespaces', 'permission_policy', 'ai', 'flower_permissions'] as const;
+export const SETTINGS_DESTINATIONS = ['appearance', 'storage', 'flower_recovery', 'terminal', 'browser', 'extensions', 'applications', 'containers', 'services', 'apps', 'config', 'connection', 'agent', 'runtime', 'logging', 'debug_console', 'codespaces', 'permission_policy', 'ai', 'flower_providers', 'flower_permissions'] as const;
 export type SettingsSection = typeof SETTINGS_DESTINATIONS[number];
 export type SettingsTarget = Readonly<{ section: SettingsSection; resource?: string }>;
 
-// Both Flower destinations use the same retained snapshot and save controller.
+export type FlowerSettingsPage = 'models' | 'providers' | 'permissions';
+export function flowerSettingsPage(section: SettingsSection | undefined): FlowerSettingsPage {
+  if (section === 'flower_providers') return 'providers';
+  if (section === 'flower_permissions') return 'permissions';
+  return 'models';
+}
+
+// All Flower profile destinations use the same retained snapshot and save controller.
 export function settingsPanelOwner<T extends SettingsSection | undefined>(section: T) {
-  return section === 'flower_permissions' ? 'ai' : section;
+  return section === 'flower_providers' || section === 'flower_permissions' ? 'ai' : section;
 }
 
 export function settingsProviderFocus(resource: string | undefined, sequence: number) {
@@ -17,16 +24,24 @@ export function settingsProviderFocus(resource: string | undefined, sequence: nu
     return { providerID: value.providerID, modelName: value.modelName, sequence };
   } catch { return undefined; }
 }
+
+// Older links attached a provider editor to Models. Only migrate validated
+// targets so an unknown resource still gets the unavailable presentation.
+function normalizeTarget(target: SettingsTarget): SettingsTarget {
+  return target.section === 'ai' && settingsProviderFocus(target.resource, 0)
+    ? { ...target, section: 'flower_providers' } : target;
+}
+
 export function settingsTargetSupported(target: SettingsTarget) {
   return !target.resource || ['terminal', 'browser', 'apps', 'containers', 'services', 'connection'].includes(target.section)
-    || target.section === 'ai' && !!settingsProviderFocus(target.resource, 0);
+    || target.section === 'flower_providers' && !!settingsProviderFocus(target.resource, 0);
 }
 
 export function readSettingsTarget(url: URL): SettingsTarget | null {
   const section = url.searchParams.get('settings');
   const resource = url.searchParams.get('settings_resource') ?? undefined;
   if (!SETTINGS_DESTINATIONS.includes(section as SettingsSection) || (resource?.length ?? 0) > 2048) return null;
-  return { section: section as SettingsSection, ...(resource ? { resource } : {}) };
+  return normalizeTarget({ section: section as SettingsSection, ...(resource ? { resource } : {}) });
 }
 
 type SettingsTrail = { id: string; depth: number; originalState?: unknown };
@@ -142,7 +157,8 @@ export function createSettingsSession(options: { history?: boolean } = {}) {
     target, present, revision,
     // IMPORTANT: Settings never changes work navigation, starts a runtime, or
     // substitutes an environment. A host's authority lifetime owns this session.
-    open(next: SettingsTarget) {
+    open(destination: SettingsTarget) {
+      const next = normalizeTarget(destination);
       if (!SETTINGS_DESTINATIONS.includes(next.section)) throw new Error('Unknown settings destination.');
       if (options.history) {
         const url = workURL();

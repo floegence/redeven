@@ -59,6 +59,7 @@ it.each(['unified', 'standalone'])('retains the docked status card and reading p
   await page.getByRole('menuitem', { name: 'Flower settings', exact: true }).click();
   await expect.element(page.getByRole('dialog')).toBeVisible();
   if (host) {
+    expect(session.target()).toEqual({ section: 'ai' });
     await page.getByRole('button', { name: 'Appearance' }).click();
     expect(session.target()?.section).toBe('appearance');
   }
@@ -107,7 +108,7 @@ it('keeps the environment switch and duplicate browser entry out of basic settin
   });
   await waitFor(() => !!runtime.querySelector('button[aria-label="Flower settings"]'));
   runtime.querySelector<HTMLButtonElement>('button[aria-label="Flower settings"]')!.click();
-  await waitFor(() => !!document.querySelector('.flower-settings-providers-section'));
+  await waitFor(() => !!document.querySelector('.flower-settings-current-model'));
   const dialog = document.querySelector('.flower-settings-dialog')!;
   expect(dialog.textContent).not.toContain('Enable computer use');
   expect(dialog.textContent).not.toContain('Browser and desktop');
@@ -144,6 +145,7 @@ it('loads settings on first use and retains the form after closing the dialog', 
   expect(document.querySelector('.flower-settings-providers-section')).toBeNull();
 
   (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
+  await page.getByRole('radio', { name: 'Providers', exact: true }).click();
   await waitFor(() => Boolean(document.querySelector('.flower-settings-providers-section')));
   const providers = document.querySelector('.flower-settings-providers-section')!;
   expect(providers.textContent).toContain('OpenAI');

@@ -83,6 +83,7 @@ import { createActivityFieldPresentation } from './activityFieldPresentation';
 import { flowerPermissionTypes, requiresProcessStop, seenPermissionNotice, usesSandbox } from './sandboxPermissions';
 import { FlowerWorkspaceAccessDialog } from './FlowerWorkspaceAccess';
 import { FlowerActivityRows } from './FlowerActivityRows';
+import type { FlowerSettingsPage } from '../../settings_ui/src/settingsSession';
 import { useSettingsPanelHost } from '../../settings_ui/src/SettingsPanelHost';
 import { FlowerComputerConnections, type FlowerRequestedComputerAccess } from './FlowerComputerConnections';
 import { computerAssistance } from './computerAssistance';
@@ -1059,7 +1060,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const settingsHost = useSettingsPanelHost();
   const [sidePanel, setSidePanel] = createSignal<FlowerSurfacePanel>('chat');
   const visiblePanel = () => companionCollapsed() || sidePanel() === 'settings' ? 'chat' : sidePanel();
-  const [showPermissions, setShowPermissions] = createSignal(false);
+  const [settingsPage, setSettingsPage] = createSignal<FlowerSettingsPage>('models');
   const [settingsDialogPresent, setSettingsDialogPresent] = createSignal(false);
   const settingsPresent = () => settingsDialogPresent() || !!settingsHost?.present();
   let settingsRestoreFocus: HTMLElement | null = null;
@@ -7142,8 +7143,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const modelID = trimString(current.model_id) || selectedComposerModelID();
       const slash = modelID.indexOf('/');
       const request = { providerID: slash > 0 ? modelID.slice(0, slash) : '', modelName: slash > 0 ? modelID.slice(slash + 1) : '', threadID, sequence };
-      await readDetail(openSettings);
-      if (stillTargeted()) { if (settingsHost) settingsHost.open({ section: 'ai', resource: JSON.stringify({ providerID: request.providerID, modelName: request.modelName }) }); else if (sidePanel() === 'settings') setProviderFocusRequest(request); }
+      if (settingsHost) {
+        const resource = request.providerID ? JSON.stringify({ providerID: request.providerID, modelName: request.modelName }) : undefined;
+        settingsHost.open({ section: 'flower_providers', resource });
+        return;
+      }
+      await readDetail(openProviderSettings);
+      if (stillTargeted() && sidePanel() === 'settings' && request.providerID) setProviderFocusRequest(request);
     } catch (error) {
       if (!surfaceDisposed && sequence === providerFocusSequence && requestEpoch === liveTransport.connectionEpoch()
         && threadID === trimString(selectedThreadID())) notifyThreadActionError(getErrorMessage(error));
@@ -7152,9 +7158,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
 
-  const openSettings = () => {
-    if (settingsHost) { settingsHost.open({ section: 'ai' }); return Promise.resolve(); }
-    setShowPermissions(false);
+  const openSettings = () => openSettingsPage('models');
+  const openProviderSettings = () => openSettingsPage('providers');
+  const openSettingsPage = (page: FlowerSettingsPage) => {
+    if (settingsHost) {
+      settingsHost.open({ section: page === 'permissions' ? 'flower_permissions' : page === 'providers' ? 'flower_providers' : 'ai' });
+      return Promise.resolve();
+    }
+    setSettingsPage(page);
     if (sidePanel() !== 'settings') settingsRestoreFocus = deepActiveElement(document) as HTMLElement | null;
     setThreadNavigationOpen(false);
     closeSubagentOverlays();
@@ -7167,7 +7178,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const request = Math.max(0, Math.floor(Number(props.settingsFocusRequest ?? 0)));
     if (request <= consumedSettingsFocusRequest) return;
     consumedSettingsFocusRequest = request;
-    openSettings();
+    openProviderSettings();
   });
 
   const refreshModelSource = async () => {
@@ -10262,7 +10273,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ? retryAction()
       : actionable
       ? (
-        <Button size="sm" variant="ghost" onClick={openSettings}>
+        <Button size="sm" variant="ghost" onClick={code === 'provider_model_unavailable' || code === 'model_gateway_contract_failed' ? openSettings : openProviderSettings}>
           {runErrorActionLabel(code)}
         </Button>
       )
@@ -13802,10 +13813,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       <Button size="sm" variant="secondary" onClick={() => setWorkspaceAccessThread(selectedThreadID())}>{copy().settings.workspaceManage}</Button>
                     </Show>
                     <Show when={code() !== 'network_not_granted' && props.adapter.sandboxNetwork && !surfaceReadOnly()}>
-                      <Button size="sm" variant="secondary" onClick={() => {
-                        if (settingsHost) settingsHost.open({ section: 'flower_permissions' });
-                        else { void openSettings(); setShowPermissions(true); }
-                      }}>{copy().settings.network.title}</Button>
+                      <Button size="sm" variant="secondary" onClick={() => void openSettingsPage('permissions')}>{copy().settings.network.title}</Button>
                     </Show>
                   </div>
                 )}</Show>
@@ -15433,7 +15441,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (selectedThreadLoading() || selectedThreadID()) return null;
     if (props.embeddedConversation?.emptyContent && !needsSetup() && !surfaceWarmupActive()) return props.embeddedConversation.emptyContent;
     if (showSetupWelcome()) return (
-      <FlowerSetupWelcome copy={copy()} actions={noModelProfileSetupActions()} onOpenSettings={openSettings}
+      <FlowerSetupWelcome copy={copy()} actions={noModelProfileSetupActions()} onOpenSettings={openProviderSettings}
         onAction={(action) => void action.run().catch((error) => notifyComposerError(getErrorMessage(error)))} />
     );
     if (headerIsland() && !warmupCanReplaceTranscript()) return null;
@@ -15754,7 +15762,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </Show>
           <div class="flower-model-menu-footer">
             <Button class="flower-model-menu-action" size="xs" variant="ghost" icon={Refresh} loading={modelAvailabilityChecking()} onClick={() => void refreshModelSource()}>{copy().settings.dialog.catalog.refresh}</Button>
-            <Show when={props.modelManagement !== false}><Button class="flower-model-menu-action flower-model-menu-manage" size="xs" variant="ghost" icon={Settings} onClick={() => { closeModelMenu(false); openSettings(); }}>{copy().settings.dialog.catalog.manage}</Button></Show>
+            <Show when={props.modelManagement !== false}><Button class="flower-model-menu-action flower-model-menu-manage" size="xs" variant="ghost" icon={Settings} onClick={() => { closeModelMenu(false); openProviderSettings(); }}>{copy().settings.dialog.catalog.manage}</Button></Show>
           </div>
           {modelSourceStatusRow('menu')}
         </div>
@@ -17391,24 +17399,32 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </Show>
   );
 
-  const rulesEditable = () => settingsDialogPresent() && !showPermissions() && !surfaceReadOnly();
+  const modelsPage = () => settingsPage() === 'models';
+  const rulesEditable = () => settingsDialogPresent() && modelsPage() && !surfaceReadOnly();
+  const rulesVisited = createMemo<boolean>(visited => visited || (settingsOpened() && modelsPage()), false);
+  let settingsContent: HTMLDivElement | undefined;
+  createEffect(on(settingsPage, () => {
+    const viewport = settingsContent?.closest<HTMLElement>('.flower-settings-dialog-content');
+    if (viewport) viewport.scrollTop = 0;
+  }));
   const SettingsContent = createRetainedContent(() => (
-    <div class="flower-settings-content min-h-0" data-flower-panel="settings" hidden={!settingsDialogPresent() && sidePanel() !== 'settings'}
+    <div ref={settingsContent} class="flower-settings-content min-h-0" data-flower-panel="settings" hidden={!settingsDialogPresent() && sidePanel() !== 'settings'}
       inert={!settingsDialogPresent()} aria-hidden={!settingsDialogPresent()}>
       <Show when={settingsOpened()}>
         {settingsReadNotice()}
         <div class="flower-settings-switcher">
           <SegmentedControl role="radiogroup" aria-label={copy().settings.title} size="sm"
-            value={showPermissions() ? 'permissions' : 'models'} onChange={value => setShowPermissions(value === 'permissions')}
-            options={[{ value: 'models', label: copy().settings.read.models }, { value: 'permissions', label: copy().settings.read.permissions }]} />
+            value={settingsPage()} onChange={value => setSettingsPage(value as FlowerSettingsPage)}
+            options={[{ value: 'models', label: copy().settings.read.models }, { value: 'providers', label: copy().settings.providersTitle },
+              { value: 'permissions', label: copy().settings.read.permissions }]} />
         </div>
-        <Show when={props.adapter.globalRules} keyed>{store => <div hidden={showPermissions()} class="flower-settings-rules-slot">
+        <Show when={rulesVisited() && props.adapter.globalRules} keyed>{store => <div hidden={!modelsPage()} class="flower-settings-rules-slot">
           <FlowerGlobalRules store={store} copy={copy().settings} editable={rulesEditable()} />
         </div>}</Show>
         <Suspense fallback={<div class="flower-settings-skeleton flower-loading-rows" aria-hidden="true"><span /><span /><span /><span /></div>}>
           <div inert={!settingsReady() || surfaceReadOnly()} aria-busy={settingsLoading()}>
           <FlowerSettingsSurface
-            permissions={showPermissions()}
+            page={settingsPage()}
             sandboxNetwork={settingsDialogPresent() && settingsReady() && !surfaceReadOnly() ? props.adapter.sandboxNetwork : undefined}
             permissionOptions={permissionOptions()}
             modelFile={props.adapter.modelFile ? async command => { const result = await props.adapter.modelFile!(command); if (command.action === 'apply') await refreshSettingsForRevision(true); return result; } : undefined}

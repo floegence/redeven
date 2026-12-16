@@ -79,7 +79,7 @@ for (const surface of ['desktop', 'env'] as const) {
       const saved = { ...snapshot(), model_profile: draft.model_profile };
       setSnapshot(saved); return saved;
     });
-    dispose = render(() => <FloeProvider><FlowerSettingsSurface snapshot={snapshot()}
+    dispose = render(() => <FloeProvider><FlowerSettingsSurface page="providers" snapshot={snapshot()}
       onSaveDefaultPermission={async () => snapshot()} onSaveModelProfile={save} /></FloeProvider>, host);
     const edit = () => page.getByRole('button', { name: DEFAULT_FLOWER_SURFACE_COPY.settings.editProvider, exact: true });
     await userEvent.click(edit());

@@ -10,7 +10,7 @@ import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import { FlowerProviderDialog } from '../../../../flower_ui/src/settings/FlowerProviderDialog';
 import { backendModelsForProviderType, providerDefaultsFixture } from '../../../../flower_ui/testing/providerCatalogFixture';
 import { kimiCodeCopy } from '../../../../flower_ui/src/settings/kimiCodeCopy';
-import { FlowerModelSettings } from '../../../../flower_ui/src/settings/FlowerModelSettings';
+import { FlowerProviderSettings } from '../../../../flower_ui/src/settings/FlowerModelSettings';
 import type { FlowerProviderDraft } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import { createI18nHelpers } from './i18n/createI18n';
@@ -159,9 +159,9 @@ for (const surface of ['env', 'desktop'] as const) for (const [locale, width, da
 
 it('labels both saved Kimi connections by access method without changing their aliases', async () => {
   styles('env'); host = document.createElement('div'); document.body.append(host);
-  dispose = render(() => <FloeProvider><FlowerModelSettings copy={DEFAULT_FLOWER_SURFACE_COPY.settings}
+  dispose = render(() => <FloeProvider><FlowerProviderSettings copy={DEFAULT_FLOWER_SURFACE_COPY.settings}
     providers={[{ id: 'platform', type: 'moonshot', name: 'Work', models: [] }, { id: 'subscription', type: 'kimi_code', name: 'Personal', models: [] }]}
-    currentModelID="" providerReady={() => true} onChooseModel={vi.fn()} onChangeReasoning={vi.fn()} onAddProvider={vi.fn()} onEditProvider={vi.fn()} onRemoveProvider={vi.fn()} onToggleProvider={vi.fn()} /></FloeProvider>, host);
+    currentModelID="" providerReady={() => true} onAddProvider={vi.fn()} onEditProvider={vi.fn()} onRemoveProvider={vi.fn()} onToggleProvider={vi.fn()} /></FloeProvider>, host);
   const cards = [...document.querySelectorAll('.flower-settings-provider-card')];
   expect(cards[0].textContent).toContain('Work'); expect(cards[1].textContent).toContain('Personal');
   expect(cards.map(card => card.querySelector('[data-flower-kimi-access]')?.textContent)).toEqual([copy.kimiCode.platform, copy.kimiCode.code]);

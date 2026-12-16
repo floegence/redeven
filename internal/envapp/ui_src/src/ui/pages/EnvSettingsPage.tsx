@@ -46,7 +46,8 @@ const NAV_SEARCH_KEYWORDS: Record<EnvSettingsSection, string[]> = {
   logging: ['log', 'format', 'level', 'debug', 'info', 'warn', 'error', 'json', 'text', 'verbose'],
   codespaces: ['code server', 'browser editor', 'port', 'vscode', 'editor', 'ide', 'code runtime'],
   permission_policy: ['permission', 'policy', 'security', 'read', 'write', 'execute', 'by_user', 'by_app', 'local_max', 'schema'],
-  ai: ['api key', 'model', 'provider', 'openai', 'anthropic', 'flower', 'llm', 'gpt', 'claude', 'deepseek', 'AGENTS.md'],
+  ai: ['model', 'flower', 'llm', 'AGENTS.md'],
+  flower_providers: ['credentials'],
   flower_permissions: ['execution policy', 'approval', 'dangerous', 'read only', 'workspace', 'full access'],
   debug_console: ['debug', 'console', 'floating', 'overlay', 'frontend', 'performance', 'request'],
 };
@@ -81,6 +82,8 @@ function navLabel(section: EnvSettingsSection, fallback: string, i18n: ReturnTyp
       return t('settings.nav.permissionPolicy');
     case 'ai':
       return copy.models;
+    case 'flower_providers':
+      return t('flowerSurface.settings.providersTitle');
     case 'flower_permissions':
       return copy.permissions;
     case 'debug_console':

@@ -15,16 +15,22 @@ import { FlowerModelSelectionDialog } from './FlowerModelSelectionDialog';
 import { useSettingsSearchTarget } from '../../../settings_ui/src/settingsSearch';
 import { createFlowerActivityDisclosureMotion } from '../activityDisclosure';
 
-export type FlowerModelSettingsProps = Readonly<{
+type ProfileProps = Readonly<{
   copy: FlowerSettingsCopy;
   actions?: JSX.Element;
   adminNotice?: boolean;
   providers: readonly FlowerProvider[];
   currentModelID: string;
   disabled?: boolean;
-  providerReady: (provider: FlowerProvider) => boolean;
+}>;
+
+export type FlowerModelSettingsProps = ProfileProps & Readonly<{
   onChooseModel: (id: string) => void;
   onChangeReasoning: (selection: FlowerReasoningSelection | undefined) => void;
+}>;
+
+type FlowerProviderSettingsProps = ProfileProps & Readonly<{
+  providerReady: (provider: FlowerProvider) => boolean;
   onAddProvider: () => void;
   onEditProvider: (index: number) => void;
   onRemoveProvider: (index: number) => void;
@@ -34,9 +40,7 @@ export type FlowerModelSettingsProps = Readonly<{
 // Hosts own configuration and persistence; this component owns only editor visibility.
 export const FlowerModelSettings: Component<FlowerModelSettingsProps> = (props) => {
   let current!: HTMLElement;
-  let providersSection!: HTMLElement;
   useSettingsSearchTarget('ai', 'model', () => current);
-  useSettingsSearchTarget('ai', 'provider', () => providersSection);
   const copy = () => props.copy;
   const displayName = (provider: FlowerProvider) => flowerProviderDisplayName(provider, copy().providerTypeLabels[provider.type]);
   const modelGroups = createMemo(() => props.providers.filter(provider => provider.enabled !== false)
@@ -89,9 +93,21 @@ export const FlowerModelSettings: Component<FlowerModelSettingsProps> = (props) 
     <FlowerModelSelectionDialog open={modelDialogOpen()} onOpenChange={setModelDialogOpen}
       groups={modelGroups()} currentModelID={props.currentModelID} copy={copy()} disabled={props.disabled}
       onChooseModel={props.onChooseModel} />
+  </>;
+};
+
+export const FlowerProviderSettings: Component<FlowerProviderSettingsProps> = (props) => {
+  let providersSection!: HTMLElement;
+  useSettingsSearchTarget('flower_providers', 'provider', () => providersSection);
+  const copy = () => props.copy;
+  const displayName = (provider: FlowerProvider) => flowerProviderDisplayName(provider, copy().providerTypeLabels[provider.type]);
+  return (
     <section ref={providersSection} class="flower-settings-section flower-settings-providers-section" aria-label={copy().providersTitle}>
-      <FlowerSubSectionHeader title={copy().providersTitle} description={copy().providersDescription}
-        actions={<Button size="sm" variant="ghost" icon={Plus} class="flower-settings-provider-add" onClick={props.onAddProvider} disabled={props.disabled}>{copy().addProvider}</Button>} />
+      <div class="flower-settings-subsection-header flower-settings-provider-toolbar">
+        <p class="flower-settings-subsection-description">{props.adminNotice ? copy().read.adminOnly : copy().providersDescription}</p>
+        {props.actions}
+        <Button size="sm" variant="outline" icon={Plus} class="flower-settings-provider-add" onClick={props.onAddProvider} disabled={props.disabled}>{copy().addProvider}</Button>
+      </div>
       <div class="flower-settings-section-content">
         <div class="flower-settings-provider-gallery">
           <For each={props.providers.map(provider => provider.id)} fallback={<div class="flower-settings-provider-empty">{copy().noProviders}</div>}>
@@ -177,5 +193,5 @@ export const FlowerModelSettings: Component<FlowerModelSettingsProps> = (props) 
         </div>
       </div>
     </section>
-  </>;
+  );
 };

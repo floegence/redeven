@@ -83,8 +83,9 @@ async function mount(width = 1000, canAdmin = true, locale: RedevenLocale = 'en-
     throw new Error(`Unexpected local request: ${url}`);
   });
   const ready = { state: 'ready', reason_code: '', retryable: false, safe_to_retry: false };
+  const [activeSection, setSection] = createSignal<'ai' | 'flower_providers'>('flower_providers');
   const ctx = {
-    activeSection: () => 'ai', settings, mutateSettings: setSettings, canInteract: () => true, canAdmin: admin,
+    activeSection, settings, mutateSettings: setSettings, canInteract: () => true, canAdmin: admin,
     notify: { error: vi.fn(), success: vi.fn() },
     protocol: { status: () => 'connected' },
     env: { env_id: () => 'environment', env: () => null, bumpSettingsSeq: vi.fn(),
@@ -105,8 +106,8 @@ async function mount(width = 1000, canAdmin = true, locale: RedevenLocale = 'en-
       <Show when={open()} fallback={<button onClick={() => setOpen(true)}>Flower settings</button>}><FlowerSection /></Show>
     </ErrorBoundary>
   </EnvSettingsPageCtx.Provider></I18nProvider></FloeProvider>, host);
-  if (!options.enterFromOtherPage) await expect.poll(() => host.querySelector('.flower-settings-model-name')?.textContent).toBe('DeepSeek V4 Flash Vision Exp');
-  return { settings, bundles, setAdmin, setOpen, failSave: () => { failNextSave = true; } };
+  if (!options.enterFromOtherPage) await expect.poll(() => host.querySelector('.flower-settings-providers-section')).not.toBeNull();
+  return { settings, bundles, setSection, setAdmin, setOpen, failSave: () => { failNextSave = true; } };
 }
 
 for (const catalogFailure of [false, true]) {
@@ -147,10 +148,12 @@ for (const catalogFailure of [false, true]) {
 }
 
 it('uses the shared compact model and provider presentation in global Env settings', async () => {
-  await mount(1000, true, 'zh-CN');
+  const { setSection } = await mount(1000, true, 'zh-CN');
   await expect.poll(() => host.textContent).toContain('输入能力');
   expect(document.querySelector('.flower-model-selection-dialog')).toBeNull();
+  setSection('ai');
   expect(host.querySelectorAll('.flower-settings-model-stat')).toHaveLength(4);
+  setSection('flower_providers');
   expect([...host.querySelectorAll('.flower-settings-provider-status')].every(status => status.textContent === '就绪')).toBe(true);
   expect(host.querySelectorAll('.flower-settings-provider-toggle')).toHaveLength(2);
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
@@ -179,7 +182,7 @@ it('persists native provider aliases through the Env provider bundle', async () 
 });
 
 it('persists enablement, retains the default and account identity, and rolls back failures', async () => {
-  const { settings, bundles, failSave } = await mount(1000, true, 'en-US', true);
+  const { settings, bundles, failSave, setSection } = await mount(1000, true, 'en-US', true);
   const toggle = () => host.querySelector<HTMLButtonElement>('.flower-settings-provider-toggle')!;
   failSave();
   await userEvent.click(toggle());
@@ -194,7 +197,9 @@ it('persists enablement, retains the default and account identity, and rolls bac
   const profile = bundles[1].model_profile as AIModelProfile;
   expect(profile.providers[2].auth_method).toBe('chatgpt');
   expect(profile.providers[2].account_id).toBe('saved-account');
+  setSection('ai');
   expect(host.textContent).toContain('The current model’s provider is disabled');
+  setSection('flower_providers');
   await userEvent.click(toggle());
   await expect.poll(() => settings().ai?.providers?.[0].enabled).toBe(true);
 });
@@ -216,7 +221,8 @@ it('keeps narrow global Env settings readable and disables administrative contro
 });
 
 it('restores a failed model change on explicit revert and saves subsequent edits', async () => {
-  const { settings, bundles, failSave } = await mount();
+  const { settings, bundles, failSave, setSection } = await mount();
+  setSection('ai');
   const chooseLocal = async () => {
     await userEvent.click(host.querySelector<HTMLButtonElement>('.flower-settings-model-edit')!);
     await expect.element(page.getByRole('dialog')).toBeVisible();

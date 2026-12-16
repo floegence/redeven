@@ -95,6 +95,9 @@ describe('Flower model availability independent of inventory reads', () => {
     editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     await waitFor(() => document.querySelector('.flower-model-menu-empty')?.textContent === DEFAULT_FLOWER_SURFACE_COPY.settings.dialog.catalog.noEnabledProviders);
     expect(document.querySelector('.flower-model-menu-item')).toBeNull();
-    expect(document.querySelector('.flower-model-menu-manage')).not.toBeNull();
+    document.querySelector<HTMLButtonElement>('.flower-model-menu-manage')!.click();
+    await waitFor(() => !!document.querySelector('.flower-settings-provider-add'));
+    expect(document.querySelector('.flower-settings-current-model')).toBeNull();
+    expect(editor.value).toBe('Draft');
   });
 });

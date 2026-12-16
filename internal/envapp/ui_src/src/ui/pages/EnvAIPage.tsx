@@ -180,7 +180,7 @@ export function EnvAIPage(props: EnvAIPageProps) {
       remoteSettings: {
         get label() { return i18n.t('flowerSettings.remoteFlowerSettingsAction'); },
         run: async () => {
-          env.openSettings('ai', { origin: { kind: 'flower', returnSurfaceId: props.settingsReturnSurfaceId ?? 'ai' } });
+          env.openSettings('flower_providers', { origin: { kind: 'flower', returnSurfaceId: props.settingsReturnSurfaceId ?? 'ai' } });
         },
       },
       runtimeSettings: {

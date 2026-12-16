@@ -1,6 +1,7 @@
 import { openReplyDetails, closeReplyDetails } from './flowerReplyOutcome.testHarness';
 import '../index.css';
 import './flower-feature.css';
+import { watchSolidOwnership } from '../test/solidOwnership';
 import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
@@ -13,6 +14,7 @@ import type { FlowerLiveStreamConnectInput, FlowerLiveStreamEnvelope, FlowerSett
 import { adapter, deferred, flush, disposeRenderedSurface, flowerSurfaceNotifications, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, renderSurfaceWithDraftCoordinator, settingsSnapshot, subagentSummary, subagentDetail, runtimeCurrentView, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const copy = DEFAULT_FLOWER_SURFACE_COPY;
+beforeEach(watchSolidOwnership);
 beforeEach(() => page.viewport(1100, 900));
 afterEach(() => vi.restoreAllMocks());
 
@@ -223,6 +225,8 @@ it.each(['provider_missing_key', 'floret_tool_argument_correction_exhausted'])('
   await userEvent.click(state.configure());
   await waitFor(() => document.querySelector('.flower-provider-dialog') !== null);
   expect(state.loadThread).toHaveBeenCalledWith(state.child.thread_id, expect.any(AbortSignal));
+  expect(document.querySelector('.flower-settings-current-model')).toBeNull();
+  expect(document.querySelector('.flower-settings-provider-add')).not.toBeNull();
   expect(document.querySelector('.flower-provider-dialog')?.textContent).toContain('Child Provider');
   await waitFor(() => document.querySelector<HTMLInputElement>('.flower-provider-dialog input[placeholder="model-name"]')?.value === 'child-model');
   await userEvent.click(page.getByRole('button', { name: copy.settings.dialog.discard, exact: true }));

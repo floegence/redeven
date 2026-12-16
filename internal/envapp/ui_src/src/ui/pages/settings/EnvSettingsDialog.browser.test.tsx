@@ -90,7 +90,7 @@ vi.mock('../../services/localApi', async original => ({ ...await original<object
 beforeEach(watchSolidOwnership);
 beforeEach(async () => { fromFlower = false; storageTaskOwner.canvasID = ''; writeStoredLanguagePreference('en-US'); await page.viewport(1440, 1000); terminals.getLayout.mockResolvedValue(layout); terminals.stream.mockImplementation(({ signal }: { signal: AbortSignal }) => new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))); });
 afterEach(() => { dispose?.(); localStorage.clear(); document.body.replaceChildren(); window.history.replaceState({}, '', '/'); vi.clearAllMocks(); vi.restoreAllMocks(); });
-function mount(section: 'terminal' | 'ai' | 'flower_permissions' | 'runtime' | 'extensions' | 'browser' | 'appearance' | 'storage', contextualBrowser = false) {
+function mount(section: 'terminal' | 'ai' | 'flower_providers' | 'flower_permissions' | 'runtime' | 'extensions' | 'browser' | 'appearance' | 'storage', contextualBrowser = false) {
   const host = document.createElement('div'); document.body.append(host);
   dispose = render(() => {
     session = createSettingsSession({ history: true });
@@ -134,6 +134,35 @@ it.each([1440, 390])('keeps Flower suggestions compact and the disclosure inset 
   expect(gap).toBeLessThanOrEqual(16);
   expect(group.scrollWidth).toBeLessThanOrEqual(group.clientWidth);
   expect(document.querySelector('.flower-settings-policy-card')).toBeNull();
+});
+
+it('opens the provider list at the top from Models without repeating the settings read', async () => {
+  await page.viewport(1024, 480);
+  const base = snapshot.model_profile!.providers[0];
+  const load = vi.spyOn(adapter, 'loadSettings').mockResolvedValue({ ...snapshot,
+    conversation_preferences: { working_dir: '/project', composer_predictions: true, reasoning_by_model: {}, revision: 1 },
+    model_profile: { ...snapshot.model_profile!, providers: [base, ...Array.from({ length: 18 }, (_, i) => ({ ...base, id: 'other-' + i }))] },
+  });
+  mount('ai');
+  await expect.poll(() => document.querySelector('.flower-settings-current-model')?.checkVisibility()).toBe(true);
+  expect(document.querySelector('.flower-settings-provider-card')?.checkVisibility()).toBeFalsy();
+  const viewport = page.getByTestId('settings-section-ai').element();
+  viewport.scrollTop = viewport.scrollHeight;
+  expect(viewport.scrollTop).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Providers', exact: true }).click();
+  const add = page.getByRole('button', { name: 'Add provider', exact: true });
+  await expect.element(add).toBeVisible();
+  expect(viewport.scrollTop).toBe(0);
+  expect(add.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top);
+  viewport.scrollTop = viewport.scrollHeight;
+  await page.getByRole('searchbox').fill('API key');
+  expect(document.querySelector('[data-settings-nav-item=ai]')).toBeNull();
+  await page.getByRole('button', { name: /Providers/ }).click();
+  await expect.poll(() => document.activeElement?.classList.contains('flower-settings-providers-section')).toBe(true);
+  expect(add.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top);
+  expect(session.target()?.section).toBe('flower_providers');
+  expect(document.querySelector('.flower-settings-current-model')?.checkVisibility()).toBeFalsy();
+  expect(load).toHaveBeenCalledOnce();
 });
 
 it('retains the rules draft and one snapshot through permission links, search and browser history', async () => {
@@ -198,6 +227,7 @@ it('keeps personal changes, rule saves and model exports scoped to the presented
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   expect(rules.save).toHaveBeenCalledOnce();
   expect(rules.save.mock.calls[0][0]).toEqual({ text: 'Use project conventions', revision: '1' });
+  session.open({ section: 'flower_providers' });
   const download = page.getByRole('button', { name: 'Export JSON' });
   setAdmin(false);
   await expect.element(download).toBeDisabled();
@@ -222,6 +252,8 @@ it('shares one Flower settings read and keeps the last provider switch confirmed
     return current;
   });
   mount('ai');
+  await expect.poll(() => document.querySelector('[data-testid=conversation-defaults-settings] fieldset')).not.toBeNull();
+  session.open({ section: 'flower_providers' });
   const toggle = page.getByRole('switch', { name: 'Disable OpenAI' });
   await expect.element(toggle).toBeEnabled();
   expect(load).toHaveBeenCalledTimes(1);
@@ -281,7 +313,7 @@ it('retires personal defaults when read authority changes during a Flower refres
   let finish!: (settings: FlowerSettingsSnapshot) => void;
   const load = vi.spyOn(adapter, 'loadSettings');
   mount('ai');
-  await expect.element(page.getByRole('switch', { name: 'Disable OpenAI' })).toBeVisible();
+  await expect.poll(() => document.querySelector('.flower-settings-current-model')?.checkVisibility()).toBe(true);
   load.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   setRevision(1);
   await expect.poll(() => typeof finish).toBe('function');
@@ -289,7 +321,7 @@ it('retires personal defaults when read authority changes during a Flower refres
   expect(document.querySelector('[data-testid="conversation-defaults-settings"]')).toBeNull();
   finish({ ...snapshot, conversation_preferences: { working_dir: '/old-authority', reasoning_by_model: {}, revision: 7 } });
   setAllowed(true);
-  await expect.element(page.getByRole('switch', { name: 'Disable OpenAI' })).toBeVisible();
+  await expect.poll(() => document.querySelector('.flower-settings-current-model')?.checkVisibility()).toBe(true);
   expect(document.body.textContent).not.toContain('/old-authority');
 });
 
@@ -560,10 +592,11 @@ it('confirms a permission save exactly once while parent settings refreshes', as
   expect(loading()).toBe(true);
   expect(document.querySelector('[role="alert"]')).toBeNull();
 });
-it('restores a provider deep link, gates its nested portal and retains unsaved credentials', async () => {
-  window.history.replaceState({}, '', '/?settings=ai&settings_resource=' + encodeURIComponent(JSON.stringify({ providerID: 'openai', modelName: '' })));
+it.each(['ai', 'flower_providers'])('restores a %s provider link, gates its nested portal and retains unsaved credentials', async section => {
+  window.history.replaceState({}, '', '/?settings=' + section + '&settings_resource=' + encodeURIComponent(JSON.stringify({ providerID: 'openai', modelName: '' })));
   mount('ai');
   await expect.poll(() => document.querySelectorAll('[role="dialog"]').length).toBe(2);
+  expect(session.target()?.section).toBe('flower_providers');
   const input = document.querySelector<HTMLInputElement>('.flower-provider-dialog input[type="password"]')!;
   expect(input).not.toBeNull(); await userEvent.fill(input, 'unsaved-secret');
   session.open({ section: 'flower_permissions' });
@@ -571,6 +604,9 @@ it('restores a provider deep link, gates its nested portal and retains unsaved c
   await expect.element(page.getByRole('radio', { name: 'Approval required' })).toBeVisible();
   session.open({ section: 'appearance' });
   session.open({ section: 'ai' });
+  await expect.poll(() => document.querySelector('.flower-settings-current-model')?.checkVisibility()).toBe(true);
+  expect(document.querySelector('.flower-provider-dialog')?.checkVisibility()).toBeFalsy();
+  session.open({ section: 'flower_providers' });
   await expect.poll(() => document.querySelector<HTMLInputElement>('.flower-provider-dialog input[type="password"]')?.value).toBe('unsaved-secret');
   session.close(); await expect.poll(() => document.querySelectorAll('[role="dialog"]').length).toBe(0);
 });
@@ -679,7 +715,7 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
   const browserNavigation = document.querySelector<HTMLElement>('[data-settings-nav-item=browser]')!;
   const aiGroup = browserNavigation.closest('.floe-settings-navigation__group')!;
   expect(aiGroup.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
-  expect([...aiGroup.querySelectorAll('[data-settings-nav-item]')].map(item => item.getAttribute('data-settings-nav-item'))).toEqual(['ai', 'flower_permissions', 'browser', 'extensions']);
+  expect([...aiGroup.querySelectorAll('[data-settings-nav-item]')].map(item => item.getAttribute('data-settings-nav-item'))).toEqual(['ai', 'flower_providers', 'flower_permissions', 'browser', 'extensions']);
   expect(document.querySelector('[data-settings-nav-item=apps]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Apps & services');
   expect(browserNavigation.textContent).toBe('Browser and desktop');
   expect(document.querySelector('[data-floe-dialog-header]')?.textContent).toContain('Browser and desktop');
@@ -698,7 +734,7 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
     await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
     const options = [...document.querySelectorAll<HTMLElement>('[role=option]')].map(option => option.textContent?.trim());
     const flower = options.indexOf('Models');
-    expect(options.slice(flower, flower + 4)).toEqual(['Models', 'Permissions', 'Browser and desktop', 'Extensions']);
+    expect(options.slice(flower, flower + 5)).toEqual(['Models', 'Providers', 'Permissions', 'Browser and desktop', 'Extensions']);
     await page.getByRole('option', { name: 'Browser and desktop', exact: true }).click();
   } else {
     await page.getByRole('searchbox', { name: 'Search settings', exact: true }).fill('computer use');

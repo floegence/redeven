@@ -3152,7 +3152,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
   });
   onCleanup(unsubscribeSnapshot);
   createEffect(on(() => snapshot().flower_settings_focus_revision, (revision, previous) => {
-    if (revision && revision !== previous) settingsHost.open({ section: 'ai' });
+    if (revision && revision !== previous) settingsHost.open({ section: 'flower_providers' });
   }));
   const unsubscribeActionProgress = props.runtime.launcher.subscribeActionProgress?.((progress) => {
     if (!acceptCenterProgress(progress)) return;

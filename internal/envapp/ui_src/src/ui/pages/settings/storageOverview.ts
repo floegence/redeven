@@ -21,7 +21,7 @@ export type StorageDestination = Readonly<
 export function storageDestination(entry: StorageEntry): StorageDestination | undefined {
   switch (entry.id) {
     case 'configuration': return { kind: 'settings', section: 'config' };
-    case 'credentials': return { kind: 'settings', section: 'ai' };
+    case 'credentials': return { kind: 'settings', section: 'flower_providers' };
     case 'flower': case 'flower_media': case 'read_state': return { kind: 'surface', surface: 'ai' };
     case 'apps': case 'app_drafts': return { kind: 'apps' };
     case 'mcp': case 'skills': return { kind: 'settings', section: 'extensions' };

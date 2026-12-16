@@ -29,7 +29,8 @@ async function mount(width = 1280, dark = false) {
 async function openSection(id: typeof SETTINGS_NAV_ITEMS[number]['id']) {
   fixture.setActiveSection(id);
   await expect.element(page.getByTestId(`settings-section-${id}`)).toBeVisible();
-  if (id === 'ai') await expect.poll(() => host.querySelector('[data-testid="settings-section-ai"] .flower-settings-provider-card')).not.toBeNull();
+  if (id === 'ai') await expect.poll(() => host.querySelector('[data-testid="settings-section-ai"] .flower-settings-current-model')).not.toBeNull();
+  else if (id === 'flower_providers') await expect.poll(() => host.querySelector('[data-testid="settings-section-flower_providers"] .flower-settings-provider-card')).not.toBeNull();
   else if (id === 'flower_permissions') await expect.element(page.getByRole('radiogroup', { name: 'Default permission' })).toBeVisible();
   else if (id !== 'flower_recovery') await expect.element(page.getByTestId(`settings-section-${id}`).getByRole('heading', { level: 1 })).toBeVisible();
   return host.querySelector(`[data-testid="settings-section-${id}"]`)! as HTMLElement;
@@ -65,7 +66,7 @@ it.each([false, true])('coordinates settings fields and selects with the surroun
     expect(input.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(getComputedStyle(input).fontSize).toBe('16px');
   } finally { await media.emulateTouchInput(false); }
-  const models = await openSection('ai');
+  const models = await openSection('flower_providers');
   // The Flower section owns its fields inside the model and provider dialogs;
   // the page itself is a provider gallery, so the field contract is checked
   // through the surface that actually renders an editor.
@@ -94,7 +95,7 @@ it.each([false, true])('identifies filesystem roots and every model provider wit
   }
   const settings = fixture.settings();
   fixture.context.mutateSettings({ ...settings, ai: { ...settings.ai!, providers: FLOWER_PROVIDER_TYPES.map(({ value }) => ({ ...settings.ai!.providers![0], id: value, type: value, name: value })) } });
-  const models = await openSection('ai');
+  const models = await openSection('flower_providers');
   for (const { value } of FLOWER_PROVIDER_TYPES) {
     const brand = models.querySelector<HTMLElement>(`.flower-settings-provider-card [data-flower-provider-brand="${value}"]`)!;
     expect(brand, `${value} uses its catalog brand`).not.toBeNull();
@@ -140,7 +141,7 @@ it.each([1280, 390])('keeps settings disclosure targets padded and usable at %ip
   }
   // The Flower section discloses per provider rather than through the technical
   // details block, so its own control carries the same target contract.
-  const models = await openSection('ai');
+  const models = await openSection('flower_providers');
   const disclosures = [...models.querySelectorAll<HTMLButtonElement>('.flower-settings-provider-disclosure')];
   expect(disclosures.length, 'ai has a visible disclosure').toBeGreaterThan(0);
   for (const disclosure of disclosures) {
@@ -282,9 +283,9 @@ it('pairs custom port fields in the value column without duplicating the range',
 it.each([1280, 1024, 768, 390, 320])('keeps legacy runtime sections readable without overflow at %ipx', async (width) => {
   await mount(width);
   // Injected domain panels are covered by the actual EnvSettingsDialog suite.
-  for (const item of SETTINGS_NAV_ITEMS.filter(item => ['connection', 'agent', 'runtime', 'codespaces', 'permission_policy', 'ai', 'flower_permissions', 'config', 'logging', 'debug_console'].includes(item.id))) {
+  for (const item of SETTINGS_NAV_ITEMS.filter(item => ['connection', 'agent', 'runtime', 'codespaces', 'permission_policy', 'ai', 'flower_providers', 'flower_permissions', 'config', 'logging', 'debug_console'].includes(item.id))) {
     const panel = await openSection(item.id); expectNoOverflow(panel);
-    const flower = item.id === 'ai' || item.id === 'flower_permissions';
+    const flower = item.id === 'ai' || item.id === 'flower_providers' || item.id === 'flower_permissions';
     expect(panel.querySelectorAll('h1')).toHaveLength(flower ? 0 : 1);
     // Page identity takes the floe heading step, not a product-local display size.
     if (!flower) {
@@ -354,7 +355,7 @@ it('edits directory identity separately and confirms write permission before sav
 
 it('keeps provider diagnostics closed without hiding their actions', async () => {
   await mount();
-  const models = await openSection('ai');
+  const models = await openSection('flower_providers');
   const provider = models.querySelector<HTMLElement>('.flower-settings-provider-details')!;
   // The card keeps its model table mounted but inert until the reader opens it,
   // so the actions beside it never move and the table stays out of the tab order.
@@ -434,7 +435,7 @@ it('retains drafts and scroll position when navigating, and saves real settings 
 
 it('opens every provider type at a mobile width with a reachable footer', async () => {
   await mount(390);
-  await openSection('ai');
+  await openSection('flower_providers');
   await page.getByRole('button', { name: 'Add provider', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect.element(dialog).toBeVisible();
@@ -474,6 +475,9 @@ it('navigates through the mobile section picker to models and runtime diagnostic
   await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
   await page.getByRole('option', { name: 'Models', exact: true }).click();
   await expect.element(page.getByTestId('settings-section-ai')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
+  await page.getByRole('option', { name: 'Providers', exact: true }).click();
+  await expect.element(page.getByRole('button', { name: 'Add provider', exact: true })).toBeVisible();
   await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
   await page.getByRole('option', { name: 'Permissions', exact: true }).click();
   await expect.element(page.getByRole('radio', { name: 'Approval required' })).toBeVisible();

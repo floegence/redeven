@@ -1,11 +1,11 @@
 import { For, Show, createMemo, createSignal, createEffect, onCleanup, type JSX } from 'solid-js';
 import { Button, SettingsLayout } from '@floegence/floe-webapp-core/ui';
 import { ChevronLeft, ChevronRight, X } from '@floegence/floe-webapp-core/icons';
-import { AppWindow, Cable, MonitorCog, Puzzle, ShieldCheck, Sparkles } from 'lucide-solid';
+import { AppWindow, Cable, MonitorCog, Network, Puzzle, ShieldCheck, Sparkles } from 'lucide-solid';
 import { SettingsCategoryPicker, SettingsCategorySidebar, type CategoryItem } from '../../../internal/settings_ui/src/SettingsCategoryNavigation';
 import { settingsNavigationLocale } from '../../../internal/settings_ui/src/settingsNavigationLocale';
 import { SettingsDialog } from '../../../internal/settings_ui/src/SettingsDialog';
-import { settingsPanelOwner, settingsProviderFocus, type createSettingsSession } from '../../../internal/settings_ui/src/settingsSession';
+import { flowerSettingsPage, settingsPanelOwner, settingsProviderFocus, type createSettingsSession } from '../../../internal/settings_ui/src/settingsSession';
 import type { SettingsPanelRegistration } from '../../../internal/settings_ui/src/SettingsPanelHost';
 import { FlowerSettingsPanel } from '../../../internal/flower_ui/src/settings/FlowerSettingsPanel';
 import { FlowerComputerUseSettings } from '../../../internal/flower_ui/src/settings/FlowerComputerUseSettings';
@@ -31,6 +31,7 @@ export function DesktopSettingsDialog(props: {
     { id: 'appearance', label: props.i18n.t('settings.interfaceTitle'), icon: MonitorCog },
     { id: 'connection', label: props.i18n.t('settings.settingsWindowTitle'), icon: Cable, keywords: [navigation().password, 'SSH', 'password'] },
     { id: 'ai', label: navigation().models, icon: Sparkles, keywords: [props.i18n.t('settings.flowerBasic'), copy().settings.composerPredictionsTitle, copy().settings.globalRules.title, 'AGENTS.md'] },
+    { id: 'flower_providers', label: copy().settings.providersTitle, icon: Network },
     { id: 'flower_permissions', label: navigation().permissions, icon: ShieldCheck,
       keywords: [copy().settings.defaultPermissionTitle, ...Object.values(copy().settings.permissionTypes).map(item => item.label), 'approval', 'permissions'] },
     { id: 'browser', label: copy().computer.title, icon: AppWindow, keywords: ['Chrome', 'Chromium', 'computer use'] },
@@ -47,14 +48,14 @@ export function DesktopSettingsDialog(props: {
     const lifetime = new AbortController(); onCleanup(() => lifetime.abort());
     return render(props.createFlowerAdapter(lifetime.signal));
   }}</Show>;
-  const providerFocus = () => target()?.section === 'ai' ? settingsProviderFocus(target()?.resource, props.session.revision()) : undefined;
+  const providerFocus = () => target()?.section === 'flower_providers' ? settingsProviderFocus(target()?.resource, props.session.revision()) : undefined;
   const owner = () => settingsPanelOwner(target()?.section);
   // These props are also read by event handlers outside the render owner.
   const flowerSettingsActive = () => props.session.present() && props.available && owner() === 'ai' && (!target()?.resource || !!providerFocus());
   const extensionsActive = () => props.session.present() && target()?.section === 'extensions' && !target()?.resource && props.available;
   const browserActive = () => props.session.present() && target()?.section === 'browser';
   const panels = { appearance: props.appearance, connection: props.connections,
-    ai: () => withFlowerAdapter(adapter => <FlowerSettingsPanel permissions={target()?.section === 'flower_permissions'} active={flowerSettingsActive()} adapter={adapter} copy={copy()} canEdit={props.available} providerFocusRequest={providerFocus()} onChanged={props.changed} />),
+    ai: () => withFlowerAdapter(adapter => <FlowerSettingsPanel page={flowerSettingsPage(target()?.section)} active={flowerSettingsActive()} adapter={adapter} copy={copy()} canEdit={props.available} providerFocusRequest={providerFocus()} onChanged={props.changed} />),
     extensions: () => withFlowerAdapter(adapter => <Show when={adapter.extensions}>{extensions => <FlowerExtensionsSurface presentation="embedded" active={extensionsActive()} adapter={extensions()} i18n={copy().extensions} />}</Show>),
   };
   const select = (section: string) => { if (props.session.present() && target()) props.session.open({ section: section as import('../../../internal/settings_ui/src/settingsSession').SettingsSection }); };

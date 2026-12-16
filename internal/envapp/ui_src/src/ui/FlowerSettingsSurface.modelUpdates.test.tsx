@@ -19,7 +19,7 @@ it.each([false, true])('discloses provider API requests before enabling automati
     return snapshot();
   });
   host = document.createElement('div'); document.body.append(host);
-  dispose = render(() => <FlowerSettingsSurface snapshot={snapshot()} copy={DEFAULT_FLOWER_SURFACE_COPY.settings}
+  dispose = render(() => <FlowerSettingsSurface page="providers" snapshot={snapshot()} copy={DEFAULT_FLOWER_SURFACE_COPY.settings}
     onSaveDefaultPermission={async () => snapshot()} onSaveModelProfile={async () => snapshot()}
     onSaveAutoUpdateModelCatalog={save} />, host);
   const toggle = host.querySelector<HTMLButtonElement>('.flower-settings-model-catalog-update-section [role="switch"]')!;
@@ -68,7 +68,7 @@ it('saves a new Anthropic connection while preserving a retained ChatGPT account
     return saved;
   });
   host = document.createElement('div'); document.body.append(host);
-  dispose = render(() => <FlowerSettingsSurface snapshot={snapshot()} copy={DEFAULT_FLOWER_SURFACE_COPY.settings}
+  dispose = render(() => <FlowerSettingsSurface page="providers" snapshot={snapshot()} copy={DEFAULT_FLOWER_SURFACE_COPY.settings}
     onSaveDefaultPermission={async () => snapshot()} onSaveModelProfile={save} />, host);
 
   host.querySelector<HTMLButtonElement>('.flower-settings-provider-add')!.click();

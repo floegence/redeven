@@ -13,7 +13,9 @@ import type { FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/f
 import type { FlowerExtensionsAdapter } from '../../../../flower_ui/src/extensions/types';
 import { withModelDirectoryFixture } from '../../../../flower_ui/testing/modelDirectoryFixture';
 import { adapter, thread, liveBootstrap, settingsSnapshot, waitFor } from './FlowerSurface.navigation.testHarness';
+import { watchSolidOwnership } from '../test/solidOwnership';
 
+beforeEach(watchSolidOwnership);
 beforeEach(async () => { await page.viewport(1280, 850); });
 
 function mountPanels(options: {
@@ -176,7 +178,7 @@ it.each(['header', 'escape'] as const)('dismisses settings with %s while retaini
   const panel = await settings(fixture);
   if (reason === 'header') await userEvent.click(page.getByRole('button', { name: 'Close', exact: true }));
   else {
-    panel.querySelector<HTMLButtonElement>('[role="radio"]')!.focus();
+    panel.querySelector<HTMLButtonElement>('.flower-settings-provider-add')!.focus();
     await userEvent.keyboard('{Escape}');
   }
   await waitFor(() => !document.querySelector('.flower-settings-dialog'));
@@ -231,6 +233,7 @@ it.each(['success', 'failure'] as const)('preserves a pending settings save and 
   fixture.setOpen(true);
   await waitFor(() => fixture.phase() === 'expanded');
   const panel = await settings(fixture);
+  await page.getByRole('radio', { name: 'Permissions', exact: true }).click();
   panel.querySelectorAll<HTMLButtonElement>('[role="radio"]')[2].click();
   await waitFor(() => saveDefaultPermission.mock.calls.length === 1);
   expect(panel.textContent).toContain('Saving');
@@ -244,6 +247,7 @@ it.each(['success', 'failure'] as const)('preserves a pending settings save and 
   await waitFor(() => fixture.phase() === 'expanded');
   await settings(fixture);
   expect(document.querySelector('.flower-settings-surface')).toBe(panel);
+  await page.getByRole('radio', { name: 'Permissions', exact: true }).click();
   expect(panel.textContent).toContain(outcome === 'failure' ? 'Settings save unavailable' : 'Saved');
   expect(panel.querySelectorAll('[role="radio"]')[outcome === 'failure' ? 1 : 2].getAttribute('aria-checked')).toBe('true');
   expect(saveDefaultPermission).toHaveBeenCalledTimes(1);

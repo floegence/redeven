@@ -759,6 +759,8 @@ describe('FlowerSurface navigation', () => {
     await flush();
 
     expect(document.querySelector('.flower-settings-current-model')?.textContent).toContain('No model selected');
+    [...document.querySelectorAll<HTMLButtonElement>('.flower-settings-switcher [role=radio]')].find(button => button.textContent?.trim() === 'Providers')!.click();
+    await flush();
     (Array.from(document.querySelectorAll('button'))
       .find((button) => button.textContent?.includes('Add provider')) as HTMLButtonElement).click();
     await flush();
@@ -794,6 +796,9 @@ describe('FlowerSurface navigation', () => {
     expect(document.querySelector('.flower-settings-model-name')?.textContent).toBe('gpt-5.2');
     expect(document.querySelector('.flower-settings-model-provider')?.textContent).toBe('OpenAI');
     expect(document.querySelector('.flower-settings-policy-card')).toBeNull();
+    expect(document.querySelector('.flower-settings-providers-section')).toBeNull();
+    [...document.querySelectorAll<HTMLButtonElement>('.flower-settings-switcher [role=radio]')].find(button => button.textContent?.trim() === 'Providers')!.click();
+    await flush();
     expect(document.querySelector('.flower-settings-providers-section')).toBeTruthy();
     expect(document.querySelector('.flower-settings-dialog')?.textContent).toContain('Add provider');
     expect(runtime.textContent).toContain('OpenAI');
