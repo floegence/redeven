@@ -658,7 +658,11 @@ func (m *Manager) ServeLiveStream(
 			if activate == nil {
 				activate = m.term.ActivateSessionContext
 			}
-			return activate(activateCtx, sessionID, cols, rows)
+			err := activate(activateCtx, sessionID, cols, rows)
+			if err != nil && m.log != nil {
+				m.log.Error("terminal view activation failed", "session_id", sessionID, "cols", cols, "rows", rows, "error", err)
+			}
+			return err
 		},
 	})
 	err := livev1.NewService(backend).Serve(ctx, stream)

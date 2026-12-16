@@ -21,7 +21,7 @@ const engine = process.env.REDEVEN_PROJECT_TEST_BROWSER ?? 'chromium';
 assert.ok(['chromium','webkit'].includes(engine));
 const result = { engine, checks: [], passed: false, cleaned: false };
 const accessPassword = randomUUID();
-let runtime, browser, page, linked = false;
+let runtime, browser, page, opened, linked = false;
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const input = (scope, name) => scope.getByRole('textbox', { name, exact: true });
 const project = () => page.locator('.pr-page');
@@ -471,7 +471,7 @@ try {
   browser = engine === 'webkit' ? await webkit.launch({headless:true, downloadsPath}) : await chromium.launch({headless:true, downloadsPath,
     args:['--ignore-certificate-errors-spki-list=' + await readTLSServerSPKIHash(runtime.startup.local_ui_url, runtime.authorityCertificatePath)]});
   const context = await browser.newContext({locale:'en-US', acceptDownloads:true, viewport:{width:1440,height:940}});
-  const opened = await openEnvPage(context, new URL('_redeven_proxy/env/', runtime.startup.local_ui_url).toString());
+  opened = await openEnvPage(context, new URL('_redeven_proxy/env/', runtime.startup.local_ui_url).toString());
   page = opened.page;
   page.setDefaultTimeout(15000);
   const password = page.locator('input[type="password"]');
@@ -799,6 +799,9 @@ try {
   assert.deepEqual(opened.problems.page, []);
   result.passed = true;
 } catch (error) {
+  result.failure = error instanceof Error ? error.message : String(error);
+  if (runtime?.state?.stderr) result.runtimeStderr = runtime.state.stderr.slice(-16_384).split(accessPassword).join('[REDACTED]');
+  if (opened?.problems) result.browserProblems = opened.problems;
   if (page && !await page.locator('input[type="password"]').count()) await page.screenshot({path:path.join(reports,'failure.png')});
   throw error;
 } finally {
