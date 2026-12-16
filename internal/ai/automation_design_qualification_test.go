@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -16,6 +17,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/automation"
 	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redeven/internal/session"
 )
 
 // Explicit real-provider acceptance of the same bound design surface used by the canvas.
@@ -66,6 +68,7 @@ func TestE2E_AutomationRealProviderDesignEditRestart(t *testing.T) {
 		}
 	}()
 	meta := testSendTurnMeta()
+	meta.FloeApp = "com.floegence.redeven.agent"
 	owner, err := automation.OwnerFromSession(meta)
 	if err != nil {
 		t.Fatal(err)
@@ -75,6 +78,15 @@ func TestE2E_AutomationRealProviderDesignEditRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	opts := Options{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: filepath.Join(root, "runtime"), AgentHomeDir: home, Shell: "/bin/sh", Automation: store, Config: &config.AIConfig{CurrentModelID: modelID, Providers: []config.AIProvider{provider}}, ResolveProviderAPIKey: func(id string) (string, bool, error) { return key, id == provider.ID, nil }, ProviderRequestTimeoutPolicy: flruntime.ProviderRequestTimeoutPolicy{MaxAttemptDuration: 2 * time.Minute, FirstOutputTimeout: time.Minute, IdleTimeout: time.Minute}}
+	opts.AutomationAuthorize = func(ctx context.Context, o automation.Owner, r automation.Run) (*session.Meta, error) {
+		grant, e := store.GrantVersion(ctx, o, r.WorkflowID, r.DefinitionVersion)
+		if o != owner || e != nil || !grant.Enabled || !grant.ExpiresAt.After(time.Now()) {
+			return nil, automation.ErrUnauthorized
+		}
+		delegated := *meta
+		delegated.ChannelID, delegated.SessionKind = "", "automation"
+		return &delegated, nil
+	}
 	svc, err := NewService(opts)
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +109,7 @@ func TestE2E_AutomationRealProviderDesignEditRestart(t *testing.T) {
 		data, _ := json.MarshalIndent(report, "", "  ")
 		_ = os.WriteFile(filepath.Join(root, "report.json"), data, 0600)
 	}()
-	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Minute)
 	defer cancel()
 	send := func(id, text string, mutate bool) {
 		t.Helper()
@@ -118,7 +130,12 @@ func TestE2E_AutomationRealProviderDesignEditRestart(t *testing.T) {
 			}
 			report[id+"_last_detail"] = detail
 			if detail.Current.TurnID.String() == receipt.TurnID && detail.Current.Activity == flruntime.ThreadActivityIdle && detail.Current.LastOutcome != nil {
-				report[id] = qualificationCanonicalResults(t, ctx, svc, detail)
+				results := qualificationCanonicalResults(t, ctx, svc, detail)
+				report[id] = results
+				if detail.Current.Context != nil {
+					report[id+"_usage"] = detail.Current.Context.UsageTotals
+				}
+				t.Logf("%s: %d tool receipts", id, len(results))
 				if *detail.Current.LastOutcome != flruntime.TurnOutcomeCompleted {
 					t.Fatalf("%s outcome %s", id, *detail.Current.LastOutcome)
 				}
@@ -180,23 +197,27 @@ func TestE2E_AutomationRealProviderDesignEditRestart(t *testing.T) {
 		t.Fatal("edit changed unrelated workflow fields")
 	}
 	report["edited"] = second
-	if err := svc.Close(); err != nil {
-		t.Fatal(err)
+	restart := func() {
+		t.Helper()
+		if err := svc.Close(); err != nil {
+			t.Fatal(err)
+		}
+		svc = nil
+		if err := store.Close(); err != nil {
+			t.Fatal(err)
+		}
+		store = nil
+		store, err = automation.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		opts.Automation = store
+		svc, err = NewService(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
-	svc = nil
-	if err := store.Close(); err != nil {
-		t.Fatal(err)
-	}
-	store = nil
-	store, err = automation.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	opts.Automation = store
-	svc, err = NewService(opts)
-	if err != nil {
-		t.Fatal(err)
-	}
+	restart()
 	restored, err := svc.PrepareAutomationDesigner(ctx, meta, flow.ID)
 	if err != nil || restored.ThreadID != thread.ThreadID {
 		t.Fatal("lost bound designer", err)
@@ -207,4 +228,74 @@ func TestE2E_AutomationRealProviderDesignEditRestart(t *testing.T) {
 		t.Fatal("readonly restart changed draft", err)
 	}
 	report["restart_verified"] = true
+	send("delivery", "Replace the whole draft with a manual workflow titled Ticket receipt. Keep the current model. Use exactly one manual trigger and one Flower task without a fixed tool. Remove the old shared references. Accept an object with a required string field ticket as workflow input. Instruct the task to read that input with automation_read_context, write only the exact ticket value to outputs/receipt.txt in the run workspace using file_write, present it via file_present and submit the run-relative path with automation_submit_result. Save and verify the draft only.", true)
+	draft, err := store.Get(ctx, owner, flow.ID)
+	if err != nil || draft.Revision <= latest.Revision || draft.PublishedVersion != 0 || len(draft.Definition.Nodes) != 2 || len(draft.Definition.References) != 0 || len(draft.Definition.InputSchema) == 0 || draft.Definition.Title != "Ticket receipt" {
+		t.Fatalf("delivery draft: %+v %v", draft, err)
+	}
+	send("rename", "Change the requested file name from receipt.txt to ticket.txt everywhere in this draft. Keep all other requirements, workflow title, node IDs and settings. Verify the saved draft. Do not publish or run.", true)
+	final, err := store.Get(ctx, owner, flow.ID)
+	if err != nil || final.Revision <= draft.Revision || final.PublishedVersion != 0 || len(final.Definition.Nodes) != 2 || final.Definition.Title != draft.Definition.Title || !reflect.DeepEqual(final.Definition.InputSchema, draft.Definition.InputSchema) {
+		t.Fatalf("renamed draft: %+v %v", final, err)
+	}
+	for i, n := range final.Definition.Nodes {
+		if n.ID != draft.Definition.Nodes[i].ID || n.Kind != draft.Definition.Nodes[i].Kind || n.Tool != "" || n.Kind == "task" && !strings.Contains(n.Instruction, "ticket.txt") {
+			t.Fatalf("unexpected edited step: %+v", n)
+		}
+	}
+	report["publication_draft"] = final
+	// Publication is a distinct user action. Pass the exact saved revision to the store.
+	allowed := []string{"file_read", "file_write", "file_present"}
+	if err := svc.ValidateAutomationPublication(ctx, meta, final.Definition, allowed); err != nil {
+		t.Fatal(err)
+	}
+	pub, err := store.Publish(ctx, owner, flow.ID, final.Revision, automation.Grant{Enabled: true, Model: modelID, Tools: allowed, ExpiresAt: time.Now().Add(time.Hour), Authority: automation.GrantAuthority{Namespace: meta.NamespacePublicID, App: meta.FloeApp, Read: true, Write: true, Execute: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deliveries := map[string]string{}
+	for i := range 2 {
+		ticket := fmt.Sprintf("T-%d-%d", i, time.Now().UnixNano())
+		input, _ := json.Marshal(map[string]string{"ticket": ticket})
+		r, err := store.CreateRunWithInput(ctx, owner, flow.ID, ticket, pub.Version, "live", time.Now(), "", input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r = waitForQualificationRun(t, ctx, svc, store, owner, r)
+		if r.Status != "completed" {
+			t.Fatalf("delivery %s: %+v", r.Status, r.Attempts)
+		}
+		deliveries[r.ID] = ticket
+	}
+	restart()
+	for id, ticket := range deliveries {
+		r, err := store.Run(ctx, owner, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files, err := svc.AutomationPresentations(ctx, meta, r)
+		if err != nil || len(files) != 1 || files[0].Path != "outputs/ticket.txt" {
+			t.Fatalf("canvas files: %+v %v", files, err)
+		}
+		var threadID string
+		for _, a := range r.Attempts {
+			if a.NodeID == files[0].NodeID {
+				threadID = a.ThreadID
+			}
+		}
+		f, err := svc.OpenTaskFile(ctx, meta, threadID, filepath.Join(r.Directory, files[0].Path), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, err := io.ReadAll(io.LimitReader(f, 1024))
+		f.Close()
+		if err != nil || strings.TrimSpace(string(content)) != ticket {
+			t.Fatalf("wrong delivered file for %s: %q %v", id, content, err)
+		}
+		t.Logf("reopened delivery %s %s %x", id, files[0].Path, sha256.Sum256(content))
+	}
+	if len(deliveries) != 2 {
+		t.Fatal("distinct inputs shared a run")
+	}
+	report["verified_deliveries"] = len(deliveries)
 }

@@ -3,6 +3,7 @@ package automation
 import (
 	"context"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
@@ -215,5 +216,69 @@ func TestFlowScheduleHonorsConcurrentCapacityAndQueue(t *testing.T) {
 				tickOne(t, adapter, initial.WorkflowID, at.Add(time.Second), 4)
 			}
 		})
+	}
+}
+
+// Exercise the public 1,000-occurrence window without waiting for wall time.
+func TestScheduleHistoryAcrossRestart(t *testing.T) {
+	if os.Getenv("REDEVEN_AUTOMATION_SCHEDULE_SOAK") != "1" {
+		t.Skip("explicit schedule storage qualification")
+	}
+	ctx := t.Context()
+	trigger := Node{ID: "tick", Title: "Timer", Kind: "trigger", Trigger: &Trigger{Mode: "schedule", Cadence: &schedule.Cadence{Kind: "interval", IntervalMS: 1000}, Overlap: "skip", Capacity: 1, QueueLimit: 1}}
+	store, engine, initial := flowFixture(t, []Node{trigger, task("work", "tick")})
+	if settleTasks(t, engine, initial).Status != "completed" {
+		t.Fatal("initial run")
+	}
+	adapter := &Schedules{Store: store, Authorize: engine.Executor.Authorize}
+	plan, err := adapter.Save(ctx, testOwner, initial.WorkflowID, ScheduleInput{Version: 1, TriggerID: "tick", Enabled: true, Cadence: *trigger.Trigger.Cadence, Missed: "latest"})
+	ckReview(t, err)
+	var path string
+	ckReview(t, store.db.QueryRowContext(ctx, "SELECT file FROM pragma_database_list WHERE name='main'").Scan(&path))
+	refs := make([]string, 0, 1008)
+	start := time.Now()
+	for i := range cap(refs) {
+		at := plan.NextAt.Add(time.Duration(i) * time.Second)
+		ckReview(t, adapter.Tick(ctx, at, false))
+		var id string
+		ckReview(t, store.db.QueryRowContext(ctx, "SELECT reference FROM timer_receipts WHERE due=?", at.UnixMilli()).Scan(&id))
+		refs = append(refs, id)
+		if i == 503 {
+			ckReview(t, store.Close())
+			store, err = Open(path)
+			ckReview(t, err)
+			defer store.Close()
+			engine.Store, adapter.Store = store, store
+			ckReview(t, adapter.Tick(ctx, at, true))
+		}
+		r, err := store.Run(ctx, testOwner, id)
+		ckReview(t, err)
+		if !r.ScheduledAt.Equal(at) || settleTasks(t, engine, r).Status != "completed" {
+			t.Fatalf("occurrence %d: %+v", i, r)
+		}
+		if (i+1)%252 == 0 {
+			var count, linked, size int64
+			ckReview(t, store.db.QueryRowContext(ctx, "SELECT count(*), count(DISTINCT r.id) FROM timer_receipts c JOIN runs r ON r.id=c.reference AND r.request_id=c.id").Scan(&count, &linked))
+			if count != int64(i+1) || count != linked {
+				t.Fatalf("%d occurrences have %d receipts and %d runs", i+1, count, linked)
+			}
+			ckReview(t, store.db.QueryRowContext(ctx, "SELECT page_count*page_size FROM pragma_page_count(),pragma_page_size()").Scan(&size))
+			t.Logf("occurrences=%d sqlite_bytes=%d elapsed=%s", count, size, time.Since(start))
+		}
+	}
+	claims, err := adapter.Claims(ctx, testOwner, initial.WorkflowID)
+	ckReview(t, err)
+	if len(claims) != 1000 {
+		t.Fatal(len(claims))
+	}
+	for i, c := range claims {
+		if c.Reference != refs[len(refs)-1-i] {
+			t.Fatal("wrong history order", i)
+		}
+	}
+	oldest, err := store.Run(ctx, testOwner, refs[0])
+	ckReview(t, err)
+	if oldest.Status != "completed" {
+		t.Fatal("history window lost older execution")
 	}
 }

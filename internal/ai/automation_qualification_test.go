@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/automation"
 	"github.com/floegence/redeven/internal/config"
@@ -58,7 +60,22 @@ func TestE2E_AutomationRealProviderSharedContext(t *testing.T) {
 		{ID: "report", Title: "Inspection report", Kind: "render", DependsOn: []string{"summary"}, Template: `<h1>{{.Title}}</h1>{{range index .Inputs "summary"}}<p>Coverage {{.total}}; healthy {{.healthy}}; unhealthy {{.unhealthy}}</p>{{end}}`},
 		{ID: "save", Title: "Save report", Kind: "deliver", DependsOn: []string{"report"}, Tool: "artifact.save"},
 	}
-	definition := automation.Definition{Title: "Real-model inspection qualification", Goal: "Inspect both clusters using shared evidence and save the report", Model: modelID, WorkingDirectory: home, MaxConcurrent: 2, TimeoutSeconds: 480, Nodes: nodes}
+	// Extra model calls are opt-in. Put the observation beyond the inline item limit.
+	expected := map[string]bool{"alpha": true, "beta": false}
+	if os.Getenv("REDEVEN_AUTOMATION_LARGE_BATCH") == "1" {
+		for i := range 10 {
+			id := fmt.Sprintf("cluster-%02d", i)
+			expected[id] = i%3 == 0
+			data, _ := json.Marshal(struct {
+				ID      string `json:"cluster_id"`
+				Notes   string `json:"notes"`
+				Healthy bool   `json:"healthy"`
+			}{id, strings.Repeat("observation ", 400), expected[id]})
+			nodes[0].Items = append(nodes[0].Items, automation.Item{ID: id, Label: id, Data: data})
+		}
+		nodes[0].Concurrency = 4
+	}
+	definition := automation.Definition{Title: "Real-model inspection qualification", Goal: "Inspect every cluster using shared evidence and save the report", Model: modelID, WorkingDirectory: home, MaxConcurrent: nodes[0].Concurrency, TimeoutSeconds: 480, Nodes: nodes}
 	w, err := store.Create(t.Context(), owner, "qualification", definition)
 	if err != nil {
 		t.Fatal(err)
@@ -71,9 +88,62 @@ func TestE2E_AutomationRealProviderSharedContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	engine := &automation.Engine{Store: store, Executor: AutomationExecutor{Service: svc}}
 	ctx, cancel := context.WithTimeout(t.Context(), 9*time.Minute)
 	defer cancel()
+	run = waitForQualificationRun(t, ctx, svc, store, owner, run)
+	if run.Status != "completed" || len(run.Artifacts) != 1 {
+		t.Fatalf("qualification status %s: %+v", run.Status, run.Attempts)
+	}
+	// The expected counts belong to the oracle, never to model-visible inputs.
+	verified := map[string]bool{}
+	var reads []int64
+	for _, a := range run.Attempts {
+		if a.NodeID == "summary" {
+			reads = a.EvidenceRevisions
+		}
+		if a.NodeID == "inspect" {
+			var result struct {
+				ID      string `json:"cluster_id"`
+				Healthy *bool  `json:"healthy"`
+			}
+			want, ok := expected[a.ItemID()]
+			if json.Unmarshal(a.Result, &result) != nil || !ok || verified[a.ItemID()] || result.ID != a.ItemID() || result.Healthy == nil || *result.Healthy != want {
+				t.Fatalf("incorrect inspection for %s: %s", a.ItemID(), a.Result)
+			}
+			verified[a.ItemID()] = true
+		}
+	}
+	seen := 0
+	for _, c := range run.Contributions {
+		if c.NodeID == "inspect" && c.Kind == "result" && slices.Contains(reads, c.Revision) {
+			seen++
+		}
+	}
+	healthy := 0
+	for _, ok := range expected {
+		if ok {
+			healthy++
+		}
+	}
+	want := fmt.Sprintf("Coverage %d; healthy %d; unhealthy %d", len(expected), healthy, len(expected)-healthy)
+	if len(verified) != len(expected) || seen != len(expected) || !strings.Contains(run.Artifacts[0].Content, want) {
+		t.Fatalf("unexpected inspection evidence or counts: revisions=%v report=%s", reads, run.Artifacts[0].Content)
+	}
+	if out := os.Getenv("REDEVEN_AUTOMATION_REPORT_DIR"); out != "" {
+		if err := os.MkdirAll(out, 0700); err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.MarshalIndent(run, "", "  ")
+		if err := os.WriteFile(filepath.Join(out, "real-provider-inspection.json"), raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func waitForQualificationRun(t *testing.T, ctx context.Context, svc *Service, store *automation.Store, owner automation.Owner, run automation.Run) automation.Run {
+	t.Helper()
+	engine := &automation.Engine{Store: store, Executor: AutomationExecutor{Service: svc}}
+	var err error
 	for ctx.Err() == nil {
 		if err := engine.Step(ctx, owner, run.ID); err != nil {
 			t.Fatal(err)
@@ -90,41 +160,18 @@ func TestE2E_AutomationRealProviderSharedContext(t *testing.T) {
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
-	if run.Status != "completed" || len(run.Artifacts) != 1 {
-		t.Fatalf("qualification status %s: %+v", run.Status, run.Attempts)
-	}
-	// The expected counts belong to the oracle, never to model-visible inputs.
-	var reads []int64
 	for _, a := range run.Attempts {
-		if a.NodeID == "summary" {
-			reads = a.EvidenceRevisions
+		if a.ThreadID == "" {
+			continue
 		}
-		if a.NodeID == "inspect" {
-			var result struct {
-				ID      string `json:"cluster_id"`
-				Healthy *bool  `json:"healthy"`
-			}
-			if json.Unmarshal(a.Result, &result) != nil || result.ID != a.ItemID() || result.Healthy == nil || *result.Healthy != (result.ID == "alpha") {
-				t.Fatalf("incorrect inspection for %s: %s", a.ItemID(), a.Result)
-			}
-		}
-	}
-	seen := 0
-	for _, c := range run.Contributions {
-		if c.NodeID == "inspect" && c.Kind == "result" && slices.Contains(reads, c.Revision) {
-			seen++
-		}
-	}
-	if seen != 2 || !strings.Contains(run.Artifacts[0].Content, "Coverage 2; healthy 1; unhealthy 1") {
-		t.Fatalf("unexpected inspection evidence or counts: revisions=%v report=%s", reads, run.Artifacts[0].Content)
-	}
-	if out := os.Getenv("REDEVEN_AUTOMATION_REPORT_DIR"); out != "" {
-		if err := os.MkdirAll(out, 0700); err != nil {
+		view, err := svc.threadRuntime.View(ctx, identity.ThreadID(a.ThreadID))
+		if err != nil {
 			t.Fatal(err)
 		}
-		raw, _ := json.MarshalIndent(run, "", "  ")
-		if err := os.WriteFile(filepath.Join(out, "real-provider-inspection.json"), raw, 0600); err != nil {
-			t.Fatal(err)
+		if view.Context != nil {
+			usage, _ := json.Marshal(view.Context.UsageTotals)
+			t.Logf("%s/%s usage=%s", a.NodeID, a.ItemID(), usage)
 		}
 	}
+	return run
 }

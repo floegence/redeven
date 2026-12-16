@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -134,7 +135,18 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 	defer cancel()
 	var mu sync.Mutex
 	observations := map[string][]string{}
+	var outages atomic.Int32
 	sourceServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/recover" {
+			switch outages.Add(1) {
+			case 1:
+				panic(http.ErrAbortHandler)
+			case 2:
+				<-r.Context().Done()
+				return
+			}
+			r.URL.Path = "/beta"
+		}
 		if r.URL.Path == "/missing" {
 			http.Error(w, "controlled missing source", 503)
 			return
@@ -258,8 +270,8 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 		}
 		return w
 	}
-	scheduled := func(w automation.Workflow) automation.Run {
-		plan, e := schedules.Save(ctx, owner, w.ID, automation.ScheduleInput{Version: w.PublishedVersion, Enabled: true, Cadence: schedule.Cadence{Kind: "interval", IntervalMS: 1000}, Overlap: "skip", Missed: "latest", QueueLimit: 1})
+	scheduled := func(w automation.Workflow, cadence schedule.Cadence) automation.Run {
+		plan, e := schedules.Save(ctx, owner, w.ID, automation.ScheduleInput{Version: w.PublishedVersion, Enabled: true, Cadence: cadence, Overlap: "skip", Missed: "latest", QueueLimit: 1})
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -289,14 +301,16 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 	parameters := func(url string) json.RawMessage { raw, _ := json.Marshal(map[string]string{"url": url}); return raw }
 	news := automation.Definition{Title: "Daily news acceptance", Goal: "Read real technology news with explicit unavailable-source coverage and save an HTML report", Model: modelID, WorkingDirectory: home, MaxConcurrent: 2, TimeoutSeconds: 600, AllowPartial: true, Nodes: []automation.Node{
 		{ID: "source", Title: "BBC technology feed", Kind: "tool", Tool: "http_get", Parameters: parameters("https://feeds.bbci.co.uk/news/technology/rss.xml")},
+		{ID: "business", Title: "BBC business feed", Kind: "tool", Tool: "http_get", Parameters: parameters("https://feeds.bbci.co.uk/news/business/rss.xml")},
 		{ID: "missing", Title: "Controlled unavailable source", Kind: "tool", Tool: "http_get", Parameters: parameters(sourceServer.URL + "/missing"), OutputSchema: json.RawMessage(`{"type":"object","properties":{"status":{"const":200}},"required":["status"]}`)},
-		{ID: "coverage", Title: "Source coverage", Kind: "join", DependsOn: []string{"source", "missing"}, JoinPolicy: "partial", MinimumSuccess: 1},
-		{ID: "summary", Title: "Verify news", Kind: "agent", DependsOn: []string{"coverage"}, Instruction: "Read workflow context. Summarize exactly two actual items from the fetched BBC RSS, retaining original titles and URLs. Mark the unavailable source as a gap. Never claim complete coverage. Submit JSON {headline:string,stories:[{title:string,url:string}],complete:false,gaps:[string]}.", OutputSchema: json.RawMessage(`{"type":"object","required":["headline","stories","complete","gaps"],"properties":{"headline":{"type":"string"},"stories":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"object","required":["title","url"],"properties":{"title":{"type":"string"},"url":{"type":"string"}}}},"complete":{"const":false},"gaps":{"type":"array","minItems":1,"items":{"type":"string"}}}}`)},
+		{ID: "coverage", Title: "Source coverage", Kind: "join", DependsOn: []string{"source", "business", "missing"}, JoinPolicy: "partial", MinimumSuccess: 2},
+		{ID: "summary", Title: "Verify news", Kind: "agent", DependsOn: []string{"coverage"}, Instruction: "Read workflow context. Summarize exactly two distinct stories from the fetched BBC RSS feeds, the first from technology and the second from business. Deduplicate by URL. Retain original titles and URLs. Mark the unavailable source as a gap. Never claim complete coverage. Submit JSON {headline:string,stories:[{title:string,url:string}],complete:false,gaps:[string]}.", OutputSchema: json.RawMessage(`{"type":"object","required":["headline","stories","complete","gaps"],"properties":{"headline":{"type":"string"},"stories":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"object","required":["title","url"],"properties":{"title":{"type":"string"},"url":{"type":"string"}}}},"complete":{"const":false},"gaps":{"type":"array","minItems":1,"items":{"type":"string"}}}}`)},
 		{ID: "report", Title: "HTML news report", Kind: "render", DependsOn: []string{"summary"}, Template: `<h1>{{.Title}}</h1>{{range index .Inputs "summary"}}<h2>{{.headline}}</h2>{{range .stories}}<p><a href="{{.url}}">{{.title}}</a></p>{{end}}{{range .gaps}}<p>Gap: {{.}}</p>{{end}}{{end}}`},
 		{ID: "save", Title: "Save report", Kind: "deliver", Tool: "artifact.save", DependsOn: []string{"report"}},
 	}}
 	newsFlow := publish("news", news, false)
-	newsRun := scheduled(newsFlow)
+	upcoming := time.Now().UTC().Add(3 * time.Minute)
+	newsRun := scheduled(newsFlow, schedule.Cadence{Kind: "daily", Timezone: "UTC", Hour: upcoming.Hour(), Minute: upcoming.Minute()})
 	newsRun = runToEnd(newsRun.ID)
 	if newsRun.Status != "partial" || len(newsRun.Artifacts) != 1 || !strings.Contains(newsRun.Artifacts[0].Content, "bbc") {
 		t.Fatalf("news outcome: %s artifacts=%d", newsRun.Status, len(newsRun.Artifacts))
@@ -309,7 +323,7 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 		{ID: "save", Title: "Save inspection", Kind: "deliver", Tool: "artifact.save", DependsOn: []string{"report"}},
 	}}
 	inspectionFlow := publish("inspection", inspection, true)
-	inspectionRun := scheduled(inspectionFlow)
+	inspectionRun := scheduled(inspectionFlow, schedule.Cadence{Kind: "interval", IntervalMS: 1000})
 	inspectionRun = runToEnd(inspectionRun.ID)
 	if inspectionRun.Status != "completed" || len(inspectionRun.Artifacts) != 1 {
 		t.Fatalf("inspection outcome %s", inspectionRun.Status)
@@ -347,6 +361,48 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 		}
 	}
 	checkClusterReads(t, genericRun, takeObservations())
+	// Two independent reads. Drop the second connection, then let the real
+	// HTTP deadline elapse. Reopen before each explicit, idempotent retry.
+	recovery := automation.Definition{Title: "Recover interrupted reads", Goal: "Count confirmed endpoints", Model: modelID, WorkingDirectory: home, MaxConcurrent: 2, TimeoutSeconds: 180, Nodes: []automation.Node{
+		{ID: "alpha", Title: "First endpoint", Kind: "tool", Tool: "http_get", Parameters: parameters(sourceServer.URL + "/alpha")},
+		{ID: "beta", Title: "Recovering endpoint", Kind: "tool", Tool: "http_get", Parameters: parameters(sourceServer.URL + "/recover")},
+		{ID: "verify", Title: "Verify identities", Kind: "agent", DependsOn: []string{"alpha", "beta"}, Instruction: "Read both confirmed endpoint responses from the shared workflow context. Submit the observed cluster_id values in alphabetical order as an object with the array field ids.", OutputSchema: json.RawMessage(`{"type":"object","required":["ids"],"properties":{"ids":{"type":"array","items":{"type":"string"}}}}`)},
+	}}
+	recoveryFlow := publish("recovery", recovery, false)
+	recovered, err := store.CreateRun(ctx, owner, recoveryFlow.ID, "recover-reads", 1, "test", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 2 {
+		recovered = runToEnd(recovered.ID)
+		if recovered.Status != "failed" || outages.Load() != int32(i+1) {
+			t.Fatalf("outage %d: %+v", i, recovered.Attempts)
+		}
+		closeAll()
+		open()
+		request := automation.RetryRequest{ID: fmt.Sprintf("retry-%d", i), Revision: recovered.Revision}
+		for range 2 {
+			if _, err = store.Retry(ctx, owner, recovered.ID, request); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	recovered = runToEnd(recovered.ID)
+	actual := takeObservations()
+	var result struct {
+		IDs []string `json:"ids"`
+	}
+	for _, a := range recovered.Attempts {
+		if a.NodeID == "verify" && a.State == "completed" {
+			if err := json.Unmarshal(a.Result, &result); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if recovered.Status != "completed" || outages.Load() != 3 || len(actual["alpha"]) != 1 || len(actual["beta"]) != 1 || !slices.Equal(result.IDs, []string{"alpha", "beta"}) {
+		t.Fatalf("recovered status=%s reads=%v ids=%v", recovered.Status, actual, result.IDs)
+	}
+	t.Logf("interrupted connection, deadline and two explicit retries: %d requests for beta, %d for alpha", outages.Load(), len(actual["alpha"]))
 	// Revoke after planning: no new run or source read can be admitted.
 	plan, err := schedules.Save(ctx, owner, inspectionFlow.ID, automation.ScheduleInput{Revision: 2, Version: 1, Enabled: true, Cadence: schedule.Cadence{Kind: "interval", IntervalMS: 1000}, Overlap: "skip", Missed: "latest", QueueLimit: 1})
 	if err != nil {
@@ -368,13 +424,16 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 		if err = os.MkdirAll(out, 0700); err != nil {
 			t.Fatal(err)
 		}
-		for name, r := range map[string]automation.Run{"scheduled-news": newsRun, "scheduled-cluster-apis": inspectionRun} {
+		for name, r := range map[string]automation.Run{"scheduled-news": newsRun, "scheduled-cluster-apis": inspectionRun, "recovered-reads": recovered} {
 			raw, _ := json.MarshalIndent(r, "", "  ")
 			if err = os.WriteFile(filepath.Join(out, name+".json"), raw, 0600); err != nil {
 				t.Fatal(err)
 			}
 			digest := sha256.Sum256(raw)
 			t.Log(name + " evidence SHA256 " + hex.EncodeToString(digest[:]))
+			if len(r.Artifacts) == 0 {
+				continue
+			}
 			if err = os.WriteFile(filepath.Join(out, name+".html"), []byte(r.Artifacts[0].Content), 0600); err != nil {
 				t.Fatal(err)
 			}
@@ -476,20 +535,23 @@ func checkNewsSource(t *testing.T, run automation.Run) {
 		Title string `xml:"title"`
 		URL   string `xml:"link"`
 	}
-	var feed struct {
+	type rss struct {
 		Items []story `xml:"channel>item"`
 	}
+	feeds := map[string]rss{}
 	var summary struct{ Stories []story }
 	for _, a := range run.Attempts {
 		switch a.NodeID {
-		case "source":
+		case "source", "business":
+			var feed rss
 			var response struct {
 				Body   string
 				Status int
 			}
 			if json.Unmarshal(a.Result, &response) != nil || response.Status != http.StatusOK || xml.Unmarshal([]byte(response.Body), &feed) != nil {
-				t.Fatal("invalid BBC feed")
+				t.Fatal("invalid BBC feed", a.NodeID)
 			}
+			feeds[a.NodeID] = feed
 		case "summary":
 			if json.Unmarshal(a.Result, &summary) != nil {
 				t.Fatal("invalid news result")
@@ -499,8 +561,9 @@ func checkNewsSource(t *testing.T, run automation.Run) {
 	if len(summary.Stories) != 2 || summary.Stories[0].URL == summary.Stories[1].URL {
 		t.Fatal("expected two distinct stories")
 	}
-	for _, item := range summary.Stories {
-		if !slices.Contains(feed.Items, item) {
+	for i, id := range []string{"source", "business"} {
+		item := summary.Stories[i]
+		if !slices.Contains(feeds[id].Items, item) {
 			t.Fatalf("story not found in fetched RSS: %+v", item)
 		}
 	}
