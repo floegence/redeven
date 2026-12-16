@@ -7,7 +7,8 @@ import { FloeProvider, useTheme, builtInShellThemePresets } from '@floegence/flo
 import { createSignal, onMount } from 'solid-js';
 import { render } from 'solid-js/web';
 import { page, userEvent } from 'vitest/browser';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { watchSolidOwnership } from '../test/solidOwnership';
 import { FlowerSettingsPanel } from '../../../../flower_ui/src/settings/FlowerSettingsPanel';
 import { FlowerSettingsSurface } from '../../../../flower_ui/src/settings/FlowerSettingsSurface';
 import type { FlowerSettingsDraft, FlowerSettingsSnapshot, FlowerChatGPTAuth, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
@@ -21,6 +22,8 @@ import type { RedevenLocale } from './i18n/localeMeta';
 import { backendModelsForProviderType, providerDefaultsFixture } from '../../../../flower_ui/testing/providerCatalogFixture';
 import { cloneFlowerModel } from '../../../../flower_ui/src/providerModelProjection';
 import { withFlowerModelDirectory } from '../../../../flower_ui/src/modelDirectory';
+
+beforeEach(watchSolidOwnership);
 
 let dispose: (() => void) | undefined;
 let host: HTMLDivElement;

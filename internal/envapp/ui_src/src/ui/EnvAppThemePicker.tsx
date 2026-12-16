@@ -38,6 +38,7 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
   const [pending, setPending] = createSignal('');
   let disposed = false;
   onCleanup(() => { disposed = true; });
+  const studioActive = () => !!presentation() && !pending();
   const activeMode = createMemo<FloeShellThemeMode>(() => theme.resolvedTheme());
   const presets = createMemo(() => getShellThemePresetsForMode(theme.shellPresets(), activeMode()));
   const selectedPresetName = createMemo(() => theme.shellPresetForMode(activeMode())?.name);
@@ -46,9 +47,9 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
     return preset && themeStudioSelection(preset, presetLabel(i18n, preset));
   });
   const designAction = (source: () => PortableShellTheme | undefined) => <Show when={props.generate}>{generate =>
-    <Button size="sm" variant="secondary" class="redeven-theme-design-action" icon={FlowerIcon} aria-haspopup="dialog" disabled={!presentation() || !!pending()} onClick={() => {
+    <Button size="sm" variant="secondary" class="redeven-theme-design-action" icon={FlowerIcon} aria-haspopup="dialog" disabled={!studioActive()} onClick={() => {
       const document = source();
-      if (document && presentation() && !pending()) generate()(document);
+      if (document && studioActive()) generate()(document);
     }}>{themeStudioLabel(i18n.locale(), 'generate')}</Button>}
   </Show>;
 
@@ -105,14 +106,14 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
   return (
     <SettingsSection title={i18n.t('shell.themePicker.title')} actions={<Show when={selection()}>{designAction(() => selection()?.current)}</Show>}>
     <div data-envapp-theme-menu="inline" role="region" aria-label={i18n.t('shell.themePicker.title')}>
-      <ThemeCardGallery active={!!presentation() && !pending()} locale={i18n.locale()} entries={themeStudioEntries().filter(entry => entry.document.mode === activeMode())}
+      <ThemeCardGallery active={studioActive()} locale={i18n.locale()} entries={themeStudioEntries().filter(entry => entry.document.mode === activeMode())}
         fallbackName={({ id, document }) => theme.shellPresetForMode(document.mode)?.name === id ? i18n.t(`shell.themePicker.presets.${BUILT_IN_SHELL_THEME_DEFAULTS[document.mode]}` as EnvAppTranslationKey) : undefined}
         remove={removeClientTheme}>
       <ThemePicker mode={theme.theme()} modes={THEME_SOURCE_OPTIONS.map(value => ({ value, label: i18n.t(`shell.themePicker.mode.${value}` as EnvAppTranslationKey) }))}
         studio={(() => {
           const selected = selection();
           if (!selected) return undefined;
-          return { ...selected, active: !!presentation() && !pending(), label: key => themeStudioLabel(i18n.locale(), key),
+          return { ...selected, active: studioActive(), label: key => themeStudioLabel(i18n.locale(), key),
             renderPreview: (draft, inspect) => <ThemePreview preset={draft()} locale={i18n.locale()} inspect={inspect} readingSample={<Suspense><ThemeReadingSample locale={i18n.locale()} /></Suspense>} action={designAction(() => exportShellTheme(draft()))} />,
             save: async (doc, existingID) => {
               if (!presentation()) throw new Error('Inactive');

@@ -199,6 +199,8 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const [providerDialogProvider, setProviderDialogProvider] = createSignal<FlowerProviderDraft | null>(null);
   const [providerDialogError, setProviderDialogError] = createSignal('');
   const [providerDialogSaving, setProviderDialogSaving] = createSignal(false);
+  const modelFilesDisabled = () => modelDisabled() || dirty() || providerDialogOpen();
+  const providerBusy = () => props.saving || providerDialogSaving();
   let providerDialogIdentity = 0;
   const permissionDescriptionID = createUniqueId();
   const [permissionGroup, setPermissionGroup] = createSignal<HTMLDivElement>();
@@ -782,7 +784,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
                 </section>
               </Show>
 
-              <Show when={props.modelFile}>{operation => <FlowerModelFiles copy={copy()} providers={providers()} command={operation()} disabled={modelDisabled() || dirty() || providerDialogOpen()} />}</Show>
+              <Show when={props.modelFile}>{operation => <FlowerModelFiles copy={copy()} providers={providers()} command={operation()} disabled={modelFilesDisabled()} />}</Show>
             </div>
           </Show>
         </div>
@@ -829,7 +831,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
         keyConfigured={providerSecretConfigured(props.snapshot, providerDialogProvider()?.id ?? '')}
         webSearchKeyConfigured={providerWebSearchSecretConfigured(props.snapshot, providerDialogProvider()?.id ?? '')}
         error={providerDialogError()}
-        saving={props.saving || providerDialogSaving()}
+        saving={providerBusy()}
         onOpenChange={open => {
           if (!open) providerDialogIdentity++;
           setProviderDialogOpen(open);

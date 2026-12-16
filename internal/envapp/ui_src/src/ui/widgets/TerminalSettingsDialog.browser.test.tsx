@@ -4,9 +4,12 @@ import { expectSingleInputFocus } from '../../styles/inputFocus.test-support';
 
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
+import { watchSolidOwnership } from '../../test/solidOwnership';
 import { TERMINAL_THEME_DEFINITIONS } from '@floegence/floeterm-terminal-web';
+
+beforeEach(watchSolidOwnership);
 
 import { TerminalSettingsDialog } from './TerminalSettingsDialog';
 

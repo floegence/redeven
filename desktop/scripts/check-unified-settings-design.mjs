@@ -15,7 +15,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.on('pageerror', error => report.errors.push(error.message));
   page.on('console', message => {
-    if (message.text().includes('computations created outside')) report.errors.push(message.text());
+    if (message.text().includes('created outside a `createRoot`')) report.errors.push(message.text());
   });
   async function settle() {
     await page.evaluate(async () => {
@@ -143,6 +143,19 @@ try {
       assert.equal(await page.evaluate(() => window.unifiedSettingsFixture.writes()), 0, 'navigation does not save');
       await page.screenshot({ path: `${output}/${locale}-${mode}-${width}-${category}.png`, animations: 'disabled' });
       report.cases.push({ locale, mode, width, category, ...metrics });
+    }
+    if (locale === 'en-US' && mode === 'light') {
+      const computer = dialog.getByRole('switch', { name: 'Enable computer use' });
+      await computer.press('Space');
+      await dialog.locator('.flower-computer-host').waitFor({ state: 'hidden' });
+      await computer.press('Space');
+      await dialog.locator('.flower-computer-host').waitFor();
+      await page.evaluate(() => window.unifiedSettingsFixture.session.open({ section: 'ai' }));
+      await dialog.getByRole('switch', { name: 'Disable OpenAI' }).click();
+      await dialog.getByRole('switch', { name: 'Enable OpenAI' }).click();
+      await dialog.getByRole('switch', { name: 'Disable OpenAI' }).waitFor();
+      assert.equal(await page.evaluate(() => window.unifiedSettingsFixture.writes()), 4);
+      assert.deepEqual(report.errors, []);
     }
     await page.evaluate(() => window.unifiedSettingsFixture.session.open({ section: 'appearance' }));
     assert.equal(await language.evaluate((element, original) => element === original, appearanceInput), true, 'language control retains identity');

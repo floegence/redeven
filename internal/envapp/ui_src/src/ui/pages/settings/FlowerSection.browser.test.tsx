@@ -5,14 +5,17 @@ import { modelDirectoryWireFixture } from '../../../test/modelDirectoryWireFixtu
 import { FloeProvider, builtInShellThemePresets, useTheme } from '@floegence/floe-webapp-core';
 import { ErrorBoundary, Show, createSignal, onMount } from 'solid-js';
 import { render } from 'solid-js/web';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { watchSolidOwnership } from '../../../test/solidOwnership';
 import type { RedevenLocale } from '../../i18n/localeMeta';
 import { I18nProvider } from '../../i18n';
 import { writeStoredLanguagePreference } from '../../i18n/storage';
 import { EnvSettingsPageCtx, type EnvSettingsPageContextValue } from './EnvSettingsPageContext';
 import type { AgentSettingsResponse, AIConfig, AIModelProfile } from './types';
 import { FlowerSection } from './sections/FlowerSection';
+
+beforeEach(watchSolidOwnership);
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock('../../services/sessionHTTP', async importOriginal => ({

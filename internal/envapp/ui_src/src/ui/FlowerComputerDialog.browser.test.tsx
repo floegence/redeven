@@ -1,7 +1,8 @@
 import { controlText } from '../testSupport/controlText';
 import '../index.css';
 import './flower-feature.css';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { watchSolidOwnership } from '../test/solidOwnership';
 import { render } from 'solid-js/web';
 import { Show, createSignal } from 'solid-js';
 import { page, userEvent } from 'vitest/browser';
@@ -14,6 +15,8 @@ import { computerUseEnUS as copy, type FlowerComputerCopy } from '../../../../fl
 import type { FlowerManagedProfile, FlowerComputerAccess, FlowerComputerCapability, FlowerComputerEnvironment } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { SettingsPanelContext, type SettingsPanelRegistration } from '../../../../settings_ui/src/SettingsPanelHost';
 import type { SettingsTarget } from '../../../../settings_ui/src/settingsSession';
+
+beforeEach(watchSolidOwnership);
 
 let dispose: (() => void) | undefined;
 afterEach(async () => { dispose?.(); dispose = undefined; document.documentElement.classList.remove('dark'); await page.viewport(1280, 720); });

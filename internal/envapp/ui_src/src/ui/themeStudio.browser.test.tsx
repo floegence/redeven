@@ -4,6 +4,7 @@ import { render } from 'solid-js/web';
 import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { watchSolidOwnership } from '../test/solidOwnership';
 import { themeStudioPresets, setThemeStudioEntries } from '../../../../settings_ui/src/themeStudio';
 import { EnvAppThemePicker } from './EnvAppThemePicker';
 import { changePersonalUI, personalValue, selectClientPreset, selectClientSource } from './services/personalUI';
@@ -24,6 +25,8 @@ import { terminalPresetDocument } from './services/terminalThemeDocument';
 import { TERMINAL_THEME_DEFINITIONS } from '@floegence/floeterm-terminal-web/semantic';
 import { useTerminalPreferences } from './services/terminalPreferences';
 import { TerminalSettingsDialog } from './widgets/TerminalSettingsDialog';
+
+beforeEach(watchSolidOwnership);
 
 let dispose: (() => void) | undefined;
 const namespace = 'portable-theme-acceptance';

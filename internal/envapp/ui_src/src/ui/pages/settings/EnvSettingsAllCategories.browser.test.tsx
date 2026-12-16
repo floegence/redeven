@@ -3,8 +3,9 @@ import '../../flower-feature.css';
 import { FloeProvider, builtInShellThemePresets, BUILT_IN_SHELL_THEME_DEFAULTS } from '@floegence/floe-webapp-core';
 import { onCleanup, type JSX } from 'solid-js';
 import { render } from 'solid-js/web';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
+import { watchSolidOwnership } from '../../../test/solidOwnership';
 import { createRuntimeSettingsFixture } from '../../../../scripts/fixtures/runtime-settings/fixture';
 import { createSettingsSession } from '../../../../../../settings_ui/src/settingsSession';
 import { SettingsPanelContext } from '../../../../../../settings_ui/src/SettingsPanelHost';
@@ -23,6 +24,8 @@ import type { AppInventoryProjection } from '../../apps/appTypes';
 import { appInstalledSettingsResource } from '../../apps/appSettingsTarget';
 import { agentPluginsFixture } from '../../flower/agentPluginsFixture';
 import type { FlowerSettingsSnapshot } from '../../../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+
+beforeEach(watchSolidOwnership);
 
 // IMPORTANT: This suite mounts the actual dialog and every production panel.
 // Only external owners are fixtures; replacing a panel would hide missing
@@ -345,7 +348,6 @@ it.each(['en-US', 'de-DE'] as const)('keeps narrow permission rules readable and
 
 
 it.each([1440, 320])('previews affected grants and cancels permission changes without writing at %ipx', async width => {
-  const warnings = vi.spyOn(console, 'warn');
   await mount(width, 'zh-CN', width === 320);
   const copy = createTestI18nHelpers('zh-CN');
   const current = fixture.settings();
@@ -381,7 +383,6 @@ it.each([1440, 320])('previews affected grants and cancels permission changes wi
   expect(document.getElementById(added.getAttribute('aria-describedby')!)?.textContent).toBe(copy.t('settingsDesign.duplicateSubject'));
   await page.screenshot();
   expect(fixture.requests.filter(request => request.init.method === 'PUT')).toHaveLength(0);
-  expect(warnings.mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toHaveLength(0);
 });
 
 it('keeps only local debug actions available in an offline settings dialog', async () => {
@@ -636,7 +637,6 @@ it('saves real picture selections immediately and never writes from category nav
 });
 
 it.each(['Picture quality', 'Resolution limit', 'Frame rate limit'])('closes the retained %s popup on category navigation and dialog close', async label => {
-  const warnings = vi.spyOn(console, 'warn');
   await mount(1024); const panel = await openCategory('applications');
   await expandPictureSettings(panel);
   const picker = page.getByRole('combobox', { name: label, exact: true });
@@ -650,7 +650,6 @@ it.each(['Picture quality', 'Resolution limit', 'Frame rate limit'])('closes the
   session.close();
   await expect.element(page.getByRole('listbox')).not.toBeInTheDocument();
   expect(api.request.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
-  expect(warnings.mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toEqual([]);
 });
 
 it.each([
@@ -672,7 +671,6 @@ it.each([
 }, 60_000);
 
 it('retains exact service drafts through real resource switches, invalid targets and owner refresh', async () => {
-  const warnings = vi.spyOn(console, 'warn');
   await mount(1024);
   const panel = await openCategory('services');
   const picker = page.getByRole('combobox', { name: 'Added services', exact: true });
@@ -700,7 +698,6 @@ it('retains exact service drafts through real resource switches, invalid targets
   await expect.element(name).toHaveValue('Unsaved worker details');
   expect(name.element()).toBe(second);
   inspectCategory('services', panel, 'en-US');
-  expect(warnings.mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toEqual([]);
 });
 
 it.each(['appearance','terminal','browser','containers','services','apps','logging'] as const)('retires %s category selector portal on navigation', async section => {
@@ -796,7 +793,6 @@ it.each([320, 1440])('keeps the header stable without a back button when enterin
 });
 
 it.each([320, 1440])('embeds a usable lifecycle editor in the full settings dialog at %ipx', async width => {
-  const warnings = vi.spyOn(console, 'warn');
   await mount(width, 'en-US', false, true);
   const panel = await openCategory('services');
   await page.getByRole('tab', { name: 'Lifecycle', exact: true }).click();
@@ -814,7 +810,6 @@ it.each([320, 1440])('embeds a usable lifecycle editor in the full settings dial
   await expect.element(page.getByTestId('settings-section-services')).toBeVisible();
   await expect.poll(() => panel.querySelector('.floe-code-editor')).toBe(editor);
   await expect.poll(() => editor.textContent?.replaceAll('\u00a0', ' ')).toContain('echo start edited');
-  expect(warnings.mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toEqual([]);
 });
 
 it('finds translated fields and reveals the current category when reopening or following a target', async () => {

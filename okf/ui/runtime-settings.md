@@ -3,7 +3,7 @@ type: UI Contract
 title: Runtime settings
 tags: [ui, runtime, settings]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -28,6 +28,8 @@ Author preview binds workspace/preview without installed grant/resume/replacemen
 ## Controls and stable interaction
 
 Floe owns dialog focus, responsive slots and nested Escape. Dismiss without saving or activating underlying work. Resolve category slots once and scroll only the category. ThemePicker renders; host fences unadmitted writes and reconciles admitted ones. Keep model feedback local.
+
+Event handlers and async continuations must read current presentation and permissions without allocating reactive work. Define predicates in the component body. Inline JSX conditions can compile to prop getters that create Solid computations outside the render owner.
 
 Permissions preserve ordered checkbox identity, dirty drafts and focus across ceilings, resize and ACK; append sorted additions. Invalid JSON remains editable and blocks preflight. Confirm named Host feature Off; show success only when observed. Retire intent on hide/access change. Sharing, Wayland unattended and forget stay owner-gated. Collapse hides portals/retires restart intent; expansion grants nothing. Preserve state in forced colors.
 

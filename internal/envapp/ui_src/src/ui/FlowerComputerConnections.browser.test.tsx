@@ -2,7 +2,8 @@ import { controlText } from '../testSupport/controlText';
 import type { FlowerChromeStatus } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import '../index.css';
 import './flower-feature.css';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { watchSolidOwnership } from '../test/solidOwnership';
 import { render } from 'solid-js/web';
 import { FloeConfigProvider, LayoutProvider } from '@floegence/floe-webapp-core';
 import { FlowerComputerConnections } from '../../../../flower_ui/src/FlowerComputerConnections';
@@ -12,6 +13,8 @@ import deDE from './i18n/locales/catalogs/de-DE.json';
 import jaJP from './i18n/locales/catalogs/ja-JP.json';
 import { computerUseEnUS } from '../../../../flower_ui/src/computerUseCopy';
 import { adapter, waitFor } from './FlowerSurface.navigation.testHarness';
+
+beforeEach(watchSolidOwnership);
 
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; document.documentElement.classList.remove('dark'); });

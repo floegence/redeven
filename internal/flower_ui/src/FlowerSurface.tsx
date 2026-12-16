@@ -8634,6 +8634,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [computerDialog, setComputerDialog] = createSignal<'settings' | 'connection' | 'installation' | 'desktop_setup' | null>(null);
   const [settingsComputerThreadID, setSettingsComputerThreadID] = createSignal('');
   const [computerSettingsAdapter, setComputerSettingsAdapter] = createSignal<FlowerSurfaceAdapter>();
+  const connectionsOpen = () => computerUseEnabled() && !props.adapter.openComputerSettings && computerDialog() !== null;
   createEffect(on(computerDialog, (value, previous) => {
     if (value && !previous) setComputerSettingsAdapter(props.createComputerSettingsAdapter?.() ?? props.adapter);
   }));
@@ -17084,7 +17085,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         onOpenFolder={!props.adapter.openLinkedDirectoryBrowser && props.adapter.listWorkingDirectoryEntries ? path => openQueuedPathPreview(
           { kind: 'directory', label: path, path }, { thread_id: selectedThreadID(), message_id: '' }) : undefined} />
  <Show when={subagentDetailMounted()}><Suspense>{subagentDetailDialog()}</Suspense></Show>
-      <FlowerComputerConnections open={computerUseEnabled() && !props.adapter.openComputerSettings && computerDialog() !== null} onOpenChange={open => { if (!open) setComputerDialog(null); }}
+      <FlowerComputerConnections open={connectionsOpen()} onOpenChange={open => { if (!open) setComputerDialog(null); }}
         continuationKey={`${activeThreadID()}:${selectedInputRequest()?.prompt_id ?? ''}`}
         desktopSetup={computerDialog() === 'desktop_setup'}
         desktopRepairPending={desktopRepairPending()} onInstallDesktopWithFlower={startDesktopRepair}
@@ -17319,6 +17320,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </Show>
   );
 
+  const rulesEditable = () => settingsDialogPresent() && !showPermissions() && !surfaceReadOnly();
   const SettingsContent = createRetainedContent(() => (
     <div class="flower-settings-content min-h-0" data-flower-panel="settings" hidden={!settingsDialogPresent() && sidePanel() !== 'settings'}
       inert={!settingsDialogPresent()} aria-hidden={!settingsDialogPresent()}>
@@ -17330,7 +17332,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             options={[{ value: 'models', label: copy().settings.read.models }, { value: 'permissions', label: copy().settings.read.permissions }]} />
         </div>
         <Show when={props.adapter.globalRules} keyed>{store => <div hidden={showPermissions()} class="flower-settings-rules-slot">
-          <FlowerGlobalRules store={store} copy={copy().settings} editable={settingsDialogPresent() && !showPermissions() && !surfaceReadOnly()} />
+          <FlowerGlobalRules store={store} copy={copy().settings} editable={rulesEditable()} />
         </div>}</Show>
         <Suspense fallback={<div class="flower-settings-skeleton flower-loading-rows" aria-hidden="true"><span /><span /><span /><span /></div>}>
           <div inert={!settingsReady() || surfaceReadOnly()} aria-busy={settingsLoading()}>

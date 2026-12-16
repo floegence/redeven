@@ -49,9 +49,13 @@ export function DesktopSettingsDialog(props: {
   }}</Show>;
   const providerFocus = () => target()?.section === 'ai' ? settingsProviderFocus(target()?.resource, props.session.revision()) : undefined;
   const owner = () => settingsPanelOwner(target()?.section);
+  // These props are also read by event handlers outside the render owner.
+  const flowerSettingsActive = () => props.session.present() && props.available && owner() === 'ai' && (!target()?.resource || !!providerFocus());
+  const extensionsActive = () => props.session.present() && target()?.section === 'extensions' && !target()?.resource && props.available;
+  const browserActive = () => props.session.present() && target()?.section === 'browser';
   const panels = { appearance: props.appearance, connection: props.connections,
-    ai: () => withFlowerAdapter(adapter => <FlowerSettingsPanel permissions={target()?.section === 'flower_permissions'} active={props.session.present() && props.available && owner() === 'ai' && (!target()?.resource || !!providerFocus())} adapter={adapter} copy={copy()} canEdit={props.available} providerFocusRequest={providerFocus()} onChanged={props.changed} />),
-    extensions: () => withFlowerAdapter(adapter => <Show when={adapter.extensions}>{extensions => <FlowerExtensionsSurface presentation="embedded" active={props.session.present() && target()?.section === 'extensions' && !target()?.resource && props.available} adapter={extensions()} i18n={copy().extensions} />}</Show>),
+    ai: () => withFlowerAdapter(adapter => <FlowerSettingsPanel permissions={target()?.section === 'flower_permissions'} active={flowerSettingsActive()} adapter={adapter} copy={copy()} canEdit={props.available} providerFocusRequest={providerFocus()} onChanged={props.changed} />),
+    extensions: () => withFlowerAdapter(adapter => <Show when={adapter.extensions}>{extensions => <FlowerExtensionsSurface presentation="embedded" active={extensionsActive()} adapter={extensions()} i18n={copy().extensions} />}</Show>),
   };
   const select = (section: string) => { if (props.session.present() && target()) props.session.open({ section: section as import('../../../internal/settings_ui/src/settingsSession').SettingsSection }); };
   // IMPORTANT: The dialog header owns category identity. Scope remains bound
@@ -80,6 +84,7 @@ export function DesktopSettingsDialog(props: {
         const [genericVisited, setGenericVisited] = createSignal(false);
         const registered = () => [...props.panels].reverse().find(entry => owner() === id && entry.target.section === target()?.section && entry.target.resource === target()?.resource);
         const generic = () => !registered() && (!target()?.resource || id === 'ai' && !!providerFocus()) && (id === 'appearance' || id === 'connection' || props.available);
+        const connectionsOpen = () => browserActive() && generic();
         createEffect(() => { if (owner() === id) { setMounted(true); if (generic()) setGenericVisited(true); } });
         const content = (root: () => JSX.Element) => <>
           <Show when={genericVisited()}><div hidden={!generic()} inert={!generic()}>{root()}</div></Show>
@@ -90,8 +95,8 @@ export function DesktopSettingsDialog(props: {
         </>;
         return <Show when={mounted()}> <div data-settings-content tabindex="-1" class="redeven-settings-dialog-page absolute inset-0 overflow-auto" hidden={owner() !== id} inert={owner() !== id}>
           {id !== 'browser' ? content(panels[id]) : <Show when={props.available} fallback={runtimeFeedback()}>{withFlowerAdapter(adapter =>
-            <FlowerComputerUseSettings adapter={adapter} copy={copy()} active={props.session.present() && target()?.section === 'browser'} canEdit={props.available} root={generic()} revision={props.settingsRevision} onChanged={props.changed} unavailable={unavailable()}>
-              {content(() => <FlowerComputerConnections embedded open={props.session.present() && target()?.section === 'browser' && generic()} onOpenChange={open => { if (!open) props.session.close(); }} threadID="" adapter={adapter} copy={copy().computer} onOpenFlower={props.onOpenFlower} />)}
+            <FlowerComputerUseSettings adapter={adapter} copy={copy()} active={browserActive()} canEdit={props.available} root={generic()} revision={props.settingsRevision} onChanged={props.changed} unavailable={unavailable()}>
+              {content(() => <FlowerComputerConnections embedded open={connectionsOpen()} onOpenChange={open => { if (!open) props.session.close(); }} threadID="" adapter={adapter} copy={copy().computer} onOpenFlower={props.onOpenFlower} />)}
             </FlowerComputerUseSettings>)}</Show>}
           </div>
         </Show>;

@@ -275,6 +275,7 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
   let selectionRevision = 0;
   const [themeAnnouncement, setThemeAnnouncement] = createSignal('');
   const themeInputs = new Map<TerminalThemeOptionId, HTMLInputElement>();
+  const studioActive = () => !!props.studioActive && props.open;
   const customItems = createMemo(() => (props.customThemes ?? []).map(entry => ({id:entry.id, custom:entry.document})));
   const items = createMemo(() => [...customItems(), ...TERMINAL_THEME_ITEMS]);
 
@@ -387,8 +388,8 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
             <span class="terminal-settings-choice-label">{i18n.t('terminal.settings.themeTitle')}</span>
             <span class="terminal-settings-choice-value">{itemLabel(selectedItem())}</span>
           </summary>
-        <Show when={props.studioActive !== undefined}><TerminalThemeStudio active={!!props.studioActive && props.open} current={selectedDocument()} currentID={selectedItem().custom ? selectedItem().id : undefined} openThread={props.openDesignThread} /></Show>
-        <ThemeCardGallery active={!!props.studioActive && props.open} locale={i18n.locale()} entries={props.customThemes ?? []} remove={props.studioActive === undefined ? undefined : removeTerminalTheme}
+        <Show when={props.studioActive !== undefined}><TerminalThemeStudio active={studioActive()} current={selectedDocument()} currentID={selectedItem().custom ? selectedItem().id : undefined} openThread={props.openDesignThread} /></Show>
+        <ThemeCardGallery active={studioActive()} locale={i18n.locale()} entries={props.customThemes ?? []} remove={props.studioActive === undefined ? undefined : removeTerminalTheme}
           fallbackName={entry => entry.id === props.userTheme ? i18n.t('terminal.settings.dark') : undefined}>
         <div
           class="grid grid-cols-1 gap-2 sm:grid-cols-2"

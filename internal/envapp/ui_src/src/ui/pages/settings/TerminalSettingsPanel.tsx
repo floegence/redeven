@@ -123,6 +123,8 @@ export function TerminalSettingsPanel(props: { resource?: string; openDesignThre
   const Editor = (entry: { resource: string }) => {
     const selected = parseTerminalSettingsResource(entry.resource);
     const canEdit = () => !disposed && presented(entry.resource) && resources.ready() && ctx.canInteract() && available(selected);
+    const controlsEnabled = () => canEdit() && !busy();
+    const canManageRetention = () => canEdit() && ctx.canAdmin();
     const sessionID = () => selected?.kind === 'session' ? selected.id : selected?.sessionId;
     const controller = createMemo(() => {
       const owners = attachments?.entries().filter(owner => owner.ready() && owner.controllers().has(sessionID() ?? '') && (selected?.kind !== 'widget' || owner.widgetID === selected.id)) ?? [];
@@ -146,12 +148,12 @@ export function TerminalSettingsPanel(props: { resource?: string; openDesignThre
     });
     const geometry = () => selected?.kind === 'widget' ? widgetState(selected.id)?.state : null;
     const shared = () => geometry()?.kind === 'terminal' ? geometry() as Extract<NonNullable<ReturnType<typeof geometry>>, { kind: 'terminal' }> : null;
-    return <fieldset disabled={busy() || !canEdit()} class="min-w-0">
+    return <fieldset disabled={!controlsEnabled()} class="min-w-0">
       <TerminalSettingsDialog embedded open
         sharedHistoryDefaults={historyDefaults()} onHistoryDefaultsSaved={setHistoryDefaults}
         fontReadOnly={selected?.kind === 'widget' && !env.env()?.permissions?.can_write}
-        retentionCanManage={canEdit() && ctx.canAdmin()} retentionTransport={transport()} retentionAuthority={controller()?.controllers().get(sessionID() ?? '')} retentionSessionId={sessionID()}
-        studioActive={canEdit() && !busy()} customThemes={preferences.customThemes?.()} openDesignThread={props.openDesignThread}
+        retentionCanManage={canManageRetention()} retentionTransport={transport()} retentionAuthority={controller()?.controllers().get(sessionID() ?? '')} retentionSessionId={sessionID()}
+        studioActive={controlsEnabled()} customThemes={preferences.customThemes?.()} openDesignThread={props.openDesignThread}
         systemColors={resolveSystemTerminalThemeColors(getThemeColors(theme.resolvedTheme()), theme.shellPresetForMode?.(theme.resolvedTheme())?.tokens?.[theme.resolvedTheme()])}
         userTheme={preferences.userTheme()} fontSize={selected?.kind === 'widget' ? normalizeTerminalFontSize(shared()?.font_size) : preferences.fontSize()}
         fontFamilyId={selected?.kind === 'widget' ? normalizeTerminalFontFamilyId(shared()?.font_family_id) : preferences.fontFamilyId()} fontScope={selected?.kind === 'widget' ? 'shared-workbench' : 'local'}

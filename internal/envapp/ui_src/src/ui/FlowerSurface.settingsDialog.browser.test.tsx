@@ -5,16 +5,19 @@ import { FloeProvider, builtInShellThemePresets, useTheme } from '@floegence/flo
 import { Shell } from '@floegence/floe-webapp-core/layout';
 import { createSignal, onMount, Show } from 'solid-js';
 import { render } from 'solid-js/web';
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { watchSolidOwnership } from '../test/solidOwnership';
 import { createFlowerComposerDraftCoordinator } from '../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 import { FlowerSurface } from '../../../../flower_ui/src/FlowerSurface';
 import type { FlowerSurfaceAdapter, FlowerSettingsSnapshot } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import { withModelDirectoryFixture } from '../../../../flower_ui/testing/modelDirectoryFixture';
 
+beforeEach(watchSolidOwnership);
+
 const copy = DEFAULT_FLOWER_SURFACE_COPY;
-function mount(dark: boolean, surface: 'env' | 'desktop' = 'env', withShell = false) {
+function mount(dark: boolean, surface: 'env' | 'desktop' = 'env', withShell = false, globalRules?: FlowerSurfaceAdapter['globalRules']) {
   const style = document.createElement('style');
   style.textContent = surface === 'desktop' ? desktopCSS : envCSS + flowerCSS;
   document.head.append(style);
@@ -31,7 +34,7 @@ function mount(dark: boolean, surface: 'env' | 'desktop' = 'env', withShell = fa
   const unused = async (): Promise<never> => { throw new Error('Unexpected conversation mutation'); };
   const adapter: FlowerSurfaceAdapter = {
     runtime: { runtime_id: 'settings-dialog', runtime_kind: 'env_local', carrier_kind: 'runtime', display_name: 'Local Environment', subtitle: '' },
-    loadSettings, loadModelDirectory: async () => snapshot.model_directory!,
+    globalRules, loadSettings, loadModelDirectory: async () => snapshot.model_directory!,
     saveDefaultPermission: async permission => (snapshot = { ...snapshot, defaults: { ...snapshot.defaults, permission_type: permission } }),
     saveModelProfile: async draft => (snapshot = { ...snapshot, model_profile: draft.model_profile }),
     listThreads: async () => [], loadThread: unused, loadSubagentDetail: unused,
@@ -56,6 +59,21 @@ function mount(dark: boolean, surface: 'env' | 'desktop' = 'env', withShell = fa
   onTestFinished(() => { dispose(); host.remove(); style.remove(); document.documentElement.style.removeProperty('--redeven-desktop-titlebar-height'); });
   return { host, setRevision, loadSettings, snapshot: () => snapshot };
 }
+
+it('saves a retained global rules draft from standalone Flower settings', async () => {
+  const save = vi.fn(async (doc: { text: string }) => ({ ...doc, revision: '2' }));
+  mount(false, 'env', false, { load: async () => ({ text: '', revision: '1' }), save });
+  await page.getByRole('button', { name: copy.chat.settingsLabel, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: copy.settings.title, exact: true });
+  await dialog.getByRole('button', { name: /Global rules/ }).click();
+  await dialog.getByRole('textbox', { name: /AGENTS.md/ }).fill('Use project conventions');
+  await dialog.getByRole('radio', { name: copy.settings.read.permissions, exact: true }).click();
+  expect(save).not.toHaveBeenCalled();
+  await dialog.getByRole('radio', { name: copy.settings.read.models, exact: true }).click();
+  await dialog.getByRole('button', { name: copy.settings.globalRules.save, exact: true }).click();
+  expect(save).toHaveBeenCalledOnce();
+  expect(save.mock.calls[0][0]).toEqual({ text: 'Use project conventions', revision: '1' });
+});
 
 it.each([{ width: 1280, dark: false }, { width: 390, dark: true }])(
   'keeps nested editors and scrolling inside settings at $width px', async ({ width, dark }) => {

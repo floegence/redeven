@@ -6,6 +6,7 @@ import { createSignal, onCleanup } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { watchSolidOwnership } from '../../../test/solidOwnership';
 import { EnvSettingsDialog } from './EnvSettingsDialog';
 import { createSettingsSession } from '../../../../../../settings_ui/src/settingsSession';
 import { createFlowerModelReadResource } from '../../../../../../flower_ui/src/modelDirectory';
@@ -86,7 +87,8 @@ vi.mock('../../services/localApi', async original => ({ ...await original<object
   if (url.includes('history-retention')) return { supported: true, can_manage: true, defaults: { max_lines: 1000, max_bytes: 1048576 } };
   throw new Error(`Unexpected settings request: ${url}`);
 } }));
-beforeEach(async () => { fromFlower = false; storageTaskOwner.canvasID = ''; writeStoredLanguagePreference('en-US'); vi.spyOn(console, 'warn'); await page.viewport(1440, 1000); terminals.getLayout.mockResolvedValue(layout); terminals.stream.mockImplementation(({ signal }: { signal: AbortSignal }) => new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))); });
+beforeEach(watchSolidOwnership);
+beforeEach(async () => { fromFlower = false; storageTaskOwner.canvasID = ''; writeStoredLanguagePreference('en-US'); await page.viewport(1440, 1000); terminals.getLayout.mockResolvedValue(layout); terminals.stream.mockImplementation(({ signal }: { signal: AbortSignal }) => new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))); });
 afterEach(() => { dispose?.(); localStorage.clear(); document.body.replaceChildren(); window.history.replaceState({}, '', '/'); vi.clearAllMocks(); vi.restoreAllMocks(); });
 function mount(section: 'terminal' | 'ai' | 'flower_permissions' | 'runtime' | 'extensions' | 'browser' | 'appearance' | 'storage', contextualBrowser = false) {
   const host = document.createElement('div'); document.body.append(host);
@@ -166,8 +168,43 @@ it('retains the rules draft and one snapshot through permission links, search an
   expect(load).toHaveBeenCalledOnce();
   expect(rules.load).toHaveBeenCalledOnce();
   expect(rules.save).not.toHaveBeenCalled();
-  expect(vi.mocked(console.warn).mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toHaveLength(0);
   expect(save).not.toHaveBeenCalled();
+});
+
+it('keeps personal changes, rule saves and model exports scoped to the presented editor', async () => {
+  let preferences = { working_dir: '/project', composer_predictions: true, revision: 1, reasoning_by_model: {} };
+  const update = vi.fn(async (patch: Partial<typeof preferences>) => {
+    preferences = { ...preferences, ...patch, revision: preferences.revision + 1 };
+    return preferences;
+  });
+  const rules = { load: async () => ({ text: '', revision: '1' }), save: vi.fn(async (doc: { text: string }) => ({ ...doc, revision: '2' })) };
+  const modelFile = vi.fn(async () => ({ version: 1, providers: [], current_model_id: '' }));
+  vi.spyOn(env, 'createSettingsFlowerAdapter').mockResolvedValue({ ...adapter,
+    loadSettings: async () => ({ ...snapshot, conversation_preferences: preferences }),
+    predictComposer: vi.fn(), saveConversationPreferences: update, globalRules: rules, modelFile,
+  } as typeof adapter);
+  const saveFile = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  mount('ai');
+  await page.getByRole('button', { name: 'Use environment default', exact: true }).click();
+  await page.getByRole('switch', { name: 'Suggest my next message after a reply' }).click();
+  await expect.poll(() => update.mock.calls).toEqual([[{ working_dir: '' }], [{ composer_predictions: false }]]);
+  await page.getByRole('button', { name: /Global rules/ }).click();
+  const editor = page.getByRole('textbox', { name: /AGENTS.md/ });
+  await editor.fill('Use project conventions');
+  session.open({ section: 'flower_permissions' });
+  await expect.element(page.getByRole('radio', { name: 'Approval required' })).toBeVisible();
+  expect(rules.save).not.toHaveBeenCalled();
+  session.open({ section: 'ai' });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  expect(rules.save).toHaveBeenCalledOnce();
+  expect(rules.save.mock.calls[0][0]).toEqual({ text: 'Use project conventions', revision: '1' });
+  const download = page.getByRole('button', { name: 'Export JSON' });
+  setAdmin(false);
+  await expect.element(download).toBeDisabled();
+  setAdmin(true);
+  await download.click();
+  await expect.poll(() => saveFile.mock.calls.length).toBe(1);
+  expect(modelFile).toHaveBeenCalledExactlyOnceWith({ action: 'export', provider: undefined });
 });
 
 it('shares one Flower settings read and keeps the last provider switch confirmed through a failed refresh', async () => {
@@ -334,7 +371,6 @@ it.each([1440, 390])('places category navigation and close in one dialog header 
   session.open({ section: 'appearance' });
   await expect.poll(() => header.isConnected).toBe(true);
   expect(document.querySelector('[data-floe-dialog-header]')).toBe(header);
-  expect(vi.mocked(console.warn).mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toHaveLength(0);
 });
 it.each([1440, 320])('fits a localized category and actions within the single header at %ipx', async width => {
   await page.viewport(width, 1000); writeStoredLanguagePreference('de-DE');
@@ -383,7 +419,7 @@ it('hands the unsaved studio document to Flower from appearance settings', async
   const settings = page.getByRole('dialog', { name: '设置', exact: true });
   const create = settings.getByRole('button', { name: '新建主题', exact: true });
   await expect.element(create).toBeVisible();
-  await settings.screenshot({path: '../../../../.vitest-attachments/theme-library.png'});
+  await settings.screenshot();
   await create.click();
   const studio = page.getByRole('dialog', { name: '新建主题', exact: true });
   await studio.getByRole('textbox', {name: '主题名称'}).fill('Harbor');
@@ -578,7 +614,6 @@ it('discovers terminal targets in the actual dialog without attaching, taking co
   await expect.element(page.getByRole('button', { name: 'Apply to current session', exact: true })).toBeEnabled();
   expect(terminals.attach).not.toHaveBeenCalled(); expect(terminals.takeover).not.toHaveBeenCalled(); expect(terminals.configure).not.toHaveBeenCalled(); expect(terminals.putWidget).not.toHaveBeenCalled();
   expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
-  expect(vi.mocked(console.warn).mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toHaveLength(0);
 });
 
 it('keeps separate native radio groups for retained terminal targets and updates their shared preference', async ({ onTestFinished }) => {
@@ -602,7 +637,6 @@ it('keeps separate native radio groups for retained terminal targets and updates
   expect(defaultsBody.querySelector<HTMLInputElement>('input[type="radio"]:checked')!.value).toBe('monokai');
   await choose('Settings target', 'Default preferences');
   expect(visibleTerminalBody()).toBe(defaultsBody);
-  expect(vi.mocked(console.warn).mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toHaveLength(0);
   expect(terminals.attach).not.toHaveBeenCalled(); expect(terminals.takeover).not.toHaveBeenCalled();
 });
 
@@ -693,7 +727,6 @@ it('keeps storage overview separate and opens exact owner destinations', async (
   await panel.getByRole('button', { name: 'Open Flower', exact: true }).click();
   expect(session.target()).toBeNull();
   expect(storageNavigation.surface).toHaveBeenCalledWith('ai');
-  expect(vi.mocked(console.warn).mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toHaveLength(0);
 });
 
 async function returnToCategory(width: number) {

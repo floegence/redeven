@@ -2,11 +2,14 @@ import '../index.css';
 import { BUILT_IN_SHELL_THEME_DEFAULTS, builtInShellThemePresets, FloeProvider, useTheme } from '@floegence/floe-webapp-core';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
+import { watchSolidOwnership } from '../test/solidOwnership';
 import { EnvAppThemePicker } from './EnvAppThemePicker';
 import { I18nProvider } from './i18n';
 import { writeStoredLanguagePreference } from './i18n/storage';
+
+beforeEach(watchSolidOwnership);
 
 let dispose: (() => void) | undefined;
 afterEach(() => {
@@ -49,6 +52,7 @@ it.each([320, 1100])('keeps every theme card and its label in place on rejection
   dispose = render(() => <I18nProvider><FloeProvider config={{ storage: { enabled: false }, theme: { defaultTheme: 'dark', shellPresets: builtInShellThemePresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS } }}>
     <EnvAppThemePicker onSourceChange={() => false} onShellThemeChange={() => result} />
   </FloeProvider></I18nProvider>, host);
+  await expect.poll(() => host.querySelector('[data-theme-preset=nord]')).not.toBeNull();
   await document.fonts.ready;
   const cards = () => [...host.querySelectorAll<HTMLButtonElement>('[data-theme-preset]')].map(node => [node.textContent, node.offsetLeft, node.offsetTop, node.offsetWidth, node.offsetHeight]);
   const initial = cards();
@@ -61,8 +65,11 @@ it.each([320, 1100])('keeps every theme card and its label in place on rejection
   const alert = host.querySelector<HTMLElement>('[role=alert]')!;
   await expect.poll(() => alert.textContent).toBeTruthy();
   expect(alert.closest('[role=radio]')).toBeNull();
-  expect(getComputedStyle(alert).position).toBe('absolute');
-  expect(alert.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+  await expect.element(page.elementLocator(alert)).toBeVisible();
+  for (const card of host.querySelectorAll('[data-theme-preset]')) {
+    expect(alert.getBoundingClientRect().top).toBeGreaterThanOrEqual(card.getBoundingClientRect().bottom);
+  }
+  expect(alert.scrollWidth).toBeLessThanOrEqual(alert.clientWidth + 1);
   expect(cards()).toEqual(initial);
   expect(document.activeElement).toBe(target);
   expect(target.getAttribute('aria-checked')).toBe('false');

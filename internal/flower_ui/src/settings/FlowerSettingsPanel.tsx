@@ -56,6 +56,8 @@ export function FlowerSettingsPanel(props: {
     } finally { if (!lifetime.signal.aborted) setSaving(false); }
   };
   const modelsActive = () => props.active !== false && !props.permissions;
+  const personalEditable = () => modelsActive() && props.adapter.canMutate !== false;
+  const predictionsDisabled = () => !personalEditable() || !!snapshot.error;
   const modelsVisited = createMemo<boolean>(visited => visited || modelsActive(), false);
   return <div class="flower-settings-stack">
     <Show when={snapshot.error}><FlowerSettingsNotice message={snapshotData() ? props.copy.settings.read.stale : props.copy.settings.read.failed} retryLabel={props.copy.settings.read.retry} busy={snapshot.loading} onRetry={() => void refetch()} /></Show>
@@ -65,7 +67,7 @@ export function FlowerSettingsPanel(props: {
         <Show when={snapshotData()}>{data => props.personalDefaults?.(data, acceptPreferences, () => void refetch())}</Show>
         <Show when={props.adapter.predictComposer && props.adapter.saveConversationPreferences && snapshotData()?.conversation_preferences}>
           <FlowerPredictionSetting copy={props.copy.settings} enabled={snapshotData()?.conversation_preferences?.composer_predictions === true}
-            disabled={!modelsActive() || props.adapter.canMutate === false || !!snapshot.error}
+            disabled={predictionsDisabled()}
             save={async enabled => {
               lifetime.signal.throwIfAborted();
               const adapter = props.adapter;
@@ -74,7 +76,7 @@ export function FlowerSettingsPanel(props: {
               if (!lifetime.signal.aborted && props.adapter === adapter) acceptPreferences(saved);
             }} />
         </Show>
-        <Show when={props.adapter.globalRules} keyed>{store => <FlowerGlobalRules store={store} copy={props.copy.settings} editable={modelsActive() && props.adapter.canMutate !== false} />}</Show>
+        <Show when={props.adapter.globalRules} keyed>{store => <FlowerGlobalRules store={store} copy={props.copy.settings} editable={personalEditable()} />}</Show>
       </div>
     </Show>
     <Show when={snapshotData()}>
