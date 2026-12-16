@@ -951,6 +951,7 @@ export type FlowerSurfaceCopy = Readonly<{
       summaryLimited: string;
       summaryUnavailable: string;
       summaryOutputLimit: string;
+      summaryInvalid: string;
       batch: (batch: number) => string;
       cancelledDetail: string;
       failedDetail: string;
@@ -1578,6 +1579,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       summaryLimited: 'Rate limit reached',
       summaryUnavailable: 'Service temporarily unavailable',
       summaryOutputLimit: 'Output limit reached',
+      summaryInvalid: 'Incomplete summary format',
       batch: (batch) => 'Batch ' + batch,
       cancelledDetail: 'Compression stopped.',
       failedDetail: 'No summary was generated.',

@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -83,6 +84,29 @@ func TestDeepSeekResponsesReplaysHistoricalSearchWithoutEnablingIt(t *testing.T)
 		if e.Err != nil {
 			t.Fatal(e.Err)
 		}
+	}
+	req.ReusePolicy = &flprovider.RequestReusePolicy{ProviderStateAllowed: true}
+	req.Messages = append(req.Messages, flprovider.Message{Role: flprovider.RoleUser, Text: "Summarize the history."})
+	summary, err := adapter.PrepareCompaction(t.Context(), req, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer summary.Close()
+	stream, err = summary.Stream(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for event := range stream {
+		if event.Err != nil || event.ResponseState != nil {
+			t.Fatalf("unexpected summary error or continuation: %v", event.Err)
+		}
+	}
+	if len(bodies) != 3 || !bytes.Equal(bodies[1]["tools"], bodies[2]["tools"]) || string(bodies[2]["tool_choice"]) != `"none"` {
+		t.Fatal("summary changed tools or allowed execution")
+	}
+	head := bytes.TrimSuffix(bodies[1]["input"], []byte("]"))
+	if len(head) == 0 || !bytes.HasPrefix(bodies[2]["input"], append(bytes.Clone(head), ',')) {
+		t.Fatal("summary changed reasoning, historical search, call or result")
 	}
 	for _, body := range bodies {
 		var tools []struct {

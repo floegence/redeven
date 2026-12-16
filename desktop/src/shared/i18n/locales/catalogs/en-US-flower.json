@@ -605,6 +605,7 @@
     "compactionSummaryLimited": "Rate limit reached",
     "compactionSummaryUnavailable": "Service temporarily unavailable",
     "compactionSummaryOutputLimit": "Output limit reached",
+    "compactionSummaryInvalid": "Incomplete summary format",
     "compactionDividerCancelledDetail": "Compression stopped.",
     "compactionDividerFailedDetail": "No summary was generated.",
     "compactionThreshold": "Estimated input ≈ {input} · Compression threshold {limit} tokens",

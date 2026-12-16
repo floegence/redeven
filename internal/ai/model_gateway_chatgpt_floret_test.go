@@ -37,7 +37,8 @@ func TestFloretToolArgumentStallManualRetryAfterRestartPreservesTools(t *testing
 func testChatGPTFloretToolHistoryRestartAndCompaction(t *testing.T, stalledAttempts int32) {
 	t.Helper()
 	var requests, effects, admitted, released atomic.Int32
-	var failedInput json.RawMessage
+	var failedInput, ordinaryTools json.RawMessage
+	var summaries atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]json.RawMessage
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -45,6 +46,15 @@ func testChatGPTFloretToolHistoryRestartAndCompaction(t *testing.T, stalledAttem
 			return
 		}
 		n := requests.Add(1)
+		if n == 1 {
+			ordinaryTools = bytes.Clone(body["tools"])
+		}
+		if bytes.Contains(body["input"], []byte("You are a context compaction writer.")) {
+			summaries.Add(1)
+			if !bytes.Contains(ordinaryTools, []byte(`"type":"namespace"`)) || !bytes.Equal(ordinaryTools, body["tools"]) || string(body["tool_choice"]) != `"none"` {
+				t.Error("compaction lost ChatGPT namespaces or allowed tool execution")
+			}
+		}
 		logicalStep := n
 		if n > 1+stalledAttempts {
 			logicalStep -= stalledAttempts
@@ -203,6 +213,9 @@ func testChatGPTFloretToolHistoryRestartAndCompaction(t *testing.T, stalledAttem
 	history, err := service.(flruntime.ThreadContextReader).Context(t.Context(), created.ThreadID)
 	if err != nil || len(history.Compactions) != 1 || history.Compactions[0].Status != "compacted" {
 		t.Fatalf("compaction: %+v %v", history.Compactions, err)
+	}
+	if summaries.Load() != 1 {
+		t.Fatalf("expected one ChatGPT summary, got %d", summaries.Load())
 	}
 	if effects.Load() != 1 {
 		t.Fatal("history replay ran an effect again")

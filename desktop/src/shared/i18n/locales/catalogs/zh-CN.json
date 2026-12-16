@@ -871,6 +871,7 @@
       "compactionSummaryLimited": "请求频率受限",
       "compactionSummaryUnavailable": "服务暂时不可用",
       "compactionSummaryOutputLimit": "达到输出上限",
+      "compactionSummaryInvalid": "摘要格式不完整",
       "compactionDividerCancelledDetail": "压缩已停止。",
       "compactionDividerFailedDetail": "未生成压缩摘要。",
       "compactionThreshold": "预计输入 ≈ {input} · 压缩阈值 {limit} tokens",

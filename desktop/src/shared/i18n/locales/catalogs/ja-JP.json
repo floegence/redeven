@@ -869,6 +869,7 @@
       "compactionSummaryLimited": "リクエスト上限に達しました",
       "compactionSummaryUnavailable": "サービスを一時的に利用できません",
       "compactionSummaryOutputLimit": "出力上限に達しました",
+      "compactionSummaryInvalid": "要約の形式が不完全です",
       "compactionDividerCancelledDetail": "圧縮は停止しました。",
       "compactionDividerFailedDetail": "要約は生成されませんでした。",
       "compactionThreshold": "推定入力：約 {input} · 圧縮のしきい値：{limit} トークン",

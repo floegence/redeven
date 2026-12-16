@@ -525,6 +525,7 @@ export const flowerSurfaceEnUS = {
     compactionSummaryLimited: 'Rate limit reached',
     compactionSummaryUnavailable: 'Service temporarily unavailable',
     compactionSummaryOutputLimit: 'Output limit reached',
+    compactionSummaryInvalid: 'Incomplete summary format',
     compactionSummaryBatch: 'Batch {batch}',
     compactionDividerCancelledDetail: 'Compression stopped.',
     compactionDividerFailedDetail: 'No summary was generated.',

@@ -15,7 +15,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -28,7 +27,8 @@ import (
 
 type deepSeekContextObservation struct {
 	SurfaceHash             string
-	NonToolSurfaceHash      string
+	SummarySurfaceHash      string
+	NativeOutputHashes      []string `json:"native_output_hashes,omitempty"`
 	ToolCount               int
 	ToolChoiceNone          bool
 	PrefixInstructionLast   bool
@@ -158,20 +158,17 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 	observation.SurfaceHash = sha256Hex(normalized)
 	observation.ToolCount = len(envelope.Tools)
 	observation.ToolChoiceNone = surface["tool_choice"] == "none"
-	// Keep the strict fingerprint. Also compare the protected surface after
-	// excluding only the execution controls that a text-only writer may drop.
-	delete(surface, "tools")
+	// The writer uses an independent reasoning effort. All declarations,
+	// search includes, cache routing and other input settings remain protected.
 	delete(surface, "tool_choice")
-	if include, ok := surface["include"].([]any); ok {
-		kept := slices.DeleteFunc(include, func(item any) bool { return item == "web_search_call.action.sources" })
-		if len(kept) > 0 {
-			surface["include"] = kept
-		} else {
-			delete(surface, "include")
+	if reasoning, ok := surface["reasoning"].(map[string]any); ok {
+		delete(reasoning, "effort")
+		if len(reasoning) == 0 {
+			delete(surface, "reasoning")
 		}
 	}
 	normalized, _ = json.Marshal(surface)
-	observation.NonToolSurfaceHash = sha256Hex(normalized)
+	observation.SummarySurfaceHash = sha256Hex(normalized)
 	toolNamesByCallID := make(map[string]string)
 	toolResultCallIDs := make([]string, 0, 2)
 	for messageIndex, message := range envelope.Messages {
@@ -184,7 +181,7 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 			Content json.RawMessage `json:"content"`
 		}
 		_ = json.Unmarshal(message, &header)
-		if header.Role == "assistant" || header.Role == "user" {
+		if header.Role == "assistant" || header.Role == "user" || header.Role == "developer" {
 			var text string
 			if json.Unmarshal(header.Content, &text) != nil {
 				var parts []struct {
@@ -196,7 +193,7 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 					}
 				}
 			}
-			if header.Role == "user" {
+			if header.Role == "user" || header.Role == "developer" {
 				observation.CheckpointCount += strings.Count(text, `<compaction_summary schema="`)
 				if messageIndex == len(envelope.Messages)-1 {
 					observation.PrefixInstructionLast = strings.HasPrefix(text, "You are a context compaction writer.") && strings.Contains(text, "Summarize only the preceding conversation")
@@ -280,8 +277,9 @@ func (r *deepSeekContextRecorder) recordUsage(index int, line []byte) {
 			Cached *int64 `json:"prompt_cache_hit_tokens"`
 		} `json:"usage"`
 		Response struct {
-			Model string `json:"model"`
-			Usage struct {
+			Output []json.RawMessage `json:"output"`
+			Model  string            `json:"model"`
+			Usage  struct {
 				Input         int64 `json:"input_tokens"`
 				Output        int64 `json:"output_tokens"`
 				OutputDetails struct {
@@ -302,6 +300,12 @@ func (r *deepSeekContextRecorder) recordUsage(index int, line []byte) {
 		return
 	}
 	observation := &r.observations[index]
+	if event.Type == "response.completed" {
+		for _, item := range event.Response.Output {
+			raw, _ := json.Marshal(item)
+			observation.NativeOutputHashes = append(observation.NativeOutputHashes, sha256Hex(raw))
+		}
+	}
 	if event.Response.Model != "" {
 		observation.ReportedModel = event.Response.Model
 	} else if event.Model != "" {

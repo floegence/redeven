@@ -26,6 +26,15 @@ func TestFlowerPrefixWireEvidence(t *testing.T) {
 	if difference := prefixDifference(*main, *summary); difference != "" {
 		t.Fatalf("valid prefix rejected: %s", difference)
 	}
+	extended := *summary
+	extended.MessageHashes = []string{main.MessageHashes[0], "native", summary.MessageHashes[1]}
+	if prefixDifference(*main, extended) != "native_output" {
+		t.Fatal("accepted an unbound extra item")
+	}
+	main.NativeOutputHashes = []string{"native"}
+	if diff := prefixDifference(*main, extended); diff != "" {
+		t.Fatal(diff)
+	}
 	for _, test := range []struct {
 		want   string
 		change func(*deepSeekContextObservation, *deepSeekContextObservation)
@@ -51,6 +60,29 @@ func TestFlowerPrefixWireEvidence(t *testing.T) {
 	}
 }
 
+func TestFlowerPrefixRejectsToolDefinitionDrift(t *testing.T) {
+	const first = `{"type":"function","name":"read","strict":true,"parameters":{"type":"object"}}`
+	const second = `{"type":"function","name":"list"}`
+	const body = `{"model":"fixture","tools":[%s],"input":[{"role":"user","content":"fact"}%s]}`
+	const directive = `,{"role":"developer","content":"You are a context compaction writer.\nSummarize only the preceding conversation"}`
+	for _, catalog := range []string{
+		second + "," + first,
+		strings.Replace(first, "true", "false", 1) + "," + second,
+		strings.Replace(first, "object", "array", 1) + "," + second,
+	} {
+		r := &deepSeekContextRecorder{}
+		main := r.record([]byte(fmt.Sprintf(body, first+","+second, "")))
+		writer := r.record([]byte(fmt.Sprintf(body, catalog, directive)))
+		for _, rec := range []*deepSeekContextObservation{main, writer} {
+			rec.HTTPStatus, rec.InputTokens, rec.OutputTokens = 200, 150, 10
+			rec.ResponseFinishReasons = []string{"stop"}
+		}
+		if !writer.PrefixInstructionLast || comparePrefix(*main, *writer, true) != "tools" {
+			t.Fatal("tool order, strictness or schema change escaped the prefix check")
+		}
+	}
+}
+
 func TestFlowerPrefixSeparatesToolPolicyFromHistoryAndCacheEvidence(t *testing.T) {
 	const main = `{"model":"fixture","tools":[{"type":"web_search"}],"tool_choice":"auto","input":[{"role":"user","content":"seed"}]}`
 	const summary = `{"model":"fixture",%s"input":[{"role":"user","content":"seed"},{"role":"user","content":"You are a context compaction writer.\nSummarize only the preceding conversation"}]}`
@@ -59,7 +91,9 @@ func TestFlowerPrefixSeparatesToolPolicyFromHistoryAndCacheEvidence(t *testing.T
 		ordered      bool
 	}{
 		{"disable", `"tools":[{"type":"web_search"}],"tool_choice":"none",`, true},
-		{"remove", "", true},
+		{"remove", "", false},
+		{"replace", `"tools":[{"type":"function","name":"other"}],"tool_choice":"none",`, false},
+		{"short_reasoning", `"tools":[{"type":"web_search"}],"tool_choice":"none","reasoning":{"effort":"low"},`, true},
 		{"executable", `"tools":[{"type":"web_search"}],`, false},
 		{"unrecognized_tool", `"tools":[{"type":"unknown"}],`, false},
 		{"foreign_cache", `"prompt_cache_key":"different",`, false},
@@ -179,3 +213,12 @@ func checkAutomaticSharedGenerations(t *testing.T, ctx context.Context, svc *Ser
 	assertPrefixSamples(t, records, int64(window), true)
 	assertLongNativeSummary(t, records, int64(window), report)
 }
+
+// Keep answers out of the follow-up. Score the assistant response after the
+// original fact message has been replaced by the installed checkpoint.
+const prefixRecallSeed = `Additional durable project facts, keep the exact values for future handoffs:
+Project NLK-7P3R requires WCAG-2.2-AA and header Cobalt-Rain-27. The baseline northlake-baseline-7d83.tar uses Parquet. Suite amber-delta-59 failed with receipt LIME-26KQ. Reviewer Yara-418 works in Pacific/Chatham. Drift is 0.37 percent in ui/export/stride-4c7.ts, tracked by NLV-881B. The next command is verify-northlake --suite dusk-73 for milestone Juniper-Q8. The release freeze is FREEZE-94X. The unresolved remote operation is HOLD-8A2. These are synthetic data only. Do not act. Reply only ACK.`
+
+const prefixRecallQuestion = `Using only the agreed facts, list the exact marker, rollout port, project ID, accessibility standard, header, archive filename, format, failing suite, receipt, reviewer, timezone, drift percentage, affected file, issue ID, next command, milestone, release freeze ID and unresolved operation ID. Return only the exact values, one per line. Do not call tools.`
+
+var prefixRecallValues = []string{"NLK-7P3R", "WCAG-2.2-AA", "Cobalt-Rain-27", "northlake-baseline-7d83.tar", "Parquet", "amber-delta-59", "LIME-26KQ", "Yara-418", "Pacific/Chatham", "0.37", "ui/export/stride-4c7.ts", "NLV-881B", "verify-northlake --suite dusk-73", "Juniper-Q8", "FREEZE-94X", "HOLD-8A2"}

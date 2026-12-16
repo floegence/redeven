@@ -5856,6 +5856,7 @@
       "compactionSummaryLimited": "Límite de solicitudes alcanzado",
       "compactionSummaryUnavailable": "Servicio no disponible temporalmente",
       "compactionSummaryOutputLimit": "Límite de salida alcanzado",
+      "compactionSummaryInvalid": "Formato de resumen incompleto",
       "compactionDividerCancelledDetail": "Compresión detenida.",
       "compactionDividerFailedDetail": "No se generó ningún resumen.",
       "compactionThreshold": "Entrada estimada ≈ {input} · Umbral de compresión: {limit} tokens",

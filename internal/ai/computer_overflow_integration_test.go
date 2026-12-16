@@ -28,9 +28,10 @@ func testComputerDeepSeekImageOverflow(t *testing.T, longHistory bool) {
 	var calls, overflows atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
-			Model string                       `json:"model"`
-			Tools []map[string]any             `json:"tools"`
-			Input []map[string]json.RawMessage `json:"input"`
+			Model  string                       `json:"model"`
+			Choice string                       `json:"tool_choice"`
+			Tools  []map[string]any             `json:"tools"`
+			Input  []map[string]json.RawMessage `json:"input"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Error(err)
@@ -49,6 +50,9 @@ func testComputerDeepSeekImageOverflow(t *testing.T, longHistory bool) {
 				}
 			}
 		}
+		if body.Choice == "none" && len(body.Tools) < 20 {
+			t.Error("summary dropped production tool declarations")
+		}
 		if len(body.Tools) > 0 && images > 3 {
 			overflows.Add(1)
 			w.WriteHeader(http.StatusRequestEntityTooLarge)
@@ -57,7 +61,7 @@ func testComputerDeepSeekImageOverflow(t *testing.T, longHistory bool) {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		flusher := w.(http.Flusher)
-		if len(body.Tools) > 0 && calls.Load() < 8 {
+		if body.Choice == "auto" && calls.Load() < 8 {
 			if len(body.Tools) < 20 {
 				t.Error("qualification did not use the production registry")
 			}
@@ -74,7 +78,11 @@ func testComputerDeepSeekImageOverflow(t *testing.T, longHistory bool) {
 			writeOpenAISSEJSON(w, flusher, map[string]any{"type": "response.completed", "response": map[string]any{"id": "capture", "status": "completed", "output": output}})
 			return
 		}
-		writeDeepSeekIntegrationNaturalResponse(w, flusher, "done", "Visual task progress retained.")
+		text := "Visual task progress retained."
+		if body.Choice == "none" {
+			text = "# Context Compaction Summary\nschema: floret.compaction.summary.v1\n## Completed Work\n" + text
+		}
+		writeDeepSeekIntegrationNaturalResponse(w, flusher, "done", text)
 	}))
 	defer server.Close()
 	body, attachment := computerFrameFixture(t)

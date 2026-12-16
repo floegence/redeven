@@ -30,6 +30,7 @@ function retryReason(labels: FlowerSurfaceCopy['chat']['compactionDivider'], rea
     case 'timeout': return labels.summaryTimeout;
     case 'rate_limit': return labels.summaryLimited;
     case 'transient': return labels.summaryUnavailable;
+    case 'invalid_checkpoint': return labels.summaryInvalid;
     case 'provider_truncated':
     case 'over_budget': return labels.summaryOutputLimit;
     default: return '';

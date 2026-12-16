@@ -151,15 +151,15 @@ func (p *floretProviderAdapter) Stream(ctx context.Context, req flprovider.Reque
 	return p.stream(ctx, req, false)
 }
 
-// Only local Responses transports with a wire-level prohibition can retain
-// declarations. Never delegate this decision to a remote executor.
-func (p *floretProviderAdapter) restrictReadOnlyTools(req *flprovider.Request, sample bool) bool {
+// Thread samples can retain local Responses declarations only when the
+// prediction route forbids execution. Compaction uses its own preparer.
+func (p *floretProviderAdapter) restrictThreadSampleTools(req *flprovider.Request) bool {
 	wire, local := p.base.(*openAIProvider)
 	responses := local && p.stateCompatibilityRoute() == "openai-responses" && wire.providerType != "kimi_code" && p.googleInteractions == nil
-	if !responses || !wire.allowReadOnlyHostedTools(sample) || sample && p.webSearch != providerWebSearchModeOpenAIResponsesBuiltin {
+	if !responses || !wire.allowThreadSampleHostedTools() || p.webSearch != providerWebSearchModeOpenAIResponsesBuiltin {
 		req.HostedTools = nil
 	}
-	if !responses || sample && wire.chatGPT {
+	if !responses || wire.chatGPT {
 		req.Tools = nil
 	}
 	return responses
@@ -173,7 +173,7 @@ func (p *floretProviderAdapter) stream(ctx context.Context, req flprovider.Reque
 		if req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation || req.PreviousState != nil && (!req.ReusePolicy.ProviderStateAllowed || req.PreviousState.ReusePolicy != flprovider.StateReuseCanonicalHistory) {
 			return nil, errors.New("thread sample only permits verified local history")
 		}
-		if !p.restrictReadOnlyTools(&req, true) {
+		if !p.restrictThreadSampleTools(&req) {
 			req.PreviousState = nil
 			policy := *req.ReusePolicy
 			policy.ProviderStateAllowed = false
@@ -209,8 +209,8 @@ func (p *floretProviderAdapter) Prepare(ctx context.Context, req flprovider.Requ
 	return p.prepare(ctx, req, false, nil, nil)
 }
 
-// PrepareCompaction freezes a text-only request. Preserve the caller's exact
-// input for retry identity, and restrict execution before any transport or RPC.
+// PrepareCompaction preserves native history and tool definitions for replay.
+// Each protocol disables execution when freezing the final wire request.
 func (p *floretProviderAdapter) PrepareCompaction(ctx context.Context, req flprovider.Request, consumed, fragmented []flprovider.Message) (flprovider.PreparedRequest, error) {
 	if len(req.Messages) == 0 || req.Messages[len(req.Messages)-1].Role != flprovider.RoleUser || req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation {
 		return nil, errors.New("invalid compaction input or continuation policy")
@@ -237,27 +237,16 @@ func (p *floretProviderAdapter) prepare(ctx context.Context, req flprovider.Requ
 	if err != nil {
 		return nil, err
 	}
-	// Limit execution before crossing an RPC boundary. Preserve the exact
-	// caller input for retry comparison, including the original reuse policy.
+	// Keep the ordinary declarations, aliases, and native state together.
+	// The protocol owner disables execution when freezing the final payload.
 	original := req
-	if compaction {
+	if compaction && req.PreviousState == nil {
 		policy := *req.ReusePolicy
+		policy.ProviderStateAllowed = false
 		req.ReusePolicy = &policy
-		if !p.restrictReadOnlyTools(&req, false) && p.providerType != DesktopModelSourceProviderType {
-			req.PreviousState = nil
-		}
-		if req.PreviousState == nil {
-			policy.ProviderStateAllowed = false
-		}
 	}
 	if p.googleInteractions != nil {
-		if compaction {
-			raw, err = json.Marshal(req)
-			if err != nil {
-				return nil, err
-			}
-		}
-		return p.prepareGoogleInteractions(ctx, original, raw, frozenProviderInput, compaction)
+		return p.prepareGoogleInteractions(ctx, original, req, frozenProviderInput, compaction, consumed, fragmented)
 	}
 	turnReq, err := p.turnRequest(ctx, req)
 	if err != nil {
@@ -310,6 +299,45 @@ func (p *floretProviderAdapter) prepare(ctx context.Context, req flprovider.Requ
 	}, nil
 }
 
+// Each protocol converts messages one-to-one. Run validation inputs through
+// the same alias and attachment resolver, then keep them out of model input.
+func (r ModelGatewayRequest) nativeSourceMessages() []Message {
+	if !r.Compaction || r.PreviousState == nil {
+		return r.Messages
+	}
+	n := len(r.Messages)
+	messages := append(r.Messages[:n:n], r.CompactionConsumed...)
+	return append(messages, r.CompactionFragmented...)
+}
+
+func (r ModelGatewayRequest) splitNativeInput(req *flprovider.Request) ([]flprovider.Message, []flprovider.Message) {
+	if !r.Compaction || r.PreviousState == nil {
+		return nil, nil
+	}
+	all := req.Messages
+	n := len(r.Messages)
+	end := n + len(r.CompactionConsumed)
+	req.Messages = all[:n:n]
+	return all[n:end:end], all[end:]
+}
+
+// Fail before dispatch if the selected protocol cannot freeze a read-only
+// summary. A normal prepared turn would leave tool execution enabled.
+func prepareNativeRequest(ctx context.Context, gateway flprovider.Gateway, request flprovider.Request, compaction bool, consumed, fragmented []flprovider.Message) (flprovider.PreparedRequest, error) {
+	if compaction {
+		writer, ok := gateway.(flprovider.CompactionPreparer)
+		if !ok {
+			return nil, errors.New("provider cannot prepare a read-only summary")
+		}
+		return writer.PrepareCompaction(ctx, request, consumed, fragmented)
+	}
+	preparer, ok := gateway.(flprovider.RequestPreparer)
+	if !ok {
+		return nil, errors.New("provider cannot prepare a model request")
+	}
+	return preparer.Prepare(ctx, request)
+}
+
 func (p *floretProviderAdapter) renderCompactionHistory(ctx context.Context, req flprovider.Request, messages []flprovider.Message) ([]Message, error) {
 	if len(messages) == 0 {
 		return nil, nil
@@ -319,7 +347,7 @@ func (p *floretProviderAdapter) renderCompactionHistory(ctx context.Context, req
 	return turn.Messages, err
 }
 
-func (p *floretProviderAdapter) prepareGoogleInteractions(ctx context.Context, req flprovider.Request, raw []byte, frozenProviderInput []byte, compaction bool) (flprovider.PreparedRequest, error) {
+func (p *floretProviderAdapter) prepareGoogleInteractions(ctx context.Context, req, nativeRequest flprovider.Request, frozenProviderInput []byte, compaction bool, consumed, fragmented []flprovider.Message) (flprovider.PreparedRequest, error) {
 	if p == nil || p.googleInteractions == nil || p.identity.StateCompatibilityKey == "" {
 		return nil, errors.New("Google Interactions provider identity is unavailable")
 	}
@@ -332,36 +360,51 @@ func (p *floretProviderAdapter) prepareGoogleInteractions(ctx context.Context, r
 	if cacheControl := strings.ToLower(strings.TrimSpace(p.controls.CacheControl)); cacheControl != "" && cacheControl != "off" {
 		return nil, fmt.Errorf("Google Interactions does not support cache control %q", cacheControl)
 	}
-	nativeRequest := flprovider.Request{}
-	if err := json.Unmarshal(raw, &nativeRequest); err != nil {
-		return nil, fmt.Errorf("copy Google Interactions request: %w", err)
-	}
 	if nativeRequest.PreviousState != nil && nativeRequest.PreviousState.Kind == legacyGeminiChatToolStateKind {
 		nativeRequest.PreviousState = nil
 	}
 	resolved := make(map[string]googleInteractionsResolvedAttachment)
-	for index := range nativeRequest.Messages {
-		message := &nativeRequest.Messages[index]
-		for attachmentIndex, attachment := range message.Attachments {
-			_, notice, err := p.prepareGoogleInteractionAttachment(ctx, resolved, attachment)
-			if err != nil {
-				return nil, fmt.Errorf("prepare Google message %d attachment %d: %w", index, attachmentIndex, err)
-			}
-			if notice != "" {
-				message.Text = appendAttachmentNotice(message.Text, notice)
-			}
-		}
-		if message.ToolResult != nil {
-			for attachmentIndex, attachment := range message.ToolResult.Attachments {
+	prepareMessages := func(messages []flprovider.Message) ([]flprovider.Message, error) {
+		messages = append([]flprovider.Message(nil), messages...)
+		for index := range messages {
+			message := &messages[index]
+			for attachmentIndex, attachment := range message.Attachments {
 				_, notice, err := p.prepareGoogleInteractionAttachment(ctx, resolved, attachment)
 				if err != nil {
-					return nil, fmt.Errorf("prepare Google message %d tool-result attachment %d: %w", index, attachmentIndex, err)
+					return nil, fmt.Errorf("prepare Google message %d attachment %d: %w", index, attachmentIndex, err)
 				}
 				if notice != "" {
-					message.ToolResult.Text = appendAttachmentNotice(message.ToolResult.Text, notice)
+					message.Text = appendAttachmentNotice(message.Text, notice)
+				}
+			}
+			if message.ToolResult != nil {
+				result := *message.ToolResult
+				message.ToolResult = &result
+				for attachmentIndex, attachment := range message.ToolResult.Attachments {
+					_, notice, err := p.prepareGoogleInteractionAttachment(ctx, resolved, attachment)
+					if err != nil {
+						return nil, fmt.Errorf("prepare Google message %d tool-result attachment %d: %w", index, attachmentIndex, err)
+					}
+					if notice != "" {
+						message.ToolResult.Text = appendAttachmentNotice(message.ToolResult.Text, notice)
+					}
 				}
 			}
 		}
+		return messages, nil
+	}
+	var err error
+	nativeRequest.Messages, err = prepareMessages(nativeRequest.Messages)
+	if err != nil {
+		return nil, err
+	}
+	consumed, err = prepareMessages(consumed)
+	if err != nil {
+		return nil, err
+	}
+	fragmented, err = prepareMessages(fragmented)
+	if err != nil {
+		return nil, err
 	}
 	resolver := func(_ context.Context, attachment flprovider.Attachment) (flprovider.GoogleInteractionsAttachment, error) {
 		resolvedAttachment, ok := resolved[strings.TrimSpace(attachment.ResourceRef)]
@@ -374,11 +417,7 @@ func (p *floretProviderAdapter) prepareGoogleInteractions(ctx context.Context, r
 	if err != nil {
 		return nil, err
 	}
-	preparer, ok := gateway.(flprovider.RequestPreparer)
-	if !ok {
-		return nil, errors.New("Google Interactions gateway does not prepare requests")
-	}
-	prepared, err := preparer.Prepare(ctx, nativeRequest)
+	prepared, err := prepareNativeRequest(ctx, gateway, nativeRequest, compaction, consumed, fragmented)
 	if err != nil {
 		return nil, providerTransportFailure(err, p.providerType)
 	}

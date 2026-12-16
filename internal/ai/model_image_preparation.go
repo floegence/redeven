@@ -142,8 +142,19 @@ func detectedImageFormat(body []byte) string {
 // Every adapter shares this boundary, including direct calls and Desktop RPC.
 // Prepared inputs are validated without a second lossy encoding.
 func prepareModelGatewayImages(ctx context.Context, req ModelGatewayRequest) (ModelGatewayRequest, error) {
-	messages := make([]Message, len(req.Messages))
-	copy(messages, req.Messages)
+	var err error
+	req.Messages, err = prepareMessageImages(ctx, req.Messages)
+	if err == nil && req.Compaction && req.PreviousState != nil {
+		req.CompactionConsumed, err = prepareMessageImages(ctx, req.CompactionConsumed)
+		if err == nil {
+			req.CompactionFragmented, err = prepareMessageImages(ctx, req.CompactionFragmented)
+		}
+	}
+	return req, err
+}
+
+func prepareMessageImages(ctx context.Context, source []Message) ([]Message, error) {
+	messages := append([]Message(nil), source...)
 	for i, msg := range messages {
 		parts := append([]ContentPart(nil), msg.Content...)
 		for j, part := range parts {
@@ -152,12 +163,11 @@ func prepareModelGatewayImages(ctx context.Context, req ModelGatewayRequest) (Mo
 			}
 			prepared, _, err := prepareModelImage(ctx, part)
 			if err != nil {
-				return ModelGatewayRequest{}, fmt.Errorf("prepare model image %d/%d: %w", i, j, err)
+				return nil, fmt.Errorf("prepare model image %d/%d: %w", i, j, err)
 			}
 			parts[j] = prepared
 		}
 		messages[i].Content = parts
 	}
-	req.Messages = messages
-	return req, nil
+	return messages, nil
 }

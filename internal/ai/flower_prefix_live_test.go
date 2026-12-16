@@ -478,11 +478,12 @@ func summaryToolsDisabled(request deepSeekContextObservation) bool {
 }
 
 type prefixSample struct {
-	Business      int    `json:"business"`
-	Summary       int    `json:"summary"`
-	Difference    string `json:"first_wire_difference,omitempty"`
-	Shared        bool   `json:"shared"`
-	HistoryShared bool   `json:"history_shared"`
+	Business            int    `json:"business"`
+	Summary             int    `json:"summary"`
+	Difference          string `json:"first_wire_difference,omitempty"`
+	Shared              bool   `json:"shared"`
+	HistoryShared       bool   `json:"history_shared"`
+	ProtectedDifference string `json:"protected_difference,omitempty"`
 }
 
 func prefixDifference(previous, summary deepSeekContextObservation) string {
@@ -499,22 +500,32 @@ func comparePrefix(previous, summary deepSeekContextObservation, historyOnly boo
 		return "provider_state"
 	case previous.Model != summary.Model:
 		return "model"
-	case !historyOnly && previous.NativeSearchTools != summary.NativeSearchTools:
+	case previous.NativeSearchTools != summary.NativeSearchTools:
 		return "hosted_search"
-	case !historyOnly && previous.ToolsHash != summary.ToolsHash:
+	case previous.ToolsHash != summary.ToolsHash:
 		return "tools"
 	case previous.SystemHash != summary.SystemHash:
 		return "system"
-	case !bytes.Equal(previous.Reasoning, summary.Reasoning):
+	case !historyOnly && !bytes.Equal(previous.Reasoning, summary.Reasoning):
 		return "reasoning"
-	case historyOnly && (!summaryToolsDisabled(summary) || previous.NonToolSurfaceHash == "" || previous.NonToolSurfaceHash != summary.NonToolSurfaceHash):
+	case historyOnly && (!summaryToolsDisabled(summary) || previous.SummarySurfaceHash == "" || previous.SummarySurfaceHash != summary.SummarySurfaceHash):
 		return "unsafe_or_changed_surface"
 	case !historyOnly && (previous.SurfaceHash == "" || previous.SurfaceHash != summary.SurfaceHash):
 		return "request_surface"
 	case !summary.PrefixInstructionLast || len(summary.MessageHashes) <= 1:
 		return "writer_instruction"
-	case !stringPrefix(summary.MessageHashes[:len(summary.MessageHashes)-1], previous.MessageHashes):
+	case len(previous.MessageHashes) == 0:
+		return "missing_business_input"
+	}
+	// An automatic cut can include the output just received after the last
+	// ordinary request. Only that complete native output may extend its input.
+	history := summary.MessageHashes[:len(summary.MessageHashes)-1]
+	n := min(len(history), len(previous.MessageHashes))
+	if !slices.Equal(previous.MessageHashes[:n], history[:n]) {
 		return "ordered_input"
+	}
+	if len(history) > n && !slices.Equal(history[n:], previous.NativeOutputHashes) {
+		return "native_output"
 	}
 	return ""
 }
@@ -529,9 +540,11 @@ func prefixSamples(records []deepSeekContextObservation) []prefixSample {
 		case "summary":
 			if record.Injected == "" {
 				difference := prefixDifference(last, record)
+				protected := comparePrefix(last, record, true)
 				samples = append(samples, prefixSample{
 					Business: last.Index, Summary: record.Index, Difference: difference,
-					Shared: difference == "", HistoryShared: comparePrefix(last, record, true) == "",
+					Shared: difference == "", HistoryShared: protected == "",
+					ProtectedDifference: protected,
 				})
 			}
 		}
@@ -573,8 +586,8 @@ func assertPrefixSamples(t *testing.T, records []deepSeekContextObservation, win
 		}
 	}
 	if requireShared && os.Getenv("REDEVEN_FLOWER_PREFIX_CONSTRUCTION") != "baseline" {
-		if len(samples) != 2 || !samples[0].matchesWriter() || len(records[samples[0].Summary].TailReceiptRoles) > 0 {
-			t.Fatalf("first summary did not share exactly the covered head: %+v", samples)
+		if len(samples) != 2 || !samples[0].matchesWriter() || !samples[1].matchesWriter() || len(records[samples[0].Summary].TailReceiptRoles) > 0 {
+			t.Fatalf("summary generations did not preserve the covered head: %+v", samples)
 		}
 	}
 	for _, sample := range samples {

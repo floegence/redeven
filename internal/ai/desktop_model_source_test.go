@@ -71,7 +71,7 @@ func TestDesktopModelSourceOverflowDoesNotDisconnectOtherRequests(t *testing.T) 
 
 func TestDesktopModelSourceRejectsIncompatibleFramesWithoutWaiting(t *testing.T) {
 	for _, peer := range []string{"runtime", "executor"} {
-		for _, version := range []string{"", "redeven-desktop-model-source-rpc-v1", "redeven-desktop-model-source-rpc-v2", "redeven-desktop-model-source-rpc-v3", "redeven-desktop-model-source-rpc-v4", "redeven-desktop-model-source-rpc-v5", "redeven-desktop-model-source-rpc-v6"} {
+		for _, version := range []string{"", "redeven-desktop-model-source-rpc-v1", "redeven-desktop-model-source-rpc-v2", "redeven-desktop-model-source-rpc-v3", "redeven-desktop-model-source-rpc-v4", "redeven-desktop-model-source-rpc-v5", "redeven-desktop-model-source-rpc-v6", "redeven-desktop-model-source-rpc-v7"} {
 			t.Run(peer+"/"+version, func(t *testing.T) {
 				served := make(chan error, 1)
 				ready := make(chan struct{})
@@ -103,7 +103,7 @@ func TestDesktopModelSourceRejectsIncompatibleFramesWithoutWaiting(t *testing.T)
 				}
 				defer conn.Close()
 				<-ready
-				if err := conn.WriteJSON(DesktopModelSourceRPCFrame{ProtocolVersion: version, Type: "result", ID: "waiting", Result: json.RawMessage(`{}`)}); err != nil {
+				if err := conn.WriteJSON(DesktopModelSourceRPCFrame{ProtocolVersion: version, Type: "pong", ID: "waiting"}); err != nil {
 					t.Fatal(err)
 				}
 				select {
@@ -1080,10 +1080,15 @@ func TestDesktopModelSourceExecutesCatalogWireNameWithOptionalEndpointKey(t *tes
 				PreviousState: &ModelGatewayState{ID: "old"}, ReusePolicy: &flprovider.RequestReusePolicy{ProviderStateAllowed: true},
 				CompactionConsumed: []Message{{Role: "user"}}, CompactionFragmented: []Message{{Role: "tool"}},
 			}
+			if _, _, _, err := executor.resolveTurn(t.Context(), compaction); err == nil {
+				t.Fatal("Desktop accepted an unauthorized hosted declaration")
+			}
+			compaction.WebSearchMode = providerWebSearchModeDisabled
+			compaction.PreviousState = nil
+			compaction.CompactionConsumed, compaction.CompactionFragmented = nil, nil
 			_, resolved, _, err := executor.resolveTurn(t.Context(), compaction)
-			if err != nil || resolved.Protocol != "" || len(resolved.Tools) != 0 || resolved.WebSearchMode != providerWebSearchModeDisabled ||
-				resolved.PreviousState != nil || resolved.ReusePolicy.ProviderStateAllowed || len(resolved.CompactionConsumed)+len(resolved.CompactionFragmented) != 0 {
-				t.Fatalf("Desktop accepted an incompatible summary surface: %v", err)
+			if err != nil || resolved.Protocol != "" || len(resolved.Tools) != 1 || resolved.Tools[0].Name != "inspect" || !resolved.Compaction {
+				t.Fatalf("Desktop lost its read-only catalog: %v", err)
 			}
 			compaction.ReusePolicy.PreferContinuation = true
 			if _, _, _, err := executor.resolveTurn(t.Context(), compaction); err == nil {

@@ -129,8 +129,8 @@ func (p *openAIProvider) StreamTurn(ctx context.Context, req ModelGatewayRequest
 
 // A provider configured for the OpenAI Responses protocol must honor
 // tool_choice=none. Generic compatible endpoints do not make this guarantee.
-func (p *openAIProvider) allowReadOnlyHostedTools(sample bool) bool {
-	return !p.chatGPT && (p.officialOpenAI || sample && p.providerType == "openai")
+func (p *openAIProvider) allowThreadSampleHostedTools() bool {
+	return !p.chatGPT && (p.officialOpenAI || p.providerType == "openai")
 }
 
 func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayRequest) (preparedModelGatewayTurn, error) {
@@ -143,18 +143,18 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 	if p == nil {
 		return nil, errors.New("nil provider")
 	}
-	if req.threadSample && req.PreviousState != nil && req.PreviousState.ReusePolicy != flprovider.StateReuseCanonicalHistory {
-		return nil, errors.New("thread sample requires canonical history")
+	if (req.Compaction || req.threadSample) && (req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation) {
+		return nil, errors.New("read-only requests cannot continue a provider response")
 	}
-	if req.Compaction || req.threadSample {
-		if req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation {
-			return nil, errors.New("read-only requests cannot continue a provider response")
+	if req.threadSample {
+		if req.PreviousState != nil && req.PreviousState.ReusePolicy != flprovider.StateReuseCanonicalHistory {
+			return nil, errors.New("thread sample requires canonical history")
 		}
 		chat := req.Protocol == "openai-chat-completions" || (req.Protocol == "" && p.forceChat)
 		if chat || p.googleInteractions != nil || p.chatGPT || p.providerType == "kimi_code" {
 			req.Tools = nil
 			req.WebSearchMode = providerWebSearchModeDisabled
-		} else if !p.allowReadOnlyHostedTools(req.threadSample) {
+		} else if !p.allowThreadSampleHostedTools() {
 			req.WebSearchMode = providerWebSearchModeDisabled
 		}
 	}
@@ -255,9 +255,27 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 	if err != nil {
 		return nil, err
 	}
-	inputItems, instructions, err := buildOpenAIResponsesInput(req.Messages, aliases, p.providerType == "kimi_code")
+	messages := req.Messages
+	var directive string
+	if req.Compaction && p.providerType == "openai" {
+		// The writer instruction belongs to the runtime. Keep it after the
+		// native cut, distinct from historical user requests for specific replies.
+		if len(messages) == 0 {
+			return nil, errors.New("missing compaction directive")
+		}
+		last := messages[len(messages)-1]
+		if last.Role != "user" || len(last.Content) != 1 || last.Content[0].Type != "text" || strings.TrimSpace(last.Content[0].Text) == "" {
+			return nil, errors.New("expected a final text compaction directive")
+		}
+		directive = last.Content[0].Text
+		messages = messages[:len(messages)-1]
+	}
+	inputItems, instructions, err := buildOpenAIResponsesInput(messages, aliases, p.providerType == "kimi_code")
 	if err != nil {
 		return nil, err
+	}
+	if directive != "" {
+		inputItems = append(inputItems, oresponses.ResponseInputItemParamOfMessage(directive, oresponses.EasyInputMessageRoleDeveloper))
 	}
 	if len(inputItems) == 0 {
 		inputItems = append(inputItems, oresponses.ResponseInputItemParamOfMessage("Continue.", oresponses.EasyInputMessageRoleUser))
@@ -273,7 +291,7 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 	decorateResponsesParams(&params, req.WebSearchMode, &tools)
 	if len(tools) > 0 {
 		params.Tools = tools
-		if (req.Compaction || req.threadSample) && !p.chatGPT && p.providerType != "kimi_code" {
+		if req.Compaction || req.threadSample {
 			params.ToolChoice.OfToolChoiceMode = param.NewOpt(oresponses.ToolChoiceOptionsNone)
 		}
 	}
@@ -864,6 +882,9 @@ func (p *openAIProvider) prepareChatTurn(ctx context.Context, req ModelGatewayRe
 	decorateChatCompletionParams(&params, req.WebSearchMode, &tools)
 	if len(tools) > 0 {
 		params.Tools = tools
+		if req.Compaction {
+			params.ToolChoice.OfAuto = openai.String("none")
+		}
 	}
 
 	model := req.Model
@@ -1124,6 +1145,9 @@ func (p *moonshotProvider) prepareTurn(ctx context.Context, req ModelGatewayRequ
 	decorateChatCompletionParams(&params, req.WebSearchMode, &tools)
 	if len(tools) > 0 {
 		params.Tools = tools
+		if req.Compaction {
+			params.ToolChoice.OfAuto = openai.String("none")
+		}
 	}
 
 	return newPreparedModelWire("moonshot", req.Model, flprovider.RequestFormatOpenAIChat, params, req, aliases, func(ctx context.Context, attempt ModelGatewayRequest, payload []byte, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
@@ -1392,6 +1416,9 @@ func (p *moonshotProvider) Turn(ctx context.Context, req ModelGatewayRequest) (M
 	decorateChatCompletionParams(&params, req.WebSearchMode, &tools)
 	if len(tools) > 0 {
 		params.Tools = tools
+		if req.Compaction {
+			params.ToolChoice.OfAuto = openai.String("none")
+		}
 	}
 
 	var httpResponse *http.Response

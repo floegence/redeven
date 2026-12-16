@@ -3,7 +3,7 @@ type: AI Runtime Contract
 title: Model provider surface and history
 tags: [ai, models, providers, history]
 lifecycle: contract
-reviewed_at: "2026-12-09"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ Floret owns provider history/rendering lineage; host supplies models/prompts/pol
 
 ## Tool argument ownership
 
-Floret validates/corrects schemas. Gateway/Desktop sourceRPCv7 preserves nonempty args_json including malformed/nonobject;v6 fenced before stream. Object adapters retain args,dual authority fails. Missing ID/args/incomplete stream=transport failure. Canonical rejection/paired feedback unchanged,no host repair/Activity;only valid call authorizes/questions/executes. Exhaustion retains effects/explicit Retry. [Names](tool-permission-runtime.md) shared across provider/execution/history,no alias/prompt rewrite.
+Floret validates/corrects schemas. Desktop Model Source RPC v8 preserves nonempty args_json including malformed and non-object values. Reject v7 and earlier before streaming. The executor validates the selected route's hosted capabilities, preserves authorized definitions and native replay input, and disables execution during [compaction](model-context-usage-and-compaction.md#foreground-summary). Object adapters retain args,dual authority fails. Missing ID/args/incomplete stream=transport failure. Canonical rejection/paired feedback unchanged,no host repair/Activity;only valid call authorizes/questions/executes. Exhaustion retains effects/explicit Retry. [Names](tool-permission-runtime.md) shared across provider/execution/history,no alias/prompt rewrite.
 
 ## Responses
 

@@ -869,6 +869,7 @@
       "compactionSummaryLimited": "Limite de requêtes atteinte",
       "compactionSummaryUnavailable": "Service temporairement indisponible",
       "compactionSummaryOutputLimit": "Limite de sortie atteinte",
+      "compactionSummaryInvalid": "Format de résumé incomplet",
       "compactionDividerCancelledDetail": "Compression arrêtée.",
       "compactionDividerFailedDetail": "Aucun résumé généré.",
       "compactionThreshold": "Entrée estimée ≈ {input} · Seuil de compression : {limit} tokens",

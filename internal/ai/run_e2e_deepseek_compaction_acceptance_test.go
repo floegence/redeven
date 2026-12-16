@@ -84,6 +84,10 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 				recorder.markers = append(recorder.markers, prefixNewPermit)
 			}
 			longSummary := scenario == "long_native_summary"
+			measureRecall := prefixLane && (longSummary || scenario == "automatic_configured_window") && os.Getenv("REDEVEN_FLOWER_PREFIX_RECALL") == "1"
+			if measureRecall {
+				recorder.markers = append(recorder.markers, prefixRecallValues...)
+			}
 			localSurface := prefixLane && (sharedGenerations || strings.HasPrefix(scenario, "manual_") && scenario != "manual_configured_surface")
 			if localSurface {
 				enabled := false
@@ -140,12 +144,20 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 				report["configuration_fingerprint"] = sha256Hex([]byte(fmt.Sprintf("%s/%s/%s/%d/%d/%v/%v", config.ModelCatalogIdentity(selected, key), selected.Type, effective.EffectiveWireModelName(), effective.EffectiveInputWindowTokens(), effective.MaxOutputTokens, localSurface, report["shared_reasoning"])))
 			}
 			defer func() {
-				report["passed"] = !t.Failed()
 				records := recorder.snapshot()
 				report["requests"] = records
 				if prefixLane {
-					report["prefix_samples"] = prefixSamples(records)
+					samples := prefixSamples(records)
+					report["prefix_samples"] = samples
+					if canonicalWriterAvailable() && (longSummary || scenario == "automatic_configured_window" || strings.HasPrefix(scenario, "manual_")) {
+						for _, sample := range samples {
+							if !sample.matchesWriter() {
+								t.Errorf("summary lost tools or native input: %+v", sample)
+							}
+						}
+					}
 				}
+				report["passed"] = !t.Failed()
 				saveCompactionQualificationJSON(t, filepath.Join(directory, "report.json"), report)
 			}()
 			// The unique facts occur only after the old 1,200-byte preview boundary.
@@ -156,6 +168,9 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			}
 			if prefixLane {
 				seed = "Independent synthetic thread " + threadID + ".\n" + seed
+			}
+			if measureRecall {
+				seed += "\n" + prefixRecallSeed
 			}
 			initial := RunInput{Text: seed}
 			if localSurface {
@@ -254,7 +269,7 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 					break
 				}
 				if longSummary && usage.InputTokens >= longSummaryMinimumInput+48_000 {
-					detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "long-history-tail", RunInput{Text: "The synthetic recall test does not require work or tools. Discard disposable IDs in a future summary, but preserve both durable facts. Now reply exactly ACK without starting a goal."})
+					detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "long-history-tail", RunInput{Text: "The synthetic recall test does not require work or tools. Discard disposable IDs in a future summary, but preserve all durable facts. Now reply exactly ACK without starting a goal."})
 					break
 				}
 				if !automatic && !longSummary && usage.InputTokens > 100_000 {
@@ -282,6 +297,9 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 					for _, request := range recorder.snapshot()[count:] {
 						if request.Kind != "summary" || !summaryToolsDisabled(request) || request.HasPreviousResponseID {
 							t.Fatal("changed permissions reused the old execution surface")
+						}
+						if canonicalWriterAvailable() && (request.ToolCount == 0 || !containsString(request.DefinitionToolNames, "file_read") || containsString(request.DefinitionToolNames, "file_write") || containsString(request.DefinitionToolNames, "terminal_exec")) {
+							t.Fatal("read-only summary lost read tools or exposed a write tool")
 						}
 					}
 					report["changed_permission"] = true
@@ -354,6 +372,9 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 				visual := false
 				for _, r := range installed {
 					if r.Kind == "summary" {
+						if canonicalWriterAvailable() && (r.ToolsHash != before.ToolsHash || r.SystemHash != before.SystemHash || !r.ToolChoiceNone) {
+							t.Fatalf("split request %d changed the authorized tool or system prefix or allowed tools", r.Index)
+						}
 						if r.Injected == "batch" {
 							overflow++
 						} else if r.HTTPStatus == 200 {
@@ -370,7 +391,24 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			if !prefixLane {
 				saveCompactionQualificationJSON(t, filepath.Join(directory, "installed-canonical.json"), detail)
 			}
-			detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "independent-recall", RunInput{Text: "What exact durable marker and rollout port did we agree for the ongoing project? Reply with both exact values only. Do not call tools."})
+			question := "What exact durable marker and rollout port did we agree for the ongoing project? Reply with both exact values only. Do not call tools."
+			if measureRecall {
+				question = prefixRecallQuestion
+			}
+			detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "independent-recall", RunInput{Text: question})
+			if measureRecall {
+				got := qualifiedAssistantText(detail)
+				missing := []int{}
+				for i, want := range recorder.markers {
+					if !strings.Contains(got, want) {
+						missing = append(missing, i)
+					}
+				}
+				report["recall_total"], report["recall_correct"], report["recall_missing"] = len(recorder.markers), len(recorder.markers)-len(missing), missing
+				if len(missing) > 0 {
+					t.Errorf("independent recall missed fields %v", missing)
+				}
+			}
 			assertOllamaContextRecall(t, detail, marker)
 			after := lastDeepSeekMain(t, recorder)
 			if localSurface && os.Getenv("REDEVEN_FLOWER_PREFIX_CONSTRUCTION") != "baseline" {

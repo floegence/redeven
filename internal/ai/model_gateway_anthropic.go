@@ -65,7 +65,7 @@ func (p *anthropicProvider) prepareTurn(ctx context.Context, req ModelGatewayReq
 	if state := req.PreviousState; state != nil {
 		request.PreviousState = &flprovider.State{ReusePolicy: state.ReusePolicy, Kind: state.Kind, ID: state.ID, Attributes: cloneStringMap(state.Attributes)}
 	}
-	for _, message := range req.Messages {
+	for _, message := range req.nativeSourceMessages() {
 		mapped := flprovider.Message{Role: flprovider.MessageRole(message.Role), Attribution: cloneMessageAttribution(message.Attribution)}
 		for _, part := range message.Content {
 			switch part.Type {
@@ -134,7 +134,8 @@ func (p *anthropicProvider) prepareTurn(ctx context.Context, req ModelGatewayReq
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := gateway.(flprovider.RequestPreparer).Prepare(ctx, request)
+	consumed, fragmented := req.splitNativeInput(&request)
+	prepared, err := prepareNativeRequest(ctx, gateway, request, req.Compaction, consumed, fragmented)
 	if err != nil {
 		return nil, err
 	}

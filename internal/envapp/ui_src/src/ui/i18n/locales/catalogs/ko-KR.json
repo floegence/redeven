@@ -5856,6 +5856,7 @@
       "compactionSummaryLimited": "요청 한도 도달",
       "compactionSummaryUnavailable": "일시적으로 서비스 사용 불가",
       "compactionSummaryOutputLimit": "출력 한도 도달",
+      "compactionSummaryInvalid": "요약 형식이 불완전합니다",
       "compactionDividerCancelledDetail": "압축이 중지되었습니다.",
       "compactionDividerFailedDetail": "요약이 생성되지 않았습니다.",
       "compactionThreshold": "예상 입력 ≈ {input} · 압축 기준: {limit} 토큰",

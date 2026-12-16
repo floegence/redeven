@@ -876,6 +876,7 @@
       "compactionSummaryLimited": "Достигнут лимит запросов",
       "compactionSummaryUnavailable": "Сервис временно недоступен",
       "compactionSummaryOutputLimit": "Достигнут лимит вывода",
+      "compactionSummaryInvalid": "Неполный формат сводки",
       "compactionDividerCancelledDetail": "Сжатие остановлено.",
       "compactionDividerFailedDetail": "Сводка не создана.",
       "compactionThreshold": "Оценка ввода ≈ {input} · Порог сжатия: {limit} токенов",

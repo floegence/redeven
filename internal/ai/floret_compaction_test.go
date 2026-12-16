@@ -111,7 +111,7 @@ func TestCompactionResponsesNativeWire(t *testing.T) {
 		}
 		received := <-bodies
 		arr := items(received)
-		if len(arr) != len(ref)+1 || !bytes.Contains(arr[len(ref)], []byte("task-summary")) || received["previous_response_id"] != nil || !bytes.Equal(received["instructions"], original["instructions"]) {
+		if len(arr) != len(ref)+1 || !bytes.Contains(arr[len(ref)], []byte("task-summary")) || !bytes.Contains(arr[len(ref)], []byte(`"role":"developer"`)) || received["previous_response_id"] != nil || !bytes.Equal(received["instructions"], original["instructions"]) {
 			t.Fatal("wrong input shape")
 		}
 		for j := range ref {
@@ -122,12 +122,8 @@ func TestCompactionResponsesNativeWire(t *testing.T) {
 		if string(received["tool_choice"]) != "\"none\"" {
 			t.Fatalf("tool execution allowed: %s", received["tool_choice"])
 		}
-		if official {
-			if !bytes.Equal(received["tools"], original["tools"]) || !bytes.Contains(received["tools"], []byte("web_search")) {
-				t.Fatal("tool policy lost")
-			}
-		} else if bytes.Contains(received["tools"], []byte("web_search")) || bytes.Contains(received["include"], []byte("web_search")) {
-			t.Fatal("unverified route gained hosted search")
+		if !bytes.Equal(received["tools"], original["tools"]) || !bytes.Equal(received["include"], original["include"]) || !bytes.Contains(received["tools"], []byte("web_search")) {
+			t.Fatal("summary changed tool declarations or native search settings")
 		}
 		t.Logf("HTTP verified official=%v, matching native prefix items=%d", official, len(ref))
 	}
@@ -148,7 +144,7 @@ func TestCompactionResponsesNativeWire(t *testing.T) {
 	}
 }
 
-func TestCompactionAdapterRestrictsToolsBeforeTransportAndFreezesReplay(t *testing.T) {
+func TestCompactionAdapterPreservesToolsDisablesExecutionAndFreezesReplay(t *testing.T) {
 	for _, official := range []bool{false, true} {
 		base, err := newProviderAdapter("openai", "https://example.invalid/v1", "fixture", nil)
 		if err != nil {
@@ -174,7 +170,7 @@ func TestCompactionAdapterRestrictsToolsBeforeTransportAndFreezesReplay(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !req.ReusePolicy.ProviderStateAllowed || len(req.HostedTools) != 1 || bytes.Contains(fields["tools"], []byte("web_search")) != official || string(fields["tool_choice"]) != "\"none\"" {
+		if !req.ReusePolicy.ProviderStateAllowed || len(req.HostedTools) != 1 || !bytes.Contains(fields["tools"], []byte("web_search")) || string(fields["tool_choice"]) != "\"none\"" {
 			t.Fatal("tool permissions or immutable request changed")
 		}
 		if err := prepared.Close(); err != nil {
@@ -361,7 +357,7 @@ func runHostedCompaction(t *testing.T, interrupt bool) {
 			t.Fatal("continuation did not use only the completed summary")
 		}
 	}
-	if !bytes.Contains(ordinary["tools"], []byte("web_search")) || bytes.Contains(writer["tools"], []byte("web_search")) ||
+	if !bytes.Contains(ordinary["tools"], []byte("web_search")) || !bytes.Equal(ordinary["tools"], writer["tools"]) ||
 		!bytes.Contains(writer["tools"], []byte("inspect")) || string(writer["tool_choice"]) != `"none"` || writer["previous_response_id"] != nil {
 		t.Fatal("compatible endpoint did not restrict tools and continuation before dispatch")
 	}
@@ -379,4 +375,138 @@ func runHostedCompaction(t *testing.T, interrupt bool) {
 		t.Fatal("summary lost the search receipt, system prompt or trailing directive")
 	}
 	t.Logf("verified %d exact native items and one writer directive in %d requests", len(after)-1, sent.Load())
+}
+
+func TestDesktopCompactionPreservesNativeInput(t *testing.T) {
+	for _, tc := range []struct{ provider, model string }{{"deepseek", "deepseek-flash"}, {"openai", "gpt-5-mini"}, {"google", "gemini-3.8-flash"}} {
+		t.Run(tc.provider, func(t *testing.T) {
+			bodies := make(chan frozenWireFields, 4)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var body frozenWireFields
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+					return
+				}
+				bodies <- body
+				w.Header().Set("Content-Type", "text/event-stream")
+				if tc.provider == "google" {
+					fmt.Fprint(w, `data: {"event_type":"interaction.completed","interaction":{"id":"i","status":"completed","steps":[{"type":"thought","signature":"signed-1"},{"type":"model_output","content":[{"type":"text","text":"answer"}]}]}}`+"\n\n")
+					return
+				}
+				fmt.Fprint(w, `data: {"type":"response.completed","response":{"id":"resp","status":"completed","output":[{"type":"message","id":"signed-1","role":"assistant","content":[{"type":"output_text","text":"answer"}]}]}}`+"\n\n")
+			}))
+			defer srv.Close()
+			base := srv.URL
+			if tc.provider == "google" {
+				base += "/v1beta"
+			}
+			gw := desktopContinuationGateway(t, tc.provider, tc.model, base, false)
+			user := func(text string) flprovider.Message { return flprovider.Message{Role: flprovider.RoleUser, Text: text} }
+			req := flprovider.Request{RunID: "compact", PromptScopeID: "scope", MaxOutputTokens: 2048, ReusePolicy: &flprovider.RequestReusePolicy{ProviderStateAllowed: true}, Messages: []flprovider.Message{user("original")}, Tools: []fltools.ToolDefinition{{Name: "inspect", Description: "inspect the target", InputSchema: fltools.StrictObject(map[string]any{}, []string{})}}}
+			send := func(summary bool, consumed []flprovider.Message) frozenWireFields {
+				t.Helper()
+				var prepared flprovider.PreparedRequest
+				var err error
+				if summary {
+					prepared, err = gw.PrepareCompaction(t.Context(), req, consumed, nil)
+				} else {
+					prepared, err = gw.Prepare(t.Context(), req)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer prepared.Close()
+				events, err := prepared.Stream(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				for ev := range events {
+					if ev.Err != nil {
+						t.Fatal(ev.Err)
+					}
+					if ev.ResponseState != nil {
+						if summary {
+							t.Fatal("summary published state")
+						}
+						req.PreviousState = ev.ResponseState
+					}
+				}
+				return <-bodies
+			}
+			send(false, nil)
+			if req.PreviousState == nil {
+				t.Fatal("missing native fixture")
+			}
+			req.Messages = append(req.Messages, flprovider.Message{Role: flprovider.RoleAssistant, Text: "answer"}, user("retained"))
+			normal := send(false, nil)
+			req.Messages[2] = user("summary directive")
+			first := send(true, nil)
+			req.Messages[0] = user("checkpoint")
+			later := send(true, []flprovider.Message{user("original")})
+			var expected []json.RawMessage
+			if err := json.Unmarshal(normal["input"], &expected); err != nil || len(expected) < 3 || !bytes.Contains(normal["input"], []byte("signed-1")) {
+				t.Fatal("missing native ordinary input")
+			}
+			for i, q := range []frozenWireFields{first, later} {
+				disabled := string(q["tool_choice"]) == `"none"` || bytes.Contains(q["generation_config"], []byte(`"tool_choice":"none"`))
+				if !disabled || len(q["tools"]) == 0 || !bytes.Equal(normal["tools"], q["tools"]) || q["previous_response_id"] != nil {
+					t.Fatal("RPC changed declarations or enabled execution")
+				}
+				var got []json.RawMessage
+				if err := json.Unmarshal(q["input"], &got); err != nil || len(got) != len(expected) || !reflect.DeepEqual(got[i:len(got)-1], expected[i:len(expected)-1]) || !bytes.Contains(got[len(got)-1], []byte("summary directive")) {
+					t.Fatalf("RPC changed native range for batch %d", i+1)
+				}
+				if i == 1 && (!bytes.Contains(got[0], []byte("checkpoint")) || bytes.Contains(q["input"], []byte("original"))) {
+					t.Fatal("consumed input leaked into later batch")
+				}
+			}
+		})
+	}
+}
+
+func TestCompactionChatPreservesToolCatalogAndHistory(t *testing.T) {
+	for _, providerType := range []string{"openai_compatible", "moonshot"} {
+		t.Run(providerType, func(t *testing.T) {
+			gateway, err := newProviderAdapter(providerType, "https://example.invalid/v1", "fixture", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			prepare := func(req ModelGatewayRequest) frozenWireFields {
+				t.Helper()
+				turn, err := gateway.(modelGatewayRequestPreparer).prepareTurn(t.Context(), req)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer turn.Close()
+				fields, err := readFrozenWireFields(turn.(*preparedModelWire).payload)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return fields
+			}
+			q := ModelGatewayRequest{
+				Model: "fixture", Protocol: "openai-chat-completions",
+				ReusePolicy: &flprovider.RequestReusePolicy{},
+				Messages: []Message{
+					{Role: "system", Content: []ContentPart{{Type: "text", Text: "system"}}},
+					{Role: "user", Content: []ContentPart{{Type: "text", Text: "project"}}},
+				},
+				Tools: []ToolDef{
+					{Name: "inspect", Description: "read", InputSchema: []byte(`{"type":"object","properties":{}}`)},
+					{Name: "describe", Description: "explain", InputSchema: []byte(`{"type":"object","properties":{}}`)},
+				},
+			}
+			ordinary := prepare(q)
+			q.Compaction = true
+			q.Messages = append(q.Messages, Message{Role: "user", Content: []ContentPart{{Type: "text", Text: "summary"}}})
+			summary := prepare(q)
+			if !bytes.Contains(ordinary["tools"], []byte("inspect")) || !bytes.Equal(ordinary["tools"], summary["tools"]) || string(ordinary["tool_choice"]) == `"none"` || string(summary["tool_choice"]) != `"none"` {
+				t.Fatal("tool definitions or execution policy changed")
+			}
+			head := bytes.TrimSuffix(ordinary["messages"], []byte("]"))
+			if len(head) == 0 || !bytes.HasPrefix(summary["messages"], append(bytes.Clone(head), ',')) {
+				t.Fatal("summary changed the original chat messages")
+			}
+		})
+	}
 }

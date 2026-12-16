@@ -35,7 +35,7 @@ import (
 
 const (
 	DesktopModelSourceProviderType      = "desktop_model_source"
-	DesktopModelSourceProtocolVersion   = "redeven-desktop-model-source-rpc-v7"
+	DesktopModelSourceProtocolVersion   = "redeven-desktop-model-source-rpc-v8"
 	DesktopModelSourceDefaultSource     = "desktop_local_environment"
 	desktopModelSourceModelIDPrefix     = "desktop:model_"
 	defaultDesktopModelSourceRPCTimeout = 30 * time.Second
@@ -305,6 +305,7 @@ type desktopModelSourcePreparedOperation struct {
 }
 
 type desktopModelSourceRegistryEntry struct {
+	ModelName     string
 	Model         DesktopModelSourceModel
 	ProviderID    string
 	WireModelName string
@@ -2090,18 +2091,15 @@ func (e *desktopModelSourceExecutor) resolveTurn(ctx context.Context, req ModelG
 		if req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation {
 			return nil, req, providerType, errors.New("compaction cannot continue a provider response")
 		}
-		// The server chooses the transport. A caller cannot grant tools or
-		// select a different protocol for a summary through the RPC envelope.
-		req.Tools = nil
-		req.WebSearchMode = providerWebSearchModeDisabled
+		// The server selects the ordinary transport and validates the hosted
+		// declaration against its own current model profile. Local schemas are
+		// historical input, with execution disabled by the protocol adapter.
 		req.Protocol = ""
-		wire, ok := adapter.(*openAIProvider)
-		if !ok || wire.forceChat || wire.googleInteractions != nil || wire.providerType == "kimi_code" {
-			req.PreviousState = nil
-			req.CompactionConsumed, req.CompactionFragmented = nil, nil
-			policy := *req.ReusePolicy
-			policy.ProviderStateAllowed = false
-			req.ReusePolicy = &policy
+		if req.WebSearchMode != "" && req.WebSearchMode != providerWebSearchModeDisabled {
+			allowed := resolveProviderWebSearchCapability(entry.ProviderCfg, entry.ModelName)
+			if !allowed.HostedTool() || allowed.Mode != req.WebSearchMode {
+				return nil, req, providerType, errors.New("summary search declaration is unavailable for the selected Desktop model")
+			}
 		}
 	}
 	return adapter, req, providerType, nil
@@ -2299,6 +2297,7 @@ func buildDesktopModelSourceModelSnapshot(cfg *config.AIConfig, secretStore *set
 			}
 			out.Models = append(out.Models, model)
 			registry[publicID] = desktopModelSourceRegistryEntry{
+				ModelName:     modelName,
 				Model:         model,
 				ProviderID:    providerID,
 				WireModelName: m.EffectiveWireModelName(),

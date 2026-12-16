@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-15: Use the Floret v7.166.2 native writer through v7.167.0 and Desktop Model Source RPC v8 for [read-only compaction](ai/model-context-usage-and-compaction.md#foreground-summary) with [native prefix and recall checks](operations/flower-compaction-qualification.md#evidence).
+
 - 2026-12-15: Adopt Floret v7.167.0 for [read-only composer predictions](ai/model-request-reuse.md#composer-predictions) with verified native history and prompt cache reporting.
 
 - 2026-12-15: Specify [manual disclosure contraction](ui/flower-turn-process-disclosure.md#placement-and-motion) and when [live following](ui/flower-streaming-stability.md#shared-conversation-presentation) resumes after partial scrolling.

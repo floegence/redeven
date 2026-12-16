@@ -85,7 +85,7 @@ func (p *deepSeekProvider) prepareTurn(ctx context.Context, req ModelGatewayRequ
 	if state := req.PreviousState; state != nil {
 		request.PreviousState = &flprovider.State{ReusePolicy: state.ReusePolicy, Kind: state.Kind, ID: state.ID, Attributes: cloneStringMap(state.Attributes)}
 	}
-	for _, message := range req.Messages {
+	for _, message := range req.nativeSourceMessages() {
 		mapped := flprovider.Message{Role: flprovider.MessageRole(message.Role), Attribution: cloneMessageAttribution(message.Attribution)}
 		for _, part := range message.Content {
 			switch part.Type {
@@ -135,11 +135,8 @@ func (p *deepSeekProvider) prepareTurn(ctx context.Context, req ModelGatewayRequ
 		}
 		request.Tools = append(request.Tools, fltools.ToolDefinition{Name: tool.Name, Description: tool.Description, InputSchema: schema, Strict: p.strictTools, Annotations: map[string]any{"source": tool.Source, "namespace": tool.Namespace, "canonical_name": tool.Name}})
 	}
-	preparer, ok := gateway.(flprovider.RequestPreparer)
-	if !ok {
-		return nil, errors.New("DeepSeek transport cannot prepare its request")
-	}
-	prepared, err := preparer.Prepare(ctx, request)
+	consumed, fragmented := req.splitNativeInput(&request)
+	prepared, err := prepareNativeRequest(ctx, gateway, request, req.Compaction, consumed, fragmented)
 	if err != nil {
 		return nil, err
 	}

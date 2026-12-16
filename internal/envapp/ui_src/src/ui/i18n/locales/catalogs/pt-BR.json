@@ -5856,6 +5856,7 @@
       "compactionSummaryLimited": "Limite de solicitações atingido",
       "compactionSummaryUnavailable": "Serviço temporariamente indisponível",
       "compactionSummaryOutputLimit": "Limite de saída atingido",
+      "compactionSummaryInvalid": "Formato de resumo incompleto",
       "compactionDividerCancelledDetail": "Compactação interrompida.",
       "compactionDividerFailedDetail": "Nenhum resumo foi gerado.",
       "compactionThreshold": "Entrada estimada ≈ {input} · Limite de compactação: {limit} tokens",

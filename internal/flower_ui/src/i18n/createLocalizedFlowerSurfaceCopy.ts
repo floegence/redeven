@@ -893,6 +893,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
         summaryLimited: t(i18n, k('chat.compactionSummaryLimited')),
         summaryUnavailable: t(i18n, k('chat.compactionSummaryUnavailable')),
         summaryOutputLimit: t(i18n, k('chat.compactionSummaryOutputLimit')),
+        summaryInvalid: t(i18n, k('chat.compactionSummaryInvalid')),
         batch: (batch) => t(i18n, k('chat.compactionSummaryBatch'), { batch }),
         cancelledDetail: t(i18n, k('chat.compactionDividerCancelledDetail')),
         failedDetail: t(i18n, k('chat.compactionDividerFailedDetail')),

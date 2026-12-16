@@ -42,6 +42,7 @@ def summarize(root):
                 if evidence["business"] != before[-1]["Index"] or evidence["summary"] != requests[first]["Index"]:
                     raise ValueError("Paired requests do not match wire evidence")
                 samples.append({"sample": number, "shared": evidence["shared"],
+                                "history_shared": evidence.get("history_shared"),
                                 "business_reasoning": before[-1]["Reasoning"], "summary_reasoning": requests[first]["Reasoning"],
                                 "cold": metrics(before[0]), "warm": metrics(before[-1]),
                                 "summary": metrics(requests[first]), "next_1": metrics(after[0]),
@@ -60,8 +61,9 @@ def summarize(root):
 def report_matrix(root, paired):
     lines = ["# Flower prefix compaction: live results", "", "[Build and module identity](build.txt) · [Exit status](result.txt) · [Resource release](cleanup.txt)", "",
              paired["scope"], "", "Injected requests are not upstream completions. Unknown billing and cache writes are not zero. Wire differences are observed, not inferred engine decisions. Host code and reasoning settings can differ; latency, output and cost differences cannot be attributed solely to caching."]
+    lines.extend(["", "Protected matches compare the ordinary request with the summary head, including ordered tools, system instructions and native history. Full matches also include reasoning and tool choice. Later batches start with a checkpoint, so they can differ from the ordinary head."])
     for route, builds in paired["routes"].items():
-        lines.extend(["", f"## {route} · release", "", "| Case | Result | Shared / upstream | Wire evidence in order | Peak summary input | Injected | Window | Minimum spare¹ |", "|---|---|---:|---|---:|---:|---:|---:|"])
+        lines.extend(["", f"## {route} · release", "", "| Case | Result | Protected | Full | First wire difference | Protected difference | Peak summary input | Injected | Window | Minimum spare¹ |", "|---|---|---:|---:|---|---|---:|---:|---:|---:|"])
         for case in sorted((root / "release" / route).glob("*/report.json")):
             data = json.loads(case.read_text())
             requests = data["requests"]
@@ -71,15 +73,19 @@ def report_matrix(root, paired):
             status = "PASS" if data["passed"] else "FAIL"
             evidence = prefix_samples(data)
             shared = sum(sample["shared"] for sample in evidence)
+            history = [sample.get("history_shared") for sample in evidence]
+            protected = "unknown" if None in history else f"{sum(history)}/{len(history)}"
+            differences = ", ".join(sample.get("protected_difference", "—") for sample in evidence) or "—"
             wire = ", ".join(sample.get("first_wire_difference", "shared") for sample in evidence) or "—"
             peak = max((r["InputTokens"] for r in summaries), default="—")
-            lines.append(f"| [{data['scenario']}]({case.relative_to(root)}) | {status} | {shared}/{len(summaries)} | {wire} | {peak} | {sum(bool(r.get('injected')) for r in requests)} | {window} | {spare if spare is not None else '—'} |")
-        lines.extend(["", "| Construction | Sample | Shared prefix | Summary input | Cache read | Total output | Summary ms | Next 1 ms | Next 2 ms |", "|---|---|---|---:|---:|---:|---:|---:|---:|"])
+            lines.append(f"| [{data['scenario']}]({case.relative_to(root)}) | {status} | {protected} | {shared}/{len(evidence)} | {wire} | {differences} | {peak} | {sum(bool(r.get('injected')) for r in requests)} | {window} | {spare if spare is not None else '—'} |")
+        lines.extend(["", "| Construction | Sample | Protected | Full | Summary input | Cache read | Total output | Summary ms | Next 1 ms | Next 2 ms |", "|---|---|---|---|---:|---:|---:|---:|---:|---:|"])
         for build, result in builds.items():
-            for sample in result["samples"] + [dict(result["medians"], sample="median", shared="—")]:
+            for sample in result["samples"] + [dict(result["medians"], sample="median", shared="—", history_shared="—")]:
                 summary = sample["summary"]
+                protected = sample["history_shared"] if sample["history_shared"] is not None else 'unknown'
                 cached = summary["cache_read"] if summary["cache_read"] is not None else 'unknown'
-                lines.append(f"| {build} | {sample['sample']} | {sample['shared']} | {summary['input']} | {cached} | {summary['output']} | {summary['elapsed_ms']} | {sample['next_1']['elapsed_ms']} | {sample['next_2']['elapsed_ms']} |")
+                lines.append(f"| {build} | {sample['sample']} | {protected} | {sample['shared']} | {summary['input']} | {cached} | {summary['output']} | {summary['elapsed_ms']} | {sample['next_1']['elapsed_ms']} | {sample['next_2']['elapsed_ms']} |")
     lines.extend(["", "¹ Effective window − native input − wire output cap − safety margin. For the complete cold/warm request, summary and both post-install requests, see [paired native measurements](paired-samples.json). Three samples are not a reliable p95 or a monetary savings estimate."])
     (root / "matrix.md").write_text("\n".join(lines) + "\n")
 

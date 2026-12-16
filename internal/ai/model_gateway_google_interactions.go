@@ -140,7 +140,13 @@ func (p *openAIProvider) prepareGoogleInteractionsTurn(ctx context.Context, requ
 		}
 		return part, nil
 	}
-	prepared, err := bridge.Prepare(ctx, providerRequest)
+	var prepared flprovider.PreparedRequest
+	if request.Compaction {
+		consumed, fragmented := request.splitNativeInput(&providerRequest)
+		prepared, err = bridge.PrepareCompaction(ctx, providerRequest, consumed, fragmented)
+	} else {
+		prepared, err = bridge.Prepare(ctx, providerRequest)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +189,7 @@ func googleInteractionsProviderRequest(request ModelGatewayRequest) (flprovider.
 		})
 	}
 	attachments := make(map[string]ContentPart)
-	for messageIndex, message := range request.Messages {
+	for messageIndex, message := range request.nativeSourceMessages() {
 		converted := flprovider.Message{Role: flprovider.MessageRole(message.Role), Attribution: cloneMessageAttribution(message.Attribution)}
 		var toolResult *flprovider.ToolResult
 		var toolResultAttachments []flprovider.Attachment

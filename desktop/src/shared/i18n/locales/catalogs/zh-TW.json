@@ -869,6 +869,7 @@
       "compactionSummaryLimited": "請求頻率受限",
       "compactionSummaryUnavailable": "服務暫時無法使用",
       "compactionSummaryOutputLimit": "已達輸出上限",
+      "compactionSummaryInvalid": "摘要格式不完整",
       "compactionDividerCancelledDetail": "壓縮已停止。",
       "compactionDividerFailedDetail": "未產生壓縮摘要。",
       "compactionThreshold": "預估輸入 ≈ {input} · 壓縮門檻 {limit} tokens",
