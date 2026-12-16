@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-15: Adopt Floret v7.167.0 for [read-only composer predictions](ai/model-request-reuse.md#composer-predictions) with verified native history and prompt cache reporting.
+
 - 2026-12-15: Specify [manual disclosure contraction](ui/flower-turn-process-disclosure.md#placement-and-motion) and when [live following](ui/flower-streaming-stability.md#shared-conversation-presentation) resumes after partial scrolling.
 
 - 2026-12-15: Cover [minimum access checks, file review, refusal handling and live sandbox qualification](ai/tool-permission-runtime.md#workspace-access).
