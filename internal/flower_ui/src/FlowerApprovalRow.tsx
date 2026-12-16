@@ -1,6 +1,6 @@
 import { Dynamic } from 'solid-js/web';
 import { FeedbackIndicator, Button } from '@floegence/floe-webapp-core/ui';
-import { For, Show, createEffect, createSignal, createUniqueId, on, onCleanup, onMount, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { AlertCircle, Check, Copy, Eye, Globe, Pencil, Shield, Terminal } from '@floegence/floe-webapp-core/icons';
 import { FlowerAccessHint } from './FlowerAccessHint';
 import type { FlowerApprovalAction } from './contracts/flowerSurfaceContracts';
@@ -83,6 +83,9 @@ export function FlowerApprovalRow(props: Readonly<{
   onDecide: (approved: boolean) => void;
 }>) {
   const id = createUniqueId();
+  const feedbackEntries = createMemo(() => props.error
+    ? [{ id: 'approval', severity: 'error' as const, summary: props.error }]
+    : []);
   const [expanded, setExpanded] = createSignal(false);
   const [truncated, setTruncated] = createSignal(false);
   let row: HTMLElement | undefined;
@@ -131,7 +134,7 @@ export function FlowerApprovalRow(props: Readonly<{
     </div>
     <div class="flower-approval-actions" classList={{ 'flower-approval-queue-footer': Boolean(props.controls) }} data-flower-approval-actions-row="true">
       <Show when={props.controls} keyed>{render => render()}</Show>
-      <FeedbackIndicator label={props.presentation.operationLabel} closeLabel={props.copy.feedbackClose} restoreFocus={() => row} entries={props.error ? [{ id: 'approval', severity: 'error', summary: props.error }] : []} />
+      <FeedbackIndicator label={props.presentation.operationLabel} closeLabel={props.copy.feedbackClose} restoreFocus={() => row} entries={feedbackEntries()} />
       <FlowerApprovalDecisionActions label={props.presentation.operationLabel} rejectLabel={props.copy.toolApprovalReject}
         approveLabel={props.presentation.access?.approve ?? props.copy.toolApprovalApprove} rejectAriaLabel={props.copy.toolApprovalRejectAction(props.presentation.operationLabel, props.subtaskLabel)}
         approveAriaLabel={props.presentation.access?.approve ? `${props.presentation.access.approve} · ${props.presentation.operationLabel}${props.subtaskLabel}` : props.copy.toolApprovalApproveAction(props.presentation.operationLabel, props.subtaskLabel)}
