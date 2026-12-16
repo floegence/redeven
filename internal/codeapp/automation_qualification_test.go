@@ -89,19 +89,13 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 	}
 	owner := automation.Owner{User: "acceptance-user", Environment: local.LocalEnvironmentPublicID}
 	storePath := filepath.Join(root, "workflows.sqlite")
-	plansPath := filepath.Join(root, "schedules.sqlite")
 	var store *automation.Store
-	var plans *schedule.Store
 	var ready *aiReadinessController
 	var executor *automationExecutor
 	var engine *automation.Engine
 	var schedules *automation.Schedules
 	open := func() {
 		store, err = automation.Open(storePath)
-		if err != nil {
-			t.Fatal(err)
-		}
-		plans, err = schedule.Open(plansPath)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -112,16 +106,12 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 		waitForAIReadinessState(t, ready, appserver.AIReadinessReady)
 		executor = &automationExecutor{provider: ready, store: store, configPath: configPath}
 		engine = &automation.Engine{Store: store, Executor: executor}
-		schedules = &automation.Schedules{Store: store, Plans: plans, Authorize: executor.Authorize}
+		schedules = &automation.Schedules{Store: store, Authorize: executor.Authorize}
 	}
 	closeAll := func() {
 		if ready != nil {
 			_ = ready.Close()
 			ready = nil
-		}
-		if plans != nil {
-			_ = plans.Close()
-			plans = nil
 		}
 		if store != nil {
 			_ = store.Close()
@@ -203,27 +193,19 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		claims, e := plans.Tick(ctx, plan.NextAt.Add(time.Millisecond), false, 10)
-		if e != nil || len(claims) != 1 {
+		if e = schedules.Tick(ctx, plan.NextAt.Add(time.Millisecond), false); e != nil {
+			t.Fatal(e)
+		}
+		claims, e := schedules.Claims(ctx, owner, w.ID)
+		if e != nil || len(claims) != 1 || claims[0].Reference == "" {
 			t.Fatal(claims, e)
 		}
-		receipt, e := schedules.Submit(ctx, claims[0])
-		if e != nil {
-			t.Fatal(e)
-		}
-		// Crash boundary: admission exists but scheduler never receives Accept.
+		receipt := claims[0]
 		closeAll()
 		open()
-		retained, e := plans.Claims(ctx, claims[0].Owner, w.ID)
-		if e != nil || len(retained) != 1 || retained[0].State != "unknown" {
+		retained, e := schedules.Claims(ctx, owner, w.ID)
+		if e != nil || len(retained) != 1 || retained[0].Reference != receipt.Reference {
 			t.Fatal("claim not recovered", e)
-		}
-		observed, e := schedules.Inspect(ctx, retained[0])
-		if e != nil || observed.Reference != receipt.Reference {
-			t.Fatal("admission not reconciled", e)
-		}
-		if e = plans.Accept(ctx, claims[0].Owner, claims[0].ID, observed.Reference); e != nil {
-			t.Fatal(e)
 		}
 		if e = schedules.Pause(ctx, owner, w.ID); e != nil {
 			t.Fatal(e)
@@ -302,17 +284,11 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 	if err = store.Revoke(ctx, owner, inspectionFlow.ID); err != nil {
 		t.Fatal(err)
 	}
-	originalClaims, _ := plans.Claims(ctx, schedule.Owner{Kind: "redeven.automation", Subject: owner.User, Environment: owner.Environment}, inspectionFlow.ID)
-	if err = plans.Resolve(ctx, originalClaims[0].Owner, originalClaims[0].ID, "completed", time.Now()); err != nil {
+	if err = schedules.Tick(ctx, plan.NextAt.Add(time.Millisecond), false); err != nil {
 		t.Fatal(err)
 	}
-	claims, err := plans.Tick(ctx, plan.NextAt.Add(time.Millisecond), false, 10)
-	if err != nil || len(claims) != 1 {
-		t.Fatal(claims, err)
-	}
-	receipt, err := schedules.Submit(ctx, claims[0])
-	if err != nil || receipt.Outcome != "not_committed" {
-		t.Fatal("revoked schedule admitted", receipt, err)
+	if got, err := schedules.Claims(ctx, owner, inspectionFlow.ID); err != nil || len(got) != 1 {
+		t.Fatal("revoked schedule admitted", got, err)
 	}
 	if out := os.Getenv("REDEVEN_AUTOMATION_REPORT_DIR"); out != "" {
 		if err = os.MkdirAll(out, 0700); err != nil {

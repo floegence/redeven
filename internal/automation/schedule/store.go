@@ -64,6 +64,9 @@ func OpenWithPreviousLedger(path string, previous PreviousLedger) (*Store, error
 	return s, nil
 }
 func (s *Store) Close() error {
+	if s.lease == nil {
+		return nil
+	}
 	s.closeOnce.Do(func() { s.closeErr = errors.Join(s.db.Close(), s.lease.Release()) })
 	return s.closeErr
 }
@@ -223,8 +226,8 @@ func (s *Store) Put(ctx context.Context, p Plan, expected int64, now time.Time) 
 	}
 	p.Revision = expected + 1
 	p.NextAt = time.Time{}
-	if p.Enabled {
-		next, e := p.Cadence.Next(now)
+	if p.Enabled && p.Mode == "" {
+		next, e := p.Cadence.Next(now.Truncate(time.Millisecond))
 		if e != nil {
 			return Plan{}, e
 		}
@@ -264,11 +267,11 @@ func (s *Store) Put(ctx context.Context, p Plan, expected int64, now time.Time) 
 
 const claimFields = `id,plan_id,revision,owner,due,state,payload,reference,outcome`
 
-func scanClaim(rows *sql.Rows) (Claim, error) {
+func scanClaim(rows *sql.Rows, extra ...any) (Claim, error) {
 	var c Claim
 	var owner, payload string
 	var due int64
-	if err := rows.Scan(&c.ID, &c.PlanID, &c.PlanRevision, &owner, &due, &c.State, &payload, &c.Reference, &c.Outcome); err != nil {
+	if err := rows.Scan(append([]any{&c.ID, &c.PlanID, &c.PlanRevision, &owner, &due, &c.State, &payload, &c.Reference, &c.Outcome}, extra...)...); err != nil {
 		return Claim{}, err
 	}
 	if err := json.Unmarshal([]byte(owner), &c.Owner); err != nil || owner != c.Owner.key() {

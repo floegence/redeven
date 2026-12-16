@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/floegence/redeven/internal/filesystemscope"
 )
 
 // ResolveRepositoryIdentity resolves and admits an identity before exposing it.
@@ -161,7 +163,7 @@ func canonicalPathIdentity(path string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	identity, err := stableFileIdentity(info)
+	identity, err := filesystemscope.StableFileIdentity(info)
 	if err != nil {
 		return "", "", err
 	}

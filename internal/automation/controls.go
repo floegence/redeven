@@ -33,38 +33,59 @@ func groupCapacity(r Run, n Node) bool {
 	}
 	return true
 }
-func conditionMatch(r Run, c *Condition) bool {
+func conditionMatch(r Run, c *Condition) (bool, bool) {
 	if c == nil {
-		return false
+		return false, false
 	}
 	values := latestAttempts(r, c.NodeID)
-	if len(values) != 1 {
-		return false
+	if len(values) != 1 || values[0].State != "completed" || values[0].Stale {
+		return false, false
 	}
+	result := values[0].Result
+	if n, ok := r.Node(c.NodeID); ok && n.Kind == "trigger" {
+		var receipt map[string]json.RawMessage
+		if json.Unmarshal(result, &receipt) != nil || receipt == nil {
+			return false, false
+		}
+		if _, ok := receipt["input_ref"]; ok {
+			receipt["input"] = r.Input
+			result = json.RawMessage(jsonText(receipt))
+		}
+	}
+	if !json.Valid(result) {
+		return false, false
+	}
+	source, found := conditionValue(result, c.Field)
+	if !found {
+		return false, true
+	}
+	var expected any
+	decoder := json.NewDecoder(bytes.NewReader(c.Equals))
+	decoder.UseNumber()
+	if decoder.Decode(&expected) != nil {
+		return false, false
+	}
+	return jsonschema.Equal(source, expected), true
+}
+func conditionValue(result json.RawMessage, field string) (any, bool) {
 	var source any
-	decoder := json.NewDecoder(bytes.NewReader(values[0].Result))
+	decoder := json.NewDecoder(bytes.NewReader(result))
 	decoder.UseNumber()
 	if decoder.Decode(&source) != nil {
-		return false
+		return nil, false
 	}
-	for _, part := range strings.Split(c.Field, ".") {
+	for _, part := range strings.Split(field, ".") {
 		m, ok := source.(map[string]any)
 		if !ok {
-			return false
+			return nil, false
 		}
 		var exists bool
 		source, exists = m[part]
 		if !exists {
-			return false
+			return nil, false
 		}
 	}
-	var expected any
-	decoder = json.NewDecoder(bytes.NewReader(c.Equals))
-	decoder.UseNumber()
-	if decoder.Decode(&expected) != nil {
-		return false
-	}
-	return jsonschema.Equal(source, expected)
+	return source, true
 }
 func childID(a Attempt, item string, iteration int, id string) string {
 	return stableID("step_", a.ID, item, fmt.Sprint(iteration), id)
@@ -93,7 +114,7 @@ func expandBlock(r *Run, a *Attempt, n Node) error {
 			items = append(items, &copy)
 		}
 	}
-	if len(r.Execution)+len(items)*len(n.Steps) > 10000 {
+	if len(r.Execution)+len(items)*expandedSize(n.Steps) > maxExpandedSteps {
 		return fmt.Errorf("expanded flow exceeds 10000 steps: %w", ErrInvalid)
 	}
 	a.Children = []string{}
@@ -141,7 +162,7 @@ func controlResult(r *Run, a *Attempt, state, reason string, result any) {
 	a.Error = reason
 	a.Result = json.RawMessage(jsonText(result))
 	a.FinishedAt = time.Now().UTC()
-	if state == "completed" {
+	if state == "completed" && !a.Stale {
 		r.ContextRevision++
 		r.Contributions = append(r.Contributions, Contribution{ID: stableID("result_", a.ID), Kind: "result", NodeID: a.NodeID, AttemptID: a.ID, Data: a.Result, Basis: a.ContextRevision, Revision: r.ContextRevision, CreatedAt: a.FinishedAt})
 	}
@@ -155,7 +176,7 @@ func (e *Engine) executeControl(ctx context.Context, o Owner, r Run, attempt Att
 			}
 			switch n.Kind {
 			case "trigger":
-				controlResult(r, a, "completed", "", map[string]any{"source": r.Source, "entry": r.Entry, "input": r.Input, "received_at": r.ReceivedAt})
+				controlResult(r, a, "completed", "", map[string]any{"source": r.Source, "entry": r.Entry, "input_ref": "input", "received_at": r.ReceivedAt})
 			case "wait":
 				a.State = "waiting"
 				if n.Wait.Mode == "approval" {
@@ -182,7 +203,7 @@ func (e *Engine) reconcileControls(ctx context.Context, o Owner, current Run) er
 	_, err := e.Store.UpdateRun(ctx, o, current.ID, func(r *Run) error {
 		for i := range r.Attempts {
 			a := &r.Attempts[i]
-			if a.Invalidated || a.State != "waiting" {
+			if a.Invalidated || a.Stale || a.State != "waiting" {
 				continue
 			}
 			n, ok := r.Node(a.NodeID)
@@ -207,7 +228,7 @@ func (e *Engine) reconcileControls(ctx context.Context, o Owner, current Run) er
 				success = success && ok
 				values := latestAttempts(*r, id)
 				for _, v := range values {
-					if v.State == "completed" {
+					if v.State == "completed" && !v.Stale {
 						completed++
 					} else if v.State == "skipped" && v.Error == "condition_branch" {
 						skipped++
@@ -225,7 +246,7 @@ func (e *Engine) reconcileControls(ctx context.Context, o Owner, current Run) er
 			// Child result contributions are already canonical shared evidence. Keep
 			// the control receipt bounded instead of copying whole nested outputs.
 			result := map[string]any{"completed": completed, "skipped": skipped, "gap_count": gapCount, "gaps": gaps, "gaps_truncated": gapCount > len(gaps), "iterations": a.Iteration, "context_revision": r.ContextRevision}
-			if !success && n.JoinPolicy != "partial" {
+			if !success && (n.JoinPolicy != "partial" || completed < max(1, n.MinimumSuccess)) {
 				controlResult(r, a, "failed", "block_incomplete", result)
 				continue
 			}
@@ -237,8 +258,20 @@ func (e *Engine) reconcileControls(ctx context.Context, o Owner, current Run) er
 					if n.AssignedItem != nil {
 						key = n.AssignedItem.ID
 					}
-					c.NodeID = childID(*a, key, a.Iteration, c.NodeID)
-					stop = conditionMatch(*r, &c)
+					local := c.NodeID
+					c.NodeID = childID(*a, key, a.Iteration, local)
+					for _, child := range a.Children {
+						if v, found := r.Node(child); found && strings.HasSuffix(v.Origin, "/"+local) {
+							c.NodeID = child
+							break
+						}
+					}
+					var valid bool
+					stop, valid = conditionMatch(*r, &c)
+					if !valid {
+						controlResult(r, a, "failed", "condition_source_unavailable", result)
+						continue
+					}
 				}
 				if !stop && a.Iteration < n.Loop.MaxIterations {
 					a.Iteration++
@@ -248,6 +281,23 @@ func (e *Engine) reconcileControls(ctx context.Context, o Owner, current Run) er
 					continue
 				}
 				if !stop && n.Loop.Until != nil {
+					result["condition"] = n.Loop.Until
+					result["limit"] = n.Loop.MaxIterations
+					for _, child := range a.Children {
+						if v, found := r.Node(child); found && strings.HasSuffix(v.Origin, "/"+n.Loop.Until.NodeID) {
+							if attempts := latestAttempts(*r, child); len(attempts) == 1 {
+								result["source_attempt"] = attempts[0].ID
+								if value, ok := conditionValue(attempts[0].Result, n.Loop.Until.Field); ok {
+									result["field_present"] = true
+									if len(jsonText(value)) <= 256 {
+										result["last_value"] = value
+									}
+								} else {
+									result["field_present"] = false
+								}
+							}
+						}
+					}
 					controlResult(r, a, "failed", "loop_limit", result)
 					continue
 				}
@@ -294,6 +344,9 @@ func (s *Store) ResumeWait(ctx context.Context, o Owner, id, attempt, event stri
 					return ErrConflict
 				}
 				return nil
+			}
+			if a.Stale || terminal(r.Status) || time.Now().After(r.DeadlineAt) {
+				return ErrConflict
 			}
 			if a.State != "waiting" && a.State != "review" {
 				return ErrConflict

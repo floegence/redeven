@@ -937,7 +937,7 @@ it("keeps review actions with the canonical transcript and isolates historical a
   const readiness = new Promise<boolean>(resolve => { releaseReadiness = () => resolve(true); });
   const runtime: FlowerSurfaceAdapter = { ...base, canMutate: false, listThreads: async () => snapshots, loadThread: load };
   const node = { id: "work", title: "Inspect service", kind: "task" as const };
-  const run: Run = { id: "run", workflow_id: "flow", definition_version: 1, definition: { format: 2, title: "Inspection", goal: "Inspect", model: "provider/model", working_directory: "/workspace", max_concurrent: 1, timeout_seconds: 600, allow_partial: false, nodes: [node] }, status: "running", revision: 3, context_revision: 2, scheduled_at: "2026-11-15T12:00:00Z", artifacts: [], contributions: [], attempts: [
+  const run: Run = { actions:{terminal:false, stop:true, contribute:true, retry:false, approve:["new"]}, id: "run", workflow_id: "flow", definition_version: 1, definition: { format: 2, title: "Inspection", goal: "Inspect", model: "provider/model", working_directory: "/workspace", max_concurrent: 1, timeout_seconds: 600, allow_partial: false, nodes: [node] }, status: "running", revision: 3, context_revision: 2, scheduled_at: "2026-11-15T12:00:00Z", artifacts: [], contributions: [], attempts: [
     { id: "old", node_id: "work", number: 1, state: "failed", invalidated: true, error: "The original attempt failed.", context_revision: 1, thread_id: "old-attempt" },
     { id: "new", node_id: "work", number: 2, state: "review", context_revision: 2, thread_id: "new-attempt" },
   ] };

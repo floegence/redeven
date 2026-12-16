@@ -355,7 +355,7 @@ func TestAutomationCanonicalExecutionPublishesResultAndSharedContext(t *testing.
 		t.Fatal(err)
 	}
 	receiptJSON, _ := json.Marshal(receipt)
-	if !strings.Contains(string(receiptJSON), "used_at") || !strings.Contains(string(receiptJSON), d.Goal) {
+	if !strings.Contains(string(receiptJSON), "used_at") || !strings.Contains(string(receiptJSON), "workflow_context") || strings.Contains(string(receiptJSON), d.Goal) {
 		t.Fatal("canonical context receipt incomplete", string(receiptJSON))
 	}
 	scope, err := svc.threadQueryScope(ctx, meta)

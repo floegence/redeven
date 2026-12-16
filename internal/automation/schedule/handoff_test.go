@@ -171,7 +171,12 @@ func TestTimerLedgerValidatesStoredReceiptsBeforeReopen(t *testing.T) {
 			if _, err := s.Put(t.Context(), p, 0, now); err != nil {
 				t.Fatal(err)
 			}
-			claims, err := s.Tick(t.Context(), now.Add(time.Second), false, 1)
+			p.Revision = 1
+			p.NextAt = now.Add(time.Second)
+			claims, _, err := p.Due(p.NextAt, false)
+			if err == nil && len(claims) == 1 {
+				err = s.transaction(t.Context(), func(tx *sql.Tx) error { return SaveOccurrence(t.Context(), tx, claims[0], "run") })
+			}
 			if err != nil || len(claims) != 1 {
 				t.Fatalf("claims = %v, err = %v", claims, err)
 			}

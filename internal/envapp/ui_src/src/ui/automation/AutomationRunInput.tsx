@@ -1,3 +1,5 @@
+import { parseAutomationJSON, rawNumber } from "./exactJSON";
+import { readUIStorageItem, writeUIStorageItem, removeUIStorageItem } from "../services/uiStorage";
 import { For, Show, createEffect, createMemo, createSignal, on } from "solid-js";
 import { Button, Checkbox, Dialog } from "@floegence/floe-webapp-core/ui";
 import { Play } from "lucide-solid";
@@ -17,7 +19,7 @@ function objectFields(value: unknown): Record<string, unknown> {
     : {};
 }
 export function AutomationRunInput(props: {
-  open: boolean;
+  open: boolean; draftKey?: string; pending?: string; onCheck?: () => void;
   busy: boolean;
   definition?: Definition;
   t: (key: string) => string;
@@ -26,6 +28,9 @@ export function AutomationRunInput(props: {
   onClose: () => void;
   onRun: (entry: string, input: unknown) => void;
 }) {
+  const key = (entry: string) => props.draftKey && props.draftKey + ":" + entry;
+  const [reset, setReset] = createSignal(0);
+  const [loaded, setLoaded] = createSignal("");
   const [attempted, setAttempted] = createSignal(false);
   const [entry, setEntry] = createSignal("");
   const [input, setInput] = createSignal<unknown>({});
@@ -35,7 +40,7 @@ export function AutomationRunInput(props: {
   const [invalid, setInvalid] = createSignal<Record<string, boolean>>({});
   const schemaJSON = createMemo(() => JSON.stringify(props.definition?.input_schema ?? {}));
   const schema = createMemo(
-    () => JSON.parse(schemaJSON()) as {
+    () => parseAutomationJSON(schemaJSON()) as {
         properties?: Record<string, Property>;
         required?: string[];
       },
@@ -43,10 +48,26 @@ export function AutomationRunInput(props: {
   const entries = () =>
     props.definition?.nodes.filter((node) => node.kind === "trigger") ?? [];
   createEffect(on(() => props.open, open => {
-    if (open) setEntry(entries()[0]?.id ?? "");
+    if (open) {
+      const previous = props.draftKey && readUIStorageItem(props.draftKey);
+      setEntry(entries().find(node => node.id === previous)?.id ?? entries()[0]?.id ?? "");
+    }
   }));
-  createEffect(on(() => [props.open, entry()] as const, ([open, selected]) => {
+  createEffect(on(() => [props.open, entry(), props.draftKey, reset()] as const, ([open, selected]) => {
+    setLoaded("");
     if (!open) return;
+    const draft = key(selected);
+    if (draft) {
+      writeUIStorageItem(props.draftKey!, selected);
+      const saved = readUIStorageItem(draft);
+      if (saved) {
+        try {
+          const data = parseAutomationJSON(saved) as {input:unknown; raw:string; invalid:Record<string,boolean>; structured:Record<string,string>};
+          setInput(() => data.input); setRawInput(data.raw); setInvalid(data.invalid); setStructured(data.structured); setAttempted(false); setLoaded(draft); return;
+        } catch { removeUIStorageItem(draft); }
+      }
+      setLoaded(draft);
+    }
     const defaults = Object.fromEntries(
       Object.entries(schema().properties ?? {})
         .filter(([, property]) => property.default !== undefined || property.type === "boolean")
@@ -64,6 +85,10 @@ export function AutomationRunInput(props: {
     setInvalid({});
     setStructured(Object.fromEntries(Object.entries(objectFields(values)).map(([key, value]) => [key, JSON.stringify(value, null, 2)])));
   }));
+  createEffect(() => {
+    const draft = loaded();
+    if (draft && props.open && draft === key(entry())) writeUIStorageItem(draft, JSON.stringify({input: input(), raw: rawInput(), structured: structured(), invalid: invalid()}));
+  });
   const change = (key: string, value: unknown) =>
     setInput((current) => {
       const next = { ...objectFields(current) };
@@ -84,6 +109,7 @@ export function AutomationRunInput(props: {
         class="automation-run-input"
         onSubmit={(event) => {
           event.preventDefault();
+          if (props.pending) { props.onCheck?.(); return; }
           setAttempted(true);
           if (!missing().length && !Object.values(invalid()).some(Boolean)) props.onRun(entry(), input());
         }}
@@ -126,9 +152,9 @@ export function AutomationRunInput(props: {
                     disabled={props.busy}
                     items={property.enum!.map((value) => ({
                       id: JSON.stringify(value),
-                      label: String(value),
+                      label: rawNumber(value) ? JSON.stringify(value) : String(value),
                     }))}
-                    onChange={(value) => change(key, JSON.parse(value))}
+                    onChange={(value) => change(key, parseAutomationJSON(value))}
                   />
                 }
               >
@@ -148,7 +174,7 @@ export function AutomationRunInput(props: {
                           const raw = event.currentTarget.value;
                           setStructured(current => ({ ...current, [key]: raw }));
                           try {
-                            change(key, raw.trim() ? JSON.parse(raw) : undefined);
+                            change(key, raw.trim() ? parseAutomationJSON(raw) : undefined);
                             setInvalid(current => ({ ...current, [key]: false }));
                             event.currentTarget.setCustomValidity("");
                           } catch {
@@ -172,16 +198,18 @@ export function AutomationRunInput(props: {
                       step={property.type === "integer" ? 1 : "any"}
                       disabled={props.busy}
                       required={schema().required?.includes(key)}
-                      value={String(fields()[key] ?? "")}
+                      value={typeof fields()[key] === "object" && fields()[key] !== null ? JSON.stringify(fields()[key]) : String(fields()[key] ?? "")}
                       onInput={(event) => {
-                        setInvalid(current => ({ ...current, [key]: event.currentTarget.validity.badInput }));
-                        change(
-                          key,
-                          property.type === "number" ||
-                            property.type === "integer"
-                            ? event.currentTarget.value === "" ? undefined : event.currentTarget.valueAsNumber
-                            : event.currentTarget.value,
-                        );
+                        const field = event.currentTarget;
+                        const numeric = property.type === "number" || property.type === "integer";
+                        const raw = field.value;
+                        try {
+                          if (field.validity.badInput) throw new Error();
+                          change(key, numeric ? raw === "" ? undefined : parseAutomationJSON(raw) : raw);
+                          setInvalid(current => ({ ...current, [key]: false }));
+                        } catch {
+                          setInvalid(current => ({ ...current, [key]: true }));
+                        }
                       }}
                     />
                   </Show>
@@ -205,7 +233,7 @@ export function AutomationRunInput(props: {
               onInput={(event) => {
                 setRawInput(event.currentTarget.value);
                 try {
-                  const value: unknown = JSON.parse(event.currentTarget.value);
+                  const value: unknown = parseAutomationJSON(event.currentTarget.value);
                   setInput(() => value);
                   setInvalid({});
                   event.currentTarget.setCustomValidity("");
@@ -223,7 +251,11 @@ export function AutomationRunInput(props: {
         <Show when={Object.values(invalid()).some(Boolean)}><p role="alert" class="automation-review-guidance">{props.t("flow.invalidJSON")}</p></Show>
         <Show when={attempted() && missing().length}><p role="alert" class="automation-review-guidance">{props.requiredMessage} {missing().map(key => schema().properties?.[key]?.title || key).join(", ")}</p></Show>
         <Show when={props.error}><p role="alert" class="automation-dialog-error">{props.error}</p></Show>
+        <Show when={props.pending}><p class="automation-review-guidance" role="status">{props.pending}</p></Show>
         <footer>
+          <Show when={props.draftKey}><Button type="button" variant="ghost" disabled={props.busy} onClick={() => {
+            removeUIStorageItem(key(entry())!); setReset(value => value + 1);
+          }}>{props.t("runtime.reset")}</Button></Show>
           <Button
             type="button"
             variant="ghost"
@@ -232,9 +264,9 @@ export function AutomationRunInput(props: {
           >
             {props.t("close")}
           </Button>
-          <Button type="submit" disabled={props.busy || Object.values(invalid()).some(Boolean)}>
+          <Button type="submit" formNoValidate={!!props.pending} disabled={props.busy || !props.pending && Object.values(invalid()).some(Boolean)}>
             <Play size={14} />
-            {props.t("run")}
+            {props.t(props.pending ? "runtime.check" : "run")}
           </Button>
         </footer>
       </form>

@@ -2,19 +2,22 @@ package automation
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/floegence/redeven/internal/filesystemscope"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/floegence/redeven/internal/filesystemscope"
 )
 
 // A run directory is retained identity, not a security sandbox. Never substitute
@@ -69,16 +72,58 @@ func (s *Store) prepareWorkspace(ctx context.Context, o Owner, r Run) error {
 		return err
 	}
 	defer root.Close()
-	for _, dir := range []string{"inputs", "steps", "shared", "outputs"} {
+	for _, dir := range []string{"steps", "shared", "outputs"} {
 		if err = root.MkdirAll(dir, 0700); err != nil {
 			return err
 		}
 	}
-	if err = root.WriteFile("inputs/input.json", r.Input, 0600); err != nil {
+	// The directory rename publishes a complete snapshot. A failed database
+	// commit can then reuse exactly those bytes, even for latest references.
+	if _, err = root.Lstat("inputs"); errors.Is(err, os.ErrNotExist) {
+		stage := ".inputs-" + rand.Text()
+		if err = root.Mkdir(stage, 0700); err != nil {
+			return err
+		}
+		defer root.RemoveAll(stage)
+		if err = s.captureInputs(ctx, r, root, stage); err != nil {
+			return err
+		}
+		digest, err := treeDigest(ctx, root, stage)
+		if err != nil {
+			return err
+		}
+		if err = root.WriteFile(".inputs-sha256", []byte(digest), 0600); err != nil {
+			return err
+		}
+		if err = root.Rename(stage, "inputs"); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	} else {
+		expected, err := root.ReadFile(".inputs-sha256")
+		if err != nil {
+			return err
+		}
+		actual, err := treeDigest(ctx, root, "inputs")
+		if err != nil {
+			return err
+		}
+		if string(expected) != actual {
+			return ErrConflict
+		}
+	}
+	_, err = s.UpdateRun(ctx, o, r.ID, func(current *Run) error { current.WorkspaceReady = true; return nil })
+	return err
+}
+
+func (s *Store) captureInputs(ctx context.Context, r Run, root *os.Root, stage string) error {
+	var err error
+	if err = root.WriteFile(filepath.Join(stage, "input.json"), r.Input, 0600); err != nil {
 		return err
 	}
 	for scope, data := range definitionMaterials(r.Definition) {
-		if err = root.WriteFile(filepath.Join("inputs", stableID("material_", scope)+".json"), data, 0600); err != nil {
+		if err = root.WriteFile(filepath.Join(stage, stableID("material_", scope)+".json"), data, 0600); err != nil {
 			return err
 		}
 	}
@@ -89,7 +134,7 @@ func (s *Store) prepareWorkspace(ctx context.Context, o Owner, r Run) error {
 		values := refs[scope]
 		for _, ref := range values {
 			name := referenceFilename(scope, ref.ID)
-			dest := filepath.Join("inputs", name)
+			dest := filepath.Join(stage, name)
 			data := ref.Content
 			switch ref.Kind {
 			case "text":
@@ -97,6 +142,10 @@ func (s *Store) prepareWorkspace(ctx context.Context, o Owner, r Run) error {
 			case "file":
 				if ref.Mode == "latest" {
 					data, err = s.readReferenceFile(ref.Value)
+					budget.bytes -= int64(len(data))
+					if budget.bytes < 0 {
+						return ErrInvalid
+					}
 					if err != nil {
 						return err
 					}
@@ -132,11 +181,65 @@ func (s *Store) prepareWorkspace(ctx context.Context, o Owner, r Run) error {
 	if err != nil {
 		return err
 	}
-	if err = root.WriteFile("inputs/references.json", raw, 0600); err != nil {
+	if err = root.WriteFile(filepath.Join(stage, "references.json"), raw, 0600); err != nil {
 		return err
 	}
-	_, err = s.UpdateRun(ctx, o, r.ID, func(current *Run) error { current.WorkspaceReady = true; return nil })
-	return err
+	return nil
+}
+
+// Hash the ordered tree with length-delimited names and contents. Both input
+// recovery and export compare the actual files against the original snapshot.
+func treeDigest(ctx context.Context, parent *os.Root, name string) (string, error) {
+	info, err := parent.Lstat(name)
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", ErrInvalid
+	}
+	root, err := parent.OpenRoot(name)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	h := sha256.New()
+	err = fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if err = ctx.Err(); err != nil {
+			return err
+		}
+		fmt.Fprintf(h, "%d:%s:%t:", len(path), path, d.IsDir())
+		if d.IsDir() {
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			return ErrInvalid
+		}
+		f, err := root.Open(filepath.FromSlash(path))
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		st, err := f.Stat()
+		if err != nil {
+			return err
+		}
+		if !st.Mode().IsRegular() {
+			return ErrInvalid
+		}
+		fmt.Fprintf(h, "%d:", st.Size())
+		n, err := io.Copy(h, f)
+		if err != nil {
+			return err
+		}
+		if n != st.Size() {
+			return ErrConflict
+		}
+		return nil
+	})
+	return hex.EncodeToString(h.Sum(nil)), err
 }
 
 type ReferenceReceipt struct {
@@ -305,7 +408,7 @@ func (s *Store) Files(ctx context.Context, o Owner, id, path string) ([]Workspac
 	}
 	out := []WorkspaceFile{}
 	for _, entry := range entries {
-		if entry.Name() == ".run-identity" {
+		if path == "." && (entry.Name() == ".run-identity" || entry.Name() == ".inputs-sha256" || strings.HasPrefix(entry.Name(), ".inputs-")) {
 			continue
 		}
 		info, e := entry.Info()

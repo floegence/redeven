@@ -130,11 +130,41 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 			return true
 		}
 	}
+	writeRun := func(run automation.Run, e error) {
+		if e != nil {
+			writeAutomation(w, nil, e)
+			return
+		}
+		detail, err := g.automation.Detail(r.Context(), o, run)
+		if err != nil {
+			writeAutomation(w, nil, errors.New("run detail unavailable"))
+			return
+		}
+		writeAutomation(w, detail, nil)
+	}
 	if len(parts) >= 2 && parts[0] == "workflows" {
 		id := parts[1]
 		flow, e := g.automation.Get(r.Context(), o, id)
 		if e != nil {
 			writeAutomation(w, nil, e)
+			return true
+		}
+		if len(parts) == 5 && parts[2] == "requests" && parts[4] == "resolve" && r.Method == http.MethodPost {
+			run, err := g.automation.ResolveRequest(r.Context(), o, id, parts[3])
+			if run == nil || err != nil {
+				writeAutomation(w, map[string]bool{"closed": true}, err)
+				return true
+			}
+			detail, err := g.automation.Detail(r.Context(), o, *run)
+			writeAutomation(w, map[string]any{"run": detail, "closed": false}, err)
+			return true
+		}
+		if len(parts) == 4 && parts[2] == "requests" && r.Method == http.MethodGet {
+			run, err := g.automation.RunForRequest(r.Context(), o, parts[3])
+			if err == nil && run.WorkflowID != id {
+				err = automation.ErrNotFound
+			}
+			writeRun(run, err)
 			return true
 		}
 		if len(parts) == 4 && parts[2] == "trigger-schedule" && r.Method == http.MethodGet {
@@ -153,12 +183,12 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 			}
 			switch {
 			case parts[2] == "schedule-pause" && r.Method == http.MethodPost:
-				var req struct{}
+				var req struct{ Revision int64 }
 				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 					return true
 				}
-				e = g.automationSchedules.Pause(r.Context(), o, id)
+				e = g.automationSchedules.Pause(r.Context(), o, id, req.Revision)
 				writeAutomation(w, map[string]bool{"paused": e == nil}, e)
 				return true
 			case parts[2] == "schedule" && r.Method == http.MethodGet:
@@ -204,6 +234,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 		}
 		if len(parts) == 5 && parts[2] == "triggers" && r.Method == http.MethodPost {
 			var req struct {
+				Revision   int64           `json:"revision"`
 				RequestID  string          `json:"request_id"`
 				Version    int64           `json:"version"`
 				Enabled    bool            `json:"enabled"`
@@ -218,16 +249,16 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 			if parts[4] == "enable" {
 				var v automation.Workflow
 				if g.automationSchedules != nil {
-					v, e = g.automationSchedules.SetTrigger(r.Context(), o, id, parts[3], req.Version, req.Enabled)
+					v, e = g.automationSchedules.SetTrigger(r.Context(), o, id, parts[3], req.Version, req.Enabled, req.Revision)
 				} else {
-					v, e = g.automation.SetTrigger(r.Context(), o, id, parts[3], req.Version, req.Enabled)
+					v, e = g.automation.SetTrigger(r.Context(), o, id, parts[3], req.Version, req.Enabled, req.Revision)
 				}
 				writeAutomation(w, v, e)
 				return true
 			}
 			if parts[4] == "invoke" {
 				v, e := g.automation.TriggerRun(r.Context(), o, id, parts[3], req.RequestID, req.Version, req.Source, req.OccurredAt, req.Input)
-				writeAutomation(w, v, e)
+				writeRun(v, e)
 				return true
 			}
 		}
@@ -333,9 +364,6 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				}
 				if e = decodeAppDraftJSON(r, &req); e == nil {
 					flow, e = g.automation.Archive(r.Context(), o, id, req.Revision)
-					if e == nil && g.automationSchedules != nil {
-						e = g.automationSchedules.Pause(r.Context(), o, id)
-					}
 				}
 				writeAutomation(w, flow, e)
 				return true
@@ -382,10 +410,11 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				return true
 			case "publish":
 				var req struct {
-					ExportDirectory string    `json:"export_directory,omitempty"`
-					Revision        int64     `json:"revision"`
-					Tools           []string  `json:"tools"`
-					ExpiresAt       time.Time `json:"expires_at"`
+					Plans           map[string]automation.PlanDecision `json:"plans,omitempty"`
+					ExportDirectory string                             `json:"export_directory,omitempty"`
+					Revision        int64                              `json:"revision"`
+					Tools           []string                           `json:"tools"`
+					ExpiresAt       time.Time                          `json:"expires_at"`
 				}
 				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
@@ -427,7 +456,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				}
 				grant := automation.Grant{Enabled: true, Tools: req.Tools, ExpiresAt: req.ExpiresAt, Model: flow.Definition.Model, WorkingDirectory: flow.Definition.WorkingDirectory, Authority: authority}
 				grant.ExportDirectory = req.ExportDirectory
-				v, e := g.automation.Publish(r.Context(), o, id, req.Revision, grant)
+				v, e := g.automation.Publish(r.Context(), o, id, req.Revision, grant, req.Plans)
 				writeAutomation(w, v, e)
 				return true
 			case "revoke":
@@ -450,21 +479,8 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					writeAutomation(w, nil, automation.ErrInvalid)
 					return true
 				}
-				if _, receiptErr := g.automation.RunForRequest(r.Context(), o, req.RequestID); receiptErr == nil {
-					v, e := g.automation.CreateRunWithInput(r.Context(), o, id, req.RequestID, req.Version, req.Purpose, req.ScheduledAt, req.Entry, req.Input)
-					writeAutomation(w, v, e)
-					return true
-				} else if !errors.Is(receiptErr, automation.ErrNotFound) {
-					writeAutomation(w, nil, receiptErr)
-					return true
-				}
-				grant, e := g.automation.GrantVersion(r.Context(), o, id, req.Version)
-				if e != nil || !grant.Enabled || grant.Revision != req.Version || !grant.ExpiresAt.After(time.Now()) {
-					writeAutomation(w, nil, automation.ErrUnauthorized)
-					return true
-				}
 				v, e := g.automation.CreateRunWithInput(r.Context(), o, id, req.RequestID, req.Version, req.Purpose, req.ScheduledAt, req.Entry, req.Input)
-				writeAutomation(w, v, e)
+				writeRun(v, e)
 				return true
 			case "designer-turns":
 				if g.aiProvider == nil {
@@ -529,8 +545,35 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 			return true
 		}
 		if len(parts) == 2 && r.Method == http.MethodGet {
-			writeAutomation(w, run, nil)
+			writeRun(run, nil)
 			return true
+		}
+		if len(parts) == 4 && r.Method == http.MethodGet {
+			if parts[2] == "instructions" {
+				node, ok := run.Node(parts[3])
+				if !ok {
+					writeAutomation(w, nil, automation.ErrNotFound)
+					return true
+				}
+				writeAutomation(w, map[string]any{"instruction": node.Instruction, "references": node.References}, nil)
+				return true
+			}
+			if parts[2] == "evidence" {
+				for _, c := range run.Contributions {
+					if c.ID == parts[3] {
+						writeAutomation(w, c, nil)
+						return true
+					}
+				}
+			}
+			if parts[2] == "results" {
+				for _, a := range run.Attempts {
+					if a.ID == parts[3] {
+						writeAutomation(w, a.Result, nil)
+						return true
+					}
+				}
+			}
 		}
 		if len(parts) == 3 && parts[2] == "presentations" && r.Method == http.MethodGet {
 			if g.aiProvider == nil || len(run.Attempts) == 0 {
@@ -625,14 +668,14 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				if e = decodeAppDraftJSON(r, &req); e == nil {
 					run, e = g.automation.RequestCancel(r.Context(), o, id)
 				}
-				writeAutomation(w, run, e)
+				writeRun(run, e)
 				return true
 			case "retry":
 				var req automation.RetryRequest
 				if e = decodeAppDraftJSON(r, &req); e == nil {
 					run, e = g.automation.Retry(r.Context(), o, id, req)
 				}
-				writeAutomation(w, run, e)
+				writeRun(run, e)
 				return true
 			case "resume":
 				var req struct {
@@ -646,7 +689,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					}
 					run, e = g.automation.ResumeWait(r.Context(), o, id, req.AttemptID, req.Event, req.Input)
 				}
-				writeAutomation(w, run, e)
+				writeRun(run, e)
 				return true
 			case "approve":
 				var req struct {
@@ -655,30 +698,48 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				if e = decodeAppDraftJSON(r, &req); e == nil {
 					run, e = g.automation.Approve(r.Context(), o, id, req.AttemptID)
 				}
-				writeAutomation(w, run, e)
+				writeRun(run, e)
 				return true
 			case "context":
+				var req automation.ContextQuery
+				if e = decodeAppDraftJSON(r, &req); e != nil {
+					writeAutomation(w, nil, automation.ErrInvalid)
+					return true
+				}
+				page, err := run.Evidence("", req)
+				if req.View == "" { // Original revision-only readers expect an array.
+					writeAutomation(w, page.Contributions, err)
+				} else {
+					writeAutomation(w, page, err)
+				}
+				return true
+			case "impact":
 				var req struct {
-					After int64 `json:"after_revision"`
-					Limit int   `json:"limit"`
+					Target string `json:"target"`
 				}
 				if e = decodeAppDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 					return true
 				}
-				v, e := g.automation.ContextPage(r.Context(), o, id, req.After, req.Limit)
-				writeAutomation(w, v, e)
+				ids := run.Impact(req.Target)
+				if len(ids) == 0 {
+					writeAutomation(w, nil, automation.ErrInvalid)
+					return true
+				}
+				writeAutomation(w, map[string]any{"steps": ids, "revision": run.Revision}, nil)
 				return true
 			case "contribute":
 				var req struct {
-					ID    string `json:"id"`
-					Text  string `json:"text"`
-					Basis int64  `json:"basis"`
+					Revision int64  `json:"revision"`
+					Target   string `json:"target,omitempty"`
+					ID       string `json:"id"`
+					Text     string `json:"text"`
+					Basis    int64  `json:"basis"`
 				}
 				if e = decodeAppDraftJSON(r, &req); e == nil {
-					run, e = g.automation.Contribute(r.Context(), o, id, automation.Contribution{ID: req.ID, Kind: "requirement", Text: req.Text, Basis: req.Basis, Data: json.RawMessage(`{}`)})
+					run, e = g.automation.Contribute(r.Context(), o, id, automation.Contribution{ID: req.ID, Target: req.Target, Kind: "requirement", Text: req.Text, Basis: req.Basis, Data: json.RawMessage(`{}`)}, req.Revision)
 				}
-				writeAutomation(w, run, e)
+				writeRun(run, e)
 				return true
 			}
 		}

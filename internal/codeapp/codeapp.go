@@ -15,7 +15,6 @@ import (
 	"github.com/floegence/redeven/internal/ai"
 	"github.com/floegence/redeven/internal/auditlog"
 	"github.com/floegence/redeven/internal/automation"
-	"github.com/floegence/redeven/internal/automation/schedule"
 	"github.com/floegence/redeven/internal/chatgpt"
 	"github.com/floegence/redeven/internal/codeapp/appserver"
 	"github.com/floegence/redeven/internal/codeapp/codeserver"
@@ -114,19 +113,19 @@ type Service struct {
 	codePortMin int
 	codePortMax int
 
-	reg                     *registry.Registry
-	pf                      *portforward.Service
-	managed                 *managedwebservice.Manager
-	hostApps                *hostapps.Manager
-	remoteDesktop           *remotedesktop.Manager
-	containers              *containerresource.Service
-	runner                  *codeserver.Runner
-	runtime                 *codeserver.RuntimeManager
-	directoryFavorites      *directoryfavorites.Store
-	layouts                 *workbenchlayout.Service
-	automationStore         *automation.Store
-	automationController    *automation.Controller
-	automationSchedules     *schedule.Store
+	reg                  *registry.Registry
+	pf                   *portforward.Service
+	managed              *managedwebservice.Manager
+	hostApps             *hostapps.Manager
+	remoteDesktop        *remotedesktop.Manager
+	containers           *containerresource.Service
+	runner               *codeserver.Runner
+	runtime              *codeserver.RuntimeManager
+	directoryFavorites   *directoryfavorites.Store
+	layouts              *workbenchlayout.Service
+	automationStore      *automation.Store
+	automationController *automation.Controller
+
 	stopAutomationSchedules context.CancelFunc
 	automationSchedulesDone chan struct{}
 	pluginDrafts            *plugincreation.Store
@@ -287,7 +286,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		runtime:      runtimeMgr,
 	}
 
-	automationStore, err := automation.OpenWithSourceScope(filepath.Join(storagecontract.LocationPath(stateAbs, "automation"), "workflows.sqlite"), scope)
+	automationStore, err := automation.OpenWorkflowStore(filepath.Join(storagecontract.LocationPath(stateAbs, "automation"), "workflows.sqlite"), scope, releasedTimerLedger{})
 	if err != nil {
 		_ = reg.Close()
 		_ = pfSvc.Close()
@@ -300,17 +299,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		}
 	}()
 	authorizeAutomation := automationAuthority(automationStore, opts.ConfigPath, opts.ResolveSessionMeta)
-	scheduleStore, err := openAutomationTimerLedger(filepath.Join(storagecontract.LocationPath(stateAbs, "automation"), "schedules.sqlite"))
-	if err != nil {
-		return nil, err
-	}
-	schedulesOwned := true
-	defer func() {
-		if schedulesOwned {
-			_ = scheduleStore.Close()
-		}
-	}()
-	schedules := &automation.Schedules{Store: automationStore, Plans: scheduleStore, Authorize: func(ctx context.Context, o automation.Owner, r automation.Run) error {
+	schedules := &automation.Schedules{Store: automationStore, Authorize: func(ctx context.Context, o automation.Owner, r automation.Run) error {
 		_, err := authorizeAutomation(ctx, o, r)
 		return err
 	}}
@@ -607,13 +596,13 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	automationOwned = false
 	automationController.Start(context.Background())
 	scheduleCtx, scheduleCancel := context.WithCancel(context.Background())
-	svc.automationSchedules = scheduleStore
+
 	svc.stopAutomationSchedules = scheduleCancel
 	svc.automationSchedulesDone = make(chan struct{})
-	schedulesOwned = false
+
 	go func() {
 		defer close(svc.automationSchedulesDone)
-		_ = scheduleStore.Run(scheduleCtx, schedules, func(err error) { logger.Warn("automation scheduling failed", "error", err) })
+		_ = schedules.Run(scheduleCtx, func(err error) { logger.Warn("automation scheduling failed", "error", err) })
 	}()
 	managedSvc.Start(context.Background())
 	containerResourcesOwned = false
@@ -629,9 +618,7 @@ func (s *Service) Close() error {
 		s.stopAutomationSchedules()
 		<-s.automationSchedulesDone
 	}
-	if s.automationSchedules != nil {
-		_ = s.automationSchedules.Close()
-	}
+
 	if s.automationController != nil {
 		s.automationController.Close()
 	}

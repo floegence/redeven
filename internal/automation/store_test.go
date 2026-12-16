@@ -143,7 +143,7 @@ func TestLocalV1MigrationPreservesVersionedGrants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = db.Exec(`ALTER TABLE grants RENAME TO grants_new; CREATE TABLE grants(workflow_id TEXT PRIMARY KEY, body TEXT NOT NULL); INSERT INTO grants SELECT workflow_id,body FROM grants_new; DROP TABLE grants_new; DROP INDEX runs_active; DROP TABLE workflow_edits; PRAGMA user_version=1;`)
+	_, err = db.Exec(`ALTER TABLE grants RENAME TO grants_new; CREATE TABLE grants(workflow_id TEXT PRIMARY KEY, body TEXT NOT NULL); INSERT INTO grants SELECT workflow_id,body FROM grants_new; DROP TABLE grants_new; DROP TABLE closed_requests; DROP TABLE run_records; DROP INDEX runs_entry; DROP TABLE timer_receipts; DROP TABLE timer_plans; DROP INDEX IF EXISTS runs_active; DROP TABLE workflow_edits; PRAGMA user_version=1;`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestLocalV2MigrationDistinguishesPublishedAndChangedDrafts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = db.Exec("UPDATE workflows SET body=json_remove(body,'$.published_revision'); DROP INDEX runs_active; DROP TABLE workflow_edits; PRAGMA user_version=2")
+			_, err = db.Exec("UPDATE workflows SET body=json_remove(body,'$.published_revision'); DROP TABLE closed_requests; DROP TABLE run_records; DROP INDEX runs_entry; DROP TABLE timer_receipts; DROP TABLE timer_plans; DROP INDEX IF EXISTS runs_active; DROP TABLE workflow_edits; PRAGMA user_version=2")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -260,7 +260,7 @@ func TestSharedContextPaginationDoesNotSkipUnseenEvidence(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(page.Contributions) == 0 || len(page.Contributions) > 2 || page.Revision != r.ContextRevision {
+		if len(page.Contributions) == 0 || len(jsonText(page)) > 8192 || page.Revision != r.ContextRevision {
 			t.Fatal("page bounds or snapshot", page.Revision, len(page.Contributions))
 		}
 		for _, c := range page.Contributions {
@@ -399,7 +399,10 @@ func TestGenericMigrationRetainsUnknownAttemptsAndRollsBackUnsupportedDrafts(t *
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err = db.Exec("DROP INDEX runs_active; DROP TABLE workflow_edits; PRAGMA user_version=3"); err != nil {
+			if _, err = db.Exec("UPDATE runs SET body=? WHERE id=?", jsonText(run), run.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = db.Exec("DROP TABLE closed_requests; DROP TABLE run_records; DROP INDEX runs_entry; DROP TABLE timer_receipts; DROP TABLE timer_plans; DROP INDEX IF EXISTS runs_active; DROP TABLE workflow_edits; PRAGMA user_version=3"); err != nil {
 				t.Fatal(err)
 			}
 			switch invalid {

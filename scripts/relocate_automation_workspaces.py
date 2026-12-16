@@ -48,11 +48,14 @@ def connect(state, write=False):
         raise ValueError('unique regular workflow database required')
     db = sqlite3.connect(path.as_uri() + ('?mode=rw' if write else '?mode=ro'), uri=True, timeout=5)
     try:
-        if db.execute('PRAGMA user_version').fetchone()[0] not in (6, 7, 8, 9):
+        version = db.execute('PRAGMA user_version').fetchone()[0]
+        if version not in (6, 7, 8, 9, 10):
             raise ValueError('unsupported automation schema')
         if db.execute('SELECT singleton,db_kind FROM __redeven_db_meta').fetchall() != [(1, 'redeven_automation')]:
             raise ValueError('unsupported automation database identity')
         expected = {'workflows', 'publications', 'grants', 'runs', 'work_threads', 'workflow_edits', '__redeven_db_meta'}
+        if version == 10:
+            expected.update({'run_records', 'timer_receipts', 'timer_plans', 'closed_requests'})
         actual = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
         if actual != expected:
             raise ValueError('unsupported automation tables')
@@ -108,12 +111,47 @@ def remove_retained_source(root, inventory):
     sync_dir(root.parent)
 
 
+def attempts(db, run):
+    if db.execute('PRAGMA user_version').fetchone()[0] == 10:
+        if run.get('attempts'):
+            raise ValueError('conflicting attempt storage')
+        rows = db.execute("SELECT position,json_extract(body,'$.state'),json_extract(body,'$.directory') "
+                          "FROM run_records WHERE run_id=? AND kind='attempt' ORDER BY position", (run['id'],))
+        for index, (pos, status, directory) in enumerate(rows):
+            if index != pos:
+                raise ValueError('invalid attempt order')
+            yield {'state': status, 'directory': directory}
+    else:
+        yield from run.get('attempts') or []
+
+
+def commit_paths(db, op):
+    result = db.execute('UPDATE runs SET body=? WHERE id=? AND body=?', (op['after'], op['id'], op['before']))
+    if result.rowcount == 1 and db.execute('PRAGMA user_version').fetchone()[0] == 10:
+        run = json.loads(op['before'])
+        for index, attempt in enumerate(attempts(db, run)):
+            if attempt['state'] not in TERMINAL:
+                raise ValueError('attempt no longer terminal')
+            if not attempt['directory']:
+                continue
+            relative = Path(attempt['directory']).relative_to(Path(op['source']))
+            if '..' in relative.parts:
+                raise ValueError('attempt directory escapes workspace')
+            # SQLite retains exact JSON number tokens in the immutable result.
+            changed = db.execute("UPDATE run_records SET body=json_set(body,'$.directory',?) "
+                                 "WHERE run_id=? AND kind='attempt' AND position=?",
+                                 (str(Path(op['target']) / relative), op['id'], index))
+            if changed.rowcount != 1:
+                raise ValueError('attempt changed during relocation')
+    return result
+
+
 def update_run_paths(run, target):
     previous = Path(run['directory'])
     run['directory'] = str(target)
     # Only structured product-owned paths change. Results/instructions are
     # evidence, including literal old paths; file readers resolve the exact alias.
-    for attempt in run.get('attempts', []):
+    for attempt in run.get('attempts') or []:
         path = attempt.get('directory')
         if path:
             relative = Path(path).relative_to(previous)
@@ -148,7 +186,7 @@ def plan(state):
                 continue
             if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}', run_id) or run.get('id') != run_id or not source.is_absolute() or '..' in source.parts:
                 raise ValueError('invalid retained run directory')
-            if run['status'] not in TERMINAL or any(a['state'] not in TERMINAL for a in run.get('attempts', [])):
+            if run['status'] not in TERMINAL or any(a['state'] not in TERMINAL for a in attempts(db, run)):
                 raise ValueError(f'run must settle before relocation: {run_id} ({run["status"]})')
             workflow = run['workflow_id']
             if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}', workflow):
@@ -211,7 +249,7 @@ def rebind_plan(db, state, previous_state):
         targets.add(target)
         if source == target:
             continue
-        if run['status'] not in TERMINAL or any(attempt['state'] not in TERMINAL for attempt in run.get('attempts', [])):
+        if run['status'] not in TERMINAL or any(attempt['state'] not in TERMINAL for attempt in attempts(db, run)):
             raise ValueError(f'run must settle before rebinding: {run_id} ({run["status"]})')
         digest = owned_fingerprint(target, run_id)
         aliases = run.get('previous_managed_directories', [])
@@ -243,7 +281,7 @@ def rebind(state, previous_state, apply=False):
             operations = rebind_plan(db, state, previous_state)
             if apply:
                 for op in operations:
-                    result = db.execute('UPDATE runs SET body=? WHERE id=? AND body=?', (op['after'], op['id'], op['before']))
+                    result = commit_paths(db, op)
                     if result.rowcount != 1:
                         raise ValueError(f'run changed during workspace rebinding: {op["id"]}')
         return report({'status': 'complete' if apply else 'planned', 'state': str(state), 'operations': operations})
@@ -323,7 +361,7 @@ def relocate(state, apply=False):
                 if owned_fingerprint(target, op['id']) != op['fingerprint'] or source_inventory(target) != op['inventory']:
                     raise ValueError('target changed before relocation completion')
                 with db:
-                    result = db.execute('UPDATE runs SET body=? WHERE id=? AND body=?', (op['after'], op['id'], op['before']))
+                    result = commit_paths(db, op)
                     if result.rowcount == 0 and row[0] != op['after']:
                         raise ValueError('run changed during relocation')
                 # Target and exact metadata have committed before source cleanup.

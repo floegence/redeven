@@ -1,4 +1,4 @@
-import { Show, Suspense, createEffect, createMemo, createSignal, on, type JSX } from "solid-js";
+import { For, Show, Suspense, createEffect, createMemo, createSignal, on, type JSX } from "solid-js";
 import { Button, FloatingWindow } from "@floegence/floe-webapp-core/ui";
 import { ArrowLeft, ArrowRight, FileText, RefreshCw } from "lucide-solid";
 import { AutomationCanvas, NodeIcon } from "./AutomationCanvas";
@@ -34,7 +34,7 @@ export function AutomationRunCanvas(props: {
   const groupsFor = (id: string) => executionGroups(graph().children.get(id) ?? []);
   const groupFor = (id: string) => groupsFor(id).find(item => item.id === chosenGroups()[id]) ?? groupsFor(id)[0];
   const nodes = createMemo(() => {
-    const visit = (entries: Run["definition"]["nodes"]): Run["definition"]["nodes"] => entries.map(node => ({ ...node, steps: node.steps ? visit(groupFor(node.id)?.nodes ?? []) : undefined }));
+    const visit = (entries: Run["definition"]["nodes"]): Run["definition"]["nodes"] => entries.map(node => ({ ...node, steps: node.steps || graph().children.has(node.id) ? visit(groupFor(node.id)?.nodes ?? []) : undefined }));
     return visit(graph().roots);
   });
   const current = () => graph().byID.get(inspected());
@@ -54,7 +54,8 @@ export function AutomationRunCanvas(props: {
     setExpanded(previous => new Set([...previous, ...node?.groups ?? []]));
     choose(id);
   };
-  const needsRecovery = () => !attempt()?.invalidated && (["failed", "unknown", "blocked", "canceled"].includes(attempt()?.state ?? "") || attempt()?.error === "dependency_incomplete");
+  const needsRecovery = () => props.run.actions?.retry && !attempt()?.invalidated && props.run.actions.steps?.includes(inspected());
+  const canApprove = () => attempt()?.state === "review" && props.run.actions?.approve?.includes(attempt()!.id);
   const openBlock = (id: string) => {
     const closing = expanded().has(id);
     setExpanded(previous => { const next = new Set(previous); if (closing) next.delete(id); else next.add(id); return next; });
@@ -103,12 +104,24 @@ export function AutomationRunCanvas(props: {
           <Show when={current()!.assigned_item || current()!.iteration}><span>{current()!.assigned_item?.label || current()!.assigned_item?.id}<Show when={current()!.iteration}> · {props.t("runView.iteration")} {current()!.iteration}</Show></span></Show>
           <Show when={attempts().length > 1} fallback={<Show when={attempt()}>{a => <span>{props.t("attempt")} {a().number}</span>}</Show>}><AutomationChoice label={props.t("attempt")} value={attempt()?.id ?? ""} items={[...attempts()].reverse().map(item => ({ id: item.id, label: [item.item?.label || item.item?.id, `${props.t("attempt")} ${item.number}`, props.t(`states.${inspectedState(item)}`), item.invalidated ? props.t("invalidated") : ""].filter(Boolean).join(" · ") }))} onChange={setAttemptID} /></Show>
         </div>
-        <Show when={attempt()?.invalidated || attempt()?.state === "unknown" || attempt()?.error || attempt()?.state === "review" && !attempt()?.invalidated}>
+        <Show when={attempt()?.state === "waiting" && current()?.wait && !attempt()?.invalidated}>
           <div class="automation-run-work-notice">
-            <Show when={attempt()?.invalidated}><p>{props.t("invalidated")}</p></Show>
-            <Show when={attempt()?.state === "unknown"}><p>{props.t("recovery.unknown")}</p><Button variant="ghost" size="sm" disabled={props.ready === false} onClick={props.onRefresh}><RefreshCw size={14}/>{props.t("refresh")}</Button></Show>
+            <Show when={current()?.wait?.event}><strong>{props.t("flow.event")} · {current()?.wait?.event}</strong></Show>
+            <span>{props.t("runtime.attempt")} · <code>{attempt()?.id}</code></span>
+            <Show when={props.run.deadline_at}><span>{props.t("flow.stopAt")} · {new Date(props.run.deadline_at!).toLocaleString()}</span></Show>
+            <Show when={current()?.wait?.mode === "duration" && attempt()?.wake_at}><span>{props.t("flow.resume")} · {new Date(attempt()!.wake_at!).toLocaleString()}</span></Show>
+          </div>
+        </Show>
+        <Show when={attempt()?.stale || attempt()?.invalidated || attempt()?.state === "unknown" || attempt()?.error || canApprove()}>
+          <div class="automation-run-work-notice">
+            <Show when={attempt()?.stale || attempt()?.invalidated}><p>{props.t("invalidated")}</p></Show>
+            <Show when={attempt()?.state === "unknown"}><p>{props.t("recovery.unknown")}</p><p>{props.t("runtime.attempt")} · <code>{attempt()?.id}</code></p>
+            <Button variant="ghost" size="sm" disabled={props.ready === false} onClick={props.onRefresh}><RefreshCw size={14}/>{props.t("refresh")}</Button></Show>
+            <For each={attempt()?.fixed_invocation ? [attempt()!.fixed_invocation!] : attempt()?.effects}>{call =>
+              <code>{[call.turn_id, call.run_id, call.call_id].join(' / ')}</code>
+            }</For>
             <Show when={attempt()?.error}><p class="automation-run-error" role="status">{attempt()!.error}</p></Show>
-            <Show when={attempt()?.state === "review" && !attempt()?.invalidated}><Button variant="secondary" size="sm" disabled={!props.canWrite || props.busy} onClick={() => props.onResume(attempt()!.id)}>{props.t(props.run.definition.format === 2 ? "flow.resume" : "approve")}</Button></Show>
+            <Show when={canApprove()}><Button variant="secondary" size="sm" disabled={!props.canWrite || props.busy || props.ready === false} onClick={() => props.onResume(attempt()!.id)}>{props.t(props.run.definition.format === 2 ? "flow.resume" : "approve")}</Button></Show>
           </div>
         </Show>
         <Show when={attempt()?.thread_id} fallback={

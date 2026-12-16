@@ -364,3 +364,12 @@
   .automation-recovery footer { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .automation-run-child { transition: none; } }
+
+.automation-run-notice, .automation-plan-list { display: grid; gap: 8px; overflow-wrap: anywhere; color: var(--muted-foreground); font-size: 13px; }
+.automation-run-notice { margin: 0 clamp(12px, 3vw, 24px) 8px; padding: 8px 12px; border-inline-start: 2px solid var(--primary); background: var(--muted); max-height: 20vh; overflow: auto; }
+.automation-plan-list article { display: grid; gap: 6px; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.automation-plan-list strong, .automation-plan-list h3, .automation-plan-list label { color: var(--foreground); }
+.automation-plan-list button { justify-self: start; }
+.automation-plan-list label { display: flex; gap: 8px; align-items: center; min-height: 32px; cursor: pointer; }
+.automation-context-compose details, .automation-context-list small { overflow-wrap: anywhere; color: var(--muted-foreground); }
+.automation-context-compose summary { cursor: pointer; }

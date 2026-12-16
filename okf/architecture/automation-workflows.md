@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Scheduled workflows and shared Flower work
 tags: [automation, flower, scheduling, context, plugins]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -27,7 +27,7 @@ Format 2 manual/schedule/event/call/completion triggers require schema-valid inp
 
 Enabling a timed trigger requires a durable plan pinned to the requested publication. The trigger toggle uses the published cadence and retains the plan's missed policy on resume. Repeating an enable for the active version preserves its next occurrence and queue.
 
-Use the claim ID as the run request ID. Recheck plan revision, publication and authority. Reconcile on owner, request, publication, scheduled time, entry, source and any retained reference. Historical runs without a recorded source require a matching timer acknowledgment. An exact lookup in the exclusive workflow store can establish `not_committed` when both run and reference are absent. Conflicting records keep the claim unresolved and occupy capacity.
+A plan lives in the workflow database. A due occurrence, its admission and the next date commit together. Its ID is the run request ID. Match owner, publication, scheduled time, entry, source and reference. Historical runs missing source require matching acknowledgment. Unresolved claims consume capacity. Retries join FIFO at the tail with their original run ID. Start the deadline on admission. Enforce the lowest active, effective and head capacity across versions. Archiving pauses future triggers atomically and preserves admitted work, including the queue.
 
 ## Execution and context
 
@@ -35,17 +35,19 @@ Trigger/task/parallel/condition/loop/wait follow the selected DAG. Nested blocks
 
 Atomically bind recovery request to owner, revision, guidance and new attempts. Exact repeat returns receipt even after later failure; changed/stale/unauthorized/canceled/exhausted requests cannot mutate. Preserve successful siblings; retire stale dependents without replaying uncertain effects. Include latest guidance and prior attempt locations even in full brief. Recheck dependencies, deadline and cancellation; guidance grants nothing.
 
-One revision binds goal/definition/time, evidence, requirements, decisions and uncertainty. Use counts/gap IDs and bounded pages for complete evidence; format 2 reads captured files. Contributions bind attempt/read basis; changed duplicate conflicts. New requirements preserve history, invalidate stale artifacts and fence late output. Shared `ThreadModelContext.UsedAt`/`UsedByRequestID` prove use. Require canonical success and schema-valid result.
+An attempt admits its goal and applicable requirements once. Dynamic context signals relevant changes by revision. Require canonical success and schema-valid results. Record the actual producer, item path, iteration, attempt and basis of each result. Scoped requirements reach dependents, enclosing summaries and consumers of evidence bodies. Preserve confirmed attempts even when their results become stale. Check original invocation identities before any recovery. An uncertain effect keeps its slot through cancellation.
+
+Read evidence by revision and offset. Index pages omit input and result bodies. Fetch specific bodies, input, item or material as UTF-8 fragments. Budget the complete JSON response (8 KiB default, 24 KiB maximum). A frozen upper revision excludes later updates. Incremental reads include withdrawals. Reject oversized mandatory text before sending. A deep origin can move to the body. Bound new evidence to 128 MiB including prior inputs, submissions and superseded notes, with at most 2,000 user or model contributions. Preserve room for settlement and cancellation.
 
 Fixed tools use one canonical Flower invocation with configured model and exact name/args. Terminal receipt can settle success despite later model failure. Atomically store full receipt in run files, bounded identity/path/outcome in context. Receipt is schema; custom schemas belong to Flower tasks. Wrong args, second call, missing/oversize or unknown result never authorize replay.
 
-Host allocates `StateDir/apps/automation/runs/<workflow>/<timestamp>_<run>`. `inputs/` holds captured bytes/digest/time/source; `steps/<execution-node>/attempt-N/` isolates attempts. Read-only inputs/prior steps, writable current attempt, `shared/`, `outputs/`; missing roots block. Designer gets verified thread scratch only. No ambient terminal, computer or delegation. Extensions are separate effects. Capture fixed files/trees at publication or latest at admission; reject links/special files. URLs aren't source grants. Explicit publication export copies successful outputs to new run child, no overwrite, path escape, missing/replaced root or ambiguous replay. Format-0 history retains fixed reads, escaped HTML and artifacts. [Work profiles](flower-work-profiles.md) owns `agent.work`.
+Host allocates `StateDir/apps/automation/runs/<workflow>/<timestamp>_<run>`. `inputs/` holds captured bytes/digest/time/source; `steps/<execution-node>/attempt-N/` isolates attempts. Read-only inputs/prior steps, writable current attempt, `shared/`, `outputs/`; missing roots block. Designer gets verified thread scratch only. No ambient terminal, computer or delegation. Extensions are separate effects. Capture fixed files/trees at publication or latest at admission; reject links/special files. Publish prepared inputs by directory rename and verify the tree digest after an interrupted readiness commit. URLs grant no access. Pin the export directory identity for new grants. Earlier grants retain their original path semantics. Verify the output digest against a new run child. Never overwrite files or replay an interrupted export. Format-0 history retains fixed reads, escaped HTML and artifacts. [Work profiles](flower-work-profiles.md) owns `agent.work`.
 
 ## Persistence and lifecycle
 
 Lock/migrate `apps/automation/workflows.sqlite` atomically before readiness. Preserve released lineage: 1→2 grants, 2→3 revisions; 3→4 converts editable non-plugin drafts to task/block DAGs without joins, preserving template refs and fencing old grants. Retain publications, results and analysis, cancel by original ID. Review/republish converted drafts. 4→5 normalizes node arrays without changing revision/time/create hash; 5→6 adds atomic edit receipts. 6→7 removes editable `output_directory`; 7→8 retires editable format-2 working directories and fences affected new admissions until republication. Preserve old grants, runs and receipts; omit retired placement in restore/diff/undo. Current directories remain authoritative until [offline relocation](storage-ownership.md#automation-run-relocation).
 
-8→9 indexes unfinished status transactionally with run writes for admission-order polling without reading terminal bodies. No run rewrite, content or second state in index. The native scheduler owns workflow plans and dispatch receipts. Historical claims keep their original identities across an ownership transfer. Ordinary workflow execution is independent of plugin bindings. Floret storage remains opaque. Readiness leases gate model generation. Shutdown stops scheduler, drains control, stops AI, closes stores.
+8→9 indexes unfinished runs. 9→10 moves plans and receipts into the same database and splits run headers from attempts, inputs, expanded instances, evidence, artifacts and recovery requests. Reuse publication templates, item data and result bodies. Write changed records only. Check migration against original runs. See [schema migrations](database-schema-migrations.md). Floret storage remains opaque. Readiness gates generation. Shutdown stops scheduling, drains control and stops AI before closing storage.
 
 # Boundaries
 

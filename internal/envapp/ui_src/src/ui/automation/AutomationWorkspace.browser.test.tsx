@@ -70,6 +70,11 @@ const state = vi.hoisted(() => ({
   previewWait: undefined as Promise<void> | undefined,
   workflowWait: undefined as Promise<void> | undefined,
   downloads: [] as string[],
+  impactRevision: 4,
+  contribution: undefined as unknown,
+  lostResponse: false,
+  submittedBody: "",
+  plans: undefined as Workflow["trigger_states"],
   runRequest: undefined as Record<string, unknown> | undefined,
   previews: [] as string[],
   filePaths: [] as string[],
@@ -147,7 +152,7 @@ vi.mock("../services/sessionHTTP", () => ({
     };
     const workflow: Workflow = {
       id: "flow",
-      activity: state.activity, active_runs: state.activeRuns,
+      trigger_states: state.plans, activity: state.activity, active_runs: state.activeRuns,
       revision: state.revision,
       published_version: state.publishedVersion,
       published_revision: state.publishedRevision,
@@ -252,11 +257,18 @@ vi.mock("../services/sessionHTTP", () => ({
       }
       return state.archived ? [] : [workflow];
     }
-    if (path.endsWith("/run")) { if (state.runUnauthorized) throw new LocalApiError({ message: "Authorization required", status: 403, code: "AUTOMATION_UNAUTHORIZED" }); state.runRequest = JSON.parse(options.body!); return { ...state.run, id: "large", workflow_id: "flow", definition, status: "ready", scheduled_at: state.runRequest!.scheduled_at, attempts: [], artifacts: [], contributions: [] }; }
+    if (path.endsWith("/requests/" + state.runRequest?.request_id)) return state.run;
+    if (path.endsWith("/impact")) return {revision: state.impactRevision, steps: {report:true}};
+    if (path.endsWith("/contribute")) { state.contribution=JSON.parse(options.body!); return state.run; }
+    if (path.endsWith("/run")) {
+      state.submittedBody = options.body!;
+      if (state.runUnauthorized) throw new LocalApiError({ message: "Authorization required", status: 403, code: "AUTOMATION_UNAUTHORIZED" }); state.runRequest = JSON.parse(options.body!);
+      if (state.lostResponse) throw new Error("Response lost");
+      if((state.runRequest!.input as {qty?:number})?.qty===0) throw new LocalApiError({message:"invalid input",status:400,code:"AUTOMATION_INVALID"}); return { ...state.run, id: "large", workflow_id: "flow", definition, status: "ready", scheduled_at: state.runRequest!.scheduled_at, attempts: [], artifacts: [], contributions: [] }; }
     if (/\/runs\/[^/]+\/(cancel|retry)$/.test(path)) {
       const target = structuredClone(state.run!);
       await state.runMutationWait;
-      state.run = { ...target, revision: target.revision + 1, status: path.endsWith("/cancel") ? "canceled" : "running" };
+      state.run = { ...target, actions: path.endsWith("/cancel") ? {terminal:true, stop:false, contribute:false,retry:false} : {terminal:false, stop:true, contribute:true,retry:false}, revision: target.revision + 1, status: path.endsWith("/cancel") ? "canceled" : "running" };
       return state.run;
     }
     if (/\/workflows\/[^/]+\/runs(?:\?|$)/.test(path)) {
@@ -332,6 +344,7 @@ afterEach(() => {
   state.flowerMounts = 0;
   state.publishedVersion = state.publishedRevision = 0;
   state.versions = []; state.versionWait = undefined; state.versionError = false; state.restoreReplyError = false;
+  state.impactRevision = 4; state.contribution = undefined; state.plans = undefined; state.lostResponse = false; state.submittedBody = "";
   state.publishBody = undefined;
   state.publishWait = undefined; state.publishError = false; state.runUnauthorized = false; state.activity = undefined; state.activeRuns = 0;
   vi.restoreAllMocks();
@@ -677,6 +690,7 @@ it("keeps 500 parallel item identities inspectable with reachable controls", asy
     ],
   };
   state.run = {
+    actions: { terminal: false, stop: true, retry: false, contribute: true },
     id: "large",
     workflow_id: "flow",
     definition_version: 1,
@@ -2330,7 +2344,7 @@ function runCanvasFixture(): Run {
     { id: "fleet", title: "Inspect clusters", kind: "parallel", depends_on: ["start"], steps: [{ id: "inspect", title: "Inspect services", kind: "task" }] },
     { id: "report", title: "Prepare the report", kind: "task", depends_on: ["fleet"], instruction: "Review the evidence and write the daily report.", references: [{ id: "ref", kind: "text", label: "Report requirements", value: "Keep the evidence links.", mode: "fixed" }] },
   ];
-  return { id: "inspection", workflow_id: "flow", definition_version: 3, definition: { format: 2, title: "Daily inspection", goal: "Inspect the fleet", model: "provider/model", working_directory: "/work", max_concurrent: 4, timeout_seconds: 600, allow_partial: false, nodes },
+  return { actions:{terminal:false,stop:true,contribute:true,retry:false,approve:["a-west-2","new-report"]}, id: "inspection", workflow_id: "flow", definition_version: 3, definition: { format: 2, title: "Daily inspection", goal: "Inspect the fleet", model: "provider/model", working_directory: "/work", max_concurrent: 4, timeout_seconds: 600, allow_partial: false, nodes },
     execution: [...nodes,
       { id: "east", title: "Inspect services", kind: "task", origin: "fleet/inspect", groups: ["fleet"], assigned_item: { id: "east", label: "East cluster" }, instruction: "Check service health and preserve the evidence." },
       { id: "west", title: "Inspect services", kind: "loop", origin: "fleet/inspect", groups: ["fleet"], assigned_item: { id: "west", label: "West cluster" }, steps: [{ id: "check", title: "Check readiness", kind: "task" }] },
@@ -2552,7 +2566,7 @@ it.each([["light", 1440], ["dark", 1440], ["light", 390], ["dark", 390]] as cons
 
 it.each(["cancel", "retry"] as const)("supports run %s and then inspects a separate historical snapshot", async command => {
   const current = command === "cancel" ? { ...runCanvasFixture(), id: "large" } : failedRunFixture();
-  const historical = { ...structuredClone(current), id: "previous", status: "completed", scheduled_at: "2026-11-14T12:00:00Z", definition: { ...current.definition, title: "Previous inspection" } };
+  const historical = { ...structuredClone(current), id: "previous", actions: {terminal:true, stop:false, contribute:false, retry:false}, status: "completed", scheduled_at: "2026-11-14T12:00:00Z", definition: { ...current.definition, title: "Previous inspection" } };
   state.run = current; state.runHistory = [historical];
   await mount(1200, true, false);
   await page.getByRole("button", { name: /^Runs/ }).click();
@@ -3793,14 +3807,14 @@ it("keeps a reference dialog above settings and dismisses only that child", asyn
 
 it("offers recovery where a failed task is inspected", async () => {
  const fixture = await mountRunCanvas();
- fixture.setRun(current => ({...current, status: "failed", attempts: [...current.attempts.filter(a => a.node_id !== "report"), {id: "failed-report", node_id: "report", number: 1, state: "failed", error: "cancelled", context_revision: 3}]}));
+ fixture.setRun(current => ({...current, actions: {terminal:true, stop:false,contribute:false,retry:true,steps:["report"]}, status: "failed", attempts: [...current.attempts.filter(a => a.node_id !== "report"), {id: "failed-report", node_id: "report", number: 1, state: "failed", error: "cancelled", context_revision: 3}]}));
  await page.getByRole("button", {name: "Prepare the report", exact: true}).click();
  await expect.element(page.getByRole("button", {name: "Continue run", exact: true})).toBeVisible();
 });
 
 function failedRunFixture(): Run {
   const run = runCanvasFixture();
-  return { ...run, id: "large", status: "failed", attempts: [...run.attempts.map(a => ({...a, state: "completed"})), {id: "failed-report", node_id: "report", number: 1, state: "failed", error: "cancelled", context_revision: 3}] };
+  return { ...run, actions:{terminal:true,stop:false,contribute:false,retry:true,steps:["report"]}, id: "large", status: "failed", attempts: [...run.attempts.map(a => ({...a, state: "completed"})), {id: "failed-report", node_id: "report", number: 1, state: "failed", error: "cancelled", context_revision: 3}] };
 }
 it.each([["light",1440],["dark",1440],["light",390],["dark",390]] as const)("presents compact block work and recovery in %s at %s pixels",async(theme,width)=>{
   const fixture = await mountRunCanvas(width);
@@ -3852,6 +3866,7 @@ it("retains exact recovery guidance after an uncertain reply and reconciles safe
 it.each(["unknown","active","canceled","limit"] as const)("explains the %s recovery boundary and provides the next action",async(reason)=>{
  host=document.createElement("div");document.body.append(host);
  const run=failedRunFixture();
+ run.actions={terminal:reason!=="active",stop:false,contribute:false,retry:false,reason};
  if(reason==="unknown")run.attempts.at(-1)!.state="unknown";
  if(reason==="active")run.status="running";
  if(reason==="canceled")run.cancel_requested=true;
@@ -3936,4 +3951,129 @@ it("retains local draft edits while retiring their physical storage setting", as
   expect(cached.base).not.toHaveProperty("output_directory");
   await page.getByRole('button', {name:'Save', exact:true}).click();
   expect(state.editRequests.at(-1)?.operations.map(op => op.path)).toEqual(['/title']);
+});
+
+
+it('automation invariant replaces a rejected input and request id', async () => {
+  const starter=starterDefinition('news',key=>automationText('en-US',key),'provider/model','/work');
+  state.saved={...starter,title:'Morning research',nodes:starter.nodes.slice(0,2),input_schema:{type:'object',properties:{qty:{type:'integer',minimum:1,title:'Quantity'}}}};
+  state.publishedVersion=state.publishedRevision=1;
+  await mount(1200,true,false);
+  const button={name:'Run now',exact:true};
+  await page.getByRole('button',button).click();
+  const field=page.getByRole('spinbutton',{name:'Quantity',exact:true});
+  const submit=page.getByRole('dialog',button).getByRole('button',button);
+  await field.fill('0');
+  await submit.click();
+  await expect.poll(()=>state.runRequest?.input).toEqual({qty:0});
+  const before=state.runRequest;
+  await field.fill('5');
+  await submit.click();
+  await expect.poll(()=>state.calls.filter(p=>p.endsWith('/run')).length).toBe(2);
+  expect(state.runRequest?.input).toEqual({qty:5});
+  expect(state.runRequest?.request_id).not.toBe(before?.request_id);
+});
+
+it('automation invariant retains invalid JSON on dismissal',async() => {
+  const starter=starterDefinition('news',key=>automationText('en-US',key),'provider/model','/work');
+  state.saved={...starter,title:'Morning research',nodes:starter.nodes.slice(0,2)};
+  state.saved.nodes[0].trigger!.input=['initial'];
+  state.publishedVersion=state.publishedRevision=1;
+  await mount(1200,true,false);
+  const button={name:'Run now',exact:true};
+  await page.getByRole('button',button).click();
+  const field=page.getByRole('textbox',{name:'Run input',exact:true});
+  await field.fill('[unfinished');
+  await userEvent.keyboard('{Escape}');
+  await expect.element(page.getByRole('dialog',button)).not.toBeInTheDocument();
+  await page.getByRole('button',button).click();
+  await expect.element(field).toBeVisible();
+  expect((field.element() as HTMLTextAreaElement).value).toBe('[unfinished');
+});
+
+it('automation invariant skipped run has no stop or context submission',async() => {
+  state.run={...runCanvasFixture(),id:'large',status:'skipped',actions:{terminal:true,stop:false,contribute:false,retry:false},attempts:[],contributions:[]};
+  await mount(1200,true,false);
+  await page.getByRole('button',{name:/^Runs/}).click();
+  await page.getByRole('button',{name:/large/}).click();
+  await expect.element(page.getByRole('button',{name:'Stop run',exact:true})).not.toBeInTheDocument();
+  await page.getByRole('button',{name:'Shared context',exact:true}).click();
+  await expect.poll(()=>host.querySelector('.automation-context-compose textarea')).toBeNull();
+});
+
+it('automation invariant export failure shows reason without empty retry',async() => {
+  const r=runCanvasFixture();
+  state.run={...r,id:'large',status:'failed',actions:{terminal:true,stop:false,contribute:false,retry:false,reason:'exportStopped'},export_directory:'/selected/exports',export_state:'incomplete',attempts:r.attempts.map(a=>({...a,state:'completed',error:undefined,invalidated:false}))} as Run;
+  await mount(1200,true,false);
+  await page.getByRole('button',{name:/^Runs/}).click();
+  await page.getByRole('button',{name:/large/}).click();
+  await expect.element(page.getByRole('button',{name:'Continue run',exact:true})).not.toBeInTheDocument();
+  expect(document.body.textContent).toContain('Export stopped.');
+  expect(document.body.textContent).toContain('/selected/exports');
+  expect(document.querySelector('.automation-recovery button[type=submit]')).toBeNull();
+});
+
+it('automation invariant event wait identifies the external event',async() => {
+  const fixture=await mountRunCanvas();
+  const node={id:'wait',kind:'wait',title:'Review paused',depends_on:[],wait:{mode:'event',event:'review_event_618'}};
+  fixture.setRun(v=>({...v,definition:{...v.definition,format:2,nodes:[node]},execution:[node],attempts:[{id:'one',node_id:'wait',number:1,state:'waiting',context_revision:2,result:{}}]} as Run));
+  await page.getByRole('button',{name:'Review paused',exact:true}).click();
+  await expect.poll(()=>document.querySelector('.automation-run-detail')).not.toBeNull();
+  expect(document.querySelector('.automation-run-inspector')!.textContent).toContain('review_event_618');
+});
+
+it('automation invariant looks up the original run after losing its response and preserves later edits', async () => {
+  const starter = starterDefinition('news', key => automationText('en-US',key), 'provider/model', '/work');
+  state.saved = {...starter, title:'Morning research', nodes: starter.nodes.slice(0,2)};
+  state.saved.nodes[0].trigger!.input = [1];
+  state.publishedVersion = state.publishedRevision = 1;
+  state.lostResponse = true;
+  state.run = {...runCanvasFixture(), id:'large'};
+  await mount(1200,true,false);
+  const button = { name:'Run now', exact:true };
+  await page.getByRole('button',button).click();
+  const field = page.getByRole('textbox',{name:'Run input',exact:true});
+  await field.fill('[9007199254740993, 0.00000000000000000012, null]');
+  const dialog = page.getByRole('dialog',button);
+  await dialog.getByRole('button',button).click();
+  await expect.poll(() => state.submittedBody).toContain('[9007199254740993,0.00000000000000000012,null]');
+  await field.fill('[42]');
+  await dialog.getByRole('button',{name:'Check the previous request',exact:true}).click();
+  await expect.poll(() => state.calls.filter(p=>p.endsWith('/requests/'+state.runRequest?.request_id))).toHaveLength(1);
+  expect(state.calls.filter(p=>p.endsWith('/run'))).toHaveLength(1);
+  expect(localStorage.getItem('acceptance:automation-input:flow:1:'+state.saved.nodes[0].id)).toContain('[42]');
+});
+
+it.each([false,true])('automation invariant reviews a removed trigger and submits keep=%s', async keep => {
+  state.publishedVersion=1;
+  state.plans = {retired: {version:1, revision:4, enabled:true, mode:'schedule', queued:0, unresolved:0,capacity:1,cadence:{kind:'interval',interval_ms:2000}}};
+  await mount(1200,true,false);
+  const button = {name:'Publish version', exact:true};
+  await page.getByRole('button',button).click();
+  const check = page.getByRole('checkbox',{name:'Keep this version active'});
+  await expect.element(check).not.toBeChecked();
+  await expect.element(page.getByText('retired · v1',{exact:true})).toBeVisible();
+  if (keep) await check.click();
+  await page.getByRole('dialog',button).getByRole('button',button).click();
+  await expect.poll(()=>state.publishBody).toMatchObject({plans:{retired:{revision:4,keep}}});
+});
+
+it('automation invariant fences a stale scoped requirement preview and retains its draft', async () => {
+  state.run = {...runCanvasFixture(), id: 'large'};
+  state.impactRevision = 5;
+  await mount(1200,true,false);
+  await page.getByRole('button',{name:/^Runs/}).click();
+  await page.getByRole('button',{name:/large/}).click();
+  await page.getByRole('button',{name:'Shared context',exact:true}).click();
+  const submit = page.getByRole('button',{name:'Add context',exact:true});
+  await page.getByRole('textbox',{name:'New requirement'}).fill('Include totals');
+  await page.getByRole('button',{name:'Affected steps',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Prepare the report'}).click();
+  await expect.element(submit).toBeDisabled();
+  state.impactRevision = 4;
+  await expect.poll(() => document.querySelector('.automation-context-compose button[type=button]:not(.automation-choice)')?.textContent).toContain('Refresh');
+  (document.querySelector('.automation-context-compose button[type=button]:not(.automation-choice)') as HTMLButtonElement).click();
+  await expect.element(submit).toBeEnabled();
+  await submit.click();
+  await expect.poll(() => state.contribution).toMatchObject({text:'Include totals', target:'report', basis:3, revision:4});
 });

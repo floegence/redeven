@@ -6,24 +6,33 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
+
+	"github.com/floegence/redeven/internal/automation/schedule"
 )
 
 type TriggerState struct {
-	Enabled bool  `json:"enabled"`
-	Version int64 `json:"version"`
+	Title      string           `json:"title,omitempty"`
+	Revision   int64            `json:"revision"`
+	NextAt     *time.Time       `json:"next_at,omitempty"`
+	Mode       string           `json:"mode"`
+	Capacity   int              `json:"capacity"`
+	Queued     int              `json:"queued"`
+	Unresolved int              `json:"unresolved"`
+	Cadence    schedule.Cadence `json:"cadence"`
+	Enabled    bool             `json:"enabled"`
+	Version    int64            `json:"version"`
 }
 
 func (t *Trigger) timed() bool {
 	return t.Mode == "schedule" || t.Mode == "completion"
 }
 
-func (s *Store) SetTrigger(ctx context.Context, o Owner, id, node string, version int64, enabled bool) (Workflow, error) {
-	return s.setTrigger(ctx, o, id, node, version, enabled, nil)
+func (s *Store) SetTrigger(ctx context.Context, o Owner, id, node string, version int64, enabled bool, expected ...int64) (Workflow, error) {
+	return s.setTrigger(ctx, o, id, node, version, enabled, nil, expected...)
 }
 
-// Serialize plan changes with admission and publish the trigger state only after
-// the scheduler has recorded its part of the transition.
-func (s *Store) setTrigger(ctx context.Context, o Owner, id, node string, version int64, enabled bool, changePlan func(Published, *Trigger) error) (Workflow, error) {
+// Serialize all entry changes and admission. The plan is the only switch.
+func (s *Store) setTrigger(ctx context.Context, o Owner, id, node string, version int64, enabled bool, changePlan func(Published, *Trigger) error, expected ...int64) (Workflow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	w, err := s.Get(ctx, o, id)
@@ -50,19 +59,31 @@ func (s *Store) setTrigger(ctx context.Context, o Owner, id, node string, versio
 			return w, ErrUnauthorized
 		}
 	}
-	if changePlan != nil {
+	state := w.TriggerStates[node]
+	if len(expected) > 0 && state.Revision != expected[0] {
+		return w, ErrConflict
+	}
+	if state.Revision != 0 && state.Version != version && (state.Enabled || !enabled) {
+		return w, ErrConflict
+	}
+	if trigger.timed() {
+		if changePlan == nil {
+			return w, ErrNotFound
+		}
 		if err := changePlan(p, trigger); err != nil {
 			return w, err
 		}
-	} else if trigger.timed() {
-		return w, ErrNotFound // Same unavailable scheduler as the schedule routes.
+	} else {
+		if state.Enabled == enabled && state.Version == version {
+			return w, nil
+		}
+		raw := json.RawMessage(jsonText(schedulePayload{node, id, version}))
+		_, err = schedule.Shared(s.db).Put(ctx, schedule.Plan{ID: schedulePlanID(id, node), Mode: trigger.Mode, Owner: scheduleOwner(o), Enabled: enabled, Overlap: trigger.Overlap, Missed: "latest", QueueLimit: trigger.QueueLimit, MaxConcurrent: trigger.Capacity, Payload: raw}, state.Revision, time.Now().UTC())
+		if err != nil {
+			return w, scheduleError(err)
+		}
 	}
-	if w.TriggerStates == nil {
-		w.TriggerStates = map[string]TriggerState{}
-	}
-	w.TriggerStates[node] = TriggerState{Enabled: enabled, Version: version}
-	_, err = s.db.ExecContext(ctx, "UPDATE workflows SET body=? WHERE id=?", encodeWorkflow(w), id)
-	return w, err
+	return s.Get(ctx, o, id)
 }
 func (s *Store) TriggerRun(ctx context.Context, o Owner, id, node, request string, version int64, source string, at time.Time, input json.RawMessage) (Run, error) {
 	if source != "manual" && source != "event" && source != "call" && source != "schedule" && source != "completion" {
@@ -89,91 +110,131 @@ func (s *Store) TriggerRun(ctx context.Context, o Owner, id, node, request strin
 	}
 	return s.createRun(ctx, o, id, request, version, "live", at, node, source, input)
 }
-func triggerAdmission(ctx context.Context, s *Store, o Owner, w Workflow, p Published, entry, source string) (string, error) {
-	if entry == "" {
+func triggerAdmission(ctx context.Context, q rowReader, w Workflow, p Published, entry, source string, legacy *Trigger) (string, error) {
+	g, err := decodeRow[Grant](q.QueryRowContext(ctx, "SELECT body FROM grants WHERE workflow_id=? AND version=?", w.ID, p.Version))
+	if err != nil {
+		return "", err
+	}
+	if !g.Enabled || !g.ExpiresAt.After(time.Now()) {
+		return "", ErrUnauthorized
+	}
+	if entry == "" && legacy == nil {
 		return "ready", nil
 	}
 	state := w.TriggerStates[entry]
 	if source != "manual" && (!state.Enabled || state.Version != p.Version) {
 		return "", ErrUnauthorized
 	}
-	g, err := s.GrantVersion(ctx, o, w.ID, p.Version)
-	if err != nil || !g.Enabled || !g.ExpiresAt.After(time.Now()) {
-		return "", ErrUnauthorized
-	}
-	var trigger *Trigger
-	for _, n := range p.Definition.Nodes {
-		if n.ID == entry {
-			trigger = n.Trigger
-		}
+	trigger := triggerFor(p.Definition, entry)
+	if legacy != nil {
+		trigger = legacy
 	}
 	if trigger == nil {
 		return "", ErrInvalid
 	}
-	if stopped, err := s.triggerStopped(ctx, w.ID, p.Version, entry, *trigger); err != nil {
+	if stopped, err := triggerStopped(ctx, q, w.ID, p.Version, entry, *trigger); err != nil {
 		return "", err
 	} else if stopped {
 		return "", ErrConflict
 	}
-	var active, queued int
-	err = s.db.QueryRowContext(ctx, `SELECT coalesce(sum(CASE WHEN json_extract(body,'$.status')='queued' THEN 1 ELSE 0 END),0),coalesce(sum(CASE WHEN json_extract(body,'$.status') NOT IN ('queued','completed','partial','failed','canceled','skipped') THEN 1 ELSE 0 END),0) FROM runs WHERE workflow_id=? AND json_extract(body,'$.entry')=?`, w.ID, entry).Scan(&queued, &active)
+	return slot(ctx, q, w, entry, *trigger, "", false)
+}
+
+type rowReader interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func slot(ctx context.Context, q rowReader, w Workflow, entry string, t Trigger, head string, retry bool) (string, error) {
+	capacity := t.Capacity
+	if state := w.TriggerStates[entry]; state.Enabled && state.Capacity > 0 {
+		capacity = min(capacity, state.Capacity)
+	}
+	var queued, active, limit int
+	var first string
+	err := q.QueryRowContext(ctx, `WITH line AS (SELECT id,json_extract(body,'$.status') AS state,json_extract(body,'$.capacity') AS cap,json_extract(body,'$.queue_order') AS seq FROM runs WHERE `+activeRunPredicate+` AND workflow_id=? AND coalesce(json_extract(body,'$.entry'),'')=?) SELECT count(*) FILTER(WHERE state='queued'),count(*) FILTER(WHERE state!='queued'),coalesce(min(cap) FILTER(WHERE state!='queued' AND cap>0),?),coalesce((SELECT id FROM line WHERE state='queued' ORDER BY seq LIMIT 1),'') FROM line`, w.ID, entry, capacity).Scan(&queued, &active, &limit, &first)
 	if err != nil {
 		return "", err
 	}
-	if active < trigger.Capacity {
+	var unknown int
+	if err = q.QueryRowContext(ctx, "SELECT count(*) FROM timer_receipts WHERE plan_id=? AND state IN ('unknown','dispatching')", schedulePlanID(w.ID, entry)).Scan(&unknown); err != nil {
+		return "", err
+	}
+	if active+unknown < min(limit, capacity) && first == head {
 		return "ready", nil
 	}
-	if trigger.Overlap == "skip" {
+	if head != "" {
+		return "queued", nil
+	}
+	if t.Overlap == "skip" && !retry {
 		return "skipped", nil
 	}
-	if trigger.Overlap == "queue" && queued < trigger.QueueLimit {
+	if t.Overlap == "queue" && queued < t.QueueLimit {
 		return "queued", nil
 	}
 	return "", ErrConflict
+}
+func assignSlot(ctx context.Context, q rowReader, r *Run, status string) error {
+	r.Status = status
+	r.DeadlineAt = time.Now().UTC().Add(time.Duration(r.Definition.TimeoutSeconds) * time.Second)
+	if t := triggerFor(r.Definition, r.Entry); t != nil {
+		r.Capacity = t.Capacity
+	}
+	if status == "skipped" {
+		r.FinishedAt = time.Now().UTC()
+	}
+	if status != "queued" {
+		return nil
+	}
+	r.DeadlineAt = time.Time{}
+	return q.QueryRowContext(ctx, `SELECT coalesce(max(json_extract(body,'$.queue_order')),0)+1 FROM runs WHERE workflow_id=? AND coalesce(json_extract(body,'$.entry'),'')=?`, r.WorkflowID, r.Entry).Scan(&r.QueueOrder)
+}
+func (r Run) entryTrigger() *Trigger {
+	if t := triggerFor(r.Definition, r.Entry); t != nil {
+		return t
+	}
+	if r.Entry == "" && r.Capacity > 0 {
+		return &Trigger{Capacity: r.Capacity}
+	}
+	return nil
 }
 func (s *Store) admitQueued(ctx context.Context, o Owner, id string) (Run, error) {
 	return s.UpdateRun(ctx, o, id, func(r *Run) error {
 		if r.Status != "queued" {
 			return nil
 		}
-		var t *Trigger
-		for _, n := range r.Definition.Nodes {
-			if n.ID == r.Entry {
-				t = n.Trigger
-			}
-		}
+		t := r.entryTrigger()
 		if t == nil {
 			return ErrInvalid
 		}
-		var active int
-		err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM runs WHERE workflow_id=? AND json_extract(body,'$.entry')=? AND json_extract(body,'$.status') NOT IN ('queued','completed','partial','failed','canceled','skipped')`, r.WorkflowID, r.Entry).Scan(&active)
+		w, err := s.Get(ctx, o, r.WorkflowID)
 		if err != nil {
 			return err
 		}
-		if active >= t.Capacity {
-			return nil
-		}
-		var first string
-		err = s.db.QueryRowContext(ctx, `SELECT id FROM runs WHERE workflow_id=? AND json_extract(body,'$.entry')=? AND json_extract(body,'$.status')='queued' ORDER BY rowid LIMIT 1`, r.WorkflowID, r.Entry).Scan(&first)
+		g, err := s.GrantVersion(ctx, o, r.WorkflowID, r.DefinitionVersion)
 		if err != nil {
 			return err
 		}
-		if first != r.ID {
+		if !g.Enabled || !g.ExpiresAt.After(time.Now()) {
+			r.Status = "canceled"
+			r.CancelRequested = true
+			r.FinishedAt = time.Now().UTC()
 			return nil
 		}
-		r.Status = "ready"
-		r.DeadlineAt = time.Now().UTC().Add(time.Duration(r.Definition.TimeoutSeconds) * time.Second)
-		return nil
+		status, err := slot(ctx, s.db, w, r.Entry, *t, r.ID, false)
+		if err != nil || status == "queued" {
+			return err
+		}
+		return assignSlot(ctx, s.db, r, status)
 	})
 }
 
-func (s *Store) triggerStopped(ctx context.Context, id string, version int64, entry string, t Trigger) (bool, error) {
+func triggerStopped(ctx context.Context, q rowReader, id string, version int64, entry string, t Trigger) (bool, error) {
 	if !t.StopAt.IsZero() && !time.Now().Before(t.StopAt) {
 		return true, nil
 	}
 	if t.MaxRuns > 0 {
 		var count int
-		err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM runs WHERE workflow_id=? AND json_extract(body,'$.definition_version')=? AND json_extract(body,'$.entry')=? AND json_extract(body,'$.status')!='skipped'`, id, version, entry).Scan(&count)
+		err := q.QueryRowContext(ctx, `SELECT count(*) FROM runs WHERE workflow_id=? AND json_extract(body,'$.definition_version')=? AND coalesce(json_extract(body,'$.entry'),'')=? AND json_extract(body,'$.status')!='skipped'`, id, version, entry).Scan(&count)
 		if err != nil {
 			return false, err
 		}
@@ -183,7 +244,7 @@ func (s *Store) triggerStopped(ctx context.Context, id string, version int64, en
 	}
 	if t.Mode == "completion" && !t.ContinueOnFailure {
 		var status string
-		err := s.db.QueryRowContext(ctx, `SELECT json_extract(body,'$.status') FROM runs WHERE workflow_id=? AND json_extract(body,'$.definition_version')=? AND json_extract(body,'$.entry')=? ORDER BY rowid DESC LIMIT 1`, id, version, entry).Scan(&status)
+		err := q.QueryRowContext(ctx, `SELECT json_extract(body,'$.status') FROM runs WHERE workflow_id=? AND json_extract(body,'$.definition_version')=? AND coalesce(json_extract(body,'$.entry'),'')=? ORDER BY rowid DESC LIMIT 1`, id, version, entry).Scan(&status)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return false, err
 		}

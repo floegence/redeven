@@ -1,5 +1,6 @@
-import json
+from contextlib import closing
 import fcntl
+import json
 import os
 from pathlib import Path
 import shutil
@@ -53,6 +54,26 @@ class AutomationRelocationTest(unittest.TestCase):
         self.db.execute('INSERT INTO publications VALUES(?)', ('immutable publication',))
         self.db.commit()
         self.target = self.app / 'runs/flow-one/time_run-one'
+
+    def test_split_attempt_relocation_preserves_business_result(self):
+        self.db.executescript("""
+            PRAGMA user_version=10;
+            CREATE TABLE run_records(run_id,kind,position,body);
+            CREATE TABLE timer_plans(id);
+            CREATE TABLE timer_receipts(id);
+            CREATE TABLE closed_requests(id);
+        """)
+        attempt = self.run.pop('attempts')[0]
+        attempt['result']['n'] = 9007199254740993
+        self.run['attempts'] = None
+        self.db.execute('UPDATE runs SET body=?', (json.dumps(self.run),))
+        self.db.execute("INSERT INTO run_records VALUES('run-one','attempt',0,?)", (json.dumps(attempt),))
+        self.db.commit()
+        for _ in range(2):
+            self.assertEqual(migration.relocate(self.state, True)['status'], 'complete')
+            saved = json.loads(self.db.execute('SELECT body FROM run_records').fetchone()[0])
+            self.assertEqual(saved['directory'], str(self.target / 'steps/task/attempt-1'))
+            self.assertEqual(saved['result'], attempt['result'])
 
     def test_preview_apply_and_idempotence(self):
         report = migration.relocate(self.state)
@@ -150,7 +171,7 @@ class AutomationRelocationTest(unittest.TestCase):
 
         with self.assertRaisesRegex(sqlite3.IntegrityError, 'interrupted rebind'):
             migration.rebind(moved, self.state, apply=True)
-        with migration.connect(moved) as moved_db:
+        with closing(migration.connect(moved)) as moved_db:
             self.assertEqual(moved_db.execute('SELECT id,body FROM runs ORDER BY id').fetchall(), expected)
 
     def test_rebind_rejects_wrong_workspace_identity_and_live_runtime(self):

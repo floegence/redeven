@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-package gitruntime
+package filesystemscope
 
 import (
 	"fmt"
@@ -8,7 +8,8 @@ import (
 	"syscall"
 )
 
-func stableFileIdentity(info os.FileInfo) (string, error) {
+// StableFileIdentity identifies a pinned file across reopens on the same volume.
+func StableFileIdentity(info os.FileInfo) (string, error) {
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	if !ok || stat == nil {
 		return "", fmt.Errorf("filesystem identity unavailable")

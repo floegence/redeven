@@ -1,3 +1,4 @@
+import { rawNumber } from "./exactJSON";
 import type { Definition, FlowNode } from './api';
 export type EditTarget = {
   node_path: string[];
@@ -48,9 +49,10 @@ export type EditReceipt = {
 export const pointerKey = (key: string) =>
   key.replaceAll('~', '~0').replaceAll('/', '~1');
 const object = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === 'object' && !Array.isArray(value);
+  !!value && typeof value === 'object' && !Array.isArray(value) && !rawNumber(value);
 export function equivalentValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
+  if (rawNumber(a) || rawNumber(b)) return JSON.stringify(a) === JSON.stringify(b);
   if (Array.isArray(a) && Array.isArray(b))
     return a.length === b.length && a.every((v, i) => equivalentValue(v, b[i]));
   if (object(a) && object(b)) {

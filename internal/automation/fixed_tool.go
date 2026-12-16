@@ -8,17 +8,27 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"time"
 )
 
 type FixedInvocation struct {
-	TurnID string `json:"turn_id"`
-	RunID  string `json:"run_id"`
-	CallID string `json:"call_id"`
+	TurnID   string `json:"turn_id"`
+	RunID    string `json:"run_id"`
+	CallID   string `json:"call_id"`
+	ReadOnly bool   `json:"read_only,omitempty"`
 }
 
-// BindFixedInvocation narrows the published authority to one exact canonical
-// invocation. Floret alone records whether the effect happened and its result.
-func (s *Store) BindFixedInvocation(ctx context.Context, o Owner, id, attempt, name string, args json.RawMessage, invocation FixedInvocation) error {
+func (a Attempt) HasEffects() bool {
+	return a.HistoricalEffectsUnverified || len(a.Effects) > 0 || a.FixedInvocation != nil && !a.FixedInvocation.ReadOnly
+}
+
+// Keep only canonical invocation locators for possible effects. Fixed tasks
+// additionally bind a single exact call, including when it is read-only.
+func (s *Store) BindInvocation(ctx context.Context, o Owner, id, attempt, name string, args json.RawMessage, invocation FixedInvocation) error {
+	if invocation.TurnID == "" || invocation.RunID == "" || invocation.CallID == "" {
+		return ErrInvalid
+	}
 	_, err := s.UpdateRun(ctx, o, id, func(r *Run) error {
 		for i := range r.Attempts {
 			a := &r.Attempts[i]
@@ -26,11 +36,21 @@ func (s *Store) BindFixedInvocation(ctx context.Context, o Owner, id, attempt, n
 				continue
 			}
 			n, ok := r.Node(a.NodeID)
-			if !ok || n.Tool == "" || r.Definition.Format != FlowFormat {
-				return nil
+			if !ok {
+				return ErrInvalid
 			}
-			if a.Invalidated || a.State != "submitted" || r.CancelRequested {
+			grant, err := s.GrantVersion(ctx, o, r.WorkflowID, r.DefinitionVersion)
+			if err != nil || !grant.Enabled || !grant.ExpiresAt.After(time.Now()) {
+				return ErrUnauthorized
+			}
+			if a.Stale || terminal(r.Status) || time.Now().After(r.DeadlineAt) || a.Invalidated || a.State != "submitted" || r.CancelRequested {
 				return ErrConflict
+			}
+			if n.Tool == "" || r.Definition.Format != FlowFormat {
+				if !invocation.ReadOnly && !slices.Contains(a.Effects, invocation) {
+					a.Effects = append(a.Effects, invocation)
+				}
+				return nil
 			}
 			actual, actualErr := normalizeRunInput(args)
 			expected, expectedErr := normalizeRunInput(n.Parameters)

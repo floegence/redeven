@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Precise automation definition editing
 tags: [automation, flower, editing]
 lifecycle: contract
-reviewed_at: "2026-11-19"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -22,6 +22,8 @@ Initialize a draft from Flower's conversation or directory model. First designer
 Designer-only `automation_edit_definition` uses ancestor and local IDs in `node_path` (empty for workflow), member IDs and dependency strings. Relative JSON Pointer addresses fields, not node-array indices; business indices require expected values. Decode `value_json` (Flower) or native JSON (HTTP) without numeric loss.
 
 Set never merges or creates parents; replace_text needs one decoded match. Insert/move use optional before-ID; remove never rewires or cascades beyond subtree. Validate the complete batch. IDs, runtime fields and captured bytes are immutable. Absent items run once; empty items run zero times.
+
+Drafts may retain disconnected tasks. With explicit triggers, publication requires reachability from at least one entry. Nested blocks and triggerless manual graphs retain their local roots. Preserve exact JSON numbers across form edits, requests and conditional execution. Distinguish missing paths from null.
 
 ## Commit and recovery
 

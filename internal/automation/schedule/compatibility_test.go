@@ -1,9 +1,7 @@
 package schedule_test
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -36,16 +34,7 @@ func TestCalendarWallTime(t *testing.T) {
 	}
 }
 
-type dispatchProbe struct{ calls chan schedule.Claim }
-
-func (p dispatchProbe) Submit(_ context.Context, c schedule.Claim) (schedule.Receipt, error) {
-	p.calls <- c
-	return schedule.Receipt{Reference: "test-run"}, nil
-}
-func (p dispatchProbe) Inspect(context.Context, schedule.Claim) (schedule.Receipt, error) {
-	return schedule.Receipt{Reference: "test-run", Outcome: "completed"}, nil
-}
-func TestStandaloneRunner(t *testing.T) {
+func TestReleasedLedgerOccurrence(t *testing.T) {
 	s, e := schedule.Open(filepath.Join(t.TempDir(), "schedules.sqlite"))
 	if e != nil {
 		t.Fatal(e)
@@ -57,22 +46,8 @@ func TestStandaloneRunner(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	probe := dispatchProbe{calls: make(chan schedule.Claim, 8)}
-	done := make(chan error, 1)
-	go func() { done <- s.Run(ctx, probe, nil) }()
-	defer func() {
-		cancel()
-		if e := <-done; !errors.Is(e, context.Canceled) && !errors.Is(e, context.DeadlineExceeded) {
-			t.Error(e)
-		}
-	}()
-	select {
-	case c := <-probe.calls:
-		if c.ScheduledAt.UnixMilli() != p.NextAt.UnixMilli() {
-			t.Fatal(c, p)
-		}
-	case <-ctx.Done():
-		t.Fatal("timer never dispatched")
+	claims, _, err := p.Due(p.NextAt, false)
+	if err != nil || len(claims) != 1 || claims[0].ScheduledAt.UnixMilli() != p.NextAt.UnixMilli() {
+		t.Fatal(claims, err)
 	}
 }

@@ -145,7 +145,7 @@ func TestFlowConditionPreservesExactNumbers(t *testing.T) {
 		{"different nested integer", "value", `{"id":9007199254740993,"nested":[9007199254740992]}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := conditionMatch(r, &Condition{NodeID: "source", Field: tc.field, Equals: json.RawMessage(tc.expected)}); got != tc.match {
+			if got, valid := conditionMatch(r, &Condition{NodeID: "source", Field: tc.field, Equals: json.RawMessage(tc.expected)}); !valid || got != tc.match {
 				t.Fatalf("condition match = %v, want %v", got, tc.match)
 			}
 		})
@@ -242,17 +242,17 @@ func TestFixedInvocationRejectsChangedArgumentsAndDuplicateEffects(t *testing.T)
 	r = step(t, e, r.ID)
 	a := r.Attempts[0]
 	inv := FixedInvocation{TurnID: "turn", RunID: "canonical", CallID: "one"}
-	if err := s.BindFixedInvocation(t.Context(), testOwner, r.ID, a.ID, n.Tool, json.RawMessage(`{"path":"/other"}`), inv); err != ErrUnauthorized {
+	if err := s.BindInvocation(t.Context(), testOwner, r.ID, a.ID, n.Tool, json.RawMessage(`{"path":"/other"}`), inv); err != ErrUnauthorized {
 		t.Fatal(err)
 	}
-	if err := s.BindFixedInvocation(t.Context(), testOwner, r.ID, a.ID, n.Tool, n.Parameters, inv); err != nil {
+	if err := s.BindInvocation(t.Context(), testOwner, r.ID, a.ID, n.Tool, n.Parameters, inv); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.BindFixedInvocation(t.Context(), testOwner, r.ID, a.ID, n.Tool, n.Parameters, inv); err != nil {
+	if err := s.BindInvocation(t.Context(), testOwner, r.ID, a.ID, n.Tool, n.Parameters, inv); err != nil {
 		t.Fatal("same canonical receipt rejected", err)
 	}
 	inv.CallID = "two"
-	if err := s.BindFixedInvocation(t.Context(), testOwner, r.ID, a.ID, n.Tool, n.Parameters, inv); err != ErrConflict {
+	if err := s.BindInvocation(t.Context(), testOwner, r.ID, a.ID, n.Tool, n.Parameters, inv); err != ErrConflict {
 		t.Fatal("second invocation admitted", err)
 	}
 }
@@ -489,7 +489,12 @@ func TestFlowBlockResultDoesNotDuplicateChildEvidence(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, c := range page.Contributions {
-			if string(c.Data) == string(data) {
+			if c.BodyBytes > 50000 {
+				body := readEvidence(t, run, c.ID)
+				var full Contribution
+				if json.Unmarshal(body, &full) != nil || string(full.Data) != string(data) {
+					t.Fatal("invalid child evidence")
+				}
 				seen++
 			}
 		}
@@ -533,10 +538,10 @@ func TestFixedInvocationDoesNotRoundLargeNumericArguments(t *testing.T) {
 	store, engine, run := flowFixture(t, []Node{n})
 	run = step(t, engine, run.ID)
 	invocation := FixedInvocation{TurnID: "turn", RunID: "run", CallID: "call"}
-	if err := store.BindFixedInvocation(t.Context(), testOwner, run.ID, run.Attempts[0].ID, n.Tool, json.RawMessage(`{"id":9007199254740992}`), invocation); err != ErrUnauthorized {
+	if err := store.BindInvocation(t.Context(), testOwner, run.ID, run.Attempts[0].ID, n.Tool, json.RawMessage(`{"id":9007199254740992}`), invocation); err != ErrUnauthorized {
 		t.Fatal("rounded arguments accepted", err)
 	}
-	if err := store.BindFixedInvocation(t.Context(), testOwner, run.ID, run.Attempts[0].ID, n.Tool, n.Parameters, invocation); err != nil {
+	if err := store.BindInvocation(t.Context(), testOwner, run.ID, run.Attempts[0].ID, n.Tool, n.Parameters, invocation); err != nil {
 		t.Fatal(err)
 	}
 }

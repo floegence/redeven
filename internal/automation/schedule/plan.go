@@ -13,6 +13,8 @@ type Owner struct {
 }
 
 type Plan struct {
+	Pending       bool            `json:"-"`
+	Mode          string          `json:"mode,omitempty"`
 	ID            string          `json:"id"`
 	Owner         Owner           `json:"owner"`
 	Revision      int64           `json:"revision"`
@@ -78,6 +80,12 @@ func (p Plan) validate() error {
 	}
 	if p.Missed != "skip" && p.Missed != "latest" {
 		return ErrInvalid
+	}
+	if p.Mode != "" {
+		if p.Mode != "manual" && p.Mode != "call" && p.Mode != "event" || !p.NextAt.IsZero() {
+			return ErrInvalid
+		}
+		return nil
 	}
 	return p.Cadence.Validate()
 }

@@ -14,7 +14,6 @@ import (
 // The scheduler owns cadence and claims; this store remains the run authority.
 type Schedules struct {
 	Store     *Store
-	Plans     *schedule.Store
 	Authorize func(context.Context, Owner, Run) error
 }
 type ScheduleInput struct {
@@ -78,7 +77,7 @@ func (s *Schedules) Get(ctx context.Context, o Owner, id string, trigger ...stri
 	if len(trigger) > 0 {
 		planID = schedulePlanID(id, trigger[0])
 	}
-	p, err := s.Plans.Get(ctx, scheduleOwner(o), planID)
+	p, err := s.Store.Plans().Get(ctx, scheduleOwner(o), planID)
 	if errors.Is(err, schedule.ErrNotFound) {
 		return nil, nil
 	}
@@ -101,6 +100,8 @@ func (s *Schedules) Save(ctx context.Context, o Owner, id string, input Schedule
 		})
 		return view, err
 	}
+	s.Store.mu.Lock()
+	defer s.Store.mu.Unlock()
 	w, err := s.Store.Get(ctx, o, id)
 	if err != nil {
 		return ScheduleView{}, err
@@ -139,30 +140,39 @@ func (s *Schedules) savePlan(ctx context.Context, o Owner, p Published, t *Trigg
 	}
 	id := p.WorkflowID
 	raw, _ := json.Marshal(schedulePayload{WorkflowID: id, Version: input.Version, TriggerID: input.TriggerID})
-	plan, err := s.Plans.Put(ctx, schedule.Plan{ID: schedulePlanID(id, input.TriggerID), Owner: scheduleOwner(o), Enabled: input.Enabled, Cadence: input.Cadence, Overlap: input.Overlap, Missed: input.Missed, QueueLimit: input.QueueLimit, MaxConcurrent: maxConcurrent, Payload: raw}, input.Revision, time.Now().UTC())
+	plan, err := s.Store.Plans().Put(ctx, schedule.Plan{ID: schedulePlanID(id, input.TriggerID), Owner: scheduleOwner(o), Enabled: input.Enabled, Cadence: input.Cadence, Overlap: input.Overlap, Missed: input.Missed, QueueLimit: input.QueueLimit, MaxConcurrent: maxConcurrent, Payload: raw}, input.Revision, time.Now().UTC())
 	if err != nil {
 		return ScheduleView{}, scheduleError(err)
 	}
 	return planView(plan)
 }
-func (s *Schedules) Pause(ctx context.Context, o Owner, id string) error {
-	w, readErr := s.Store.Get(ctx, o, id)
-	if readErr != nil {
-		return readErr
+func (s *Schedules) Pause(ctx context.Context, o Owner, id string, expected ...int64) error {
+	s.Store.mu.Lock()
+	defer s.Store.mu.Unlock()
+	w, err := s.Store.Get(ctx, o, id)
+	if err != nil {
+		return err
 	}
-	for node, state := range w.TriggerStates {
-		if !state.Enabled {
-			continue
-		}
-		if _, err := s.SetTrigger(ctx, o, id, node, state.Version, false); err != nil {
-			return err
-		}
+	tx, err := s.Store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
 	}
-	return s.pausePlan(ctx, o, id)
+	defer tx.Rollback()
+	if len(expected) > 0 && expected[0] > 0 {
+		state := w.TriggerStates[""]
+		if state.Revision != expected[0] {
+			return ErrConflict
+		}
+		w.TriggerStates = map[string]TriggerState{"": state}
+	}
+	if err = pausePlans(tx, w, nil, false); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Schedules) pausePlan(ctx context.Context, o Owner, id string) error {
-	p, err := s.Plans.Get(ctx, scheduleOwner(o), id)
+	p, err := s.Store.Plans().Get(ctx, scheduleOwner(o), id)
 	if errors.Is(err, schedule.ErrNotFound) {
 		return nil
 	}
@@ -173,14 +183,14 @@ func (s *Schedules) pausePlan(ctx context.Context, o Owner, id string) error {
 		return nil
 	}
 	p.Enabled = false
-	_, err = s.Plans.Put(ctx, p, p.Revision, time.Now().UTC())
+	_, err = s.Store.Plans().Put(ctx, p, p.Revision, time.Now().UTC())
 	return scheduleError(err)
 }
 func (s *Schedules) Claims(ctx context.Context, o Owner, id string) ([]schedule.Claim, error) {
 	if _, err := s.Store.Get(ctx, o, id); err != nil {
 		return nil, err
 	}
-	plans, err := s.Plans.List(ctx, scheduleOwner(o))
+	plans, err := s.Store.Plans().ForWorkflow(ctx, scheduleOwner(o), id)
 	if err != nil {
 		return nil, scheduleError(err)
 	}
@@ -190,7 +200,7 @@ func (s *Schedules) Claims(ctx context.Context, o Owner, id string) ([]schedule.
 		if json.Unmarshal(plan.Payload, &payload) != nil || payload.WorkflowID != id || schedulePlanID(id, payload.TriggerID) != plan.ID {
 			continue
 		}
-		claims, err := s.Plans.Claims(ctx, scheduleOwner(o), plan.ID)
+		claims, err := s.Store.Plans().History(ctx, scheduleOwner(o), plan.ID)
 		if err != nil {
 			return nil, scheduleError(err)
 		}
@@ -207,184 +217,14 @@ func (s *Schedules) Claims(ctx context.Context, o Owner, id string) ([]schedule.
 	}
 	return out, nil
 }
-func (s *Schedules) claim(c schedule.Claim) (Owner, schedulePayload, error) {
-	var p schedulePayload
-	if c.Owner.Kind != "redeven.automation" || json.Unmarshal(c.Payload, &p) != nil || schedulePlanID(p.WorkflowID, p.TriggerID) != c.PlanID || p.Version < 1 {
-		return Owner{}, p, ErrInvalid
-	}
-	o := Owner{User: c.Owner.Subject, Environment: c.Owner.Environment}
-	if !o.valid() {
-		return o, p, ErrInvalid
-	}
-	return o, p, nil
-}
-func (s *Schedules) Submit(ctx context.Context, c schedule.Claim) (schedule.Receipt, error) {
-	o, p, err := s.claim(c)
-	if err != nil {
-		return schedule.Receipt{}, err
-	}
-	// A retained admission takes precedence over a subsequently paused plan.
-	if r, e := s.admittedRun(ctx, o, p, c); e == nil {
-		return scheduleReceipt(r), nil
-	} else if !errors.Is(e, ErrNotFound) {
-		return schedule.Receipt{}, e
-	}
-	w, err := s.Store.Get(ctx, o, p.WorkflowID)
-	if err != nil {
-		return schedule.Receipt{}, err
-	}
-	plan, err := s.Plans.Get(ctx, c.Owner, c.PlanID)
-	if err != nil {
-		return schedule.Receipt{}, err
-	}
-	if w.Archived || w.Plugin != nil || !plan.Enabled || plan.Revision != c.PlanRevision {
-		return schedule.Receipt{Outcome: "not_committed"}, nil
-	}
-	pub, err := s.Store.Publication(ctx, o, p.WorkflowID, p.Version)
-	if err != nil {
-		return schedule.Receipt{}, err
-	}
-	if s.Authorize == nil {
-		return schedule.Receipt{Outcome: "not_committed"}, nil
-	}
-	if err = s.Authorize(ctx, o, Run{WorkflowID: p.WorkflowID, DefinitionVersion: p.Version, Definition: pub.Definition}); err != nil {
-		return schedule.Receipt{Outcome: "not_committed"}, nil
-	}
-	if p.TriggerID != "" {
-		for _, n := range pub.Definition.Nodes {
-			if n.ID != p.TriggerID || n.Trigger == nil {
-				continue
-			}
-			stopped, e := s.Store.triggerStopped(ctx, p.WorkflowID, p.Version, p.TriggerID, *n.Trigger)
-			if e != nil {
-				return schedule.Receipt{}, e
-			}
-			if stopped {
-				if e = s.pauseTriggerVersion(ctx, o, p.WorkflowID, p.TriggerID, p.Version); e != nil {
-					return schedule.Receipt{}, e
-				}
-				return schedule.Receipt{Outcome: "not_committed"}, nil
-			}
-		}
-	}
-	var r Run
-	source := "schedule"
-	if plan.Cadence.Kind == "completion" {
-		source = "completion"
-	}
-	if p.TriggerID != "" {
-		r, err = s.Store.TriggerRun(ctx, o, p.WorkflowID, p.TriggerID, c.ID, p.Version, source, c.ScheduledAt, nil)
-	} else {
-		r, err = s.Store.createRun(ctx, o, p.WorkflowID, c.ID, p.Version, "live", c.ScheduledAt, "", source, nil)
-	}
-	if err != nil {
-		if errors.Is(err, ErrConflict) {
-			// A concurrent request may have won admission after the first lookup.
-			if existing, lookupErr := s.admittedRun(ctx, o, p, c); lookupErr == nil {
-				return scheduleReceipt(existing), nil
-			} else if !errors.Is(lookupErr, ErrNotFound) {
-				return schedule.Receipt{}, lookupErr
-			}
-		}
-		if errors.Is(err, ErrConflict) || errors.Is(err, ErrUnauthorized) || errors.Is(err, ErrInvalid) {
-			return schedule.Receipt{Outcome: "not_committed"}, nil
-		}
-		return schedule.Receipt{}, err
-	}
-	return scheduleReceipt(r), nil
-}
-
-func (s *Schedules) admittedRun(ctx context.Context, owner Owner, p schedulePayload, c schedule.Claim) (Run, error) {
-	r, err := s.Store.RunForRequest(ctx, owner, c.ID)
-	if errors.Is(err, ErrNotFound) && c.Reference != "" {
-		return Run{}, ErrConflict
-	}
-	if err != nil {
-		return Run{}, err
-	}
-	if r.WorkflowID != p.WorkflowID || r.DefinitionVersion != p.Version || r.TriggerID != c.ID || r.Purpose != "live" || !r.ScheduledAt.Equal(c.ScheduledAt) || r.Entry != p.TriggerID {
-		return Run{}, ErrConflict
-	}
-	if c.Reference != "" && r.ID != c.Reference {
-		return Run{}, ErrConflict
-	}
-	if r.Source != "schedule" && r.Source != "completion" {
-		// Older non-flow runs omitted their source. Only an acknowledgment
-		// already persisted by the timer identifies the original admission.
-		if p.TriggerID != "" || r.Source != "" || c.Reference == "" {
-			return Run{}, ErrConflict
-		}
-	}
-	return r, nil
-}
-
-func (s *Schedules) Inspect(ctx context.Context, c schedule.Claim) (schedule.Receipt, error) {
-	o, p, err := s.claim(c)
-	if err != nil {
-		return schedule.Receipt{}, err
-	}
-	r, err := s.admittedRun(ctx, o, p, c)
-	if errors.Is(err, ErrNotFound) {
-		return schedule.Receipt{Outcome: "not_committed"}, nil
-	}
-	if err != nil {
-		return schedule.Receipt{}, err
-	}
-	// Observation reads only the canonical admission/outcome. Revocation stops
-	// further effects in Engine, but must not erase or hide an existing receipt.
-	if p.TriggerID != "" && terminal(r.Status) {
-		for _, n := range r.Definition.Nodes {
-			if n.ID != p.TriggerID || n.Trigger == nil {
-				continue
-			}
-			stopped, err := s.Store.triggerStopped(ctx, r.WorkflowID, r.DefinitionVersion, r.Entry, *n.Trigger)
-			if err != nil {
-				return schedule.Receipt{}, err
-			}
-			if stopped {
-				if err := s.pauseTriggerVersion(ctx, o, p.WorkflowID, p.TriggerID, p.Version); err != nil {
-					return schedule.Receipt{}, err
-				}
-			}
-		}
-	}
-	return scheduleReceipt(r), nil
-}
-func scheduleReceipt(r Run) schedule.Receipt {
-	receipt := schedule.Receipt{Reference: r.ID}
-	switch r.Status {
-	case "completed":
-		receipt.Outcome = "completed"
-	case "failed", "partial":
-		receipt.Outcome = "failed"
-	case "skipped":
-		receipt.Outcome = "not_committed"
-	case "canceled":
-		receipt.Outcome = "canceled"
-	}
-	return receipt
-}
 func (s *Store) RunForRequest(ctx context.Context, o Owner, request string) (Run, error) {
 	if !o.valid() || !identityPattern.MatchString(request) {
 		return Run{}, ErrNotFound
 	}
-	return decodeRow[Run](s.db.QueryRowContext(ctx, "SELECT body FROM runs WHERE request_id=? AND owner_user=? AND owner_env=?", request, o.User, o.Environment))
+	return s.Run(ctx, o, stableID("run_", o.User, o.Environment, request))
 }
 
-// Pause a retained version without disabling a more recent publication.
-func (s *Schedules) pauseTriggerVersion(ctx context.Context, o Owner, id, node string, version int64) error {
-	w, err := s.Store.Get(ctx, o, id)
-	if err != nil {
-		return err
-	}
-	state := w.TriggerStates[node]
-	if state.Version != version || !state.Enabled {
-		return nil
-	}
-	_, err = s.SetTrigger(ctx, o, id, node, version, false)
-	return err
-}
-func (s *Schedules) SetTrigger(ctx context.Context, o Owner, id, node string, version int64, enabled bool) (Workflow, error) {
+func (s *Schedules) SetTrigger(ctx context.Context, o Owner, id, node string, version int64, enabled bool, expected ...int64) (Workflow, error) {
 	return s.Store.setTrigger(ctx, o, id, node, version, enabled, func(p Published, t *Trigger) error {
 		if !enabled {
 			return s.pausePlan(ctx, o, schedulePlanID(id, node))
@@ -409,5 +249,5 @@ func (s *Schedules) SetTrigger(ctx context.Context, o Owner, id, node string, ve
 		}
 		_, err = s.savePlan(ctx, o, p, t, input)
 		return err
-	})
+	}, expected...)
 }

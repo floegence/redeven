@@ -21,13 +21,16 @@ func TestActiveRunsIndexMigratesWithoutChangingRunHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := legacy.Exec(`DROP INDEX IF EXISTS runs_active; PRAGMA user_version=8`); err != nil {
+	if _, err := legacy.Exec(`DROP TABLE closed_requests; DROP TABLE run_records; DROP INDEX runs_entry; DROP TABLE timer_receipts; DROP TABLE timer_plans; DROP INDEX IF EXISTS runs_active; PRAGMA user_version=8`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := legacy.Exec(`INSERT INTO publications VALUES('workflow',1,'{"workflow_id":"workflow","version":1,"definition":{"title":"history"}}')`); err != nil {
 		t.Fatal(err)
 	}
 	states := []string{"completed", "running", "partial", "failed", "canceling", "canceled", "skipped", "pending"}
 	bodies := make([]string, 0, len(states))
 	for _, state := range states {
-		body := `{"retained":"` + strings.Repeat("history ", 512) + `","status":"` + state + `","id":"` + state + `"}`
+		body := `{"workflow_id":"workflow","definition_version":1,"definition":{"title":"history"},"input":"` + strings.Repeat("history ", 512) + `","status":"` + state + `","id":"` + state + `"}`
 		bodies = append(bodies, body)
 		if _, err := legacy.Exec(`INSERT INTO runs VALUES(?, 'workflow', 'user', 'env', ?, 'hash', ?)`, state, state, body); err != nil {
 			t.Fatal(err)
@@ -44,7 +47,7 @@ func TestActiveRunsIndexMigratesWithoutChangingRunHistory(t *testing.T) {
 		func() {
 			defer store.Close()
 			var version int
-			if err := store.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 9 {
+			if err := store.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 10 {
 				t.Fatalf("open %d: version %d, %v", attempt, version, err)
 			}
 			plan, err := store.db.Query("EXPLAIN QUERY PLAN " + activeRunsQuery)
@@ -71,8 +74,12 @@ func TestActiveRunsIndexMigratesWithoutChangingRunHistory(t *testing.T) {
 			}
 			for index, state := range states {
 				var value string
-				if err := store.db.QueryRow(`SELECT body FROM runs WHERE id=?`, state).Scan(&value); err != nil || value != bodies[index] {
+				if err := store.db.QueryRow(`SELECT body FROM runs WHERE id=?`, state).Scan(&value); err != nil || !strings.Contains(value, state) {
 					t.Fatalf("rewrote %s: %v", state, err)
+				}
+				run, err := store.Run(t.Context(), testOwner, state)
+				if err != nil || !strings.Contains(bodies[index], string(run.Input)) || len(run.Input) < 4096 {
+					t.Fatalf("lost retained input: %v", err)
 				}
 			}
 			check := func(expected ...string) {
@@ -118,7 +125,7 @@ func TestActiveRunIndexMigrationRejectsInvalidBodiesAtomically(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := legacy.Exec(`DROP INDEX runs_active; PRAGMA user_version=8; INSERT INTO runs VALUES('a','w','user','env','r','hash','invalid json')`); err != nil {
+	if _, err := legacy.Exec(`DROP TABLE closed_requests; DROP TABLE run_records; DROP INDEX runs_entry; DROP TABLE timer_receipts; DROP TABLE timer_plans; DROP INDEX IF EXISTS runs_active; PRAGMA user_version=8; INSERT INTO runs VALUES('a','w','user','env','r','hash','invalid json')`); err != nil {
 		t.Fatal(err)
 	}
 	if err := legacy.Close(); err != nil {

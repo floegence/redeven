@@ -1,8 +1,9 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo, createResource, createSignal } from "solid-js";
 import { Button } from "@floegence/floe-webapp-core/ui";
 import { ChevronDown, Download, FileText } from "lucide-solid";
 import type { RedevenLocale } from "../i18n";
-import { reportDocument, type Artifact, type Run } from "./api";
+import { fetchSessionHTTP } from "../services/sessionHTTP";
+import { base, reportDocument, type Artifact, type Run } from "./api";
 import { automationArtifactMessages } from "./automationArtifactMessages";
 import "./automation-artifacts.css";
 
@@ -37,6 +38,16 @@ export function AutomationArtifacts(props: AutomationArtifactsProps) {
     const selected = selection();
     return (selected?.run === run.id ? run.artifacts.find((item) => item.id === selected.artifact) : undefined)
       ?? run.artifacts[0];
+  });
+  const [documentBody, { refetch }] = createResource(() => {
+    const artifact = selectedArtifact();
+    return artifact && !artifact.content && props.run ? base + '/runs/' + props.run.id + '/artifacts/' + artifact.id : false;
+  }, async path => {
+    try {
+      const response = await fetchSessionHTTP(path);
+      if (response.ok) return await response.text();
+    } catch { /* The same selection can be fetched again. */ }
+    return null;
   });
   const artifactTitle = (artifact: Artifact) =>
     props.run?.definition.nodes.find((node) => node.id === artifact.node_id)?.title || props.t("artifacts");
@@ -83,7 +94,11 @@ export function AutomationArtifacts(props: AutomationArtifactsProps) {
                     <Download size={14} />{props.t("download")}
                   </Button>
                 </header>
-                <iframe title={props.t("artifacts")} sandbox="" referrerPolicy="no-referrer" srcdoc={reportDocument(artifact().content)} />
+                <Show when={artifact().content || !documentBody.loading && documentBody()} fallback={
+                  <Show when={!documentBody.loading} fallback={<p role="status">{props.t("runView.loading")}</p>}>
+                    <p role="alert">{props.t("loadError")}</p><Button variant="ghost" onClick={() => void refetch()}>{props.t("refresh")}</Button>
+                  </Show>
+                }>{content => <iframe title={props.t("artifacts")} sandbox="" referrerPolicy="no-referrer" srcdoc={reportDocument(content())} />}</Show>
                 <details class="automation-delivery-details">
                   <summary>{copy().details}<ChevronDown size={13} /></summary>
                   <dl>

@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Database schema migration ownership
 tags: [architecture, storage, sqlite, migrations, upgrades]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -18,7 +18,7 @@ Migration and verification failure rolls back.
 
 The process-locked redeven_automation store migrates local schema 1 grants to publication-version keys, then schema 2 to 3 recovers published_revision from retained definitions. Changed drafts remain unpublished; grants, runs and private platform bindings are preserved.
 
-Automation stores new timer plans and dispatch receipts in `schedules.sqlite` with database kind `redeven_automation_timers`, schema 1. Upgrading a historical unmarked ledger requires its previous owner to validate the source and transfer every plan and receipt inside the destination transaction. Without that adapter, opening a historical ledger fails closed. Interrupted dispatches require reconciliation under the original claim ID.
+Automation 9→10 imports schedules.sqlite once inside the workflows.sqlite migration. Lock and snapshot the source. Interpret native schema 1 or transfer an unmarked ledger through its previous owner on the private copy. Validate plan ownership, publication, occurrence and run identity. Roll back on conflicts or missing enabled timer sources. Preserve the original file offline. The workflow database owns subsequent writes. Never restore an older ledger over admitted work. Retain uncertain effects for exact reconciliation. See [automation](automation-workflows.md).
 
 Host identity upgrades use their own private journal and native verification after Registry migration; no live-engine guess or database reset substitutes for resource ownership.
 

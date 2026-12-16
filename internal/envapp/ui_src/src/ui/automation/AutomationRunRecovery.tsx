@@ -39,7 +39,7 @@ export function AutomationRunRecovery(props: {
   };
   return <Dialog open={props.open} onOpenChange={open => { if (!open && !pending()) props.onClose(); }} title={props.t("recovery.continue")}>
     <form class="automation-recovery" onSubmit={event => { event.preventDefault(); void submit(); }}>
-      <p class="automation-recovery-intro">{props.t(`recovery.${plan().reason || "help"}`)}</p>
+      <p class="automation-recovery-intro">{props.t((["capacity", "effect", "loopLimit"].includes(plan().reason) ? "runtime." : "recovery.") + (plan().reason || "help"))}</p>
       <Show when={plan().failed.length}><ul class="automation-recovery-steps"><For each={plan().failed}>{node => <li><NodeIcon kind={node.kind} size={17} /><span class="automation-recovery-step-title">{node.title}</span><span class="automation-status" data-state="failed">{props.t("states.failed")}</span></li>}</For></ul></Show>
       <Show when={!plan().reason || error() === "network"}>
         <label class="automation-recovery-compose"><span>{props.t("recovery.guidance")}</span><textarea rows={4} maxLength={4000} value={instruction()} disabled={pending() || !!request()} placeholder={props.t("recovery.placeholder")} onInput={event => setInstruction(event.currentTarget.value)} /></label>

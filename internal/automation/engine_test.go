@@ -47,14 +47,14 @@ func (x *testExecutor) Authorize(context.Context, Owner, Run) error {
 
 var testOwner = Owner{"user", "env"}
 
-func fixture(t *testing.T, nodes []Node) (*Store, *Engine, Run) {
+func fixture(t *testing.T, nodes []Node, partial ...bool) (*Store, *Engine, Run) {
 	t.Helper()
 	s, err := Open(filepath.Join(t.TempDir(), "flows.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
-	d := Definition{Title: "Inspection", Goal: "Inspect every target", Model: "test/model", WorkingDirectory: "/work", Nodes: nodes, MaxConcurrent: 2, TimeoutSeconds: 300}
+	d := Definition{AllowPartial: len(partial) > 0 && partial[0], Title: "Inspection", Goal: "Inspect every target", Model: "test/model", WorkingDirectory: "/work", Nodes: nodes, MaxConcurrent: 2, TimeoutSeconds: 300}
 	w, err := s.Create(context.Background(), testOwner, "create", d)
 	if err != nil {
 		t.Fatal(err)
@@ -105,8 +105,8 @@ func TestDependencyResultAndRestartContext(t *testing.T) {
 	if len(r.Contributions) != 1 || len(r.Attempts) != 2 || r.Attempts[1].ContextRevision != r.ContextRevision {
 		t.Fatalf("shared context not visible: %+v", r)
 	}
-	brief, err := s.Brief(context.Background(), testOwner, r.ID)
-	if err != nil || !strings.Contains(brief, "research") || !strings.Contains(brief, "Structured result") {
+	brief, err := r.TaskBrief(r.Attempts[1])
+	if err != nil || !strings.Contains(brief, "research") || !strings.Contains(brief, "automation_read_context") {
 		t.Fatal(brief, err)
 	}
 	complete(t, e, r, "review")
@@ -304,11 +304,7 @@ func TestPartialJoinExplicitlyReportsCoverage(t *testing.T) {
 	group.Kind = "parallel"
 	group.Concurrency = 2
 	group.Items = []Item{{"a", "A", json.RawMessage(`{}`)}, {"b", "B", json.RawMessage(`{}`)}}
-	_, e, r := fixture(t, []Node{group, {ID: "join", Title: "Coverage", Kind: "join", DependsOn: []string{"targets"}, JoinPolicy: "partial", MinimumSuccess: 1}, {ID: "report", Title: "Report", Kind: "render", DependsOn: []string{"join"}, Template: `{{range index .Inputs "join"}}{{.coverage.completed}}/{{.coverage.total}}{{end}}`}})
-	_, err := e.Store.UpdateRun(t.Context(), testOwner, r.ID, func(r *Run) error { r.Definition.AllowPartial = true; return nil })
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, e, r := fixture(t, []Node{group, {ID: "join", Title: "Coverage", Kind: "join", DependsOn: []string{"targets"}, JoinPolicy: "partial", MinimumSuccess: 1}, {ID: "report", Title: "Report", Kind: "render", DependsOn: []string{"join"}, Template: `{{range index .Inputs "join"}}{{.coverage.completed}}/{{.coverage.total}}{{end}}`}}, true)
 	r = step(t, e, r.ID)
 	complete(t, e, r, "targets")
 	e.Executor.(*testExecutor).states[r.Attempts[1].ID] = ExecutionStatus{Terminal: true, Outcome: "failed"}
@@ -341,12 +337,12 @@ func TestChangedRequirementInvalidatesEarlierResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !updated.Contributions[0].Invalidated || latestAttempts(updated, "first")[0].Error != "requirements_changed" {
+	if !updated.Contributions[0].Invalidated || !latestAttempts(updated, "first")[0].Stale || latestAttempts(updated, "first")[0].State != "completed" {
 		t.Fatal("stale success retained")
 	}
 	complete(t, e, r, "second")
 	r = step(t, e, r.ID)
-	if r.Status != "failed" || latestAttempts(r, "second")[0].Error != "requirements_changed" {
+	if r.Status != "failed" || !latestAttempts(r, "second")[0].Stale || latestAttempts(r, "second")[0].State != "completed" {
 		t.Fatal(r.Status, r.Attempts)
 	}
 }

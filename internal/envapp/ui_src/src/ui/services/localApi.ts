@@ -128,13 +128,13 @@ export async function fetchLocalApiJSONResponse<T>(url: string, init: RequestIni
 }
 
 // Decode the product envelope independently of the authenticated carrier.
-export async function readApiJSONResponse<T>(resp: Response): Promise<LocalApiJSONResponse<T>> {
+export async function readApiJSONResponse<T>(resp: Response, parse: (text: string) => unknown = JSON.parse): Promise<LocalApiJSONResponse<T>> {
   const text = await resp.text();
   let data: any = null;
   let parsedJSON = false;
   try {
     if (text) {
-      data = JSON.parse(text);
+      data = parse(text);
       parsedJSON = true;
     }
   } catch {

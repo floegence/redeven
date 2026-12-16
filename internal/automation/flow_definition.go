@@ -349,8 +349,47 @@ func (d Definition) validateFlow() []ValidationIssue {
 		}
 	}
 	walk(d.Nodes, 0)
+	if set := reachable(d.Nodes, ""); set != nil {
+		for _, n := range d.Nodes {
+			if !set[n.ID] {
+				add(n.ID, "depends_on", "unreachable")
+			}
+		}
+	}
+	if expandedSize(d.Nodes) > maxExpandedSteps {
+		add("", "nodes", "expansion_limit")
+	}
 	if total > 128 {
 		add("", "nodes", "bounds")
 	}
 	return issues
+}
+
+const maxExpandedSteps = 10000
+
+// Count statically known work, saturating before multiplying nested bounds.
+// Dynamic lists are measured when their producer has settled.
+func expandedSize(nodes []Node) int {
+	total := len(nodes)
+	for _, n := range nodes {
+		if len(n.Steps) == 0 || n.ItemsFrom != "" {
+			continue
+		}
+		count := 1
+		if n.Kind == "parallel" && n.Items != nil {
+			count = len(n.Items)
+		}
+		if n.Loop != nil {
+			count = n.Loop.MaxIterations
+		}
+		if count <= 0 {
+			continue
+		}
+		children := expandedSize(n.Steps)
+		if children > (maxExpandedSteps-total)/count {
+			return maxExpandedSteps + 1
+		}
+		total += children * count
+	}
+	return total
 }

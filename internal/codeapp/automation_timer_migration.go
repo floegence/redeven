@@ -8,10 +8,6 @@ import (
 	previous "github.com/floegence/redevplugin/v3/pkg/schedule"
 )
 
-func openAutomationTimerLedger(path string) (*schedule.Store, error) {
-	return schedule.OpenWithPreviousLedger(path, releasedTimerLedger{})
-}
-
 // Only the startup adapter uses the released owner's standalone ledger contract.
 type releasedTimerLedger struct{}
 

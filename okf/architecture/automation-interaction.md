@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Automation canvas and run inspection
 tags: [automation, ui, canvas]
 lifecycle: contract
-reviewed_at: "2026-11-25"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -23,7 +23,11 @@ Floe owns ports, hit targets, exclusive selection, context menus and undoable ed
 
 Keep node inspection separate from transient settings: goal/model/inputs first, fixed Ask/removal actions, no editable internal run paths. Offer only eligible same-scope predecessors. Publication owns export and exact MCP tool authorization; triggers own cadence, timezone, capacity, overlap and termination. Flower chooses available tools, not the inspector. Preserve fixed bindings/args until explicit conversion. Result forms support automatic/text/list/record without rewriting custom constraints. Run forms inherit schema/trigger defaults, omit cleared optionals and keep invalid JSON through dismissal. Equal reads never replace drafts or focus.
 
+Store raw run drafts separately from frozen requests by owner, workflow, publication and entry. A definitive rejection allows corrected input under a new ID. Resolve lost responses by original ID. A negative lookup requires atomic closure against a late submission.
+
 ## Published versions
+
+Review active plans before publishing. Default to pause, allow explicit retention on the pinned version, and keep old bindings accessible. A new publication requires separate enablement.
 
 Show pending saved edits since publication with Undo; hiding review never deletes the record. Page immutable versions newest first (30); inspect complete snapshots read-only, including nested nodes and captured refs. Compare draft or two bounded complete versions server-side. Fence obsolete selections.
 

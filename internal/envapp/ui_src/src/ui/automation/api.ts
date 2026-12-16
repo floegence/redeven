@@ -1,3 +1,4 @@
+import { parseAutomationJSON } from "./exactJSON";
 import { fetchSessionJSON } from '../services/sessionHTTP';
 export type FlowNode = {
   model?: string; reasoning_level?: string; attachment_ids?: string[];
@@ -57,7 +58,7 @@ export type Definition = {
 export type Workflow = {
   activity?: RunSummary;
   active_runs?: number;
-  trigger_states?: Record<string, { enabled: boolean; version: number }>;
+  trigger_states?: Record<string, { title?: string; enabled: boolean; version: number; revision: number; mode: string; next_at?: string; queued: number; unresolved: number; capacity: number; cadence: Schedule["cadence"] }>;
   archived?: boolean;
   plugin?: { work_id: string; request_id: string };
   id: string;
@@ -69,6 +70,7 @@ export type Workflow = {
   updated_at: string;
 };
 export type Contribution = {
+  origin?: {node_id: string; path: string; item_id?: string; iteration?: number}[]; body_bytes?: number;
   id: string;
   kind: string;
   node_id?: string;
@@ -81,6 +83,9 @@ export type Contribution = {
   created_at: string;
 };
 export type Attempt = {
+  effects?: {turn_id:string;run_id:string;call_id:string}[];
+  fixed_invocation?: {turn_id:string;run_id:string;call_id:string};
+  stale?: boolean; result_bytes?: number; wake_at?: string;
   started_at?: string;
   finished_at?: string;
   invalidated?: boolean;
@@ -105,6 +110,9 @@ export type Artifact = {
 };
 export type RetryRequest = { id: string; revision: number; instruction: string };
 export type Run = {
+  error?: string; deadline_at?: string; export_state?: string; export_directory?: string;
+  queue?: { ahead: number; capacity: number };
+  actions?: { terminal: boolean; stop: boolean; contribute: boolean; retry: boolean; approve?: string[]; reason?: string; steps?: string[] };
   cancel_requested?: boolean;
   retries?: RetryRequest[];
   workspace_ready?: boolean;
@@ -151,7 +159,7 @@ export const request = <T>(
     method: body === undefined ? 'GET' : 'POST',
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     ...(signal ? { signal } : {}),
-  });
+  }, parseAutomationJSON);
 // Root nodes from retained definitions may omit dependencies or serialize them as null.
 export const dependencies = (node: FlowNode | undefined): string[] => node?.depends_on ?? [];
 

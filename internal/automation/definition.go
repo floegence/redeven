@@ -315,6 +315,7 @@ type GrantAuthority struct {
 	Execute   bool       `json:"execute"`
 }
 type Grant struct {
+	ExportIdentity  string         `json:"export_identity,omitempty"`
 	ExportDirectory string         `json:"export_directory,omitempty"`
 	Authority       GrantAuthority `json:"authority"`
 
@@ -337,6 +338,9 @@ func (d Definition) checkDraft() error {
 		return fmt.Errorf("%w: run storage is managed by the Environment", ErrInvalid)
 	}
 	for _, issue := range d.Validate() {
+		if issue.Code == "unreachable" {
+			continue
+		}
 		if issue.Field == "nodes" && issue.Code == "bounds" && len(d.Nodes) == 0 {
 			continue
 		}

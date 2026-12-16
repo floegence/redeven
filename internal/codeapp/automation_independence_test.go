@@ -45,7 +45,7 @@ func TestScheduledWorkflowRunsWhenPluginStartupFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	authority := automationAuthority(svc.automationStore, path, opts.ResolveSessionMeta)
-	s := automation.Schedules{Store: svc.automationStore, Plans: svc.automationSchedules, Authorize: func(ctx context.Context, o automation.Owner, r automation.Run) error {
+	s := automation.Schedules{Store: svc.automationStore, Authorize: func(ctx context.Context, o automation.Owner, r automation.Run) error {
 		_, err := authority(ctx, o, r)
 		return err
 	}}

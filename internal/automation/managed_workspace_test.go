@@ -65,7 +65,7 @@ func TestManagedStorageMigrationPreservesHistoryAndRestoration(t *testing.T) {
 	if err := s.db.QueryRow("SELECT body FROM publications").Scan(&frozen); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec("DROP INDEX runs_active; PRAGMA user_version=6"); err != nil {
+	if _, err := s.db.Exec("DROP TABLE closed_requests; DROP TABLE run_records; DROP INDEX runs_entry; DROP TABLE timer_receipts; DROP TABLE timer_plans; DROP INDEX IF EXISTS runs_active; PRAGMA user_version=6"); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()

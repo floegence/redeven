@@ -107,9 +107,6 @@ func restoreDirectoryInput(root *os.Root, dest string, data []byte) error {
 	if err := json.Unmarshal(data, &entries); err != nil {
 		return err
 	}
-	if err := root.RemoveAll(dest); err != nil {
-		return err
-	}
 	if err := root.Mkdir(dest, 0700); err != nil {
 		return err
 	}

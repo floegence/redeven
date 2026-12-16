@@ -2,11 +2,12 @@ package automation
 
 import (
 	"errors"
-	"github.com/floegence/redeven/internal/filesystemscope"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/floegence/redeven/internal/filesystemscope"
 )
 
 func TestIsolatedInputsAndExplicitExport(t *testing.T) {
@@ -85,8 +86,32 @@ func TestIsolatedInputsAndExplicitExport(t *testing.T) {
 	for i, id := range []string{"one", "two"} {
 		check(filepath.Join(out, filepath.Base(runs[i].Directory), "report.md"), id)
 	}
-	if err = s.copyOutputs(ctx, runs[0], g.ExportDirectory); !errors.Is(err, os.ErrExist) {
+	if err = s.copyOutputs(ctx, runs[0], g); !errors.Is(err, os.ErrExist) {
 		t.Fatal("overwrote existing export", err)
+	}
+	// A replacement at the same path is not the selected destination.
+	third, err := s.CreateRun(ctx, testOwner, w.ID, "replacement", p.Version, "test", time.Now())
+	ckReview(t, err)
+	ckReview(t, s.prepareWorkspace(ctx, testOwner, third))
+	ckReview(t, os.Rename(out, out+"-original"))
+	ckReview(t, os.Mkdir(out, 0700))
+	if err = s.exportOutputs(ctx, testOwner, third, g.ExportDirectory); !errors.Is(err, ErrConflict) {
+		t.Fatal("exported to replacement", err)
+	}
+	ckReview(t, os.Remove(out))
+	ckReview(t, os.Rename(out+"-original", out))
+	failed, err := s.Run(ctx, testOwner, third.ID)
+	ckReview(t, err)
+	detail, err := s.Detail(ctx, testOwner, failed)
+	ckReview(t, err)
+	if failed.Status != "failed" || failed.ExportState != "incomplete" || detail.Actions.Retry {
+		t.Fatal(failed.Status, failed.ExportState, detail.Actions)
+	}
+	if err = s.exportOutputs(ctx, testOwner, third, g.ExportDirectory); !errors.Is(err, ErrConflict) {
+		t.Fatal("stale request replayed")
+	}
+	if _, err = os.Stat(filepath.Join(out, filepath.Base(third.Directory))); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
 	}
 	if err = os.Symlink(out, filepath.Join(source, "link")); err != nil {
 		t.Fatal(err)
@@ -111,5 +136,42 @@ func TestOldPublishedProjectRequiresReviewWithoutChangingHistory(t *testing.T) {
 	old, err := s.Publication(t.Context(), testOwner, first.WorkflowID, first.DefinitionVersion)
 	if err != nil || old.Definition.WorkingDirectory != "/historical-project" {
 		t.Fatal("historical publication lost", err)
+	}
+}
+
+func TestAutomationInterruptedPreparationReusesCapturedInput(t *testing.T) {
+	s, _, first := flowFixture(t, []Node{task("read")})
+	ctx := t.Context()
+	file := filepath.Join(t.TempDir(), "source")
+	ckReview(t, os.WriteFile(file, []byte("one"), 0600))
+	w, err := s.Get(ctx, testOwner, first.WorkflowID)
+	ckReview(t, err)
+	w.Definition.References = []Reference{{ID: "latest", Label: "Latest", Kind: "file", Mode: "latest", Value: file}}
+	w, err = s.Save(ctx, testOwner, w.ID, w.Revision, w.Definition)
+	ckReview(t, err)
+	g, err := s.Grant(ctx, testOwner, w.ID)
+	ckReview(t, err)
+	p, err := s.Publish(ctx, testOwner, w.ID, w.Revision, g)
+	ckReview(t, err)
+	r, err := s.CreateRun(ctx, testOwner, w.ID, "capture", p.Version, "test", time.Now())
+	ckReview(t, err)
+	_, err = s.db.Exec("CREATE TRIGGER offline BEFORE UPDATE ON runs BEGIN SELECT RAISE(ABORT,'offline'); END")
+	ckReview(t, err)
+	if err = s.prepareWorkspace(ctx, testOwner, r); err == nil {
+		t.Fatal("missing interrupted commit")
+	}
+	_, err = s.db.Exec("DROP TRIGGER offline")
+	ckReview(t, err)
+	ckReview(t, os.Remove(file))
+	ckReview(t, s.prepareWorkspace(ctx, testOwner, r))
+	snapshot := filepath.Join(r.Directory, "inputs", referenceFilename("workflow", "latest"))
+	data, err := os.ReadFile(snapshot)
+	ckReview(t, err)
+	if string(data) != "one" {
+		t.Fatal("inputs changed")
+	}
+	ckReview(t, os.WriteFile(snapshot, []byte("bad"), 0600))
+	if err = s.prepareWorkspace(ctx, testOwner, r); err == nil {
+		t.Fatal("corrupt input accepted")
 	}
 }

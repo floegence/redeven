@@ -79,8 +79,8 @@ export function isSessionEventAuthorizationError(error: unknown): boolean {
   return status === 401 || status === 403 || status === 423;
 }
 
-export async function fetchSessionJSON<T>(input: RequestInfo | URL, init: RequestInit): Promise<T> {
+export async function fetchSessionJSON<T>(input: RequestInfo | URL, init: RequestInit, parse?: (text: string) => unknown): Promise<T> {
   const headers = new Headers(init.headers);
   if (typeof init.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  return (await readApiJSONResponse<T>(await fetchSessionHTTP(input, { ...init, headers }))).data;
+  return (await readApiJSONResponse<T>(await fetchSessionHTTP(input, { ...init, headers }), parse)).data;
 }

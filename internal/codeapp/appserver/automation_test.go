@@ -84,11 +84,7 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	plans, err := schedule.Open(filepath.Join(t.TempDir(), "schedules.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer plans.Close()
+
 	configPath, meta := automationPublishingSession(t)
 	owner, err := automation.OwnerFromSession(&meta)
 	if err != nil {
@@ -99,7 +95,7 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 		copy.ChannelID = id
 		return &copy, id == "automation-channel"
 	}}
-	server.automationSchedules = &automation.Schedules{Store: store, Plans: plans, Authorize: func(ctx context.Context, o automation.Owner, r automation.Run) error {
+	server.automationSchedules = &automation.Schedules{Store: store, Authorize: func(ctx context.Context, o automation.Owner, r automation.Run) error {
 		g, err := store.GrantVersion(ctx, o, r.WorkflowID, r.DefinitionVersion)
 		if err != nil || !g.Enabled {
 			return automation.ErrUnauthorized
@@ -229,7 +225,7 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 		t.Fatal(got.Code)
 	}
 	response = call("POST", "/workflows/"+flow.ID+"/run", runRequest)
-	if response.Code != 200 || response.Body.String() != originalReceipt {
+	if response.Code != 200 || !strings.Contains(response.Body.String(), cursor) || !strings.Contains(originalReceipt, cursor) || !strings.Contains(response.Body.String(), `"status":"canceled"`) {
 		t.Fatal("lost admitted receipt after revoke", response.Code, response.Body.String())
 	}
 	runRequest["purpose"] = "live"
@@ -252,11 +248,7 @@ func TestAutomationTimerEnableDispatchAndResume(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	plans, err := schedule.Open(filepath.Join(t.TempDir(), "schedules.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { plans.Close() })
+
 	meta := session.Meta{EndpointID: "env", UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true}
 	owner, err := automation.OwnerFromSession(&meta)
 	if err != nil {
@@ -275,7 +267,11 @@ func TestAutomationTimerEnableDispatchAndResume(t *testing.T) {
 	}
 	toggle := func(enabled bool, status int) {
 		t.Helper()
-		body, err := json.Marshal(map[string]any{"version": 1, "enabled": enabled})
+		w, err := store.Get(ctx, owner, flow.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := json.Marshal(map[string]any{"version": 1, "revision": w.TriggerStates["start"].Revision, "enabled": enabled})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -287,12 +283,12 @@ func TestAutomationTimerEnableDispatchAndResume(t *testing.T) {
 		}
 		if status == http.StatusOK {
 			var response struct{ Data automation.Workflow }
-			if err := json.Unmarshal(res.Body.Bytes(), &response); err != nil || response.Data.TriggerStates["start"] != (automation.TriggerState{Enabled: enabled, Version: 1}) {
+			if err := json.Unmarshal(res.Body.Bytes(), &response); err != nil || response.Data.TriggerStates["start"].Enabled != enabled || response.Data.TriggerStates["start"].Version != 1 || response.Data.TriggerStates["start"].Revision == 0 {
 				t.Fatal(res.Body.String(), err)
 			}
 		}
 	}
-	adapter := &automation.Schedules{Store: store, Plans: plans, Authorize: func(context.Context, automation.Owner, automation.Run) error { return nil }}
+	adapter := &automation.Schedules{Store: store, Authorize: func(context.Context, automation.Owner, automation.Run) error { return nil }}
 	plan := func() *automation.ScheduleView {
 		t.Helper()
 		v, err := adapter.Get(ctx, owner, flow.ID, "start")
@@ -321,13 +317,18 @@ func TestAutomationTimerEnableDispatchAndResume(t *testing.T) {
 		if repeat := plan(); repeat.Revision != v.Revision || !repeat.NextAt.Equal(*v.NextAt) {
 			t.Fatal("repeat enable changed the due occurrence", repeat)
 		}
-		claims, err := plans.Tick(ctx, *v.NextAt, false, 1)
-		if err != nil || len(claims) != 1 {
+		if err := adapter.Tick(ctx, *v.NextAt, false); err != nil {
+			t.Fatal(err)
+		}
+		claims, err := adapter.Claims(ctx, owner, flow.ID)
+		if err != nil || len(claims) != cycle+1 {
 			t.Fatal(claims, err)
 		}
-		receipt, err := adapter.Submit(ctx, claims[0])
-		if err != nil {
-			t.Fatal(err)
+		var receipt schedule.Claim
+		for _, c := range claims {
+			if c.PlanRevision == v.Revision {
+				receipt = c
+			}
 		}
 		run, err := store.Run(ctx, owner, receipt.Reference)
 		if err != nil || run.Source != "schedule" || run.Entry != "start" || run.DefinitionVersion != 1 || !run.ScheduledAt.Equal(*v.NextAt) || run.Status != "ready" {
@@ -336,16 +337,15 @@ func TestAutomationTimerEnableDispatchAndResume(t *testing.T) {
 		if _, err = store.UpdateRun(ctx, owner, run.ID, func(r *automation.Run) error { r.Status = "completed"; return nil }); err != nil {
 			t.Fatal(err)
 		}
-		if err = plans.Resolve(ctx, claims[0].Owner, claims[0].ID, "completed", *v.NextAt); err != nil {
-			t.Fatal(err)
-		}
 		toggle(false, http.StatusOK)
 		if paused := plan(); paused.Enabled || paused.NextAt != nil {
 			t.Fatal("timer still active", paused)
 		}
-		claims, err = plans.Tick(ctx, v.NextAt.Add(48*time.Hour), false, 1)
-		if err != nil || len(claims) != 0 {
-			t.Fatal("paused timer dispatched", claims, err)
+		if err = adapter.Tick(ctx, v.NextAt.Add(48*time.Hour), false); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := adapter.Claims(ctx, owner, flow.ID); err != nil || len(got) != len(claims) || got[0].Outcome != "completed" {
+			t.Fatal(got, err)
 		}
 	}
 }
@@ -402,6 +402,23 @@ func TestAutomationGenericRoutesInputsTriggersWaitAndRunFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := envelope.Data
+	if lookup := call("GET", path+"/requests/event-one", nil); lookup.Code != 200 || lookup.Body.String() != response.Body.String() {
+		t.Fatal("lost response not reconciled", lookup.Body.String())
+	}
+	if resolved := call("POST", path+"/requests/unreceived/resolve", map[string]any{}); resolved.Code != 200 || !strings.Contains(resolved.Body.String(), `"closed":true`) {
+		t.Fatal(resolved.Body.String())
+	}
+	late := map[string]any{"request_id": "unreceived", "entry": "event", "scheduled_at": time.Now(), "version": 1, "purpose": "test", "input": json.RawMessage(`{"build":9007199254740993}`)}
+	if got := call("POST", path+"/run", late); got.Code != 409 {
+		t.Fatal("late post admitted", got.Body.String())
+	}
+	late["request_id"] = "precise"
+	if got := call("POST", path+"/run", late); got.Code != 200 {
+		t.Fatal(got.Body.String())
+	}
+	if precise, err := store.RunForRequest(t.Context(), owner, "precise"); err != nil || string(precise.Input) != `{"build":9007199254740993}` {
+		t.Fatal(string(precise.Input), err)
+	}
 	if duplicate := call("POST", path+"/triggers/event/invoke", request); duplicate.Body.String() != response.Body.String() {
 		t.Fatal("duplicate admission changed receipt")
 	}

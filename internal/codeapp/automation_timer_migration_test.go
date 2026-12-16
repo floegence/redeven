@@ -18,6 +18,10 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
+func openAutomationTimerLedger(path string) (*schedule.Store, error) {
+	return schedule.OpenWithPreviousLedger(path, releasedTimerLedger{})
+}
+
 // The released v3.25.0 and v3.45.0 writers created these schema 1 and 2 files
 // with Put, Tick, Accept and Resolve. Both contain two interval plans and
 // 1,009 receipts, including one accepted run and one interrupted dispatch.
@@ -45,7 +49,7 @@ func restoreTimerFixture(t *testing.T, version, path string) {
 	}
 }
 
-func TestNewAdoptsReleasedTimerLedger(t *testing.T) {
+func TestNewRejectsOrphanedReleasedTimerLedgerUnchanged(t *testing.T) {
 	for _, version := range []string{"v3.25.0", "v3.45.0"} {
 		t.Run(version, func(t *testing.T) {
 			root := t.TempDir()
@@ -58,13 +62,20 @@ func TestNewAdoptsReleasedTimerLedger(t *testing.T) {
 				Logger:                 slog.New(slog.NewTextHandler(io.Discard, nil)),
 				ResolveSessionMeta:     func(string) (*session.Meta, bool) { return nil, false },
 			}
-			for startup := range 2 {
+			before, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
 				svc, err := New(t.Context(), opts)
-				if err != nil {
-					t.Fatalf("startup %d: %v", startup, err)
+				if err == nil {
+					svc.Close()
+					t.Fatal("accepted orphaned timer ledger")
 				}
-				svc.Close()
-				verifyHistoricalTimerReceipts(t, path)
+				after, readErr := os.ReadFile(path)
+				if readErr != nil || !bytes.Equal(before, after) {
+					t.Fatal("legacy source changed", readErr)
+				}
 			}
 		})
 	}
@@ -90,21 +101,21 @@ func TestReleasedAutomationLedgerAdoption(t *testing.T) {
 					t.Fatalf("retained plan %s = %+v, error = %v", id, p, err)
 				}
 			}
-			if due, err := s.Tick(ctx, lastTick, true, 10); err != nil || len(due) != 0 {
-				t.Fatalf("replayed an active admission: %+v, %v", due, err)
-			}
-			const interrupted = "schedule_dce7138b04528bb5dc8ee4a44bb0b5fb"
-			if err := s.Accept(ctx, owner, interrupted, "recovered-run"); err != nil {
-				t.Fatal(err)
-			}
-			for _, id := range []string{"schedule_a8c09bad6a8579f4ff978c208cc90160", interrupted} {
-				if err := s.Resolve(ctx, owner, id, "completed", lastTick); err != nil {
+			for i, id := range []string{"retained", "unresolved"} {
+				rows, err := s.Claims(ctx, owner, id)
+				if err != nil {
 					t.Fatal(err)
 				}
-			}
-			due, err := s.Tick(ctx, lastTick, false, 10)
-			if err != nil || len(due) != 2 || due[0].ID != "schedule_6cf1c011ad6c97af3a1b2aceece995e2" || due[1].ID != "schedule_17f61f343b3c14ea595127fdee62a4d5" {
-				t.Fatalf("oldest queued occurrences = %+v, error = %v", due, err)
+				expected := []string{"schedule_6cf1c011ad6c97af3a1b2aceece995e2", "schedule_17f61f343b3c14ea595127fdee62a4d5"}
+				oldest := ""
+				for _, c := range rows {
+					if c.State == "queued" {
+						oldest = c.ID
+					}
+				}
+				if oldest != expected[i] {
+					t.Fatal(id, oldest)
+				}
 			}
 		})
 	}

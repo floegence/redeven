@@ -7,7 +7,7 @@ export function AutomationRunHeader(props: {
   run: Run; locale: string; t: (key: string) => string;
   page: string; onPage: (page: string) => void;
   canOpenWorkflow?: boolean; onBack: () => void; onWorkflow: () => void;
-  ready: boolean; busy: boolean; canWrite: boolean; refreshing: boolean; terminal: boolean;
+  ready: boolean; busy: boolean; canWrite: boolean; refreshing: boolean;
   onRefresh: () => void; onStop: () => void; onRetry: () => void;
 }) {
   const [details, setDetails] = createSignal(false);
@@ -36,8 +36,8 @@ export function AutomationRunHeader(props: {
         <span class="automation-status" data-state={props.run.status}>{props.t(`states.${props.run.status}`)}</span>
       </div>
       <div class="automation-run-actions">
-        <Show when={!props.terminal}><Button variant="ghost" size="sm" disabled={props.busy || !props.canWrite} onClick={props.onStop}><Pause size={14} />{props.t("stop")}</Button></Show>
-        <Show when={["failed", "partial", "canceled", "blocked", "unknown"].includes(props.run.status)}><Button variant="secondary" size="sm" disabled={props.busy || !props.canWrite} onClick={props.onRetry}>{props.t("recovery.continue")}</Button></Show>
+        <Show when={props.run.actions?.stop}><Button variant="ghost" size="sm" disabled={!props.ready || props.busy || !props.canWrite} onClick={props.onStop}><Pause size={14} />{props.t("stop")}</Button></Show>
+        <Show when={props.run.actions?.retry}><Button variant="secondary" size="sm" disabled={!props.ready || props.busy || !props.canWrite} onClick={props.onRetry}>{props.t("recovery.continue")}</Button></Show>
         <Button variant="ghost" size="icon" aria-label={props.t("refresh")} title={props.t("refresh")} disabled={!props.ready || props.refreshing} onClick={props.onRefresh}><RefreshCw size={15} /></Button>
         <Popover open={details()} onOpenChange={setDetails} placement="bottom-end" ariaLabel={props.t("history.details")} class="automation-run-metadata"
           trigger={binding => <Button {...binding} ref={detailsTrigger} variant="ghost" size="icon" aria-label={props.t("history.details")} title={props.t("history.details")}><Info size={16} /></Button>}>
@@ -45,6 +45,11 @@ export function AutomationRunHeader(props: {
         </Popover>
       </div>
     </header>
+    <Show when={props.run.queue}>{q => <div class="automation-run-notice" role="status">{props.t('states.queued')} · #{q().ahead + 1} · {props.t('flow.capacity')} {q().capacity}</div>}</Show>
+    <Show when={props.run.error || props.run.actions?.reason}><div class="automation-run-notice" role="status">
+      <Show when={props.run.actions?.reason}>{reason => <span>{props.t((["capacity", "loopLimit", "effect", "exportStopped", "workspace"].includes(reason()) ? "runtime." : "recovery.") + reason())}</span>}</Show>
+      <Show when={props.run.export_directory}><code>{props.run.export_directory}</code></Show>
+    </div></Show>
     <div class="automation-run-section-bar">
       <nav class="automation-run-tabs" aria-label={props.t("history.instance")}>
         <For each={["execution", "context", "files"]}>{value => <Button variant="ghost" size="sm" aria-current={props.page === value ? "page" : undefined} onClick={() => props.onPage(value)}>

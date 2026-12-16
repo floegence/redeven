@@ -116,10 +116,7 @@ func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, erro
 			if _, err = r.host.automationAuthorize(ctx, owner, run); err != nil {
 				return nil, err
 			}
-			brief, err := r.host.automation.Brief(ctx, owner, b.RunID)
-			if err != nil {
-				return nil, err
-			}
+			brief := run.Changes(b.AttemptID)
 			if w.Plugin != nil {
 				result.Binding.Kind = "automation"
 				result.Binding.Title = w.Definition.Title

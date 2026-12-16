@@ -1,3 +1,4 @@
+import { parseAutomationJSON } from "./exactJSON";
 import { For, Show, type JSX } from "solid-js";
 import { Button, Checkbox } from "@floegence/floe-webapp-core/ui";
 import { ChevronDown, ChevronRight, ChevronUp, Layers, SlidersHorizontal } from "lucide-solid";
@@ -23,6 +24,7 @@ type Props = {
   taskConnections: JSX.Element;
   onTrigger: (enabled: boolean) => void;
   triggerEnabled: boolean;
+  earlierPlan?: boolean;
   canActivate: boolean;
   prepareLabel?: string; onPrepare?: () => void;
 };
@@ -83,7 +85,7 @@ export function AutomationControlEditor(props: Props) {
         onInput={(event) => {
           props.onDraft(key, event.currentTarget.value);
           try {
-            const parsed: unknown = JSON.parse(event.currentTarget.value);
+            const parsed: unknown = parseAutomationJSON(event.currentTarget.value);
             change(parsed);
             props.onValidity(key, false);
             event.currentTarget.setCustomValidity("");
@@ -202,7 +204,7 @@ export function AutomationControlEditor(props: Props) {
               </label>
               {jsonField(
                 props.t("equals"),
-                props.node.loop?.until?.equals ?? true,
+                props.node.loop?.until ? props.node.loop.until.equals : true,
                 (equals) =>
                   props.onChange({
                     loop: {
@@ -436,6 +438,7 @@ export function AutomationControlEditor(props: Props) {
           </Show>
         </details>
         <Show when={props.node.trigger?.mode !== "manual"}>
+          <Show when={props.earlierPlan}><p>{props.t('runtime.earlier')}</p></Show>
           <Button
             variant="secondary"
             disabled={props.disabled}
@@ -513,7 +516,7 @@ export function AutomationControlEditor(props: Props) {
         </label>
         {jsonField(
           props.t("equals"),
-          props.node.condition?.equals ?? true,
+          props.node.condition ? props.node.condition.equals : true,
           (equals) => condition({ equals }),
           1,
         )}

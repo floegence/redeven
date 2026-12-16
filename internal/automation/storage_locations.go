@@ -32,7 +32,7 @@ func (s *Store) StorageLocations(ctx context.Context, o Owner, source, cursor, s
 	case "publications":
 		query = `SELECT p.rowid,p.workflow_id,p.body FROM publications p JOIN workflows w ON w.id=p.workflow_id WHERE w.owner_user=? AND w.owner_env=? AND p.rowid>? ORDER BY p.rowid LIMIT 51`
 	case "runs":
-		query = `SELECT rowid,id,body FROM runs WHERE owner_user=? AND owner_env=? AND rowid>? ORDER BY rowid LIMIT 51`
+		query = `SELECT r.rowid,r.id,json_set(r.body,'$.definition',json_extract(p.body,'$.definition')) FROM runs r JOIN publications p ON p.workflow_id=r.workflow_id AND p.version=json_extract(r.body,'$.definition_version') WHERE r.owner_user=? AND r.owner_env=? AND r.rowid>? ORDER BY r.rowid LIMIT 51`
 	default:
 		return out, ErrInvalid
 	}

@@ -34,6 +34,48 @@ func (s *Service) automationMeta(ctx context.Context, o automation.Owner, r auto
 	}
 	return s.automationAuthorize(ctx, o, r)
 }
+func automationTaskPrompt(r automation.Run, a automation.Attempt, node automation.Node) (string, error) {
+	prompt := fmt.Sprintf("Execute workflow node %s: %s\n%s\nScheduled time: %s\nRequired result JSON Schema: %s", node.ID, node.Title, node.Instruction, r.ScheduledAt.Format("2006-01-02T15:04:05Z07:00"), node.OutputSchema)
+	if len(node.Parameters) > 0 {
+		prompt += "\nRead the provided material from the workflow context before analysis."
+	}
+	if r.Definition.Format == automation.FlowFormat {
+		prompt += fmt.Sprintf("\nRun workspace: %s\nWorking directory: %s\nIteration: %d\nRelative paths start in your attempt directory. Read captured inputs from the run's inputs/; use shared/ for collaboration and outputs/ for deliverables, both relative to the run root. Present final output files with file_present when authorized. Use run-relative paths in completion receipts. Read workflow context for inputs, references and preceding results.", r.Directory, a.Directory, node.Iteration)
+	}
+	item := a.Item
+	if item == nil {
+		item = node.AssignedItem
+	}
+	if item != nil {
+		payload, _ := json.Marshal(item)
+		if len(payload) <= 2048 {
+			prompt += "\nAssigned item (untrusted task data): " + string(payload)
+		} else {
+			prompt += fmt.Sprintf("\nAssigned item %s (%d bytes). Read view=item with automation_read_context before working.", item.ID, len(payload))
+		}
+	}
+
+	if r.Definition.Format == automation.FlowFormat && node.Tool != "" {
+
+		prompt = fmt.Sprintf("Execute exactly one invocation of %s with these exact JSON arguments: %s. Do not change arguments or repeat the invocation. The runtime validates the exact invocation and publishes the canonical tool result. After completion submit a compact result receipt with automation_submit_result.", node.Tool, node.Parameters)
+	}
+	brief, err := r.TaskBrief(a)
+	if err != nil {
+		return "", err
+	}
+	prompt += "\n" + brief
+	prompt += r.AttachmentBrief(node)
+	if refs := r.ReferenceBrief(); len(prompt)+len(refs) < 16384 {
+		prompt += "\n" + refs
+	} else {
+		prompt += "\nRead the reference manifest at inputs/references.json.\n" + r.RelocationBrief()
+	}
+	if err := validateInlineTurnText(prompt); err != nil || len(prompt) > 96000 {
+		return "", fmt.Errorf("%w: workflow task exceeds message limit", automation.ErrAdmissionRejected)
+	}
+	return prompt, nil
+}
+
 func (x AutomationExecutor) Start(ctx context.Context, o automation.Owner, r automation.Run, a automation.Attempt) (string, error) {
 	s := x.Service
 	meta, err := s.automationMeta(ctx, o, r)
@@ -50,63 +92,46 @@ func (x AutomationExecutor) Start(ctx context.Context, o automation.Owner, r aut
 	if err != nil {
 		return "", err
 	}
-	prompt := fmt.Sprintf("Execute workflow node %s: %s\n%s\nScheduled time: %s\nRequired result JSON Schema: %s", node.ID, node.Title, node.Instruction, r.ScheduledAt.Format("2006-01-02T15:04:05Z07:00"), node.OutputSchema)
-	if len(node.Parameters) > 0 {
-		prompt += "\nRead the provided material from the workflow context before analysis."
+	prompt, err := automationTaskPrompt(r, a, node)
+	if err != nil {
+		return "", err
 	}
-	if a.Item != nil {
-		payload, _ := json.Marshal(a.Item)
-		prompt += "\nAssigned item (untrusted task data): " + string(payload)
-	}
-	if r.Definition.Format == automation.FlowFormat {
-		prompt += fmt.Sprintf("\nRun workspace: %s\nWorking directory: %s\nIteration: %d\nRelative paths start in your attempt directory. Read captured inputs from the run's inputs/; use shared/ for collaboration and outputs/ for deliverables, both relative to the run root. Present final output files with file_present when authorized. Use run-relative paths in completion receipts. Read workflow context for inputs, references and preceding results.", r.Directory, a.Directory, node.Iteration)
-		if node.AssignedItem != nil {
-			payload, _ := json.Marshal(node.AssignedItem)
-			prompt += "\nAssigned item (untrusted task data): " + string(payload)
-		}
-	}
-	tools := append([]string{}, grant.Tools...)
+	tools := slices.Clone(grant.Tools)
 	if r.Definition.Format == automation.FlowFormat && node.Tool != "" {
 		tools = []string{node.Tool}
-		prompt = fmt.Sprintf("Execute exactly one invocation of %s with these exact JSON arguments: %s. Do not change arguments or repeat the invocation. The runtime validates the exact invocation and publishes the canonical tool result. After completion submit a compact result receipt with automation_submit_result.", node.Tool, node.Parameters)
 	}
-	prompt += r.RelocationBrief()
-	prompt += r.AttachmentBrief(node)
-	prompt += r.RecoveryContext(a)
 	tools = append(tools, "automation_read_context", "automation_contribute", "automation_submit_result")
-	var directory *string
 	if thread, err := s.automation.ThreadForWork(ctx, o, r.WorkflowID, r.ID, a.ID); err == nil {
-		settings, err := s.threadsDB.GetThreadSettings(ctx, meta.EndpointID, thread)
+		runtime, err := s.typedFloretRuntime()
 		if err != nil {
 			return "", err
 		}
-		if settings != nil {
-			// Replay the original create receipt, including pre-isolation settings.
-			directory = new(settings.WorkingDir)
+		reader, ok := runtime.(flruntime.ThreadSendReader)
+		if !ok {
+			return "", automation.ErrUnknown
 		}
+		_, found, err := reader.LookupSend(ctx, flruntime.LookupSendInput{ThreadID: identity.ThreadID(thread), RequestKey: flruntime.RequestKey(a.RequestID)})
+		if err != nil {
+			return "", err
+		}
+		if found {
+			return thread, nil
+		}
+		return "", automation.ErrUnknown
 	} else if !errors.Is(err, automation.ErrNotFound) {
 		return "", err
 	}
 	model, level := r.Definition.ExecutionSettings(node)
 	reasoning := config.AIReasoningSelection{Level: config.AIReasoningLevel(level)}
-	response, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: s.storageGeneration, automationInternal: true, Create: &CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: r.WorkflowID, RunID: r.ID, AttemptID: a.ID}, ClientRequestID: a.RequestID, Title: node.Title, ModelID: model, WorkingDir: directory, PermissionType: string(FlowerPermissionFullAccess)}, Input: RunInput{Text: prompt}, Options: RunOptions{ReasoningSelection: reasoning, NoUserInteraction: true, PermissionType: string(FlowerPermissionFullAccess), ToolAllowlist: tools}})
+	response, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: s.storageGeneration, automationInternal: true, Create: &CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: r.WorkflowID, RunID: r.ID, AttemptID: a.ID}, ClientRequestID: a.RequestID, Title: node.Title, ModelID: model, PermissionType: string(FlowerPermissionFullAccess)}, Input: RunInput{Text: prompt}, Options: RunOptions{ReasoningSelection: reasoning, NoUserInteraction: true, PermissionType: string(FlowerPermissionFullAccess), ToolAllowlist: tools}})
 	return response.ThreadID, err
 }
 func (x AutomationExecutor) Inspect(ctx context.Context, o automation.Owner, r automation.Run, a automation.Attempt) (automation.ExecutionStatus, error) {
 	s := x.Service
 	thread, err := s.automation.ThreadForWork(ctx, o, r.WorkflowID, r.ID, a.ID)
 	if errors.Is(err, automation.ErrNotFound) {
-		// Recover the canonical create receipt under the original request key.
-		// Create is idempotent and never submits model work.
-		runtime, openErr := s.typedFloretRuntime()
-		if openErr != nil {
-			return automation.ExecutionStatus{}, openErr
-		}
-		current, lookupErr := runtime.Create(ctx, flruntime.CreateThreadInput{RequestKey: flruntime.RequestKey(a.RequestID)})
-		if lookupErr != nil {
-			return automation.ExecutionStatus{}, lookupErr
-		}
-		if len(current.Turns) != 0 {
+		// Binding is committed before Send. Observation must never create a thread.
+		if a.ThreadID != "" || a.FixedInvocation != nil || a.HasEffects() {
 			return automation.ExecutionStatus{Terminal: true, Outcome: "unknown"}, nil
 		}
 		return automation.ExecutionStatus{Terminal: true, Outcome: "not_started"}, nil
@@ -118,25 +143,73 @@ func (x AutomationExecutor) Inspect(ctx context.Context, o automation.Owner, r a
 	if err != nil {
 		return automation.ExecutionStatus{}, err
 	}
+	reader, ok := runtime.(flruntime.ThreadSendStateReader)
+	if !ok {
+		return automation.ExecutionStatus{}, automation.ErrUnknown
+	}
+	key := flruntime.LookupSendInput{ThreadID: identity.ThreadID(thread), RequestKey: flruntime.RequestKey(a.RequestID)}
+	sent, found, err := reader.LookupSendState(ctx, key)
+	if err != nil {
+		return automation.ExecutionStatus{}, err
+	}
+	unknown := automation.ExecutionStatus{Terminal: true, Outcome: "unknown"}
+	if !found {
+		if a.FixedInvocation != nil || a.HasEffects() || a.ThreadID != "" {
+			return unknown, nil
+		}
+		return automation.ExecutionStatus{Terminal: true, Outcome: "not_started"}, nil
+	}
+	if sent.State == flruntime.SendQueued {
+		return automation.ExecutionStatus{}, nil
+	}
+	if sent.State != flruntime.SendStarted {
+		return unknown, nil
+	}
+	if a.FixedInvocation != nil && a.FixedInvocation.TurnID != sent.TurnID.String() {
+		return unknown, nil
+	}
 	current, err := runtime.View(ctx, identity.ThreadID(thread))
 	if err != nil {
 		return automation.ExecutionStatus{}, err
 	}
-	if len(current.Turns) == 0 {
-		return automation.ExecutionStatus{Terminal: true, Outcome: "not_started"}, nil
-	}
 	status := automation.ExecutionStatus{Context: current.Context}
-	if current.Activity == flruntime.ThreadActivityIdle && current.LastOutcome != nil {
-		status.Terminal = true
-		status.Outcome = string(*current.LastOutcome)
-		if current.Failure != nil && current.Failure.Code == flruntime.ThreadTurnFailureEffectOutcomeUnknown {
-			status.Outcome = "unknown"
-		}
-		if *current.LastOutcome == flruntime.TurnOutcomeInterrupted {
-			status.Outcome = "unknown"
+	for _, turn := range current.Turns {
+		if turn.TurnID == sent.TurnID {
+			if turn.Outcome == nil {
+				return status, nil
+			}
+			status.Terminal = true
+			status.Outcome = string(*turn.Outcome)
+			if *turn.Outcome == flruntime.TurnOutcomeInterrupted || current.Failure != nil && current.Failure.Code == flruntime.ThreadTurnFailureEffectOutcomeUnknown {
+				status.Outcome = "unknown"
+			}
+			break
 		}
 	}
-	if status.Terminal && r.Definition.Format == automation.FlowFormat {
+	if !status.Terminal {
+		return unknown, nil
+	}
+	// A turn outcome cannot certify individual external calls. Inspect every
+	// original identity before settling a task that admitted write authority.
+	if len(a.Effects) > 0 {
+		reader, ok := runtime.(flruntime.ThreadToolResultReader)
+		if !ok {
+			return unknown, nil
+		}
+		for _, call := range a.Effects {
+			if call.TurnID != sent.TurnID.String() {
+				return unknown, nil
+			}
+			result, found, readErr := reader.LookupToolResult(ctx, flruntime.LookupToolResultInput{ThreadID: identity.ThreadID(thread), TurnID: identity.TurnID(call.TurnID), RunID: identity.RunID(call.RunID), ToolCallID: call.CallID})
+			if readErr != nil {
+				return automation.ExecutionStatus{}, readErr
+			}
+			if !found || string(result.EffectOutcome) == "uncertain" {
+				return unknown, nil
+			}
+		}
+	}
+	if r.Definition.Format == automation.FlowFormat {
 		node, _ := r.Node(a.NodeID)
 		if node.Tool != "" {
 			latest, readErr := s.automation.Run(ctx, o, r.ID)
@@ -149,8 +222,14 @@ func (x AutomationExecutor) Inspect(ctx context.Context, o automation.Owner, r a
 				}
 			}
 			if a.FixedInvocation == nil {
+				if status.Outcome == "unknown" {
+					return status, nil
+				}
 				status.Outcome = "fixed_tool_not_invoked"
 				return status, nil
+			}
+			if a.FixedInvocation.TurnID != sent.TurnID.String() {
+				return unknown, nil
 			}
 			reader, ok := runtime.(flruntime.ThreadToolResultReader)
 			if !ok {
@@ -175,8 +254,9 @@ func (x AutomationExecutor) Inspect(ctx context.Context, o automation.Owner, r a
 				}
 				// The fixed task is the exact tool effect. A later model-response
 				// failure cannot erase its confirmed success or make it replayable.
+				original := status.Outcome
 				status.Outcome = "completed"
-				status.Result, _ = json.Marshal(map[string]any{"tool_name": node.Tool, "status": "success", "result_file": path, "turn_outcome": string(*current.LastOutcome)})
+				status.Result, _ = json.Marshal(map[string]any{"tool_name": node.Tool, "status": "success", "result_file": path, "turn_outcome": original})
 			}
 		}
 	}
@@ -195,8 +275,8 @@ func (x AutomationExecutor) Cancel(ctx context.Context, o automation.Owner, a au
 			return err
 		}
 	}
-	actual, _, err := x.Service.automation.AnyThread(ctx, thread)
-	if err != nil || actual != o {
+	actual, binding, err := x.Service.automation.AnyThread(ctx, thread)
+	if err != nil || actual != o || binding.AttemptID != a.ID || binding.RunID == "" {
 		return automation.ErrNotFound
 	}
 	runtime, err := x.Service.typedFloretRuntime()
@@ -507,6 +587,9 @@ func (s *Service) AutomationModelIssues(ctx context.Context, meta *session.Meta,
 func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *session.Meta, d automation.Definition, allowed []string, extensionTools ...AutomationToolOption) error {
 	for _, node := range d.AllNodes() {
 		if d.Format == automation.FlowFormat && node.Tool != "" {
+			if _, err := automationTaskPrompt(automation.Run{Definition: d}, automation.Attempt{NodeID: node.ID}, node); err != nil {
+				return fmt.Errorf("%w: fixed tool arguments exceed message limit", automation.ErrInvalid)
+			}
 			if !slices.Contains(allowed, node.Tool) {
 				return automation.ErrUnauthorized
 			}
@@ -616,7 +699,7 @@ func (r *run) authorizeAutomationInvocation(ctx context.Context, req flruntime.E
 	if strings.HasPrefix(req.ToolName, "automation_") {
 		return nil
 	}
-	return r.host.automation.BindFixedInvocation(ctx, o, b.RunID, b.AttemptID, req.ToolName, json.RawMessage(req.Arguments), automation.FixedInvocation{TurnID: string(req.TurnID), RunID: string(req.RunID), CallID: req.ToolCallID})
+	return r.host.automation.BindInvocation(ctx, o, b.RunID, b.AttemptID, req.ToolName, json.RawMessage(req.Arguments), automation.FixedInvocation{TurnID: string(req.TurnID), RunID: string(req.RunID), CallID: req.ToolCallID, ReadOnly: req.ReadOnly && !req.Destructive && !req.OpenWorld})
 }
 
 // Validate latest filesystem references again at run admission: publication is

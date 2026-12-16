@@ -99,6 +99,7 @@ func encodeWorkflow(w Workflow) string {
 		PluginBinding json.RawMessage `json:"plugin_binding,omitempty"`
 		PluginHash    string          `json:"plugin_payload_hash,omitempty"`
 	}
+	w.TriggerStates = nil
 	value := persisted{Workflow: w}
 	if w.Plugin != nil {
 		value.PluginBinding = w.Plugin.Binding
