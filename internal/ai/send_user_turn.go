@@ -566,7 +566,7 @@ func (s *Service) workspaceForAdmission(ctx context.Context, meta *session.Meta,
 	if err != nil {
 		return nil, err
 	}
-	hostCapabilities, err := s.bindScopedRunHostCapabilities(meta.EndpointID, req.ThreadID, bind)
+	hostCapabilities, err := s.bindRunHostCapabilities(&metaCopy, settings, bind)
 	if err != nil {
 		return nil, err
 	}

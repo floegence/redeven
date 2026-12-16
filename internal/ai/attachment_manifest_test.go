@@ -9,6 +9,7 @@ import (
 
 	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	contextmodel "github.com/floegence/redeven/internal/ai/context/model"
 	"github.com/floegence/redeven/internal/ai/threadstore"
 )
 
@@ -65,10 +66,7 @@ func TestAttachmentsReachModelWithoutNativeSupport(t *testing.T) {
 					t.Fatalf("attachment rejected before model: %v", err)
 				}
 				for _, preparedAttachments := range []map[string]frozenFloretAttachment{frozen, nil} {
-					resolve := r.floretAttachmentResolver(preparedAttachments, provider)
-					provider.attachmentResolver = func(ctx context.Context, a flprovider.Attachment) (ContentPart, error) {
-						return resolve(ctx, runtimeAttachmentFromProvider(a))
-					}
+					r.bindFloretAttachments(provider, contextmodel.ModelCapability{}, preparedAttachments)
 					prepared, err := provider.Prepare(t.Context(), flprovider.Request{RunID: "run", PromptScopeID: "thread", ReusePolicy: &flprovider.RequestReusePolicy{}, Messages: []flprovider.Message{{Role: flprovider.RoleUser, Text: "Inspect the file", Attachments: []flprovider.Attachment{{ResourceRef: ref, Name: name, MIMEType: mime, SizeBytes: attachment.SizeBytes}}}}})
 					if err != nil {
 						t.Fatalf("provider rejected attachment: %v", err)

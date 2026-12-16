@@ -177,7 +177,11 @@ func TestTessivenThreadOwnershipIsolatesInventoryAndRuntime(t *testing.T) {
 		id   string
 		want bool
 	}{{ordinary.ThreadID, false}, {dedicated.ThreadID, true}, {childSettings.ThreadID, true}} {
-		host, err := svc.bindRunHostCapabilities(meta.EndpointID, tc.id)
+		hostSettings, err := svc.threadsDB.GetThreadSettings(t.Context(), meta.EndpointID, tc.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		host, err := svc.bindRunHostCapabilities(meta, hostSettings, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

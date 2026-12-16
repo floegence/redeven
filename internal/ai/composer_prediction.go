@@ -92,47 +92,47 @@ func parseComposerPrediction(raw string) (*string, error) {
 	return &text, nil
 }
 
-func (s *Service) predictionModel(ctx context.Context, meta *session.Meta, thread string, req ComposerPredictionRequest) (string, error) {
+func (s *Service) predictionSettings(ctx context.Context, meta *session.Meta, thread string, req ComposerPredictionRequest) (*threadstore.ThreadSettings, error) {
 	if err := requireRWX(meta); err != nil {
-		return "", err
+		return nil, err
 	}
 	if _, scoped := pluginScope(ctx); scoped {
-		return "", sql.ErrNoRows
+		return nil, sql.ErrNoRows
 	}
 	if err := s.requireInteractiveThreadAuthority(ctx, meta.EndpointID, thread); err != nil {
-		return "", err
+		return nil, err
 	}
 	settings, err := s.threadSettingsForRead(ctx, meta, thread)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if settings == nil || settings.ParentThreadID != "" || settings.SideOfThreadID != "" {
-		return "", sql.ErrNoRows
+		return nil, sql.ErrNoRows
 	}
 	if settings.SettingsUpdatedAtUnixMs != req.ExpectedSettingsRevision || settings.ModelID == "" {
-		return "", ErrRunChanged
+		return nil, ErrRunChanged
 	}
 	canvas, err := s.tessivenThreadCanvas(ctx, thread)
 	if err != nil || canvas != "" {
-		return "", err
+		return nil, err
 	}
 	prefs, err := s.GetConversationPreferences(ctx, meta)
 	if err != nil || !prefs.ComposerPredictions {
-		return "", err
+		return nil, err
 	}
 	summary, err := threadSummaryFromRuntime(ctx, s.threadRuntime, identity.ThreadID(thread))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if summary.TurnID.String() != req.ExpectedTurnID || summary.RunID.String() != req.ExpectedRunID {
-		return "", ErrRunChanged
+		return nil, ErrRunChanged
 	}
 	if summary.TurnKind != "" || summary.ParentThreadID != "" || summary.Activity != flruntime.ThreadActivityIdle ||
 		summary.LastOutcome == nil || *summary.LastOutcome != flruntime.TurnOutcomeCompleted ||
 		summary.QueueCount != 0 || summary.Attention.ApprovalCount != 0 || summary.Attention.InputCount != 0 {
-		return "", nil
+		return nil, nil
 	}
-	return settings.ModelID, nil
+	return settings, nil
 }
 
 func (s *Service) PredictComposer(ctx context.Context, meta *session.Meta, thread string, req ComposerPredictionRequest) (ComposerPrediction, error) {
@@ -142,8 +142,8 @@ func (s *Service) PredictComposer(ctx context.Context, meta *session.Meta, threa
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	modelID, err := s.predictionModel(ctx, meta, thread, req)
-	if err != nil || modelID == "" {
+	settings, err := s.predictionSettings(ctx, meta, thread, req)
+	if err != nil || settings == nil {
 		return result, err
 	}
 	sampler, ok := s.threadRuntime.(flruntime.ThreadSampler)
@@ -153,7 +153,12 @@ func (s *Service) PredictComposer(ctx context.Context, meta *session.Meta, threa
 	s.mu.Lock()
 	cfg := s.cfg
 	s.mu.Unlock()
-	resolver := &run{sessionMeta: meta, platformHTTPTransport: s.platformHTTPTransport}
+	modelID := settings.ModelID
+	resolver := &run{
+		sessionMeta: meta, platformHTTPTransport: s.platformHTTPTransport,
+		threadID: settings.ThreadID, endpointID: meta.EndpointID, userPublicID: meta.UserPublicID, channelID: meta.ChannelID,
+		host: runHostCapabilities{openLiveAttachment: s.runAttachmentReader(meta, settings, nil), readToolMedia: s.resolveToolMedia},
+	}
 	model, err := s.resolveRunModel(ctx, cfg, modelID, modelID, resolver)
 	if err != nil {
 		return result, err
@@ -165,6 +170,7 @@ func (s *Service) PredictComposer(ctx context.Context, meta *session.Meta, threa
 	reasoning, _ := modelReasoningDefaultsFromCapability(model.Capability)
 	gateway := newFloretProviderAdapter(provider.Adapter, provider.ProviderType, provider.ModelName,
 		ProviderControls{ReasoningCapability: reasoning}, TurnBudgets{}, providerWebSearchModeDisabled)
+	resolver.bindFloretAttachments(gateway, model.Capability, nil)
 	gateway.identity, err = redevenFloretGatewayIdentity(model.ProviderID, provider.ProviderType, model.Provider.BaseURL,
 		provider.ModelName, gateway.stateCompatibilityRoute(), model.Provider.EffectiveAuthMethod(), model.Provider.AccountID)
 	if err != nil {
@@ -191,8 +197,8 @@ func (s *Service) PredictComposer(ctx context.Context, meta *session.Meta, threa
 	if err != nil {
 		return result, err
 	}
-	current, err := s.predictionModel(ctx, meta, thread, req)
-	if err != nil || current != modelID {
+	current, err := s.predictionSettings(ctx, meta, thread, req)
+	if err != nil || current == nil || current.ModelID != modelID {
 		return result, err
 	}
 	result.Suggestion, err = parseComposerPrediction(sample.Text)

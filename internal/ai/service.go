@@ -1717,7 +1717,7 @@ func (s *Service) prepareThreadEffect(ctx context.Context, meta *session.Meta, e
 	if err != nil {
 		return nil, err
 	}
-	hostCapabilities, err := s.bindScopedRunHostCapabilities(endpointID, threadID, bind)
+	hostCapabilities, err := s.bindRunHostCapabilities(metaRef, settings, bind)
 	if err != nil {
 		return nil, err
 	}
@@ -1745,34 +1745,6 @@ func (s *Service) prepareThreadEffect(ctx context.Context, meta *session.Meta, e
 				return err
 			}
 			return db.RequireThreadSettingsWritable(ctx, storageEndpoint, threadID)
-		}
-	}
-	if storageEndpoint != endpointID || meta.LocalAppSession && storageEndpoint == session.LocalEnvironmentEndpoint && settings.NamespacePublicID == session.LocalEnvironmentNamespace {
-		originalOpen := hostCapabilities.openLiveAttachment
-		hostCapabilities.openLiveAttachment = func(ctx context.Context, owner UploadOwner, id string) (openedCanonicalAttachment, error) {
-			if owner.EndpointID != metaRef.EndpointID || owner.UserPublicID != metaRef.UserPublicID || owner.ChannelID != metaRef.ChannelID {
-				return openedCanonicalAttachment{}, errReadPermissionDenied
-			}
-			if bind != nil && storageEndpoint != endpointID {
-				bound, err := bind.apply(ctx)
-				if err != nil {
-					return openedCanonicalAttachment{}, err
-				}
-				return s.openSharedThreadAttachment(bound, metaRef, threadID, "", id)
-			}
-			root, err := s.ordinaryLocalRoot(ctx, threadID)
-			if err != nil {
-				return openedCanonicalAttachment{}, err
-			}
-			if root == nil {
-				return originalOpen(ctx, owner, id)
-			}
-			if storageEndpoint != endpointID {
-				if _, err := s.currentSharedWorkspaceSession(ctx, metaRef); err != nil {
-					return openedCanonicalAttachment{}, err
-				}
-			}
-			return s.openSharedThreadAttachment(ctx, metaRef, threadID, "", id)
 		}
 	}
 	skills, mcp, err := s.threadExtensionManagers(ctx, meta, hostCapabilities.authorityThreadID, settings.ParentThreadID)

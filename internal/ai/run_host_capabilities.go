@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/automation"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/plugincreation"
@@ -45,19 +46,11 @@ type runHostCapabilities struct {
 	computerStore            ComputerTargetBindingStore
 }
 
-func (s *Service) bindRunHostCapabilities(endpointID string, threadID string) (runHostCapabilities, error) {
-	return s.bindScopedRunHostCapabilities(endpointID, threadID, nil)
-}
-
-func (s *Service) bindScopedRunHostCapabilities(endpointID string, threadID string, bind runScopeBinder) (runHostCapabilities, error) {
-	if s == nil {
-		return runHostCapabilities{}, errors.New("run host service is required")
+func (s *Service) bindRunHostCapabilities(meta *session.Meta, settings *threadstore.ThreadSettings, bind runScopeBinder) (runHostCapabilities, error) {
+	if s == nil || meta == nil || settings == nil {
+		return runHostCapabilities{}, errors.New("run host service and authority are required")
 	}
-	endpointID = strings.TrimSpace(endpointID)
-	threadID = strings.TrimSpace(threadID)
-	if endpointID == "" || threadID == "" {
-		return runHostCapabilities{}, errors.New("run host authority identity is incomplete")
-	}
+	endpointID, threadID := strings.TrimSpace(meta.EndpointID), strings.TrimSpace(settings.ThreadID)
 	host, err := s.bindExactRunExecutionCapabilities(endpointID, threadID, threadID, bind)
 	if err != nil {
 		return runHostCapabilities{}, err
@@ -70,23 +63,7 @@ func (s *Service) bindScopedRunHostCapabilities(endpointID string, threadID stri
 		host.resolveExtensionSession = s.resolveExtensionSession
 	}
 	host.resolveRunModel = s.resolveRunModel
-	host.openLiveAttachment = func(ctx context.Context, owner UploadOwner, attachmentID string) (openedCanonicalAttachment, error) {
-		if owner.EndpointID != endpointID {
-			return openedCanonicalAttachment{}, errors.New("attachment authority mismatch")
-		}
-		ctx, err := s.pluginExecutionContext(ctx, owner.UserPublicID, owner.EndpointID, threadID)
-		if err != nil {
-			return openedCanonicalAttachment{}, err
-		}
-		ctx, err = bind.apply(ctx)
-		if err != nil {
-			return openedCanonicalAttachment{}, err
-		}
-		if side, ok := sideSessionFromContext(ctx); ok && side.user != owner.UserPublicID {
-			return openedCanonicalAttachment{}, errReadPermissionDenied
-		}
-		return s.openCanonicalLiveAttachment(ctx, owner, threadID, attachmentID)
-	}
+	host.openLiveAttachment = s.runAttachmentReader(meta, settings, bind)
 	return host, nil
 }
 

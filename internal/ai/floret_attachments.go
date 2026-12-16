@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"strings"
 
+	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	contextmodel "github.com/floegence/redeven/internal/ai/context/model"
 	"github.com/floegence/redeven/internal/ai/threadstore"
 )
 
@@ -280,8 +282,15 @@ func providerContentPartAndDigestForPathContext(ctx context.Context, attachment 
 	}, actualDigest, nil
 }
 
-func (r *run) floretAttachmentResolver(frozen map[string]frozenFloretAttachment, provider *floretProviderAdapter) func(context.Context, flruntime.MessageAttachment) (ContentPart, error) {
-	return func(ctx context.Context, attachment flruntime.MessageAttachment) (ContentPart, error) {
+func (r *run) bindFloretAttachments(provider *floretProviderAdapter, capability contextmodel.ModelCapability, frozen map[string]frozenFloretAttachment) {
+	r.supportsImageInput = capability.SupportsImageInput
+	provider.supportsImageInput = capability.SupportsImageInput
+	provider.supportsFileInput = capability.SupportsFileInput
+	provider.attachmentResolver = func(ctx context.Context, ref flprovider.Attachment) (ContentPart, error) {
+		if isToolMediaRef(ref.ResourceRef) {
+			return r.resolveFloretToolMedia(ctx, ref)
+		}
+		attachment := runtimeAttachmentFromProvider(ref)
 		if entry, ok := frozen[strings.TrimSpace(attachment.ResourceRef)]; ok {
 			if entry.attachment.Name != attachment.Name || entry.attachment.MIMEType != attachment.MIMEType || entry.attachment.SizeBytes != attachment.SizeBytes {
 				return ContentPart{}, errors.New("attachment metadata differs from the pre-admission resource")

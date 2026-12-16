@@ -19,6 +19,57 @@ type openedCanonicalAttachment struct {
 	Upload     *OpenUploadResult
 }
 
+// Bind only the upload read path for the authorized thread. Both ordinary
+// turns and tool-free samples use the same owner and shared workspace checks.
+func (s *Service) runAttachmentReader(meta *session.Meta, settings *threadstore.ThreadSettings, bind runScopeBinder) func(context.Context, UploadOwner, string) (openedCanonicalAttachment, error) {
+	endpointID, threadID, storageEndpoint := strings.TrimSpace(meta.EndpointID), strings.TrimSpace(settings.ThreadID), settings.EndpointID
+	open := func(ctx context.Context, owner UploadOwner, attachmentID string) (openedCanonicalAttachment, error) {
+		if owner.EndpointID != endpointID {
+			return openedCanonicalAttachment{}, errors.New("attachment authority mismatch")
+		}
+		ctx, err := s.pluginExecutionContext(ctx, owner.UserPublicID, owner.EndpointID, threadID)
+		if err != nil {
+			return openedCanonicalAttachment{}, err
+		}
+		ctx, err = bind.apply(ctx)
+		if err != nil {
+			return openedCanonicalAttachment{}, err
+		}
+		if side, ok := sideSessionFromContext(ctx); ok && side.user != owner.UserPublicID {
+			return openedCanonicalAttachment{}, errReadPermissionDenied
+		}
+		return s.openCanonicalLiveAttachment(ctx, owner, threadID, attachmentID)
+	}
+	if storageEndpoint != endpointID || meta.LocalAppSession && storageEndpoint == session.LocalEnvironmentEndpoint && settings.NamespacePublicID == session.LocalEnvironmentNamespace {
+		return func(ctx context.Context, owner UploadOwner, id string) (openedCanonicalAttachment, error) {
+			if owner.EndpointID != meta.EndpointID || owner.UserPublicID != meta.UserPublicID || owner.ChannelID != meta.ChannelID {
+				return openedCanonicalAttachment{}, errReadPermissionDenied
+			}
+			if bind != nil && storageEndpoint != endpointID {
+				bound, err := bind.apply(ctx)
+				if err != nil {
+					return openedCanonicalAttachment{}, err
+				}
+				return s.openSharedThreadAttachment(bound, meta, threadID, "", id)
+			}
+			root, err := s.ordinaryLocalRoot(ctx, threadID)
+			if err != nil {
+				return openedCanonicalAttachment{}, err
+			}
+			if root == nil {
+				return open(ctx, owner, id)
+			}
+			if storageEndpoint != endpointID {
+				if _, err := s.currentSharedWorkspaceSession(ctx, meta); err != nil {
+					return openedCanonicalAttachment{}, err
+				}
+			}
+			return s.openSharedThreadAttachment(ctx, meta, threadID, "", id)
+		}
+	}
+	return open
+}
+
 func canonicalViewAttachments(view flruntime.ThreadView) []flruntime.MessageAttachment {
 	var attachments []flruntime.MessageAttachment
 	for _, item := range view.Items {

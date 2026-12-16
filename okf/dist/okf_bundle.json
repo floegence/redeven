@@ -22658,7 +22658,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-14",
+        "reviewed_at": "2026-12-15",
         "tags": [
           "ai",
           "composer",
@@ -22669,15 +22669,15 @@
         "title": "Flower personal conversation preferences",
         "type": "UI Contract"
       },
-      "body_length": 4356,
+      "body_length": 4855,
       "summary": "Explicit model, directory and model-owned reasoning choices are remembered per authenticated namespace, endpoint and user. The originating surface consumes its authoritative response/settings revision without reloading shared model resources; other surfaces refresh persisted preferences.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Ownership and persistence\n`ai_conversation_preferences` belongs to product schema v11. Transactional v10→v11 validates source/target shapes, preserves data and never infers preferences from old threads. Missing stable scope cannot read another user's defaults.\n\n## Global settings\nEnv App Settings → Flower exposes personal defaults separately from the runtime model profile. It reuses the composer adapter and CAS endpoint, model directory, reasoning control and scoped directory picker. Opening never writes effective fallbacks; each explicit selection patches only its chosen field. Scope, connection generation and current permissions fence late completions. Composer choices remain direct shortcuts to this same memory.\n\nAn omitted model field preserves the stored choice. An explicit empty model ID restores inheritance, including in configured-models-only mode. Resetting the working directory is independent. Reasoning edits still require a model identity.\n\n## Message suggestions\n\nPersonal `composer_predictions` defaults to true, including before the first preference write. A visible ordinary root Turn can trigger one additional billable request to the current model on completion. Disabling suggestions in Flower settings persists across restarts and unrelated preference changes. An empty, editable composer waits 300 ms. An existing draft, attachments, references, menu, active Goal, queue or pending interaction suppresses it. Historical opens never initiate sampling. Typing, composition, navigation and settings changes invalidate late results.\n\n`POST /_redeven_proxy/api/ai/threads/{thread}/composer-prediction` requires full session access, the expected TurnID, RunID and settings revision. The service verifies the owner preference and current execution around a tool-free Floret v7.162.0 `ThreadSampler` call, with an eight-second deadline and up to 256 output tokens. The latest 256 attempt identities are held in memory. The response echoes both IDs and carries one plain line or null. Suggestions never enter history or drafts automatically. Tab or a tap inserts editable text, Escape dismisses it, and Send remains explicit.\n\n## Selection events\nPatch only the chosen field. Existing-thread edits must succeed before saving memory; memory failure cannot roll back confirmed thread state. Explicit Default differs from absent memory; Default/budget and Off/budget semantics remain.\n\n## Drafts and admission\nDraft overrides remain distinct from effective model/directory admission values; old selection cannot seed a new draft. Without explicit/remembered reasoning, root launch freezes explicit Default so retries cannot acquire later memory. Server [canonicalization](../ai/model-reasoning-runtime.md#runtime-capability) owns model capability. Existing busy/queued/unresolved-input edit restrictions apply.\n\n## Concurrency and failure\nAdapters serialize captured patches and load latest revision; the store atomically merges with compare-and-set. Stale writes return 409 without auto-retry. Captured target/model identity fences late responses against navigation or retargeting.\n\nCatalog refresh is reserved for configuration changes, preventing model/reasoning selection from replacing the composer with loading UI.",
-          "char_count": 3245
+          "body": "## Ownership and persistence\n`ai_conversation_preferences` belongs to product schema v11. Transactional v10→v11 validates source/target shapes, preserves data and never infers preferences from old threads. Missing stable scope cannot read another user's defaults.\n\n## Global settings\nEnv App Settings → Flower exposes personal defaults separately from the runtime model profile. It reuses the composer adapter and CAS endpoint, model directory, reasoning control and scoped directory picker. Opening never writes effective fallbacks; each explicit selection patches only its chosen field. Scope, connection generation and current permissions fence late completions. Composer choices remain direct shortcuts to this same memory.\n\nAn omitted model field preserves the stored choice. An explicit empty model ID restores inheritance, including in configured-models-only mode. Resetting the working directory is independent. Reasoning edits still require a model identity.\n\n## Message suggestions\n\nPersonal `composer_predictions` defaults to true, including before the first preference write. A visible ordinary root Turn can trigger one additional billable request to the current model on completion. Disabling suggestions in Flower settings persists across restarts and unrelated preference changes. An empty, editable composer waits 300 ms. An existing draft, attachments, references, menu, active Goal, queue or pending interaction suppresses it. Historical opens never initiate sampling. Typing, composition, navigation and settings changes invalidate late results.\n\n`POST /_redeven_proxy/api/ai/threads/{thread}/composer-prediction` requires full session access, the expected TurnID, RunID and settings revision. The service verifies the owner preference and current execution around a tool-free Floret `ThreadSampler` call, with an eight-second deadline and up to 256 output tokens. The latest 256 attempt identities are held in memory. The response echoes both IDs and carries one plain line or null. Suggestions never enter history or drafts automatically. Tab or a tap inserts editable text, Escape dismisses it, and Send remains explicit.\n\nAttachments in completed history use the same access checks and model-specific rendering as ordinary turns. The sampler reads stored tool images and authorized uploads without reopening workspace files or running tools. Models without native support receive the usual attachment manifests. If resolution fails, the service stops before sending a partial history to the model.\n\n## Selection events\nPatch only the chosen field. Existing-thread edits must succeed before saving memory; memory failure cannot roll back confirmed thread state. Explicit Default differs from absent memory; Default/budget and Off/budget semantics remain.\n\n## Drafts and admission\nDraft overrides remain distinct from effective model/directory admission values; old selection cannot seed a new draft. Without explicit/remembered reasoning, root launch freezes explicit Default so retries cannot acquire later memory. Server [canonicalization](../ai/model-reasoning-runtime.md#runtime-capability) owns model capability. Existing busy/queued/unresolved-input edit restrictions apply.\n\n## Concurrency and failure\nAdapters serialize captured patches and load latest revision; the store atomically merges with compare-and-set. Stale writes return 409 without auto-retry. Captured target/model identity fences late responses against navigation or retargeting.\n\nCatalog refresh is reserved for configuration changes, preventing model/reasoning selection from replacing the composer with loading UI.",
+          "char_count": 3613
         },
         {
           "id": "boundaries",
@@ -22690,8 +22690,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/ai/conversation_preferences.go` - Personal settings.\n- `redeven:internal/ai/composer_prediction.go` - Sampling and output validation.\n- `redeven:internal/ai/composer_prediction_test.go` - Provider isolation and live qualification.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerPrediction.browser.test.tsx` - Editor interaction and cancellation.",
-          "char_count": 381
+          "body": "- `redeven:internal/ai/conversation_preferences.go` - Personal settings.\n- `redeven:internal/ai/composer_prediction.go` - Sampling and output validation.\n- `redeven:internal/ai/composer_prediction_test.go` - Provider isolation and live qualification.\n- `redeven:internal/ai/composer_prediction_attachments_test.go` - Historical tool images, upload ownership and manifest rendering.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerPrediction.browser.test.tsx` - Editor interaction and cancellation.",
+          "char_count": 512
         }
       ],
       "evidence": [
@@ -22709,6 +22709,11 @@
           "id": "redeven:internal/ai/composer_prediction_test.go:0:provider isolation and live qualification.",
           "source": "redeven:internal/ai/composer_prediction_test.go",
           "description": "Provider isolation and live qualification."
+        },
+        {
+          "id": "redeven:internal/ai/composer_prediction_attachments_test.go:0:historical tool images, upload ownership and manifest rendering.",
+          "source": "redeven:internal/ai/composer_prediction_attachments_test.go",
+          "description": "Historical tool images, upload ownership and manifest rendering."
         },
         {
           "id": "redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerPrediction.browser.test.tsx:0:editor interaction and cancellation.",
@@ -26882,5 +26887,5 @@
       ]
     }
   ],
-  "source_sha256": "612ea3417b87ae2d687a934c43b6fafaba172e73b41f0b4cac3ca26349aed8aa"
+  "source_sha256": "c2ac16a619b65a7341a081f9579172c20769a217759875996ecc6adcc05fa7c2"
 }

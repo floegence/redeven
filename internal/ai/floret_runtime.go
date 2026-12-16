@@ -64,7 +64,6 @@ func (r *run) prepareFloretHostedAgent(ctx context.Context, req RunRequest, prov
 		req.Options.ReasoningSelection = reasoningSelection
 		req.ModelCapability = capability
 	}
-	r.supportsImageInput = capability.SupportsImageInput
 	if !capability.SupportsStrictJSONSchema && strings.EqualFold(strings.TrimSpace(req.Options.ResponseFormat), "json_schema") {
 		req.Options.ResponseFormat = "json_object"
 	}
@@ -166,7 +165,6 @@ func (r *run) prepareFloretHostedAgent(ctx context.Context, req RunRequest, prov
 			MaxCostUSD:     req.Options.MaxCostUSD,
 		},
 		r.webSearch.Mode,
-		withFloretAttachmentResolver(r.resolveFloretMessageAttachment, req.ModelCapability.SupportsImageInput, req.ModelCapability.SupportsFileInput),
 		withFloretAttachmentToolRead(r.attachmentToolReadEnabled),
 		withFloretRequestAdmission(r.admitFloretProviderRequest),
 	)
@@ -201,13 +199,7 @@ func (r *run) prepareFloretHostedAgent(ctx context.Context, req RunRequest, prov
 			return nil, r.failRun("Failed to validate message attachments", err)
 		}
 	}
-	attachmentResolver := r.floretAttachmentResolver(frozenAttachments, flProvider)
-	flProvider.attachmentResolver = func(ctx context.Context, attachment flprovider.Attachment) (ContentPart, error) {
-		if isToolMediaRef(attachment.ResourceRef) {
-			return r.resolveFloretToolMedia(ctx, attachment)
-		}
-		return attachmentResolver(ctx, runtimeAttachmentFromProvider(attachment))
-	}
+	r.bindFloretAttachments(flProvider, capability, frozenAttachments)
 	flProvider.identity = gatewayIdentity
 	agent, err := buildFloretThreadAgent(
 		r,
