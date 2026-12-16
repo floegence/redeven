@@ -2,7 +2,7 @@
 import { browserSource, browserSelection, browserEditCommand, browserClipboard, browserPaste, withDOM } from './computerBrowserDetails.mjs';
 import { createHash } from 'node:crypto';
 import { validateBrowserAction } from './computerBrowserArguments.mjs';
-import { matchesViewport, documentHitPoint } from './computerBrowserFrame.mjs';
+import { matchesViewport, documentHitPoint, frameContentPoint } from './computerBrowserFrame.mjs';
 import { evaluate, protocolRead, domSnapshotValue, adapterFailure } from './computerBrowserEvaluation.mjs';
 
 // Display budgets never define reference or collection identity.
@@ -970,11 +970,7 @@ export class BrowserComputerPage {
       if(frameTree.frame.id===element.frame.frame.id)return {x:point.x,y:point.y};
       // Same-process child frames use their session root's input coordinates.
       const {backendNodeId}=await session.send('DOM.getFrameOwner',{frameId:element.frame.frame.id});
-      const {quads}=await session.send('DOM.getContentQuads',{backendNodeId});
-      const q=quads?.[0];
-      if(!q||q.length!==8||!q.every(Number.isFinite))throw new Error('TARGET_OBSERVATION_UNAVAILABLE');
-      const u=point.x/point.width,v=point.y/point.height;
-      return {x:(1-u)*(1-v)*q[0]+u*(1-v)*q[2]+u*v*q[4]+(1-u)*v*q[6],y:(1-u)*(1-v)*q[1]+u*(1-v)*q[3]+u*v*q[5]+(1-u)*v*q[7]};
+      return await frameContentPoint(session, backendNodeId, point.x/point.width, point.y/point.height);
     } catch (error) {
       if (error.message === 'ELEMENT_NOT_ACTIONABLE') throw error;
       throw Object.assign(new Error('TARGET_OBSERVATION_UNAVAILABLE'), { observationStage: 'hit_test', protocolDiagnostic: {...(error.protocolDiagnostic || adapterFailure('hit_test','internal_error').protocolDiagnostic),checkpoint:'scroll_intersection'} });
@@ -1047,13 +1043,9 @@ export class BrowserComputerPage {
         if(parent) await this.validateFrameDocument(parent);
         if (!parent || parent.session===current) throw new Error('TARGET_OBSERVATION_UNAVAILABLE');
         const {backendNodeId}=await parent.session.send('DOM.getFrameOwner',{frameId:root.id});
-        const {quads}=await parent.session.send('DOM.getContentQuads',{backendNodeId});
         const {cssLayoutViewport:v}=await current.send('Page.getLayoutMetrics');
-        const q=quads?.[0];
-        if (!q || !v || v.clientWidth<=0 || v.clientHeight<=0) throw new Error('TARGET_OBSERVATION_UNAVAILABLE');
-        const u=x/v.clientWidth,w=y/v.clientHeight;
-        x=(1-u)*(1-w)*q[0]+u*(1-w)*q[2]+u*w*q[4]+(1-u)*w*q[6];
-        y=(1-u)*(1-w)*q[1]+u*(1-w)*q[3]+u*w*q[5]+(1-u)*w*q[7];
+        if (!v || v.clientWidth<=0 || v.clientHeight<=0) throw new Error('TARGET_OBSERVATION_UNAVAILABLE');
+        ({x,y}=await frameContentPoint(parent.session, backendNodeId, x/v.clientWidth, y/v.clientHeight));
         const hit=await parent.session.send('DOM.getNodeForLocation',{...await documentHitPoint(parent.session,x,y),includeUserAgentShadowDOM:true});
         if (hit.backendNodeId!==backendNodeId && hit.frameId!==root.id) return false;
         current=parent.session;

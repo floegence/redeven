@@ -11,6 +11,18 @@ export async function documentHitPoint(session, x, y) {
   return {x:Math.floor(x+viewport.pageX),y:Math.floor(y+viewport.pageY)};
 }
 
+// Frame-local coordinates start at the content edge. getContentQuads may
+// include the embedding element's border and padding, shifting real hits.
+export async function frameContentPoint(session, backendNodeId, u, v) {
+  const {model} = await session.send('DOM.getBoxModel', {backendNodeId});
+  const q = model?.content;
+  if (q?.length !== 8 || !q.every(Number.isFinite) || ![u,v].every(Number.isFinite)) throw new Error('TARGET_OBSERVATION_UNAVAILABLE');
+  return {
+    x:(1-u)*(1-v)*q[0]+u*(1-v)*q[2]+u*v*q[4]+(1-u)*v*q[6],
+    y:(1-u)*(1-v)*q[1]+u*(1-v)*q[3]+u*v*q[5]+(1-u)*v*q[7],
+  };
+}
+
 // One bounded anchor per controller. Live viewer captures never replace it.
 export async function viewportGeometry(transport) {
   const { cssVisualViewport: v } = await transport.send('Page.getLayoutMetrics');
