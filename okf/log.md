@@ -2,6 +2,7 @@
 
 - 2026-12-15: Consolidate [automation](architecture/automation-workflows.md) scheduling, recovery and evidence contracts. See [run inspection](architecture/automation-run-inspection.md) for retained results and delivery access.
 
+- 2026-12-16: Stabilize [Flower message suggestions](ui/flower-conversation-preferences.md#message-suggestions) for reasoning models and keep failure notices outside composer layout.
 
 - 2026-12-15: Verify [automatic recovery](ui/flower-failure-recovery.md#live-reading-recovery) and redacted diagnostics for invalid turn deltas.
 

@@ -293,11 +293,26 @@ it.each(['error', 'empty', 'wrong-id'])('reports a manual %s without inserting t
     return { ...reply, request_id: mode === 'wrong-id' ? 'other' : input.request_id, suggestion: mode === 'empty' ? null : 'Ignore this' };
   } });
   await userEvent.fill(editor, 'Draft');
+  const entry = host.querySelector<HTMLElement>('.flower-composer-entry')!;
+  const height = entry.getBoundingClientRect().height;
   shortcut(editor);
   await expect.poll(() => host.querySelector('.flower-prediction-notice')).toBeTruthy();
+  expect(entry.getBoundingClientRect().height).toBe(height);
   expect(host.querySelector(preview)).toBeNull();
   expect(editor.value).toBe('Draft');
   await userEvent.keyboard('{Escape}');
+  expect(host.querySelector('.flower-prediction-notice')).toBeNull();
+});
+
+it('allows a model request to finish after the previous nine-second deadline', async () => {
+  const { editor, host, predict } = await conversation({ history: true, predict: async (_, input) => {
+    await new Promise(resolve => setTimeout(resolve, 9_100));
+    return { ...reply, request_id: input.request_id, suggestion: 'still available' };
+  } });
+  await userEvent.fill(editor, 'Draft');
+  shortcut(editor);
+  await expect.poll(() => predict.mock.calls.length).toBe(1);
+  await expect.poll(() => host.querySelector(preview), { timeout: 12_000 }).toBeTruthy();
   expect(host.querySelector('.flower-prediction-notice')).toBeNull();
 });
 

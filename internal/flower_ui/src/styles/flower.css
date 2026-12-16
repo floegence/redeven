@@ -14257,14 +14257,29 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
   user-select: none;
 }
 .flower-composer-prediction > span:first-child { white-space: pre; }
-.flower-composer-entry:has(> :is(.flower-prediction-row, .flower-prediction-notice)) { flex-wrap: wrap; row-gap: 0.25rem; }
-.flower-composer-prediction.flower-prediction-row, .flower-prediction-notice {
+.flower-composer-entry:has(> .flower-prediction-row) { flex-wrap: wrap; row-gap: 0.25rem; }
+.flower-composer-prediction.flower-prediction-row {
   position: static;
   flex: 0 0 100%;
   min-width: 0;
   color: var(--muted-foreground);
   font-size: 0.8125rem;
   line-height: 1.5;
+}
+.flower-prediction-notice {
+  position: absolute;
+  inset-block-end: calc(100% + 0.375rem);
+  inset-inline-start: 0;
+  z-index: 2;
+  max-width: min(28rem, 100%);
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--floe-field-edge);
+  border-radius: 0.5rem;
+  background: var(--floe-plane-float);
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  pointer-events: none;
 }
 .flower-composer-prediction.flower-prediction-row > span:first-child { white-space: pre-wrap; overflow-wrap: anywhere; }
 .flower-composer-entry { position: relative; display: flex; align-items: flex-start; gap: 0.625rem; min-width: 0; }

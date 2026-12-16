@@ -66,7 +66,7 @@ export function createFlowerComposerPrediction(read: () => Source | undefined) {
     timer = setTimeout(() => {
       controller.abort();
       finish();
-    }, 9000);
+    }, 35_000);
     try {
       const expected = { expected_turn_id: next.turn, expected_run_id: next.run, expected_settings_revision: next.settings };
       const id = manual ? secureRandomUUID() : undefined;

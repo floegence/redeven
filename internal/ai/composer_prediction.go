@@ -37,6 +37,9 @@ type ComposerPredictionDraft struct {
 	AfterCursor  string `json:"after_cursor"`
 }
 
+const composerPredictionTimeout = 30 * time.Second
+const composerPredictionMaxOutputTokens = 4096
+
 func (r ComposerPredictionRequest) valid() bool {
 	_, turnErr := identity.ParseTurnID(r.ExpectedTurnID)
 	_, runErr := identity.ParseRunID(r.ExpectedRunID)
@@ -257,7 +260,7 @@ func (s *Service) PredictComposer(ctx context.Context, meta *session.Meta, threa
 		return result, errors.New("invalid prediction source")
 	}
 	started := time.Now()
-	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, composerPredictionTimeout)
 	defer cancel()
 	settings, err := s.predictionSettings(ctx, meta, thread, req)
 	if err != nil || settings == nil {
@@ -301,9 +304,14 @@ func (s *Service) PredictComposer(ctx context.Context, meta *session.Meta, threa
 	if model.Capability.OutputControl != "" {
 		gateway.outputControl = flprovider.OutputControl(model.Capability.OutputControl)
 	}
-	limit := 256
+	limit := composerPredictionMaxOutputTokens
 	if maximum := model.Capability.MaxOutputTokens; maximum > 0 {
 		limit = min(limit, maximum)
+	}
+	// The prediction contract requires JSON. OpenAI Responses supports native
+	// JSON-object output, which avoids treating ordinary prose as a failed request.
+	if strings.EqualFold(strings.TrimSpace(model.Provider.Type), "openai") {
+		gateway.controls.ResponseFormat = "json_object"
 	}
 	policy := floretModelContextPolicy(model.Capability.MaxContextTokens, limit, model.Capability.MaxOutputTokens)
 	prediction := &predictionGateway{floretProviderAdapter: gateway}

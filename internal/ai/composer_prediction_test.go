@@ -192,14 +192,16 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 			defer cancel()
 			var attempts atomic.Int32
 			type envelope struct {
-				Input        []json.RawMessage
-				Instructions string
-				ToolChoice   string `json:"tool_choice"`
-				CacheKey     string `json:"prompt_cache_key"`
-				Reasoning    json.RawMessage
-				Tools        []json.RawMessage
-				Previous     string `json:"previous_response_id"`
-				Model        string
+				Input           []json.RawMessage
+				Instructions    string
+				ToolChoice      string          `json:"tool_choice"`
+				Text            json.RawMessage `json:"text"`
+				CacheKey        string          `json:"prompt_cache_key"`
+				Reasoning       json.RawMessage
+				Tools           []json.RawMessage
+				Previous        string `json:"previous_response_id"`
+				Model           string
+				MaxOutputTokens int `json:"max_output_tokens"`
 			}
 			source := make(chan envelope, 1)
 			started := make(chan struct{})
@@ -227,6 +229,9 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 					if first.Instructions == "" || request.Instructions != first.Instructions || !reflect.DeepEqual(first.Reasoning, request.Reasoning) {
 						t.Error("system prompt or reasoning changed")
 					}
+					if !strings.Contains(string(request.Text), "json_object") {
+						t.Error("prediction did not request JSON-object output")
+					}
 					if len(first.Tools) == 0 || !reflect.DeepEqual(first.Tools, request.Tools) || request.ToolChoice != "none" {
 						t.Error("expected identical inert declarations")
 					}
@@ -242,9 +247,16 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 					}
 					writeOpenAIResponsesSSE(w, r, request.Model, "resp_sample", `{"suggestion":"Translate into Spanish."}`)
 				case 3, 4:
+					// A normal model response can exceed the former eight-second cap.
+					if attempts.Load() == 3 && !revoke {
+						time.Sleep(9 * time.Second)
+					}
 					first := <-source
 					source <- first
 					n := len(first.Input)
+					if !strings.Contains(string(request.Text), "json_object") || request.MaxOutputTokens != composerPredictionMaxOutputTokens {
+						t.Error("prediction should request JSON output within the larger output budget")
+					}
 					if request.Previous != "" || request.ToolChoice != "none" || !reflect.DeepEqual(request.Tools, first.Tools) || request.CacheKey != first.CacheKey || len(request.Input) != n+2 || !reflect.DeepEqual(request.Input[:n], first.Input) || !strings.Contains(string(request.Input[n+1]), "draft-only") || strings.Contains(string(request.Input[n]), "draft-only") || strings.Contains(request.Instructions, "draft-only") {
 						t.Error("manual draft must only appear at the tail of a read-only sample")
 					}
