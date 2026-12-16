@@ -21,7 +21,7 @@ Use a stdio executable token or `./` package path without shell syntax. Expand s
 ## Distribution
 Admins snapshot readable local directories or select public GitHub repo/ref/path directly or via opt-in HTTPS `flower.agent_plugin_catalog.v1` [catalogs](flower-plugin-catalogs.md). Pin refs in commit receipts before bounded download.
 
-The official gallery uses `builtin` only for `floegence/agent-plugins`, `plugins/cli-agents` at `90528e8c87e162b7c8dac11df35e9d9c9f83014c`. Runtime releases embed the manifest and `skills/cli-agents/SKILL.md`. List, install and update offline without MCP or catalogs. Read prior full commit IDs but normalize preparation to the shipped snapshot.
+The official gallery uses `builtin` only for `floegence/agent-plugins`, `plugins/cli-agents` at `5ac2d6fde9beeac5bdc705bda9bda7646b300ce4`. The 1.1.0 Skill adds OpenCode through the existing terminal. Runtime releases embed the manifest and `skills/cli-agents/SKILL.md`. List, install and update offline without MCP or catalogs. Read prior full commit IDs but normalize preparation to the shipped snapshot.
 
 Require public DNS and ASCII HTTPS with valid ports. Reject unsafe redirects, archive links/duplicates and Windows drive/stream paths. Materialize only contained local symlinks. Pin `os.Root` writes. Count before extraction. Allow 4,096 entries, 32 separators, 16 MiB/file, 128 MiB/package or archive and 1 MiB/manifest or catalog.
 
@@ -51,7 +51,7 @@ Enabled commands run as the Runtime user. Exclude private GitHub auth, OAuth onb
 
 - `internal/ai/agentplugins/`
 - `internal/ai/agentplugins/official_test.go` checks hashes, offline updates and recovery. `internal/ai/agentplugins/store_test.go` checks upgrades from 1 and 2.
-- Manifest SHA-256 `187750040e27fe69303761ea06848d7db9f6c65f70cbc1e3234d0b8f22d38aad`
-- Skill SHA-256 `770db46d6cdec0343c98daa707e1cc29e578266bb743746f6783c364be77c06b`.
+- Manifest SHA-256 `d7ee9d6add619063fc8ef2fb960551fe5d5e1faa548a2e888abf6a70b6ca3c9c`
+- Skill SHA-256 `0cfb4ba961ed433b33ca8dcd86b19e904f0f47a318c42545480e94791c634bc9`.
 - `internal/ai/agent_plugin_integration_test.go`
 - `https://agent-plugins.org/specification`, 1.0.0 schemas reviewed October 28, 2026.

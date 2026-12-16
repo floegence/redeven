@@ -21,12 +21,12 @@ func TestOfficialPluginAssetsMatchPublishedSource(t *testing.T) {
 		t.Fatal(plugins, err)
 	}
 	plugin := plugins[0]
-	if plugin.Manifest.Name != "cli-agents" || plugin.Source != officialSource() || plugin.Manifest.Version != "1.0.0" {
+	if plugin.Manifest.Name != "cli-agents" || plugin.Source != officialSource() || plugin.Manifest.Version != "1.1.0" {
 		t.Fatalf("unexpected official package %+v", plugin)
 	}
 	for path, want := range map[string]string{
-		"official/cli-agents/plugin.json":                "187750040e27fe69303761ea06848d7db9f6c65f70cbc1e3234d0b8f22d38aad",
-		"official/cli-agents/skills/cli-agents/SKILL.md": "770db46d6cdec0343c98daa707e1cc29e578266bb743746f6783c364be77c06b",
+		"official/cli-agents/plugin.json":                "d7ee9d6add619063fc8ef2fb960551fe5d5e1faa548a2e888abf6a70b6ca3c9c",
+		"official/cli-agents/skills/cli-agents/SKILL.md": "0cfb4ba961ed433b33ca8dcd86b19e904f0f47a318c42545480e94791c634bc9",
 	} {
 		data, err := officialPackages.ReadFile(path)
 		if err != nil {
@@ -115,7 +115,7 @@ func TestBuiltinSourceRejectsUnlistedPackage(t *testing.T) {
 }
 
 func TestBuiltinSourceNormalizesPriorEmbeddedRevision(t *testing.T) {
-	previous := strings.Repeat("a", 40)
+	previous := "90528e8c87e162b7c8dac11df35e9d9c9f83014c"
 	source := Source{Type: "builtin", Repository: officialRepository, Ref: previous, Commit: previous, Path: officialPluginPath}
 	normalized, err := source.Normalize()
 	if err != nil {

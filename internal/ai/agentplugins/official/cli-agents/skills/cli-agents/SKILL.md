@@ -1,6 +1,6 @@
 ---
 name: cli-agents
-description: Use when the user asks to have an external CLI agent such as Pi, Codex, Claude Code or Antigravity perform a task, review, or second opinion. Skip for questions about these products or work the user wants you to do yourself.
+description: Use when the user asks to have an external CLI agent such as Pi, Codex, Claude Code, Antigravity or OpenCode perform a task, review, or second opinion. Skip for questions about these products or work the user wants you to do yourself.
 ---
 
 # Delegate a single task
@@ -23,6 +23,7 @@ Use the documented non-interactive entry point. Check the installed command's he
 | Codex | `codex exec --ephemeral -` | Read the task from stdin. Final text goes to stdout and progress to stderr. |
 | Claude Code | `claude -p --output-format json --no-session-persistence` | Check errors and permission denials before using `result`. |
 | Antigravity | `agy -p 'short task' --output-format json` | Check `status`, `response` and errors. A denied tool can still leave exit code zero. |
+| OpenCode | `opencode run --format json 'short task'` | Read newline-delimited events. Collect the final assistant text and check for errors, rejected permissions and failed tools, even on exit zero. |
 
 With Flower, use `terminal_exec` with a short description. Keep the process in the foreground. PTY input stays open. For commands reading until EOF, redirect a prepared file with `<` or use a pipe. For an argument-only prompt, pass a properly quoted, non-sensitive instruction. Never interpolate raw task text as shell code.
 

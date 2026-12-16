@@ -2,6 +2,7 @@
 
 ## 2026-12-16
 
+- Pin [cli-agents 1.1.0](ai/flower-agent-plugins.md#distribution) for OpenCode and document [offline previews and responsive extension lists](ui/flower-extensions.md).
 - Remove the duplicate [Apps launcher](ui/plugin-center-interaction.md) tooltip.
 - Add [Projects](architecture/project-workspaces.md): scoped Flower conversations, [manager and specialists](architecture/project-management.md), [verified delivery](architecture/project-worker-development.md), [channels](architecture/project-channels.md), [sources](architecture/project-sources.md) and [interaction](architecture/project-interaction.md).
 - Review the corpus for the documentation cap. Keep constraints and evidence with their owners; use Git for history.

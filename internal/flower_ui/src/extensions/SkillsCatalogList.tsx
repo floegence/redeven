@@ -46,10 +46,11 @@ export function SkillsCatalogList(props: {
   return (
     <SettingsList>
       <For each={props.skills}>{(item) => {
+        const displayName = () => item.plugin_id ? item.name.split('/').at(-1) || item.name : item.name;
         const source = () => props.sources[String(item.path ?? '').trim()];
         return (
-          <SettingRow title={item.plugin_id ? item.name.split('/').at(-1) ?? item.name : item.name} description={item.description || i18n.t('skillsSettings.noDescription')}
-            icon={<ExtensionIcon identity={`skill:${item.id}`} name={item.name} icons={item.icons} />}
+          <SettingRow title={displayName()} description={item.description || i18n.t('skillsSettings.noDescription')}
+            icon={<ExtensionIcon identity={`skill:${item.id}`} name={displayName()} icons={item.icons} />}
             metadata={<>
               <span class="flower-extension-source" title={skillScopeLabel(item.scope, i18n)}>{skillScopeLabel(item.scope, i18n)}</span>
               <div class="flower-extension-statuses">
@@ -69,9 +70,14 @@ export function SkillsCatalogList(props: {
                 disabled={!props.canInteract || !props.canAdmin || !!props.toggleSaving[item.path]}
                 aria-label={`${item.name}: ${i18n.t('skillsSettings.enabled')}`} />
             </></Show>}>
-            <Show when={source()}><p class="flower-extension-detail-source">{skillSourceLabel(source()?.source_type ?? '', i18n)}</p></Show>
-            <code class="mt-2 block break-all text-[11px] text-muted-foreground">{item.path}</code>
-            <Show when={source()?.source_id}><code class="mt-1 block break-all text-[11px] text-muted-foreground">{source()?.source_id}</code></Show>
+            <dl class="flower-extension-facts">
+              <Show when={source()}>{origin => <>
+                <dt>{i18n.t('plugins.origin')}</dt>
+                <dd>{skillSourceLabel(origin().source_type, i18n)}<Show when={origin().source_id}><code>{origin().source_id}</code></Show></dd>
+              </>}</Show>
+              <Show when={item.plugin_name}><dt>{i18n.t('plugins')}</dt><dd>{item.plugin_name}</dd></Show>
+              <Show when={item.path}><dt>{i18n.t('skillsSettings.pathsLabel')}</dt><dd><code>{item.path}</code></dd></Show>
+            </dl>
             <Show when={item.shadowed_by}><p class="mt-2 break-all text-xs text-warning">{i18n.t('skillsSettings.shadowedBy', { path: item.shadowed_by ?? '' })}</p></Show>
           </SettingRow>
         );

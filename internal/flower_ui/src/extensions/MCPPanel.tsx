@@ -110,7 +110,7 @@ export function MCPPanel() {
       <Show when={catalog()?.servers.length} fallback={<Show when={catalog()}><div class="flower-extension-empty"><span class="flower-extension-empty-icon"><Workflow class="h-6 w-6" aria-hidden="true" /></span><h3>{t('emptyMcp')}</h3><Button size="sm" variant="outline" icon={Plus} disabled={!canManage()} onClick={() => open(null)}>{t('add')}</Button></div></Show>}>
         <SettingsList><For each={filtered()}>{server => <SettingRow title={server.name} description={server.transport === 'http' ? server.url ?? '' : server.command ?? ''}
           icon={<ExtensionIcon identity={`mcp:${server.id}`} name={server.name} icons={server.icons} />}
-          metadata={<><span class="flower-extension-source">{t(server.transport === 'http' ? 'remote' : 'local')}<span class="flower-extension-tool-count">{ctx.i18n.tn('tools', server.tools.length)}</span></span><SettingsPill tone={server.enabled ? 'success' : 'default'}>{t(server.enabled ? 'enabled' : 'disabled')}</SettingsPill></>}
+          metadata={<><span class="flower-extension-source">{ctx.i18n.tn('tools', server.tools.length)}</span><SettingsPill tone={server.enabled ? 'success' : 'default'}>{t(server.enabled ? 'enabled' : 'disabled')}</SettingsPill></>}
           control={<Show when={!server.plugin_id} fallback={<Button size="sm" variant="outline" onClick={() => ctx.openPlugin?.(server.plugin_id!)}>{t('plugins.manage')}</Button>}><>
             <Button size="icon" variant="ghost" icon={Pencil} aria-label={`${t('edit')}: ${server.name}`} title={t('edit')} disabled={!canManage()} onClick={() => open(server)} />
             <RowMenu name={server.name} busy={busy() === server.id} items={[
@@ -121,7 +121,10 @@ export function MCPPanel() {
             <Switch checked={server.enabled} aria-label={`${server.name}: ${t('enabled')}`} disabled={!canManage()} onChange={enabled => void mutate(server, 'toggle', enabled)} />
           </></Show>}>
           <Show when={busy() === server.id}><p role="status" class="sr-only">{t('loading')}</p></Show>
-          <Show when={server.working_directory}><p class="flower-extension-updated">{t('workspaceTitle')}: <code>{server.working_directory}</code></p></Show>
+          <dl class="flower-extension-facts">
+            <dt>{t('transport')}</dt><dd>{t(server.transport === 'http' ? 'remote' : 'local')}</dd>
+            <Show when={server.working_directory}><dt>{t('workspaceTitle')}</dt><dd><code>{server.working_directory}</code></dd></Show>
+          </dl>
           <Show when={server.checked_at}><p class="flower-extension-updated">{t('checked', { time: ctx.i18n.dateTime(server.checked_at) })}</p></Show>
           <Show when={server.tools.length}><div class="flower-extension-tools"><For each={server.tools}>{tool => <div><code>{tool.name}</code><p>{tool.description}</p></div>}</For></div></Show>
         </SettingRow>}</For></SettingsList>

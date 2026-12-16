@@ -1,5 +1,5 @@
 import { Show, createSignal, createUniqueId, type JSX } from 'solid-js';
-import { Button, Dropdown, FeedbackIndicator, type DropdownItem, type FeedbackIndicatorEntry } from '@floegence/floe-webapp-core/ui';
+import { Dropdown, FeedbackIndicator, type DropdownItem, type FeedbackIndicatorEntry } from '@floegence/floe-webapp-core/ui';
 import { ChevronRight, MoreHorizontal, Refresh } from '@floegence/floe-webapp-core/icons';
 import { useFlowerExtensions } from './context';
 
@@ -25,15 +25,21 @@ export function SettingRow(props: { title: string; description: string; icon: JS
   const id = createUniqueId();
   return <article class="flower-extension-row" data-expanded={expanded()}>
     <div class="flower-extension-row-main">
-      <Button class="flower-extension-disclosure" size="icon" variant="ghost" icon={ChevronRight}
-        aria-label={i18n.t('details', { name: props.title })} title={i18n.t('details', { name: props.title })}
-        aria-expanded={expanded()} aria-controls={id} onClick={() => setExpanded(value => !value)} />
-      <div class="flower-extension-identity">{props.icon}<div class="flower-extension-identity-copy"><h3 title={props.title}>{props.title}</h3><p title={props.description}>{props.description}</p></div></div>
+      <div class="flower-extension-identity">
+        {props.icon}
+        <div class="flower-extension-identity-copy">
+          <h3 aria-label={props.title}><button type="button" class="flower-extension-disclosure" aria-label={i18n.t('details', { name: props.title })}
+            title={props.title} aria-expanded={expanded()} aria-controls={id} onClick={() => setExpanded(value => !value)}>
+            <span>{props.title}</span><ChevronRight aria-hidden="true" class="size-3.5" />
+          </button></h3>
+          <p title={props.description}>{props.description}</p>
+        </div>
+      </div>
       <div class="flower-extension-meta">{props.metadata}</div>
       <div class="flower-extension-row-control">{props.control}</div>
     </div>
     <div id={id} class="flower-extension-row-detail" hidden={!expanded()}>
-      <Show when={expanded()}><h4>{props.title}</h4><p class="flower-extension-full-description">{props.description}</p>{props.children}</Show>
+      <Show when={expanded()}><p class="flower-extension-full-description">{props.description}</p>{props.children}</Show>
     </div>
   </article>;
 }

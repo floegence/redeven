@@ -45,7 +45,7 @@ export function AgentPluginsPanel() {
   let disposed = false; let previewGeneration = 0; let polling: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => { disposed = true; previewGeneration++; clearTimeout(polling); });
   const canManage = () => ctx.canInteract() && ctx.canAdmin() && !busy();
-  const items = createMemo(() => (listing()?.items ?? []).filter(item => (item.package.manifest.name + ' ' + (pluginDescription(item.package.manifest.name, item.package.manifest.description, item.source.type === 'builtin', t) ?? '')).toLowerCase().includes(query().toLowerCase())));
+  const items = createMemo(() => (listing()?.items ?? []).filter(item => (item.package.manifest.name + ' ' + (pluginDescription(item.package.manifest, item.source.type === 'builtin', t) ?? '')).toLowerCase().includes(query().toLowerCase())));
   const fail = (value: unknown) => {
     const code = value instanceof Error ? value.message : String(value);
     const known = ['configuration_changed', 'plugin_in_use', 'package_changed', 'source_already_installed', 'process_permission_required', 'connection_failed', 'source_path_denied', 'component_unavailable'];
@@ -151,7 +151,7 @@ export function AgentPluginsPanel() {
 
       <Show when={view() === 'official' && hasOfficial()}>
         <AgentPluginOfficialGallery plugins={listing()?.official ?? []} canManage={!!canManage()} busy={busy() === 'official-install'}
-          onInstall={id => void installOfficial(id)} onOpen={setDetail}
+          error={error()} onInstall={id => void installOfficial(id)} onOpen={setDetail}
           onUpdate={id => { const installed = listing()?.items.find(item => item.id === id); if (installed) void prepare(installed); }} />
       </Show>
       <Show when={view() === 'discover' && hasSources()}>
@@ -186,7 +186,7 @@ export function AgentPluginsPanel() {
         </Show>
         </Show>
       </fieldset>}>{pkg => <div class="flower-plugin-preview">
-        <h3>{pkg().manifest.name} {pkg().manifest.version}</h3><p>{pkg().manifest.description}</p><p class="flower-plugin-description">{operation()?.source.type === 'builtin' ? t('plugins.official') : operation()?.source.repository ?? operation()?.source.directory}</p>
+        <h3>{pkg().manifest.name} {pkg().manifest.version}</h3><p>{pluginDescription(pkg().manifest, operation()?.source.type === 'builtin', t)}</p><p class="flower-plugin-description">{operation()?.source.type === 'builtin' ? t('plugins.official') : operation()?.source.repository ?? operation()?.source.directory}</p>
         <Show when={operation()?.previous}>{previous => <p>{t('plugins.versionChange', { before: previous().manifest.version ?? '—', after: pkg().manifest.version ?? '—' })}</p>}</Show>
         <For each={componentKeys(pkg())}>{key => <div class="flower-plugin-component"><label class="flower-plugin-component-title"><input type="checkbox" aria-label={key} checked={selected().includes(key)} disabled={!canManage()} onChange={event => setSelected(current => event.currentTarget.checked ? [...current, key] : current.filter(value => value !== key))} /><span>{pluginComponentName(key)}</span><small>{t(key.startsWith('skill:') ? 'skills' : 'mcp')}</small></label><Show when={key.startsWith('mcp:')} fallback={<p>{pkg().skills.find(skill => skill.key === key)?.description}</p>}><code>{pkg().mcp[key.slice(4)]?.url ?? [pkg().mcp[key.slice(4)]?.command, ...(pkg().mcp[key.slice(4)]?.args ?? [])].join(' ')}</code><details class="flower-plugin-disclosure"><summary>{t('plugins.connectionDetails')}</summary><pre>{JSON.stringify(pkg().mcp[key.slice(4)], null, 2)}</pre></details><Show when={operation()?.previous && JSON.stringify(operation()?.previous?.mcp[key.slice(4)]) !== JSON.stringify(pkg().mcp[key.slice(4)])}><p class="flower-extension-notice">{t('plugins.connectionChanged')}</p></Show></Show></div>}</For>
         <Show when={operation()?.previous}>{previous => <For each={componentKeys(previous()).filter(key => !componentKeys(pkg()).includes(key))}>{key => <p>{t('plugins.removed', { name: key })}</p>}</For>}</Show>

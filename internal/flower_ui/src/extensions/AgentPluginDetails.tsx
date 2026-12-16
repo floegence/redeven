@@ -2,6 +2,7 @@ import { For, Show } from 'solid-js';
 import { Button, Switch } from '@floegence/floe-webapp-core/ui';
 import { Refresh, Terminal, Wand, Workflow } from '@floegence/floe-webapp-core/icons';
 import { useFlowerExtensions } from './context';
+import { PluginExamples } from './PluginExamples';
 import { SettingsPill } from './primitives';
 import { ExtensionIcon } from './ExtensionIcon';
 import type { AgentPluginInstall, AgentPluginPackage } from './agentPluginTypes';
@@ -15,16 +16,35 @@ export function AgentPluginIcon(props: { name: string; identity: string; officia
   </Show>;
 }
 
-export function pluginDescription(name: string, description: string | undefined, official: boolean, t: (key: string) => string) {
-  return official && name === 'cli-agents' ? t('plugins.cliAgentsDescription') : description;
+export const cliAgentsVersion = '1.1.0';
+
+export function pluginDescription(manifest: AgentPluginPackage['manifest'], official: boolean, t: (key: string) => string) {
+  if (official && manifest.name === 'cli-agents') {
+    if (manifest.version === '1.0.0') return t('plugins.cliAgentsLegacyDescription');
+    if (manifest.version === cliAgentsVersion) return t('plugins.cliAgentsDescription');
+  }
+  return manifest.description;
 }
 
 export function AgentPluginCard(props: { item: AgentPluginInstall; onOpen: () => void }) {
-  const ctx = useFlowerExtensions(); const t = ctx.i18n.t;
-  return <button class="flower-plugin-card" type="button" aria-label={t('plugins.manage') + ': ' + props.item.package.manifest.name} onClick={props.onOpen}>
-    <div class="flower-plugin-card-top"><AgentPluginIcon identity={'plugin:' + props.item.id} name={props.item.package.manifest.name} official={props.item.source.type === 'builtin'} /><SettingsPill tone={props.item.update?.available ? 'info' : props.item.enabled ? 'success' : 'default'}>{t(props.item.update?.available ? 'plugins.updateBadge' : props.item.enabled ? 'enabled' : 'disabled')}</SettingsPill></div>
-    <h3>{props.item.package.manifest.name}</h3><p>{pluginDescription(props.item.package.manifest.name, props.item.package.manifest.description, props.item.source.type === 'builtin', t) || props.item.source.repository || props.item.source.directory}</p>
-    <div class="flower-plugin-card-footer"><span>{props.item.package.skills.length} {t('skills')}</span><span>{Object.keys(props.item.package.mcp).length} MCP</span><span>{props.item.package.manifest.version}</span></div>
+  const { t, tn } = useFlowerExtensions().i18n;
+  const manifest = () => props.item.package.manifest;
+  const skills = () => props.item.package.skills.length;
+  const servers = () => Object.keys(props.item.package.mcp).length;
+  return <button class="flower-plugin-card" type="button" aria-label={t('plugins.manage') + ': ' + manifest().name} onClick={props.onOpen}>
+    <AgentPluginIcon identity={'plugin:' + props.item.id} name={manifest().name} official={props.item.source.type === 'builtin'} />
+    <div class="flower-plugin-card-copy">
+      <div class="flower-plugin-card-top">
+        <h3>{manifest().name}</h3>
+        <SettingsPill tone={props.item.update?.available ? 'info' : props.item.enabled ? 'success' : 'default'}>{t(props.item.update?.available ? 'plugins.updateBadge' : props.item.enabled ? 'enabled' : 'disabled')}</SettingsPill>
+      </div>
+      <p>{pluginDescription(manifest(), props.item.source.type === 'builtin', t) || props.item.source.repository || props.item.source.directory}</p>
+      <div class="flower-plugin-card-footer">
+        <Show when={skills()}><span>{tn('skillsSettings.skillCount', skills())}</span></Show>
+        <Show when={servers()}><span>{servers()} {t('mcp')}</span></Show>
+        <span>{manifest().version}</span>
+      </div>
+    </div>
   </button>;
 }
 
@@ -33,9 +53,19 @@ export function AgentPluginDetails(props: {
   onChange: (enabled: boolean, key?: string) => void; onAutoCheck: (enabled: boolean) => void;
   onCheck: (key: string) => void; onCredentials: (key: string) => void; onUpdate: () => void; onRemove: () => void;
 }) {
-  const ctx = useFlowerExtensions(); const t = ctx.i18n.t;
+  const { t } = useFlowerExtensions().i18n;
+  const manifest = () => props.item.package.manifest;
+  const official = () => props.item.source.type === 'builtin';
   return <div class="flower-plugin-detail">
-    <div class="flower-plugin-detail-summary"><AgentPluginIcon identity={'plugin:' + props.item.id} name={props.item.package.manifest.name} official={props.item.source.type === 'builtin'} /><div><p>{pluginDescription(props.item.package.manifest.name, props.item.package.manifest.description, props.item.source.type === 'builtin', t)}</p><small>{props.item.package.manifest.version} <Show when={props.item.package.manifest.author?.name}>· {props.item.package.manifest.author?.name}</Show></small></div><Switch checked={props.item.enabled} aria-label={props.item.package.manifest.name + ': ' + t('enabled')} disabled={!props.canManage} onChange={value => props.onChange(value)} /></div>
+    <div class="flower-plugin-detail-summary">
+      <AgentPluginIcon identity={'plugin:' + props.item.id} name={manifest().name} official={official()} />
+      <div>
+        <p>{pluginDescription(manifest(), official(), t)}</p>
+        <small>{official() ? t('plugins.officialDetail', { detail: manifest().version ?? '' }) : manifest().version} <Show when={manifest().author?.name}>· {manifest().author?.name}</Show></small>
+      </div>
+      <Switch checked={props.item.enabled} aria-label={manifest().name + ': ' + t('enabled')} disabled={!props.canManage} onChange={value => props.onChange(value)} />
+    </div>
+    <Show when={official() && manifest().name === 'cli-agents' && manifest().version === cliAgentsVersion}><PluginExamples /></Show>
     <Show when={props.item.update?.available}><div class="flower-plugin-update"><Refresh class="h-4 w-4" /><span>{t('plugins.updateAvailable')}</span><Button size="sm" variant="outline" disabled={!props.canManage} onClick={props.onUpdate}>{t('plugins.resume')}</Button></div></Show>
     <section class="flower-plugin-detail-section"><h3>{t('plugins.components')}</h3>
       <For each={pluginComponentKeys(props.item.package)}>{key => <div class="flower-plugin-component">

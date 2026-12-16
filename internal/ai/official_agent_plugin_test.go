@@ -20,7 +20,7 @@ func TestOfficialAgentPluginIsListedAndInstalledOffline(t *testing.T) {
 	defer svc.agentPlugins.Close()
 	meta := &session.Meta{NamespacePublicID: "namespace", EndpointID: "environment", UserPublicID: "user", CanRead: true, CanAdmin: true}
 	listing, err := svc.ListAgentPlugins(meta)
-	if err != nil || len(listing.Official) != 1 || listing.Official[0].ID != "cli-agents" || listing.Official[0].Version != "1.0.0" || listing.Official[0].InstalledID != "" {
+	if err != nil || len(listing.Official) != 1 || listing.Official[0].ID != "cli-agents" || listing.Official[0].Version != "1.1.0" || listing.Official[0].InstalledID != "" {
 		t.Fatalf("offline official listing %+v: %v", listing, err)
 	}
 	if len(listing.Sources) != 0 {
@@ -42,7 +42,7 @@ func TestOfficialAgentPluginIsListedAndInstalledOffline(t *testing.T) {
 	}
 	name := "cli-agents@" + installed.ID + "/cli-agents"
 	activated, _, err := svc.skillManager.Activate(t.Context(), name, "full_access", false)
-	if err != nil || !strings.Contains(activated.Content, "terminal_exec") || !strings.Contains(activated.Content, "Antigravity") {
+	if err != nil || !strings.Contains(activated.Content, "terminal_exec") || !strings.Contains(activated.Content, "Antigravity") || !strings.Contains(activated.Content, "opencode run --format json") {
 		t.Fatalf("installed Skill unavailable: %v", err)
 	}
 	off := false

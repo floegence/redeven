@@ -23,11 +23,11 @@ Use host title when embedded, own title/Back standalone. Icon tabs support Arrow
 
 Chat/CLI writes managed Environment user root, excluding shared `~/.agents`. Require whole-file digests for manual edits. Keep imported/system/plugin Skills immutable. Pin public GitHub directory/commit in bounded snapshots without Git fallback, ambient credentials or overwrite. Load metadata on usable connections. Fence stale refresh. Browsing never installs.
 
-Show type and endpoint or executable/arguments. Advanced name/ID defaults to Automatic via Runtime. Existing ID is selectable read-only. Add creates, Save edits. Explain local execution once only. Preserve failed drafts. Reopen resets disclosure.
+Use compact rows with independent controls and two columns when space allows. Expand a row for full descriptions and source details. Show MCP tool counts in the list and connection type, endpoint or command and tool descriptions in details. Edit local arguments one per line. Advanced name/ID defaults to Automatic via Runtime. Existing ID is selectable read-only. Add creates, Save edits. Explain local execution once only. Preserve failed drafts. Reopen resets disclosure.
 
 ## Agent Plugins
 
-Default to offline-capable Official when Runtime bundles packages. One admin action installs and enables only the approved bundled Skill via plugin manager. Show installation state and Manage. Omit Discover and remote requests without catalogs. Fetch only on Discover. Fence replies on switch/exit.
+Default to offline-capable Official when Runtime bundles packages. One admin action installs and enables only the approved bundled Skill via plugin manager. Show installation state and Manage. Readers can preview bundled content before installation. Localized examples for cli-agents 1.1.0 only copy text. They never execute a command or send a message. Match installed details to the installed version. Review updates with current enable choices. Omit Discover and remote requests without catalogs. Fetch only on Discover. Fence replies on switch/exit.
 
 Separate accessible installed/discovery views, searches and source selection. Distinguish primary/local tabs. Use responsive cards across themes. Omit raw environment IDs, repeated headings and duplicate management. Use factual empty title/action without dashed frames. Hide empty installed search, retain discovery search while loading and offer Clear filters on misses. Prioritize description, enable state and components. Disclose hashes/configuration and decision consequences.
 
@@ -45,3 +45,4 @@ Nested editors/confirmations follow host presence and valid category/tab. Hidden
 
 - `internal/flower_ui/src/FlowerSurface.tsx`
 - `internal/flower_ui/src/extensions/FlowerExtensionsSurface.tsx`
+- `internal/envapp/ui_src/src/ui/flower/FlowerExtensions.browser.test.tsx`

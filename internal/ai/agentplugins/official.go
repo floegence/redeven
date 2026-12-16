@@ -11,7 +11,7 @@ import (
 
 const (
 	officialRepository = "floegence/agent-plugins"
-	officialCommit     = "90528e8c87e162b7c8dac11df35e9d9c9f83014c"
+	officialCommit     = "5ac2d6fde9beeac5bdc705bda9bda7646b300ce4"
 	officialPluginPath = "plugins/cli-agents"
 )
 

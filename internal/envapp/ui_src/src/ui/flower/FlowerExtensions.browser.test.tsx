@@ -135,18 +135,44 @@ it('hides discovery until a catalog is configured', async () => {
   await expect.element(page.getByRole('button', { name: 'Install plugin', exact: true })).toBeVisible();
 });
 
-function bundledPlugin(adapter: FlowerExtensionsAdapter) {
-  let installed = false;
-  const pkg = { manifest: { name: 'cli-agents', version: '1.0.0', description: 'Delegate a task to an installed CLI agent.' }, skills: [{ key: 'skill:cli-agents', name: 'cli-agents', description: 'Delegate a one-shot task.', path: 'skills/cli-agents/SKILL.md' }], mcp: {}, diagnostics: [] };
+function bundledPlugin(adapter: FlowerExtensionsAdapter, upgrading = false) {
+  let installed = upgrading;
+  const pkg = { manifest: { name: 'cli-agents', version: '1.1.0', description: 'Delegate a task to an installed CLI agent.' }, skills: [{ key: 'skill:cli-agents', name: 'cli-agents', description: 'Delegate a one-shot task.', path: 'skills/cli-agents/SKILL.md' }], mcp: {}, diagnostics: [] };
   const install = { id: 'official-install-1', revision: 1, source: { type: 'builtin' as const, repository: 'floegence/agent-plugins', path: 'plugins/cli-agents' }, digest: 'a'.repeat(64), package: pkg, enabled: true, components: { 'skill:cli-agents': { enabled: true } } };
+  const previous = { ...pkg, manifest: { ...pkg.manifest, version: '1.0.0' } };
+  const oldInstall = { ...install, package: previous, enabled: false, components: { 'skill:cli-agents': { enabled: false } }, update: { available: true, failed: false, checked_at: 0 } };
+  if (upgrading) vi.mocked(adapter.plugins.prepare).mockResolvedValue({
+    id: 'offline-update', kind: 'update', status: 'ready', install_id: install.id, expected_revision: install.revision,
+    source: install.source, digest: install.digest, package: pkg, previous, expires_at: Date.now() + 60000,
+  });
   vi.mocked(adapter.plugins.list).mockImplementation(async () => ({
-    items: installed ? [install] : [], operations: [], revision: 1, target: 'Environment', can_launch: true,
+    items: installed ? [upgrading ? oldInstall : install] : [], operations: [], revision: 1, target: 'Environment', can_launch: true,
     sources: [{ id: 'team', name: 'Team', url: 'https://example.com/unreachable.json' }],
-    official: [{ id: 'cli-agents', version: pkg.manifest.version, description: pkg.manifest.description, installed_id: installed ? install.id : undefined, enabled: installed }],
+    official: [{ id: 'cli-agents', version: pkg.manifest.version, description: pkg.manifest.description, installed_id: installed ? install.id : undefined, enabled: installed && !upgrading, update_available: upgrading }],
   }));
   vi.mocked(adapter.plugins.installOfficial).mockImplementation(async () => { installed = true; return install; });
   vi.mocked(adapter.plugins.catalog).mockRejectedValue(new Error('catalog_unreachable'));
 }
+
+it('offers OpenCode on the bundled update and preserves disabled choices during review', async () => {
+  const { adapter } = await mount(900, false, 'en-US', false, 0, api => bundledPlugin(api, true));
+  await page.getByRole('tab', { name: 'Plugins', exact: true }).click();
+  const card = page.getByRole('article', { name: 'cli-agents' });
+  await expect.element(card).toHaveTextContent('OpenCode');
+  await card.getByRole('button', { name: 'Manage' }).click();
+  const detail = page.getByRole('dialog', { name: 'cli-agents' });
+  await expect.element(detail).toHaveTextContent('1.0.0');
+  await expect.element(detail).not.toHaveTextContent('OpenCode');
+  await detail.getByRole('button', { name: 'Review', exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'Check for updates' });
+  await expect.element(review).toHaveTextContent('1.1.0');
+  await expect.element(review).toHaveTextContent('OpenCode');
+  await expect.element(review.getByRole('checkbox', { name: 'skill:cli-agents' })).not.toBeChecked();
+  await expect.element(review.getByRole('switch')).not.toBeChecked();
+  expect(adapter.plugins.prepare).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ install_id: 'official-install-1', revision: 1, source: expect.objectContaining({ type: 'builtin' }) }));
+  expect(adapter.plugins.catalog).not.toHaveBeenCalled();
+  expect(adapter.plugins.commit).not.toHaveBeenCalled();
+});
 
 it('shows and installs the bundled official plugin without loading a remote catalog', async () => {
   const { adapter, setAdmin } = await mount(900, false, 'en-US', false, 0, bundledPlugin, true);
@@ -170,6 +196,32 @@ it('shows and installs the bundled official plugin without loading a remote cata
   await expect.element(page.getByRole('switch', { name: 'skill:cli-agents: Enabled', exact: true })).toBeChecked();
   await expect.element(page.getByRole('dialog')).toHaveTextContent('verify the result');
   expect(document.querySelector('.flower-plugin-detail .flower-plugin-terminal-icon')).not.toBeNull();
+});
+
+it.each([[900, false, 'zh-CN'], [360, true, 'en-US']] as const)('previews the offline Skill and copies examples without execution at %ipx', async (width, dark, locale) => {
+  const { adapter, setAdmin } = await mount(width, dark, locale, false, 0, bundledPlugin);
+  const { t } = extensionI18n(locale);
+  const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+  await page.getByRole('tab', { name: t('plugins'), exact: true }).click();
+  await expect.element(page.getByRole('article', { name: 'cli-agents' })).toHaveTextContent('OpenCode');
+  await page.screenshot({ path: '__screenshots__/flower-plugins/official-' + width + '.png' });
+  setAdmin(false);
+  await page.getByRole('button', { name: t('details', { name: 'cli-agents' }) }).click();
+  const dialog = page.getByRole('dialog', { name: 'cli-agents' });
+  const install = dialog.getByRole('button', { name: t('plugins.installEnable') });
+  await expect.element(install).toBeDisabled();
+  await dialog.getByRole('button', { name: /OpenCode/ }).click();
+  expect(copy).toHaveBeenCalledExactlyOnceWith(t('plugins.exampleReview'));
+  expect(adapter.plugins.installOfficial).not.toHaveBeenCalled();
+  setAdmin(true);
+  await Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => undefined)));
+  expect(dialog.element().scrollWidth).toBeLessThanOrEqual(dialog.element().clientWidth + 1);
+  await page.screenshot({ path: '__screenshots__/flower-plugins/preview-' + width + '.png' });
+  await install.click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(adapter.plugins.installOfficial).toHaveBeenCalledTimes(1);
+  expect(adapter.plugins.catalog).not.toHaveBeenCalled();
+  noOverflow();
 });
 
 it('keeps the offline official gallery available after a catalog fails on a narrow screen', async () => {
@@ -513,12 +565,14 @@ it('discloses full descriptions and tool details without expanding neighboring r
   await expect.element(disclosure).toHaveAttribute('aria-expanded', 'true');
   await expect.element(page.getByText(skills[0].path, { exact: true })).toBeVisible();
   expect(host.querySelectorAll('[data-expanded="true"]')).toHaveLength(1);
+  await page.screenshot({ path: '__screenshots__/flower-extensions/skills-details.png' });
   await disclosure.click();
   await expect.element(page.getByText(skills[0].path, { exact: true })).not.toBeInTheDocument();
   await page.getByRole('tab', { name: 'MCP', exact: true }).click();
   await page.getByRole('button', { name: 'Details: Workspace tools', exact: true }).click();
   await expect.element(page.getByText('find_document', { exact: true })).toBeVisible();
   await expect.element(page.getByText('create_task', { exact: true })).toBeVisible();
+  await page.screenshot({ path: '__screenshots__/flower-extensions/mcp-details.png' });
   noOverflow();
 });
 
