@@ -4974,6 +4974,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       id: 'apps',
       icon: ActivityBarPluginsIcon,
       label: i18n.t('uiCopy.app.panelTitle'),
+      tooltip: false,
       collapseBehavior: 'preserve',
       buttonRef: trigger => bindPluginEntry('activity', trigger),
       ariaExpanded: pluginsPanelOpen,

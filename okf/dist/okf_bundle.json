@@ -836,7 +836,7 @@
               "protocol",
               "ui"
             ],
-            "summary": "Env App pins Floe Boot/Core/Protocol v0.108.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.6. Boot and Protocol share Flowersec. Floe owns canvas capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
+            "summary": "Env App pins Floe Boot/Core/Protocol v0.109.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.6. Boot and Protocol share Flowersec. Floeterm supplies Presentation/session exports. Floe owns canvas capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
             "section_count": 3
           },
           {
@@ -11613,7 +11613,7 @@
       "frontmatter": {
         "lifecycle": "contract",
         "quality_exception": "Published web dependency and terminal package boundary covering version pins, shell ownership, and renderer-free loading.",
-        "reviewed_at": "2026-12-14",
+        "reviewed_at": "2026-12-16",
         "tags": [
           "architecture",
           "dependencies",
@@ -11623,8 +11623,8 @@
         "title": "Env App upstream web dependencies",
         "type": "Frontend Contract"
       },
-      "body_length": 3540,
-      "summary": "Env App pins Floe Boot/Core/Protocol v0.108.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.6. Boot and Protocol share Flowersec. Floe owns canvas capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
+      "body_length": 3588,
+      "summary": "Env App pins Floe Boot/Core/Protocol v0.109.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.6. Boot and Protocol share Flowersec. Floeterm supplies Presentation/session exports. Floe owns canvas capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
       "sections": [
         {
           "id": "contract",
@@ -11660,7 +11660,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "Env App pins Floe Boot/Core/Protocol v0.108.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.6. Boot and Protocol share Flowersec. Floe owns canvas capture, header visibility, fixed accessory and top-anchored co",
+      "snippet": "Env App pins Floe Boot/Core/Protocol v0.109.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.6. Boot and Protocol share Flowersec. Floeterm supplies Presentation/session exports. Floe owns canvas capture, header",
       "links": [
         {
           "label": "citation acceptance",
@@ -16287,7 +16287,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-14",
+        "reviewed_at": "2026-12-16",
         "tags": [
           "architecture",
           "dependencies",
@@ -16296,15 +16296,15 @@
         "title": "Runtime transport composition and Env App recovery",
         "type": "Runtime Contract"
       },
-      "body_length": 4175,
+      "body_length": 4200,
       "summary": "Flowersec owns acquisition, framing, retries, connection replacement, RPC and streams. Redeven maps product authorization onto one current Env App session; Floeterm owns the terminal lifecycle. Reconnecting restores access to the workspace but does not authorize replaying a user command whose outcome is unknown.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Use terminal-go v0.28.2 and Flowersec v8.3.6 (Go Runtime, TypeScript Env App/Code App/Desktop). Public sessions use fixed Transport v5 and issuer grants. Desktop Gateway and Center authenticate Runtime separately. Before freezing the shared Env session register request-only product RPCs, including one Stop without fallback. Handle control grant notifications separately.\n\nDesktop and Runtime require epoch 77. Desktop attests session loopback authority for placement WebSockets. Runtime verifies bridge token and binds authority to private listener through Flowersec. Direct sockets require exact match. Unrecoverable initial session failure ends matching Desktop Open after status paint. Password challenges stay interactive.\n\nLocal UI uses only `StateRoot/local-ui/flowersec-v8/authority.sqlite` and adjacent `authority.key` even for rotation. Invalid records or missing key block startup. Valid restart retires outstanding grants. Spend opaque SDK keys durably before Cloud/Gateway dial, regardless of reoffer or reserialization.\n\nWebSocketHTTPServerOptions.ApplicationHandler shares TLS across Gateway HTTP/Runtime. egress.HTTPSProxy routes Cloud explicitly. [Web Center](web-environment-center.md) uses published controller and pinned RuntimeTLS via the separate Connector. Keep Desktop SSH placementHTTP2 separate. [Terminal](runtime-terminal-lifecycle.md) owns framing/history/attachment/warmup.\n\nBind published artifact sources to origin/Environment and matching Service Worker across HTTPS, explicit HTTP, Cloud and private loopback. Reconnect by discriminated source. Map uppercase Portal codes via Floe HTTP classifier to canonical Flowersec outcomes preserving terminal/retryable/Retry-After. Fence updates by Desktop generation/revision. Expose one immutable diagnostic view.\n\nAwait Desktop SSH bridge before local credential fetch. Bound product fetch/body to 15 seconds. Reject mutations immediately after session HTTP failure, never queue for reconnect. Advance terminal and file writes by confirmed bytes only. File readers half-close after request and await EOF after declared body. Cancel closes immediately.\n\nBind Flower HTTP, custom turns and uploads to session with stable idempotency and indeterminate progress until complete. `ProxyRequestInit.sessionBound` survives Floe SSE. Host-only `ProxyServerOptions.SessionBoundRequests` lifts Env elapsed/header/SSE-idle deadlines, retaining limits, cancellation and termination. Generic proxies use finite defaults regardless of metadata. Desktop interrupts blocked writes. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. [Floret](../ai/floret-thread-runtime.md) repairs history.",
-          "char_count": 2689
+          "body": "Runtime uses terminal-go v0.28.2 and Flowersec Go v8.3.6. Env App, Code App and Desktop use Flowersec TypeScript v8.3.6. Public sessions use fixed Transport v5 and issuer grants. Desktop Gateway and Center authenticate Runtime separately. Before freezing the shared Env session register request-only product RPCs, including one Stop without fallback. Handle control grant notifications separately.\n\nDesktop and Runtime require epoch 77. Desktop attests session loopback authority for placement WebSockets. Runtime verifies bridge token and binds authority to private listener through Flowersec. Direct sockets require exact match. Unrecoverable initial session failure ends matching Desktop Open after status paint. Password challenges stay interactive.\n\nLocal UI uses only `StateRoot/local-ui/flowersec-v8/authority.sqlite` and adjacent `authority.key` even for rotation. Invalid records or missing key block startup. Valid restart retires outstanding grants. Spend opaque SDK keys durably before Cloud/Gateway dial, regardless of reoffer or reserialization.\n\nWebSocketHTTPServerOptions.ApplicationHandler shares TLS across Gateway HTTP/Runtime. egress.HTTPSProxy routes Cloud explicitly. [Web Center](web-environment-center.md) uses published controller and pinned RuntimeTLS via the separate Connector. Keep Desktop SSH placementHTTP2 separate. [Terminal](runtime-terminal-lifecycle.md) owns framing/history/attachment/warmup.\n\nBind published artifact sources to origin/Environment and matching Service Worker across HTTPS, explicit HTTP, Cloud and private loopback. Reconnect by discriminated source. Map uppercase Portal codes via Floe HTTP classifier to canonical Flowersec outcomes preserving terminal/retryable/Retry-After. Fence updates by Desktop generation/revision. Expose one immutable diagnostic view.\n\nAwait Desktop SSH bridge before local credential fetch. Bound product fetch/body to 15 seconds. Reject mutations immediately after session HTTP failure, never queue for reconnect. Advance terminal and file writes by confirmed bytes only. File readers half-close after request and await EOF after declared body. Cancel closes immediately.\n\nBind Flower HTTP, custom turns and uploads to session with stable idempotency and indeterminate progress until complete. `ProxyRequestInit.sessionBound` survives Floe SSE. Host-only `ProxyServerOptions.SessionBoundRequests` lifts Env elapsed/header/SSE-idle deadlines, retaining limits, cancellation and termination. Generic proxies use finite defaults regardless of metadata. Desktop interrupts blocked writes. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. [Floret](../ai/floret-thread-runtime.md) repairs history.",
+          "char_count": 2714
         },
         {
           "id": "boundaries",
@@ -26581,7 +26581,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-13",
+        "reviewed_at": "2026-12-16",
         "tags": [
           "accessibility",
           "app-center",
@@ -26592,15 +26592,15 @@
         "title": "App Center interaction",
         "type": "UI Contract"
       },
-      "body_length": 3938,
+      "body_length": 4108,
       "summary": "Redeven retains App Center navigation, search, selection and drafts. Floe supplies surfaces, presence and input. Candidate builds preserve previews. Bind changes to exact instances through close review. Installation, configuration and recovery have separate owners.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Management and navigation\n\nShow updates independently of enabled/disabled/attention states. Route reusable sources to review. For uploads, Continue editing requires a unique active owner draft matching exact instance. Otherwise select file. Never infer project by name, publisher or App ID.\n\nKeep [failed checks](plugin-package-review.md#failed-checks) in review with Retry. Treat version and source status as unknown.\n\nLoad Center on demand. Retain workspace and Apps selection through Center, history and creation. Use one breadcrumb through loading/failure. Root returns to workspace. Link Center/history ancestors. Below 768px collapse middle entries into keyboard/touch dropdown.\n\nGuard repeated departure and await close/persistence. Cancel preserves document, focus and composer. Commit one history entry. Restore focus to visible mode entry, content or ancestor heading. Mode switch resizes content, reselect returns to workspace. Retain canvas, windows, search and scroll. Lock/recovery disables pages. Settings/confirmation gate through exit.\n\nFloe anchors the Apps launcher. Hover corridor neither navigates nor takes focus; nested focus retains it, outside/iframe input, blur or hide closes. Click/Enter opens remembered destination (default Center) once; Down opens keyboard launcher. On touch, use the Apps tab or More. Never reparent the iframe.\n\nCenter manages catalog/install/update/remove; exact configuration opens global Settings. Open creates/reuses an exact owner window in either mode. Neither reads, completion nor recovery dismiss Center. Creation keeps route, composer, thread and preview. Stale targets fail in place.\n\nReserve sort space. Retain cards without animation. Separate Discover adoption/version from Installed state. Use responsive filters, short localized categories and 44px coarse targets. Show managers Add in unfiltered Discover/Installed including empty, excluding loading/error. Route to creation, market or review and restore focus.\n\n## Creation\n\n[Plugin creation interaction](plugin-creation-interaction.md) owns drafts, history, preview, installation review and decoration. [visual comments](plugin-visual-comments.md) owns screenshot review and annotation. Share shell guard throughout.\n\n## Recovery\n\nDetails discovers retained data read-only even when enabled; date/instance suffix identifies recovery. Disable and continue requests exact Host review with retention warning, never auto-enables or hides behind hashes. Bind owner/instance/current RW-admin authority. Refresh retains review; close aborts reads. Unknown recovery checks status; unknown disable rereads inventory without repeating writes. Committed recovery survives list failure. Native radios/Floe Dialog own isolation/focus/keyboard/mobile targets.",
-          "char_count": 2767
+          "body": "## Management and navigation\n\nShow updates independently of enabled/disabled/attention states. Route reusable sources to review. For uploads, Continue editing requires a unique active owner draft matching exact instance. Otherwise select file. Never infer project by name, publisher or App ID.\n\nKeep [failed checks](plugin-package-review.md#failed-checks) in review with Retry. Treat version and source status as unknown.\n\nLoad Center on demand. Retain workspace and Apps selection through Center, history and creation. Use one breadcrumb through loading/failure. Root returns to workspace. Link Center/history ancestors. Below 768px collapse middle entries into keyboard/touch dropdown.\n\nGuard repeated departure and await close/persistence. Cancel preserves document, focus and composer. Commit one history entry. Restore focus to visible mode entry, content or ancestor heading. Mode switch resizes content, reselect returns to workspace. Retain canvas, windows, search and scroll. Lock/recovery disables pages. Settings/confirmation gate through exit.\n\nOn the Activity Bar, Apps keeps its accessible name and shows only the Floe-anchored launcher on hover. Other buttons and pinned apps keep their tooltips. Moving into the launcher preserves focus and the current page. Focus inside keeps it open. Outside or iframe input, blur or hide closes it. Click or Enter opens the remembered destination (default Center) once. ArrowDown opens the launcher. On touch, use Apps or More. Never reparent the iframe.\n\nCenter manages catalog/install/update/remove; exact configuration opens global Settings. Open creates/reuses an exact owner window in either mode. Neither reads, completion nor recovery dismiss Center. Creation keeps route, composer, thread and preview. Stale targets fail in place.\n\nReserve sort space. Retain cards without animation. Separate Discover adoption/version from Installed state. Use responsive filters, short localized categories and 44px coarse targets. Show managers Add in unfiltered Discover/Installed including empty, excluding loading/error. Route to creation, market or review and restore focus.\n\n## Creation\n\n[Plugin creation interaction](plugin-creation-interaction.md) owns drafts, history, preview, installation review and decoration. [visual comments](plugin-visual-comments.md) owns screenshot review and annotation. Share shell guard throughout.\n\n## Recovery\n\nDetails discovers retained data read-only even when enabled; date/instance suffix identifies recovery. Disable and continue requests exact Host review with retention warning, never auto-enables or hides behind hashes. Bind owner/instance/current RW-admin authority. Refresh retains review; close aborts reads. Unknown recovery checks status; unknown disable rereads inventory without repeating writes. Committed recovery survives list failure. Native radios/Floe Dialog own isolation/focus/keyboard/mobile targets.",
+          "char_count": 2911
         },
         {
           "id": "boundaries",
@@ -26613,8 +26613,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "`pnpm test:activity-plugin-layout` samples the built Activity edge while leaving all three plugin destinations. `EnvAppShell.flowerCompanion.browser.test.tsx`, `AppWorkspaceNavigation.browser.test.tsx` and `AppCenterWorkbench.browser.test.tsx` cover guard/history/focus, locale and responsive geometry, and retained canvas windows/content.\n\nNovember 9–14 Floe/ReDevPlugin browser/native qualification restored exact previews and history. `check_plugin_creation_model.mjs` created, commented, revised, installed and restarted a timer. Draft deletion retained installation. Cleanup preserved source profile. IndexedDB/recovery fixtures cover lost receipts and authority. Navigation alone proves neither model nor build streaming. Git retains runs.",
-          "char_count": 745
+          "body": "`pnpm test:activity-plugin-layout` samples the built Activity edge while leaving all three plugin destinations. `EnvAppShell.flowerCompanion.browser.test.tsx`, `AppWorkspaceNavigation.browser.test.tsx` and `AppCenterWorkbench.browser.test.tsx` cover launcher hover, tooltips, guard/history/focus, locale and responsive geometry, and retained canvas windows/content.\n\nNovember 9–14 Floe/ReDevPlugin browser/native qualification restored exact previews and history. `check_plugin_creation_model.mjs` created, commented, revised, installed and restarted a timer. Draft deletion retained installation. Cleanup preserved source profile. IndexedDB/recovery fixtures cover lost receipts and authority. Navigation alone proves neither model nor build streaming. Git retains runs.",
+          "char_count": 771
         }
       ],
       "snippet": "Redeven retains App Center navigation, search, selection and drafts. Floe supplies surfaces, presence and input. Candidate builds preserve previews. Bind changes to exact instances through close review. Installation, configuration and recov",
@@ -27918,5 +27918,5 @@
       ]
     }
   ],
-  "source_sha256": "8f92ff7c8a3b96972bafaa1e18dcfcdac8ec9ac69542af8d81ae22cce785956f"
+  "source_sha256": "4fbcfdfc043ac2b492a6762dcd484a33e7feecf3e9e5238b161db27227ed5eac"
 }

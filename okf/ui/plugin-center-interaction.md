@@ -3,7 +3,7 @@ type: UI Contract
 title: App Center interaction
 tags: [ui, apps, app-center, workbench, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-13"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -21,7 +21,7 @@ Load Center on demand. Retain workspace and Apps selection through Center, histo
 
 Guard repeated departure and await close/persistence. Cancel preserves document, focus and composer. Commit one history entry. Restore focus to visible mode entry, content or ancestor heading. Mode switch resizes content, reselect returns to workspace. Retain canvas, windows, search and scroll. Lock/recovery disables pages. Settings/confirmation gate through exit.
 
-Floe anchors the Apps launcher. Hover corridor neither navigates nor takes focus; nested focus retains it, outside/iframe input, blur or hide closes. Click/Enter opens remembered destination (default Center) once; Down opens keyboard launcher. On touch, use the Apps tab or More. Never reparent the iframe.
+On the Activity Bar, Apps keeps its accessible name and shows only the Floe-anchored launcher on hover. Other buttons and pinned apps keep their tooltips. Moving into the launcher preserves focus and the current page. Focus inside keeps it open. Outside or iframe input, blur or hide closes it. Click or Enter opens the remembered destination (default Center) once. ArrowDown opens the launcher. On touch, use Apps or More. Never reparent the iframe.
 
 Center manages catalog/install/update/remove; exact configuration opens global Settings. Open creates/reuses an exact owner window in either mode. Neither reads, completion nor recovery dismiss Center. Creation keeps route, composer, thread and preview. Stale targets fail in place.
 
@@ -41,6 +41,6 @@ Management grants no execution. Global placement covers Settings/confirmations, 
 
 # Evidence
 
-`pnpm test:activity-plugin-layout` samples the built Activity edge while leaving all three plugin destinations. `EnvAppShell.flowerCompanion.browser.test.tsx`, `AppWorkspaceNavigation.browser.test.tsx` and `AppCenterWorkbench.browser.test.tsx` cover guard/history/focus, locale and responsive geometry, and retained canvas windows/content.
+`pnpm test:activity-plugin-layout` samples the built Activity edge while leaving all three plugin destinations. `EnvAppShell.flowerCompanion.browser.test.tsx`, `AppWorkspaceNavigation.browser.test.tsx` and `AppCenterWorkbench.browser.test.tsx` cover launcher hover, tooltips, guard/history/focus, locale and responsive geometry, and retained canvas windows/content.
 
 November 9–14 Floe/ReDevPlugin browser/native qualification restored exact previews and history. `check_plugin_creation_model.mjs` created, commented, revised, installed and restarted a timer. Draft deletion retained installation. Cleanup preserved source profile. IndexedDB/recovery fixtures cover lost receipts and authority. Navigation alone proves neither model nor build streaming. Git retains runs.

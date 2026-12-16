@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Runtime transport composition and Env App recovery
 tags: [architecture, dependencies, terminal]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -11,7 +11,7 @@ Flowersec owns acquisition, framing, retries, connection replacement, RPC and st
 
 # Contract
 
-Use terminal-go v0.28.2 and Flowersec v8.3.6 (Go Runtime, TypeScript Env App/Code App/Desktop). Public sessions use fixed Transport v5 and issuer grants. Desktop Gateway and Center authenticate Runtime separately. Before freezing the shared Env session register request-only product RPCs, including one Stop without fallback. Handle control grant notifications separately.
+Runtime uses terminal-go v0.28.2 and Flowersec Go v8.3.6. Env App, Code App and Desktop use Flowersec TypeScript v8.3.6. Public sessions use fixed Transport v5 and issuer grants. Desktop Gateway and Center authenticate Runtime separately. Before freezing the shared Env session register request-only product RPCs, including one Stop without fallback. Handle control grant notifications separately.
 
 Desktop and Runtime require epoch 77. Desktop attests session loopback authority for placement WebSockets. Runtime verifies bridge token and binds authority to private listener through Flowersec. Direct sockets require exact match. Unrecoverable initial session failure ends matching Desktop Open after status paint. Password challenges stay interactive.
 

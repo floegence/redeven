@@ -2,6 +2,7 @@
 
 ## 2026-12-16
 
+- Remove the duplicate [Apps launcher](ui/plugin-center-interaction.md) tooltip.
 - Add [Projects](architecture/project-workspaces.md): scoped Flower conversations, [manager and specialists](architecture/project-management.md), [verified delivery](architecture/project-worker-development.md), [channels](architecture/project-channels.md), [sources](architecture/project-sources.md) and [interaction](architecture/project-interaction.md).
 - Review the corpus for the documentation cap. Keep constraints and evidence with their owners; use Git for history.
 - Document offline [cli-agents installation](ui/flower-extensions.md#agent-plugins) and the [registry v3 migration](ai/flower-agent-plugins.md).

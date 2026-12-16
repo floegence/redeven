@@ -47,8 +47,8 @@ importers:
   .:
     dependencies:
       '@floegence/floe-webapp-boot':
-        specifier: 0.108.1
-        version: 0.108.1
+        specifier: 0.109.0
+        version: 0.109.0
       '@floegence/flowersec-core':
         specifier: 8.3.6
         version: 8.3.6
@@ -69,8 +69,8 @@ importers:
         specifier: ^9.39.4
         version: 9.39.5
       '@floegence/floe-webapp-core':
-        specifier: 0.108.1
-        version: 0.108.1(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)
+        specifier: 0.109.0
+        version: 0.109.0(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)
       '@floegence/redevplugin-ui':
         specifier: 3.49.0
         version: 3.49.0
@@ -555,12 +555,12 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@floegence/floe-webapp-boot@0.108.1':
-    resolution: {integrity: sha512-QctfIudod60rZURzsXQN369D/KfIGfWMKAvSyeOh3Oz0l2YQJHe0zee2ZoB1pLkqvk4NKjX2LZwIlxHJP1BaGQ==}
+  '@floegence/floe-webapp-boot@0.109.0':
+    resolution: {integrity: sha512-9Dpyk+w0bucj7sOlLJ6goCKfdEjCbOHLjvx1mCwrgyFsbm0cQlTDaCUQiOVJTTYMdmPdnBk65WrImhjgEukpVw==}
     engines: {node: '>=24.20.0'}
 
-  '@floegence/floe-webapp-core@0.108.1':
-    resolution: {integrity: sha512-rI6LLAbtN/7Ra2nKSyuDAOpEq3d0+fO11QkBl75vd2qjcKssLFYZuiOJx+Uiv4eURdaFTJd7Z6Q2vPua7pZLJw==}
+  '@floegence/floe-webapp-core@0.109.0':
+    resolution: {integrity: sha512-HN3ylpF9Q3Ao1OpZW/mBkOuABVbIczNwMa1Xe/fh7iz151n5hqplA+Fypj25WAsMgievsB1bWFJbPwuPSLlxZQ==}
     engines: {node: '>=24.20.0'}
     peerDependencies:
       katex: 0.18.10
@@ -3333,7 +3333,7 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.4.0
 
-  '@floegence/floe-webapp-boot@0.108.1':
+  '@floegence/floe-webapp-boot@0.109.0':
     dependencies:
       '@floegence/flowersec-core': 8.3.6
       '@noble/hashes': 2.4.0
@@ -3341,7 +3341,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@floegence/floe-webapp-core@0.108.1(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)':
+  '@floegence/floe-webapp-core@0.109.0(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)':
     dependencies:
       clsx: 2.1.1
       diff: 8.0.4

@@ -4,11 +4,11 @@ title: Env App upstream web dependencies
 tags: [architecture, dependencies, protocol, ui]
 quality_exception: Published web dependency and terminal package boundary covering version pins, shell ownership, and renderer-free loading.
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
-Env App pins Floe Boot/Core/Protocol v0.108.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.6. Boot and Protocol share Flowersec. Floe owns canvas capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.
+Env App pins Floe Boot/Core/Protocol v0.109.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.6. Boot and Protocol share Flowersec. Floeterm supplies Presentation/session exports. Floe owns canvas capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.
 
 # Contract
 

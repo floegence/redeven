@@ -961,7 +961,7 @@ vi.mock('./pages/EnvAIPage', () => ({
           >
             Flower provider dialog
           </button>
-          <div data-floe-dialog-overlay-root="settings-contract" style={{ position: 'fixed', top: '160px', left: '8px', 'z-index': 200 }}>
+          <div data-floe-dialog-overlay-root="settings-contract" style={{ position: 'fixed', top: '160px', right: '8px', 'z-index': 200 }}>
             <div class="flower-settings-dialog"><button type="button" data-testid="activity-flower-settings-action">Settings action</button></div>
             <button type="button" data-testid="activity-flower-settings-backdrop">Settings backdrop</button>
           </div>
@@ -1594,16 +1594,21 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const focused = document.activeElement;
     await page.elementLocator(trigger()).hover();
     await expect.element(page.getByRole('dialog', { name: 'Applications', exact: true })).toBeVisible();
+    expect(trigger().getAttribute('aria-label')).toBe('Apps');
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
     expect(document.activeElement).toBe(focused);
     expect(document.querySelector('[data-redeven-app-center-page]')).toBeNull();
     const panel = document.querySelector<HTMLElement>('[data-app-panel-motion-kind="activity-popover"]')!;
     await page.elementLocator(panel.querySelector('input')!).hover();
     await new Promise(resolve => setTimeout(resolve, 350));
     expect(trigger().getAttribute('aria-expanded')).toBe('true');
-    await page.getByRole('tab', { name: 'Workbench', exact: true }).hover();
+    const terminal = document.querySelector('[data-floe-shell-slot=activity-bar] [data-floe-bar-key=terminal]')!;
+    await page.elementLocator(terminal).hover();
     await expect.poll(() => trigger().getAttribute('aria-expanded')).toBe('false');
+    await expect.element(page.getByRole('tooltip')).toHaveTextContent('Terminal');
     await page.elementLocator(trigger()).hover();
     await expect.poll(() => trigger().getAttribute('aria-expanded')).toBe('true');
+    await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
     await page.elementLocator(trigger()).click();
     await expect.poll(() => document.querySelector('[data-redeven-app-center-page]')).not.toBeNull();
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
@@ -1617,6 +1622,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await expect.poll(() => document.activeElement?.closest('[data-app-panel-motion-kind]')).not.toBeNull();
     await userEvent.keyboard('{Escape}');
     await expect.poll(() => trigger().getAttribute('aria-expanded')).toBe('false');
+    await expect.element(page.elementLocator(trigger())).toHaveFocus();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
   });
 
   it('binds hover, keyboard preview and page entry to the published Workbench Dock trigger', async () => {
