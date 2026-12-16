@@ -1235,7 +1235,7 @@
               "settings",
               "ssh"
             ],
-            "summary": "SSH creation and editing share connection controls, advanced fields, canonical normalizers and the registration API. Failures preserve drafts. Registration contracts own connections and secrets.",
+            "summary": "SSH creation and editing share connection controls, advanced fields, canonical normalizers and the registration API. Delivery, directory, release source and timeout share the advanced disclosure. Failures preserve drafts. Registration contracts own connections and secrets.",
             "section_count": 3
           },
           {
@@ -17256,14 +17256,14 @@
         "type": "Desktop Contract"
       },
       "body_length": 1351,
-      "summary": "SSH creation and editing share connection controls, advanced fields, canonical normalizers and the registration API. Failures preserve drafts. Registration contracts own connections and secrets.",
+      "summary": "SSH creation and editing share connection controls, advanced fields, canonical normalizers and the registration API. Delivery, directory, release source and timeout share the advanced disclosure. Failures preserve drafts. Registration contracts own connections and secrets.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## SSH fields and validation\nThe [creation dialog](desktop-environment-library.md#adding-an-environment) pairs destination with port, and authentication with an optional name. Open host suggestions on demand. Free text without matches leaves the next input accessible. Password mode reveals local storage guidance. Delivery, directory, release source and timeout share the advanced disclosure.\n\nThe settings editor presents name, connection and authentication, automatic status detection, then advanced configuration. Common fields share a leading control edge. The editor container determines the stacked layout. Floe owns control geometry and tab interaction. The enclosing dialog owns the settings title, while a hosted resource shows only the environment name.",
-          "char_count": 764
+          "body": "## SSH fields and validation\nThe [creation dialog](desktop-environment-library.md#adding-an-environment) pairs destination with port, and authentication with an optional name. Open host suggestions on demand. Free text without matches leaves the next input accessible. Password mode reveals local storage guidance.\n\nThe settings editor presents name, connection and authentication, automatic status detection, then advanced configuration. Common fields share a leading control edge. The editor container determines the stacked layout. Floe owns control geometry and tab interaction. The enclosing dialog owns the settings title, while a hosted resource shows only the environment name.",
+          "char_count": 685
         },
         {
           "id": "boundaries",
@@ -17292,7 +17292,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "SSH creation and editing share connection controls, advanced fields, canonical normalizers and the registration API. Failures preserve drafts. Registration contracts own connections and secrets.",
+      "snippet": "SSH creation and editing share connection controls, advanced fields, canonical normalizers and the registration API. Delivery, directory, release source and timeout share the advanced disclosure. Failures preserve drafts. Registration contr",
       "links": [
         {
           "label": "creation dialog",
@@ -26962,5 +26962,5 @@
       ]
     }
   ],
-  "source_sha256": "510e55b3ed9cfb2d6d177578a29b35ea754f54e0c7c8fef597b42b388fb6057a"
+  "source_sha256": "0de1e0f467b0c3958347d65c1db5380ef7f89d3ed59799979ac60f3648e07199"
 }

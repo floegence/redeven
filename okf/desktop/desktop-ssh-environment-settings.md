@@ -7,12 +7,12 @@ reviewed_at: "2026-12-15"
 ---
 # Summary
 
-SSH creation and editing share connection controls, advanced fields, canonical normalizers and the registration API. Failures preserve drafts. Registration contracts own connections and secrets.
+SSH creation and editing share connection controls, advanced fields, canonical normalizers and the registration API. Delivery, directory, release source and timeout share the advanced disclosure. Failures preserve drafts. Registration contracts own connections and secrets.
 
 # Contract
 
 ## SSH fields and validation
-The [creation dialog](desktop-environment-library.md#adding-an-environment) pairs destination with port, and authentication with an optional name. Open host suggestions on demand. Free text without matches leaves the next input accessible. Password mode reveals local storage guidance. Delivery, directory, release source and timeout share the advanced disclosure.
+The [creation dialog](desktop-environment-library.md#adding-an-environment) pairs destination with port, and authentication with an optional name. Open host suggestions on demand. Free text without matches leaves the next input accessible. Password mode reveals local storage guidance.
 
 The settings editor presents name, connection and authentication, automatic status detection, then advanced configuration. Common fields share a leading control edge. The editor container determines the stacked layout. Floe owns control geometry and tab interaction. The enclosing dialog owns the settings title, while a hosted resource shows only the environment name.
 
