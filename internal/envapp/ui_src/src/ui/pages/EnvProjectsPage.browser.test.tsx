@@ -1243,6 +1243,26 @@ it('keeps usage instructions under the pointer when the service catalog arrives'
   await expect.element(guide).toHaveAttribute('aria-expanded','false');
 });
 
+it('waits for the service catalog before opening a centered link picker with local resources', async () => {
+  await page.viewport(1120, 800);
+  let complete!: () => void;
+  resourceCatalogGate = new Promise<void>(resolve => { complete = resolve; });
+  Object.assign(workspace, { cloud_resources: [{ id: 'remote', kind: 'server', name: 'Studio shell' }] });
+  seedSelection();
+  mount(1120);
+  await page.getByRole('radio', { name: 'Features', exact: true }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Infrastructure', exact: true }).click();
+  const link = page.getByRole('button', { name: 'Link existing' });
+  await expect.element(link).toBeVisible();
+  expect(link.element()).toBeDisabled();
+  complete();
+  await expect.element(link).toBeEnabled();
+  await link.click();
+  const picker = page.getByRole('dialog', { name: 'Link existing' });
+  await expect.element(picker.getByRole('button', { name: /Studio shell/ })).toBeVisible();
+  await expect.element(picker.getByRole('button', { name: /Staging Worker/ })).toBeVisible();
+});
+
 it('links shared infrastructure resources and queries their other Projects', async () => {
   await page.viewport(1280, 900);
   workspace = { project, roles: [roleArchitect], repositories: [], materials: [], apps: [], resources: [{ resource_owner: 'managed_web_service', resource_id: 'managed-prod', added_at_ms: 1 }] };

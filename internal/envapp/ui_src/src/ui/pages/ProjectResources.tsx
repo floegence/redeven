@@ -122,7 +122,7 @@ export function ProjectResources(props: {
   return <section class="pr-inventory pr-enter">
     <header class="flex-wrap"><h1>{i18n.t('projectInfrastructure.title')}</h1>
       <Show when={props.writable}><div class="flex flex-wrap items-center gap-2" classList={{invisible:!available().length}}>
-        <Button size="sm" variant="outline" disabled={props.busy || !available().length} onClick={()=>{setActionError(false);setLinking(true);}}><Link size={14}/>{i18n.t('projectAccess.reuse')}</Button>
+        <Button size="sm" variant="outline" disabled={props.busy || catalogState() === 'loading' || !available().length} onClick={()=>{setActionError(false);setLinking(true);}}><Link size={14}/>{i18n.t('projectAccess.reuse')}</Button>
       </div></Show>
     </header>
     <Show when={props.writable}><div class="pr-access-kinds">

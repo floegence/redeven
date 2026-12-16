@@ -699,7 +699,9 @@ try {
   await button(project().getByRole('navigation'), 'Infrastructure').click();
   if (process.env.REDEVEN_TEST_DATABASE_PORTS) {
     await button(project(),'Link existing').click();
+    await waitForDialog();
     await dialog().getByRole('button',{name:/studio-shell/}).click();
+    await expect(dialog()).toHaveCount(0);
     await button(project(),'Manage connection').click();
     await button(dialog(),'Verify again').click();
     await expect(dialog().getByRole('status')).toContainText('Connection verified');

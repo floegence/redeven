@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project Worker repository development
 tags: [projects, flower, workers, sandbox]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -39,11 +39,13 @@ An expired grant for such a stopped attempt can be explicitly renewed for 30 min
 
 # Boundaries
 
-[Channel grants](project-channels.md#unattended-development) use the same offline executor. A stopped background attempt ends its scope; continued execution needs interactive renewal against the retained evidence. Codex account and quota diagnostics never forward raw stderr. On macOS `REDEVEN_PROJECT_CODEX_TEST=subscription` opts into paid CLI inference. `TestProjectCodexSubscriptionProtocol` requires a no-command JSON result. `TestUnattendedParallelDevelopment` requires two concurrent, independently verified patches; the role model and channel ingress are controlled. Set `fixture` for loopback inference and mid-run revocation.
+[Channel grants](project-channels.md#unattended-development) share this executor. Stopped background work needs interactive renewal against retained evidence. Never forward raw CLI stderr.
 
 This profile targets offline development. Git commits, dependency downloads, access to neighboring checkouts, privileged services and arbitrary user-specific toolchains are not granted. Registered paths and the local machine are administered by the same trusted Environment owner: isolation from a concurrent external actor moving or relinking project files during a run is not attested. The CLI is installed trusted software, not a hostile executable made trustworthy by a version check. Linux has text-only adapters; Windows and Antigravity do not launch these jobs.
 
 # Evidence
+
+On macOS `REDEVEN_PROJECT_CODEX_TEST=subscription` opts into paid CLI inference. `TestProjectCodexSubscriptionProtocol` requires a no-command JSON result. `TestUnattendedParallelDevelopment` requires two concurrent, independently verified patches; the role model and channel ingress are controlled. Set `fixture` for loopback inference and mid-run revocation.
 
 `TestProjectHandoff` uses Git, restart, competing reservation, discard, invalid targets and a real returned copy. `TestProjectExpiredDeliveryRenewal` upgrades a version 15 database, checks owner and patch identity and refuses repeated extension.
 

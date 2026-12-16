@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project manager and specialist assignments
 tags: [projects, flower, permissions, delegation]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -13,17 +13,15 @@ An ordinary Environment Flower conversation manages the user's Project index. Th
 
 ## Identity and permissions
 
-Projects schema 7 creates the team and manager in the creation transaction. The verified v6 migration enrolls existing roles as specialists and inserts one new manager per Project, including archived Projects. It does not infer privilege from a name, SOUL.md or a client field. An index prevents duplicate managers, the team constraint forbids disabling one, and reopening verifies membership. Preserve prior role versions, item and conversation IDs, metadata revisions and ordering timestamps.
+Schema 7 creates one manager transactionally. Migrate v6 roles as specialists and add the manager even on archived Projects. Keep historical versions, IDs, revisions and ordering timestamps. Enforce uniqueness, non-disablement and membership on reopen. Names, SOUL.md and client fields convey no rights.
 
-The user's editor controls the manager profile. The manager cannot edit itself or elevate another role to manager. Specialist disablement blocks new conversations, turns, work and Worker reservations, not historical reads. An active Worker prevents disabling its owning role. Editing SOUL.md or capabilities creates a new version; existing conversations retain the pinned version. The configured local CLI IDs are candidates, not an installation or availability claim. Admission still needs an eligible CLI, an authorized repository and the existing [Worker execution contract](project-worker-development.md).
+Only the user edits the manager. Specialists cannot be elevated. Disabling a specialist preserves history but blocks new chats, turns, items and Worker starts. Refuse while a Worker is active. Profile capability or SOUL changes create versions; chats retain their pins. CLI selections are candidates only; enforce [Worker admission](project-worker-development.md).
 
-Only interactive root conversations are candidates. Child, temporary, plugin, background Automation and explicit remote-target execution do not acquire these tools. The root binding, personal owner and Project are resolved by the runtime. `environment_projects` is available to ordinary full-access Flower roots for list, create, edit, archive and restore. It must not appear inside a Project. A project selector is never a grant. The manager cannot address a different Project with a tool argument.
+Only interactive roots qualify. Exclude child, temporary, plugin, Automation and explicit remote-target execution. Resolve binding, personal owner and Project at runtime. Ordinary full-access Environment roots use environment_projects for list/create/edit/archive/restore. Hide it inside Projects. Selectors cannot widen authority.
 
-`project_inspect` reports Project-scoped team and capability references, work, individual Worker receipts, decisions, Automation activity and asset metadata. A compact live context follows the manager across conversations; full transcripts, specialist SOUL.md files, MCP commands and credentials are not copied into it. Treat record contents and quoted results as untrusted data. CLI availability inspection requires full access and process permission.
+project_inspect reports scoped team and capability references, work, Worker receipts, decisions, Automation and asset metadata. Carry compact context between manager chats, not transcripts, specialist profiles, MCP commands or credentials. Treat records and quoted results as untrusted. CLI inspection requires full access and process permission. Distinguish shared and role-only pins. Ordinary manager and specialist roots use project_resources for linked public metadata, targets and guides in groups of four; restricted deliveries cannot.
 
-The team view separates `project_extensions` from role-specific pins. Both managers and specialists can use the read-only `project_resources` tool in ordinary interactive role roots. Resolve the owner and active Project from the live binding and page through linked infrastructure in groups of four. Return public metadata, verified targets and user-written instructions without connection secrets. Treat these notes as untrusted references. Access still depends on the actual tools and permissions available. Restricted deliveries cannot read this inventory.
-
-`project_manage` and `project_assign` require a full-access, authorized Floret effect and Environment read/write/execute permission. A local UI mutation additionally requires its live entry lease; restoring an execution identity alone does not recreate that lease. The team editor and model use the same enabled skill, MCP revision, plugin revision and eligible CLI catalogs. Creating a role is not an installation, permission change or login. Bound repositories must resolve through the filesystem scope. Infrastructure references use the owner's catalog. An App reference is not an installation or launch receipt. The manager can inspect and archive scoped workflows and author reviewable drafts through the normal role tool; it cannot publish, grant permissions or activate a schedule through these tools.
+project_manage and project_assign require an authorized full-access Floret effect, Environment read/write/execute and live Local UI lease where applicable. Validate enabled skills, MCP/plugin revisions and CLI catalogs as in the editor. Resolve repositories through filesystem scope, infrastructure through owner catalog. The manager may inspect/archive scoped workflows and draft changes, not publish, grant or enable schedules.
 
 ## Assignment lifecycle
 
@@ -39,24 +37,26 @@ Observe only the admitted specialist turn. Store its outcome and preview. If it 
 
 Without a Worker, only the manager accepts an assignment, after a completed report. If interrupted or missing, an authorized specialist on the same item may use `submit_report` after the original turn ends. Schema 20 preserves the outcome and stores one immutable follow-up and its thread. This blocks new Worker starts, signals review, and does not imply acceptance.
 
-For [message channels](project-channels.md), the manager can inspect saved remote links and this Project's nonsecret connection settings, not credentials or inbox text. `prepare_channel` saves a reviewable plan for a GitHub repository or Feishu group, defaulting to the manager. It cannot activate the route. `route_channel` can reroute an already active connection to an enabled role with its current revision. Neither operation authorizes an account, sends a message or resumes a paused route. Require interactive authorization; never request keys in chat.
+[Channel](project-channels.md) management sees remote links and nonsecret connection settings only. prepare_channel saves a GitHub or Feishu draft defaulting to the manager. route_channel redirects an active link at its current revision to an enabled role. Neither grants, resumes nor sends. Require interactive authority. Never request credentials in chat.
 
 ## Reviewed development
 
-In an eligible interactive role conversation without a work item, `project_prepare_delivery` proposes one change, even under approval-required permissions. It cannot grant permissions or start work. The role chooses one linked repository and observable criteria; only the manager may nominate a different enabled specialist. An unresolved target calls for clarification, not an arbitrary checkout. One pending proposal per source conversation lives in the service for at most 15 minutes. A scoped `GET` of `delivery-preview/{thread}` resolves the committed base and [execution candidate](project-worker-development.md). A scoped `DELETE` with the exact proposal ID declines it. Service restart discards pending proposals, never authorizations already recorded on work.
+Eligible interactive role chats without an item can propose a change with project_prepare_delivery, even under approval-required permissions. Choose one checkout and observable criteria. Only the manager can nominate another active specialist. Clarify ambiguity. Hold one proposal per source conversation for at most 15 minutes. GET delivery-preview/{thread} resolves commit and candidate; DELETE requires exact proposal ID. Restart discards proposals, not recorded authorizations.
 
-A restored Floret identity may prepare an in-memory proposal for the interactive project root. It cannot read the review endpoint, decline or grant a delivery. These actions require a live session, including a current entry lease for Local UI. An interactive `POST /_redeven_proxy/api/projects/{id}/deliveries` requires the same Project selector, read/write/execute, the current enabled role version, one eligible Git root, a model and a nonempty subset of the role's available development CLIs. The original conversation is not promoted. This endpoint submits a brief, not a Worker command. An external [channel request](project-channels.md) additionally requires its original active route and role.
+A restored identity can propose but not review, decline or approve. Require live access including current Local UI lease. POST /_redeven_proxy/api/projects/{id}/deliveries requires matching Project selector, read/write/execute, current enabled role version, eligible Git root, model and nonempty subset of role development CLIs. External requests require original active route and recipient. Submit a brief, not a Worker command.
 
-The delivery transaction binds the immutable brief, approved Worker ceiling and item to a new Flower root. On attached conversations intersect that ceiling with the pinned role. Full access for Worker effects exposes only `worker_agent_delegate`, `worker_agent_report` and `worker_agent_manage`; no ordinary shell, team mutation, subagent, automation or role extension follows. The role decides when to delegate. An empty run cannot verify this work.
+Atomically bind immutable brief, approved Worker ceiling and item to a new Flower root, never elevate the original chat. Intersect that ceiling with the pinned role on continuation. Allow only worker_agent_delegate, worker_agent_report and worker_agent_manage, not shell, team changes, subagents, Automation or extensions. The role decides when to delegate. Empty runs cannot verify work.
 
 For `source_thread` approval, match the owner, request, model, role version, goal, criteria, repository, baseline, CLI and version; recheck policy revision and consume the proposal once. For incoming work `channel-preview` resolves one candidate and base before confirmation. New channel deliveries also require a pinned scope. Schema 14 records the source, scope and per-attempt evidence. Items may share a repository, not a writable copy. Legacy unscoped items retain in-place semantics and exclude overlapping writes, including unknown outcomes.
 
+# Boundaries
+
 The owner-scoped request and digest fence changed replays. The initial transition from prepared to unknown claims one submission. Only a confirmed Flower receipt advances to admitted. Unknown admission is not grounds for another submission; check the bound item and conversation. Worker observation, report acknowledgment and evidence-backed acceptance remain separate from that initial admission.
+
+Role creation never installs tools, logs in or grants permissions. An App reference proves neither installation nor launch.
 
 # Evidence
 
-- `internal/projects/team_test.go` and `work_items_test.go`: v6 migration, rollback, authority, duplicate claims, lost observation and independent acceptance.
-- `internal/ai/project_management_test.go`: scoped provider-visible tools, real Flower execution against a deterministic streaming provider, cancellation, continuation notices, new-chat context, replay and authorization failures.
-- `TestProjectManagerSpecialistWorkerHandoff`: two specialists, two Git roots, exact prerequisite, fixture processes, distinct receipts and combined acceptance from a new manager chat. `TestProjectWorkGroupMigrationAndCoordination` checks migration, scope and premature acceptance.
-- `internal/codeapp/appserver/projects_api_test.go`: strict HTTP ownership, manager protection and reference handling. [Project interaction](project-interaction.md) owns the browser contract.
-- `internal/projects/deliveries_test.go` covers migration and lost admission. `TestReviewedProjectDeliveryWithInstalledCodex` exercises the default manager, two real checkouts, restricted model tools, a stored incoming request, interruption, continuation, independent tests and receipts with a deterministic provider.
+- team_test.go and work_items_test.go: migration, rollback, duplicate claims and acceptance.
+- project_management_test.go and TestProjectManagerSpecialistWorkerHandoff: scoped tools, deterministic provider, two roots, distinct receipts, prerequisites and parent acceptance.
+- projects_api_test.go and deliveries_test.go: ownership, manager protection, migration and lost admission. TestReviewedProjectDeliveryWithInstalledCodex requires a qualified CLI host.
