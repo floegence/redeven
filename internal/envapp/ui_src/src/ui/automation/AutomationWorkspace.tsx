@@ -171,6 +171,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [library, setLibrary] = createStore<{ items: Workflow[] }>({ items: [] });
   const [libraryTab, setLibraryTab] = createSignal<"workflows" | "runs">("workflows");
   const workflowsTabId = createUniqueId(), runsTabId = createUniqueId();
+  const libraryTabs = createMemo(() => [
+    { id: "workflows", domId: workflowsTabId, panelId: `${workflowsTabId}-panel`, label: t("history.workflows"), icon: <Layers size={15} aria-hidden="true" /> },
+    { id: "runs", domId: runsTabId, panelId: `${runsTabId}-panel`, label: t("runs"), icon: <History size={15} aria-hidden="true" /> },
+  ]);
   const [globalRun, setGlobalRun] = createSignal(false);
   const flows = () => library.items;
   const setFlows = (items: Workflow[]) => setLibrary("items", reconcile(items, { key: "id" }));
@@ -1494,10 +1498,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             <h1>{t("title")}</h1>
             <Tabs
               ariaLabel={t("title")}
-              items={[
-                { id: "workflows", domId: workflowsTabId, panelId: `${workflowsTabId}-panel`, label: t("history.workflows"), icon: <Layers size={15} aria-hidden="true" /> },
-                { id: "runs", domId: runsTabId, panelId: `${runsTabId}-panel`, label: t("runs"), icon: <History size={15} aria-hidden="true" /> },
-              ]}
+              items={libraryTabs()}
               activeId={libraryTab()}
               onChange={id => setLibraryTab(id as ReturnType<typeof libraryTab>)}
               activationTiming="immediate"

@@ -1,7 +1,7 @@
 import '../../index.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { EnvContext, type EnvContextValue } from './EnvContext';
 import EnvAutomationPage from './EnvAutomationPage';
@@ -24,6 +24,14 @@ vi.mock('../services/filesystemPicker', () => ({ useEnvFilesystemPicker: () => (
 let dispose: (() => void) | undefined;
 let release: (() => void) | undefined;
 let host: HTMLDivElement;
+beforeEach(() => {
+  const warnings = vi.spyOn(console, 'warn');
+  return () => {
+    const unowned = warnings.mock.calls.filter(([message]) => String(message).includes('computations created outside'));
+    warnings.mockRestore();
+    expect(unowned).toEqual([]);
+  };
+});
 afterEach(() => {
   dispose?.(); release?.(); host?.remove();
   dispose = release = undefined;
