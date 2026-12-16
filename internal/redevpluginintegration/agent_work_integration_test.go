@@ -221,22 +221,33 @@ func testInstalledAgentWorkResult(t *testing.T, resultJSON, rejectedJSON string)
 			_, _ = fmt.Fprintf(w, "data: %s\n\n", raw)
 			w.(http.Flusher).Flush()
 		}
-		lastSubmission := int32(2)
+		const firstSubmission = 3
+		lastSubmission := int32(firstSubmission)
 		if rejectedJSON != "" {
-			lastSubmission = 3
+			lastSubmission++
 		}
 		if count <= lastSubmission {
+			input, _ := json.Marshal(body["input"])
 			name, args := "automation_read_context", `{"after_revision":0,"limit":50}`
-			if count >= 2 {
-				input, _ := json.Marshal(body["input"])
+			if count < firstSubmission && strings.Contains(string(input), "healthy") {
+				t.Error("material leaked into the brief or evidence index")
+			}
+			switch count {
+			case 1:
+				if !strings.Contains(string(input), "view=material") {
+					t.Error("task did not tell the model how to retrieve node material")
+				}
+			case 2:
+				args = `{"after_revision":0,"limit":50,"view":"material"}`
+			default:
 				if !strings.Contains(string(input), "healthy") {
 					t.Error("provided material missing from canonical tool response")
 				}
-				if count == 3 && !strings.Contains(string(input), "published agent.work result_json") {
+				if count > firstSubmission && !strings.Contains(string(input), "published agent.work result_json") {
 					t.Error("result validation feedback missing at model boundary")
 				}
 				candidate := resultJSON
-				if count == 2 && rejectedJSON != "" {
+				if count == firstSubmission && rejectedJSON != "" {
 					candidate = rejectedJSON
 				}
 				payload, _ := json.Marshal(map[string]any{"result_json": candidate})
@@ -283,7 +294,7 @@ func testInstalledAgentWorkResult(t *testing.T, resultJSON, rejectedJSON string)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if run.Status != "completed" || turns.Load() < 3 {
+	if run.Status != "completed" || turns.Load() < 4 {
 		t.Fatal("canonical plugin analysis did not complete", run.Status, run.Attempts)
 	}
 	got, err := call("agent.work.get", map[string]any{"work_id": "inspection", "request_id": "original"})
