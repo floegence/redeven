@@ -31,7 +31,12 @@ export default function EnvAutomationPage(props: { registerAsk?: RegisterFlowerA
     if (!env.flowerDraftCoordinator) drafts.dispose();
   });
   const ready = createMemo(() => env.resourceCacheAccess?.().phase === 'ready');
-  const canWrite = createMemo(() => ready() && env.env()?.permissions?.can_write === true && env.env()?.permissions?.can_execute === true);
+  const canOperate = createMemo(() => ready() && env.env()?.permissions?.can_write === true && env.env()?.permissions?.can_execute === true);
+  const canWrite = createMemo(() => canOperate() && !props.readOnly);
+  const canManageExtensions = createMemo(() => {
+    const permissions = env.env()?.permissions;
+    return !props.readOnly && !!(permissions?.can_admin || permissions?.is_owner);
+  });
   return (
     <>
       <AutomationWorkspace
@@ -41,9 +46,9 @@ export default function EnvAutomationPage(props: { registerAsk?: RegisterFlowerA
         ready={ready()}
         selectDirectory={(path, accept, purpose) => setSelect({ kind: 'directory', path, accept, prompt: purpose === 'prompt' })}
         selectFile={(path, accept) => setSelect({ kind: 'file', path, accept })}
-        canWrite={canWrite() && !props.readOnly}
-        canStop={canWrite()}
-        canManageExtensions={!props.readOnly && !!(env.env()?.permissions?.can_admin || env.env()?.permissions?.is_owner)}
+        canWrite={canWrite()}
+        canStop={canOperate()}
+        canManageExtensions={canManageExtensions()}
         storageKey={`${env.flowerScopeKey?.() ?? env.env_id()}${props.projectID ? `:project:${props.projectID}` : ''}`}
         renderRunFlower={surface => <EnvAIPage projectID={props.projectID} draftCoordinator={drafts} readOnly fileNavigation={defaults => automationFileNavigation(() => surface.run, defaults, surface, props.projectID)} presentation="companion" engaged={surface.engaged} transcriptVisible={surface.transcriptVisible} embeddedConversation={surface.embeddedConversation} />}
         renderFlower={(surface) => (
