@@ -338,3 +338,23 @@ func TestComposerPredictionTransportIsolation(t *testing.T) {
 		t.Fatal("mutated caller input")
 	}
 }
+
+func TestComposerPredictionHostedSearchPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind, search string
+		want               bool
+	}{
+		{"declared_responses", "openai", providerWebSearchModeOpenAIResponsesBuiltin, true},
+		{"disabled_search", "openai", providerWebSearchModeDisabled, false},
+		{"generic_compatible", "openai_compatible", providerWebSearchModeOpenAIResponsesBuiltin, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			wire := &openAIProvider{providerType: tc.kind}
+			adapter := newFloretProviderAdapter(wire, tc.kind, "model", ProviderControls{}, TurnBudgets{}, tc.search)
+			req := flprovider.Request{HostedTools: []flprovider.HostedToolDefinition{{Name: "web_search", Type: "web_search"}}, Tools: []fltools.ToolDefinition{{Name: "inspect"}}}
+			if !adapter.restrictReadOnlyTools(&req, true) || (len(req.HostedTools) > 0) != tc.want || len(req.Tools) != 1 {
+				t.Fatal("unexpected read-only declarations")
+			}
+		})
+	}
+}

@@ -68,8 +68,6 @@ type predictionGateway struct {
 	reused bool
 }
 
-var _ flprovider.ThreadSampleGateway = (*predictionGateway)(nil)
-
 func (g *predictionGateway) StreamThreadSample(ctx context.Context, req flprovider.Request) (<-chan flprovider.Event, error) {
 	g.reused = true
 	return g.stream(ctx, req, true)
