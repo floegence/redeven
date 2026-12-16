@@ -51,7 +51,7 @@ describe('parent event synchronization boundaries', () => {
     expect(surface.querySelector('.flower-parent-event-body')).toBeNull();
     const readsBeforeExpansion = loadThread.mock.calls.length;
     surface.querySelector<HTMLButtonElement>('.flower-parent-event-disclosure')!.click();
-    await waitFor(() => surface.querySelector('.flower-parent-event-body')?.textContent?.includes('Unable to load reports') ?? false);
+    await waitFor(() => surface.querySelector('.flower-parent-event-body')?.textContent?.includes('Unable to load report.') ?? false);
     expect(surface.querySelector<HTMLTextAreaElement>('.flower-composer textarea')?.disabled).toBe(false);
     await waitFor(() => !surface.querySelector('.flower-workspace-sync'));
     expect(loadThread).toHaveBeenCalledTimes(readsBeforeExpansion);
@@ -102,7 +102,7 @@ describe('parent event synchronization boundaries', () => {
     await waitFor(() => Boolean(surface.querySelector('.flower-parent-event-disclosure')));
     expect(readParentEvents).not.toHaveBeenCalled();
     surface.querySelector<HTMLButtonElement>('.flower-parent-event-disclosure')!.click();
-    await waitFor(() => surface.querySelector('.flower-parent-event-body')?.textContent?.includes('Unable to load reports') ?? false);
+    await waitFor(() => surface.querySelector('.flower-parent-event-body')?.textContent?.includes('Unable to load report.') ?? false);
     await waitFor(() => !surface.querySelector('.flower-workspace-sync'));
     expect(surface.textContent).not.toContain(stopUnconfirmed);
     const editor = surface.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;

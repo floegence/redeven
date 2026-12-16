@@ -13,6 +13,7 @@ import { SUPPORTED_LOCALES } from './i18n/localeMeta';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import type { EnvAppTranslationKey } from './i18n';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
+import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 
 const touchCommands = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
 
@@ -426,9 +427,9 @@ it.each([292, 420, 960])('keeps event timestamps next to their content with one 
   const onOpenSource = vi.fn();
   const [name, setName] = createSignal('US Culture Sports');
   const dispose = render(() => <>
-    <ParentEventRow event={event('inline-completed', 'completed')} copy={copy} sourceName={name()} canOpenSource onOpenSource={onOpenSource} onDisclosureClick={() => {}} />
-    <ParentEventRow event={event('inline-report')} copy={copy} sourceName={name()} canOpenSource onOpenSource={onOpenSource} onDisclosureClick={() => {}} />
-    <ParentEventRow event={event('inline-unavailable', 'failed')} copy={copy} sourceName={name()} canOpenSource={false} onOpenSource={onOpenSource} onDisclosureClick={() => {}} />
+    <ParentEventRow event={event('inline-completed', 'completed')} copy={copy} sourceName={name()} canOpenSource onOpenSource={onOpenSource} />
+    <ParentEventRow event={event('inline-report')} copy={copy} sourceName={name()} canOpenSource onOpenSource={onOpenSource} />
+    <ParentEventRow event={event('inline-unavailable', 'failed')} copy={copy} sourceName={name()} canOpenSource={false} onOpenSource={onOpenSource} />
   </>, host);
   onTestFinished(() => { dispose(); host.remove(); });
   const checkGeometry = () => {
@@ -460,39 +461,50 @@ it.each([292, 420, 960])('keeps event timestamps next to their content with one 
   await page.screenshot({ element: host, path: '__screenshots__/parent-events/inline-time-' + width + '.png' });
 });
 
-it('expands the original report in place without repeating its preview', async () => {
+it('uses one tool-height header with separate navigation and whole-row disclosure targets', async () => {
   await page.viewport(700, 850);
   const host = document.createElement('div'); host.style.width = '620px'; document.body.append(host);
   const message = 'Verified source dates\n' + 'Complete findings with original formatting.\n'.repeat(12);
-  const onDisclosureClick = vi.fn();
+  const onOpenSource = vi.fn();
   const dispose = render(() => <ParentEventRow event={{ ...event('report'), message }} copy={copy}
-    sourceName="Research" canOpenSource onOpenSource={() => {}} onDisclosureClick={onDisclosureClick} />, host);
+    sourceName="Research" canOpenSource onOpenSource={onOpenSource} />, host);
   onTestFinished(() => { dispose(); host.remove(); });
   const disclosure = host.querySelector<HTMLButtonElement>('.flower-parent-event-disclosure')!;
-  const content = document.getElementById(disclosure.getAttribute('aria-controls')!);
-  expect(content).not.toBeNull();
-  expect(content!.textContent).toBe(message);
-  const collapsed = content!.getBoundingClientRect();
-  expect(content!.scrollHeight).toBeGreaterThan(collapsed.height);
+  const source = host.querySelector<HTMLButtonElement>('.flower-parent-event-source')!;
+  const heading = host.querySelector<HTMLElement>('.flower-parent-event-heading')!;
+  const body = () => document.getElementById(disclosure.getAttribute('aria-controls')!);
+  const box = heading.getBoundingClientRect();
+  expect(host.getBoundingClientRect().height).toBe(32);
+  expect(host.textContent).not.toContain(copy.events.read);
+  expect(disclosure.getAttribute('aria-label')).toContain(copy.events.read);
+  expect(body()).toBeNull();
+  await userEvent.click(source);
+  source.focus(); await userEvent.keyboard('{Enter}');
+  expect(onOpenSource).toHaveBeenCalledTimes(2);
   expect(disclosure.getAttribute('aria-expanded')).toBe('false');
-  disclosure.click(); disclosure.focus();
-  expect(document.getElementById(disclosure.getAttribute('aria-controls')!)).toBe(content);
+  for (const selector of ['.flower-parent-event-avatar', 'time']) {
+    const rect = heading.querySelector(selector)!.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    expect(hit?.closest('button')).toBe(disclosure);
+  }
+  const target = document.elementFromPoint(box.right - 10, box.top + box.height / 2);
+  expect(target).toBe(disclosure);
+  (target as HTMLElement).click(); disclosure.focus();
+  await expect.poll(() => body()?.dataset.state).toBe('open');
+  expect(body()!.textContent).toBe(message);
   expect(host.textContent!.split('Verified source dates')).toHaveLength(2);
-  expect(content!.getBoundingClientRect().top).toBe(collapsed.top);
-  expect(content!.getBoundingClientRect().height).toBeGreaterThan(collapsed.height);
-  expect(content!.scrollHeight).toBeLessThanOrEqual(content!.clientHeight + 1);
-  expect(getComputedStyle(content!).userSelect).toBe('text');
-  const actions = host.querySelector<HTMLElement>('.flower-parent-event-actions')!;
-  expect(actions.getBoundingClientRect().top).toBeGreaterThanOrEqual(content!.getBoundingClientRect().bottom);
-  expect(onDisclosureClick).toHaveBeenLastCalledWith(content);
+  expect(body()!.getBoundingClientRect().top).toBe(box.bottom);
+  expect(body()!.scrollHeight).toBeLessThanOrEqual(body()!.clientHeight + 1);
+  expect(getComputedStyle(body()!.firstElementChild!).userSelect).toBe('text');
+  expect(disclosure.getAttribute('aria-label')).toContain(copy.events.collapse);
   expect(document.activeElement).toBe(disclosure);
   await page.screenshot({ element: host, path: '__screenshots__/parent-events/expanded-in-place.png' });
-  disclosure.click();
-  expect(document.getElementById(disclosure.getAttribute('aria-controls')!)).toBe(content);
+  await userEvent.keyboard('{Space}');
   expect(disclosure.getAttribute('aria-expanded')).toBe('false');
-  expect(content!.getBoundingClientRect().height).toBe(collapsed.height);
-  expect(host.textContent!.split('Verified source dates')).toHaveLength(2);
-  expect(onDisclosureClick).toHaveBeenLastCalledWith(disclosure);
+  await expect.poll(body).toBeNull();
+  expect(host.getBoundingClientRect().height).toBe(32);
+  expect(host.textContent).not.toContain('Verified source dates');
+  expect(onOpenSource).toHaveBeenCalledTimes(2);
 });
 
 it.each(['mouse', 'keyboard'] as const)('keeps the report start visible on %s expansion and the action stable on collapse', async input => {
@@ -510,10 +522,9 @@ it.each(['mouse', 'keyboard'] as const)('keeps the report start visible on %s ex
     loadThread: vi.fn(async () => ({ ...base, current: { ...base.current, parent_events: events } })) },
   { focusThreadRequest: { request_id: 'focus-disclosure', thread_id: 'parent' } });
   runtime.style.height = '780px';
-  await waitFor(() => Boolean(runtime.querySelector('[data-parent-event="event-66"] [data-parent-event-body]')));
+  await waitFor(() => Boolean(runtime.querySelector('[data-parent-event="event-66"] .flower-parent-event-disclosure')));
   const viewport = runtime.querySelector<HTMLElement>('.flower-chat-transcript')!;
   const row = runtime.querySelector<HTMLElement>('[data-parent-event="event-66"]')!;
-  const content = row.querySelector<HTMLElement>('[data-parent-event-body]')!;
   const disclosure = row.querySelector<HTMLButtonElement>('.flower-parent-event-disclosure')!;
   await waitFor(() => viewport.getAttribute('data-flower-tail-preparing') !== 'true');
   const settle = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -522,10 +533,8 @@ it.each(['mouse', 'keyboard'] as const)('keeps the report start visible on %s ex
   viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, bubbles: true }));
   row.scrollIntoView({ block: 'center', behavior: 'instant' });
   await settle();
-  expect(content.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top);
-  expect(content.getBoundingClientRect().top).toBeLessThan(viewport.getBoundingClientRect().bottom);
-  let contentTop = 0, actionTop = 0;
-  const capturePosition = () => { contentTop = content.getBoundingClientRect().top; actionTop = disclosure.getBoundingClientRect().top; };
+  let actionTop = 0;
+  const capturePosition = () => { actionTop = disclosure.getBoundingClientRect().top; };
   disclosure.addEventListener(input === 'mouse' ? 'pointerdown' : 'keydown', capturePosition);
   const activate = async () => {
     if (input === 'mouse') await userEvent.click(disclosure);
@@ -534,15 +543,81 @@ it.each(['mouse', 'keyboard'] as const)('keeps the report start visible on %s ex
   };
   await activate();
   expect(disclosure.getAttribute('aria-expanded')).toBe('true');
-  expect(Math.abs(content.getBoundingClientRect().top - contentTop)).toBeLessThanOrEqual(1);
+  await expect.poll(() => row.querySelector<HTMLElement>('.flower-activity-inline-details')?.dataset.state).toBe('open');
+  const content = row.querySelector<HTMLElement>('[data-parent-event-body]')!;
+  expect(Math.abs(disclosure.getBoundingClientRect().top - actionTop)).toBeLessThanOrEqual(1);
   expect(content.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top);
   expect(content.getBoundingClientRect().top).toBeLessThan(viewport.getBoundingClientRect().bottom);
   expect(viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight).toBeGreaterThan(100);
   expect(row.textContent!.split('Verified source dates')).toHaveLength(2);
   await activate();
   expect(disclosure.getAttribute('aria-expanded')).toBe('false');
+  await expect.poll(() => row.querySelector('[data-parent-event-body]')).toBeNull();
+  await settle();
   expect(Math.abs(disclosure.getBoundingClientRect().top - actionTop)).toBeLessThanOrEqual(1);
   expect(document.activeElement).toBe(disclosure);
+});
+
+it.each([true, false])('displays the exact published report with the receipt in the current event page: %s', async inPage => {
+  const receipt = { ...event('published-report'), canonical_ordinal: 8 };
+  const message = 'Verified findings\n  完整原文 <source> & details.';
+  const parent = thread({ thread_id: 'parent', messages: [] });
+  const detail = { thread_id: parent.thread_id, first_event_id: receipt.id, last_event_id: receipt.id, events: [receipt] };
+  const history = publishedTranscript(parent, [
+    { key: { kind: 'receipt', id: receipt.id }, receipt, revision: 1, created_at: receipt.received_at },
+  ], 0, { current: { parent_events: inPage ? detail : undefined } });
+  const read = vi.fn(async () => ({ ...detail, events: [{ ...receipt, message }] }));
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), ...history, listThreads: async () => [parent], readParentEvents: read },
+    { focusThreadRequest: { request_id: 'published-report', thread_id: parent.thread_id } });
+  const selector = '[data-flower-reading-node] [data-parent-event="published-report"]';
+  await waitFor(() => Boolean(runtime.querySelector(selector)));
+  const row = runtime.querySelector(selector)!;
+  const toggle = row.querySelector<HTMLButtonElement>('.flower-parent-event-disclosure')!;
+  expect(read).not.toHaveBeenCalled();
+  toggle.click();
+  const body = () => row.querySelector('[data-parent-event-body]');
+  await expect.poll(() => body()?.getAttribute('aria-busy')).toBe('false');
+  expect(read).toHaveBeenCalledWith('parent', { action: 'read', event_id: receipt.id }, expect.any(AbortSignal));
+  expect(body()?.textContent).toBe(message);
+  toggle.click();
+  await expect.poll(body).toBeNull();
+  toggle.click();
+  await expect.poll(() => body()?.textContent).toBe(message);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(runtime.querySelectorAll('[data-parent-event]')).toHaveLength(1);
+});
+
+it.each(['empty', 'failure'])('keeps the published report open through a slow read, %s and explicit retry', async outcome => {
+  const receipt = { ...event('retry-report'), canonical_ordinal: 8 };
+  const parent = thread({ thread_id: 'fork', messages: [] });
+  const history = publishedTranscript(parent, [
+    { key: { kind: 'receipt', id: receipt.id }, receipt, revision: 1, created_at: receipt.received_at },
+  ], 0);
+  const response = (message: string) => ({ thread_id: parent.thread_id, first_event_id: receipt.id, last_event_id: receipt.id,
+    events: [{ ...receipt, message }] });
+  let settle!: () => void;
+  const read = vi.fn().mockImplementationOnce(() => new Promise((resolve, reject) => {
+    settle = () => outcome === 'empty' ? resolve(response('  \n')) : reject(new Error('Read failed'));
+  })).mockResolvedValue(response('Recovered report'));
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), ...history, listThreads: async () => [parent], readParentEvents: read },
+    { focusThreadRequest: { request_id: 'retry-report', thread_id: parent.thread_id } });
+  await waitFor(() => Boolean(runtime.querySelector('.flower-parent-event-disclosure')));
+  const toggle = runtime.querySelector<HTMLButtonElement>('.flower-parent-event-disclosure')!;
+  toggle.click();
+  await waitFor(() => read.mock.calls.length === 1);
+  const body = runtime.querySelector('[data-parent-event-body]')!;
+  expect(body.getAttribute('aria-busy')).toBe('true');
+  expect(body.textContent).toBe(DEFAULT_FLOWER_SURFACE_COPY.chat.history.loading);
+  settle();
+  await expect.poll(() => body.getAttribute('aria-busy')).toBe('false');
+  expect(body.textContent).toContain(outcome === 'empty' ? copy.events.unavailable : copy.events.reportFailed);
+  const retry = body.querySelector('button')!;
+  expect(retry.textContent).toBe(copy.detailRetry);
+  await userEvent.click(retry);
+  await expect.poll(() => body.textContent).toBe('Recovered report');
+  expect(document.activeElement).toBe(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(read.mock.calls.map(args => args.slice(0, 2))).toEqual(Array(2).fill(['fork', { action: 'read', event_id: receipt.id }]));
 });
 
 it('shows reports and terminal events with child avatars in the parent transcript before opening the dropdown', async () => {
@@ -729,9 +804,9 @@ it('keeps report actions readable and non-overlapping in every shipped locale', 
     const host = document.createElement('div'); host.style.width = '292px'; document.body.append(host);
     const dispose = render(() => <>
       <ParentEventRow event={{ ...event('localized'), message: 'Finding\nComplete report' }}
-        copy={localized} sourceName="Research" canOpenSource onOpenSource={() => {}} onDisclosureClick={() => {}} />
+        copy={localized} sourceName="Research" canOpenSource onOpenSource={() => {}} />
       {(['completed', 'failed', 'timed_out', 'input_required', 'approval_required', 'interrupted', 'cancelled'] as const).map(kind =>
-        <ParentEventRow event={event('localized-' + kind, kind)} copy={localized} sourceName="Research" canOpenSource onOpenSource={() => {}} onDisclosureClick={() => {}} />)}
+        <ParentEventRow event={event('localized-' + kind, kind)} copy={localized} sourceName="Research" canOpenSource onOpenSource={() => {}} />)}
     </>, host);
     try {
       const disclosure = host.querySelector<HTMLButtonElement>('.flower-parent-event-disclosure')!;
@@ -759,8 +834,8 @@ for (const theme of ['light', 'dark']) it('keeps report actions inline and event
   onTestFinished(() => document.documentElement.classList.remove(theme));
   const host = document.createElement('div'); host.style.width = '320px'; document.body.append(host);
   const dispose = render(() => <>
-    <ParentEventRow event={{ ...event('report'), message: 'A verified finding\n' + 'Complete report '.repeat(500) }} copy={copy} sourceName="Power Research Verification" canOpenSource onOpenSource={() => {}} onDisclosureClick={() => {}} />
-    <ParentEventRow event={event('failed', 'failed')} copy={copy} sourceName="Power Research Verification" canOpenSource onOpenSource={() => {}} onDisclosureClick={() => {}} />
+    <ParentEventRow event={{ ...event('report'), message: 'A verified finding\n' + 'Complete report '.repeat(500) }} copy={copy} sourceName="Power Research Verification" canOpenSource onOpenSource={() => {}} />
+    <ParentEventRow event={event('failed', 'failed')} copy={copy} sourceName="Power Research Verification" canOpenSource onOpenSource={() => {}} />
   </>, host);
   onTestFinished(() => { dispose(); host.remove(); });
   const disclosure = host.querySelector<HTMLButtonElement>('.flower-parent-event-disclosure')!;
@@ -775,6 +850,7 @@ for (const theme of ['light', 'dark']) it('keeps report actions inline and event
   expect(host.querySelector('[data-parent-event-body]')?.textContent?.length).toBeGreaterThan(7000);
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth + 1);
   disclosure.click();
+  await expect.poll(() => host.querySelector('[data-parent-event-body]')).toBeNull();
   await page.screenshot({ element: host, path: '__screenshots__/parent-events/' + theme + '.png' });
 });
 

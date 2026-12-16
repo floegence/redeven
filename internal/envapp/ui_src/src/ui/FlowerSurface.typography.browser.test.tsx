@@ -55,7 +55,7 @@ async function mount() {
   const runtime = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [source], loadThread: async () => liveBootstrap(source), loadSubagentDetail: async () => detail },
     { focusThreadRequest: { request_id: 'typography', thread_id: source.thread_id } });
   runtime.style.height = '950px';
-  await waitFor(() => Boolean(runtime.querySelector('[data-parent-event-body]')) && Boolean(runtime.querySelector('[data-flower-activity-item-id="query"]')));
+  await waitFor(() => Boolean(runtime.querySelector('.flower-parent-event-disclosure')) && Boolean(runtime.querySelector('[data-flower-activity-item-id="query"]')));
   element(runtime, '[data-flower-activity-item-id="query"] [data-flower-disclosure-trigger]').click();
   element(runtime, '.flower-parent-event-disclosure').click();
   element(runtime, '[data-flower-activity-item-id="error"] [data-flower-disclosure-trigger]').click();
@@ -88,7 +88,7 @@ const roles = [
   ['.flower-chat-md-block p', 14, 24.5], ['.flower-chat-md-block table', 13, 20],
   ['.flower-activity-inline-title', 13, 18], ['.flower-activity-inline-duration', 13, 18],
   ['.flower-activity-error-message', 13, 21], ['.flower-activity-inline-details', 12, 20], ['.flower-activity-preview-text', 12, 20],
-  ['.flower-parent-event-heading', 12, 18], ['.flower-parent-event-body', 13, 21], ['.flower-parent-event-action', 12, 18],
+  ['.flower-parent-event-heading', 13, 18], ['.flower-parent-event-body', 13, 21], ['.flower-parent-event-disclosure', 13, 18],
 ] as const;
 it('keeps prose at 14px with smaller tables and consistent tool/report roles in the real surface', async () => {
   await page.viewport(1280, 1000); theme('porcelain-light'); const runtime = await mount();
@@ -106,7 +106,12 @@ it('keeps prose at 14px with smaller tables and consistent tool/report roles in 
     expect(getComputedStyle(element(row, '.flower-activity-inline-icon')).color, state).toBe(getComputedStyle(title).color);
     expect(getComputedStyle(title).color, state).not.toBe(getComputedStyle(element(runtime, '.flower-chat-md-block p')).color);
   }
-  expect(getComputedStyle(element(runtime, '.flower-activity-inline-row-running .flower-activity-inline-title')).fontWeight).toBe('500');
+  const reportHeading = element(runtime, '.flower-parent-event-heading');
+  const toolTitle = element(runtime, '[data-flower-activity-item-id="query"] .flower-activity-inline-title');
+  for (const property of ['fontSize', 'lineHeight', 'fontWeight', 'color'] as const) {
+    expect(getComputedStyle(reportHeading)[property]).toBe(getComputedStyle(toolTitle)[property]);
+  }
+  expect(getComputedStyle(element(runtime, '.flower-activity-inline-row-running .flower-activity-inline-title')).fontWeight).toBe('400');
   expect(getComputedStyle(element(runtime, 'table code')).fontSize).toBe('12.48px');
   expect(getComputedStyle(element(runtime, 'td')).paddingTop).toBe('8px');
   expect(getComputedStyle(element(runtime, 'td + td')).paddingLeft).toBe('12px');
@@ -118,6 +123,8 @@ it('keeps prose at 14px with smaller tables and consistent tool/report roles in 
   expect(document.activeElement).toBe(trigger); expect(getComputedStyle(trigger).outlineStyle).toBe('solid');
   expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(32);
   await media.emulateTouchInput(true); expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  expect(element(runtime, '.flower-parent-event-disclosure').getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  expect(source.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 });
 it('emphasizes only confirmed running tools and quiets them when the canonical result arrives', async () => {
   await page.viewport(1100, 1000); theme('porcelain-light');
@@ -142,7 +149,8 @@ it('emphasizes only confirmed running tools and quiets them when the canonical r
   const prose = element(runtime, '.flower-chat-md-block p');
   expect(getComputedStyle(prose).fontWeight).toBe('500');
   expect(getComputedStyle(title).fontSize).toBe('13px');
-  expect(getComputedStyle(title).fontWeight).toBe('500');
+  // Running rows keep their metrics while the color and shimmer convey activity.
+  expect(getComputedStyle(title).fontWeight).toBe('400');
   expect(getComputedStyle(title).color).toBe(getComputedStyle(prose).color);
   const running = fixture.current();
   fixture.replace({ ...running, view_version: running.view_version + 1, activity: 'idle', last_outcome: 'completed', run_progress: undefined,

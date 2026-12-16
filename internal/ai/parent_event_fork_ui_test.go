@@ -229,7 +229,24 @@ func TestFlowerForkParentEventsUI(t *testing.T) {
 				http.Error(w, "Injected fork detail failure", http.StatusServiceUnavailable)
 				return
 			}
-			value, err := f.service.GetFlowerThreadDetail(r.Context(), meta, id)
+			var request FlowerHistoryRequest
+			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+				fail(err)
+				return
+			}
+			value, err := f.service.GetFlowerThreadHistory(r.Context(), meta, id, request)
+			if err != nil {
+				fail(err)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(value)
+		case "page":
+			var request FlowerNodePageInput
+			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+				fail(err)
+				return
+			}
+			value, err := f.service.GetFlowerNodePage(r.Context(), meta, id, request)
 			if err != nil {
 				fail(err)
 				return

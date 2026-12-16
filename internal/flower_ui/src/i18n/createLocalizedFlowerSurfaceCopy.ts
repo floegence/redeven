@@ -1087,6 +1087,8 @@ function createLocalizedFlowerSubagentsCopy(i18n: FlowerSurfaceTranslator): Flow
       open: t(i18n, k('events.open')),
       more: t(i18n, k('events.more')),
       report: t(i18n, k('events.report')),
+      reportFailed: t(i18n, k('events.reportFailed')),
+      unavailable: t(i18n, k('events.unavailable')),
       input: t(i18n, k('events.input')),
       approval: t(i18n, k('events.approval')),
       interrupted: t(i18n, k('events.interrupted')),

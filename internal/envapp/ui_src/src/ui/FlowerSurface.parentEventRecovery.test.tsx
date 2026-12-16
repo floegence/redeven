@@ -28,6 +28,23 @@ it('keeps empty and collapsed event pages idle without requesting bodies', async
   expect(reading.events()).toHaveLength(1); expect(reading.failed()).toBe(false); expect(reading.busy()).toBe(false);
   expect(read).not.toHaveBeenCalled();
 });
+it('shares a published report outside the event page and evicts it only after the last consumer releases it', async () => {
+  const message = '表'.repeat(180_000);
+  const read = vi.fn(async () => body('published', message));
+  const { reading } = mount(read, { thread_id: 'parent', events: [] });
+  const first = reading.retainBody('published');
+  const second = reading.retainBody('published');
+  await flush();
+  first();
+  expect(reading.body('published')).toMatchObject({ status: 'ready', message });
+  expect(read).toHaveBeenCalledTimes(1);
+  second();
+  expect(reading.body('published')).toBeUndefined();
+  const reopen = reading.retainBody('published');
+  await flush();
+  expect(read).toHaveBeenCalledTimes(2);
+  reopen();
+});
 it('retains visible demand when the reader becomes unavailable and resumes when restored', async () => {
   vi.useFakeTimers();
   let finish!: (value: FlowerParentEventPage) => void;

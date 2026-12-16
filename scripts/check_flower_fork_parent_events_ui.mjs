@@ -48,22 +48,32 @@ try {
   const sourceCard = page.locator('[data-thread-id="' + setup.source + '"]');
   await sourceCard.locator('.flower-thread-card-menu-button').waitFor();
   const process = page.locator('.flower-turn-summary-button');
-  await process.waitFor();
   const assertOrder = async () => assert.equal(await page.evaluate(() => {
     const user = document.querySelector('[data-flower-message-role="user"], .flower-chat-message-user');
     const summary = document.querySelector('.flower-turn-summary-button');
     return Boolean(user && summary && (user.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING));
   }), true, 'summary must follow the user message');
-  await assertOrder();
-  if (await process.getAttribute('aria-expanded') === 'false') await process.click();
-  for (const sequence of await page.locator('.flower-tool-sequence-toggle').all()) {
-    if (await sequence.getAttribute('aria-expanded') === 'false') await sequence.click();
-  }
-  const sourceBody = page.locator('[data-parent-event-kind="report"] [data-parent-event-body]');
-  await page.locator('[data-parent-event-kind="report"] .flower-parent-event-disclosure').click();
-  await sourceBody.waitFor();
-  await page.waitForFunction(expected => document.querySelector('[data-parent-event-kind="report"] [data-parent-event-body]')?.textContent === expected, setup.report);
-  assert.equal(await sourceBody.textContent(), setup.report);
+  const row = page.locator('[data-flower-reading-node] [data-parent-event-kind="report"]');
+  const disclosure = row.locator('.flower-parent-event-disclosure');
+  const body = row.locator('[data-parent-event-body]');
+  const revealReport = async () => {
+    await process.waitFor();
+    await assertOrder();
+    if (await process.getAttribute('aria-expanded') === 'false') await process.click();
+    for (const sequence of await page.locator('.flower-tool-sequence-toggle').all()) {
+      if (await sequence.getAttribute('aria-expanded') === 'false') await sequence.click();
+    }
+    await disclosure.waitFor();
+  };
+  const assertReport = async () => {
+    await row.locator('.flower-activity-inline-details[data-state="open"]').waitFor();
+    await body.filter({ hasText: setup.report }).waitFor();
+    assert.equal(await body.textContent(), setup.report);
+    assert.ok(await body.evaluate(element => element.getBoundingClientRect().height > 0));
+  };
+  await revealReport();
+  await disclosure.click();
+  await assertReport();
   await api('arm');
   await sourceCard.hover();
   await sourceCard.locator('.flower-thread-card-menu-button').click();
@@ -76,27 +86,18 @@ try {
   await page.locator('.flower-thread-load-error').waitFor({ state: 'detached' });
   assert.equal(await page.locator('.flower-thread-load-error').count(), 0);
   assert.equal(await page.locator('.flower-composer textarea').isEnabled(), true);
-  await process.waitFor();
-  await assertOrder();
-  if (await process.getAttribute('aria-expanded') === 'false') await process.click();
-  for (const sequence of await page.locator('.flower-tool-sequence-toggle').all()) {
-    if (await sequence.getAttribute('aria-expanded') === 'false') await sequence.click();
-  }
-  const body = page.locator('[data-parent-event-kind="report"] [data-parent-event-body]');
-  assert.equal(await page.locator('[data-parent-event-kind="report"] .flower-parent-event-disclosure').getAttribute('aria-expanded'), 'false', 'a fork owns its disclosure choice independently of its source');
-  await page.locator('[data-parent-event-kind="report"] .flower-parent-event-disclosure').click();
-  await body.waitFor();
-  await page.waitForFunction(() => { const body = document.querySelector('[data-parent-event-kind="report"] [data-parent-event-body]'); return body?.getAttribute('aria-busy') === 'false' && /couldn.t|failed|unable/i.test(body.textContent ?? ''); });
-  const retryReport = page.locator('[data-parent-event-kind="report"] .flower-parent-event-disclosure');
-  await retryReport.click(); await retryReport.click();
-  await page.waitForFunction(expected => document.querySelector('[data-parent-event-kind="report"] [data-parent-event-body]')?.textContent === expected, setup.report);
-  assert.equal(await body.textContent(), setup.report);
-  const row = page.locator('[data-parent-event-kind="report"]');
+  await revealReport();
+  assert.equal(await disclosure.getAttribute('aria-expanded'), 'false', 'a fork owns its disclosure choice independently of its source');
+  await disclosure.click();
+  await body.getByText('Unable to load report.', { exact: true }).waitFor();
+  assert.equal(await body.getAttribute('aria-busy'), 'false');
+  await body.getByRole('button', { name: 'Retry', exact: true }).click();
+  await assertReport();
   assert.equal(await row.locator('button.flower-parent-event-source, .flower-parent-event-open').count(), 0);
-  const disclosure = row.locator('.flower-parent-event-disclosure');
   assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
   await disclosure.click();
   assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+  await body.waitFor({ state: 'detached' });
   assert.equal(await page.locator('.flower-error-card').count(), 0);
   const before = await api('counts');
   assert.equal(before.forks, 1);
@@ -104,30 +105,19 @@ try {
   assert.equal(before.child_requests, 2);
   await api('restart');
   await page.goto(url + '/?thread=' + forkID);
-  await process.waitFor();
-  await assertOrder();
-  if (await process.getAttribute('aria-expanded') === 'false') await process.click();
-  for (const sequence of await page.locator('.flower-tool-sequence-toggle').all()) {
-    if (await sequence.getAttribute('aria-expanded') === 'false') await sequence.click();
-  }
-  await page.locator('[data-parent-event-kind="report"] .flower-parent-event-disclosure').click();
-  await body.waitFor();
-  await page.waitForFunction(expected => document.querySelector('[data-parent-event-kind="report"] [data-parent-event-body]')?.textContent === expected, setup.report);
-  assert.equal(await body.textContent(), setup.report);
+  await revealReport();
   await disclosure.click();
+  await assertReport();
+  await disclosure.click();
+  await body.waitFor({ state: 'detached' });
   await page.locator('[data-thread-id="' + setup.source + '"] .flower-thread-card-select-button').click();
   await page.waitForFunction(id => document.querySelector('main')?.getAttribute('data-flower-selected-thread-id') === id, setup.source);
   await page.locator('[data-thread-id="' + forkID + '"] .flower-thread-card-select-button').click();
   await page.waitForFunction(id => document.querySelector('main')?.getAttribute('data-flower-selected-thread-id') === id, forkID);
-  await process.waitFor();
-  if (await process.getAttribute('aria-expanded') === 'false') await process.click();
-  for (const sequence of await page.locator('.flower-tool-sequence-toggle').all()) {
-    if (await sequence.getAttribute('aria-expanded') === 'false') await sequence.click();
-  }
-  await disclosure.waitFor();
+  await revealReport();
   assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
   await disclosure.click();
-  await page.waitForFunction(expected => document.querySelector('[data-parent-event-kind="report"] [data-parent-event-body]')?.textContent === expected, setup.report);
+  await assertReport();
   const after = await api('counts');
   assert.equal(after.forks, 1);
   assert.equal(after.parent_requests, before.parent_requests);

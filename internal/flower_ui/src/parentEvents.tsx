@@ -1,11 +1,11 @@
-import { batch, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js';
-import { AlertCircle, Check, ChevronDown, Clock, XCircle } from '@floegence/floe-webapp-core/icons';
+import { batch, Match, Show, Switch, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js';
+import { AlertCircle, Check, ChevronRight, Clock, XCircle } from '@floegence/floe-webapp-core/icons';
 import type { FlowerParentEvent, FlowerParentEventPage, FlowerParentEventQuery } from './contracts/flowerSurfaceContracts';
 import type { FlowerSubagentsCopy } from './copy';
 import { SubagentAvatar } from './SubagentAvatar';
-import { HistoryReadPending } from './FlowerHistoryLoading';
+import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
 import { hasSelectedRange } from './flowerSelection';
-import { validateParentEventPage } from './parentEventPage';
+import { MissingReportBodyError, validateParentEventPage } from './parentEventPage';
 import { createActivityReadQueue } from './activityReadQueue';
 import { FlowerReadDeadlineError, withFlowerReadDeadline } from './requestDeadline';
 import { recoverHistoryRead } from './historyReadRecovery';
@@ -13,8 +13,17 @@ import { historyReadingSelection } from './historyReadingWindow';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import { retainKeyedItems } from './presentationIdentity';
 import { FlowerMessageTime } from './FlowerMessageTime';
+import { FlowerFailureRetry } from './FlowerInlineFailure';
 
 type ParentEventReader = (threadID: string, query: FlowerParentEventQuery, signal?: AbortSignal) => Promise<FlowerParentEventPage>;
+
+type ReportBody = Readonly<
+  { status: 'reading' | 'failed' | 'unavailable' } | { status: 'ready'; message: string; bytes: number }
+>;
+
+function readyReport(message: string): ReportBody {
+  return { status: 'ready', message, bytes: new TextEncoder().encode(message).length };
+}
 
 type EventReadRequest = Readonly<{ threadID: string; query: FlowerParentEventQuery;
   completionKey?: string; intervalQueries?: readonly FlowerParentEventQuery[]; replaceInterval?: boolean; tailFirst?: number }>;
@@ -36,32 +45,40 @@ export function createParentEventReading(props: Readonly<{
   const [coverageRevision, setCoverageRevision] = createSignal(0);
   const neighbors = new Map<string, { before?: string; after?: string; beforeOrdinal?: number; afterOrdinal?: number; leaf?: string }>();
   const [beforeCursor, setBeforeCursor] = createSignal('');
-  const [bodies, setBodies] = createSignal<Readonly<Record<string, FlowerParentEvent>>>({});
   const detailQueue = createActivityReadQueue();
   const pageQueue = createActivityReadQueue();
-  const demanded = new Map<string, { scope: AbortController; consumers: Set<object>; status: 'reading' | 'failed' | 'ready'; accessed: number }>();
+  // Published receipts can be outside the retained event pages. Keep the text
+  // and its read state together for the lifetime of the queried thread.
+  const demanded = new Map<string, { scope: AbortController; consumers: Set<object>; body: ReportBody; accessed: number }>();
   const [detailRevision, setDetailRevision] = createSignal(0);
+  const body = (id: string) => { detailRevision(); return demanded.get(id)?.body; };
   let accessSequence = 0;
-  const pruneBodies = () => setBodies(previous => {
-    const next = { ...previous };
-    let bytes = Object.values(next).reduce((sum, event) => sum + new TextEncoder().encode(event.message ?? '').length, 0);
-    const candidates = Object.keys(next).filter(id => !demanded.get(id)?.consumers.size)
-      .sort((a, b) => (demanded.get(a)?.accessed ?? 0) - (demanded.get(b)?.accessed ?? 0));
-    for (const id of candidates) {
-      if (Object.keys(next).length <= 64 && bytes <= (512 << 10)) break;
-      bytes -= new TextEncoder().encode(next[id].message ?? '').length;
-      delete next[id]; demanded.delete(id);
+  const pruneBodies = () => {
+    let bytes = 0;
+    const candidates: string[] = [];
+    for (const [id, owner] of demanded) {
+      if (owner.body.status !== 'ready') continue;
+      bytes += owner.body.bytes;
+      if (!owner.consumers.size) candidates.push(id);
     }
-    return next;
-  });
+    if (demanded.size <= 64 && bytes <= (512 << 10)) return;
+    candidates.sort((a, b) => demanded.get(a)!.accessed - demanded.get(b)!.accessed);
+    for (const id of candidates) {
+      if (demanded.size <= 64 && bytes <= (512 << 10)) break;
+      const value = demanded.get(id)!.body;
+      if (value.status === 'ready') bytes -= value.bytes;
+      demanded.delete(id);
+    }
+    setDetailRevision(value => value + 1);
+  };
   const readBody = async (id: string) => {
     const owner = demanded.get(id);
     const reader = props.read;
     if (!owner || !owner.consumers.size) return;
-    if (!reader) { owner.status = 'failed'; setDetailRevision(value => value + 1); return; }
+    if (!reader) { owner.body = { status: 'failed' }; setDetailRevision(value => value + 1); return; }
     const threadID = props.threadID;
     const signal = owner.scope.signal;
-    owner.status = 'reading'; setDetailRevision(value => value + 1);
+    owner.body = { status: 'reading' }; setDetailRevision(value => value + 1);
     try {
       const query = { action: 'read' as const, event_id: id };
       const result = validateParentEventPage(await recoverHistoryRead(() => detailQueue.run(JSON.stringify([threadID, id]), signal,
@@ -69,11 +86,15 @@ export function createParentEventReading(props: Readonly<{
           props.timeoutMessage ?? 'Event read timed out.', transportSignal, 0)), signal), threadID, query);
       signal.throwIfAborted();
       if (demanded.get(id) !== owner || props.threadID !== threadID) return;
-      owner.status = 'ready'; owner.accessed = ++accessSequence;
-      setBodies(previous => ({ ...previous, [id]: result.events[0] }));
+      const report = result.events[0];
+      if (report.kind !== 'report' || !report.message) throw new MissingReportBodyError();
+      owner.body = readyReport(report.message);
+      owner.accessed = ++accessSequence;
       pruneBodies();
-    } catch {
-      if (!signal.aborted && demanded.get(id) === owner) owner.status = 'failed';
+    } catch (error) {
+      if (!signal.aborted && demanded.get(id) === owner) {
+        owner.body = { status: error instanceof MissingReportBodyError ? 'unavailable' : 'failed' };
+      }
     } finally { if (demanded.get(id) === owner) setDetailRevision(value => value + 1); }
   };
   const releaseBodies = () => {
@@ -123,9 +144,10 @@ export function createParentEventReading(props: Readonly<{
   const currentPage = createMemo(() => props.page);
   const hasReceipts = createMemo(() => Boolean(currentPage()?.first_event_id));
   const readingInterval = createMemo(() => hasReceipts() ? props.interval : undefined);
-  const events = createMemo<readonly FlowerParentEvent[]>(previous => retainKeyedItems(previous, retained().map(event => ({
-    ...event, ...(bodies()[event.id]?.message !== undefined ? { message: bodies()[event.id].message } : {}),
-  })), event => event.id));
+  const events = createMemo<readonly FlowerParentEvent[]>(previous => retainKeyedItems(previous, retained().map(event => {
+    const detail = body(event.id);
+    return detail?.status === 'ready' ? { ...event, message: detail.message } : event;
+  }), event => event.id));
   const rows = () => [...(props.scroll?.viewport()?.querySelectorAll<HTMLElement>('[data-parent-event]') ?? [])];
   const protectedIDs = () => {
     const bounds = props.scroll?.viewport()?.getBoundingClientRect();
@@ -490,7 +512,7 @@ export function createParentEventReading(props: Readonly<{
       cancelRefresh();
       for (const [id, owner] of demanded) {
         owner.scope.abort(); owner.scope = new AbortController();
-        if (owner.consumers.size && owner.status !== 'ready') void readBody(id);
+        if (owner.consumers.size && owner.body.status !== 'ready') void readBody(id);
       }
     }
     untrack(() => {
@@ -498,7 +520,6 @@ export function createParentEventReading(props: Readonly<{
         if (threadID !== previousThread || page?.first_event_id !== previousFirst) setInitialReady(!align);
         cancelRefresh();
         neighbors.clear(); direction = undefined;
-        if (Object.keys(bodies()).length) setBodies({});
         if (retained().length) setRetained([]);
         if (gaps().length) setGaps([]);
         setBeforeCursor(''); setCursor('');
@@ -608,24 +629,39 @@ export function createParentEventReading(props: Readonly<{
       });
       setCompletionRevision(value => value + 1);
     },
-    retainBody: (id: string) => {
+    retainBody: (id: string, inline?: string) => {
       const consumer = {};
       let owner = demanded.get(id);
-      if (!owner || owner.scope.signal.aborted) {
-        owner = { scope: new AbortController(), consumers: new Set(), status: bodies()[id]?.message !== undefined || currentPage()?.events.some(event => event.id === id && event.message !== undefined) ? 'ready' : 'reading', accessed: ++accessSequence };
+      if (!owner) {
+        const message = inline ?? currentPage()?.events.find(event => event.id === id)?.message;
+        owner = { scope: new AbortController(), consumers: new Set(), accessed: 0,
+          body: message?.trim() ? readyReport(message) : { status: 'reading' } };
         demanded.set(id, owner);
       }
       owner.consumers.add(consumer);
       owner.accessed = ++accessSequence;
-      if (owner.consumers.size === 1 && owner.status !== 'ready') void readBody(id);
+      if (owner.consumers.size === 1) {
+        if (owner.body.status === 'ready') setDetailRevision(value => value + 1);
+        else void readBody(id);
+      }
       const current = owner;
       return () => {
         current.consumers.delete(consumer);
-        if (!current.consumers.size && current.status !== 'ready') { current.scope.abort(); if (demanded.get(id) === current) demanded.delete(id); }
-        pruneBodies();
+        if (current.consumers.size || demanded.get(id) !== current) return;
+        if (current.body.status !== 'ready') {
+          current.scope.abort();
+          demanded.delete(id);
+          setDetailRevision(value => value + 1);
+        } else pruneBodies();
       };
     },
-    bodyState: (id: string) => { detailRevision(); return demanded.get(id)?.status; }, busy: () => state().status === 'reading', failed: () => state().status === 'failed',
+    body,
+    bodyState: (id: string) => body(id)?.status,
+    retryBody: (id: string) => {
+      const status = demanded.get(id)?.body.status;
+      if (status === 'failed' || status === 'unavailable') void readBody(id);
+    },
+    busy: () => state().status === 'reading', failed: () => state().status === 'failed',
     recovering: () => { const current = state(); return refreshFailure() || current.status !== 'idle' && current.failure !== undefined; },
     timedOut: () => { const current = state(); return current.status !== 'idle' && current.failure === 'timeout'; },
     retry: () => { const current = state(); return current.status === 'failed' ? read(current.request) : Promise.resolve(); },
@@ -646,29 +682,69 @@ export function parentEventLabel(event: FlowerParentEvent, copy: FlowerSubagents
 
 export function ParentEventRow(props: Readonly<{
   event: FlowerParentEvent; copy: FlowerSubagentsCopy; sourceName: string;
-  canOpenSource: boolean; onOpenSource: () => void; onDisclosureClick: (title: HTMLElement) => void;
+  canOpenSource: boolean; onOpenSource: () => void;
   expanded: boolean; onExpandedChange: (expanded: boolean) => void;
-  visible?: boolean; connection?: number; retainBody?: (id: string) => () => void;
-  bodyState?: 'reading' | 'failed' | 'ready'; loadingLabel?: string;
-
+  visible?: boolean; loadingLabel?: string; scroll?: FlowerScrollTailController;
+  reading?: Pick<ReturnType<typeof createParentEventReading>, 'retainBody' | 'body' | 'retryBody'>;
 }>) {
-  const open = () => props.expanded;
   const report = () => props.event.kind === 'report';
-  const message = () => props.event.message ?? '';
-  let reportBody!: HTMLDivElement;
-  createEffect(on([() => props.expanded, () => props.visible, () => props.connection, () => props.event.id], () => {
-    if (!props.expanded || props.visible === false || props.event.kind !== 'report') return;
-    const release = props.retainBody?.(props.event.id);
-    if (release) onCleanup(release);
-  }));
+  const bodyID = () => 'flower-parent-event-body-' + encodeURIComponent(props.event.parent_thread_id + ':' + props.event.id);
+  let trigger!: HTMLButtonElement;
+  const ReportDetails = () => {
+    const scroll = props.scroll;
+    const detail = createMemo(() => props.reading?.body(props.event.id));
+    const message = createMemo(() => {
+      const value = detail();
+      if (value?.status === 'ready') return value.message;
+      return props.event.message?.trim() ? props.event.message : undefined;
+    });
+    const loading = () => !message() && (detail()?.status === 'reading' || (!detail() && Boolean(props.reading)));
+    createEffect(on([() => props.expanded, () => props.visible, () => props.event.id], () => {
+      if (!props.expanded || props.visible === false) return;
+      const release = props.reading?.retainBody(props.event.id, props.event.message);
+      if (release) onCleanup(release);
+    }));
+    const motion = createFlowerActivityDisclosureMotion(() => props.expanded, {
+      reducedMotion: scroll && (() => scroll.isPreparing() || scroll.reducedMotionPreferred()),
+      adaptive: true,
+      resizeKey: () => detail()?.status,
+      onLayoutFrame: scroll?.measureAfterLayout,
+      onMotionEnd: () => scroll?.finishDisclosure(trigger),
+    });
+    onCleanup(() => scroll?.releaseDisclosure(trigger));
+    return <Show when={motion.mounted()}>
+      <div ref={motion.bindViewport} class="flower-activity-inline-details" id={bodyID()} inert={!props.expanded}
+        data-state={motion.state()} style={{ height: motion.height() }}>
+        <div ref={motion.bindContent} class="flower-activity-inline-details-content flower-parent-event-body"
+          data-parent-event-body={props.event.id} aria-busy={loading()}>
+          <Switch>
+            <Match when={message()}>{text => text()}</Match>
+            <Match when={loading()}><span role="status" class="flower-parent-event-loading">{props.loadingLabel}</span></Match>
+            <Match when={props.expanded && props.visible !== false}>
+              <div class="flower-inline-failure" role="status">
+                <div class="flower-error-actions">
+                  <span>{detail()?.status === 'failed' ? props.copy.events.reportFailed : props.copy.events.unavailable}</span>
+                  <Show when={props.reading}>
+                    <FlowerFailureRetry onClick={() => {
+                      trigger.focus({ preventScroll: true });
+                      props.reading?.retryBody(props.event.id);
+                    }}>{props.copy.detailRetry}</FlowerFailureRetry>
+                  </Show>
+                </div>
+              </div>
+            </Match>
+          </Switch>
+        </div>
+      </div>
+    </Show>;
+  };
   return <article class="flower-parent-event" data-parent-event={props.event.id} data-parent-event-kind={props.event.kind}>
-    <div class="flower-parent-event-heading">
+    <div class="flower-parent-event-heading flower-activity-inline-button" classList={{ 'flower-activity-inline-button-static': !report() }}>
       <SubagentAvatar threadID={props.event.source_thread_id} class="flower-parent-event-avatar" />
-      <Show when={report()}><span class="flower-parent-event-type">{props.copy.events.report}</span></Show>
-      <Show when={props.canOpenSource} fallback={<span class="flower-parent-event-source" title={props.sourceName}>{props.sourceName}</span>}>
+      <Show when={props.canOpenSource} fallback={<span class="flower-parent-event-source" title={props.event.source_thread_id}>{props.sourceName}</span>}>
         <button type="button" class="flower-parent-event-source" title={props.sourceName} onClick={props.onOpenSource}>{props.sourceName}</button>
       </Show>
-      <Show when={!report()}>
+      <Show when={report()} fallback={<>
         <span class="flower-parent-event-status">
           <Show when={props.event.kind === 'completed'} fallback={
             <Show when={props.event.kind === 'cancelled'} fallback={
@@ -679,28 +755,21 @@ export function ParentEventRow(props: Readonly<{
           }><Check aria-hidden="true" /></Show>
           {parentEventLabel(props.event, props.copy)}
         </span>
+        <FlowerMessageTime timestamp={props.event.received_at} />
+      </>}>
+        <button ref={trigger} type="button" class="flower-parent-event-disclosure" data-flower-disclosure-trigger
+          aria-label={props.sourceName + ' · ' + (props.expanded ? props.copy.events.collapse : props.copy.events.read)}
+          aria-expanded={props.expanded} aria-controls={bodyID()}
+          onClick={() => {
+            props.scroll?.activateDisclosure(trigger);
+            props.onExpandedChange(!props.expanded);
+          }}>
+          <span>{props.copy.events.report}</span>
+          <FlowerMessageTime timestamp={props.event.received_at} />
+          <ChevronRight class="flower-activity-inline-chevron h-3.5 w-3.5" aria-hidden="true" />
+        </button>
       </Show>
-      <FlowerMessageTime timestamp={props.event.received_at} />
     </div>
-    <Show when={report()}>
-      <div class="flower-parent-event-report">
-        <Show when={message() || open()}>
-          <div ref={reportBody} id={`flower-parent-event-body-${encodeURIComponent(props.event.parent_thread_id + ':' + props.event.id)}`}
-            class="flower-parent-event-body" data-parent-event-body={props.event.id} data-expanded={open()} aria-busy={props.bodyState === 'reading'}>{message() || (props.bodyState === 'failed' ? props.copy.events.readFailed : <Show when={props.visible !== false && props.bodyState === 'reading'}><HistoryReadPending>{props.loadingLabel}</HistoryReadPending></Show>)}</div>
-        </Show>
-        <div class="flower-parent-event-actions">
-          <Show when={report()}>
-            <button type="button" class="flower-parent-event-action flower-parent-event-disclosure" data-flower-disclosure-trigger aria-expanded={open()}
-              aria-controls={`flower-parent-event-body-${encodeURIComponent(props.event.parent_thread_id + ':' + props.event.id)}`}
-              onClick={event => {
-                props.onDisclosureClick(open() || !reportBody ? event.currentTarget : reportBody);
-                props.onExpandedChange(!open());
-              }}>
-              {open() ? props.copy.events.collapse : props.copy.events.read}<ChevronDown aria-hidden="true" />
-            </button>
-          </Show>
-        </div>
-      </div>
-    </Show>
+    <Show when={report()}><ReportDetails /></Show>
   </article>;
 }

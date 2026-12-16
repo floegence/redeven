@@ -31,7 +31,13 @@ const adapter = createRuntimeFlowerSurfaceAdapter({
   resolveHandler: defaults.resolveHandler,
   transport: {
     listThreads: () => api('list'),
-    loadThread: threadID => api('detail', threadID),
+    loadThread: threadID => api('detail', threadID, { reading_tail: true }),
+    loadHistory: (threadID, input) => api('detail', threadID, input),
+    reading: {
+      page: (threadID, input) => api('page', threadID, input),
+      locate: unavailable,
+      details: unavailable,
+    },
     forkThread: (threadID, input) => api('fork', threadID, input),
     readParentEvents: (threadID, query) => api('read', threadID, query),
     loadSubagentDetail: unavailable,

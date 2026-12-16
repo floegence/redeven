@@ -31,6 +31,8 @@ const kinds = new Set(['report', 'completed', 'failed', 'cancelled', 'interrupte
 const identityFields = ['id', 'parent_thread_id', 'source_thread_id', 'source_turn_id', 'source_run_id', 'source_entry_id'] as const;
 const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && value === value.trim();
 
+export class MissingReportBodyError extends Error {}
+
 export function validateParentEventPage(value: unknown, threadID: string, query?: FlowerParentEventQuery): FlowerParentEventPage {
   const invalid = (): never => { throw new Error('Flower contract error: invalid parent event page.'); };
   if (!value || typeof value !== 'object' || Array.isArray(value)) return invalid();
@@ -66,7 +68,9 @@ export function validateParentEventPage(value: unknown, threadID: string, query?
       || typeof event.admitted !== 'boolean' || (event.resolved !== undefined && typeof event.resolved !== 'boolean')
       || (event.message !== undefined && typeof event.message !== 'string') || seen.has(event.id as string)) return invalid();
     if (['parent_turn_id', 'reason_code', 'interaction_id'].some(field => event[field] !== undefined && !nonempty(event[field]))) return invalid();
-    if (query?.action === 'read' && event.kind === 'report' && (typeof event.message !== 'string' || !event.message.trim())) return invalid();
+    if (query?.action === 'read' && event.kind === 'report' && (typeof event.message !== 'string' || !event.message.trim())) {
+      throw new MissingReportBodyError('Flower contract error: missing report body.');
+    }
     if (ordinalQuery && (event.canonical_ordinal === undefined
       || query?.after_ordinal && Number(event.canonical_ordinal) <= query.after_ordinal
       || query?.before_ordinal && Number(event.canonical_ordinal) >= query.before_ordinal)) return invalid();

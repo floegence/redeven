@@ -14682,14 +14682,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const event = () => (entry() as Extract<FlowerTimelineEntry, { type: 'parent_event' }>).event;
         const source = () => event().parent_thread_id === selectedThreadID()
           ? selectedSubagentItems().find(item => item.threadID === event().source_thread_id) : undefined;
-        return <ParentEventRow loadingLabel={copy().chat.history.loading} visible={visible()} connection={liveSyncState().connectionEpoch} retainBody={receiptReading.retainBody} bodyState={receiptReading.bodyState(event().id)} event={event()} copy={subagentsCopy()} sourceName={source() ? subagentRowTitle(source()!) : event().source_thread_id}
+        return <ParentEventRow loadingLabel={copy().chat.history.loading} visible={visible()} scroll={viewportScope}
+          reading={receiptReading} event={event()} copy={subagentsCopy()} sourceName={source() ? subagentRowTitle(source()!) : subagentsCopy().activity.labels.subagent}
           expanded={expandedDetails[detailDisclosureKey(thread()?.thread_id ?? event().parent_thread_id, 'report', event().id)] === true}
           onExpandedChange={expanded => setExpandedDetails(detailDisclosureKey(thread()?.thread_id ?? event().parent_thread_id, 'report', event().id), expanded)}
-          canOpenSource={Boolean(source())} onOpenSource={() => { const item = source(); if (item) openSubagentDetail(item); }}
-          onDisclosureClick={title => {
-            viewportScope.activateDisclosure(title);
-            requestTranscriptAnimationFrame(() => viewportScope.finishDisclosure(title));
-          }} />;
+          canOpenSource={Boolean(source())} onOpenSource={() => { const item = source(); if (item) openSubagentDetail(item); }} />;
       }
     }
   };
