@@ -368,22 +368,21 @@ it.each([false, true])('presents the final answer without replaying completed ti
   push([tool('history', 'success'), tool('last', 'success'), { id: 'final', kind: 'assistant',
     turn_id: 'turn', run_id: 'run', ordinal: 3, text: 'Completed the search.' }], [], true);
   await waitFor(() => root.textContent!.includes('Completed the search.'));
-  // The child turn retains its direct tool rows inside the folded process.
-  const last = title(root, 'last');
-  if (child) {
-    expect(last).toBeTruthy();
-    expect(reveals(last!)).toHaveLength(0);
-  } else expect(last).toBeUndefined();
+  expect(title(root, 'last')).toBeUndefined();
   await waitFor(() => Boolean(root.querySelector('.flower-turn-summary-button')));
   const turn = root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
   await expect.poll(() => turn.getAttribute('aria-expanded')).toBe('false');
-  if (child) {
-    expect(last!.closest('[inert]')).not.toBeNull();
-    await userEvent.click(turn);
-    await expect.poll(() => last!.closest('[inert]')).toBeNull();
-    expect(title(root, 'last')).toBe(last);
-    expect(reveals(last!)).toHaveLength(0);
-  }
+  await userEvent.click(turn);
+  await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-toggle')));
+  const group = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
+  await expect.poll(() => group.closest('[inert]')).toBeNull();
+  expect(group.getAttribute('aria-expanded')).toBe('false');
+  expect(title(root, 'last')).toBeUndefined();
+  await userEvent.click(group);
+  await waitFor(() => Boolean(title(root, 'last')));
+  const last = title(root, 'last')!;
+  await expect.poll(() => last.closest('[inert]')).toBeNull();
+  expect(reveals(last)).toHaveLength(0);
 });
 
 it('finishes the first tool title even when an empty conversation completes in one snapshot', async () => {
