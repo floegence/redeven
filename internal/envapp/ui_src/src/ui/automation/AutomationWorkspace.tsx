@@ -446,6 +446,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       Object.values(jsonErrors()).some(Boolean),
   );
   const runnable = createMemo(() => !!flow()?.published_version && flow()?.published_revision === flow()?.revision && !dirty() && !conflict() && !starterSession());
+  const canActivateTrigger = createMemo(() => runnable() && canEdit());
   const versionLabel = () => conflict() ? actionCopy().changedElsewhere : dirty() ? t("dirty") : runnable() ? `${t("published")} · v${flow()?.published_version}` : flow()?.published_version ? versionCopy().unpublished : starterSession() ? versionCopy().draft : versionCopy().saved;
   const filtered = createMemo(() =>
     flows().filter(
@@ -1261,10 +1262,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const draftKey = (id: string, version: number) => props.storageKey + ':automation-input:' + id + ':' + version;
   const [unconfirmed, setUnconfirmed] = createSignal<RunIntent | null>(null);
   createEffect(on(() => flow()?.id, id => setUnconfirmed(id ? readUIStorageJSON<RunIntent | null>(pendingKey(id), null) : null)));
-  function pendingSummary() {
-    const intent = unconfirmed()!;
+  const pendingSummary = createMemo(() => {
+    const intent = unconfirmed();
+    if (!intent) return undefined;
     return [t('runtime.unknown'), 'v' + intent.version, intent.entry, JSON.stringify(intent.input)?.slice(0, 140)].filter(Boolean).join(' · ');
-  }
+  });
   async function runNow(provided?: { entry: string; input: unknown }) {
     const current = flow();
     if (!current || !props.canWrite || !ready()) return;
@@ -2282,7 +2284,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         </details>
                       </Show>
 </>}>
-                        <AutomationControlEditor taskConnections={stepConnections()} discard={key => clearJSONDrafts(field => field === `generic:${key}`)} draftValue={field => jsonDrafts()[`${[...scope(), selected()].join("/")}:generic:${field}`]} onDraft={(field, value) => setJSONDrafts(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: value }))} onValidity={(field, invalid) => setJSONErrors(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: invalid }))} node={inspectedNode()!} nodes={scopedNodes()} disabled={!canEdit()} t={t} onChange={patchNode} onOpenBlock={() => enterBlock(selected())} expanded={expandedBlocks().has(canvasID())} canActivate={runnable() && canEdit()} prepareLabel={conflict() ? versionCopy().review : versionCopy().publish} onPrepare={() => conflict() ? void action(reviewChanges) : openGrant()} earlierPlan={flow()?.trigger_states?.[selected()]?.version !== flow()?.published_version && !!flow()?.trigger_states?.[selected()]?.enabled} triggerEnabled={!!flow()?.trigger_states?.[selected()]?.enabled} onTrigger={enabled => void action(async () => {
+                        <AutomationControlEditor taskConnections={stepConnections()} discard={key => clearJSONDrafts(field => field === `generic:${key}`)} draftValue={field => jsonDrafts()[`${[...scope(), selected()].join("/")}:generic:${field}`]} onDraft={(field, value) => setJSONDrafts(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: value }))} onValidity={(field, invalid) => setJSONErrors(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: invalid }))} node={inspectedNode()!} nodes={scopedNodes()} disabled={!canEdit()} t={t} onChange={patchNode} onOpenBlock={() => enterBlock(selected())} expanded={expandedBlocks().has(canvasID())} canActivate={canActivateTrigger()} prepareLabel={conflict() ? versionCopy().review : versionCopy().publish} onPrepare={() => conflict() ? void action(reviewChanges) : openGrant()} earlierPlan={flow()?.trigger_states?.[selected()]?.version !== flow()?.published_version && !!flow()?.trigger_states?.[selected()]?.enabled} triggerEnabled={!!flow()?.trigger_states?.[selected()]?.enabled} onTrigger={enabled => void action(async () => {
                           await togglePlan(inspectedNode()!.id, enabled);
                         })} />
                       </Show>
@@ -2791,7 +2793,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           <Show when={!starterSession()}><AutomationVersions open={versionsOpen()} ready={ready()} workflow={flow()!} draft={draft()!} boundary={boundary()} locale={i18n.locale()} t={t} storageKey={props.storageKey}
             busy={busy()} dirty={dirty()} canRestore={canEdit() && !conflict()} prepareLabel={conflict() ? versionCopy().review : actionCopy().saveFirst} canPrepare={canEdit() && (dirty() || conflict())} onPrepare={() => void action(async () => { if (conflict()) { setVersionsOpen(false); await reviewChanges(); } else await save(); })} onClose={() => setVersionsOpen(false)} onRestore={version => action(() => restoreVersion(version))}/></Show>
           <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}>
-          <AutomationRunInput draftKey={flow() && draftKey(flow()!.id, flow()!.published_version)} pending={unconfirmed() ? pendingSummary() : undefined} onCheck={() => void action(runNow)} open={runInputOpen()} busy={busy()} error={error()} definition={draft()} t={t} requiredMessage={actionCopy().requiredInput} onClose={() => setRunInputOpen(false)} onRun={(entry, input) => void action(() => runNow({ entry, input }))} />
+          <AutomationRunInput draftKey={flow() && draftKey(flow()!.id, flow()!.published_version)} pending={pendingSummary()} onCheck={() => void action(runNow)} open={runInputOpen()} busy={busy()} error={error()} definition={draft()} t={t} requiredMessage={actionCopy().requiredInput} onClose={() => setRunInputOpen(false)} onRun={(entry, input) => void action(() => runNow({ entry, input }))} />
           </DialogPlacementProvider>
 
         </div>

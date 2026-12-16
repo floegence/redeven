@@ -1735,6 +1735,7 @@ it.each([1440, 390])("edits daily trigger settings without a second schedule sur
 });
 
 it("collects typed manual input and previews actual run files", async () => {
+  const warnings = vi.spyOn(console, "warn");
   state.saved = { ...starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work"), title: "Morning research", input_schema: { type: "object", properties: { topic: { type: "string", title: "Topic" }, limit: { type: "integer", title: "Limit", default: 5 } }, required: ["topic"] } };
   state.saved.nodes = state.saved.nodes.slice(0, 2);
   state.publishedVersion = state.publishedRevision = 1;
@@ -1757,6 +1758,7 @@ it("collects typed manual input and previews actual run files", async () => {
   document.documentElement.classList.add("dark");
   await new Promise(resolve => requestAnimationFrame(resolve));
   await page.screenshot({ path: "__screenshots__/managed-run-file-preview-dark.png" });
+  expect(warnings.mock.calls.filter(([message]) => String(message).includes("computations created outside"))).toEqual([]);
 });
 
 it("preserves run input drafts and makes defaults and cleared optional fields match the submitted input", async () => {
@@ -3626,6 +3628,7 @@ it("explains a missing required run choice instead of disabling the submit actio
   await expect.element(page.getByRole("alert")).toHaveTextContent("Complete the required fields to run. Region");expect(submitted).toBe(false);
 });
 it("takes an unpublished trigger directly to publication without enabling it",async()=>{
+  const warnings = vi.spyOn(console, "warn");
   versionFixture();state.publishedVersion=state.publishedRevision=0;state.versions=[];
   await mount(1200,true,false);
   await page.getByRole("button",{name:"Scheduled",exact:true}).click();
@@ -3634,6 +3637,7 @@ it("takes an unpublished trigger directly to publication without enabling it",as
   await page.getByRole("dialog",{name:"Publish version",exact:true}).getByRole("button",{name:"Publish version",exact:true}).click();
   await expect.poll(()=>state.publishedVersion).toBe(1);
   expect(state.schedule).toBeUndefined();expect(state.runRequest).toBeUndefined();
+  expect(warnings.mock.calls.filter(([message]) => String(message).includes("computations created outside"))).toEqual([]);
 });
 it("takes empty workflow run history to publication before a first run",async()=>{
   versionFixture();state.publishedVersion=state.publishedRevision=0;state.versions=[];
