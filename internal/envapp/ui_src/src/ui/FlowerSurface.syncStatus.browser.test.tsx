@@ -74,6 +74,8 @@ it.each([['zh-CN', 1280, true], ['en-US', 320, false], ['de-DE', 390, true]] as 
     await waitFor(() => attempts === 2 && !surface.querySelector('.flower-thread-load-error') && Boolean(surface.querySelector('[data-flower-message-id]')));
     const restored = surface.querySelector('.flower-workspace-sync');
     if (restored) expect(restored.getAttribute('data-restored')).toBe('true');
+    // The browser pointer can still be over the notice after a viewport resize.
+    await userEvent.hover(editor);
     await waitFor(() => !surface.querySelector('.flower-workspace-sync'), 5000);
     expect(surface.querySelector('.flower-model-status-sync')).toBeNull();
     expect(surface.querySelector('.flower-composer textarea')).toBe(editor);
@@ -177,8 +179,15 @@ it.each([['zh-CN', 320, false], ['en-US', 1100, true], ['de-DE', 390, true]] as 
     expect(restored.textContent).toContain(copy.chat.syncRestored);
     expect(restored).toBe(status);
     expect(document.activeElement).toBe(restored.querySelector('.flower-sync-details-toggle'));
+    await userEvent.hover(restored);
     editor.focus();
-    restored.dispatchEvent(new MouseEvent('mouseleave'));
+    if (width === 390) {
+      // A real hover must retain the notice past its 2.6 s dismissal timer.
+      await new Promise(resolve => setTimeout(resolve, 2800));
+      expect(restored.isConnected).toBe(true);
+      expect(restored.matches(':hover')).toBe(true);
+    }
+    await userEvent.hover(editor);
     await waitFor(() => !surface.querySelector('.flower-workspace-sync'), 5000);
     expect(surface.querySelector('.flower-model-status-sync')).toBeNull();
     expect(surface.querySelector('.flower-composer textarea')).toBe(editor);
