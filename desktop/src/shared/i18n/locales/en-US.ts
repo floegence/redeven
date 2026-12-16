@@ -2235,6 +2235,8 @@ export const enUS = {
     memberRemoved: "Membership was removed. Ask a Gateway administrator for a new invitation.",
   },
   connectionDialog: {
+    addEnvironment: 'Add environment',
+    optionalName: 'Name (optional)',
     newEnvironmentTitle: 'New Environment',
     editEnvironmentTitle: 'Edit Environment',
     environmentType: 'Environment Type',

@@ -663,11 +663,58 @@ describe('settings entry asynchronous isolation', () => {
     expect(accessEditor().value).toBe('25000');
     expect(h.settings.save).not.toHaveBeenCalled(); expect(h.settings.load).toHaveBeenCalledTimes(1);
   });
+  it('keeps the type picker stable and restores each creation draft without carrying a Gateway choice to another target', async () => {
+    const h = await mount(async () => success);
+    button('SSH').click(); await settle();
+    const dialog = document.querySelector('[role=dialog]')!;
+    const type = (label: string) => [...dialog.querySelectorAll<HTMLButtonElement>('[role=radio]')].find(node => node.ariaLabel === label)!;
+    const ssh = type('SSH Host');
+    expect(dialog.textContent).not.toContain('Gateway');
+    expect(dialog.querySelector('[role=switch]')).toBeNull();
+    input('ssh-settings-ssh_destination', 'staging');
+    input('ssh-settings-ssh_port', '2222');
+    button('Advanced settings').click(); await settle();
+    const gateway = () => dialog.querySelector<HTMLInputElement>('#new-environment-gateway');
+    gateway()!.click();
+    input('ssh-settings-connect_timeout_seconds', '0');
+    type('Redeven URL').click(); await settle();
+    expect(ssh.isConnected).toBe(true);
+    button('Advanced settings').click(); await settle();
+    expect(gateway()).toBeNull();
+    input('environment-url', 'http://127.0.0.1:24000/');
+    ssh.click(); await settle();
+    expect(document.querySelector<HTMLInputElement>('#ssh-settings-ssh_port')!.value).toBe('2222');
+    button('Add environment').click(); await settle();
+    expect(document.activeElement?.id).toBe('ssh-settings-connect_timeout_seconds');
+    expect(gateway()!.checked).toBe(true);
+    expect(h.performAction).not.toHaveBeenCalled();
+    type('Redeven URL').click(); await settle();
+    button('Add environment').click(); await settle();
+    expect(h.performAction).toHaveBeenCalledWith(expect.objectContaining({ kind: 'upsert_environment_registration',
+      registration: expect.objectContaining({ label: '127.0.0.1:24000', auto_runtime_probe_enabled: false }) }));
+    await vi.waitFor(() => expect(document.querySelector('#environment-url')).toBeNull());
+  });
+  it('saves a single destination with defaults and starts Gateway setup only on explicit opt-in', async () => {
+    const h = await mount(async () => success);
+    button('SSH').click(); await settle();
+    input('ssh-settings-ssh_destination', 'fixture-host');
+    button('Advanced settings').click(); await settle();
+    document.querySelector<HTMLInputElement>('#new-environment-gateway')!.click();
+    button('Add environment').click();
+    await vi.waitFor(() => expect(document.querySelector('[role=dialog]')?.textContent).toContain('Add Gateway access'));
+    expect(h.performAction).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'upsert_environment_registration', registration: expect.objectContaining({
+        label: 'fixture-host', auto_runtime_probe_enabled: false,
+        host_access: expect.objectContaining({ ssh: expect.objectContaining({ auth_mode: 'key_agent', ssh_port: null }) }),
+      }),
+    }));
+    expect(h.performAction.mock.calls.some(([request]) => request.kind === 'manage_runtime_gateway')).toBe(false);
+  });
   it('uses the shared SSH form and validation for creation', async () => {
     const h = await mount(async () => success);
     button('SSH').click(); await settle();
     input('ssh-settings-ssh_destination', 'new-host'); input('ssh-settings-label', 'Created');
-    button('Save changes').click(); await settle();
+    button('Add environment').click(); await settle();
     expect(h.performAction).toHaveBeenCalledWith(expect.objectContaining({ kind: 'upsert_environment_registration', registration: expect.objectContaining({ label: 'Created' }) }));
   });
 

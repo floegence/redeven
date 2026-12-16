@@ -3000,6 +3000,8 @@
     "memberRemoved": "Участник удалён. Запросите новое приглашение у администратора Gateway."
   },
   "connectionDialog": {
+    "addEnvironment": "Добавить окружение",
+    "optionalName": "Название (необязательно)",
     "newEnvironmentTitle": "Новая среда",
     "editEnvironmentTitle": "Редактировать среду",
     "environmentType": "Тип среды",

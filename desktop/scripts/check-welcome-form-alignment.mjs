@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
 import { createSSHSettingsPreviewServer } from './ssh-settings-preview.mjs';
 
-const output = fileURLToPath(new URL('../dist/welcome-form-alignment-acceptance/', import.meta.url));
+const output = process.env.FLOEGENCE_TEST_REPORTS || fileURLToPath(new URL('../dist/welcome-form-alignment-acceptance/', import.meta.url));
 await mkdir(output, { recursive: true });
 const server = await createSSHSettingsPreviewServer(0, ['ssh-settings.html', 'environment-endpoints.html', 'environment-settings.html']);
 await server.watcher.close();
@@ -86,8 +86,8 @@ try {
       const baseline = await fieldGeometry(input); aligned(baseline, name);
       const label = await page.locator('#ssh-settings-label').boundingBox();
       const port = await page.locator('#ssh-settings-ssh_port').boundingBox();
-      const authentication = await page.getByRole('radiogroup', { name: 'Authentication' }).boundingBox();
-      assert.ok(Math.abs(port.x - baseline.x) <= 1 && Math.abs(authentication.x - baseline.x) <= 1, `${name}: numeric and segmented controls share the input column's left edge`);
+      const authentication = await page.locator('#ssh-settings-auth_mode').boundingBox();
+      assert.ok(Math.abs(port.x - baseline.x) <= 1 && Math.abs(authentication.x - baseline.x) <= 1, `${name}: port and authentication share the input column's left edge`);
       assert.ok(Math.abs(baseline.right - label.x - label.width) <= 1, `${name}: name and SSH destination share their right edge`);
       await input.fill('gzc');
       const node = await input.elementHandle();
@@ -117,7 +117,7 @@ try {
     await context.close();
   }
   for (const locale of ['en-US', 'zh-CN', 'de-DE']) for (const width of [1280, 390]) {
-    const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: width === 390, reducedMotion: 'reduce' });
+    const context = await browser.newContext({ viewport: { width, height: 740 }, hasTouch: width === 390, reducedMotion: width === 390 ? 'reduce' : 'no-preference' });
     const page = await context.newPage(); observe(page);
     const i18n = createDesktopI18n(locale);
     await page.addInitScript(({ snapshot, locale }) => {
@@ -126,8 +126,12 @@ try {
       window.redevenDesktopLanguage = { getSnapshot: () => language, setPreference: () => language, subscribe: () => () => {} };
     }, { snapshot: mixedEnvironmentFixture().snapshot, locale });
     await page.goto(`${report.url}environment-settings.html`);
-    await page.getByRole('button', { name: i18n.t('environmentCenter.newEnvironmentTitle'), exact: true }).click();
-    const dialog = page.getByRole('dialog');
+    await page.locator('.redeven-new-environment-card').getByRole('button', { name: i18n.t('environmentCenter.newEnvironmentTitle'), exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: i18n.t('connectionDialog.newEnvironmentTitle'), exact: true });
+    const picker = dialog.getByRole('radiogroup', { name: i18n.t('connectionDialog.environmentType') });
+    const originalPicker = await picker.elementHandle();
+    const advanced = dialog.getByRole('button', { name: i18n.t('sshSettings.advanced'), exact: true });
+    const submit = dialog.getByRole('button', { name: i18n.t('connectionDialog.addEnvironment'), exact: true });
     for (const kind of ['sshHost', 'sshContainer']) {
       await dialog.getByRole('radio', { name: i18n.t(`connectionDialog.${kind}`), exact: true }).click();
       const input = page.locator(kind === 'sshHost' ? '#ssh-settings-ssh_destination' : '#environment-ssh-destination');
@@ -135,6 +139,47 @@ try {
       const name = `create-${kind}-${locale}-${width}`;
       aligned(await fieldGeometry(input), name);
       assert.equal(await dialog.evaluate(element => element.scrollWidth > element.clientWidth + 1), false, `${name}: dialog overflow`);
+      assert.equal(await picker.evaluate((el, original) => el === original, originalPicker), true, name);
+      assert.equal(await advanced.getAttribute('aria-expanded'), 'false', name);
+      assert.equal(await dialog.getByRole('switch').count(), 0, name);
+      if (kind === 'sshHost') {
+        await input.fill('manual-target');
+        assert.equal(await input.getAttribute('aria-expanded'), 'false', 'Free text must leave the next field accessible');
+        await dialog.locator('#ssh-settings-auth_mode').click();
+        await page.getByRole('option', { name: i18n.t('sshSettings.password'), exact: true }).click();
+        await dialog.locator('#ssh-settings-ssh_password').waitFor();
+        await advanced.click();
+        const gateway = dialog.locator('#new-environment-gateway');
+        await dialog.locator('label:has(#new-environment-gateway)').click({ position: { x: 6, y: 10 } });
+        assert.equal(await gateway.isChecked(), true, 'Gateway label activates its switch');
+        const timeout = dialog.locator('#ssh-settings-connect_timeout_seconds');
+        await timeout.fill('0');
+        await advanced.click();
+        await submit.click();
+        await page.waitForFunction(() => {
+          const field = document.activeElement;
+          if (field?.id !== 'ssh-settings-connect_timeout_seconds') return false;
+          const rect = field.getBoundingClientRect();
+          const body = field.closest('[data-floe-dialog-body]').getBoundingClientRect();
+          return rect.top >= body.top && rect.bottom <= body.bottom && rect.width > 60;
+        });
+        assert.equal(await page.evaluate(() => window.settingsFixture.requests.length), 0, 'Invalid drafts never submit');
+      } else {
+        await input.fill('fixture');
+        await page.getByRole('option', { name: /fixture-dev/ }).click();
+        assert.equal(await dialog.locator('#environment-ssh-port').inputValue(), '2222');
+        const container = dialog.locator('#environment-container-picker');
+        await container.click();
+        const filter = page.getByRole('combobox', { name: i18n.t('connectionDialog.filterContainers') });
+        await filter.fill('database');
+        await page.getByRole('option', { name: /database/ }).waitFor();
+        await filter.press('Enter');
+        assert.equal(await container.textContent(), 'database');
+        assert.equal(await container.evaluate(element => document.activeElement === element), true);
+        await container.click();
+        await page.getByRole('option', { name: /web/ }).click();
+        assert.equal(await container.textContent(), 'web');
+      }
       if (locale === 'zh-CN') await page.screenshot({ path: `${output}/${name}.png` });
       report.cases.push(name);
     }

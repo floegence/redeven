@@ -43,6 +43,7 @@ import {
   Dropdown,
   Input,
   SegmentedControl,
+  SettingsDisclosure,
   Switch,
   Tag,
 } from '@floegence/floe-webapp-core/ui';
@@ -111,7 +112,7 @@ import {
 } from '@floegence/floe-webapp-core/icons';
 import { TopBarIconButton } from '@floegence/floe-webapp-core/layout';
 
-import { SSHEnvironmentSettingsForm } from './SSHEnvironmentSettingsForm';
+import { SSHEnvironmentSettingsForm, SSHSettingsFields } from './SSHEnvironmentSettingsForm';
 import { canOpenEnvironmentSettings, EnvironmentSettingsList } from './EnvironmentSettingsList';
 import { EnvironmentSettingsDialog, EnvironmentSettingsPanel, EnvironmentSettingsReveal } from './EnvironmentSettingsDialog';
 import { createEnvironmentSettingsController, environmentHasAccessSettings } from './environmentSettingsSession';
@@ -202,6 +203,8 @@ import type {
 } from '../shared/desktopRuntimeLifecycleProgress';
 import {
   DEFAULT_DESKTOP_SSH_AUTH_MODE,
+  normalizeDesktopSSHDestination,
+  normalizeDesktopSSHPort,
   DEFAULT_DESKTOP_SSH_BOOTSTRAP_STRATEGY,
   DEFAULT_DESKTOP_SSH_CONNECT_TIMEOUT_SECONDS,
   DEFAULT_DESKTOP_SSH_RUNTIME_ROOT,
@@ -272,6 +275,7 @@ import {
   type EnvironmentActionPresentation,
   type EnvironmentCenterTab,
   type EnvironmentPrimaryActionOverlayModel,
+  suggestConnectionLabel,
 } from './viewModel';
 import { buildEnvironmentLibraryDisplayGroups, environmentCloudSections, type EnvironmentLibraryDisplayGroup } from './environmentLibraryProjection';
 import {
@@ -1802,6 +1806,14 @@ function runtimeContainerOptionsRequestKey(state: ConnectionDialogState | Gatewa
     && state?.connection_kind !== 'local_container' && state?.connection_kind !== 'ssh_container') {
     return '';
   }
+  if (state.connection_kind === 'ssh_container_runtime' && state.mode === 'create') {
+    try {
+      normalizeDesktopSSHDestination(state.ssh_destination);
+      normalizeDesktopSSHPort(state.ssh_port);
+    } catch {
+      return '';
+    }
+  }
   const hostAccess = runtimeContainerHostAccessFromDialogState(state);
   if (!hostAccess) {
     return '';
@@ -2102,23 +2114,6 @@ function reconcileSSHPasswordDraft<T extends SSHPasswordDraftState>(
     ssh_password: '',
     ssh_password_mode: state.ssh_password_configured ? 'clear' : 'replace',
   };
-}
-
-function suggestConnectionLabel(state: ConnectionDialogState): string | null {
-  if (!state) return null;
-  switch (state.connection_kind) {
-    case 'ssh_environment': {
-      const dest = trimString(state.ssh_destination);
-      return dest === '' ? null : dest;
-    }
-    case 'local_container_runtime':
-    case 'ssh_container_runtime': {
-      const lbl = trimString(state.container_label);
-      return lbl === '' ? null : lbl;
-    }
-    case 'external_local_ui':
-      return null;
-  }
 }
 
 export function cloudPresetOptions(
@@ -2627,6 +2622,10 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
   const [gatewaySourceFilter, setGatewaySourceFilter] = createSignal('');
   const [gatewayQuery, setGatewayQuery] = createSignal('');
   const [joinGatewayAfterCreate, setJoinGatewayAfterCreate] = createSignal(false);
+  const otherCreationDrafts = new Map<ConnectionDialogKind, { state: NonNullable<ConnectionDialogState>; gateway: boolean }>();
+  createEffect(on(newConnectionState, state => {
+    if (!state) otherCreationDrafts.clear();
+  }));
   const [gatewayEnrollment, setGatewayEnrollment] = createSignal<{ environmentID: string; gatewayID?: string; visible: boolean } | null>(null);
   const gatewaySetupEnvironmentID = () => gatewayEnrollment()?.environmentID ?? '';
   const setGatewaySetupEnvironmentID = (environmentID: string) => setGatewayEnrollment(current => environmentID
@@ -3298,16 +3297,8 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
     const state = connectionState?.connection_kind === 'local_container_runtime' || connectionState?.connection_kind === 'ssh_container_runtime'
       ? connectionState
       : gatewayState?.connection_kind === 'local_container' || gatewayState?.connection_kind === 'ssh_container' ? gatewayState : null;
-    if (!state) {
-      setRuntimeContainerOptions([]);
-      setRuntimeContainerOptionsError('');
-      setRuntimeContainerOptionsKey('');
-      setRuntimeContainerOptionsLoading(false);
-      runtimeContainerOptionsRequestID += 1;
-      return;
-    }
     const key = runtimeContainerOptionsRequestKey(state);
-    if (key === '') {
+    if (!state || !key) {
       setRuntimeContainerOptions([]);
       setRuntimeContainerOptionsError('');
       setRuntimeContainerOptionsKey('');
@@ -3315,14 +3306,17 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
       runtimeContainerOptionsRequestID += 1;
       return;
     }
-    if (!force && runtimeContainerOptionsKey() === key) {
-      return;
+    if (!force && runtimeContainerOptionsKey() === key) return;
+    if (key !== runtimeContainerOptionsKey()) {
+      setRuntimeContainerOptions([]);
+      setRuntimeContainerOptionsKey(key);
     }
     const hostAccess = runtimeContainerHostAccessFromDialogState(state);
     if (!hostAccess) {
       return;
     }
     if (!props.runtime.launcher.listRuntimeContainers) {
+      setRuntimeContainerOptionsLoading(false);
       setRuntimeContainerOptions([]);
       setRuntimeContainerOptionsError(i18n().t('connectionDialog.containerListUnsupported'));
       setRuntimeContainerOptionsKey(key);
@@ -3412,7 +3406,19 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
       }
       return runtimeContainerOptionsRequestKey(gatewaySetupDialogState());
     },
-    () => {
+    key => {
+      const target = newConnectionState();
+      if (key && target?.connection_kind === 'ssh_container_runtime') {
+        // Invalidate the previous host immediately, but don't connect for every keystroke.
+        runtimeContainerOptionsRequestID += 1;
+        setRuntimeContainerOptionsKey('');
+        setRuntimeContainerOptions([]);
+        setRuntimeContainerOptionsError('');
+        setRuntimeContainerOptionsLoading(true);
+        const timeout = window.setTimeout(() => void refreshRuntimeContainerOptions(), 350);
+        onCleanup(() => window.clearTimeout(timeout));
+        return;
+      }
       void refreshRuntimeContainerOptions();
     },
   ));
@@ -3780,19 +3786,18 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
     setGatewaySetupDialogState(null);
     setControlPlaneDialogError('');
     setControlPlaneDialogState(null);
-    if (preferredKind === 'ssh_environment') {
-      setConnectionDialogState(createSSHConnectionDialogState('create', {
-        bootstrap_strategy: DEFAULT_DESKTOP_SSH_BOOTSTRAP_STRATEGY,
-      }));
-      return;
+    otherCreationDrafts.clear();
+    setConnectionDialogState(newConnectionDraft(preferredKind));
+  }
+
+  function newConnectionDraft(kind: ConnectionDialogKind) {
+    if (kind === 'ssh_environment') return createSSHConnectionDialogState('create');
+    if (kind === 'external_local_ui') {
+      return createExternalURLConnectionDialogState('create', {
+        external_local_ui_url: trimString(snapshot().suggested_remote_url),
+      });
     }
-    if (preferredKind === 'local_container_runtime' || preferredKind === 'ssh_container_runtime') {
-      setConnectionDialogState(createRuntimeContainerConnectionDialogState('create', preferredKind));
-      return;
-    }
-    setConnectionDialogState(createExternalURLConnectionDialogState('create', {
-      external_local_ui_url: trimString(snapshot().suggested_remote_url),
-    }));
+    return createRuntimeContainerConnectionDialogState('create', kind);
   }
 
   function gatewaySetupFocusForGateway(
@@ -4015,37 +4020,20 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
   }
 
   function switchConnectionDialogKind(kind: ConnectionDialogKind): void {
-    setConnectionDialogFieldErrors({});
-    setConnectionDialogState((current) => {
-      if (!current || current.mode !== 'create' || current.connection_kind === kind) {
-        return current;
-      }
-      const oldSuggested = suggestConnectionLabel(current);
-      const wasAutoFilled = oldSuggested !== null && trimString(current.label) === oldSuggested;
-      const label = wasAutoFilled ? '' : current.label;
-      const autoRuntimeProbeEnabled = connectionDialogAutoRuntimeProbeEnabled(current);
-      if (kind === 'ssh_environment') {
-        return createSSHConnectionDialogState('create', {
-          label,
-          bootstrap_strategy: DEFAULT_DESKTOP_SSH_BOOTSTRAP_STRATEGY,
-          auto_runtime_probe_enabled: autoRuntimeProbeEnabled,
-        });
-      }
-      if (kind === 'local_container_runtime' || kind === 'ssh_container_runtime') {
-        return createRuntimeContainerConnectionDialogState('create', kind, {
-          label,
-          auto_runtime_probe_enabled: kind === 'local_container_runtime'
-            ? true
-            : autoRuntimeProbeEnabled,
-        });
-      }
-      return createExternalURLConnectionDialogState('create', {
-        label,
-        auto_runtime_probe_enabled: autoRuntimeProbeEnabled,
-        external_local_ui_url: current.connection_kind === 'external_local_ui'
-          ? current.external_local_ui_url
-          : trimString(snapshot().suggested_remote_url),
-      });
+    const current = newConnectionState();
+    if (!current || current.connection_kind === kind) return;
+    // Keep only inactive drafts here. A secret never survives leaving its target.
+    otherCreationDrafts.set(current.connection_kind, {
+      state: isSSHPasswordConnectionDialogState(current) ? { ...current, ssh_password: '' } : current,
+      gateway: joinGatewayAfterCreate(),
+    });
+    const next = otherCreationDrafts.get(kind);
+    otherCreationDrafts.delete(kind);
+    batch(() => {
+      setConnectionDialogFieldErrors({});
+      setConnectionDialogError('');
+      setJoinGatewayAfterCreate(next?.gateway ?? false);
+      setNewConnectionState(next?.state ?? newConnectionDraft(kind));
     });
   }
 
@@ -4077,7 +4065,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
       if (isSSHPasswordDraftState(base)) {
         base = reconcileSSHPasswordDraft(base, name) as ConnectionDialogState;
       }
-      if (!(current.mode === 'edit' && current.connection_kind === 'ssh_environment')
+      if (current.mode === 'edit' && current.connection_kind !== 'ssh_environment'
         && (name === 'ssh_destination' || name === 'container_label' || name === 'container_id')) {
         const oldSuggested = suggestConnectionLabel(current);
         const newSuggested = suggestConnectionLabel(base as ConnectionDialogState);
@@ -5932,29 +5920,25 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
 
   function validateConnectionDialogFields(state: ConnectionDialogState): Partial<Record<string, string>> {
     const errors: Partial<Record<string, string>> = {};
-    if (!trimString(state?.label ?? '')) {
+    if (state?.mode === 'edit' && !trimString(state.label)) {
       errors.label = i18n().t('connectionDialog.validationNameRequired');
     }
-    if (state?.connection_kind === 'external_local_ui' && !trimString(state.external_local_ui_url)) {
-      errors.external_local_ui_url = i18n().t('connectionDialog.validationEnvironmentUrlRequired');
-    }
-    if (state?.connection_kind === 'ssh_environment' && !trimString(state.ssh_destination)) {
-      errors.ssh_destination = i18n().t('connectionDialog.validationSshDestinationRequired');
-    }
-    if (state?.connection_kind === 'ssh_container_runtime' && !trimString(state.ssh_destination)) {
-      errors.ssh_destination = i18n().t('connectionDialog.validationSshDestinationRequired');
-    }
-    if (
-      (state?.connection_kind === 'ssh_environment' || state?.connection_kind === 'ssh_container_runtime')
-      && trimString(state.ssh_port) !== ''
-    ) {
-      const port = Number.parseInt(state.ssh_port, 10);
-      if (!Number.isFinite(port) || port < 1 || port > 65535) {
-        errors.ssh_port = i18n().t('connectionDialog.validationPortRange');
+    if (state?.connection_kind === 'external_local_ui') {
+      if (!trimString(state.external_local_ui_url)) {
+        errors.external_local_ui_url = i18n().t('connectionDialog.validationEnvironmentUrlRequired');
+      } else if (state.mode === 'create' && !suggestConnectionLabel(state)) {
+        errors.external_local_ui_url = i18n().t('issue.remoteEnvironmentInvalidTitle');
       }
+    }
+    if (state?.connection_kind === 'ssh_container_runtime') {
+      try { normalizeDesktopSSHDestination(state.ssh_destination); }
+      catch { errors.ssh_destination = i18n().t('sshSettings.invalidDestination'); }
+      try { normalizeDesktopSSHPort(state.ssh_port); }
+      catch { errors.ssh_port = i18n().t('connectionDialog.validationPortRange'); }
     }
     if (
       (state?.connection_kind === 'local_container_runtime' || state?.connection_kind === 'ssh_container_runtime')
+      && !errors.ssh_destination && !errors.ssh_port
       && !trimString(state.container_id)
     ) {
       errors.container_id = i18n().t('connectionDialog.validationChooseContainer');
@@ -6048,11 +6032,13 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
     if (!state) {
       return;
     }
+    const creating = state.mode === 'create';
+    const label = creating ? trimString(state.label) || suggestConnectionLabel(state) : state.label;
     const errors = state.connection_kind === 'ssh_environment'
       ? validateSSHEnvironmentSettings(state, i18n())
       : validateConnectionDialogFields(state);
     setConnectionDialogFieldErrors(errors);
-    if (Object.keys(errors).length > 0) {
+    if (!label || Object.keys(errors).length > 0) {
       return;
     }
     setConnectionDialogFieldErrors({});
@@ -6063,7 +6049,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
     if (state.connection_kind === 'ssh_environment') {
       saved = await upsertSSHRuntimeTarget({
         environment_id: state.environment_id,
-        label: state.label,
+        label,
         details: {
           ssh_destination: state.ssh_destination,
           ssh_port: trimString(state.ssh_port) === '' ? null : Number.parseInt(state.ssh_port, 10),
@@ -6084,7 +6070,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
     } else if (state.connection_kind === 'local_container_runtime' || state.connection_kind === 'ssh_container_runtime') {
       saved = await upsertSavedRuntimeTarget({
         environment_id: state.environment_id,
-        label: state.label,
+        label,
         state,
         errorTarget: 'dialog',
         successMessage: state.mode === 'edit'
@@ -6094,7 +6080,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
     } else if (state.connection_kind === 'external_local_ui') {
       saved = await upsertSavedEnvironment({
         environment_id: state.environment_id,
-        label: state.label,
+        label,
         external_local_ui_url: state.external_local_ui_url,
         autoRuntimeProbeEnabled: state.auto_runtime_probe_enabled,
         errorTarget: 'dialog',
@@ -12667,6 +12653,7 @@ function runtimeContainerSearchText(container: DesktopRuntimeContainerOption): s
 }
 
 function ContainerPicker(props: Readonly<{
+  autofocus?: boolean;
   i18n: DesktopI18n;
   selectedContainerID: string;
   selectedContainerRef: string;
@@ -12683,7 +12670,6 @@ function ContainerPicker(props: Readonly<{
   const [open, setOpen] = createSignal(false);
   const [query, setQuery] = createSignal('');
   const [highlightedIndex, setHighlightedIndex] = createSignal(0);
-  let closeTimer: number | undefined;
   let rootRef: HTMLDivElement | undefined;
   let buttonRef: HTMLButtonElement | undefined;
   let listboxRef: HTMLDivElement | undefined;
@@ -12738,35 +12724,51 @@ function ContainerPicker(props: Readonly<{
     },
   ));
 
-  onCleanup(() => {
-    if (closeTimer !== undefined) {
-      window.clearTimeout(closeTimer);
-    }
-  });
-
   function containsTarget(target: EventTarget | null): boolean {
     return target instanceof Node && (rootRef?.contains(target) === true || listboxRef?.contains(target) === true);
   }
 
-  function openMenu(): void {
-    if (props.disabled) {
-      return;
-    }
-    if (closeTimer !== undefined) {
-      window.clearTimeout(closeTimer);
-      closeTimer = undefined;
-    }
-    setOpen(true);
-  }
-
-  function closeMenuSoon(): void {
-    closeTimer = window.setTimeout(() => setOpen(false), 100);
+  function closeMenu() {
+    setOpen(false);
+    setQuery('');
+    buttonRef?.focus({ preventScroll: true });
   }
 
   function selectContainer(container: DesktopRuntimeContainerOption): void {
     props.onSelect(container);
-    setOpen(false);
+    closeMenu();
   }
+
+  function handleMenuKey(event: KeyboardEvent) {
+    if (event.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeMenu();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      moveHighlight(event.key === 'ArrowDown' ? 1 : -1);
+    } else if (event.key === 'Enter' || (event.key === ' ' && event.target === buttonRef)) {
+      event.preventDefault();
+      const container = filteredContainers()[highlightedIndex()];
+      if (container) selectContainer(container);
+    }
+  }
+
+  createEffect(() => {
+    if (!open()) return;
+    const closeOutside = (event: Event) => {
+      if (!containsTarget(event.target)) {
+        setOpen(false);
+        setQuery('');
+      }
+    };
+    document.addEventListener('pointerdown', closeOutside, true);
+    document.addEventListener('focusin', closeOutside);
+    onCleanup(() => {
+      document.removeEventListener('pointerdown', closeOutside, true);
+      document.removeEventListener('focusin', closeOutside);
+    });
+  });
 
   function moveHighlight(delta: number): void {
     const count = filteredContainers().length;
@@ -12780,12 +12782,6 @@ function ContainerPicker(props: Readonly<{
     <div
       ref={rootRef}
       class="environment-container-picker space-y-1.5"
-      onFocusOut={(event) => {
-        if (containsTarget(event.relatedTarget)) {
-          return;
-        }
-        closeMenuSoon();
-      }}
     >
       <div class="environment-container-picker-heading flex items-center justify-between gap-2">
         <label for="environment-container-picker" class="block text-xs font-medium text-foreground">
@@ -12808,8 +12804,10 @@ function ContainerPicker(props: Readonly<{
         <button
           ref={buttonRef}
           id="environment-container-picker"
+          data-floe-autofocus={props.autofocus || undefined}
           data-floe-input-surface
           aria-invalid={Boolean(props.fieldError) || undefined}
+          aria-describedby={props.fieldError ? 'environment-container-error' : undefined}
           type="button"
           class={cn(
             'flex h-8 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-[length:var(--floe-type-control)] leading-[var(--floe-line-control)] transition-colors',
@@ -12817,39 +12815,12 @@ function ContainerPicker(props: Readonly<{
             props.fieldError && 'border-destructive',
           )}
           disabled={props.disabled}
-          onClick={openMenu}
-          onKeyDown={(event) => {
-            if (props.disabled) {
-              return;
-            }
-            if (!open() && (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ')) {
+          onClick={() => open() ? closeMenu() : setOpen(true)}
+          onKeyDown={event => {
+            if (open()) handleMenuKey(event);
+            else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
               event.preventDefault();
               setOpen(true);
-              if (event.key === 'ArrowDown') {
-                moveHighlight(1);
-              } else if (event.key === 'ArrowUp') {
-                moveHighlight(-1);
-              }
-              return;
-            }
-            if (!open()) {
-              return;
-            }
-            if (event.key === 'ArrowDown') {
-              event.preventDefault();
-              moveHighlight(1);
-            } else if (event.key === 'ArrowUp') {
-              event.preventDefault();
-              moveHighlight(-1);
-            } else if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              const container = filteredContainers()[highlightedIndex()];
-              if (container) {
-                selectContainer(container);
-              }
-            } else if (event.key === 'Escape') {
-              event.preventDefault();
-              setOpen(false);
             }
           }}
           aria-haspopup="listbox"
@@ -12863,11 +12834,9 @@ function ContainerPicker(props: Readonly<{
           <ChevronDown class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         </button>
         <DesktopAnchoredListbox
-          id="environment-container-picker-options"
           anchorRef={buttonRef}
           class="shadow-xl"
           maxHeight={320}
-          role="listbox"
           open={open() && !props.disabled}
           onOverlayRef={(element) => {
             listboxRef = element;
@@ -12875,6 +12844,11 @@ function ContainerPicker(props: Readonly<{
         >
           <div class="border-b border-border/70 p-2">
             <Input
+              role="combobox"
+              aria-label={props.i18n.t('connectionDialog.filterContainers')}
+              aria-expanded={open()}
+              aria-controls="environment-container-picker-options"
+              aria-activedescendant={filteredContainers().length ? `environment-container-option-${highlightedIndex()}` : undefined}
               value={query()}
               onInput={(event) => {
                 setQuery(event.currentTarget.value);
@@ -12883,18 +12857,13 @@ function ContainerPicker(props: Readonly<{
               placeholder={props.i18n.t('connectionDialog.filterContainers')}
               size="sm"
               class="w-full"
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowDown') {
-                  event.preventDefault();
-                  moveHighlight(1);
-                } else if (event.key === 'ArrowUp') {
-                  event.preventDefault();
-                  moveHighlight(-1);
-                }
-              }}
+              onKeyDown={handleMenuKey}
             />
           </div>
           <div
+            id="environment-container-picker-options"
+            role="listbox"
+            aria-label={props.i18n.t('connectionDialog.containerPickerLabel')}
             class="min-h-0 flex-1 overflow-auto p-1"
             onWheel={(event) => {
               const el = event.currentTarget as HTMLElement;
@@ -12908,7 +12877,8 @@ function ContainerPicker(props: Readonly<{
               when={filteredContainers().length > 0}
               fallback={(
                 <div class="px-3 py-3 text-xs text-muted-foreground">
-                  {props.emptyMessage}
+                  {props.loading ? props.i18n.t('connectionDialog.loadingContainers')
+                    : props.error || (props.containers.length ? props.i18n.t('floeControls.noResults') : props.emptyMessage)}
                 </div>
               )}
             >
@@ -12928,10 +12898,7 @@ function ContainerPicker(props: Readonly<{
                     aria-selected={props.selectedContainerID === container.container_id ? 'true' : 'false'}
                     onClick={() => selectContainer(container)}
                     onMouseEnter={() => setHighlightedIndex(index())}
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                      selectContainer(container);
-                    }}
+                    onMouseDown={event => event.preventDefault()}
                   >
                     <span class="min-w-0">
                       <span class="block truncate text-xs font-medium">{container.container_label}</span>
@@ -12953,7 +12920,7 @@ function ContainerPicker(props: Readonly<{
         </DesktopAnchoredListbox>
       </div>
       <Show when={props.fieldError}>
-        <div class="text-[11px] text-destructive">{props.fieldError}</div>
+        <div role="alert" id="environment-container-error" class="text-[11px] text-destructive">{props.fieldError}</div>
       </Show>
       <Show when={props.error}>
         <div class="rounded-md border border-destructive/20 bg-destructive/10 px-2.5 py-2 text-[11px] leading-5 text-destructive">
@@ -12999,7 +12966,10 @@ type ConnectionDialogProps = Readonly<{
 
 function ConnectionDialog(props: ConnectionDialogProps) {
   const isOpen = createMemo(() => props.state !== null);
-  const connectionKind = createMemo(() => props.state?.connection_kind ?? 'external_local_ui');
+  const [present, setPresent] = createSignal(false);
+  // Retain the last layout only through Floe's exit, with interaction already closed.
+  const display = createMemo<ConnectionDialogState>(previous => props.state ?? (present() ? previous : null), null);
+  const connectionKind = createMemo(() => display()?.connection_kind ?? 'external_local_ui');
   const connectionKindDescription = createMemo<JSX.Element>(() => {
     switch (connectionKind()) {
       case 'external_local_ui':
@@ -13021,78 +12991,193 @@ function ConnectionDialog(props: ConnectionDialogProps) {
     }
   });
 
-  const kindPicker = () => (
-        <Show when={props.state?.mode === 'create'}>
-          <div class="space-y-1.5">
-            <label class="block text-xs font-medium text-foreground">{props.i18n.t('connectionDialog.environmentType')}</label>
-            <SegmentedControl
-              value={connectionKind()}
-              onChange={(value) => props.switchKind(value as ConnectionDialogKind)}
-              options={[
-                {
-                  value: 'external_local_ui',
-                  label: props.i18n.t('connectionDialog.redevenUrl'),
-                },
-                {
-                  value: 'ssh_environment',
-                  label: props.i18n.t('connectionDialog.sshHost'),
-                },
-                ...(props.nativeContainerRuntime
-                  ? [
-                      {
-                        value: 'local_container_runtime',
-                        label: props.i18n.t('connectionDialog.localContainer'),
-                      },
-                    ]
-                  : []),
-                {
-                  value: 'ssh_container_runtime',
-                  label: props.i18n.t('connectionDialog.sshContainer'),
-                },
-              ]}
-              size="sm"
-            />
-            <div class="rounded-md border border-dashed border-border/40 bg-muted/10 px-3 py-2 text-[11px] leading-5 text-muted-foreground">
-              {connectionKindDescription()}
-            </div>
-            <Show when={connectionKind() !== 'external_local_ui'}>
-              <fieldset class="redeven-gateway-transport-fieldset">
-                <legend class="redeven-gateway-transport-legend">{props.i18n.t('gatewayJoin.title')}</legend>
-                <label class="redeven-gateway-transport-choice"><input class="cursor-pointer" type="radio" name="new-runtime-gateway" checked={!props.joinGateway} onChange={() => props.setJoinGateway?.(false)} />{props.i18n.t('gatewayJoin.notNow')}</label>
-                <label class="redeven-gateway-transport-choice"><input class="cursor-pointer" type="radio" name="new-runtime-gateway" checked={props.joinGateway === true} onChange={() => props.setJoinGateway?.(true)} />{props.i18n.t('gatewayJoin.joinGateway')}</label>
-                <Show when={props.joinGateway}><p class="redeven-gateway-transport-help">{props.i18n.t('gatewayJoin.setupHelp')}</p></Show>
-              </fieldset>
-            </Show>
-          </div>
-        </Show>
+  const [advanced, setAdvanced] = createSignal(false);
+  const [helpOpen, setHelpOpen] = createSignal(false);
+  const [submitting, setSubmitting] = createSignal(false);
+  const busy = () => submitting() || busyStateMatchesAction(props.busyState, 'upsert_environment_registration');
+  const t = (key: Parameters<DesktopI18n['t']>[0]) => props.i18n.t(key);
+  const optionsSummary = () => {
+    const state = display();
+    if (!state) return;
+    const changed = [];
+    if (props.joinGateway) changed.push(t('gatewayJoin.title'));
+    if (connectionDialogAutoRuntimeProbeEnabled(state)) changed.push(t('connectionDialog.autoStatusDetection'));
+    if (state.connection_kind === 'ssh_environment') {
+      if (state.bootstrap_strategy !== DEFAULT_DESKTOP_SSH_BOOTSTRAP_STRATEGY) changed.push(t('sshSettings.delivery'));
+      if (state.release_base_url.trim()) changed.push(t('connectionDialog.customMirror'));
+      if (state.connect_timeout_seconds.trim()) changed.push(t('connectionDialog.connectTimeoutShort'));
+    }
+    if (state.connection_kind !== 'external_local_ui' && state.runtime_root.trim() !==
+      (state.connection_kind === 'local_container_runtime' ? '/root/.redeven' : '')) changed.push(t('sshSettings.customDirectory'));
+    return changed.join(' · ');
+  };
+  let fields: HTMLDivElement | undefined;
+  let saveButton: HTMLButtonElement | undefined;
+  let focusFrame = 0;
+  createEffect(on([isOpen, connectionKind], () => {
+    cancelAnimationFrame(focusFrame);
+    setHelpOpen(false);
+    if (!isOpen()) return;
+    setAdvanced(false);
+    const body = fields?.closest<HTMLElement>('[data-floe-dialog-body]');
+    if (body) body.scrollTop = 0;
+  }));
+  onCleanup(() => cancelAnimationFrame(focusFrame));
 
-  );
+  function showFocusedError() {
+    fields?.querySelector<HTMLElement>('[aria-invalid="true"]:focus')
+      ?.closest('.ssh-settings-field, .environment-connection-field, .environment-container-picker')
+      ?.scrollIntoView({ block: 'nearest' });
+  }
+  async function save() {
+    if (!isOpen() || busy()) return;
+    const draft = props.state;
+    setSubmitting(true);
+    try {
+      await props.onSave();
+      if (props.state !== draft || !Object.keys(props.fieldErrors).length) return;
+      if (props.fieldErrors.runtime_root || props.fieldErrors.release_base_url || props.fieldErrors.connect_timeout_seconds) {
+        setAdvanced(true);
+      }
+      focusFrame = requestAnimationFrame(() => {
+        fields?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus();
+        showFocusedError();
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+  function handleKeyDown(event: KeyboardEvent) {
+    if (event.isComposing || event.defaultPrevented || !(event.target instanceof HTMLElement)) return;
+    if (event.key === 'Escape' && helpOpen()) {
+      event.preventDefault();
+      event.stopPropagation();
+      setHelpOpen(false);
+      return;
+    }
+    if (event.key !== 'Enter' || !fields?.contains(event.target) || event.target.closest('select, [aria-expanded="true"]')) return;
+    if (!(event.target instanceof HTMLInputElement && event.target.type !== 'checkbox') && !event.metaKey && !event.ctrlKey) return;
+    event.preventDefault();
+    void save();
+  }
+  function navigateKinds(event: KeyboardEvent & { currentTarget: HTMLDivElement }) {
+    const radios = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=radio]')];
+    const index = radios.indexOf(event.target as HTMLButtonElement);
+    if (index < 0) return;
+    const next = {
+      ArrowLeft: index - 1, ArrowUp: index - 1,
+      ArrowRight: index + 1, ArrowDown: index + 1,
+      Home: 0, End: radios.length - 1,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const radio = radios[(next + radios.length) % radios.length];
+    radio.focus();
+    radio.click();
+  }
+  const close = () => props.onOpenChange(false);
   return <Dialog open={isOpen()} onOpenChange={props.onOpenChange}
-    title={props.i18n.t('connectionDialog.newEnvironmentTitle')}
-    class={CONNECTION_DIALOG_CLASS}
-    contentClass="environment-settings-content" closeLabel={props.i18n.t('common.close')} escapeKeyPhase="bubble">
-      {/* IMPORTANT: Creation owns a separate modal lifetime, not a Settings
-          resource. Its controls must not inherit the closed settings host. */}
-      <SettingsPanelContext.Provider value={undefined}>
-    <Show when={props.state?.connection_kind === 'ssh_environment'} fallback={<ConnectionDialogForm {...props} beforeFields={kindPicker()} />}>
-      <SSHEnvironmentSettingsForm open={isOpen()} i18n={props.i18n}
-        state={props.state as SSHConnectionDialogState} baseline={props.state as SSHConnectionDialogState}
-        beforeFields={kindPicker()} sshConfigHosts={props.sshConfigHosts} sshConfigHostsLoading={props.sshConfigHostsLoading}
-        sshConfigHostsLoadError={props.sshConfigHostsLoadError} refreshSSHConfigHosts={props.refreshSSHConfigHosts}
-        fieldErrors={props.fieldErrors} error={props.error} saving={busyStateMatchesAction(props.busyState, 'upsert_environment_registration')}
-        updateField={props.updateField} toggleAutoRuntimeProbe={props.toggleAutoRuntimeProbe}
-        switchBootstrapStrategy={props.switchBootstrapStrategy} removeSSHPassword={props.removeSSHPassword}
-        onClose={() => props.onOpenChange(false)} onSave={props.onSave} />
-    </Show>
-      </SettingsPanelContext.Provider>
+    title={t('connectionDialog.newEnvironmentTitle')} closeLabel={t('common.close')}
+    class="redeven-new-environment" contentClass="new-environment-body"
+    escapeKeyPhase="bubble" onKeyDown={handleKeyDown} onPresenceChange={setPresent}
+    header={
+      <header class="new-environment-header">
+        <div class="new-environment-heading">
+          <h2>{t('connectionDialog.newEnvironmentTitle')}</h2>
+          <DesktopActionPopover open={helpOpen()} onOpenChange={setHelpOpen}
+            popoverAriaLabel={t('sshSettings.connectionHelp')} class="ssh-settings-help-popover"
+            content={<p>{connectionKindDescription()}</p>}>
+            <Button size="icon" variant="ghost" icon={HelpIcon} aria-label={t('sshSettings.connectionHelp')}
+              aria-expanded={helpOpen()} onClick={() => setHelpOpen(!helpOpen())} />
+          </DesktopActionPopover>
+          <Button size="icon" variant="ghost" icon={X} class="ml-auto" aria-label={t('common.close')} onClick={close} />
+        </div>
+        <SegmentedControl class="new-environment-types" role="radiogroup" aria-label={t('connectionDialog.environmentType')}
+          value={connectionKind()} disabled={busy()} onKeyDown={navigateKinds}
+          onChange={value => props.switchKind(value as ConnectionDialogKind)}
+          options={[
+            {
+              value: 'external_local_ui',
+              label: props.i18n.t('connectionDialog.redevenUrl'),
+            },
+            {
+              value: 'ssh_environment',
+              label: props.i18n.t('connectionDialog.sshHost'),
+            },
+            ...(props.nativeContainerRuntime
+              ? [
+                  {
+                    value: 'local_container_runtime',
+                    label: props.i18n.t('connectionDialog.localContainer'),
+                  },
+                ]
+              : []),
+            {
+              value: 'ssh_container_runtime',
+              label: props.i18n.t('connectionDialog.sshContainer'),
+            },
+          ]}
+        />
+      </header>
+    }
+    footer={<>
+      <DesktopTargetFeedback i18n={props.i18n} error={props.error} restoreFocus={() => saveButton} />
+      <Button variant="ghost" onClick={close}>{t('common.cancel')}</Button>
+      <Button ref={saveButton} loading={busy()} disabled={busy()} onClick={() => void save()}>
+        {t('connectionDialog.addEnvironment')}
+      </Button>
+    </>}>
+    {/* IMPORTANT: Creation owns a separate modal lifetime, not a Settings
+        resource. Its controls must not inherit the closed settings host. */}
+    <SettingsPanelContext.Provider value={undefined}>
+      <div ref={fields} inert={!isOpen() || busy()} onTransitionEnd={event => {
+        if (event.propertyName === 'grid-template-rows' && advanced()) showFocusedError();
+      }}>
+        <Show when={display()?.connection_kind} keyed>{kind => {
+          const ssh = kind === 'ssh_environment';
+          const nameID = ssh ? 'ssh-settings-label' : 'environment-label';
+          return <>
+            <div class="new-environment-fields">
+              <Show when={ssh} fallback={<ConnectionTargetFields {...props} state={display()} active={isOpen() && !busy()} />}>
+                <SSHSettingsFields {...props} state={display() as SSHConnectionDialogState}
+                  open={isOpen()} saving={busy()} section="connection" />
+              </Show>
+              <div class="new-environment-name">
+                <label for={nameID}>{t('connectionDialog.optionalName')}</label>
+                <Input id={nameID} value={display()?.label ?? ''}
+                  placeholder={suggestConnectionLabel(display()) || t('connectionDialog.automatic')}
+                  onInput={event => props.updateField('label', event.currentTarget.value)} />
+              </div>
+            </div>
+            <SettingsDisclosure class="new-environment-options" title={t('sshSettings.advanced')}
+              description={advanced() ? undefined : optionsSummary()} open={advanced()} onOpenChange={setAdvanced}>
+              <Show when={connectionDialogAutoRuntimeProbeConfigurable(display())}>
+                <Switch class="new-environment-switch" labelPosition="left" label={t('connectionDialog.autoStatusDetection')}
+                  description={t('sshSettings.probeHelp')} checked={connectionDialogAutoRuntimeProbeEnabled(display())}
+                  onChange={props.toggleAutoRuntimeProbe} />
+              </Show>
+              <Show when={kind !== 'external_local_ui'}>
+                <Switch id="new-environment-gateway" class="new-environment-switch" labelPosition="left"
+                  label={t('gatewayJoin.joinGateway')} description={props.joinGateway ? t('gatewayJoin.setupHelp') : undefined}
+                  checked={props.joinGateway} onChange={props.setJoinGateway} />
+              </Show>
+              <Show when={ssh}>
+                <SSHSettingsFields {...props} state={display() as SSHConnectionDialogState}
+                  open={isOpen()} saving={busy()} section="advanced" />
+              </Show>
+              <Show when={kind === 'local_container_runtime' || kind === 'ssh_container_runtime'}>
+                <ContainerRootField {...props} state={display()} />
+              </Show>
+            </SettingsDisclosure>
+          </>;
+        }}</Show>
+      </div>
+    </SettingsPanelContext.Provider>
   </Dialog>;
 }
 
 function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JSX.Element; discard?: JSX.Element }) {
   let cancel: HTMLButtonElement | undefined;
-  const connectionKind = createMemo(() => props.state?.connection_kind ?? 'external_local_ui');
-  const isSSHBackedKind = createMemo(() => connectionKind() === 'ssh_container_runtime');
-  const isContainerKind = createMemo(() => connectionKind() === 'local_container_runtime' || connectionKind() === 'ssh_container_runtime');
   return (
     <EnvironmentSettingsPanel
       footer={(
@@ -13140,220 +13225,7 @@ function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JS
             <div class="environment-connection-error">{props.fieldErrors.label}</div>
           </Show>
         </div>
-
-
-        <Show when={connectionKind() === 'external_local_ui'}>
-          <div class="redeven-dialog-section">
-            <div class="environment-connection-section-title">
-              {props.i18n.t('connectionDialog.connectionUrl')}
-            </div>
-            <div class="environment-connection-group">
-              <div class="environment-connection-field">
-                <label for="environment-url" class="block text-xs font-medium text-foreground">
-                  {props.i18n.t('connectionDialog.environmentUrl')} <span class="text-destructive">*</span>
-                </label>
-                <Input
-                  id="environment-url"
-                  value={props.state?.connection_kind === 'external_local_ui' ? props.state.external_local_ui_url : ''}
-                  onInput={(event) => {
-                    props.updateField('external_local_ui_url', event.currentTarget.value);
-                  }}
-                  placeholder="http://192.168.1.11:24000/"
-                  size="sm"
-                  aria-invalid={Boolean(props.fieldErrors.external_local_ui_url) || undefined}
-                  class={cn('w-full', props.fieldErrors.external_local_ui_url && 'border-destructive')}
-                  spellcheck={false}
-                  autofocus={props.state?.mode === 'create'}
-                />
-                <Show when={props.fieldErrors.external_local_ui_url}>
-                  <div class="environment-connection-error">{props.fieldErrors.external_local_ui_url}</div>
-                </Show>
-              </div>
-            </div>
-          </div>
-        </Show>
-
-        <Show when={isSSHBackedKind()}>
-          <div class="redeven-dialog-section">
-            <div class="environment-connection-section-title">
-              {props.i18n.t('connectionDialog.sshHostSection')}
-            </div>
-            <div class="environment-connection-group">
-              <div class="environment-connection-guidance">
-                {props.i18n.t('connectionDialog.sshContainerNotice')}
-              </div>
-              <div class="environment-connection-fields">
-                <div class="environment-connection-fields">
-                <div class="environment-connection-field">
-                  <label for="environment-ssh-destination" class="block text-xs font-medium text-foreground">
-                    {props.i18n.t('connectionDialog.sshDestination')} <span class="text-destructive">*</span>
-                  </label>
-                  <SSHDestinationCombobox
-                    i18n={props.i18n}
-                    inputID="environment-ssh-destination"
-                    value={isSSHBackedKind() ? (props.state as SSHBackedConnectionDialogState | null)?.ssh_destination ?? '' : ''}
-                    hosts={props.sshConfigHosts}
-                    loading={props.sshConfigHostsLoading}
-                    loadError={props.sshConfigHostsLoadError}
-                    autofocus={props.state?.mode === 'create'}
-                    class={props.fieldErrors.ssh_destination && 'border-destructive ring-1 ring-destructive/20'}
-                    onInput={(value) => {
-                      props.updateField('ssh_destination', value);
-                    }}
-                    onSelectHost={(host) => {
-                      props.updateField('ssh_destination', host.alias);
-                      props.updateField('ssh_port', host.port == null ? '' : String(host.port));
-                    }}
-                    onRetry={props.refreshSSHConfigHosts}
-                  />
-                  <Show when={props.fieldErrors.ssh_destination}>
-                    <div class="environment-connection-error">{props.fieldErrors.ssh_destination}</div>
-                  </Show>
-                </div>
-                <div class="environment-connection-field">
-                  <label for="environment-ssh-port" class="block text-xs font-medium text-foreground">{props.i18n.t('settings.portLabel')}</label>
-                  <Input
-                    id="environment-ssh-port"
-                    value={isSSHBackedKind() ? (props.state as SSHBackedConnectionDialogState | null)?.ssh_port ?? '' : ''}
-                    onInput={(event) => {
-                      const raw = event.currentTarget.value.replace(/\D/g, '');
-                      props.updateField('ssh_port', raw);
-                    }}
-                    placeholder="22"
-                    inputMode="numeric"
-                    size="sm"
-                    aria-invalid={Boolean(props.fieldErrors.ssh_port) || undefined}
-                    class={cn('w-full', props.fieldErrors.ssh_port && 'border-destructive')}
-                  />
-                  <Show when={props.fieldErrors.ssh_port}>
-                    <div class="environment-connection-error">{props.fieldErrors.ssh_port}</div>
-                  </Show>
-                </div>
-              </div>
-              <div class="environment-connection-field">
-                <label for="environment-connection-authentication" class="block text-xs font-medium text-foreground">{props.i18n.t('connectionDialog.authentication')}</label>
-                  <SettingsSelect id="environment-connection-authentication" section="connection" resource={props.state?.environment_id}
-                    active={!!props.state && props.active !== false} ariaLabel={props.i18n.t('connectionDialog.authentication')}
-                    value={isSSHBackedKind() ? (props.state as SSHBackedConnectionDialogState | null)?.auth_mode ?? DEFAULT_DESKTOP_SSH_AUTH_MODE : DEFAULT_DESKTOP_SSH_AUTH_MODE}
-                    onChange={(value) => props.updateField('auth_mode', value)}
-                    options={[
-                      { value: 'key_agent', label: props.i18n.t('connectionDialog.keyAgent') },
-                      { value: 'password', label: props.i18n.t('connectionDialog.passwordPrompt') },
-                    ]}
-                  />
-                <div class="environment-connection-help">
-                  {props.i18n.t('connectionDialog.authenticationHelp')}
-                </div>
-              </div>
-              <Show when={isSSHBackedKind() && ((props.state as SSHBackedConnectionDialogState | null)?.auth_mode ?? DEFAULT_DESKTOP_SSH_AUTH_MODE) === 'password'}>
-                <div class="environment-connection-field">
-                  <label for="environment-ssh-password" class="block text-xs font-medium text-foreground">{props.i18n.t('connectionDialog.localSshPassword')}</label>
-                  <Input
-                    id="environment-ssh-password"
-                    type="password"
-                    autocomplete="new-password"
-                    value={isSSHBackedKind() ? (props.state as SSHBackedConnectionDialogState | null)?.ssh_password ?? '' : ''}
-                    onInput={(event) => props.updateField('ssh_password', event.currentTarget.value)}
-                    placeholder={(props.state as SSHBackedConnectionDialogState | null)?.ssh_password_configured ? props.i18n.t('connectionDialog.replaceStoredPasswordPlaceholder') : props.i18n.t('connectionDialog.optionalSavedPasswordPlaceholder')}
-                    size="sm"
-                    class="w-full"
-                  />
-                  <div class="environment-connection-help">
-                    {props.i18n.t('connectionDialog.localSshPasswordHelp')}
-                  </div>
-                  <Show when={(props.state as SSHBackedConnectionDialogState | null)?.ssh_password_configured && (props.state as SSHBackedConnectionDialogState | null)?.ssh_password_mode !== 'clear'}>
-                    <Button size="sm" variant="outline" onClick={props.removeSSHPassword}>
-                      {props.i18n.t('settings.removeStoredPassword')}
-                    </Button>
-                  </Show>
-                  <Show when={(props.state as SSHBackedConnectionDialogState | null)?.ssh_password_mode === 'clear'}>
-                    <div class="environment-connection-help">{props.i18n.t('connectionDialog.storedSshPasswordWillBeRemoved')}</div>
-                  </Show>
-                </div>
-              </Show>
-              </div>
-            </div>
-          </div>
-        </Show>
-
-        <Show when={isContainerKind()}>
-          <div class="redeven-dialog-section">
-            <div class="environment-connection-section-title">
-              {props.i18n.t('connectionDialog.container')}
-            </div>
-            <div class="environment-connection-group">
-              <div class="environment-connection-fields">
-                <div class="environment-connection-fields">
-                  <div class="environment-connection-field">
-                    <label for="environment-connection-engine" class="block text-xs font-medium text-foreground">{props.i18n.t('connectionDialog.engine')}</label>
-                    <SettingsSelect id="environment-connection-engine" section="connection" resource={props.state?.environment_id}
-                      active={!!props.state && props.active !== false} ariaLabel={props.i18n.t('connectionDialog.engine')}
-                      value={props.state?.connection_kind === 'local_container_runtime' || props.state?.connection_kind === 'ssh_container_runtime' ? props.state.container_engine : 'docker'}
-                      onChange={(value) => {
-                        props.updateField('container_engine', value);
-                        props.updateField('container_id', '');
-                        props.updateField('container_ref', '');
-                        props.updateField('container_label', '');
-                      }}
-                      options={[
-                        { value: 'docker', label: 'Docker' },
-                        { value: 'podman', label: 'Podman' },
-                      ]}
-                    />
-                </div>
-                <ContainerPicker
-                  i18n={props.i18n}
-                  selectedContainerID={props.state?.connection_kind === 'local_container_runtime' || props.state?.connection_kind === 'ssh_container_runtime' ? props.state.container_id : ''}
-                  selectedContainerRef={props.state?.connection_kind === 'local_container_runtime' || props.state?.connection_kind === 'ssh_container_runtime' ? props.state.container_ref : ''}
-                  selectedContainerLabel={props.state?.connection_kind === 'local_container_runtime' || props.state?.connection_kind === 'ssh_container_runtime' ? props.state.container_label : ''}
-                  containers={props.containerOptions}
-                  loading={props.containerOptionsLoading}
-                  disabled={connectionKind() === 'ssh_container_runtime' && trimString((props.state as ContainerBackedConnectionDialogState | null)?.ssh_destination) === ''}
-                  error={props.containerOptionsError}
-                  emptyMessage={connectionKind() === 'ssh_container_runtime' && trimString((props.state as ContainerBackedConnectionDialogState | null)?.ssh_destination) === ''
-                    ? props.i18n.t('connectionDialog.chooseSshBeforeContainers')
-                    : props.i18n.t('connectionDialog.noRunningContainers')}
-                  fieldError={props.fieldErrors.container_id}
-                  onRefresh={props.refreshContainerOptions}
-                  onSelect={(container) => {
-                    props.updateField('container_id', container.container_id);
-                    props.updateField('container_ref', container.container_ref);
-                    props.updateField('container_label', container.container_label);
-                  }}
-                />
-              </div>
-                <div class="environment-connection-field">
-                  <label for="environment-container-runtime-root" class="block text-xs font-medium text-foreground">
-                  {props.i18n.t('connectionDialog.runtimeRoot')}
-                  <Show when={connectionKind() === 'local_container_runtime'}>
-                    {' '}<span class="text-destructive">*</span>
-                  </Show>
-                </label>
-                <Input
-                  id="environment-container-runtime-root"
-                  value={props.state?.connection_kind === 'local_container_runtime' || props.state?.connection_kind === 'ssh_container_runtime' ? props.state.runtime_root : ''}
-                  onInput={(event) => {
-                    props.updateField('runtime_root', event.currentTarget.value);
-                  }}
-                  placeholder={connectionKind() === 'ssh_container_runtime' ? DEFAULT_DESKTOP_SSH_RUNTIME_ROOT_LABEL : '/root/.redeven'}
-                  size="sm"
-                  aria-invalid={Boolean(props.fieldErrors.runtime_root) || undefined}
-                  class={cn('w-full', props.fieldErrors.runtime_root && 'border-destructive')}
-                  spellcheck={false}
-                />
-                <div class="environment-connection-help">
-                  {connectionKind() === 'ssh_container_runtime'
-                    ? props.i18n.t('connectionDialog.runtimeRootHelp', { root: DEFAULT_DESKTOP_SSH_RUNTIME_ROOT_LABEL })
-                    : props.i18n.t('connectionDialog.containerRuntimeRootHelp')}
-                </div>
-                <Show when={props.fieldErrors.runtime_root}>
-                  <div class="environment-connection-error">{props.fieldErrors.runtime_root}</div>
-                </Show>
-              </div>
-            </div>
-          </div>
-          </div>
-        </Show>
+        <ConnectionTargetFields {...props} />
 
         <Show when={connectionDialogAutoRuntimeProbeConfigurable(props.state)}>
           <div class="redeven-dialog-section">
@@ -13378,11 +13250,245 @@ function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JS
             </div>
           </div>
         </Show>
-
-
-
       </div>
     </EnvironmentSettingsPanel>
+  );
+}
+
+function ContainerRootField(props: ConnectionDialogProps) {
+  return (
+    <div class="environment-connection-field">
+      <label for="environment-container-runtime-root" class="block text-xs font-medium text-foreground">
+        {props.i18n.t('connectionDialog.runtimeRoot')}
+        <Show when={props.state?.connection_kind === 'local_container_runtime'}>
+          {' '}<span class="text-destructive">*</span>
+        </Show>
+      </label>
+      <Input
+        id="environment-container-runtime-root"
+        value={props.state?.connection_kind === 'local_container_runtime' || props.state?.connection_kind === 'ssh_container_runtime' ? props.state.runtime_root : ''}
+        onInput={(event) => {
+          props.updateField('runtime_root', event.currentTarget.value);
+        }}
+        placeholder={props.state?.connection_kind === 'ssh_container_runtime' ? DEFAULT_DESKTOP_SSH_RUNTIME_ROOT_LABEL : '/root/.redeven'}
+        size="sm"
+        aria-describedby={props.fieldErrors.runtime_root ? 'environment-container-root-error' : undefined}
+        aria-invalid={Boolean(props.fieldErrors.runtime_root) || undefined}
+        class={cn('w-full', props.fieldErrors.runtime_root && 'border-destructive')}
+        spellcheck={false}
+      />
+      <div class="environment-connection-help">
+        {props.state?.connection_kind === 'ssh_container_runtime'
+          ? props.i18n.t('connectionDialog.runtimeRootHelp', { root: DEFAULT_DESKTOP_SSH_RUNTIME_ROOT_LABEL })
+          : props.i18n.t('connectionDialog.containerRuntimeRootHelp')}
+      </div>
+      <Show when={props.fieldErrors.runtime_root}>
+        <div id="environment-container-root-error" role="alert" class="environment-connection-error">{props.fieldErrors.runtime_root}</div>
+      </Show>
+    </div>
+  );
+}
+
+function ConnectionTargetFields(props: ConnectionDialogProps) {
+  const creating = props.state?.mode === 'create';
+  const connectionKind = createMemo(() => props.state?.connection_kind ?? 'external_local_ui');
+  const isSSHBackedKind = createMemo(() => connectionKind() === 'ssh_container_runtime');
+  const isContainerKind = createMemo(() => connectionKind() === 'local_container_runtime' || connectionKind() === 'ssh_container_runtime');
+  return (
+    <>
+      <Show when={connectionKind() === 'external_local_ui'}>
+        <div class="redeven-dialog-section">
+          <div class="environment-connection-section-title">
+            {props.i18n.t('connectionDialog.connectionUrl')}
+          </div>
+          <div class="environment-connection-group">
+            <div class="environment-connection-field">
+              <label for="environment-url" class="block text-xs font-medium text-foreground">
+                {props.i18n.t('connectionDialog.environmentUrl')} <span class="text-destructive">*</span>
+              </label>
+              <Input
+                id="environment-url"
+                aria-required="true"
+                value={props.state?.connection_kind === 'external_local_ui' ? props.state.external_local_ui_url : ''}
+                onInput={(event) => {
+                  props.updateField('external_local_ui_url', event.currentTarget.value);
+                }}
+                placeholder="http://192.168.1.11:24000/"
+                size="sm"
+                aria-describedby={props.fieldErrors.external_local_ui_url ? 'environment-url-error' : undefined}
+                aria-invalid={Boolean(props.fieldErrors.external_local_ui_url) || undefined}
+                class={cn('w-full', props.fieldErrors.external_local_ui_url && 'border-destructive')}
+                spellcheck={false}
+                data-floe-autofocus={creating || undefined}
+              />
+              <Show when={props.fieldErrors.external_local_ui_url}>
+                <div id="environment-url-error" role="alert" class="environment-connection-error">{props.fieldErrors.external_local_ui_url}</div>
+              </Show>
+            </div>
+          </div>
+        </div>
+      </Show>
+
+      <Show when={isSSHBackedKind()}>
+        <div class="redeven-dialog-section">
+          <div class="environment-connection-section-title">
+            {props.i18n.t('connectionDialog.sshHostSection')}
+          </div>
+          <div class="environment-connection-group">
+            <div class="environment-connection-guidance">
+              {props.i18n.t('connectionDialog.sshContainerNotice')}
+            </div>
+            <div class="environment-connection-fields">
+            <div class="environment-connection-fields">
+              <div class="environment-connection-field">
+                <label for="environment-ssh-destination" class="block text-xs font-medium text-foreground">
+                  {props.i18n.t('connectionDialog.sshDestination')} <span class="text-destructive">*</span>
+                </label>
+                <SSHDestinationCombobox
+                  i18n={props.i18n}
+                  inputID="environment-ssh-destination"
+                  value={isSSHBackedKind() ? (props.state as SSHBackedConnectionDialogState | null)?.ssh_destination ?? '' : ''}
+                  hosts={props.sshConfigHosts}
+                  loading={props.sshConfigHostsLoading}
+                  loadError={props.sshConfigHostsLoadError}
+                  autofocus={false}
+                  focusOnDialogOpen={creating}
+                  aria-invalid={props.fieldErrors.ssh_destination ? true : undefined}
+                  aria-describedby={props.fieldErrors.ssh_destination ? 'environment-ssh-error' : undefined}
+                  class={props.fieldErrors.ssh_destination && 'border-destructive ring-1 ring-destructive/20'}
+                  onInput={(value) => {
+                    props.updateField('ssh_destination', value);
+                  }}
+                  onSelectHost={(host) => {
+                    props.updateField('ssh_destination', host.alias);
+                    props.updateField('ssh_port', host.port == null ? '' : String(host.port));
+                  }}
+                  onRetry={props.refreshSSHConfigHosts}
+                />
+                <Show when={props.fieldErrors.ssh_destination}>
+                  <div id="environment-ssh-error" role="alert" class="environment-connection-error">{props.fieldErrors.ssh_destination}</div>
+                </Show>
+              </div>
+              <div class="environment-connection-field">
+                <label for="environment-ssh-port" class="block text-xs font-medium text-foreground">{props.i18n.t('settings.portLabel')}</label>
+                <Input
+                  id="environment-ssh-port"
+                  value={isSSHBackedKind() ? (props.state as SSHBackedConnectionDialogState | null)?.ssh_port ?? '' : ''}
+                  onInput={(event) => {
+                    const raw = event.currentTarget.value.replace(/\D/g, '');
+                    props.updateField('ssh_port', raw);
+                  }}
+                  placeholder="22"
+                  inputMode="numeric"
+                  size="sm"
+                  aria-describedby={props.fieldErrors.ssh_port ? 'environment-port-error' : undefined}
+                  aria-invalid={Boolean(props.fieldErrors.ssh_port) || undefined}
+                  class={cn('w-full', props.fieldErrors.ssh_port && 'border-destructive')}
+                />
+                <Show when={props.fieldErrors.ssh_port}>
+                  <div id="environment-port-error" role="alert" class="environment-connection-error">{props.fieldErrors.ssh_port}</div>
+                </Show>
+              </div>
+            </div>
+            <div class="environment-connection-field">
+              <label for="environment-connection-authentication" class="block text-xs font-medium text-foreground">{props.i18n.t('connectionDialog.authentication')}</label>
+                <SettingsSelect id="environment-connection-authentication" section="connection" resource={props.state?.environment_id}
+                  active={!!props.state && props.active !== false} ariaLabel={props.i18n.t('connectionDialog.authentication')}
+                  value={isSSHBackedKind() ? (props.state as SSHBackedConnectionDialogState | null)?.auth_mode ?? DEFAULT_DESKTOP_SSH_AUTH_MODE : DEFAULT_DESKTOP_SSH_AUTH_MODE}
+                  onChange={(value) => props.updateField('auth_mode', value)}
+                  options={[
+                    { value: 'key_agent', label: props.i18n.t('connectionDialog.keyAgent') },
+                    { value: 'password', label: props.i18n.t('connectionDialog.passwordPrompt') },
+                  ]}
+                />
+              <div class="environment-connection-help">
+                {props.i18n.t('connectionDialog.authenticationHelp')}
+              </div>
+            </div>
+            <Show when={isSSHBackedKind() && ((props.state as SSHBackedConnectionDialogState | null)?.auth_mode ?? DEFAULT_DESKTOP_SSH_AUTH_MODE) === 'password'}>
+              <div class="environment-connection-field">
+                <label for="environment-ssh-password" class="block text-xs font-medium text-foreground">{props.i18n.t('connectionDialog.localSshPassword')}</label>
+                <Input
+                  id="environment-ssh-password"
+                  type="password"
+                  autocomplete="new-password"
+                  value={isSSHBackedKind() ? (props.state as SSHBackedConnectionDialogState | null)?.ssh_password ?? '' : ''}
+                  onInput={(event) => props.updateField('ssh_password', event.currentTarget.value)}
+                  placeholder={(props.state as SSHBackedConnectionDialogState | null)?.ssh_password_configured ? props.i18n.t('connectionDialog.replaceStoredPasswordPlaceholder') : props.i18n.t('connectionDialog.optionalSavedPasswordPlaceholder')}
+                  size="sm"
+                  class="w-full"
+                />
+                <div class="environment-connection-help">
+                  {props.i18n.t('connectionDialog.localSshPasswordHelp')}
+                </div>
+                <Show when={(props.state as SSHBackedConnectionDialogState | null)?.ssh_password_configured && (props.state as SSHBackedConnectionDialogState | null)?.ssh_password_mode !== 'clear'}>
+                  <Button size="sm" variant="outline" onClick={props.removeSSHPassword}>
+                    {props.i18n.t('settings.removeStoredPassword')}
+                  </Button>
+                </Show>
+                <Show when={(props.state as SSHBackedConnectionDialogState | null)?.ssh_password_mode === 'clear'}>
+                  <div class="environment-connection-help">{props.i18n.t('connectionDialog.storedSshPasswordWillBeRemoved')}</div>
+                </Show>
+              </div>
+            </Show>
+            </div>
+          </div>
+        </div>
+      </Show>
+
+      <Show when={isContainerKind()}>
+        <div class="redeven-dialog-section">
+          <div class="environment-connection-section-title">
+            {props.i18n.t('connectionDialog.container')}
+          </div>
+          <div class="environment-connection-group">
+            <div class="environment-connection-fields">
+            <div class="environment-connection-fields">
+              <div class="environment-connection-field">
+                <label for="environment-connection-engine" class="block text-xs font-medium text-foreground">{props.i18n.t('connectionDialog.engine')}</label>
+                  <SettingsSelect id="environment-connection-engine" section="connection" resource={props.state?.environment_id}
+                    active={!!props.state && props.active !== false} ariaLabel={props.i18n.t('connectionDialog.engine')}
+                    value={props.state?.connection_kind === 'local_container_runtime' || props.state?.connection_kind === 'ssh_container_runtime' ? props.state.container_engine : 'docker'}
+                    onChange={(value) => {
+                      props.updateField('container_engine', value);
+                      props.updateField('container_id', '');
+                      props.updateField('container_ref', '');
+                      props.updateField('container_label', '');
+                    }}
+                    options={[
+                      { value: 'docker', label: 'Docker' },
+                      { value: 'podman', label: 'Podman' },
+                    ]}
+                  />
+              </div>
+              <ContainerPicker
+                i18n={props.i18n}
+                selectedContainerID={props.state?.connection_kind === 'local_container_runtime' || props.state?.connection_kind === 'ssh_container_runtime' ? props.state.container_id : ''}
+                selectedContainerRef={props.state?.connection_kind === 'local_container_runtime' || props.state?.connection_kind === 'ssh_container_runtime' ? props.state.container_ref : ''}
+                selectedContainerLabel={props.state?.connection_kind === 'local_container_runtime' || props.state?.connection_kind === 'ssh_container_runtime' ? props.state.container_label : ''}
+                containers={props.containerOptions}
+                loading={props.containerOptionsLoading}
+                autofocus={creating && connectionKind() === 'local_container_runtime'}
+                disabled={connectionKind() === 'ssh_container_runtime' && trimString((props.state as ContainerBackedConnectionDialogState | null)?.ssh_destination) === ''}
+                error={props.containerOptionsError}
+                emptyMessage={connectionKind() === 'ssh_container_runtime' && trimString((props.state as ContainerBackedConnectionDialogState | null)?.ssh_destination) === ''
+                  ? props.i18n.t('connectionDialog.chooseSshBeforeContainers')
+                  : props.i18n.t('connectionDialog.noRunningContainers')}
+                fieldError={props.fieldErrors.container_id}
+                onRefresh={props.refreshContainerOptions}
+                onSelect={(container) => {
+                  props.updateField('container_id', container.container_id);
+                  props.updateField('container_ref', container.container_ref);
+                  props.updateField('container_label', container.container_label);
+                }}
+              />
+            </div>
+            <Show when={!creating}><ContainerRootField {...props} /></Show>
+          </div>
+        </div>
+        </div>
+      </Show>
+    </>
   );
 }
 

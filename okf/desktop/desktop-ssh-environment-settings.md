@@ -3,16 +3,18 @@ type: Desktop Contract
 title: Desktop SSH environment settings
 tags: [desktop, environments, ssh, settings, interaction]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
-SSH creation/editing share one form and registration API. Common controls precede advanced options, retained in an inspectable summary. Failures preserve drafts. Registration contracts own connections/secrets, while Environment settings owns the window, tab, draft and asynchronous recovery lifetime.
+SSH creation and editing share connection controls, advanced fields, canonical normalizers and the registration API. Failures preserve drafts. Registration contracts own connections and secrets.
 
 # Contract
 
 ## SSH fields and validation
-The form presents name, connection and authentication, automatic status detection, and advanced configuration in that order. Creation and editing use the same canonical SSH normalizers. Common fields share one label/control grid and a leading control edge; port and authentication cannot right-align their own columns. The editor container, not only the window, determines the stacked layout. Floe owns control geometry and tab interaction; the enclosing dialog owns the settings title, while a hosted resource shows only the environment name.
+The [creation dialog](desktop-environment-library.md#adding-an-environment) pairs destination with port, and authentication with an optional name. Open host suggestions on demand. Free text without matches leaves the next input accessible. Password mode reveals local storage guidance. Delivery, directory, release source and timeout share the advanced disclosure.
+
+The settings editor presents name, connection and authentication, automatic status detection, then advanced configuration. Common fields share a leading control edge. The editor container determines the stacked layout. Floe owns control geometry and tab interaction. The enclosing dialog owns the settings title, while a hosted resource shows only the environment name.
 
 # Boundaries
 

@@ -2973,6 +2973,8 @@
     "memberRemoved": "メンバー登録が削除されました。Gateway 管理者に新しい招待を依頼してください。"
   },
   "connectionDialog": {
+    "addEnvironment": "環境を追加",
+    "optionalName": "名前（任意）",
     "newEnvironmentTitle": "新しい環境",
     "editEnvironmentTitle": "環境の編集",
     "environmentType": "環境タイプ",

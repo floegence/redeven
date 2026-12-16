@@ -58,7 +58,7 @@ export function SSHEnvironmentSettingsForm(props: SSHEnvironmentSettingsFormProp
   let form: HTMLDivElement | undefined;
   let focusFrame = 0;
   const busy = () => submitting() || props.saving;
-  const dirty = createMemo(() => props.state.mode === 'create' || sshEnvironmentSettingsDirty(baseline(), props.state));
+  const dirty = createMemo(() => sshEnvironmentSettingsDirty(baseline(), props.state));
   const t = (key: Parameters<DesktopI18n['t']>[0], params?: Parameters<DesktopI18n['t']>[1]) =>
     props.i18n.t(key, params);
   const strategyLabel = () => {
@@ -151,30 +151,6 @@ export function SSHEnvironmentSettingsForm(props: SSHEnvironmentSettingsFormProp
 
   let saveButton: HTMLButtonElement | undefined;
 
-  function Field(field: { name: string; label: string; children: JSX.Element; help?: string }) {
-    return (
-      <div class="ssh-settings-field" classList={{ 'ssh-settings-field--invalid': !!props.fieldErrors[field.name] }}>
-        <div class="ssh-settings-field-label">
-          <label for={`ssh-settings-${field.name}`}>{field.label}</label>
-          <Show when={field.help}>
-            <p id={`ssh-settings-${field.name}-help`} class="ssh-settings-help">{field.help}</p>
-          </Show>
-        </div>
-        <div class="ssh-settings-field-control">
-          {field.children}
-          <Show when={props.fieldErrors[field.name]}><p id={`ssh-settings-${field.name}-error`} class="ssh-settings-error" role="alert">{props.fieldErrors[field.name]}</p></Show>
-        </div>
-      </div>
-    );
-  }
-  const inputA11y = (name: string, hasHelp = false) => ({
-    'aria-invalid': props.fieldErrors[name] ? (true as const) : undefined,
-    'aria-describedby':
-      [hasHelp ? `ssh-settings-${name}-help` : '', props.fieldErrors[name] ? `ssh-settings-${name}-error` : '']
-        .filter(Boolean)
-        .join(' ') || undefined,
-  });
-
   return (
     <EnvironmentSettingsPanel
       onKeyDown={handleKeyDown}
@@ -194,15 +170,7 @@ export function SSHEnvironmentSettingsForm(props: SSHEnvironmentSettingsFormProp
       <div ref={form} class="ssh-settings-form" inert={!props.open || busy()}>
         {props.beforeFields}
         <SettingsList class="ssh-settings-fields">
-        <Field name="label" label={t('connectionDialog.name')} help={t('sshSettings.nameHelp')}>
-          <Input
-            id="ssh-settings-label"
-            data-floe-autofocus
-            value={props.state.label}
-            {...inputA11y('label', true)}
-            onInput={(event) => props.updateField('label', event.currentTarget.value)}
-          />
-        </Field>
+          <SSHSettingsFields {...props} section="name" />
         </SettingsList>
 
         <section class="ssh-settings-section" aria-labelledby="ssh-settings-connection-heading">
@@ -226,89 +194,7 @@ export function SSHEnvironmentSettingsForm(props: SSHEnvironmentSettingsFormProp
             </DesktopActionPopover>
           </div>
           <SettingsList class="ssh-settings-fields">
-            <Field name="ssh_destination" label={t('connectionDialog.sshDestination')} help={t('sshSettings.destinationHelp')}>
-              <SSHDestinationCombobox
-                i18n={props.i18n}
-                inputID="ssh-settings-ssh_destination"
-                value={props.state.ssh_destination}
-                hosts={props.sshConfigHosts}
-                loading={props.sshConfigHostsLoading}
-                loadError={props.sshConfigHostsLoadError}
-                autofocus={false}
-                {...inputA11y('ssh_destination', true)}
-                onInput={(value) => props.updateField('ssh_destination', value)}
-                onSelectHost={(host) => {
-                  props.updateField('ssh_destination', host.alias);
-                  props.updateField('ssh_port', host.port == null ? '' : String(host.port));
-                }}
-                onRetry={props.refreshSSHConfigHosts}
-              />
-            </Field>
-            <Field name="ssh_port" label={t('settings.portLabel')}>
-              <Input
-                id="ssh-settings-ssh_port"
-                value={props.state.ssh_port}
-                placeholder="22"
-                inputMode="numeric"
-                {...inputA11y('ssh_port')}
-                onInput={(event) => props.updateField('ssh_port', event.currentTarget.value.replace(/\D/g, ''))}
-              />
-            </Field>
-          <div class="ssh-settings-field">
-            <div class="ssh-settings-field-label">
-              <span id="ssh-settings-auth-label">{t('connectionDialog.authentication')}</span>
-              <Show when={props.state.auth_mode === 'key_agent'}><p class="ssh-settings-help">{t('sshSettings.keyHelp')}</p></Show>
-            </div>
-            <div class="ssh-settings-field-control">
-            <SettingsSelect
-              id="ssh-settings-auth_mode"
-              section="connection"
-              resource={props.state.environment_id}
-              active={props.open && props.active !== false && !busy()}
-              value={props.state.auth_mode}
-              onChange={(value) => props.updateField('auth_mode', value)}
-              ariaLabelledBy="ssh-settings-auth-label"
-              options={[
-                { value: 'key_agent', label: t('sshSettings.keyAgent') },
-                { value: 'password', label: t('sshSettings.password') },
-              ]}
-            />
-            </div>
-          </div>
-          <Show when={props.state.auth_mode === 'password'}>
-            <Field
-              name="ssh_password"
-              label={t('connectionDialog.localSshPassword')}
-              help={t('sshSettings.passwordHelp')}
-            >
-              <Input
-                id="ssh-settings-ssh_password"
-                type="password"
-                autocomplete="new-password"
-                value={props.state.ssh_password}
-                placeholder={
-                  props.state.ssh_password_configured
-                    ? t('connectionDialog.replaceStoredPasswordPlaceholder')
-                    : t('connectionDialog.optionalSavedPasswordPlaceholder')
-                }
-                {...inputA11y('ssh_password', true)}
-                onInput={(event) => props.updateField('ssh_password', event.currentTarget.value)}
-              />
-              <Show when={props.state.ssh_password_configured && props.state.ssh_password_mode === 'keep'}>
-                <p class="ssh-settings-help">{t('sshSettings.passwordSaved')}</p>
-              </Show>
-              <Show when={props.state.ssh_password_configured && props.state.ssh_password_mode !== 'clear'}>
-                <Button size="sm" variant="ghost" type="button" class="ssh-settings-help-link" onClick={props.removeSSHPassword}>
-                  {t('settings.removeStoredPassword')}
-                </Button>
-              </Show>
-              <Show when={props.state.ssh_password_mode === 'clear'}>
-                <p class="ssh-settings-help" role="status">
-                  {t('connectionDialog.storedSshPasswordWillBeRemoved')}
-                </p>
-              </Show>
-            </Field>
-          </Show>
+            <SSHSettingsFields {...props} section="connection" saving={busy()} />
           </SettingsList>
         </section>
 
@@ -354,69 +240,208 @@ export function SSHEnvironmentSettingsForm(props: SSHEnvironmentSettingsFormProp
           </div>
           <EnvironmentSettingsReveal open={advanced()}>
             <SettingsList id="ssh-settings-advanced-fields" class="ssh-settings-fields ssh-settings-advanced-fields">
-              <Field
-                name="bootstrap_strategy"
-                label={t('sshSettings.delivery')}
-                help={t(
-                  props.state.bootstrap_strategy === 'desktop_upload'
-                    ? 'sshSettings.uploadHelp'
-                    : props.state.bootstrap_strategy === 'remote_install'
-                      ? 'sshSettings.remoteHelp'
-                      : 'connectionDialog.bootstrapHelp',
-                )}
-              >
-                <Select
-                  id="ssh-settings-bootstrap_strategy"
-                  value={props.state.bootstrap_strategy}
-                  onChange={value => props.switchBootstrapStrategy(value as DesktopSSHBootstrapStrategy)}
-                  options={(['auto', 'desktop_upload', 'remote_install'] as const).map(strategy => ({
-                    value: strategy,
-                    label: t(strategy === 'auto' ? 'connectionDialog.automatic'
-                      : strategy === 'desktop_upload' ? 'connectionDialog.desktopUpload' : 'connectionDialog.remoteDownloadInstall'),
-                  }))}
-                />
-              </Field>
-              <Field name="runtime_root" label={t('sshSettings.directory')} help={t('sshSettings.rootHelp')}>
-                <Input
-                  id="ssh-settings-runtime_root"
-                  value={props.state.runtime_root}
-                  placeholder="$HOME/.redeven"
-                  spellcheck={false}
-                  {...inputA11y('runtime_root', true)}
-                  onInput={(event) => props.updateField('runtime_root', event.currentTarget.value)}
-                />
-              </Field>
-              <Field
-                name="release_base_url"
-                label={t('sshSettings.releaseSource')}
-                help={t('sshSettings.releaseHelp')}
-              >
-                <Input
-                  id="ssh-settings-release_base_url"
-                  value={props.state.release_base_url}
-                  placeholder="https://github.com/floegence/redeven/releases"
-                  spellcheck={false}
-                  {...inputA11y('release_base_url', true)}
-                  onInput={(event) => props.updateField('release_base_url', event.currentTarget.value)}
-                />
-              </Field>
-              <Field name="connect_timeout_seconds" label={t('connectionDialog.connectTimeoutShort')}>
-                <div class="ssh-settings-timeout">
-                  <Input
-                    id="ssh-settings-connect_timeout_seconds"
-                    value={props.state.connect_timeout_seconds}
-                    placeholder={String(DEFAULT_DESKTOP_SSH_CONNECT_TIMEOUT_SECONDS)}
-                    inputMode="decimal"
-                    {...inputA11y('connect_timeout_seconds')}
-                    onInput={(event) => props.updateField('connect_timeout_seconds', event.currentTarget.value)}
-                  />
-                  <span class="ssh-settings-help">{t('sshSettings.secondsUnit')}</span>
-                </div>
-              </Field>
+              <SSHSettingsFields {...props} section="advanced" />
             </SettingsList>
           </EnvironmentSettingsReveal>
         </section>
       </div>
     </EnvironmentSettingsPanel>
+  );
+}
+
+type SSHSettingsFieldsProps = Pick<SSHEnvironmentSettingsFormProps,
+  'i18n' | 'state' | 'fieldErrors' | 'updateField' | 'sshConfigHosts' | 'sshConfigHostsLoading' |
+  'sshConfigHostsLoadError' | 'refreshSSHConfigHosts' | 'switchBootstrapStrategy' | 'removeSSHPassword' |
+  'open' | 'active' | 'saving'> & { section: 'name' | 'connection' | 'advanced' };
+
+/** The editor and creation dialog place the same SSH controls in different groups. */
+export function SSHSettingsFields(props: SSHSettingsFieldsProps) {
+  const creating = props.state.mode === 'create';
+  const t = (key: Parameters<DesktopI18n['t']>[0]) => props.i18n.t(key);
+  function Field(field: { name: string; label: string; children: JSX.Element; help?: string }) {
+    return (
+      <div class="ssh-settings-field" data-field={field.name} classList={{ 'ssh-settings-field--invalid': !!props.fieldErrors[field.name] }}>
+        <div class="ssh-settings-field-label">
+          <label for={`ssh-settings-${field.name}`}>{field.label}</label>
+          <Show when={field.help}>
+            <p id={`ssh-settings-${field.name}-help`} class="ssh-settings-help">{field.help}</p>
+          </Show>
+        </div>
+        <div class="ssh-settings-field-control">
+          {field.children}
+          <Show when={props.fieldErrors[field.name]}><p id={`ssh-settings-${field.name}-error`} class="ssh-settings-error" role="alert">{props.fieldErrors[field.name]}</p></Show>
+        </div>
+      </div>
+    );
+  }
+  const inputA11y = (name: string, hasHelp = false) => ({
+    'aria-invalid': props.fieldErrors[name] ? (true as const) : undefined,
+    'aria-describedby':
+      [hasHelp ? `ssh-settings-${name}-help` : '', props.fieldErrors[name] ? `ssh-settings-${name}-error` : '']
+        .filter(Boolean)
+        .join(' ') || undefined,
+  });
+
+  if (props.section === 'name') return (
+    <Field name="label" label={t('connectionDialog.name')} help={t('sshSettings.nameHelp')}>
+      <Input
+        id="ssh-settings-label"
+        data-floe-autofocus
+        value={props.state.label}
+        {...inputA11y('label', true)}
+        onInput={(event) => props.updateField('label', event.currentTarget.value)}
+      />
+    </Field>
+  );
+  if (props.section === 'connection') return (
+    <>
+      <Field name="ssh_destination" label={t('connectionDialog.sshDestination')} help={creating ? undefined : t('sshSettings.destinationHelp')}>
+        <SSHDestinationCombobox
+          i18n={props.i18n}
+          inputID="ssh-settings-ssh_destination"
+          value={props.state.ssh_destination}
+          hosts={props.sshConfigHosts}
+          loading={props.sshConfigHostsLoading}
+          loadError={props.sshConfigHostsLoadError}
+          autofocus={false}
+          focusOnDialogOpen={creating}
+          {...inputA11y('ssh_destination', !creating)}
+          onInput={(value) => props.updateField('ssh_destination', value)}
+          onSelectHost={(host) => {
+            props.updateField('ssh_destination', host.alias);
+            props.updateField('ssh_port', host.port == null ? '' : String(host.port));
+          }}
+          onRetry={props.refreshSSHConfigHosts}
+        />
+      </Field>
+      <Field name="ssh_port" label={t('settings.portLabel')}>
+        <Input
+          id="ssh-settings-ssh_port"
+          value={props.state.ssh_port}
+          placeholder="22"
+          inputMode="numeric"
+          {...inputA11y('ssh_port')}
+          onInput={(event) => props.updateField('ssh_port', event.currentTarget.value.replace(/\D/g, ''))}
+        />
+      </Field>
+      <div class="ssh-settings-field ssh-settings-auth">
+        <div class="ssh-settings-field-label">
+          <span id="ssh-settings-auth-label">{t('connectionDialog.authentication')}</span>
+          <Show when={!creating && props.state.auth_mode === 'key_agent'}><p class="ssh-settings-help">{t('sshSettings.keyHelp')}</p></Show>
+        </div>
+        <div class="ssh-settings-field-control">
+          <SettingsSelect
+            id="ssh-settings-auth_mode"
+            section="connection"
+            resource={props.state.environment_id}
+            active={props.open && props.active !== false && !props.saving}
+            value={props.state.auth_mode}
+            onChange={(value) => props.updateField('auth_mode', value)}
+            ariaLabelledBy="ssh-settings-auth-label"
+            options={[
+              { value: 'key_agent', label: t('sshSettings.keyAgent') },
+              { value: 'password', label: t('sshSettings.password') },
+            ]}
+          />
+        </div>
+      </div>
+      <Show when={props.state.auth_mode === 'password'}>
+        <Field
+          name="ssh_password"
+          label={t('connectionDialog.localSshPassword')}
+          help={t('sshSettings.passwordHelp')}
+        >
+          <Input
+            id="ssh-settings-ssh_password"
+            type="password"
+            autocomplete="new-password"
+            value={props.state.ssh_password}
+            placeholder={
+              props.state.ssh_password_configured
+                ? t('connectionDialog.replaceStoredPasswordPlaceholder')
+                : t('connectionDialog.optionalSavedPasswordPlaceholder')
+            }
+            {...inputA11y('ssh_password', true)}
+            onInput={(event) => props.updateField('ssh_password', event.currentTarget.value)}
+          />
+          <Show when={props.state.ssh_password_configured && props.state.ssh_password_mode === 'keep'}>
+            <p class="ssh-settings-help">{t('sshSettings.passwordSaved')}</p>
+          </Show>
+          <Show when={props.state.ssh_password_configured && props.state.ssh_password_mode !== 'clear'}>
+            <Button size="sm" variant="ghost" type="button" class="ssh-settings-help-link" onClick={props.removeSSHPassword}>
+              {t('settings.removeStoredPassword')}
+            </Button>
+          </Show>
+          <Show when={props.state.ssh_password_mode === 'clear'}>
+            <p class="ssh-settings-help" role="status">
+              {t('connectionDialog.storedSshPasswordWillBeRemoved')}
+            </p>
+          </Show>
+        </Field>
+      </Show>
+    </>
+  );
+  return (
+    <>
+      <Field
+        name="bootstrap_strategy"
+        label={t('sshSettings.delivery')}
+        help={t(
+          props.state.bootstrap_strategy === 'desktop_upload'
+            ? 'sshSettings.uploadHelp'
+            : props.state.bootstrap_strategy === 'remote_install'
+              ? 'sshSettings.remoteHelp'
+              : 'connectionDialog.bootstrapHelp',
+        )}
+      >
+        <Select
+          id="ssh-settings-bootstrap_strategy"
+          value={props.state.bootstrap_strategy}
+          onChange={value => props.switchBootstrapStrategy(value as DesktopSSHBootstrapStrategy)}
+          options={(['auto', 'desktop_upload', 'remote_install'] as const).map(strategy => ({
+            value: strategy,
+            label: t(strategy === 'auto' ? 'connectionDialog.automatic'
+              : strategy === 'desktop_upload' ? 'connectionDialog.desktopUpload' : 'connectionDialog.remoteDownloadInstall'),
+          }))}
+        />
+      </Field>
+      <Field name="runtime_root" label={t('sshSettings.directory')} help={t('sshSettings.rootHelp')}>
+        <Input
+          id="ssh-settings-runtime_root"
+          value={props.state.runtime_root}
+          placeholder="$HOME/.redeven"
+          spellcheck={false}
+          {...inputA11y('runtime_root', true)}
+          onInput={(event) => props.updateField('runtime_root', event.currentTarget.value)}
+        />
+      </Field>
+      <Field
+        name="release_base_url"
+        label={t('sshSettings.releaseSource')}
+        help={t('sshSettings.releaseHelp')}
+      >
+        <Input
+          id="ssh-settings-release_base_url"
+          value={props.state.release_base_url}
+          placeholder="https://github.com/floegence/redeven/releases"
+          spellcheck={false}
+          {...inputA11y('release_base_url', true)}
+          onInput={(event) => props.updateField('release_base_url', event.currentTarget.value)}
+        />
+      </Field>
+      <Field name="connect_timeout_seconds" label={t('connectionDialog.connectTimeoutShort')}>
+        <div class="ssh-settings-timeout">
+          <Input
+            id="ssh-settings-connect_timeout_seconds"
+            value={props.state.connect_timeout_seconds}
+            placeholder={String(DEFAULT_DESKTOP_SSH_CONNECT_TIMEOUT_SECONDS)}
+            inputMode="decimal"
+            {...inputA11y('connect_timeout_seconds')}
+            onInput={(event) => props.updateField('connect_timeout_seconds', event.currentTarget.value)}
+          />
+          <span class="ssh-settings-help">{t('sshSettings.secondsUnit')}</span>
+        </div>
+      </Field>
+    </>
   );
 }

@@ -2973,6 +2973,8 @@
     "memberRemoved": "成员资格已移除。请向 Gateway 管理员申请新邀请。"
   },
   "connectionDialog": {
+    "addEnvironment": "添加环境",
+    "optionalName": "名称（可选）",
     "newEnvironmentTitle": "新环境",
     "editEnvironmentTitle": "编辑环境",
     "environmentType": "环境类型",

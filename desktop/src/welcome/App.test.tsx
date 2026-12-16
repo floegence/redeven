@@ -30,6 +30,7 @@ import {
   PROVIDER_ENVIRONMENT_LIBRARY_FILTER,
   runtimeHasUnsupportedLegacyControlPlaneLink,
   shellStatus,
+  suggestConnectionLabel,
 } from './viewModel';
 
 function readWelcomeSource(): string {
@@ -1737,7 +1738,10 @@ describe('DesktopWelcomeShell', () => {
     );
     expect((styles.match(/100dvh/g) ?? []).length).toBe(3);
 
-    expect((appSrc.match(/class=\{(?:cn\()?CONNECTION_DIALOG_CLASS/g) ?? []).length).toBe(3);
+    expect((appSrc.match(/class=\{(?:cn\()?CONNECTION_DIALOG_CLASS/g) ?? []).length).toBe(2);
+    expect(appSrc).toContain('class="redeven-new-environment"');
+    const creation = fs.readFileSync(path.join(__dirname, 'NewEnvironmentDialog.css'), 'utf8');
+    expect(creation).toContain('var(--redeven-welcome-dialog-available-height)');
     expect(appSrc).toContain('function ControlPlaneDialog');
     expect(appSrc).toContain("title={props.i18n.t('connectionDialog.addProviderTitle')}");
     expect(appSrc).toContain('open={providerRuntimeLinkDialogOpen()}');
@@ -1808,39 +1812,6 @@ describe('DesktopWelcomeShell', () => {
 });
 
 describe('suggestConnectionLabel', () => {
-  // suggestConnectionLabel is defined inside App.tsx. These tests mirror its
-  // pure logic so the connection label contract stays covered.
-
-  function trimString(value: string): string {
-    return value.trim();
-  }
-
-  type ConnectionKind = 'external_local_ui' | 'ssh_environment' | 'local_container_runtime' | 'ssh_container_runtime';
-
-  type TestState = Readonly<{
-    connection_kind: ConnectionKind;
-    label: string;
-    ssh_destination?: string;
-    container_label?: string;
-  }>;
-
-  function suggestConnectionLabel(state: TestState | null): string | null {
-    if (!state) return null;
-    switch (state.connection_kind) {
-      case 'ssh_environment': {
-        const dest = trimString(state.ssh_destination ?? '');
-        return dest === '' ? null : dest;
-      }
-      case 'local_container_runtime':
-      case 'ssh_container_runtime': {
-        const lbl = trimString(state.container_label ?? '');
-        return lbl === '' ? null : lbl;
-      }
-      case 'external_local_ui':
-        return null;
-    }
-  }
-
   it('returns null for null state', () => {
     expect(suggestConnectionLabel(null)).toBeNull();
   });
@@ -1896,13 +1867,14 @@ describe('suggestConnectionLabel', () => {
     ).toBeNull();
   });
 
-  it('returns null for external_local_ui regardless of other fields', () => {
-    expect(
-      suggestConnectionLabel({
-        connection_kind: 'external_local_ui',
-        label: '',
-      }),
-    ).toBeNull();
+  it('only suggests the URL host and port, without path, fragment or query', () => {
+    const fromURL = (external_local_ui_url: string) => suggestConnectionLabel({
+      connection_kind: 'external_local_ui', label: '', external_local_ui_url,
+    });
+    expect(fromURL('')).toBeNull();
+    expect(fromURL('file:///invalid')).toBeNull();
+    expect(fromURL('http://user:secret@localhost')).toBeNull();
+    expect(fromURL('https://[::1]:24000/example?key=value#anchor')).toBe('[::1]:24000');
   });
 
   it('ignores label field in the state — only uses connection-specific fields', () => {

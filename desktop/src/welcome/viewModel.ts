@@ -55,6 +55,31 @@ export type DesktopWelcomeShellViewModel = Readonly<{
   settings_save_key: string;
 }>;
 
+/** Preview and registration use the same suggestion. Never include URL paths or credentials. */
+export function suggestConnectionLabel(state: Readonly<{
+  connection_kind: 'external_local_ui' | 'ssh_environment' | 'local_container_runtime' | 'ssh_container_runtime';
+  label: string;
+  external_local_ui_url?: string;
+  ssh_destination?: string;
+  container_label?: string;
+  container_ref?: string;
+  container_id?: string;
+}> | null): string | null {
+  if (!state) return null;
+  switch (state.connection_kind) {
+    case 'ssh_environment':
+      return state.ssh_destination?.trim() || null;
+    case 'local_container_runtime':
+    case 'ssh_container_runtime':
+      return state.container_label?.trim() || state.container_ref?.trim() || state.container_id?.trim() || null;
+    case 'external_local_ui': {
+      const url = URL.parse(state.external_local_ui_url ?? '');
+      if (!url || url.username || url.password || !['http:', 'https:'].includes(url.protocol)) return null;
+      return url.host;
+    }
+  }
+}
+
 export type EnvironmentCenterTab = 'environments' | 'control_planes' | 'gateways';
 export type EnvironmentCardTone = 'neutral' | 'primary' | 'success' | 'warning';
 export type EnvironmentLibraryLayoutDensity = 'compact';

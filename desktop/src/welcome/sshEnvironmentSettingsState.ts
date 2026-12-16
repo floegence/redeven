@@ -65,7 +65,7 @@ export function validateSSHEnvironmentSettings(
   i18n: DesktopI18n,
 ): Partial<Record<string, string>> {
   const errors: Partial<Record<string, string>> = {};
-  if (!state.label.trim()) errors.label = i18n.t('connectionDialog.validationNameRequired');
+  if (state.mode === 'edit' && !state.label.trim()) errors.label = i18n.t('connectionDialog.validationNameRequired');
   const checks: ReadonlyArray<readonly [string, () => unknown, DesktopTranslationKey]> = [
     ['ssh_destination', () => normalizeDesktopSSHDestination(state.ssh_destination), 'sshSettings.invalidDestination'],
     ['ssh_port', () => normalizeDesktopSSHPort(state.ssh_port), 'connectionDialog.validationPortRange'],

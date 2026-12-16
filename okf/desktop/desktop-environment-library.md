@@ -3,7 +3,7 @@ type: Desktop Contract
 title: Environment library, registrations and card presentation
 tags: [desktop, environment, cloud, welcome]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -14,6 +14,12 @@ Welcome projects registration owners into stable Environment cards. The title, d
 ## Library
 
 Pair Local/SSH/WSL with Cloud only on exact Runtime ID, Cloud origin/ID and ENV ID; access point is routing. Current health outranks stale window reports, not an authority grant. Search/equal snapshots preserve selection, defaults apply once. Gateway summaries retain trusted identity/endpoints/attachment/egress. No selector for one member; refresh cannot revive retired choices or substitute member/confirmation. Preserve menu order/capabilities. Group Cloud by signed-in account in shared grid; Refresh for normal/sync failure, Sign in again on expiry. Either owner's pin groups card in Pinned; controls affect active owner and explain other pin.
+
+## Adding an environment
+
+Open a dedicated dialog at the requested connection type. Keep the type picker and actions stable while the body scrolls. Start with the URL, SSH destination or running container. An empty name previews and saves the URL host and port, SSH destination or container label. Manual names take precedence. Switching types retains separate drafts for this opening and clears entered passwords. Changing SSH hosts invalidates previous container results immediately.
+
+Advanced settings disclose configurable status checks, Runtime options and optional Gateway setup. Show changed options when collapsed. Gateway setup starts only after saving an opted-in managed target and uses the returned registration ID. Reveal and focus invalid fields. Pickers consume selection and dismissal before the dialog handles Enter or Escape.
 
 ## Registration ownership
 
@@ -38,5 +44,7 @@ Only trusted startup/attach/health/management/hello supply `runtime_platform`/`r
 Registration edits do not delete Runtime/Gateway/WSL/remote resources or change policy. Diagnostics transient. [Readiness](desktop-runtime-process-lifecycle.md#readiness) owns admission, [continuity](desktop-interaction-continuity.md) drafts/authority/fencing, [SSH](desktop-ssh-environment-settings.md)/[WSL](desktop-wsl-runtime-operations.md) their fields/lifecycle.
 
 # Evidence
+
+- `redeven:desktop/scripts/check-welcome-form-alignment.mjs` checks creation, picker hit targets and visible validation at desktop and touch widths.
 
  desktop/src/main/environmentAccess.ts and runtimeConnectionProjection.test.ts own projection/regressions.

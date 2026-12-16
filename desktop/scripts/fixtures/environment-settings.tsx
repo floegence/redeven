@@ -50,7 +50,11 @@ const settings: DesktopWelcomeRuntime['settings'] = {
   async requestRuntimeFlower() { return { ok: false, error: { message: 'Fixture has no Flower runtime.' } }; },
 };
 const launcher: DesktopWelcomeRuntime["launcher"] = {
-  getSnapshot: async () => snapshot, subscribeSnapshot: listener => { receiveSnapshot = listener; return () => { receiveSnapshot = undefined; }; }, getSSHConfigHosts: async () => [],
+  getSnapshot: async () => snapshot, subscribeSnapshot: listener => { receiveSnapshot = listener; return () => { receiveSnapshot = undefined; }; },
+  getSSHConfigHosts: async () => [{ alias: 'fixture-dev', host_name: 'dev.example.invalid', user: 'dev', port: 2222, source_path: 'config' }],
+  listRuntimeContainers: async ({ engine }) => ({ ok: true, containers: ['web', 'database'].map(name => ({
+    engine, container_id: engine + '-' + name, container_ref: name, container_label: name, image: 'debian', status_text: 'running',
+  })) }),
   performAction: async request => {
     window.settingsFixture.requests.push(request);
     await window.settingsFixture.beforeAction?.();

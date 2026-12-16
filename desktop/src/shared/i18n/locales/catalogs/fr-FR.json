@@ -2973,6 +2973,8 @@
     "memberRemoved": "L’inscription a été supprimée. Demandez une nouvelle invitation à l’administrateur du Gateway."
   },
   "connectionDialog": {
+    "addEnvironment": "Ajouter l’environnement",
+    "optionalName": "Nom (facultatif)",
     "newEnvironmentTitle": "Nouvel environnement",
     "editEnvironmentTitle": "Modifier l'environnement",
     "environmentType": "Type d'environnement",

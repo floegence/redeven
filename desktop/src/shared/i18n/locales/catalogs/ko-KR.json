@@ -2973,6 +2973,8 @@
     "memberRemoved": "멤버십이 제거되었습니다. Gateway 관리자에게 새 초대를 요청하세요."
   },
   "connectionDialog": {
+    "addEnvironment": "환경 추가",
+    "optionalName": "이름(선택 사항)",
     "newEnvironmentTitle": "새 환경",
     "editEnvironmentTitle": "환경 편집",
     "environmentType": "환경 유형",

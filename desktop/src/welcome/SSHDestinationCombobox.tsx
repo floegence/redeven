@@ -25,6 +25,7 @@ export type SSHDestinationComboboxProps = Readonly<{
   loading: boolean;
   loadError: boolean;
   autofocus: boolean;
+  focusOnDialogOpen?: boolean;
   class?: string;
   'aria-invalid'?: true;
   'aria-describedby'?: string;
@@ -42,6 +43,7 @@ export function SSHDestinationCombobox(props: SSHDestinationComboboxProps) {
   let optionsRef: HTMLDivElement | undefined;
 
   const filteredHosts = createMemo(() => filterAndRankSSHConfigHosts(props.hosts, props.value));
+  const menuVisible = () => open() && (filteredHosts().length > 0 || props.loadError || !props.focusOnDialogOpen);
   const showFeedback = () => props.hosts.length > 0 && props.loadError && !props.loading;
   const showEmptyState = createMemo(() => (
     !props.loading && (!props.loadError || props.hosts.length > 0)
@@ -130,10 +132,19 @@ export function SSHDestinationCombobox(props: SSHDestinationComboboxProps) {
           props.onInput(event.currentTarget.value);
           openMenu();
         }}
-        onFocus={openMenu}
+        onFocus={() => { if (!props.focusOnDialogOpen) openMenu(); }}
+        onClick={openMenu}
         onKeyDown={(event) => {
+          if (event.isComposing) return;
+          if (event.key === 'Escape' && menuVisible()) {
+            event.preventDefault();
+            setOpen(false);
+            return;
+          }
           if (!open() && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+            event.preventDefault();
             setOpen(true);
+            return;
           }
           if (!open() || filteredHosts().length <= 0) {
             return;
@@ -150,9 +161,6 @@ export function SSHDestinationCombobox(props: SSHDestinationComboboxProps) {
             if (host) {
               selectHost(host);
             }
-          } else if (event.key === 'Escape') {
-            event.preventDefault();
-            setOpen(false);
           }
         }}
         placeholder={props.i18n.t('connectionDialog.sshDestinationPlaceholder')}
@@ -160,8 +168,10 @@ export function SSHDestinationCombobox(props: SSHDestinationComboboxProps) {
         class={cn('w-full', props.class)}
         spellcheck={false}
         autofocus={props.autofocus}
+        data-floe-autofocus={props.focusOnDialogOpen || undefined}
+        aria-required={props.focusOnDialogOpen || undefined}
         role="combobox"
-        aria-expanded={open() ? 'true' : 'false'}
+        aria-expanded={menuVisible() ? 'true' : 'false'}
         aria-controls={optionsID()}
         aria-activedescendant={open() && filteredHosts().length > 0 ? optionID(highlightedIndex()) : undefined}
         aria-autocomplete="list"
@@ -182,7 +192,7 @@ export function SSHDestinationCombobox(props: SSHDestinationComboboxProps) {
         anchorRef={rootRef}
         class="shadow-xl"
         maxHeight={320}
-        open={open()}
+        open={menuVisible()}
         onOverlayRef={(element) => {
           overlayRef = element;
         }}
@@ -245,10 +255,7 @@ export function SSHDestinationCombobox(props: SSHDestinationComboboxProps) {
                   aria-selected={highlightedIndex() === index() ? 'true' : 'false'}
                   onClick={() => selectHost(host)}
                   onMouseEnter={() => setHighlightedIndex(index())}
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    selectHost(host);
-                  }}
+                  onMouseDown={event => event.preventDefault()}
                 >
                   <span class="min-w-0">
                     <span class="block truncate font-mono text-xs">{host.alias}</span>
