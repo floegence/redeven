@@ -76,7 +76,7 @@
     "monaco-editor": "^0.57.0",
     "pele": "1.13.0",
     "quickjs-emscripten": "0.32.0",
-    "semver": "^7.8.5",
+    "semver": "^7.8.6",
     "shiki": "^3.22.0",
     "solid-js": "^1.9.17",
     "solid-motionone": "^1.0.4",
