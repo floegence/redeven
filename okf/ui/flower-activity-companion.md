@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower Activity companion and contextual Ask Flower placement
 tags: [ui, flower, activity, companion, read-state, floret]
 lifecycle: contract
-reviewed_at: "2026-12-10"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -15,6 +15,8 @@ Flower stays live in its authorized Activity or Workbench host while a desktop i
 ### Companion ownership
 
 Floe anchors island in shell overlay, not body. Activity/Workbench disclose down from top bar on plugin, Automation and Tessiven pages including independent canvases. Standalone file preview opens up. No layout shift; work cannot block collapse or destination input.
+
+While another desktop Activity page is selected and the island is collapsed, keep the main transcript in its retained full-page host. Keep it inert, hidden from accessibility and disengaged from reading. Preserve scroll, draft and selection. Opening island chat from that page transfers the same editor to the companion.
 
 ### Desktop header island
 

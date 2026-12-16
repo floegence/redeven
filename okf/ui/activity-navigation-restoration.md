@@ -3,7 +3,7 @@ type: UI Contract
 title: Activity navigation restoration
 tags: [ui, desktop, navigation, persistence]
 lifecycle: contract
-reviewed_at: "2026-11-30"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -24,6 +24,8 @@ Only plugin instance, plugin, and surface identifiers are persisted. Execution p
 Activity and Workbench keep hidden built-ins and mixed order in personal sections. The independent `plugin_pins` revision covers two ordered shortcut lists. On first access, seed them from the canonical native profile's existing pins. An explicitly empty saved list survives restart. Initially hide Codespaces, Tessiven and Containers in Activity and retain the full Workbench Dock. Preserve unavailable IDs and replace only visible slots on reorder. More holds available unpinned built-ins. Utility, mode and composition controls are independent.
 
 Reserve rail width before identity/preferences arrive. A confirmed user's cached order may paint without directory readiness. Unverified pins reserve disabled slots only. Resolve exact instances to launchable view or installed details; only confirmed absence removes the visible slot, not membership/order. Initialize the inventory model before resolving Dock pins; never block startup on live directory discovery.
+
+For ordinary desktop rail navigation, Floe highlights the request immediately. Only the latest committed choice activates and persists the page. Mobile panels, Tessiven windows, pending restoration and creation leave review retain their own actions.
 
 Floe owns thresholded sorting and reversible neighbor motion. Alt+Shift+Up/Down sorts Activity, Left/Right sorts Dock. Release on Dock reorders; canvas drop creates at the point. Cancel, Escape or invalid drop does not commit. Preserve last presented rail scroll position when unpin clamps it. Reduced motion retains direct manipulation.
 

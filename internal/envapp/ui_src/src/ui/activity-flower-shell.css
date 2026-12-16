@@ -1,3 +1,15 @@
+/* Floe hides inactive pages with an inline display rule. Keep the inactive
+   Flower subtree skipped and clipped so returning can reuse its layout.
+   Floe still owns inert, aria-hidden and the active page's dimensions. */
+@supports (content-visibility: hidden) {
+  [data-app-creation-content-host="activity"] [data-floe-keep-alive-view="ai"][inert] {
+    display: block !important;
+    content-visibility: hidden;
+    height: 0;
+    overflow: hidden;
+  }
+}
+
 .flower-activity-product-root {
   position: relative;
   width: 100%;

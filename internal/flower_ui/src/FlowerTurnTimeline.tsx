@@ -71,18 +71,22 @@ function HistorySection(props: Readonly<{ entries: readonly FlowerTimelineEntry[
     const intersection = new IntersectionObserver(records => { near = records[0].isIntersecting; settle(); },
       { root: props.scroll.viewport(), rootMargin: '1800px 0px' });
     intersection.observe(shell);
-    const resize = new ResizeObserver(() => {
-      if (!layoutVisible()) return;
-      const rect = shell.getBoundingClientRect();
-      if (rect.width > 0) { measuredWidth = rect.width; setHeight(rect.height); }
+    const resize = new ResizeObserver(([entry]) => {
+      const rect = entry.contentRect;
+      if (!layoutVisible() || !rect.width) return;
+      measuredWidth = rect.width;
+      setHeight(rect.height);
       settle();
       // ResizeObserver runs after layout and before paint. Deferring this
       // correction to another animation frame exposes one frame of jumping.
       props.scroll.flushLayout(false);
     });
     resize.observe(content);
-    const width = new ResizeObserver(() => {
-      if (Math.abs(shell.clientWidth - measuredWidth) > 1) setLayoutVisible(true);
+    const width = new ResizeObserver(([entry]) => {
+      // Hidden Activity pages report zero width. Retain the measured sections
+      // until a real width change requires another layout.
+      const next = entry.contentRect.width;
+      if (next && Math.abs(next - measuredWidth) > 1) setLayoutVisible(true);
     });
     width.observe(shell);
     document.addEventListener('selectionchange', settle);
@@ -113,7 +117,9 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     const viewport = props.scroll.viewport();
     if (!viewport) return;
     const measure = () => timeline.style.setProperty('--flower-detail-available-height', `${viewport.clientHeight * 0.65}px`);
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.height) measure();
+    });
     observer.observe(viewport);
     measure();
     onCleanup(() => observer.disconnect());

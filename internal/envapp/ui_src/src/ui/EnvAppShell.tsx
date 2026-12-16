@@ -2117,10 +2117,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [pluginCreationOpen, setPluginCreationOpen] = createSignal(Boolean(initialPluginDraft));
   const pluginPageOpen = () => pluginCenterOpen() || pluginCreationOpen();
   const pluginActivityForeground = () => viewMode() === 'activity' && pluginPageOpen();
-  createRenderEffect(() => {
+  const syncActivitySelection = () => {
     const nextTab = pluginActivityForeground() ? 'apps' : workspaceActivityTab();
     if (untrack(layout.sidebarActiveTab) !== nextTab) layout.setSidebarActiveTab(nextTab, { openSidebar: false });
-  });
+  };
+  createRenderEffect(syncActivitySelection);
   const [pluginPagesVisited, setPluginPagesVisited] = createSignal(pluginPageOpen());
   createEffect(() => { if (pluginPageOpen()) setPluginPagesVisited(true); });
   const workbenchPluginFocusBlocked = () => settingsSession.present() || pluginPageOpen();
@@ -2882,7 +2883,19 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         ? activityFlowerFullPageHost()
         : layout.isMobile() && !standaloneFilePreview ? activityFlowerOverlayHost() : activityFlowerCompanionContentHost()
   ));
+  // The retained Activity page can keep the transcript in its original DOM
+  // while the island shows only a summary. Opening chat still transfers the
+  // single product to the companion, as does losing the retained host.
+  const retainFlowerPage = createMemo(() => {
+    if (standalone || layout.isMobile() || viewMode() !== 'activity'
+      || workspaceActivityTab() === 'ai' || flowerProductPlacement() !== 'collapsed') return false;
+    const page = activityFlowerFullPageHost();
+    return Boolean(page?.isConnected && page === flowerProductMountHost());
+  });
+  const flowerProductFullSize = createMemo(() => flowerProductPlacement() === 'full_page'
+    || flowerProductPlacement() === 'workbench' || retainFlowerPage());
   createEffect(() => {
+    if (retainFlowerPage()) return;
     const requestedHost = requestedFlowerProductHost();
     if (requestedHost?.isConnected) setFlowerProductMountHost(requestedHost);
   });
@@ -5076,11 +5089,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       if (!isBuiltinActivityPage(item.id)) return item;
       const builtin = ACTIVITY_BUILTINS.find(id => id === item.id);
       const activate = item.onClick ?? (() => activateActivitySurface(item.id as EnvActivitySurfaceId));
-      // A page change includes its mobile sidebar state. Run the complete
-      // action only after creation's save/close review accepts navigation.
+      // Let Floe paint and supersede ordinary desktop selections. Custom
+      // actions retain their own mobile, window and save/close semantics.
+      const useSelection = !layout.isMobile() && item.id !== ENV_TESSIVEN_ACTIVITY_ID
+        && !pluginCreationOpen() && !pendingPluginRestore();
       return { ...item,
         onContextMenu: !layout.isMobile() && builtin ? (request: BarItemContextMenuRequest) => setBuiltinPinMenu({ page: builtin, request }) : item.onContextMenu,
-        onClick: () => { if (pluginCreationOpen()) leavePluginCreation(activate); else activate(); },
+        onClick: useSelection ? undefined : () => { if (pluginCreationOpen()) leavePluginCreation(activate); else activate(); },
       };
     }).map(item => {
       const bind = item.buttonRef;
@@ -5539,6 +5554,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
   const handleActivitySelectionEvent = (event: UIFirstSelectionEvent<string, EnvActivitySelectionMetadata>) => {
     recordActivitySelectionEvent(event);
+    if (event.phase !== 'committed' || event.metadata?.source !== 'activity-bar' || !isBuiltinActivityPage(event.value)) return;
+    if (viewMode() !== 'activity' || layout.isMobile() || pluginCreationOpen() || (event.value === 'ai' && !canUseFlower())) {
+      syncActivitySelection();
+      return;
+    }
+    const target = event.value;
+    batch(() => activateActivitySurface(target));
   };
 
   const activityFlowerHeaderActions = () => (
@@ -5618,10 +5640,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           ref={flowerProductPanelRef}
           id="redeven-activity-flower-product"
           class="flower-activity-product-root"
-          classList={{ 'flower-activity-product-root-full-page': flowerProductPlacement() === 'full_page' || flowerProductPlacement() === 'workbench' }}
+          classList={{ 'flower-activity-product-root-full-page': flowerProductFullSize() }}
           data-floe-dialog-surface-host="true"
           data-presentation={flowerProductPlacement()}
-          hidden={!flowerSurfaceVisible()}
+          hidden={!flowerSurfaceVisible() && !retainFlowerPage()}
           aria-hidden={!flowerSurfaceVisible() ? 'true' : undefined}
           inert={!flowerSurfaceVisible()}
         >
@@ -5632,11 +5654,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
             <EnvAIPage
               draftCoordinator={flowerDraftCoordinator}
               captureNewConversationContext={captureNewConversationContext}
-              presentation={flowerProductPlacement() === 'full_page' || flowerProductPlacement() === 'workbench' ? 'full' : 'companion'}
+              presentation={flowerProductFullSize() ? 'full' : 'companion'}
               engaged={flowerSurfaceEngaged()}
               transcriptVisible={flowerSurfaceEngaged() && !settingsSession.present()}
               companionPresenceOwner={!accessGateVisible()}
-              companionOpen={flowerProductPlacement() === 'full_page' || flowerProductPlacement() === 'workbench' || (standaloneFilePreview ? activityFlowerCompanionDetailVisible() : islandPage() === 'chat')}
+              companionOpen={flowerProductFullSize() || (standaloneFilePreview ? activityFlowerCompanionDetailVisible() : islandPage() === 'chat')}
               companionRegionID="redeven-activity-flower-companion"
               companionSummary={{
                 visualText: activityFlowerPresentedSummary().visualText,

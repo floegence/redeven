@@ -2712,6 +2712,61 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(host.querySelector('[data-flower-page-backdrop]')).toBeNull();
   });
 
+  it('previews the latest rail choice and retains the inactive Flower page until chat opens', async () => {
+    testRealPluginPages = true;
+    await page.viewport(1280, 800);
+    const fixture = await mountShell();
+    const button = (key: string) => document.querySelector<HTMLButtonElement>(`nav [data-floe-bar-key="${key}"]`)!;
+    const flower = button('ai');
+    const terminal = button('terminal');
+    flower.click();
+    expect(flower.getAttribute('aria-pressed')).toBe('true');
+    await vi.waitFor(() => expect(fixture.product.dataset.presentation).toBe('full_page'));
+    const pageHost = fixture.product.closest<HTMLElement>('[data-floe-keep-alive-view="ai"]')!;
+    const surface = fixture.product.querySelector<HTMLElement>('[data-testid="env-ai-page"]')!;
+    await userEvent.fill(fixture.input, 'Retained draft');
+    fixture.input.setSelectionRange(2, 6);
+
+    terminal.click();
+    expect(terminal.getAttribute('aria-pressed')).toBe('true');
+    expect(pageHost.inert).toBe(false);
+    flower.click();
+    await settleFrames(3);
+    expect(flower.getAttribute('aria-pressed')).toBe('true');
+    expect(pageHost.inert).toBe(false);
+
+    await userEvent.click(terminal);
+    await vi.waitFor(() => expect(pageHost.inert).toBe(true));
+    expect(pageHost.getAttribute('aria-hidden')).toBe('true');
+    expect(pageHost.contains(fixture.input)).toBe(true);
+    expect(pageHost.contains(document.activeElement)).toBe(false);
+    expect(pageHost.getBoundingClientRect().height).toBe(0);
+    expect(getComputedStyle(pageHost).contentVisibility).toBe('hidden');
+    expect(fixture.product.hidden).toBe(false);
+    expect(surface.dataset.presentation).toBe('full');
+    expect(surface.dataset.engaged).toBe('false');
+    expect(surface.dataset.transcriptVisible).toBe('false');
+
+    await userEvent.click(flower);
+    await vi.waitFor(() => expect(surface.dataset.engaged).toBe('true'));
+    expect(pageHost.contains(fixture.input)).toBe(true);
+    expect(fixture.input.value).toBe('Retained draft');
+    expect([fixture.input.selectionStart, fixture.input.selectionEnd]).toEqual([2, 6]);
+    expect(document.activeElement).toBe(flower);
+
+    await userEvent.click(terminal);
+    await vi.waitFor(() => expect(pageHost.inert).toBe(true));
+    fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-resume]')!);
+    await vi.waitFor(() => expect(fixture.companion.contains(surface)).toBe(true));
+    await userEvent.click(fixture.input);
+    expect(surface.dataset.presentation).toBe('companion');
+    expect(surface.dataset.transcriptVisible).toBe('true');
+    expect(fixture.input.value).toBe('Retained draft');
+    expect(envAIPageMountSequence).toBe(1);
+  });
+
   it('keeps one EnvAIPage DOM node through collapsed, expanded, and Activity Bar full-page placement', async () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();

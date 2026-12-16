@@ -721,16 +721,17 @@ vi.mock('@floegence/floe-webapp-core/layout', () => ({
         source: 'activity-bar',
         isMobile: layoutIsMobile,
       });
-      props.onActivitySelectionEvent?.({
-        phase: 'requested',
+      const selection = {
         value: item.id,
         metadata: { source: 'activity-bar', opts: { openSidebar } },
         transactionId: 1,
         startedAt: 0,
         timestamp: 0,
         elapsedMs: 0,
-      });
+      };
+      props.onActivitySelectionEvent?.({ ...selection, phase: 'requested' });
       setSidebarActiveTabMock(item.id, { openSidebar, visibilityMotion });
+      props.onActivitySelectionEvent?.({ ...selection, phase: 'committed' });
     };
     return (
       <div class={props.class} data-floe-shell="">
