@@ -96,6 +96,65 @@ it.each(transcripts)(
   },
 );
 
+it.each(transcripts)('follows the first overflow and releases live output to a reader in %s', async className => {
+  const viewport = document.createElement('div');
+  viewport.className = className;
+  viewport.dataset.streamContinuityTest = '';
+  viewport.style.cssText = 'position:fixed;left:0;top:0;width:500px;height:340px;display:block;padding:0';
+  const content = document.createElement('div');
+  content.style.cssText = 'line-height:24px;white-space:pre-line';
+  content.textContent = 'Short reply';
+  viewport.append(content);
+  document.body.append(viewport);
+  const { dispose, scroll } = createRoot(dispose => ({ dispose, scroll: createFlowerTranscriptScroll({
+    document: () => undefined, liveContentGrowing: () => true, reducedMotionPreferred: () => false,
+  }) }));
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  const gap = () => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+  try {
+    scroll.bind(viewport);
+    scroll.flushLayout();
+    viewport.addEventListener('wheel', scroll.onWheel);
+    viewport.addEventListener('scroll', scroll.onScroll);
+    await frame(); await frame();
+    expect(gap()).toBe(0);
+    content.append('\nGrowing'.repeat(14));
+    scroll.flushLayout();
+    expect(gap()).toBeGreaterThan(0);
+    expect(viewport.scrollTop).toBe(0);
+    // Dispatch synchronously to hit the exact frame before the first movement.
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -1 }));
+    expect(scroll.followingLatest()).toBe(true);
+    let previous = 0;
+    for (let i = 0; i < 48; i++) {
+      content.append('\nStreaming');
+      await frame();
+      expect(viewport.scrollTop).toBeGreaterThanOrEqual(previous);
+      previous = viewport.scrollTop;
+    }
+    expect(gap()).toBeLessThan(120);
+    const wheel = commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> };
+    await wheel.wheelScrollRegion({ regionSelector: '[data-stream-continuity-test]', deltaY: -60, preserveScroll: true });
+    const reading = viewport.scrollTop;
+    expect(scroll.followingLatest()).toBe(false);
+    expect(scroll.showLatest()).toBe(true);
+    for (let i = 0; i < 12; i++) {
+      content.append('\nMore output');
+      await frame();
+      expect(viewport.scrollTop).toBe(reading);
+    }
+    await wheel.wheelScrollRegion({ regionSelector: '[data-stream-continuity-test]', deltaY: 800, preserveScroll: true });
+    expect(scroll.followingLatest()).toBe(true);
+    content.append('\nLast line');
+    await expect.poll(gap).toBe(0);
+    expect(scroll.showLatest()).toBe(false);
+  } finally {
+    viewport.removeEventListener('wheel', scroll.onWheel);
+    viewport.removeEventListener('scroll', scroll.onScroll);
+    scroll.dispose(); dispose(); viewport.remove();
+  }
+});
+
 it.each(transcripts)('holds the streaming tail through a 20px contraction in %s', async className => {
   const viewport = document.createElement('div');
   viewport.className = className;

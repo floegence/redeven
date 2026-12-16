@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower streaming stability
 tags: [flower, streaming, performance, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -18,6 +18,8 @@ Validate references on definition change, replacement or removal. Long disclosur
 [ThreadCache](../../internal/flower_ui/src/threadCache.ts) schedules only admitted openings/updates including buffered successors. One [session](../../internal/flower_ui/src/flowerReadingSession.ts) per authorized reader coalesces newer leaves. Replacement openings cancel obsolete work. Keep backoff through deltas. Retry transient history reads under existing signal, never commands. After failure resample all open pages together with fresh cursors. Surface denial or invalid data without retry.
 
 Unavailable nodes/invalid cursors fail their leaf until new demand. [quiet and overtaken failures](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx) require tool identity, terminal duration and answer to match reopening before navigation across main, private and SubAgent views. [Commit checks](../../internal/flower_ui/src/flowerReadingSession.client.test.ts) cover child failure, replacement, cancellation and denial.
+
+A clipped upward gesture at the very top preserves live follow through first overflow unless earlier history is available. Actual upward scrolling immediately hands control to the reader. While paused, show Latest as soon as content is more than 1 CSS px below the viewport or a later page exists. When all content fits, a downward gesture or End can restore follow on the latest page outside selection, disclosure or preparation. Layout changes alone keep reading intent.
 
 Downward input advances live animation. Opening a tool group holds its title. Closing resumes uninterrupted follow. After partial downward scroll require [real closing range](flower-turn-process-disclosure.md#placement-and-motion) to reach live edge. Scrolling up or selecting cancels. Contraction alone cannot resume. [Browser coverage](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx)
 
@@ -69,11 +71,11 @@ Floret owns runtime/storage, Floe parsing, Redeven projection/DOM. Preserve draf
 
 Chromium [Flower UI acceptance](../../scripts/check_flower_ui.sh) covers wheel, contraction, private reconnect/revocation, SubAgent folds, both Automation readers, Tessiven overflow and Studio switching.
 
-Ease live lines toward measured bottom through height changes and retarget bursts without losing velocity. Hold position on progress chrome loss until growth, manual scroll, automatic fold, width change or navigation. [Ordinary Enter](../../internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx) checks reversal and paused drift (≤1 CSS px), including long completed folds. [Publication](../../internal/envapp/ui_src/src/ui/FlowerSurface.assistantPublication.browser.test.tsx) checks answer continuity.
+Ease live lines toward measured bottom through height changes and retarget bursts without losing velocity. Track sustained growth using the last two measured advances, once per animation frame. Hold position on progress chrome loss until growth, manual scroll, automatic fold, width change or navigation. [Ordinary Enter](../../internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx) checks reversal and paused drift (≤1 CSS px), including long completed folds. [Publication](../../internal/envapp/ui_src/src/ui/FlowerSurface.assistantPublication.browser.test.tsx) checks answer continuity.
 
 - [Indexed records](../../internal/flower_ui/src/runtimeThreadRecord.test.ts)
 - [Visible prose across delayed page/body reads](../../internal/envapp/ui_src/src/ui/FlowerSurface.assistantPublication.browser.test.tsx) checks one answer per frame during publication.
 - [Link completion, scroll extent, offset and paragraph position](../../internal/envapp/ui_src/src/ui/FlowerSurface.streamingLinkScroll.browser.test.tsx)
 - [Streaming CSS optimizer regression](../../scripts/flower_streaming_css.test.mjs)
-- [Range contraction on both surfaces](../../internal/envapp/ui_src/src/ui/FlowerSurface.scrollContinuity.browser.test.tsx) · [Event order/momentum](../../internal/envapp/ui_src/src/ui/flower/flowerScrollInteraction.test.ts)
+- [First overflow, manual reading and range contraction across transcripts](../../internal/envapp/ui_src/src/ui/FlowerSurface.scrollContinuity.browser.test.tsx) · [Event order/momentum](../../internal/envapp/ui_src/src/ui/flower/flowerScrollInteraction.test.ts)
 - FlowerSurface.contextErrors shared/browser and i18n tests cover completed-response feedback.

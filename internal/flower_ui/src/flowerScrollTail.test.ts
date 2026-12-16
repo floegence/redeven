@@ -824,6 +824,75 @@ describe('Flower scroll tail controller', () => {
     controller.dispose();
   });
 
+  it.each([1, 8, 24])('ignores a clipped upward wheel on first overflow of %i px without history', overflow => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false });
+    const metrics = createViewport(100);
+    controller.bind(metrics.viewport); controller.flushLayout();
+    metrics.setScrollHeight(100 + overflow); controller.flushLayout();
+    expect(metrics.scrollTop()).toBe(0);
+    controller.onWheel({ target: metrics.viewport, deltaY: -1 } as unknown as WheelEvent);
+    expect(controller.userInterruptionRevision()).toBe(0);
+    metrics.setScrollHeight(555); controller.measureAfterLayout(); raf.flushAll();
+    expect(metrics.scrollTop()).toBe(455);
+    expect(controller.followingLatest()).toBe(true);
+    controller.dispose();
+  });
+
+  it.each([100, 124])('keeps an upward gesture for unloaded history at the top at height %i', height => {
+    const raf = createRafHarness();
+    const onScrollIntent = vi.fn();
+    const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, canReadBefore: () => true,
+      onScrollIntent, reducedMotionPreferred: () => false });
+    const metrics = createViewport(100);
+    controller.bind(metrics.viewport); controller.flushLayout();
+    metrics.setScrollHeight(height); controller.flushLayout();
+    controller.onWheel({ target: metrics.viewport, deltaY: -10 } as unknown as WheelEvent);
+    expect(onScrollIntent).toHaveBeenCalledWith('before');
+    expect(controller.followingLatest()).toBe(false);
+    controller.dispose();
+  });
+
+  it.each([8, 16, 32])('bounds live lag and yields to a reader during sustained output at %i ms', interval => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false });
+    const metrics = createViewport(100);
+    controller.bind(metrics.viewport); controller.flushLayout();
+    let previous = 0;
+    for (let frame = 1; frame <= 120; frame++) {
+      const bottom = frame * 24;
+      metrics.setScrollHeight(100 + bottom); controller.measureAfterLayout(); raf.flushFrame(interval);
+      expect(metrics.scrollTop()).toBeGreaterThanOrEqual(previous);
+      expect(metrics.scrollTop() - previous).toBeLessThanOrEqual(32);
+      expect(bottom - metrics.scrollTop()).toBeLessThanOrEqual(48);
+      previous = metrics.scrollTop();
+    }
+    controller.onWheel({ target: metrics.viewport, deltaY: -12 } as unknown as WheelEvent);
+    metrics.setScrollTop(previous - 12); controller.onScroll();
+    expect(controller.showLatest()).toBe(true);
+    metrics.setScrollHeight(4000); controller.measureAfterLayout(); raf.flushAll();
+    expect(metrics.scrollTop()).toBe(previous - 12);
+    expect(controller.followingLatest()).toBe(false);
+    controller.dispose();
+  });
+
+  it('tracks alternating single and multiline updates without accumulating lag', () => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false });
+    const metrics = createViewport(100);
+    controller.bind(metrics.viewport); controller.flushLayout();
+    let bottom = 0;
+    for (let frame = 0; frame < 120; frame++) {
+      bottom += frame % 2 === 0 ? 72 : 24;
+      metrics.setScrollHeight(100 + bottom);
+      controller.measureAfterLayout(); raf.flushFrame(16);
+      expect(bottom - metrics.scrollTop()).toBeLessThanOrEqual(120);
+    }
+    raf.flushAll();
+    expect(metrics.scrollTop()).toBe(bottom);
+    controller.dispose();
+  });
+
   it('keeps following as short content grows into an overflowing transcript', () => {
     const { controller, raf } = createController();
     const metrics = createViewport(100);

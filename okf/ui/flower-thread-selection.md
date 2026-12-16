@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation selection and detail reads
 tags: [flower, navigation, cancellation, recovery, detail]
 lifecycle: contract
-reviewed_at: "2026-12-11"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -15,7 +15,7 @@ Acknowledge navigation before transcript work. One loader owns select/reselect/r
 
 Before commit paint rail feedback over two animation callbacks and a task. Allow two extra compositor frames over visible transcripts. Hidden documents skip frames. Commit only latest explicit selection. While connected pre-read authorized tail for same thread, selection, observer epoch and reading revision. Reauthorize warm hits and cancel superseded work.
 
-Open Latest. Reveal positioned verified latest reply before earlier bodies. Without readable tail prepare visible bodies. Flush cached effects, check `content-visibility:auto` and renew bounded interest. One cancellable 200 ms feedback deadline spans reads/layout. Show ready/error immediately with frame, composer and local body retry. Position initially, via ResizeObserver prepaint and rAF/visibility on reveal. Wheel/touch/scrollbar/keyboard intent pauses follow, scroll events alone do not. Sort newest creation then ascending ID. [Body queue and retry](flower-live-timeline.md#bodies-and-transport)
+Open Latest. Reveal positioned verified latest reply before earlier bodies. Without readable tail prepare visible bodies. Flush cached effects, check `content-visibility:auto` and renew bounded interest. One cancellable 200 ms feedback deadline spans reads/layout. Show ready/error immediately with frame, composer and local body retry. Position initially, via ResizeObserver prepaint and rAF/visibility on reveal. Wheel, touch, scrollbar and keyboard [reading intent](flower-streaming-stability.md#shared-conversation-presentation) pause follow. A clipped gesture without earlier history or a scroll event alone cannot pause it. Sort newest creation then ascending ID. [Body queue and retry](flower-live-timeline.md#bodies-and-transport)
 
 Only adapters without published reading pages fetch receipt intervals on scroll. Published adapters use their own reading session. Hide and disable root/child until aligned. Queue missing visible bodies newest first at positioned tail. Closing/reselection cancels and fences late reads.
 

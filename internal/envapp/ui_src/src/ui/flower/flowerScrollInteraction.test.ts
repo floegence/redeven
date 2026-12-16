@@ -256,6 +256,37 @@ describe('Flower viewport input ownership', () => {
     expect(controller.showLatest()).toBe(false);
   });
 
+  it.each(['wheel', 'touch', 'End'])('accepts a downward %s at a non-scrollable latest page after resize', source => {
+    const { controller, viewport, frame, grow } = harness();
+    Object.defineProperty(viewport, 'scrollHeight', { configurable: true, value: 100 });
+    viewport.scrollTop = 0;
+    controller.flushLayout();
+    expect(controller.followingLatest()).toBe(false);
+    if (source === 'wheel') viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 100 }));
+    else if (source === 'touch') { pointer(viewport, 'pointerdown', 'touch'); touchMove(viewport, 100); pointer(viewport, 'pointerup'); }
+    else viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
+    frame(); frame(); grow();
+    expect(controller.followingLatest()).toBe(true);
+    expect(viewport.scrollTop).toBe(520);
+  });
+
+  it('protects a short selection and disclosure from a downward wheel', () => {
+    const { controller, viewport, title } = harness({ smoothContentGrowth: true });
+    Object.defineProperty(viewport, 'scrollHeight', { configurable: true, value: 100 });
+    viewport.scrollTop = 0;
+    title.textContent = 'Keep reading';
+    vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 0, height: 20 } as DOMRect);
+    const selection = document.getSelection()!;
+    selection.selectAllChildren(title);
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 40 }));
+    expect(controller.followingLatest()).toBe(false);
+    selection.removeAllRanges();
+    controller.startFollowing();
+    controller.activateDisclosure(title); controller.finishDisclosure(title); controller.flushLayout();
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 40 }));
+    expect(controller.followingLatest()).toBe(false);
+  });
+
   it('preserves an explicit reading pause when short content receives upward input', () => {
     const { controller, viewport, frame, grow } = harness();
     Object.defineProperty(viewport, 'scrollHeight', { configurable: true, value: 100 });
