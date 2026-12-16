@@ -114,10 +114,11 @@ func (r *run) prepareFloretHostedAgent(ctx context.Context, req RunRequest, prov
 	}
 	hostLabels := floretHostLabelsForRun(r)
 	surfaceConfig := r.buildRunToolSurfaceConfig(req.ModelCapability.SupportsAskUserQuestionBatches, hostLabels)
-	permission, err := r.liveThreadPermissionType(ctx)
+	permission, childLimit, err := r.liveThreadPermissions(ctx)
 	if err != nil {
 		return nil, err
 	}
+	surfaceConfig.childLimit = childLimit
 	initialSurface, err := r.buildRunToolSurface(surfaceConfig, permission)
 	if err != nil {
 		return nil, r.failRun("Failed to initialize run tool surface", err)

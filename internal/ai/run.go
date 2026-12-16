@@ -96,6 +96,10 @@ type runOptions struct {
 }
 
 type run struct {
+	parentPermissionThread  string
+	parentPermission        func(context.Context) (FlowerPermissionType, error)
+	reviewFailures          atomic.Int32
+	deniedReviews           sync.Map
 	isolatedAutomation      bool
 	automationDraftRevision atomic.Int64
 	ruleScope               *activeRuleScope
@@ -2502,7 +2506,7 @@ type readonlyFindItem struct {
 }
 
 func (r *run) toolReadonlyFind(ctx context.Context, root string, namePattern string, typeFilter string, maxResults int, maxDepth int, includeHidden bool) (readonlyFindResult, error) {
-	scope, err := r.runPathScope()
+	scope, err := r.fileScope(ctx)
 	if err != nil {
 		return readonlyFindResult{}, mapToolCwdError(err)
 	}
@@ -2516,6 +2520,9 @@ func (r *run) toolReadonlyFind(ctx context.Context, root string, namePattern str
 	resolvedRoot, err := scope.ResolveExistingPath(root)
 	if err != nil {
 		return readonlyFindResult{}, mapToolFilePathError(err)
+	}
+	if !scope.reviewedTarget(resolvedRoot) {
+		return readonlyFindResult{}, sandboxDenied()
 	}
 	info, err := os.Lstat(resolvedRoot)
 	if err != nil {
@@ -2679,7 +2686,7 @@ func (r *run) toolReadonlyGrep(ctx context.Context, query string, paths []string
 	if err != nil {
 		return readonlyGrepResult{}, err
 	}
-	scope, err := r.runPathScope()
+	scope, err := r.fileScope(ctx)
 	if err != nil {
 		return readonlyGrepResult{}, mapToolCwdError(err)
 	}
@@ -3435,10 +3442,13 @@ func (r *run) selectedDirectoryAvailable() bool {
 }
 
 type runPathScope struct {
-	Grants        []WorkspaceGrant
-	Sandbox       *sandbox.Policy
-	Registry      *filesystemscope.Registry
-	WorkingDirAbs string
+	OverwriteTargets []string
+	ReviewedTargets  []string
+	Extra            []WorkspaceGrant
+	Grants           []WorkspaceGrant
+	Sandbox          *sandbox.Policy
+	Registry         *filesystemscope.Registry
+	WorkingDirAbs    string
 }
 
 func (s runPathScope) resolveInput(path string) string {
@@ -3557,7 +3567,7 @@ func (r *run) toolApplyPatch(ctx context.Context, patchText string) (any, error)
 		return nil, errors.New("missing patch")
 	}
 
-	scope, err := r.runPathScope()
+	scope, err := r.fileScope(ctx)
 	if err != nil {
 		return nil, mapToolCwdError(err)
 	}
@@ -3671,11 +3681,11 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		return outcome, aitools.ClassifyError(err)
 	}
 	extra, host := terminalAccess(args)
-	oneShot := auth.PermissionType == FlowerPermissionWorkspace && (host || len(extra) > 0)
-	if auth.PermissionType == FlowerPermissionWorkspace {
+	oneShot := sandboxedPermission(auth.PermissionType) && (host || len(extra) > 0)
+	if sandboxedPermission(auth.PermissionType) {
 		authorized, ok := ctx.Value(workspaceCommandKey{}).(string)
 		review, _ := ctx.Value(workspaceReviewKey{}).(*workspaceReviewPermit)
-		if !ok || authorized != cwdAbs || !host && scope.Sandbox == nil || review != nil && !review.valid(ctx, r, identity.TurnID(r.turnID), scope, cwdAbs) {
+		if !ok || len(extra) > 0 && review == nil || authorized != cwdAbs || !host && scope.Sandbox == nil || review != nil && !review.valid(ctx, r, identity.TurnID(r.turnID), scope, cwdAbs) {
 			return outcome, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "Workspace authorization changed. No command was started."}
 		}
 	}
@@ -3699,7 +3709,7 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: "Terminal execution identity is unavailable", Retryable: false}
 	}
 	var env []string
-	if auth.PermissionType == FlowerPermissionWorkspace {
+	if sandboxedPermission(auth.PermissionType) {
 		env = []string{"PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME=" + r.agentHomeDir, "LANG=en_US.UTF-8", "TERM=xterm-256color"}
 	} else {
 		env = prependRedevenBinToEnv(processenv.Current())
@@ -3709,7 +3719,7 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: err.Error()}
 	}
 	startRequest := terminalProcessStartRequest{
-		Owner: r.workspaceOwner(), Grants: scope.Grants,
+		Owner: r.workspaceOwner(), Grants: scope.Grants, PermissionThread: r.workspaceAuthority(),
 		Sandbox:           scope.Sandbox,
 		OneShot:           oneShot,
 		WorkspaceLifetime: r.product.workspaceLifetime,
@@ -3739,6 +3749,10 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 	}
 	proc, err := terminalHost.Start(startRequest)
 	r.muExecution.Unlock()
+	// The manager now owns the process and can stop it during the initial wait.
+	if release, ok := ctx.Value(releaseLaunchBoundaryKey{}).(func()); ok {
+		release()
+	}
 	if err != nil {
 		err = errors.Join(err, r.settleTerminalStartFailure(startRequest, err))
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: "Terminal process could not start: " + err.Error(), Retryable: false}

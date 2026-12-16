@@ -80,6 +80,7 @@ import {
 import { ActivityFieldRows } from './ActivityFieldRows';
 import { ActivityFieldText } from './ActivityFieldText';
 import { createActivityFieldPresentation } from './activityFieldPresentation';
+import { flowerPermissionTypes, requiresProcessStop, seenPermissionNotice, usesSandbox } from './sandboxPermissions';
 import { FlowerWorkspaceAccessDialog } from './FlowerWorkspaceAccess';
 import { FlowerActivityRows } from './FlowerActivityRows';
 import { useSettingsPanelHost } from '../../settings_ui/src/SettingsPanelHost';
@@ -519,8 +520,7 @@ type PendingAdmissionHandoff = Readonly<{
 
 const SIDEBAR_STABLE_LIVE_STATUSES = new Set<FlowerThreadStatus>(['running']);
 const PENDING_NEW_THREAD_ID = '__new_thread__';
-const FLOWER_PERMISSION_TYPES: readonly FlowerPermissionType[] = ['readonly', 'approval_required', 'workspace', 'full_access'];
-const FLOWER_PERMISSION_ICONS = { readonly: Eye, approval_required: ShieldCheck, workspace: Shield, full_access: Unlock } satisfies Record<FlowerPermissionType, typeof Eye>;
+const FLOWER_PERMISSION_ICONS = { readonly: Eye, approval_required: ShieldCheck, workspace: Shield, auto_approval: Zap, full_access: Unlock } satisfies Record<FlowerPermissionType, typeof Eye>;
 const FLOWER_COMPOSER_COMMAND_MENU_ID = 'flower-composer-command-menu';
 const flowerComposerCommandOptionID = (command: string) => `flower-composer-command-${command.slice(1)}`;
 const FLOWER_COMPOSER_CONTROL_ORDER: readonly FlowerComposerControlID[] = ['permission', 'model_reasoning', 'read_only'];
@@ -2461,7 +2461,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const selectedThreadPermissionType = createMemo<FlowerPermissionType | undefined>(() => {
     const pending = pendingPermissionPatch();
     const threadID = trimString(selectedThreadID());
-    if (pending && threadID && pending.threadID === threadID) return pending.requested;
+    if (pending && threadID && pending.threadID === threadID && !usesSandbox(pending.requested)) return pending.requested;
     return selectedThread()?.permission_type;
   });
   const composerPermissionType = createMemo<FlowerPermissionType | undefined>(() => {
@@ -3029,9 +3029,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   createEffect(() => {
     if (!canPickWorkingDirectory() || props.engaged === false) setWorkingDirectoryPickerOpen(false);
   });
-  const permissionOptions = createMemo<readonly FlowerPermissionType[]>(() => props.adapter.workspaceAccess ? FLOWER_PERMISSION_TYPES : FLOWER_PERMISSION_TYPES.filter(value => value !== 'workspace'));
+  const permissionOptions = createMemo<readonly FlowerPermissionType[]>(() => props.adapter.workspaceAccess ? flowerPermissionTypes : flowerPermissionTypes.filter(value => !usesSandbox(value)));
   createEffect(() => {
-    if (workspaceAccessThread() !== selectedThreadID() || composerPermissionType() !== 'workspace') setWorkspaceAccessThread(undefined);
+    if (workspaceAccessThread() !== selectedThreadID() || !usesSandbox(composerPermissionType())) setWorkspaceAccessThread(undefined);
   });
   const permissionHint = createPermissionHint();
   const permissionOptionID = (permissionType: FlowerPermissionType) => `flower-composer-permission-${permissionType}`;
@@ -3260,9 +3260,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       });
     }
   };
-  const updateComposerPermissionType = async (permissionType: FlowerPermissionType) => {
+  const [permissionConfirmation, setPermissionConfirmation] = createSignal<{
+    threadID: string; mode: FlowerPermissionType; stop: boolean;
+  }>();
+  createEffect(() => {
+    const threadID = trimString(selectedThreadID());
+    if (permissionConfirmation()?.threadID !== threadID) setPermissionConfirmation(undefined);
+    if (threadID && selectedThread()?.permission_type === 'workspace' && props.adapter.workspaceAccess && !seenPermissionNotice('workspace', true)) {
+      notify({ tone: 'info', message: copy().settings.sandboxNotice });
+    }
+  });
+  const updateComposerPermissionType = async (permissionType: FlowerPermissionType, stop = false) => {
     const threadID = trimString(selectedThreadID());
     closePermissionMenu(true);
+    if (permissionType === 'auto_approval' && composerPermissionType() !== permissionType && !seenPermissionNotice(permissionType)) {
+      setPermissionConfirmation({ threadID, mode: permissionType, stop: false });
+      return;
+    }
     if (!threadID) {
       const nextOverride = permissionType === defaultComposerPermissionType()
         ? undefined
@@ -3281,14 +3295,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setPendingPermissionPatch({ threadID, requested: permissionType, previous });
     try {
       const requestEpoch = liveTransport.connectionEpoch();
-      const live = await props.adapter.setThreadPermissionType(threadID, permissionType);
+      const live = stop
+        ? await props.adapter.setThreadPermissionType(threadID, permissionType, true)
+        : await props.adapter.setThreadPermissionType(threadID, permissionType);
       const updated = receiveThreadView(live, 'user_action', requestEpoch).thread;
       if (selectedThreadDetailMatches(threadID)) {
         setSelectedThreadWithDetail(updated.thread_id);
       }
     } catch (error) {
       if (selectedThreadDetailMatches(threadID)) {
-        notifyPermissionError(getErrorMessage(error));
+        if (!stop && requiresProcessStop(error)) setPermissionConfirmation({ threadID, mode: permissionType, stop: true });
+        else notifyPermissionError(getErrorMessage(error));
       }
     } finally {
       setPendingPermissionPatch((pending) => (
@@ -13164,8 +13181,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const errorDiagnosticBlock = (block: Accessor<Extract<FlowerActivityDetailBlock, { kind: 'error' }>>) => (
     <section class="flower-activity-error-panel" aria-label={copy().chat.toolStatuses.error}>
-      <div class="flower-activity-error-message">{block().error.code === 'workspace_review_denied' ? copy().settings.workspaceDenied : block().error.message}</div>
-      <Show when={block().error.code !== 'workspace_review_denied' && (block().error.code || block().error.target_state || block().error.repair_action)}>
+      <div class="flower-activity-error-message">{block().error.code === 'workspace_review_denied' ? copy().settings.workspaceDenied : block().error.code === 'sandbox_access_denied' ? copy().settings.sandboxBlocked : block().error.message}</div>
+      <Show when={block().error.code === 'sandbox_access_denied' && composerPermissionInteractive() && composerPermissionType() === 'workspace' && props.adapter.workspaceAccess}>
+        <div class="flower-error-actions">
+          <Button size="sm" variant="secondary" onClick={() => setWorkspaceAccessThread(selectedThreadID())}>{copy().settings.workspaceManage}</Button>
+          <Button size="sm" variant="ghost" onClick={() => void updateComposerPermissionType('auto_approval')}>{copy().settings.sandboxSwitch}</Button>
+        </div>
+      </Show>
+      <Show when={block().error.code !== 'sandbox_access_denied' && block().error.code !== 'workspace_review_denied' && (block().error.code || block().error.target_state || block().error.repair_action)}>
         <div class="flower-activity-error-recovery" role="status">
           <Show when={block().error.code}>
             <span class="flower-activity-error-chip">{block().error.code}</span>
@@ -13563,9 +13586,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return title.kind === 'web_search' ? title.operation : undefined;
     });
     const displayStatus = createMemo(() => item().status);
+    const reviewLabel = createMemo(() => {
+      const chips = item().chips;
+      if (!chips?.some(chip => chip.kind === 'workspace_review' && chip.value === 'allow')) return '';
+      const risk = chips.find(chip => chip.kind === 'review_risk')?.value;
+      const authorization = chips.find(chip => chip.kind === 'review_authorization')?.value;
+      const words = copy().settings;
+      return [words.workspaceApproved,
+        risk === 'low' ? words.reviewLow : risk === 'medium' ? words.reviewMedium : '',
+        authorization === 'explicit' ? words.reviewExplicit : authorization === 'implicit' ? words.reviewImplicit : '',
+      ].filter(Boolean).join(' · ');
+    });
     const reviewing = createMemo(() => {
       const value = item();
-      if (value.tool_name !== 'terminal_exec' || !['pending', 'running'].includes(value.status)) return false;
+      if (!['pending', 'running'].includes(value.status)) return false;
       const review = workspaceReview();
       return review && review.threadID === timeline().thread_id && review.runID === timeline().run_id && review.toolID === value.tool_id;
     });
@@ -13702,8 +13736,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   terminalDisclosure() && 'flower-activity-inline-details-content-terminal',
                 )}
               >
-                <Show when={item().tool_name === 'terminal_exec' && item().chips?.some(chip => chip.kind === 'workspace_review' && chip.value === 'allow')}>
-                  <div class="flower-workspace-approved"><ShieldCheck aria-hidden="true" />{copy().settings.workspaceApproved}</div>
+                <Show when={reviewLabel()}>
+                  <div class="flower-workspace-approved"><ShieldCheck aria-hidden="true" />{reviewLabel()}</div>
                 </Show>
                 <Show when={activityFields()} keyed>{reader => <>
                 <Show when={awaitingStructure()}><Show when={toolReadError()} fallback={<HistoryReadPending />}><Button size="sm" variant="ghost" onClick={() => setToolRetry(value => value + 1)}>{copy().chat.handlerRetry}</Button></Show></Show>
@@ -15513,11 +15547,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         {mode => <div class="flower-permission-description">{copy().settings.permissionTypes[mode].description}</div>}
       </Show>
       <div class="flower-permission-options" style={{ 'grid-template-rows': `repeat(${permissionOptions().length}, auto)` }}>
-        <Show when={composerPermissionInteractive() && composerPermissionType() === 'workspace' && selectedThreadID() && props.adapter.workspaceAccess}>
+        <Show when={composerPermissionInteractive() && usesSandbox(composerPermissionType()) && selectedThreadID() && props.adapter.workspaceAccess}>
           <button
             type="button"
             class="flower-workspace-settings"
-            style={{ 'grid-row': String(permissionOptions().indexOf('workspace') + 1) }}
+            style={{ 'grid-row': String(permissionOptions().indexOf(composerPermissionType()!) + 1) }}
             title={copy().settings.workspaceManage}
             aria-label={copy().settings.workspaceManage}
             aria-haspopup="dialog"
@@ -16477,7 +16511,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                           <div class="flower-composer-approval-actions flower-approval-queue-footer">
                             {approvalControls()}
                             <Show when={!selectedComposerApprovalActions().some(action =>
-                              action.summary.targets?.some(target => target.kind === 'host_execution' || target.kind === 'access_reason'))}>
+                              action.summary.targets?.some(target => target.kind === 'host_execution' || target.kind === 'access_reason' || target.kind === 'review_reason'))}>
                               <FlowerApprovalDecisionActions
                                 label={copy().chat.toolApprovalPendingCount(selectedApprovalBatchActions().length)}
                                 rejectLabel={copy().chat.toolApprovalRejectBatch(selectedApprovalBatchActions().length)}
@@ -17541,6 +17575,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       </Show>
       <FlowerPassageQuoteDialog copy={copy()} owner={selectedThreadID()} quote={quoteView()} disabled={quoteUnavailable()}
         onSave={addQuote} onComment={comment => setQuoteDraft(draft => draft && {...draft, comment})} onClose={() => setQuoteDraft(undefined)} />
+      <DialogPlacementProvider mode="global" globalZIndex={FLOWER_SURFACE_LAYER.attachmentPreview + 2}>
+      <ConfirmDialog bodyDescription={permissionConfirmation()?.stop ? copy().settings.sandboxStopDescription : copy().settings.permissionTypes.auto_approval.description}
+        open={!!permissionConfirmation()} onOpenChange={open => { if (!open) setPermissionConfirmation(undefined); }}
+        title={copy().settings.permissionTypes[permissionConfirmation()?.mode ?? 'auto_approval'].label}
+        variant={permissionConfirmation()?.stop ? 'destructive' : undefined}
+        confirmText={permissionConfirmation()?.stop ? copy().settings.sandboxStop : copy().settings.sandboxSwitch}
+        onConfirm={() => {
+          const change = permissionConfirmation();
+          setPermissionConfirmation(undefined);
+          if (!change || change.threadID !== trimString(selectedThreadID()) || !composerPermissionInteractive()) return;
+          if (!change.stop) seenPermissionNotice('auto_approval', true);
+          void updateComposerPermissionType(change.mode, change.stop);
+        }} />
+      </DialogPlacementProvider>
       <ConfirmDialog
         open={deleteTarget() !== null}
         onOpenChange={(open) => {
@@ -17567,7 +17615,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </div>
       </ConfirmDialog>
       <DialogPlacementProvider mode="global">
-        <Show keyed when={workspaceAccessThread() === selectedThreadID() && composerPermissionType() === 'workspace' && props.adapter.workspaceAccess && workspaceAccessThread()}>
+        <Show keyed when={workspaceAccessThread() === selectedThreadID() && usesSandbox(composerPermissionType()) && props.adapter.workspaceAccess && workspaceAccessThread()}>
           {threadID => <FlowerWorkspaceAccessDialog threadID={threadID} copy={copy()} access={props.adapter.workspaceAccess!}
             renderPicker={workingDirectoryPickerAvailable() ? (select, close) => <FlowerWorkingDirPickerDialog
               open onOpenChange={open => { if (!open) close(); }} scopeKey={filesystemScopeKey()}

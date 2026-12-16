@@ -42,7 +42,9 @@ export function FlowerApprovalLabel(props: ApprovalContent) {
 }
 
 export function FlowerApprovalScope(props: ApprovalContent) {
-  return <Show when={props.presentation.access} fallback={
+  return <>
+  <Show when={props.presentation.review}>{message => <p class="flower-approval-risk"><AlertCircle class="h-3.5 w-3.5" aria-hidden="true" /><span>{message()}</span></p>}</Show>
+  <Show when={props.presentation.access} fallback={
     <Show when={props.presentation.risk}>{risk => <p class="flower-approval-risk">
       <AlertCircle class="h-3.5 w-3.5" aria-hidden="true" /><span>{risk()}</span>
     </p>}</Show>
@@ -56,7 +58,7 @@ export function FlowerApprovalScope(props: ApprovalContent) {
         <code dir="ltr">{grant.value}</code>
       </div>}</For>
     </div>
-  </Show>}</Show>;
+  </Show>}</Show></>;
 }
 
 export function approvalScopeIDs(id: string, presentation: FlowerApprovalPresentation): string {

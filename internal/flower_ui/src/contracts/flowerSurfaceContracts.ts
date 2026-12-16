@@ -104,14 +104,14 @@ export type FlowerProviderDraft = FlowerProvider & Readonly<{
 }>;
 
 export type FlowerWorkspaceGrant = Readonly<{ kind: 'read' | 'write' | 'connect'; value: string }>;
-export type FlowerWorkspaceAccess = (threadID: string, change?: Readonly<{ action: 'add' | 'remove'; grant: FlowerWorkspaceGrant } | { action: 'clear' }>) => Promise<Readonly<{
+export type FlowerWorkspaceAccess = (threadID: string, change?: Readonly<({ action: 'add' | 'remove'; grant: FlowerWorkspaceGrant } | { action: 'clear' }) & { stop_incompatible_processes?: boolean }>) => Promise<Readonly<{
   directory: string;
   scratch: string;
   backend: string;
   available: boolean;
   grants: readonly FlowerWorkspaceGrant[];
 }>>;
-export type FlowerPermissionType = 'readonly' | 'approval_required' | 'workspace' | 'full_access';
+export type FlowerPermissionType = 'readonly' | 'approval_required' | 'workspace' | 'auto_approval' | 'full_access';
 
 export type FlowerModelProfile = Readonly<{
   schema_version: 1;
@@ -1885,7 +1885,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   setThreadPinned?: (threadID: string, pinned: boolean) => Promise<readonly FlowerThreadPinMetadata[]>;
   movePinnedThread?: (threadID: string, input: FlowerThreadPinPosition) => Promise<readonly FlowerThreadPinMetadata[]>;
   workspaceAccess?: FlowerWorkspaceAccess;
-  setThreadPermissionType?: (threadID: string, permissionType: FlowerPermissionType) => Promise<FlowerThreadView>;
+  setThreadPermissionType?: (threadID: string, permissionType: FlowerPermissionType, stopIncompatibleProcesses?: boolean) => Promise<FlowerThreadView>;
   persistDefaultModel: (modelID: string) => Promise<FlowerSettingsSnapshot>;
   saveConversationPreferences?: (patch: FlowerConversationPreferencePatch) => Promise<FlowerConversationPreferences>;
   setThreadModel?: (threadID: string, modelID: string) => Promise<FlowerThreadView>;

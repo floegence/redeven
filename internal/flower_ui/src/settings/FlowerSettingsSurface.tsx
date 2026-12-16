@@ -1,3 +1,4 @@
+import { flowerPermissionTypes, seenPermissionNotice } from '../sandboxPermissions';
 import { flowerProviderAPIKeyOptional, missingFlowerProviderCredential } from '../providerCredentials';
 import { secureRandomUUID } from '@floegence/floe-webapp-core';
 import { FlowerIcon } from '../icons/FlowerIcon';
@@ -42,7 +43,6 @@ type FlowerSettingsDraftBuildResult =
   | Readonly<{ ok: false; error: string }>;
 
 const AUTO_SAVE_DELAY_MS = 700;
-const PERMISSION_TYPE_ORDER: readonly FlowerPermissionType[] = ['readonly', 'approval_required', 'workspace', 'full_access'];
 
 function trim(value: unknown): string {
   return String(value ?? '').trim();
@@ -173,7 +173,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const [providers, setProviders] = createSignal<readonly FlowerProviderDraft[]>([]);
   const [currentModelID, setCurrentModelID] = createSignal('');
   const [providerToggleSaving, setProviderToggleSaving] = createSignal(false);
-  const permissionOptions = () => props.permissionOptions ?? PERMISSION_TYPE_ORDER;
+  const permissionOptions = () => props.permissionOptions ?? flowerPermissionTypes;
   const [permissionType, setPermissionType] = createSignal<FlowerPermissionType>('approval_required');
   const [confirmedPermissionType, setConfirmedPermissionType] = createSignal<FlowerPermissionType>('approval_required');
   const [permissionDirty, setPermissionDirty] = createSignal(false);
@@ -240,7 +240,12 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const focusPermissionType = (kind: FlowerPermissionType) => {
     queueMicrotask(() => permissionButtonRefs.get(kind)?.focus());
   };
+  const [confirmAuto, setConfirmAuto] = createSignal(false);
   const choosePermissionType = (kind: FlowerPermissionType, focus = false) => {
+    if (kind === 'auto_approval' && kind !== permissionType() && !seenPermissionNotice(kind)) {
+      setConfirmAuto(true);
+      return;
+    }
     setPermissionType(kind);
     setPermissionDirty(kind !== confirmedPermissionType());
     setPermissionError('');
@@ -783,6 +788,19 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
         </div>
       </div>
 
+      <ConfirmDialog
+        open={confirmAuto() && !!props.permissions && !props.readOnly && props.active !== false}
+        onOpenChange={setConfirmAuto}
+        title={copy().permissionTypes.auto_approval.label}
+        bodyDescription={copy().permissionTypes.auto_approval.description}
+        confirmText={copy().sandboxSwitch}
+        cancelText={copy().files.cancel}
+        onConfirm={() => {
+          setConfirmAuto(false);
+          seenPermissionNotice('auto_approval', true);
+          choosePermissionType('auto_approval', true);
+        }}
+      />
       <ConfirmDialog open={!!pendingRemoval() && !props.readOnly && modelsActive()} onOpenChange={open => { if (!open) setRemovalID(undefined); }}
         title={copy().removeProvider} confirmText={copy().removeProvider} cancelText={copy().files.cancel}
         variant="destructive" onConfirm={confirmRemoval}>

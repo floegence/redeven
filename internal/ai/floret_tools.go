@@ -56,16 +56,19 @@ func buildFloretTools(r *run, activeTools []ToolDef, bindings map[string]webTool
 			return nil, err
 		}
 		toolDef.NewArgumentPreview = flowerArgumentPreviewFactory(name)
-		if name == "terminal_exec" && review != nil && authorizationSnapshot.PermissionType == FlowerPermissionWorkspace {
+		if (name == "terminal_exec" || reviewableFile(name)) && review != nil && authorizationSnapshot.PermissionType == FlowerPermissionAutoApproval {
 			resolve := toolDef.PermissionFor
 			toolDef.PermissionFor = func(req fltools.PermissionRequest) (fltools.PermissionSpec, error) {
 				permission, err := resolve(req)
-				if err == nil && permission.Mode == fltools.PermissionAsk {
+				if err == nil && permission.Mode != fltools.PermissionDeny {
 					key := floretEffectAuthorizationKey{req.ThreadID.String(), req.TurnID.String(), req.RunID.String(), req.CallID, floretEffectArgumentHash(req.RawArgs)}
 					auth := r.effectAuthorizations
 					auth.mu.Lock()
-					if auth.workspacePermits[key].automatic() {
-						permission.Mode = fltools.PermissionAllow
+					if permit := auth.workspacePermits[key]; permit != nil && permit.tool == name {
+						permission.Mode = fltools.PermissionAsk
+						if permit.automatic() {
+							permission.Mode = fltools.PermissionAllow
+						}
 					}
 					auth.mu.Unlock()
 				}
@@ -102,8 +105,17 @@ func buildFloretTools(r *run, activeTools []ToolDef, bindings map[string]webTool
 			toolDef,
 			decode,
 			func(inv fltools.Invocation[map[string]any]) ([]fltools.ResourceRef, error) {
-				if authorizationSnapshot.PermissionType == FlowerPermissionWorkspace && inv.Name == "terminal_exec" {
-					return r.workspaceTerminalResources(inv, review)
+				if sandboxedPermission(authorizationSnapshot.PermissionType) {
+					if inv.Name == "terminal_exec" {
+						return r.workspaceTerminalResources(inv, review)
+					}
+					if inv.Name == "terminal_write" && authorizationSnapshot.PermissionType == FlowerPermissionAutoApproval {
+						refs, err := floretToolResources(inv)
+						return append(refs, fltools.ResourceRef{Kind: "review_reason", Value: "confirmation"}), err
+					}
+					if reviewableFile(inv.Name) {
+						return r.sandboxFileResources(inv, review)
+					}
 				}
 				if isExtensionTool(inv.Name) {
 					return r.extensionResources(context.Background(), inv.Name, inv.Args)
@@ -173,8 +185,8 @@ func buildFloretTools(r *run, activeTools []ToolDef, bindings map[string]webTool
 				}
 				if permit, _ := ctx.Value(workspaceReviewKey{}).(*workspaceReviewPermit); permit.automatic() {
 					data, _ := result.Data.(map[string]any)
-					if result.Pending != nil || anyToString(data["process_id"]) != "" {
-						markWorkspaceReview(toolResult.Activity)
+					if reviewableFile(call.Name) || result.Pending != nil || anyToString(data["process_id"]) != "" {
+						markWorkspaceReview(toolResult.Activity, permit.verdict)
 					}
 				}
 				if (def.Source == "mcp" || def.Source == "plugin") && toolResult.Activity != nil {
@@ -600,7 +612,10 @@ func floretPermissionForInvocation(permissionType FlowerPermissionType, def Tool
 	toolName := strings.TrimSpace(def.Name)
 	resourceKinds := floretToolResourceKinds(toolName)
 	decision := permissionDecisionForTool(permissionType, def)
-	if decision == ApprovalDecisionAllow && permissionType == FlowerPermissionWorkspace && toolName == "terminal_exec" {
+	if toolName == "terminal_exec" && hasAccessRequest(args) && permissionType != FlowerPermissionAutoApproval {
+		decision = ApprovalDecisionDeny
+	}
+	if decision == ApprovalDecisionAllow && permissionType == FlowerPermissionAutoApproval && toolName == "terminal_exec" {
 		if grants, host := terminalAccess(args); host || len(grants) > 0 {
 			decision = ApprovalDecisionAsk
 		}

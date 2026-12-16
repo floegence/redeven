@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-15: Document the [fixed workspace sandbox and Auto approval](ai/tool-permission-runtime.md#workspace-access), individual grants, process transitions and schema 25.
+
 - 2026-12-15: Document [focused SubAgent reading](ui/flower-subagent-detail.md#detail-window), the maximized task directory and disclosure behavior.
 
 - 2026-12-15: Adopt Floret v7.165.0 for [adaptive summary requests and progress details](ai/model-context-usage-and-compaction.md#foreground-summary). Document [route-specific qualification](operations/flower-compaction-qualification.md#evidence).

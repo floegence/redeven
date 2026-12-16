@@ -235,6 +235,20 @@ export type FlowerSettingsCopy = Readonly<{
   connectingBrowser: string;
   connectBrowserEmpty: string;
   connectBrowserFailed: string;
+  sandboxBlocked: string;
+  sandboxSwitch: string;
+  sandboxNotice: string;
+  sandboxStop: string;
+  sandboxStopDescription: string;
+  reviewLow: string;
+  reviewMedium: string;
+  reviewExplicit: string;
+  reviewImplicit: string;
+  reviewUnavailable: string;
+  reviewImpact: string;
+  reviewScope: string;
+  reviewUncertain: string;
+  reviewConfirmation: string;
   workspaceManage: string;
   workspaceRead: string;
   workspaceWrite: string;
@@ -2002,14 +2016,28 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     connectingBrowser: 'Connecting…',
     connectBrowserEmpty: 'Enter a browser connection address.',
     connectBrowserFailed: 'Could not connect the browser.',
-    workspaceManage: 'Workspace access',
+    sandboxBlocked: 'Outside the configured sandbox.',
+    sandboxSwitch: 'Switch to auto approval',
+    sandboxNotice: 'Workspace now uses fixed limits. One-time reviews have moved to Auto approval.',
+    sandboxStop: 'Stop and apply',
+    sandboxStopDescription: 'Some running commands have broader access. Stop those commands to apply the new limits? Their work may be interrupted.',
+    reviewLow: 'Low risk',
+    reviewMedium: 'Moderate risk',
+    reviewExplicit: 'Requested by you',
+    reviewImplicit: 'Required for your task',
+    reviewUnavailable: 'Review unavailable. Check the action before approving.',
+    reviewImpact: 'High impact. Check the target and possible changes.',
+    reviewScope: 'The requested access may exceed the task.',
+    reviewUncertain: 'The scope or authorization is unclear.',
+    reviewConfirmation: 'Your confirmation is required.',
+    workspaceManage: 'Manage sandbox access',
     workspaceRead: 'Read only',
     workspaceWrite: 'Read and write',
     workspaceConnect: 'Network',
-    workspaceOnce: 'This command only',
+    workspaceOnce: 'This action only',
     workspaceHost: 'Run once on the host outside the sandbox',
     workspaceUnavailable: 'Command isolation is unavailable. Check the project path and runtime sandbox support.',
-    workspaceLifetime: 'Extra access ends on mode change or restart. Running commands keep their original access.',
+    workspaceLifetime: 'Extra access expires when you change modes or restart.',
     workspaceAdd: 'Add access',
     workspaceRemove: 'Revoke',
     workspaceError: 'Check the directory or host and port, then try again.',
@@ -2024,15 +2052,19 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     workspaceNetworkTarget: 'Host and port',
     workspaceHostAction: 'Run once on host',
     workspaceReviewing: 'Reviewing access',
-    workspaceApproved: 'Auto-approved for this command',
-    workspaceDenied: 'Flower denied the request. The command did not run.',
+    workspaceApproved: 'Auto-approved for this action',
+    workspaceDenied: 'Flower denied this action.',
     workspaceRefreshError: 'Unable to refresh access. Try again.',
     workspaceRefresh: 'Refresh access',
     workspaceChangeError: 'Could not confirm the change. Refresh to check current access.',
     permissionTypes: {
+      auto_approval: {
+        label: 'Auto approval',
+        description: 'Flower can approve one-time file and network access for your task. High-impact actions and host commands require your approval.',
+      },
       workspace: {
-        label: 'Workspace',
-        description: 'Run isolated commands offline by default. Flower reviews one-time access requests. Host commands always need your approval.',
+        label: 'Workspace sandbox',
+        description: 'Only the working folder, private scratch and access you configure. Offline by default.',
       },
       readonly: {
         label: 'Read only',

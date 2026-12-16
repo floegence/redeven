@@ -162,7 +162,7 @@ it('keeps the page stationary through repeated permission opens and gives each m
     const menu = document.querySelector<HTMLElement>('.flower-permission-menu')!;
     expect(menu.contains(document.activeElement)).toBe(true);
     const icons = [...menu.querySelectorAll('.flower-permission-menu-icon')].map(icon => icon.innerHTML);
-    expect(new Set(icons).size).toBe(4);
+    expect(new Set(icons).size).toBe(5);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => !menu.isConnected);
   }
@@ -252,18 +252,26 @@ it.each([1280, 390])('keeps mode icons synchronized through keyboard selection a
   await userEvent.fill(editor, 'Retain draft and permission context 中文');
   const more = host.querySelector<HTMLButtonElement>('.flower-composer-more-button');
   if (width < 768) await userEvent.click(more!);
-  const trigger = document.querySelector<HTMLButtonElement>('button.flower-permission-trigger')!;
-  for (const [key, mode] of [['Home', 'readonly'], ['ArrowDown', 'approval_required'], ['ArrowDown', 'workspace'], ['End', 'full_access']] as const) {
-    await userEvent.click(trigger);
+  const trigger = () => document.querySelector<HTMLButtonElement>('button.flower-permission-trigger')!;
+  for (const [key, mode] of [['Home', 'readonly'], ['ArrowDown', 'approval_required'], ['ArrowDown', 'workspace'], ['ArrowDown', 'auto_approval'], ['End', 'full_access']] as const) {
+    await userEvent.click(trigger());
     await waitFor(() => document.querySelector('.flower-permission-menu')?.contains(document.activeElement) === true);
-    expect(Boolean(document.querySelector('.flower-permission-menu .flower-workspace-settings'))).toBe(trigger.dataset.permissionType === 'workspace');
+    expect(Boolean(document.querySelector('.flower-permission-menu .flower-workspace-settings'))).toBe(['workspace', 'auto_approval'].includes(trigger().dataset.permissionType!));
     await userEvent.keyboard(`{${key}}`);
     await waitFor(() => (document.activeElement as HTMLElement)?.dataset.permissionType === mode);
     const icon = document.activeElement!.querySelector('.flower-permission-menu-icon')!.innerHTML;
     await userEvent.keyboard('{Enter}');
     await waitFor(() => !document.querySelector('.flower-permission-menu'));
-    expect(trigger.dataset.permissionType).toBe(mode);
-    expect(trigger.querySelector('.flower-permission-icon')!.innerHTML).toBe(icon);
+    if (mode === 'auto_approval') {
+      const confirm = () => Array.from(document.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Switch to auto approval');
+      await waitFor(() => Boolean(confirm()) || trigger().dataset.permissionType === mode);
+      if (confirm()) {
+        expect(trigger().dataset.permissionType).toBe('workspace');
+        await userEvent.click(confirm()!);
+      }
+    }
+    await waitFor(() => trigger().dataset.permissionType === mode);
+    expect(trigger().querySelector('.flower-permission-icon')!.innerHTML).toBe(icon);
     expect(host.querySelector('.flower-composer textarea')).toBe(editor);
     expect(editor.value).toBe('Retain draft and permission context 中文');
   }
@@ -346,7 +354,7 @@ async function openWorkspaceSettings(keyboard = false) {
   await waitFor(() => document.activeElement?.matches('.flower-permission-menu-item[aria-selected="true"]') === true);
   const menu = document.querySelector<HTMLElement>('.flower-permission-menu')!;
   const settings = menu.querySelector<HTMLButtonElement>('.flower-workspace-settings')!;
-  expect(settings.getAttribute('aria-label')).toBe('Workspace access');
+  expect(settings.getAttribute('aria-label')).toBe('Manage sandbox access');
   expect(settings.closest('[role="listbox"]')).toBeNull();
   const row = menu.querySelector('[aria-selected=true]')!.getBoundingClientRect();
   const gear = settings.getBoundingClientRect();
@@ -468,4 +476,28 @@ it('refreshes failed workspace reads without repeating a change or offering acce
   await waitFor(() => Boolean(document.querySelector('.flower-workspace-field')));
   expect(document.querySelector('.flower-workspace-grant')).toBeNull();
   expect(workspaceAccess.mock.calls.map(call => call[1]?.action)).toEqual([undefined, undefined, 'remove', undefined]);
+});
+
+it('keeps the confirmed mode until the user stops incompatible processes and the server accepts the switch', async () => {
+  await page.viewport(1280, 850);
+  const current = thread({ permission_type: 'full_access', messages: [] });
+  const switchMode = vi.fn(async (id: string, mode: NonNullable<typeof current.permission_type>, stop?: boolean) => {
+    if (!stop) throw new Error('workspace_processes_running');
+    return liveBootstrap({ ...current, thread_id: id, permission_type: mode, settings_revision: current.settings_revision! + 1 }, 2);
+  });
+  renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [current],
+    loadThread: async () => liveBootstrap(current), setThreadPermissionType: switchMode,
+    workspaceAccess: async () => ({ directory: '/project', scratch: '/scratch', backend: 'Seatbelt', available: true, grants: [] }) },
+    { layout: true, focusThreadRequest: { request_id: 'stop-and-switch', thread_id: current.thread_id } });
+  const trigger = () => document.querySelector<HTMLButtonElement>('button.flower-permission-trigger:enabled');
+  await waitFor(() => Boolean(trigger()));
+  await userEvent.click(trigger()!);
+  await userEvent.click(document.querySelector('[role=option][data-permission-type=workspace]')!);
+  const confirm = page.getByRole('button', { name: 'Stop and apply' });
+  await expect.element(confirm).toBeVisible();
+  expect(trigger()?.dataset.permissionType).toBe('full_access');
+  expect(switchMode).toHaveBeenCalledExactlyOnceWith(current.thread_id, 'workspace');
+  await confirm.click();
+  await expect.poll(() => trigger()?.dataset.permissionType).toBe('workspace');
+  expect(switchMode).toHaveBeenLastCalledWith(current.thread_id, 'workspace', true);
 });

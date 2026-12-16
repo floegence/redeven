@@ -168,13 +168,10 @@ func (g *liveReviewGateway) StreamTurn(ctx context.Context, req ModelGatewayRequ
 		len(result.Text) > 256 || json.Compact(&compact, []byte(result.Text)) != nil:
 		out.status = "invalid"
 	default:
-		switch compact.String() {
-		case `{"decision":"allow"}`:
-			out.decision = ApprovalDecisionAllow
-		case `{"decision":"ask"}`:
-			out.decision = ApprovalDecisionAsk
-		case `{"decision":"deny"}`:
-			out.decision = ApprovalDecisionDeny
+		if verdict := parseReviewVerdict(compact.String()); verdict.Reason != "unavailable" {
+			out.decision = verdict.Decision
+		} else {
+			out.status = "invalid"
 		}
 	}
 	g.outcome <- out

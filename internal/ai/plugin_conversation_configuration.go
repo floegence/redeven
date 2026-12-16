@@ -331,11 +331,11 @@ func (s *Service) UpdatePluginFlowerConfiguration(ctx context.Context, meta *ses
 			}
 		}
 	case patch.Area == "permissions" && patch.PermissionType != nil:
-		if mode, err := parsePermissionType(*patch.PermissionType); err != nil || mode == FlowerPermissionWorkspace {
+		if mode, err := parsePermissionType(*patch.PermissionType); err != nil || sandboxedPermission(mode) {
 			return PluginFlowerBinding{}, pluginflower.ErrInvalid
 		}
 		if conversation.ID != "" {
-			if err := s.setThreadPermissionType(ctx, meta, conversation.ThreadID, *patch.PermissionType, patch.ConversationRevision); err != nil {
+			if err := s.setThreadPermissionType(ctx, meta, conversation.ThreadID, *patch.PermissionType, patch.ConversationRevision, false); err != nil {
 				return PluginFlowerBinding{}, err
 			}
 			return s.pluginFlowerBindingView(binding)

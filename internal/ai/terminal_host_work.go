@@ -140,7 +140,7 @@ func (r *run) bindTerminalWork(ctx context.Context, req *terminalProcessStartReq
 		// Settlement updates the original tool; it does not authorize a new turn.
 		activity := terminalProcessActivity(preview)
 		if reviewed {
-			markWorkspaceReview(activity)
+			markWorkspaceReview(activity, permit.verdict)
 		}
 		err := work.CompleteHostWork(persist, flruntime.CompleteHostWorkInput{Activity: activity, Result: facts, ThreadID: identity.ThreadID(req.ThreadID), WorkID: req.ProcessID, Notice: notice, Notify: false, OutputReason: reason})
 		if err != nil && r.log != nil {

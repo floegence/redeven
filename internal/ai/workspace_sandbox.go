@@ -28,11 +28,15 @@ func workspaceTool(name string) bool {
 
 // Other host capabilities have independent authority. Do not offer an
 // unconfined alternative to a workspace file operation or process launch.
-func (r *run) workspaceTools(tools []ToolDef) []ToolDef {
+func (r *run) canRequestAccess() bool {
+	return !r.noUserInteraction && r.subagentDepth == 0 && r.pluginFlower == nil && !r.isolatedAutomation
+}
+
+func (r *run) workspaceTools(tools []ToolDef, mode FlowerPermissionType) []ToolDef {
 	out := make([]ToolDef, 0, len(tools))
 	for _, d := range tools {
 		if d.Source == "mcp" {
-			if !r.noUserInteraction {
+			if mode == FlowerPermissionAutoApproval && r.canRequestAccess() {
 				out = append(out, d)
 			}
 			continue
@@ -40,7 +44,7 @@ func (r *run) workspaceTools(tools []ToolDef) []ToolDef {
 		if r.shouldRouteTargetTool(d.Name) || d.Source == "plugin" || !workspaceLocalTool(d.Name) {
 			continue
 		}
-		if d.Name == "terminal_exec" && !r.noUserInteraction && r.subagentDepth == 0 {
+		if d.Name == "terminal_exec" && mode == FlowerPermissionAutoApproval && r.canRequestAccess() {
 			var schema map[string]any
 			if err := json.Unmarshal(d.InputSchema, &schema); err != nil {
 				continue
@@ -63,8 +67,9 @@ type WorkspaceGrant struct {
 	Value string `json:"value"`
 }
 type WorkspaceAccessChange struct {
-	Action string         `json:"action"`
-	Grant  WorkspaceGrant `json:"grant"`
+	StopIncompatibleProcesses bool           `json:"stop_incompatible_processes,omitempty"`
+	Action                    string         `json:"action"`
+	Grant                     WorkspaceGrant `json:"grant"`
 }
 type WorkspaceAccessView struct {
 	Directory string           `json:"directory"`
@@ -86,8 +91,9 @@ func (r *run) workspaceOwner() workspaceOwner {
 }
 
 type workspaceGrants struct {
-	mu      sync.Mutex
-	entries map[workspaceOwner][]liveWorkspaceGrant
+	boundaries map[string]*workspaceBoundary
+	mu         sync.Mutex
+	entries    map[workspaceOwner][]liveWorkspaceGrant
 }
 
 type liveWorkspaceGrant struct {
@@ -174,11 +180,11 @@ func (s *Service) WorkspaceAccess(ctx context.Context, meta *session.Meta, threa
 	}
 	release := sync.OnceFunc(unlock)
 	defer release()
-	if settings.PermissionType != "workspace" || settings.ParentThreadID != "" {
+	if !sandboxedPermission(FlowerPermissionType(settings.PermissionType)) || settings.ParentThreadID != "" {
 		return view, errors.New("workspace permission required")
 	}
 	s.mu.Lock()
-	r := &run{endpointID: meta.EndpointID, threadID: thread, sessionMeta: meta, scope: s.scope, agentHomeDir: s.agentHomeDir, stateDir: s.stateDir, taskFiles: &s.taskFiles, permissionType: FlowerPermissionWorkspace}
+	r := &run{endpointID: meta.EndpointID, threadID: thread, sessionMeta: meta, scope: s.scope, agentHomeDir: s.agentHomeDir, stateDir: s.stateDir, taskFiles: &s.taskFiles, permissionType: FlowerPermissionType(settings.PermissionType)}
 	s.mu.Unlock()
 	space, err := existingTaskFiles(r.stateDir, thread)
 	if err != nil {
@@ -218,9 +224,23 @@ func (s *Service) WorkspaceAccess(ctx context.Context, meta *session.Meta, threa
 		return WorkspaceAccessView{}, err
 	}
 	if change != nil {
+		boundary := s.workspaceGrants.boundary(thread)
+		if !boundary.TryLock() {
+			return view, ErrThreadBusy
+		}
+		unlockBoundary := sync.OnceFunc(boundary.Unlock)
+		defer unlockBoundary()
+		previous := s.workspaceGrants.list(owner)
+		if slices.ContainsFunc(previous, func(g WorkspaceGrant) bool { return !slices.Contains(grants, g) }) {
+			if err := s.settleWorkspaceProcesses(ctx, thread, &owner, grants, change.StopIncompatibleProcesses); err != nil {
+				return view, err
+			}
+		}
 		if err := s.workspaceGrants.store(owner, grants); err != nil {
 			return WorkspaceAccessView{}, err
 		}
+		boundary.revision.Add(1)
+		unlockBoundary()
 	}
 	release()
 	if err == nil {
@@ -320,10 +340,19 @@ func (r *run) workspaceScope(grants []WorkspaceGrant) (runPathScope, error) {
 	return runPathScope{Registry: registry, WorkingDirAbs: cwd, Sandbox: p, Grants: grants}, nil
 }
 func (r *run) runPathScope() (runPathScope, error) {
-	if r.currentPermissionType() != FlowerPermissionWorkspace {
+	if !sandboxedPermission(r.currentPermissionType()) {
 		return r.basePathScope()
 	}
 	return r.workspaceScope(r.host.workspaceGrants.list(r.workspaceOwner()))
+}
+
+func hasAccessRequest(args map[string]any) bool {
+	for _, name := range []string{"read_dirs", "write_dirs", "connect", "host_execution", "access_reason"} {
+		if _, ok := args[name]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 func terminalAccess(args map[string]any) (grants []WorkspaceGrant, host bool) {
@@ -340,6 +369,10 @@ func (r *run) workspaceTerminalResources(inv fltools.Invocation[map[string]any],
 	if err != nil {
 		return nil, err
 	}
+	mode := r.currentPermissionType()
+	if hasAccessRequest(inv.Args) && (mode != FlowerPermissionAutoApproval || review == nil || !r.canRequestAccess()) {
+		return nil, sandboxDenied()
+	}
 	grants, host := terminalAccess(inv.Args)
 	reason := strings.TrimSpace(anyToString(inv.Args["access_reason"]))
 	if host || len(grants) > 0 {
@@ -354,7 +387,10 @@ func (r *run) workspaceTerminalResources(inv fltools.Invocation[map[string]any],
 			refs = append(refs, fltools.ResourceRef{Kind: "workspace_" + g.Kind, Value: g.Value})
 		}
 	}
-	scope, cwd, err := r.commandScope(FlowerPermissionWorkspace, inv.Args)
+	scope, cwd, err := r.commandScope(mode, inv.Args)
+	if err != nil && mode == FlowerPermissionWorkspace {
+		return nil, sandboxDenied()
+	}
 	if err != nil {
 		return nil, &fltools.PreparationError{Code: "permission_denied", Message: "Workspace access unavailable: " + err.Error()}
 	}
@@ -364,10 +400,8 @@ func (r *run) workspaceTerminalResources(inv fltools.Invocation[map[string]any],
 		if err = scope.Sandbox.Probe(context.Background(), cwd); err != nil {
 			return nil, &fltools.PreparationError{Code: "sandbox_unavailable", Message: err.Error()}
 		}
-		if review != nil && len(grants) != 0 {
-			if err := review(inv, scope, cwd); err != nil {
-				return nil, err
-			}
+		if review != nil && mode == FlowerPermissionAutoApproval {
+			return r.reviewResources(inv, scope, cwd, refs, review)
 		}
 	}
 	return refs, nil
@@ -413,9 +447,13 @@ func workspaceLocalTool(name string) bool {
 func (r *run) commandScope(mode FlowerPermissionType, args map[string]any) (runPathScope, string, error) {
 	var scope runPathScope
 	var err error
+	if hasAccessRequest(args) && (mode != FlowerPermissionAutoApproval || !r.canRequestAccess()) {
+		return scope, "", sandboxDenied()
+	}
 	extra, host := terminalAccess(args)
-	if mode == FlowerPermissionWorkspace && !host {
+	if sandboxedPermission(mode) && !host {
 		scope, err = r.workspaceScope(append(r.host.workspaceGrants.list(r.workspaceOwner()), extra...))
+		scope.Extra = extra
 	} else {
 		scope, err = r.basePathScope()
 	}
@@ -445,9 +483,9 @@ func (p *terminalProcess) permitsInput(mode FlowerPermissionType, owner workspac
 		return false
 	}
 	if !p.sandboxed {
-		return mode != FlowerPermissionWorkspace
+		return !sandboxedPermission(mode)
 	}
-	if mode != FlowerPermissionWorkspace || owner != p.owner {
+	if !sandboxedPermission(mode) || owner != p.owner {
 		return false
 	}
 	grants := current.list(owner)

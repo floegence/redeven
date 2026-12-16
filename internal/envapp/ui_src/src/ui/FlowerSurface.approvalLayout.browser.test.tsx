@@ -20,7 +20,7 @@ import { adapter, deferred, inputRequest, liveBootstrap, thread, waitFor } from 
 function mountApprovals(count: number, options: { workspace?: boolean; input?: ReturnType<typeof inputRequest>; copy?: FlowerSurfaceProps['copy']; full?: boolean; command?: string; transformAction?: (action: FlowerApprovalAction, index: number) => FlowerApprovalAction } = {}) {
   let snapshot = thread({
     thread_id: 'approval-layout', status: options.input ? 'waiting_user' : 'waiting_approval', input_request: options.input,
-    permission_type: options.workspace ? 'workspace' : 'approval_required',
+    permission_type: options.workspace ? 'auto_approval' : 'approval_required',
     approval_actions: Array.from({ length: count }, (_, index) => ({
       action_id: `approval-${index}`, turn_id: 'turn-fixture', origin: 'main_tool' as const, run_id: 'run-layout',
       tool_id: `tool-${index}`, tool_name: 'terminal_exec', state: 'requested' as const,
@@ -640,4 +640,21 @@ it.each(['zh-CN', 'en-US'] as const)('aligns host approval with the full compose
     }
     expect(fixture.surfaceAdapter.submitApproval).not.toHaveBeenCalled();
   }
+});
+
+it('shows one-time file review reasons and offers only individual approvals', async () => {
+  await page.viewport(390, 840);
+  const fixture = mountApprovals(2, { full: true, workspace: true, transformAction: (action, index) => ({
+    ...action, tool_name: 'file_write', summary: { ...action.summary, command: undefined, targets: [
+      { kind: 'file', label: '/reports/result.txt' },
+      { kind: 'workspace_write', label: '/reports' },
+      { kind: 'review_reason', label: index ? 'impact' : 'unavailable' },
+    ] },
+  }) });
+  await waitFor(() => fixture.mount.querySelectorAll('.flower-approval-risk').length === 2);
+  expect(fixture.mount.textContent).toContain('Review unavailable');
+  expect(fixture.mount.textContent).toContain('High impact');
+  expect(fixture.mount.textContent).toContain('/reports/result.txt');
+  expect(fixture.mount.querySelector('.flower-approval-queue-footer .flower-approval-decision-approve')).toBeNull();
+  expect(fixture.surfaceAdapter.submitApproval).not.toHaveBeenCalled();
 });

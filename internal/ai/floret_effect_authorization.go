@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -131,8 +132,31 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 	if err != nil {
 		return err
 	}
+	if g := r.host.workspaceGrants; g != nil {
+		boundary := g.boundary(r.workspaceAuthority())
+		if !boundary.TryRLock() {
+			return ErrThreadBusy
+		}
+		release := sync.OnceFunc(boundary.RUnlock)
+		defer release()
+		if req.ToolName == "terminal_exec" {
+			ctx = context.WithValue(ctx, releaseLaunchBoundaryKey{}, release)
+		}
+		if stamp := req.HostContext[sandboxRevisionKey]; stamp != "" && stamp != boundary.stamp() {
+			return errors.New("sandbox permissions changed before execution")
+		}
+		if r.product.currentSettings != nil {
+			live, _, err := r.liveThreadPermissions(ctx)
+			if err != nil {
+				return err
+			}
+			if live != currentSnapshot.PermissionType && (sandboxedPermission(live) || sandboxedPermission(currentSnapshot.PermissionType)) {
+				return errors.New("sandbox mode changed before execution")
+			}
+		}
+	}
 	var review *workspaceReviewPermit
-	if currentSnapshot.PermissionType == FlowerPermissionWorkspace && req.ToolName == "terminal_exec" {
+	if currentSnapshot.PermissionType == FlowerPermissionAutoApproval && (req.ToolName == "terminal_exec" || reviewableFile(req.ToolName)) {
 		key := floretEffectAuthorizationKey{req.ThreadID.String(), req.TurnID.String(), req.RunID.String(), req.ToolCallID, req.ArgumentHash}
 		auth := r.effectAuthorizations
 		auth.mu.Lock()
@@ -141,6 +165,8 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 		auth.mu.Unlock()
 		if review != nil {
 			ctx = context.WithValue(ctx, workspaceReviewKey{}, review)
+		} else if slices.ContainsFunc(req.Resources, func(ref fltools.ResourceRef) bool { return ref.Kind == "review_reason" }) {
+			return errors.New("one-time review expired")
 		}
 	}
 	if err := validateFloretEffectRequestAgainstSnapshot(req, currentSnapshot, review); err != nil {
@@ -159,8 +185,8 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 	if err := r.authorizeAutomationInvocation(ctx, req); err != nil {
 		return err
 	}
-	// Floret settles the canonical approval. This snapshot belongs to the
-	// pending invocation; preference changes apply at the next authorization boundary.
+	// Floret settles the canonical approval. The live sandbox revision above
+	// also constrains an invocation that waited for consent.
 	policyRevision := floretEffectPolicyRevision(authorityThreadID, currentSnapshot)
 	releaseAuthorization := func() {}
 	if !isFloretNativeTool(req.ToolName) {
@@ -235,15 +261,34 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 			}
 		}
 	}
-	if currentSnapshot.PermissionType == FlowerPermissionWorkspace && req.ToolName == "terminal_exec" {
+	if sandboxedPermission(currentSnapshot.PermissionType) && req.ToolName == "terminal_exec" {
 		for _, resource := range req.Resources {
 			if resource.Kind == "working_directory" {
 				executionContext = context.WithValue(executionContext, workspaceCommandKey{}, resource.Value)
 			}
 		}
 	}
+	if review != nil && reviewableFile(req.ToolName) {
+		scope, err := r.workspaceScope(append(r.host.workspaceGrants.list(r.workspaceOwner()), review.extra...))
+		if err != nil || !review.valid(executionContext, r, req.TurnID, scope, scope.WorkingDirAbs) {
+			releaseAuthorization()
+			return errors.New("file authorization changed before execution")
+		}
+		scope.OverwriteTargets = review.overwrites
+		scope.ReviewedTargets = []string{}
+		for _, ref := range req.Resources {
+			if ref.Kind == "file" {
+				scope.ReviewedTargets = append(scope.ReviewedTargets, ref.Value)
+			}
+		}
+		if len(scope.ReviewedTargets) == 0 {
+			releaseAuthorization()
+			return errors.New("missing file review targets")
+		}
+		executionContext = context.WithValue(executionContext, reviewedFileScopeKey{}, scope)
+	}
 	if req.ToolName == "file_apply_patch" && !r.shouldRouteTargetTool(req.ToolName) {
-		executionContext = context.WithValue(executionContext, authorizedPatchResourcesKey{}, append([]fltools.ResourceRef(nil), req.Resources...))
+		executionContext = context.WithValue(executionContext, authorizedPatchResourcesKey{}, slices.DeleteFunc(slices.Clone(req.Resources), func(ref fltools.ResourceRef) bool { return ref.Kind != "file" }))
 	}
 	if r.pluginFlower != nil {
 		executionContext = context.WithValue(executionContext, pluginFlowerInvocationKey{}, r.pluginFlower.authority)
@@ -292,21 +337,30 @@ func validateFloretEffectRequestAgainstSnapshot(req flruntime.EffectAuthorizatio
 		return errors.New("floret effect tool is absent from its invocation permission snapshot")
 	}
 	decision := policy.ApprovalDecision
-	if snapshot.PermissionType == FlowerPermissionWorkspace && req.ToolName == "terminal_exec" {
+	if review != nil {
+		if snapshot.PermissionType != FlowerPermissionAutoApproval || review.tool != req.ToolName || req.ArgumentHash != floretEffectArgumentHash(req.Arguments) || decision != ApprovalDecisionAllow {
+			return errors.New("workspace review does not match effect")
+		}
+		if !review.automatic() {
+			decision = ApprovalDecisionAsk
+		}
+	}
+	if sandboxedPermission(snapshot.PermissionType) && req.ToolName == "terminal_exec" {
 		var args map[string]any
 		if err := json.Unmarshal([]byte(req.Arguments), &args); err != nil {
 			return err
 		}
-		grants, host := terminalAccess(args)
-		if len(grants) > 0 {
-			if host || review == nil || req.ArgumentHash != floretEffectArgumentHash(req.Arguments) {
-				return errors.New("workspace permit does not match the requested effect")
-			}
-		} else if review != nil {
-			return errors.New("unexpected workspace permit")
+		if hasAccessRequest(args) && snapshot.PermissionType != FlowerPermissionAutoApproval {
+			return sandboxDenied()
 		}
-		if decision == ApprovalDecisionAllow && (host || len(grants) > 0 && !review.automatic()) {
+		grants, host := terminalAccess(args)
+		if host {
+			if review != nil || len(grants) > 0 || anyToString(args["stdin"]) != "" || strings.TrimSpace(anyToString(args["access_reason"])) == "" {
+				return sandboxDenied()
+			}
 			decision = ApprovalDecisionAsk
+		} else if len(grants) > 0 && (review == nil || !slices.Equal(grants, review.extra)) {
+			return errors.New("workspace permit does not match the requested effect")
 		}
 	}
 	if req.Permission.Mode != floretPermissionMode(decision) {

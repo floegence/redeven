@@ -25,6 +25,7 @@ type runToolSurface struct {
 }
 
 type runToolSurfaceConfig struct {
+	childLimit                     FlowerPermissionType
 	provider                       *floretProviderAdapter
 	review                         workspaceReviewFunc
 	HostLabels                     map[string]string
@@ -58,7 +59,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 			return runToolSurface{}, err
 		}
 	}
-	if r.pluginFlower != nil && permissionType != FlowerPermissionWorkspace {
+	if r.pluginFlower != nil && !sandboxedPermission(permissionType) {
 		for _, def := range mcpToolsForServers(r.pluginFlower.nativeMCP) {
 			if err := registry.Register(def); err != nil {
 				return runToolSurface{}, err
@@ -85,8 +86,15 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		}
 		available = scoped
 	}
-	if permissionType == FlowerPermissionWorkspace {
-		available = r.workspaceTools(available)
+	if sandboxedPermission(permissionType) {
+		available = r.workspaceTools(available, permissionType)
+		if cfg.childLimit != "" {
+			// A fixed sandbox cannot turn a read-only or approval-gated child
+			// into an unattended writer.
+			available = slices.DeleteFunc(available, func(def ToolDef) bool {
+				return permissionDecisionForTool(cfg.childLimit, def) != ApprovalDecisionAllow
+			})
+		}
 	}
 	activeTools := permissionFilter.FilterTools(permissionType, available)
 	activeTools = compactComputerToolSurface(activeTools, r.toolAllowlist, cfg.InitialProviderSurface, r.retainedComputerTools)
@@ -124,7 +132,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		// permission policy, including when an interaction resumes after restart.
 		hosted = cfg.InitialProviderSurface.HostedToolDefinitions
 	}
-	if permissionType == FlowerPermissionWorkspace {
+	if sandboxedPermission(permissionType) {
 		hosted = nil
 	}
 	capabilityContract := resolveRunCapabilityContract(r, activeTools, activeSignals, cfg.SupportsAskUserQuestionBatches, hosted...)
@@ -140,8 +148,13 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	hostContext[floretToolHostContextPermissionEpochKey] = permissionSurfaceEpoch(permissionSnapshot)
 	hostContext[floretToolHostContextAuthorityThreadIDKey] = strings.TrimSpace(r.threadID)
 	prompt := buildFlowerSystemPrompt() + r.pluginFlower.prompt()
-	if permissionType == FlowerPermissionWorkspace {
-		prompt += "\nWorkspace mode: use only the listed roots. Commands run with private HOME and temporary storage, offline except for approved HTTPS CONNECT destinations. Request the narrowest extra access with access_reason. A host command needs separate one-time approval. Do not repeat a command with unconfirmed effects."
+	if sandboxedPermission(permissionType) {
+		prompt += "\nWorkspace mode: use only the listed roots. Commands run with private HOME and temporary storage, offline except for approved HTTPS CONNECT destinations. Do not repeat a command with unconfirmed effects."
+		if permissionType == FlowerPermissionAutoApproval && r.canRequestAccess() {
+			prompt += " For tasks requiring additional access, file tools request review automatically. For terminal_exec request the narrowest extra access with access_reason. Host execution always requires separate human approval. A rejection stops that action."
+		} else {
+			prompt += " The sandbox is fixed. Only the user can configure access. When blocked, use available alternatives or explain the required resource."
+		}
 	}
 	return runToolSurface{
 		PermissionType:     permissionType,
@@ -171,12 +184,23 @@ func permissionSurfaceEpoch(snapshot PermissionSnapshot) string {
 	}, ":")
 }
 
-func (r *run) liveThreadPermissionType(ctx context.Context) (FlowerPermissionType, error) {
+func (r *run) liveThreadPermissions(ctx context.Context) (mode, childLimit FlowerPermissionType, err error) {
 	settings, err := r.product.currentThreadSettings(ctx)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return threadPermissionType(settings)
+	mode, err = threadPermissionType(settings)
+	if err != nil || r.parentPermission == nil {
+		return mode, "", err
+	}
+	parent, err := r.parentPermission(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	if sandboxedPermission(parent) {
+		return FlowerPermissionWorkspace, mode, nil
+	}
+	return mode, "", nil
 }
 
 func (r *run) liveFloretToolSurface(cfg runToolSurfaceConfig) flruntime.ToolSurfaceProvider {
@@ -184,7 +208,11 @@ func (r *run) liveFloretToolSurface(cfg runToolSurfaceConfig) flruntime.ToolSurf
 		if err := r.authorizePluginFlower(ctx); err != nil {
 			return flruntime.ToolSurface{}, err
 		}
-		permission, err := r.liveThreadPermissionType(ctx)
+		var boundaryStamp string
+		if g := r.host.workspaceGrants; g != nil {
+			boundaryStamp = g.boundary(r.workspaceAuthority()).stamp()
+		}
+		permission, childLimit, err := r.liveThreadPermissions(ctx)
 		if err != nil {
 			if ctx.Err() != nil {
 				return flruntime.ToolSurface{}, ctx.Err()
@@ -195,7 +223,8 @@ func (r *run) liveFloretToolSurface(cfg runToolSurfaceConfig) flruntime.ToolSurf
 			return flruntime.ToolSurface{}, err
 		}
 		current := cfg
-		if request.Phase == "tool_dispatch" && permission == FlowerPermissionWorkspace && r.subagentDepth == 0 && !r.noUserInteraction {
+		current.childLimit = childLimit
+		if request.Phase == "tool_dispatch" && permission == FlowerPermissionAutoApproval && r.canRequestAccess() {
 			// Floret binds this registry to one dispatch batch and its cancellation context.
 			r.effectAuthorizations.mu.Lock()
 			r.effectAuthorizations.workspacePermits = make(map[floretEffectAuthorizationKey]*workspaceReviewPermit)
@@ -206,6 +235,9 @@ func (r *run) liveFloretToolSurface(cfg runToolSurfaceConfig) flruntime.ToolSurf
 		surface, err := r.buildRunToolSurface(current, permission)
 		if err != nil {
 			return flruntime.ToolSurface{}, err
+		}
+		if boundaryStamp != "" {
+			surface.HostContext[sandboxRevisionKey] = boundaryStamp
 		}
 		registry := fltools.NewRegistry()
 		for _, tool := range surface.FloretToolItems {

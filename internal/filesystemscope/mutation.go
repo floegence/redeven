@@ -27,7 +27,17 @@ func (r *Registry) mutationParent(path string, create bool) (*os.Root, string, e
 	}
 	return openParent(path, create)
 }
+
 func (r *Registry) ReplaceFile(path string, data []byte, mode os.FileMode) error {
+	return r.writeFile(path, data, mode, true)
+}
+
+// CreateFile publishes the complete file only if its name is still free.
+func (r *Registry) CreateFile(path string, data []byte, mode os.FileMode) error {
+	return r.writeFile(path, data, mode, false)
+}
+
+func (r *Registry) writeFile(path string, data []byte, mode os.FileMode, replace bool) error {
 	parent, name, err := r.mutationParent(path, true)
 	if err != nil {
 		return err
@@ -49,7 +59,10 @@ func (r *Registry) ReplaceFile(path string, data []byte, mode os.FileMode) error
 	if err != nil {
 		return err
 	}
-	return parent.Rename(tmp, name)
+	if replace {
+		return parent.Rename(tmp, name)
+	}
+	return parent.Link(tmp, name)
 }
 func (r *Registry) RemoveFile(path string) error {
 	parent, name, err := r.mutationParent(path, false)

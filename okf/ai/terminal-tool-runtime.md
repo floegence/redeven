@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: AI terminal tool runtime
 tags: [ai, terminal, tools, runtime]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -64,7 +64,7 @@ All terminal outcomes settle passively via `CompleteHostWork` with `Notify: fals
 
 Default networking is offline. An authorized `host:port` enables an HTTPS CONNECT proxy with exact targets and public-address checks. Linux relays over a private namespace bridge. Direct outbound access stays blocked. The proxy closes when its command ends. A destination grant covers the TCP tunnel, including data sent to that destination.
 
-Interactive parent commands can request `read_dirs`, `write_dirs` or `connect` with `access_reason`. `host_execution` requests separate one-command host access with no initial input or other grant. Flower reviews eligible sandbox requests before Floret asks the user. Host execution always requires manual approval. Both forms disable subsequent input to that command. The approval shows the command and requested grants. The operation title reveals the reason, resolved working directory and scope on hover, focus or tap. The host decision names the host and its one-command lifetime. Running command metadata distinguishes `workspace`, `workspace_once` and `host_once`.
+Only interactive parent commands in Auto approval can request `read_dirs`, `write_dirs` or `connect` with `access_reason`. `host_execution` requests separate one-command host access with no initial input or other grant. Flower reviews eligible sandbox requests before Floret asks the user. Host execution always requires manual approval. Both forms disable subsequent input to that command. The approval shows the command and requested grants. The operation title reveals the reason, resolved working directory and scope on hover, focus or tap. The host decision names the host and its one-command lifetime. Running command metadata distinguishes `workspace`, `workspace_once` and `host_once`.
 
 # Boundaries
 

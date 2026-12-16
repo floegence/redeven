@@ -5,7 +5,7 @@ import type { FlowerReasoningSelection, FlowerTimelineDecoration } from '../../.
 export type AIRealtimeEventType = 'stream_event' | 'thread_state' | 'thread_summary';
 
 export type AIThreadRunStatus = 'idle' | 'accepted' | 'running' | 'waiting_approval' | 'recovering' | 'finalizing' | 'waiting_user' | 'success' | 'failed' | 'canceled' | 'timed_out';
-export type AIPermissionType = 'readonly' | 'approval_required' | 'workspace' | 'full_access';
+export type AIPermissionType = 'readonly' | 'approval_required' | 'workspace' | 'auto_approval' | 'full_access';
 
 export type AIRequestUserInputAction = {
   type: string;

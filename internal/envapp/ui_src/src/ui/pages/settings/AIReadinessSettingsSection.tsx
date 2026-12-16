@@ -328,6 +328,7 @@ export function AIReadinessSettingsSection(props: AIReadinessSettingsSectionProp
                                 { value: 'readonly', label: i18n.t('flowerSettings.permissionReadonlyTitle') },
                                 { value: 'approval_required', label: i18n.t('flowerSettings.permissionApprovalRequiredTitle') },
                                 { value: 'workspace', label: i18n.t('flowerSurface.settings.permissionWorkspaceLabel') },
+                                { value: 'auto_approval', label: i18n.t('flowerSurface.settings.permissionAutoApprovalLabel') },
                                 { value: 'full_access', label: i18n.t('flowerSettings.permissionFullAccessTitle') },
                               ]} />
                           </div>

@@ -91,7 +91,12 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 				if i.Resolved || i.Approval == nil || !slices.Contains(interactionIDs, i.ID) {
 					continue
 				}
-				if i.Approval.ToolName == "terminal_exec" && slices.ContainsFunc(i.Approval.Targets, func(target string) bool { return strings.HasPrefix(target, "access_reason:") }) {
+				if slices.ContainsFunc(i.Approval.Targets, func(target string) bool {
+					return strings.HasPrefix(target, "access_reason:") || strings.HasPrefix(target, "review_reason:")
+				}) {
+					if len(interactionIDs) != 1 {
+						return SubmitFlowerApprovalResponse{}, errors.New("workspace approval must be individual")
+					}
 					a, e := s.snapshotThreadStore().GetExecutionAuthorityByTurn(ctx, threadID, i.TurnID.String())
 					if e != nil || a == nil || a.EndpointID != meta.EndpointID || a.NamespacePublicID != meta.NamespacePublicID || a.UserPublicID != meta.UserPublicID || a.ChannelID != meta.ChannelID {
 						return SubmitFlowerApprovalResponse{}, errors.New("workspace approval authority required")

@@ -2922,7 +2922,7 @@
   display: grid;
   grid-template: subgrid / subgrid;
 }
-.flower-workspace-settings + [role='listbox'] [data-permission-type='workspace'] { grid-column: 1; }
+.flower-workspace-settings + [role='listbox'] [aria-selected='true'] { grid-column: 1; }
 
 .flower-permission-menu-item {
   --mode-ink: var(--foreground);
@@ -2946,6 +2946,8 @@
 }
 
 .flower-permission-menu-item[data-permission-type='workspace'] { --mode-ink: var(--redeven-status-success-foreground); }
+.flower-permission-menu-item[data-permission-type='auto_approval'] { --mode-ink: var(--primary); }
+.flower-permission-trigger[data-permission-type='auto_approval'] .flower-permission-icon { color: var(--primary); }
 .flower-permission-menu-item[data-permission-type='full_access'] { --mode-ink: var(--redeven-status-warning-foreground); }
 .flower-permission-menu-item:is(:hover, [data-preview]) { background: color-mix(in srgb, var(--foreground) 5%, transparent); }
 .flower-permission-menu-item[aria-selected='true'] { background: color-mix(in srgb, var(--mode-ink) 9%, transparent); }

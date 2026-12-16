@@ -57,6 +57,7 @@ type terminalProcessManager struct {
 }
 
 type terminalProcessStartRequest struct {
+	PermissionThread  string
 	Owner             workspaceOwner
 	Grants            []WorkspaceGrant
 	Sandbox           *sandbox.Policy
@@ -135,6 +136,7 @@ type terminalProcessSnapshot struct {
 }
 
 type terminalProcess struct {
+	permissionThread     string
 	owner                workspaceOwner
 	grants               []WorkspaceGrant
 	sandboxed, oneShot   bool
@@ -295,7 +297,7 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 	launch.Started()
 	proc := &terminalProcess{
 		launch: launch, sandboxed: req.Sandbox != nil, oneShot: req.OneShot,
-		owner: req.Owner, grants: req.Grants,
+		owner: req.Owner, grants: req.Grants, permissionThread: req.PermissionThread,
 		workspaceDone: workspaceDone,
 		captureOutput: req.CaptureOutput, readOutput: req.ReadOutput, readOverview: req.ReadOverview, outputRef: req.OutputRef,
 		complete: req.Complete, initialResultReady: make(chan struct{}), completionDone: make(chan struct{}),

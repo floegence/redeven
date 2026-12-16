@@ -1720,10 +1720,14 @@ func (s *Service) ClearThreadReasoningSelection(ctx context.Context, meta *sessi
 }
 
 func (s *Service) SetThreadPermissionType(ctx context.Context, meta *session.Meta, threadID string, permissionType string) error {
-	return s.setThreadPermissionType(ctx, meta, threadID, permissionType, nil)
+	return s.SetThreadPermissionWithProcessStop(ctx, meta, threadID, permissionType, false)
 }
 
-func (s *Service) setThreadPermissionType(ctx context.Context, meta *session.Meta, threadID string, permissionType string, expectedRevision *int64) error {
+func (s *Service) SetThreadPermissionWithProcessStop(ctx context.Context, meta *session.Meta, threadID, permissionType string, stop bool) error {
+	return s.setThreadPermissionType(ctx, meta, threadID, permissionType, nil, stop)
+}
+
+func (s *Service) setThreadPermissionType(ctx context.Context, meta *session.Meta, threadID string, permissionType string, expectedRevision *int64, stop bool) error {
 	if s == nil {
 		return errors.New("nil service")
 	}
@@ -1758,10 +1762,26 @@ func (s *Service) setThreadPermissionType(ctx context.Context, meta *session.Met
 	if currentPermissionType == normalizedPermissionType {
 		return nil
 	}
+	var boundary *workspaceBoundary
+	if th.ParentThreadID != "" || sandboxedPermission(currentPermissionType) || sandboxedPermission(normalizedPermissionType) {
+		boundary = s.workspaceGrants.boundary(firstNonEmptyString(th.ParentThreadID, threadID))
+		if !boundary.TryLock() {
+			return ErrThreadBusy
+		}
+		defer boundary.Unlock()
+		if sandboxedPermission(normalizedPermissionType) {
+			if err := s.settleWorkspaceProcesses(ctx, threadID, nil, nil, stop); err != nil {
+				return err
+			}
+		}
+	}
 	if err := db.UpdateThreadPermissionType(ctx, endpointID, threadID, permissionTypeString(normalizedPermissionType)); err != nil {
 		return err
 	}
 	s.workspaceGrants.clear(threadID)
+	if boundary != nil {
+		boundary.revision.Add(1)
+	}
 	s.requestCanonicalThreadSummary(endpointID, threadID)
 	return nil
 }
@@ -2041,6 +2061,9 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 	releaseCtx, releaseCancel := context.WithTimeout(ctxOrBackground(ctx), time.Second)
 	for _, deletedID := range transportThreadIDs {
 		s.workspaceGrants.clear(deletedID.String())
+		s.workspaceGrants.mu.Lock()
+		delete(s.workspaceGrants.boundaries, deletedID.String())
+		s.workspaceGrants.mu.Unlock()
 		s.forgetFlowerRuntimeThread(deletedID.String())
 		pool.releaseThread(deletedID.String())
 		desktop.releaseThreadTransport(releaseCtx, deletedID.String())

@@ -1,6 +1,7 @@
 import { For, Show, createSignal, createUniqueId, onMount, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { Dialog } from '@floegence/floe-webapp-core/ui';
+import { requiresProcessStop } from './sandboxPermissions';
+import { ConfirmDialog, Dialog } from '@floegence/floe-webapp-core/ui';
 import { AlertCircle, Eye, Folder, FolderOpen, Globe, Pencil, Plus, Refresh, ShieldCheck, Trash } from '@floegence/floe-webapp-core/icons';
 import { FolderLock, GlobeLock } from 'lucide-solid';
 import type { FlowerWorkspaceAccess, FlowerWorkspaceGrant } from './contracts/flowerSurfaceContracts';
@@ -18,6 +19,7 @@ export function FlowerWorkspaceAccessDialog(props: Readonly<{
 }>) {
   const [view, setView] = createSignal<Awaited<ReturnType<FlowerWorkspaceAccess>>>();
   const [picking, setPicking] = createSignal(false);
+  const [stopChange, setStopChange] = createSignal<Parameters<FlowerWorkspaceAccess>[1]>();
   const [busy, setBusy] = createSignal(false);
   const [failure, setFailure] = createSignal<'load' | 'add' | 'change'>();
   const [value, setValue] = createSignal('');
@@ -36,7 +38,11 @@ export function FlowerWorkspaceAccessDialog(props: Readonly<{
     try {
       setView(await props.access(props.threadID, change));
       if (change?.action === 'add') setValue('');
-    } catch {
+    } catch (error) {
+      if (change && !change.stop_incompatible_processes && requiresProcessStop(error)) {
+        setStopChange(change);
+        return;
+      }
       setFailure(!change ? 'load' : change.action === 'add' ? 'add' : 'change');
     } finally {
       setBusy(false);
@@ -49,6 +55,12 @@ export function FlowerWorkspaceAccessDialog(props: Readonly<{
   </button>;
   onMount(() => { void request(); });
   return <>
+    <ConfirmDialog bodyDescription={copy().sandboxStopDescription} open={!!stopChange()} onOpenChange={open => { if (!open) setStopChange(undefined); }}
+      title={copy().workspaceManage} confirmText={copy().sandboxStop} variant="destructive" onConfirm={() => {
+        const change = stopChange();
+        setStopChange(undefined);
+        if (change) void request({ ...change, stop_incompatible_processes: true });
+      }} />
     <Dialog open onOpenChange={open => { if (!open && !picking()) props.close(); }} title={copy().workspaceManage}
       closeLabel={props.copy.computer.close} presentation="dialog" class="flower-workspace-dialog">
       <div class="flower-workspace-body" aria-busy={busy()}>

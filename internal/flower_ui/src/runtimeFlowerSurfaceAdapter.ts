@@ -115,6 +115,7 @@ type ThreadPatchInput = Readonly<{
   model_id?: string;
   pinned?: boolean;
   permission_type?: FlowerPermissionType;
+  stop_incompatible_processes?: boolean;
   reasoning_selection?: FlowerReasoningSelection | null;
 }>;
 
@@ -699,11 +700,11 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
       },
     } : {}),
     workspaceAccess: options.transport.workspaceAccess,
-    setThreadPermissionType: async (threadID: string, permissionType: FlowerPermissionType) => {
+    setThreadPermissionType: async (threadID: string, permissionType: FlowerPermissionType, stopIncompatibleProcesses?: boolean) => {
       const tid = trim(threadID);
       if (!tid) throw new Error(missingThreadIDMessage(options));
       return mapRuntimeThreadView(
-        await options.transport.patchThread(tid, { permission_type: permissionType }),
+        await options.transport.patchThread(tid, { permission_type: permissionType, ...(stopIncompatibleProcesses ? { stop_incompatible_processes: true } : {}) }),
         options,
       );
     },

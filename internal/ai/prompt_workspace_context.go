@@ -84,7 +84,7 @@ func collectPromptWorkspaceContext(ctx context.Context, r *run, permission Flowe
 			return workspace
 		}
 		if taskPathWithin(ruleDirectory, space.Root) {
-			if permission == FlowerPermissionWorkspace {
+			if sandboxedPermission(permission) {
 				ruleDirectory = ""
 			} else {
 				ruleDirectory = r.projectDir
@@ -109,7 +109,7 @@ func collectPromptEnvironmentFacts(r *run, permission FlowerPermissionType) prom
 	out.WorkingDir = promptWorkingDirForRun(r)
 	out.AgentHomeDir = strings.TrimSpace(r.agentHomeDir)
 	registry := r.scope
-	if permission == FlowerPermissionWorkspace {
+	if sandboxedPermission(permission) {
 		registry = nil
 		out.AgentHomeDir = ""
 		if scope, err := r.workspaceScope(r.host.workspaceGrants.list(r.workspaceOwner())); err == nil {
@@ -145,7 +145,7 @@ func (r *run) collectPromptRepoRuleFiles(ctx context.Context, workingDir string)
 	if r == nil || strings.TrimSpace(workingDir) == "" {
 		return discovery, errors.New("repository rule discovery requires a working directory")
 	}
-	scope, err := r.runPathScope()
+	scope, err := r.fileScope(ctx)
 	if err != nil {
 		return discovery, errors.New("repository rule discovery requires an authorized working directory")
 	}
@@ -277,7 +277,7 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 	if workspace.WorkingDirUnavailable {
 		runtimeLines = append(runtimeLines, "- The selected directory is unavailable. Do not substitute another directory for relative paths. Restore access or select an available directory in a new conversation.")
 	}
-	if permission != FlowerPermissionWorkspace && r.projectDir != "" && r.projectDir != workspace.Environment.WorkingDir {
+	if !sandboxedPermission(permission) && r.projectDir != "" && r.projectDir != workspace.Environment.WorkingDir {
 		runtimeLines = append(runtimeLines, "- Project directory: "+r.projectDir+". This is an explicit task target, not the default working directory or a permission grant. Use explicit paths or a command's cwd when working in this project.")
 	}
 	if threadID := strings.TrimSpace(r.threadID); threadID != "" {
@@ -302,7 +302,7 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 	}
 	runtimeLines = append(runtimeLines, renderPromptEnvironmentFactsLines(workspace.Environment)...)
 	var catalog []SkillMeta
-	if permission != FlowerPermissionWorkspace {
+	if !sandboxedPermission(permission) {
 		manager := r.ensureSkillManager()
 		if manager == nil {
 			return nil, fmt.Errorf("%w: skill catalog unavailable", flruntime.ErrModelContextUnavailable)
@@ -387,7 +387,7 @@ func renderPromptEnvironmentFactsLines(env promptEnvironmentFacts) []string {
 			lines = append(lines, fmt.Sprintf("- Filesystem roots: %s", strings.Join(rootParts, "; ")))
 		}
 	}
-	if env.PermissionType == FlowerPermissionWorkspace {
+	if sandboxedPermission(env.PermissionType) {
 		network := "offline"
 		if len(env.WorkspaceNetwork) > 0 {
 			network = "HTTPS CONNECT only: " + strings.Join(env.WorkspaceNetwork, ", ")

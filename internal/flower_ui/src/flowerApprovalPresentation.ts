@@ -6,7 +6,7 @@ export type FlowerApprovalPresentationCopy = Readonly<{
   editFile: string;
   runCommand: string;
   accessNetwork: string;
-  workspace?: Pick<FlowerSettingsCopy, 'workspaceRead' | 'workspaceWrite' | 'workspaceConnect' | 'workspaceOnce' | 'workspaceHost' | 'workspaceHostAction'>;
+  workspace?: Pick<FlowerSettingsCopy, 'workspaceRead' | 'workspaceWrite' | 'workspaceConnect' | 'workspaceOnce' | 'workspaceHost' | 'workspaceHostAction' | 'reviewUnavailable' | 'reviewImpact' | 'reviewUncertain' | 'reviewConfirmation' | 'reviewScope'>;
   outsideWorkspaceRisk: string;
   writesFilesRisk: string;
   executeRequestedAction: string;
@@ -18,6 +18,7 @@ export type FlowerApprovalPresentation = Readonly<{
   operationLabel: string;
   operationKind: 'file' | 'terminal' | 'network' | 'other';
   risk?: string;
+  review?: string;
   access?: Readonly<{
     host: boolean;
     explanation: string;
@@ -59,11 +60,11 @@ export function presentFlowerApproval(
   let operationLabel = copy.executeRequestedAction;
   let displayTargets: readonly string[] = [];
 
-  const operationKind = fileMutationTools.has(toolName) ? 'file'
+  const operationKind = fileMutationTools.has(toolName) || fileTargets.length > 0 ? 'file'
     : commandTools.has(toolName) ? 'terminal'
       : networkTools.has(toolName) ? 'network' : 'other';
   if (operationKind === 'file') {
-    operationLabel = copy.editFile;
+    operationLabel = fileMutationTools.has(toolName) ? copy.editFile : copy.executeRequestedAction;
     displayTargets = fileTargets.map((target) => target.label);
   } else if (operationKind === 'terminal') {
     operationLabel = copy.runCommand;
@@ -74,7 +75,12 @@ export function presentFlowerApproval(
   const access = copy.workspace;
   const grants = targetsOfKind(targets, 'workspace_read', 'workspace_write', 'workspace_connect');
   const host = targetsOfKind(targets, 'host_execution').length > 0;
-  const accessRisk = host ? access?.workspaceHost : grants.length ? access?.workspaceOnce : '';
+  const reason = targetsOfKind(targets, 'review_reason')[0]?.label;
+  const review = reason && access ? ({
+    unavailable: access.reviewUnavailable, impact: access.reviewImpact, scope: access.reviewScope,
+    confirmation: access.reviewConfirmation,
+  } as Record<string, string>)[reason] ?? access.reviewUncertain : '';
+  const accessRisk = host ? access?.workspaceHost : grants.length ? access?.workspaceOnce : review;
   const risk = accessRisk || action.summary.risk?.trim() || [
     action.summary.flags?.includes('open_world') ? copy.outsideWorkspaceRisk : '',
     operationKind === 'file' && action.summary.effects?.includes('write') ? copy.writesFilesRisk : '',
@@ -85,14 +91,15 @@ export function presentFlowerApproval(
   operationLabel = (label !== command.trim() ? label : '') || description || operationLabel;
 
   return {
+    ...(review ? { review } : {}),
     title: copy.title,
     operationLabel,
     operationKind,
     ...(risk ? { risk } : {}),
-    ...(access && (host || grants.length) ? { access: {
+    ...(access && (host || grants.length || review) ? { access: {
       host,
       explanation: [...new Set([
-        risk, description !== operationLabel ? description : '', ...reasons,
+        risk, review, description !== operationLabel ? description : '', ...reasons,
         ...workingDirectories.map(target => copy.workingDirectory(target.label)),
       ].filter(Boolean))].join('\n'),
       approve: host ? access.workspaceHostAction : undefined,

@@ -326,7 +326,7 @@ vi.mock('@floegence/floe-webapp-core/ui', async (importOriginal) => {
       <div role="dialog" aria-label={props.title} class={props.class}>{props.children}{props.footer}</div>
     </Show>
   ),
-  ConfirmDialog: (props: any) => (
+  ConfirmDialog: (props: any) => props.bodyDescription ? <Dynamic component={actual.ConfirmDialog} {...props} /> : (
     <Show when={props.open}>
       <div role="alertdialog" aria-label={props.title}>
         <h2>{props.title}</h2>

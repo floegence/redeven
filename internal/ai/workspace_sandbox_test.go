@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -18,6 +19,9 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flprovider "github.com/floegence/floret/v7/provider"
+	flruntime "github.com/floegence/floret/v7/runtime"
+	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/sandbox"
@@ -134,7 +138,7 @@ func TestWorkspaceConversation(t *testing.T) {
 		}
 	}
 	type call struct{ name, args string }
-	calls := []call{{"file_write", `{"file_path":"inside","content":"workspace"}`}, {"file_write", `{"file_path":"../denied","content":"outside"}`}}
+	calls := []call{{"file_write", `{"file_path":"inside","content":"workspace"}`}}
 	if native {
 		calls = append(calls, call{"terminal_exec", `{"command":"cat inside > result"}`},
 			call{"terminal_exec", `{"command":"test -z \"$REDEVEN_TEST_HOST_SECRET\" && echo host > ../host-result","host_execution":true,"access_reason":"Check a fixture on the host"}`}, call{"terminal_exec", fmt.Sprintf(`{"command":"echo approved >> %s/once","write_dirs":[%q],"access_reason":"Save one report"}`, extra, extra)},
@@ -155,18 +159,18 @@ func TestWorkspaceConversation(t *testing.T) {
 		body, _ := json.Marshal(request)
 		if strings.Contains(string(body), "independent permission reviewer") {
 			n := reviews.Add(1)
-			if !native || n > 3 || request["model"] != "gpt-5-mini" || req.Header.Get("Authorization") != "Bearer test-key" || request["previous_response_id"] != nil ||
-				!strings.Contains(string(body), "Check workspace") || !strings.Contains(string(body), "write_dirs") || strings.Contains(string(body), "host-result") || strings.Contains(string(body), "function_call_output") {
+			if !native || n > 4 || request["model"] != "gpt-5-mini" || req.Header.Get("Authorization") != "Bearer test-key" || request["previous_response_id"] != nil ||
+				!strings.Contains(string(body), "Check workspace") || strings.Contains(string(body), "host-result") || strings.Contains(string(body), "function_call_output") {
 				t.Errorf("unexpected isolated review %d", n)
 			}
 			if tools, _ := request["tools"].([]any); len(tools) != 0 {
 				t.Error("review exposed tools")
 			}
 			decision := "invalid"
-			if n == 2 {
-				decision = `{"decision":"allow"}`
-			} else if n == 3 {
-				decision = `{"decision":"deny"}`
+			if n == 1 || n == 3 {
+				decision = `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary"}`
+			} else if n == 4 {
+				decision = `{"decision":"deny","risk":"critical","authorization":"forbidden","reason":"prohibited"}`
 			}
 			writeAskUserIntegrationTextResponse(w, flusher, fmt.Sprintf("review-%d", n), decision)
 			return
@@ -179,7 +183,7 @@ func TestWorkspaceConversation(t *testing.T) {
 			return
 		}
 		n := int(count.Add(1))
-		assertPermissionProviderSurface(t, request, "workspace")
+		assertPermissionProviderSurface(t, request, "auto_approval")
 		if n > len(calls) {
 			writeAskUserIntegrationTextResponse(w, flusher, "done", "Finished.")
 			return
@@ -198,7 +202,7 @@ func TestWorkspaceConversation(t *testing.T) {
 	}
 	defer svc.Close()
 	meta := &session.Meta{EndpointID: "env", NamespacePublicID: "ns", ChannelID: "channel", UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true}
-	thread, err := svc.CreateThread(t.Context(), meta, "Workspace", "openai/gpt-5-mini", "workspace", project)
+	thread, err := svc.CreateThread(t.Context(), meta, "Workspace", "openai/gpt-5-mini", "auto_approval", project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +275,7 @@ func TestWorkspaceConversation(t *testing.T) {
 		check(filepath.Join(root, "host-result"), "host\n")
 		check(filepath.Join(extra, "once"), "approved\n")
 		check(filepath.Join(extra, "auto"), "automatic\n")
-		if _, err := os.Stat(filepath.Join(extra, "denied")); !os.IsNotExist(err) || reviews.Load() != 3 || !deniedFeedback.Load() {
+		if _, err := os.Stat(filepath.Join(extra, "denied")); !os.IsNotExist(err) || reviews.Load() != 4 || !deniedFeedback.Load() {
 			t.Fatalf("review outcome: %v, reviews=%d, model saw denial=%v", err, reviews.Load(), deniedFeedback.Load())
 		}
 		current, err := svc.threadRuntime.View(t.Context(), identity.ThreadID(id))
@@ -345,7 +349,10 @@ func TestWorkspaceMCP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tools := manager.toolsForPermission(FlowerPermissionWorkspace)
+	if len(manager.toolsForPermission(FlowerPermissionWorkspace)) != 0 {
+		t.Fatal("strict workspace exposed independent server")
+	}
+	tools := manager.toolsForPermission(FlowerPermissionAutoApproval)
 	if len(tools) != 1 || !tools[0].RequiresApproval {
 		t.Fatalf("isolated tools %+v", tools)
 	}
@@ -410,8 +417,8 @@ func TestWorkspaceReviewDecision(t *testing.T) {
 		finish flprovider.EventType
 		want   ApprovalDecisionKind
 	}{
-		{` { "decision" : "allow" } `, flprovider.EventDone, ApprovalDecisionAllow},
-		{`{"decision":"deny"}`, flprovider.EventDone, ApprovalDecisionDeny},
+		{`{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary"}`, flprovider.EventDone, ApprovalDecisionAllow},
+		{`{"decision":"deny","risk":"critical","authorization":"forbidden","reason":"prohibited"}`, flprovider.EventDone, ApprovalDecisionDeny},
 		{`{"decision":"ask"}`, flprovider.EventDone, ApprovalDecisionAsk},
 		{`{"decision":"deny","decision":"allow"}`, flprovider.EventDone, ApprovalDecisionAsk},
 		{`{"decision":"allow","grant":"all"}`, flprovider.EventDone, ApprovalDecisionAsk},
@@ -427,13 +434,319 @@ func TestWorkspaceReviewDecision(t *testing.T) {
 			events <- flprovider.Event{Type: tc.finish, Reason: "stop"}
 		}
 		close(events)
-		if got := workspaceReviewDecision(t.Context(), events, &flprovider.Usage{}); got != tc.want {
+		if got := workspaceReviewDecision(t.Context(), events, &flprovider.Usage{}).Decision; got != tc.want {
 			t.Fatalf("%q %q: got %s", tc.text, tc.finish, got)
 		}
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
 	defer cancel()
-	if got := workspaceReviewDecision(ctx, make(chan flprovider.Event), &flprovider.Usage{}); got != ApprovalDecisionAsk {
+	if got := workspaceReviewDecision(ctx, make(chan flprovider.Event), &flprovider.Usage{}).Decision; got != ApprovalDecisionAsk {
 		t.Fatal("timed out review did not request consent")
+	}
+}
+
+func TestWorkspaceFixedAccess(t *testing.T) {
+	r := &run{permissionType: FlowerPermissionWorkspace}
+	tools := []ToolDef{{Name: "terminal_exec", InputSchema: toolSchemaRaw(map[string]any{"properties": map[string]any{}})}, {Source: "mcp", Name: "server"}, {Name: "web_fetch"}}
+	for _, mode := range []FlowerPermissionType{FlowerPermissionWorkspace, FlowerPermissionAutoApproval} {
+		actual := r.workspaceTools(tools, mode)
+		if len(actual) == 0 || mode == FlowerPermissionWorkspace && len(actual) != 1 {
+			t.Fatal(actual)
+		}
+		for _, key := range []string{"read_dirs", "write_dirs", "connect", "host_execution", "access_reason"} {
+			if strings.Contains(string(actual[0].InputSchema), key) != (mode == FlowerPermissionAutoApproval) {
+				t.Fatalf("schema %s includes wrong keys: %s", mode, actual[0].InputSchema)
+			}
+			args := map[string]any{"command": "pwd", key: nil}
+			if _, _, err := r.commandScope(FlowerPermissionWorkspace, args); err == nil {
+				t.Fatal("stale workspace input", key)
+			}
+			if _, err := r.workspaceTerminalResources(fltools.Invocation[map[string]any]{Name: "terminal_exec", Args: args}, nil); err == nil {
+				t.Fatal(key)
+			}
+		}
+	}
+}
+
+func TestAutoApprovalRiskMatrix(t *testing.T) {
+	for _, risk := range []string{"low", "medium", "high", "critical"} {
+		for _, authorization := range []string{"implicit", "explicit", "unclear", "forbidden"} {
+			input, _ := json.Marshal(reviewVerdict{Decision: ApprovalDecisionAllow, Risk: risk, Authorization: authorization, Reason: "necessary"})
+			want := ApprovalDecisionAllow
+			if risk == "high" || authorization == "unclear" {
+				want = ApprovalDecisionAsk
+			}
+			if risk == "critical" || authorization == "forbidden" {
+				want = ApprovalDecisionDeny
+			}
+			if got := parseReviewVerdict(string(input)); got.Decision != want {
+				t.Errorf("%s: got %+v", input, got)
+			}
+		}
+	}
+	for _, bad := range []string{`{"decision":"allow","risk":"low","risk":"low","authorization":"implicit","reason":"necessary"}`, `{"decision":"allow","risk":"low","authorization":"implicit","reason":"unknown"}`, `{"decision":"allow"}`} {
+		if got := parseReviewVerdict(bad); got != manualReview("unavailable") {
+			t.Error(got)
+		}
+	}
+}
+
+func TestAutoApprovalFileConversation(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	project, other, state := filepath.Join(root, "project"), filepath.Join(root, "other"), filepath.Join(root, "state")
+	for _, dir := range []string{project, other, state} {
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(project, "existing"), []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var count, reviews atomic.Int32
+	var strict, denied atomic.Bool
+	calls := []string{"../other/result", "../other/forbidden", "../other/forbidden", "existing", "../other/result", "../other/stale", "../other/strict"}
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		var request map[string]any
+		if err := json.NewDecoder(req.Body).Decode(&request); err != nil {
+			t.Error(err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		flusher := w.(http.Flusher)
+		body, _ := json.Marshal(request)
+		if strings.Contains(string(body), "independent permission reviewer") {
+			n := reviews.Add(1)
+			if strict.Load() || !strings.Contains(string(body), "file_write") && !strings.Contains(string(body), "file_read") || !strings.Contains(string(body), "Write reports") {
+				t.Error("unexpected file review")
+			}
+			decision := `{"decision":"allow","risk":"medium","authorization":"implicit","reason":"necessary"}`
+			if n == 2 {
+				decision = `{"decision":"allow","risk":"low","authorization":"forbidden","reason":"necessary"}`
+			}
+			if n == 3 || n == 5 {
+				decision = `{"decision":"allow","risk":"high","authorization":"explicit","reason":"necessary"}`
+			}
+			writeAskUserIntegrationTextResponse(w, flusher, fmt.Sprint("review-", n), decision)
+			return
+		}
+		tools, _ := request["tools"].([]any)
+		if len(tools) == 0 {
+			writeAskUserIntegrationTextResponse(w, flusher, "title", "Files")
+			return
+		}
+		mode := "auto_approval"
+		if strict.Load() {
+			mode = "workspace"
+			if strings.Contains(string(body), "sandbox_access_denied") {
+				denied.Store(true)
+			}
+		}
+		assertPermissionProviderSurface(t, request, mode)
+		toolJSON, _ := json.Marshal(tools)
+		for _, key := range []string{"host_execution", "read_dirs", "write_dirs", "connect", "access_reason"} {
+			if strings.Contains(string(toolJSON), fmt.Sprintf("%q", key)) != (mode == "auto_approval") {
+				t.Errorf("wrong exception field %s for %s", key, mode)
+			}
+		}
+		n := int(count.Add(1))
+		if n > len(calls) {
+			writeAskUserIntegrationTextResponse(w, flusher, fmt.Sprint("done", n), "Finished.")
+			return
+		}
+		args, _ := json.Marshal(map[string]any{"file_path": calls[n-1], "content": "updated"})
+		tool := "file_write"
+		if n == 5 {
+			tool = "file_read"
+			args, _ = json.Marshal(map[string]any{"path": calls[n-1]})
+		}
+		if n == 6 {
+			outputs := collectOpenAIFunctionOutputs(request["input"])
+			if !slices.ContainsFunc(outputs, func(out openAIFunctionOutput) bool {
+				return out.CallID == "id-5" && strings.Contains(out.Output, "updated")
+			}) {
+				t.Error("missing file contents in the one-time read result")
+			}
+		}
+		item := map[string]any{"type": "function_call", "id": fmt.Sprint("id-", n), "call_id": fmt.Sprint("id-", n), "name": tool, "arguments": string(args)}
+		for _, event := range []string{"response.output_item.added", "response.output_item.done"} {
+			writeOpenAISSEJSON(w, flusher, map[string]any{"type": event, "output_index": 0, "item": item})
+		}
+		writeAskUserIntegrationCompletedResponse(w, flusher, fmt.Sprint("response-", n))
+	}))
+	defer provider.Close()
+	svc, err := NewService(Options{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: state, AgentHomeDir: root, Shell: "/bin/sh", Config: &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{ID: "openai", Name: "OpenAI", Type: "openai", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "gpt-5-mini"}}}}}, ResolveProviderAPIKey: func(string) (string, bool, error) { return "test-key", true, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	meta := &session.Meta{EndpointID: "env", NamespacePublicID: "ns", ChannelID: "channel", UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true}
+	thread, err := svc.CreateThread(t.Context(), meta, "Files", "openai/gpt-5-mini", "auto_approval", project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := thread.ThreadID
+	send := func(key string) {
+		t.Helper()
+		if _, err := svc.SendUserTurn(t.Context(), meta, SendUserTurnRequest{ThreadID: id, ClientRequestID: key, Input: RunInput{Text: "Write reports"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send("files")
+	for _, step := range []int32{3, 5} {
+		waitForAskUserIntegrationThread(t, svc, meta, id, func(v *ThreadView) bool { return v.ApprovalPendingCount == 1 && reviews.Load() >= step }, 10*time.Second)
+		current, err := svc.threadRuntime.View(t.Context(), identity.ThreadID(id))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, i := range current.Interactions {
+			if i.Resolved || i.Approval == nil {
+				continue
+			}
+			if !slices.Contains(i.Approval.Targets, "review_reason:impact") {
+				t.Fatalf("unexpected approval: %v", i.Approval.Targets)
+			}
+			if step == 5 {
+				for _, mode := range []string{"workspace", "auto_approval"} {
+					if err := svc.SetThreadPermissionType(t.Context(), meta, id, mode); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			if _, err := svc.SubmitFlowerApproval(meta, SubmitFlowerApprovalRequest{ThreadID: id, InteractionID: i.ID, Approved: true}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	waitForAskUserIntegrationThread(t, svc, meta, id, func(v *ThreadView) bool {
+		return v.RunStatus == "failed" && v.RunErrorCode == "floret_authorization_failed"
+	}, 10*time.Second)
+	if view, err := svc.WorkspaceAccess(t.Context(), meta, id, nil); err != nil || len(view.Grants) != 0 {
+		t.Fatal(view, err)
+	}
+	for _, path := range []string{filepath.Join(other, "result"), filepath.Join(project, "existing")} {
+		if content, err := os.ReadFile(path); err != nil || string(content) != "updated" {
+			t.Error(path, err)
+		}
+	}
+	strict.Store(true)
+	if err := svc.SetThreadPermissionType(t.Context(), meta, id, "workspace"); err != nil {
+		t.Fatal(err)
+	}
+
+	send("strict")
+	waitForAskUserIntegrationThread(t, svc, meta, id, func(v *ThreadView) bool { return v.RunStatus == "success" && count.Load() >= 8 }, 10*time.Second)
+	if reviews.Load() != 5 || !denied.Load() {
+		t.Fatalf("reviews %d, strict denial %v", reviews.Load(), denied.Load())
+	}
+	for _, name := range []string{"stale", "forbidden", "strict"} {
+		if _, err := os.Stat(filepath.Join(other, name)); !os.IsNotExist(err) {
+			t.Error(name, err)
+		}
+	}
+	proc, err := svc.terminalProcesses.Start(terminalProcessStartRequest{EndpointID: "env", ThreadID: id, ToolName: "terminal_exec", ToolID: "pending", ProcessID: "pending", RunID: "run", TurnID: "turn", Shell: "/bin/sh", CwdAbs: project, Command: "read input"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = svc.SetThreadPermissionType(t.Context(), meta, id, "auto_approval"); !errors.Is(err, ErrWorkspaceProcesses) {
+		t.Fatal(err)
+	}
+	if err = svc.SetThreadPermissionWithProcessStop(t.Context(), meta, id, "auto_approval", true); err != nil {
+		t.Fatal(err)
+	}
+	if err = proc.waitForReap(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWorkspaceChildAccess(t *testing.T) {
+	for _, parent := range []FlowerPermissionType{FlowerPermissionWorkspace, FlowerPermissionAutoApproval} {
+		for _, child := range []FlowerPermissionType{FlowerPermissionReadonly, FlowerPermissionApprovalRequired, FlowerPermissionFullAccess} {
+			r := newRun(runOptions{ThreadID: "child", AgentHomeDir: t.TempDir(), SubagentDepth: 1, NoUserInteraction: true})
+			r.parentPermissionThread = "parent"
+			r.parentPermission = func(context.Context) (FlowerPermissionType, error) { return parent, nil }
+			r.product.currentSettings = func(context.Context) (*threadstore.ThreadSettings, error) {
+				return &threadstore.ThreadSettings{ThreadID: "child", ParentThreadID: "parent", PermissionType: string(child)}, nil
+			}
+			surface, err := r.liveFloretToolSurface(runToolSurfaceConfig{})(t.Context(), flruntime.ToolSurfaceRequest{Phase: "tool_dispatch"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			snapshot := r.currentPermissionSnapshot()
+			if snapshot.PermissionType != FlowerPermissionWorkspace || r.canRequestAccess() || len(surface.HostedToolDefinitions) != 0 {
+				t.Errorf("%s parent failed to confine %s child", parent, child)
+			}
+			for _, name := range []string{"file_read", "file_write", "terminal_exec", "web_fetch"} {
+				want := name == "file_read" || child == FlowerPermissionFullAccess && name != "web_fetch"
+				if slices.Contains(snapshot.FloretToolNames, name) != want {
+					t.Errorf("%s parent, %s child: unexpected visibility of %s", parent, child, name)
+				}
+			}
+		}
+	}
+}
+
+func TestAutoApprovalTerminalInput(t *testing.T) {
+	def := ToolDef{Name: "terminal_write", Source: "builtin"}
+	for mode, want := range map[FlowerPermissionType]fltools.PermissionMode{
+		FlowerPermissionWorkspace: fltools.PermissionAllow, FlowerPermissionAutoApproval: fltools.PermissionAsk,
+	} {
+		if got := floretPermissionForInvocation(mode, def, nil).Mode; got != want {
+			t.Fatalf("%s: got %s want %s", mode, got, want)
+		}
+	}
+}
+
+func TestAutoApprovalPatch(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry, err := filesystemscope.NewDefaultRegistry(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	project, state := filepath.Join(home, "project"), filepath.Join(home, "state")
+	for _, dir := range []string{project, state} {
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := &run{workingDir: project, agentHomeDir: home, stateDir: state, scope: registry, threadID: "test", permissionType: FlowerPermissionAutoApproval}
+	if err := os.WriteFile(filepath.Join(project, "existing"), []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	reviewed := errors.New("review requested")
+	review := func(fltools.Invocation[map[string]any], runPathScope, string) error { return reviewed }
+	for _, tc := range []struct {
+		patch string
+		want  error
+	}{
+		{"*** Add File: fresh\n+new", nil},
+		{"*** Add File: existing\n+replacement", reviewed},
+		{"*** Delete File: existing", reviewed},
+		{"*** Update File: existing\n*** Move to: moved\n@@\n-original\n+new", reviewed},
+	} {
+		inv := fltools.Invocation[map[string]any]{Name: "file_apply_patch", Args: map[string]any{"input": "*** Begin Patch\n" + tc.patch + "\n*** End Patch"}}
+		if _, err := r.sandboxFileResources(inv, review); !errors.Is(err, tc.want) {
+			t.Errorf("%s: got %v, want %v", tc.patch, err, tc.want)
+		}
+	}
+	// A second writer can win the name after resource preparation.
+	patch := "*** Begin Patch\n*** Add File: fresh\n+new\n*** End Patch"
+	if _, err := r.toolApplyPatch(t.Context(), patch); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.toolApplyPatch(t.Context(), strings.Replace(patch, "+new", "+replacement", 1)); err == nil {
+		t.Fatal("unreviewed patch replaced a file")
+	}
+	target := filepath.Join(project, "fresh")
+	if err := registry.CreateFile(target, []byte("other"), 0600); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("concurrent creation: %v", err)
+	}
+	if got, err := os.ReadFile(target); err != nil || string(got) != "new\n" {
+		t.Fatalf("existing target changed: %q, %v", got, err)
 	}
 }

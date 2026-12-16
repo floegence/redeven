@@ -295,11 +295,12 @@ type ForkThreadResponse struct {
 }
 
 type PatchThreadRequest struct {
-	Title              *string         `json:"title,omitempty"`
-	ModelID            *string         `json:"model_id,omitempty"`
-	PermissionType     *string         `json:"permission_type,omitempty"`
-	Pinned             *bool           `json:"pinned,omitempty"`
-	ReasoningSelection json.RawMessage `json:"reasoning_selection,omitempty"`
+	StopIncompatibleProcesses bool            `json:"stop_incompatible_processes,omitempty"`
+	Title                     *string         `json:"title,omitempty"`
+	ModelID                   *string         `json:"model_id,omitempty"`
+	PermissionType            *string         `json:"permission_type,omitempty"`
+	Pinned                    *bool           `json:"pinned,omitempty"`
+	ReasoningSelection        json.RawMessage `json:"reasoning_selection,omitempty"`
 }
 
 type ListThreadMessagesResponse struct {

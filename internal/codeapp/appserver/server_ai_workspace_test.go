@@ -57,6 +57,15 @@ func TestServerWorkspaceAccess(t *testing.T) {
 			t.Fatalf("%s %d %s", method, got.Code, got.Body.String())
 		}
 	}
+	for _, mode := range []string{"auto_approval", "workspace"} {
+		body := `{"permission_type":"` + mode + `"}`
+		if got := performServerRequest(server, http.MethodPatch, "/_redeven_proxy/api/ai/threads/"+thread.ThreadID, origin, body); got.Code != 200 {
+			t.Fatal(got.Code, got.Body.String())
+		}
+		if got := performServerRequest(server, http.MethodPatch, path, origin, add); got.Code != 200 {
+			t.Fatal(got.Code, got.Body.String())
+		}
+	}
 	if err := svc.SetThreadPermissionType(t.Context(), &meta, thread.ThreadID, "readonly"); err != nil {
 		t.Fatal(err)
 	}

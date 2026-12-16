@@ -1775,6 +1775,7 @@ func aiThreadActionHTTPStatus(err error) int {
 		errors.Is(err, flruntime.ErrThreadBusy),
 		errors.Is(err, ai.ErrFlowerStorageRestored),
 		errors.Is(err, ai.ErrThreadBusy),
+		errors.Is(err, ai.ErrWorkspaceProcesses),
 		errors.Is(err, ai.ErrRunChanged),
 		errors.Is(err, ai.ErrWaitingPromptChanged),
 		errors.Is(err, ai.ErrTurnIdempotencyConflict),
@@ -5960,11 +5961,11 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if body.PermissionType != nil {
-				if err := aiSvc.SetThreadPermissionType(r.Context(), meta, threadID, *body.PermissionType); err != nil {
+				if err := aiSvc.SetThreadPermissionWithProcessStop(r.Context(), meta, threadID, *body.PermissionType, body.StopIncompatibleProcesses); err != nil {
 					status := http.StatusBadRequest
 					if errors.Is(err, sql.ErrNoRows) {
 						status = http.StatusNotFound
-					} else if errors.Is(err, ai.ErrThreadBusy) {
+					} else if errors.Is(err, ai.ErrThreadBusy) || errors.Is(err, ai.ErrWorkspaceProcesses) {
 						status = http.StatusConflict
 					}
 					writeJSON(w, status, apiResp{OK: false, Error: err.Error()})

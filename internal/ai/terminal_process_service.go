@@ -170,6 +170,11 @@ func (s *Service) WriteTerminalProcess(ctx context.Context, meta *session.Meta, 
 	if s == nil || s.threadsDB == nil {
 		return nil, errors.New("terminal process write authority is unavailable")
 	}
+	boundary := s.workspaceGrants.boundary(firstNonEmptyString(proc.permissionThread, before.ThreadID))
+	if !boundary.TryRLock() {
+		return nil, ErrThreadBusy
+	}
+	defer boundary.RUnlock()
 	before = proc.Snapshot()
 	if err := validateTerminalProcessAccess(meta, strings.TrimSpace(runID), before); err != nil {
 		return nil, err

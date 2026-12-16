@@ -13,7 +13,7 @@ import (
 const (
 	threadstoreSchemaKind           = "ai_threadstore_product_v1"
 	threadstoreMinimumSchemaVersion = 1
-	threadstoreCurrentSchemaVersion = 24
+	threadstoreCurrentSchemaVersion = 25
 )
 
 // CurrentSchemaVersion returns the product-only threadstore schema version.
@@ -59,6 +59,7 @@ func threadstoreSchemaSpecWithPendingInputMigration(ctx context.Context, migrate
 			{FromVersion: 21, ToVersion: 22, Apply: migrateWorkspacePermission},
 			{FromVersion: 22, ToVersion: 23, Apply: migrateComposerPredictionPreference},
 			{FromVersion: 23, ToVersion: 24, Apply: migrateThreadstoreV23ToV24},
+			{FromVersion: 24, ToVersion: 25, Apply: migrateAutoApproval},
 		},
 		Verify: verifyThreadstoreSchema,
 	}
@@ -142,7 +143,7 @@ CREATE INDEX idx_ai_thread_settings_endpoint_pinned_created ON ai_thread_setting
 		addWorkspaceOwner,
 		addSideThreadOwnership,
 		addSidePrincipal,
-		addWorkspacePermission,
+		addAutoApproval,
 	}
 	for _, build := range builders {
 		if err := build(tx); err != nil {
@@ -681,6 +682,38 @@ CREATE TABLE ai_flower_execution_authority (
   execution_config_json TEXT NOT NULL DEFAULT '');
 INSERT INTO ai_flower_execution_authority SELECT * FROM ai_flower_execution_authority_v21;
 DROP TABLE ai_flower_execution_authority_v21;
+CREATE INDEX idx_ai_flower_execution_authority_thread_turn ON ai_flower_execution_authority(thread_id, turn_id, created_at_unix_ms DESC);
+CREATE INDEX idx_ai_flower_execution_authority_endpoint_thread ON ai_flower_execution_authority(endpoint_id, thread_id, created_at_unix_ms DESC);`)
+	return err
+}
+
+func migrateAutoApproval(tx *sql.Tx) error {
+	if err := verifyProductSchemaVersion(tx, 24); err != nil {
+		return err
+	}
+	if err := addAutoApproval(tx); err != nil {
+		return err
+	}
+	return verifyProductSchemaVersion(tx, 25)
+}
+
+func addAutoApproval(tx *sql.Tx) error {
+	_, err := tx.Exec(`
+ALTER TABLE ai_flower_execution_authority RENAME TO ai_flower_execution_authority_v24;
+CREATE TABLE ai_flower_execution_authority (
+  request_key TEXT PRIMARY KEY,
+  thread_id TEXT NOT NULL,
+  turn_id TEXT NOT NULL DEFAULT '',
+  endpoint_id TEXT NOT NULL,
+  namespace_public_id TEXT NOT NULL DEFAULT '',
+  channel_id TEXT NOT NULL DEFAULT '',
+  user_public_id TEXT NOT NULL,
+  user_email TEXT NOT NULL DEFAULT '',
+  permission_type TEXT NOT NULL CHECK(permission_type IN ('readonly', 'approval_required', 'full_access', 'workspace', 'auto_approval')),
+  created_at_unix_ms INTEGER NOT NULL,
+  execution_config_json TEXT NOT NULL DEFAULT '');
+INSERT INTO ai_flower_execution_authority SELECT * FROM ai_flower_execution_authority_v24;
+DROP TABLE ai_flower_execution_authority_v24;
 CREATE INDEX idx_ai_flower_execution_authority_thread_turn ON ai_flower_execution_authority(thread_id, turn_id, created_at_unix_ms DESC);
 CREATE INDEX idx_ai_flower_execution_authority_endpoint_thread ON ai_flower_execution_authority(endpoint_id, thread_id, created_at_unix_ms DESC);`)
 	return err

@@ -988,7 +988,7 @@ func (s *Service) SetDefaultPermissionType(permissionType string, persist func(n
 
 	permissionType = strings.ToLower(strings.TrimSpace(permissionType))
 	switch permissionType {
-	case config.AIPermissionReadonly, config.AIPermissionWorkspace, config.AIPermissionApprovalRequired, config.AIPermissionFullAccess:
+	case config.AIPermissionReadonly, config.AIPermissionWorkspace, config.AIPermissionAutoApproval, config.AIPermissionApprovalRequired, config.AIPermissionFullAccess:
 	default:
 		return fmt.Errorf("invalid ai permission_type %q", permissionType)
 	}
@@ -1776,6 +1776,18 @@ func (s *Service) prepareThreadEffect(ctx context.Context, meta *session.Meta, e
 	}
 	if strings.TrimSpace(settings.ParentThreadID) != "" {
 		builder.subagentDepth = 1
+		builder.parentPermissionThread = settings.ParentThreadID
+		builder.parentPermission = func(ctx context.Context) (FlowerPermissionType, error) {
+			ctx, err := bind.apply(ctx)
+			if err != nil {
+				return "", err
+			}
+			parent, err := db.GetThreadSettings(ctx, storageEndpoint, settings.ParentThreadID)
+			if err != nil {
+				return "", err
+			}
+			return threadPermissionType(parent)
+		}
 		builder.allowSubagentDelegate = false
 	}
 	if settings.SideOfThreadID != "" {

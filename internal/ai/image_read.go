@@ -217,7 +217,7 @@ func (r *run) toolImageRead(ctx context.Context, meta *session.Meta, toolID stri
 		}
 		name = attachment.Name
 	} else {
-		scope, err := r.runPathScope()
+		scope, err := r.fileScope(ctx)
 		if err != nil {
 			return nil, mapToolCwdError(err)
 		}
@@ -228,6 +228,9 @@ func (r *run) toolImageRead(ctx context.Context, meta *session.Meta, toolID stri
 		path, err := scope.ResolveExistingPath(raw)
 		if err != nil {
 			return nil, mapToolFilePathError(err)
+		}
+		if !scope.reviewedTarget(path) {
+			return nil, sandboxDenied()
 		}
 		file, err := scope.Registry.OpenRead(path)
 		if err != nil {

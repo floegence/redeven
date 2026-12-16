@@ -37,7 +37,7 @@ it.each(Object.keys(dictionaries) as Array<keyof typeof dictionaries>)('reveals 
   await page.screenshot({ element: menu, path: `__screenshots__/resource-permission-${locale}.png` });
   const options = [...menu.querySelectorAll<HTMLButtonElement>('[role=option]')];
   expectSingleLineButtonLabels(menu);
-  expect(options).toHaveLength(4);
+  expect(options).toHaveLength(5);
   expect(menu.querySelectorAll('.flower-permission-menu-check')).toHaveLength(1);
   expect(menu.innerText.split('\n').filter(Boolean)).toEqual(options.map(item => item.innerText));
   expect(menu.scrollWidth).toBeLessThanOrEqual(menu.clientWidth);
@@ -97,6 +97,7 @@ it.each([{ width: 320, viewport: 320 }, { width: 544, viewport: 544 }, { width: 
   const copy = { ...baseCopy, settings: { ...baseCopy.settings, permissionTypes: {
     readonly: { ...types.readonly, description: longDescription },
     workspace: { ...types.workspace, description: longDescription },
+    auto_approval: { ...types.auto_approval, description: longDescription },
     approval_required: { ...types.approval_required, description: longDescription },
     full_access: { ...types.full_access, description: longDescription },
   } } };

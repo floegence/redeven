@@ -385,7 +385,7 @@ func (r *run) readScopedFile(ctx context.Context, args FileReadArgs, ruleBudget 
 	if err := ctx.Err(); err != nil {
 		return FileReadResult{}, err
 	}
-	scope, err := r.runPathScope()
+	scope, err := r.fileScope(ctx)
 	if err != nil {
 		return FileReadResult{}, mapToolCwdError(err)
 	}
@@ -394,6 +394,9 @@ func (r *run) readScopedFile(ctx context.Context, args FileReadArgs, ruleBudget 
 		return FileReadResult{}, mapToolFilePathError(err)
 	}
 	defer func() { _ = file.Close() }()
+	if !scope.reviewedTarget(file.Name()) {
+		return FileReadResult{}, sandboxDenied()
+	}
 	info, err := file.Stat()
 	if err != nil {
 		return FileReadResult{}, mapToolFilePathError(err)
@@ -507,7 +510,7 @@ func (r *run) toolFileWrite(ctx context.Context, args FileWriteArgs) (FileMutati
 	if strings.TrimSpace(args.FilePath) == "" {
 		return FileMutationResult{}, errInvalidToolPath
 	}
-	scope, err := r.runPathScope()
+	scope, err := r.fileScope(ctx)
 	if err != nil {
 		return FileMutationResult{}, mapToolCwdError(err)
 	}
@@ -516,6 +519,9 @@ func (r *run) toolFileWrite(ctx context.Context, args FileWriteArgs) (FileMutati
 		return FileMutationResult{}, mapToolFilePathError(err)
 	}
 	path := resolved.RealAbs
+	if !scope.reviewedTarget(path) {
+		return FileMutationResult{}, sandboxDenied()
+	}
 	if err := r.checkWriteRules(ctx, filepath.Dir(path)); err != nil {
 		return FileMutationResult{}, err
 	}
@@ -523,6 +529,9 @@ func (r *run) toolFileWrite(ctx context.Context, args FileWriteArgs) (FileMutati
 	mode := os.FileMode(0o644)
 	changeType := "create"
 	if info, statErr := os.Stat(path); statErr == nil {
+		if !scope.allowsOverwrite(path) {
+			return FileMutationResult{}, errors.New("file already exists and requires overwrite review")
+		}
 		if info.IsDir() {
 			return FileMutationResult{}, errors.New("file_path must reference a file")
 		}
@@ -539,7 +548,9 @@ func (r *run) toolFileWrite(ctx context.Context, args FileWriteArgs) (FileMutati
 	} else if !errors.Is(statErr, os.ErrNotExist) {
 		return FileMutationResult{}, statErr
 	}
-	if scope.Sandbox != nil {
+	if !scope.allowsOverwrite(path) {
+		err = scope.Registry.CreateFile(path, []byte(args.Content), mode)
+	} else if scope.Sandbox != nil {
 		err = scope.Registry.ReplaceFile(path, []byte(args.Content), mode)
 	} else if err = os.MkdirAll(filepath.Dir(path), 0755); err == nil {
 		// Keep existing in-place write semantics for ordinary files and hard links.

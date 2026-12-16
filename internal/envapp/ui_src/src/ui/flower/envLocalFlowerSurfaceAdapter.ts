@@ -318,7 +318,7 @@ function positiveInteger(raw: unknown): number | undefined {
 
 function normalizePermissionType(raw: unknown): FlowerPermissionType {
   const value = trim(raw).toLowerCase();
-  if (value === 'workspace' || value === 'readonly' || value === 'full_access') return value;
+  if (value === 'workspace' || value === 'auto_approval' || value === 'readonly' || value === 'full_access') return value;
   return 'approval_required';
 }
 

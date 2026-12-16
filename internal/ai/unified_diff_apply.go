@@ -645,6 +645,9 @@ func applyParsedPatch(ctx context.Context, scope runPathScope, parsed parsedPatc
 		if err != nil {
 			return parsedPatch{}, &patchApplyError{cause: err}
 		}
+		if plan.destinationExisted && !scope.allowsOverwrite(plan.newAbs) {
+			return parsedPatch{}, &patchApplyError{cause: errors.New("patch destination requires overwrite review")}
+		}
 		if (fd.oldPath != "/dev/null" && plan.oldAbs != fd.oldPath) || (fd.newPath != "/dev/null" && plan.newAbs != fd.newPath) {
 			return parsedPatch{}, &patchApplyError{cause: fmt.Errorf("patch target changed while planning; inspect paths and submit a new patch")}
 		}
@@ -686,7 +689,11 @@ func commitPatchPlans(ctx context.Context, scope runPathScope, plans []patchFile
 				return failure(err)
 			}
 		} else if plan.write {
-			if err := write(plan.newAbs, plan.contents, plan.perm); err != nil {
+			commit := write
+			if plan.newAbs != plan.oldAbs && !scope.allowsOverwrite(plan.newAbs) {
+				commit = scope.Registry.CreateFile
+			}
+			if err := commit(plan.newAbs, plan.contents, plan.perm); err != nil {
 				return failure(err)
 			}
 			if plan.oldAbs != "" && plan.oldAbs != plan.newAbs {

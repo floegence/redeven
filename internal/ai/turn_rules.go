@@ -35,9 +35,9 @@ type ruleDocument struct {
 	SameAs string `json:"same_as,omitempty"`
 }
 
-func (r *run) projectDocuments(discovery promptRepoRuleDiscovery, budget int) []ruleDocument {
+func (r *run) projectDocuments(ctx context.Context, discovery promptRepoRuleDiscovery, budget int) []ruleDocument {
 	var docs []ruleDocument
-	scope, err := r.runPathScope()
+	scope, err := r.fileScope(ctx)
 	seen := map[struct{ directory, digest string }]string{}
 	limit := budget
 	for _, source := range discovery.Files {
@@ -104,7 +104,7 @@ func (r *run) attachTurnRules(ctx context.Context, input *flruntime.TurnInput) e
 			docs = append(docs, ruleDocument{Source: "AGENTS.md", Scope: "personal", Status: "complete", Body: global.Text})
 		}
 	}
-	docs = append(docs, r.projectDocuments(workspace.RepoRules, projectRuleBudget)...)
+	docs = append(docs, r.projectDocuments(ctx, workspace.RepoRules, projectRuleBudget)...)
 	input.Context = append(input.Context, flruntime.MessageContextItem{Kind: turnRuleKind, Title: "Current turn rules", Text: "This list replaces earlier turn rules. Only the listed scopes apply."})
 	base, err := json.Marshal(input.Context)
 	if err != nil {
@@ -379,7 +379,7 @@ func (r *run) ruleDocumentsForRead(ctx context.Context, dir string, budget int) 
 	if err != nil {
 		return nil, err
 	}
-	return r.projectDocuments(discovery, budget), nil
+	return r.projectDocuments(ctx, discovery, budget), nil
 }
 
 func (r *run) checkWriteRules(ctx context.Context, dir string) error {
@@ -432,7 +432,7 @@ func (r *run) checkRuleDirectories(ctx context.Context, dirs, targets []string) 
 			}
 		}
 	}
-	scope, err := r.runPathScope()
+	scope, err := r.fileScope(ctx)
 	if err != nil {
 		return err
 	}

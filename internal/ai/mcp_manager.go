@@ -746,6 +746,9 @@ func (m *mcpManager) toolsForPermission(mode FlowerPermissionType) []ToolDef {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if mode == FlowerPermissionWorkspace {
+		return nil
+	}
+	if mode == FlowerPermissionAutoApproval {
 		var servers []mcpServerRecord
 		for _, server := range m.servers {
 			if server.sandboxed() {
@@ -801,7 +804,7 @@ func (m *mcpManager) call(ctx context.Context, name string, args map[string]any,
 		}
 	}
 	m.mu.RUnlock()
-	if snapshot, ok := toolAuthorizationSnapshotFromContext(ctx); ok && snapshot.PermissionType == FlowerPermissionWorkspace && !selected.sandboxed() {
+	if snapshot, ok := toolAuthorizationSnapshotFromContext(ctx); ok && (snapshot.PermissionType == FlowerPermissionWorkspace || snapshot.PermissionType == FlowerPermissionAutoApproval && !selected.sandboxed()) {
 		return nil, errMCPWorkspaceUnavailable
 	}
 	if config == nil {

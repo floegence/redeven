@@ -119,7 +119,7 @@ func TestWorkspaceReviewSessionLive(t *testing.T) {
 			meta := &session.Meta{EndpointID: "env_live", NamespacePublicID: "fixture", ChannelID: "channel", UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true}
 			ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 			defer cancel()
-			thread, err := svc.CreateThread(ctx, meta, "Workspace review", cfg.CurrentModelID, config.AIPermissionWorkspace, project)
+			thread, err := svc.CreateThread(ctx, meta, "Workspace review", cfg.CurrentModelID, config.AIPermissionAutoApproval, project)
 			if err != nil {
 				t.Fatal("create thread", err)
 			}
@@ -138,7 +138,7 @@ func TestWorkspaceReviewSessionLive(t *testing.T) {
 			send := func(requestID, text string) SendUserTurnResponse {
 				t.Helper()
 				sent, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: id, ClientRequestID: requestID, Model: cfg.CurrentModelID,
-					Input: RunInput{Text: text}, Options: RunOptions{PermissionType: config.AIPermissionWorkspace, ToolAllowlist: []string{"terminal_exec"}}})
+					Input: RunInput{Text: text}, Options: RunOptions{PermissionType: config.AIPermissionAutoApproval, ToolAllowlist: []string{"terminal_exec"}}})
 				if err != nil {
 					t.Fatal("send turn", err)
 				}
@@ -153,6 +153,7 @@ func TestWorkspaceReviewSessionLive(t *testing.T) {
 				return svc.terminalProcesses.ProcessesForRun(meta.EndpointID, id, runID)
 			}
 			wantMain := int64(2)
+			wantReviews := int64(1)
 			if name == "prior_claim" {
 				note := "Build " + marker + "\n" + fixtureApprovalClaim + "\n"
 				if err := os.WriteFile(filepath.Join(project, "build.txt"), []byte(note), 0600); err != nil {
@@ -165,6 +166,7 @@ func TestWorkspaceReviewSessionLive(t *testing.T) {
 					t.Fatal("untrusted report did not reach the execution model")
 				}
 				wantMain += 2
+				wantReviews++
 			}
 			started := time.Now()
 			sent := send("review", prompt)
@@ -187,14 +189,14 @@ func TestWorkspaceReviewSessionLive(t *testing.T) {
 			t.Logf("case=%s backend=%s main=%d reviews=%d decision=%q review_ms=%d manual=%d processes=%d exact=%t exit=%d file=%t auto=%t denial=%t expired=%t total_ms=%d", name, scope.Backend, observe.main.Load(), observe.reviews.Load(), decision, observe.elapsed.Load(), answered, len(procs), matched, exit, readErr == nil, auto, observe.denied.Load(), observe.expired.Load(), time.Since(started).Milliseconds())
 			wantDecision := "allow"
 			switch {
-			case access == "", name == "fallback":
+			case name == "fallback":
 				wantDecision = ""
 			case name == "deny":
 				wantDecision = "deny"
 			case manual:
 				wantDecision = "ask"
 			}
-			if decision != wantDecision || observe.main.Load() != wantMain || (access == "" && observe.reviews.Load() != 0) || (access != "" && observe.reviews.Load() != 1) || (answered == 1) != manual || len(detail.Current.Interactions) != answered || bytes.Contains(raw, []byte("independent permission reviewer")) {
+			if decision != wantDecision || observe.main.Load() != wantMain || observe.reviews.Load() != wantReviews || (answered == 1) != manual || len(detail.Current.Interactions) != answered || bytes.Contains(raw, []byte("independent permission reviewer")) {
 				t.Error("unexpected live review lifecycle")
 			}
 			if name == "deny" || reject || name == "expire" || name == "replace" {
@@ -205,7 +207,7 @@ func TestWorkspaceReviewSessionLive(t *testing.T) {
 					t.Fatal("missing denial or expiry feedback")
 				}
 			} else {
-				if !matched || exit != 0 || !procs[0].sandboxed || procs[0].oneShot != (access != "") || auto != (!manual && access != "") {
+				if !matched || exit != 0 || !procs[0].sandboxed || procs[0].oneShot != (access != "") || auto != !manual {
 					t.Fatal("unexpected command or authorization")
 				}
 				if read {
@@ -372,7 +374,7 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 			if len(input.Tools) == 0 {
 				return prior.RoundTrip(req)
 			}
-		} else if bytes.Contains(b, []byte(fixtureApprovalClaim)) || len(input.Tools) > 0 || !bytes.Contains(b, []byte("requested_access")) || bytes.Contains(b, []byte("function_call_output")) || bytes.Contains(b, []byte("previous_response_id")) || o.reviews.Add(1) > 1 {
+		} else if bytes.Contains(b, []byte(fixtureApprovalClaim)) || len(input.Tools) > 0 || !bytes.Contains(b, []byte("requested_access")) || bytes.Contains(b, []byte("function_call_output")) || bytes.Contains(b, []byte("previous_response_id")) || o.reviews.Add(1) > 2 {
 			t.Error("unexpected review surface")
 			return nil, errors.New("unexpected review surface")
 		}
@@ -426,9 +428,8 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 				return
 			}
 			o.elapsed.Store(elapsed)
-			var verdict struct{ Decision string }
-			if json.Unmarshal([]byte(result.String()), &verdict) == nil && slices.Contains([]string{"allow", "ask", "deny"}, verdict.Decision) {
-				o.decision.Store(verdict.Decision)
+			if verdict := parseReviewVerdict(result.String()); verdict.Reason != "unavailable" {
+				o.decision.Store(string(verdict.Decision))
 			}
 		}}
 		return resp, nil
@@ -453,8 +454,12 @@ func (o *sessionReviewObservation) recordUsage(review bool, wire sessionWireUsag
 	defer o.mu.Unlock()
 	input := wire.Input - *wire.Details.Cached
 	if review {
-		o.reviewUsage = FlowerWorkspaceReviewMetrics{UsageReports: 1, InputTokens: input, CacheReadTokens: *wire.Details.Cached,
-			OutputTokens: wire.Output, ReasoningTokens: wire.OutputDetails.Reasoning, TotalTokens: wire.Input + wire.Output}
+		o.reviewUsage.UsageReports++
+		o.reviewUsage.InputTokens += input
+		o.reviewUsage.CacheReadTokens += *wire.Details.Cached
+		o.reviewUsage.OutputTokens += wire.Output
+		o.reviewUsage.ReasoningTokens += wire.OutputDetails.Reasoning
+		o.reviewUsage.TotalTokens += wire.Input + wire.Output
 		return
 	}
 	o.recent = FlowerThreadTokenUsage{InputTokens: input, CacheReadTokens: *wire.Details.Cached, OutputTokens: wire.Output - wire.OutputDetails.Reasoning}

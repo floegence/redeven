@@ -40,7 +40,8 @@ type AIConfig struct {
 	//
 	// Supported values:
 	// - "readonly": safe readonly tools only
-	// - "workspace": scoped files and sandboxed commands, with explicit exceptions
+	// - "workspace": fixed, user-configured sandbox
+	// - "auto_approval": sandbox with reviewed, single-use exceptions
 	// - "approval_required": standard tools with shell/mutation approval
 	// - "full_access": standard tools without per-tool approval
 	PermissionType string `json:"permission_type,omitempty"`
@@ -203,6 +204,7 @@ type AIProviderModel struct {
 
 const (
 	AIPermissionWorkspace        = "workspace"
+	AIPermissionAutoApproval     = "auto_approval"
 	AIPermissionReadonly         = "readonly"
 	AIPermissionApprovalRequired = "approval_required"
 	AIPermissionFullAccess       = "full_access"
@@ -397,7 +399,7 @@ func (c *AIConfig) Validate() error {
 
 	if strings.TrimSpace(c.PermissionType) != "" {
 		switch strings.ToLower(strings.TrimSpace(c.PermissionType)) {
-		case AIPermissionReadonly, AIPermissionWorkspace, AIPermissionApprovalRequired, AIPermissionFullAccess:
+		case AIPermissionReadonly, AIPermissionWorkspace, AIPermissionAutoApproval, AIPermissionApprovalRequired, AIPermissionFullAccess:
 		default:
 			return fmt.Errorf("invalid ai permission_type %q", c.PermissionType)
 		}
@@ -623,6 +625,8 @@ func (c *AIConfig) EffectivePermissionType() string {
 	switch strings.ToLower(strings.TrimSpace(c.PermissionType)) {
 	case AIPermissionReadonly:
 		return AIPermissionReadonly
+	case AIPermissionAutoApproval:
+		return AIPermissionAutoApproval
 	case AIPermissionWorkspace:
 		return AIPermissionWorkspace
 	case AIPermissionFullAccess:

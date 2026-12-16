@@ -32,7 +32,7 @@ func TestWorkspaceReviewIsolatedRequest(t *testing.T) {
 		if len(requests) == 2 {
 			return ModelGatewayResult{}, errors.New("unavailable")
 		}
-		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"allow"}`}, nil
+		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary"}`}, nil
 	})
 	provider := newFloretProviderAdapter(gateway, "openai", "session-wire-model", ProviderControls{}, TurnBudgets{}, "openai")
 	r := &run{}
@@ -126,7 +126,7 @@ func TestWorkspaceReviewUsage(t *testing.T) {
 		events <- flprovider.Event{Type: flprovider.EventError, Err: errors.New("interrupted")}
 		close(events)
 		var usage flprovider.Usage
-		if workspaceReviewDecision(t.Context(), events, &usage) != ApprovalDecisionAsk {
+		if workspaceReviewDecision(t.Context(), events, &usage).Decision != ApprovalDecisionAsk {
 			t.Fatal("usage authorized an incomplete review")
 		}
 		m.recordWorkspaceReview(usage, time.Millisecond)
@@ -147,7 +147,7 @@ func TestWorkspaceReviewAuthority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings := &threadstore.ThreadSettings{ThreadID: "thread", PermissionType: "workspace", WorkingDirBound: true, WorkingDir: dir}
+	settings := &threadstore.ThreadSettings{ThreadID: "thread", PermissionType: "auto_approval", WorkingDirBound: true, WorkingDir: dir}
 	items := []flruntime.ThreadItem{
 		{Kind: flruntime.ThreadItemUser, TurnID: "past", Text: "Earlier request"},
 		{Kind: flruntime.ThreadItemUser, TurnID: "turn", Text: "Read the report"},
@@ -157,15 +157,22 @@ func TestWorkspaceReviewAuthority(t *testing.T) {
 	r := &run{threadID: "thread", workingDir: dir, sessionMeta: &session.Meta{UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true},
 		product: runProductCapabilities{currentSettings: func(context.Context) (*threadstore.ThreadSettings, error) { return settings, nil }},
 		threadRuntime: attachmentPageRuntime{read: func(_ context.Context, _ threadquery.Scope, in flruntime.ThreadItemPageInput) (flruntime.ThreadItemPage, error) {
-			return flruntime.ThreadItemPage{ThreadID: in.ThreadID, Items: items}, nil
+			if in.AnchorID == "" {
+				return flruntime.ThreadItemPage{ThreadID: in.ThreadID, Items: items[1:], LeafID: "leaf", HasBefore: true, FirstItemID: "current"}, nil
+			}
+			if in.AnchorID != "current" || in.AncestorLeafID != "leaf" {
+				t.Fatalf("history cursor: %+v", in)
+			}
+			return flruntime.ThreadItemPage{ThreadID: in.ThreadID, Items: items[:1], HasAfter: true}, nil
 		}},
 	}
-	intent := r.workspaceIntent(t.Context(), "turn", dir)
-	if !slices.Equal(intent, []string{"Read the report", "No changes"}) {
+	var history reviewHistory
+	intent := r.workspaceIntent(t.Context(), "turn", dir, &history)
+	if !slices.Equal(history.Prior, []string{"Earlier request"}) || !slices.Equal(intent, []string{"Read the report", "No changes"}) {
 		t.Fatal(intent)
 	}
 	hash := workspaceIntentHash(intent)
-	permit := &workspaceReviewPermit{owner: r.workspaceOwner(), cwd: dir, policy: sandbox.Policy{Roots: []sandbox.Root{{Path: dir}}}, directories: map[string]os.FileInfo{dir: info}, autoIntent: &hash}
+	permit := &workspaceReviewPermit{owner: r.workspaceOwner(), cwd: dir, policy: sandbox.Policy{Roots: []sandbox.Root{{Path: dir}}}, directories: map[string]os.FileInfo{dir: info}, history: history, autoIntent: &hash}
 	scope := runPathScope{Sandbox: &sandbox.Policy{Roots: []sandbox.Root{{Path: dir}}}}
 	check := func(want bool) {
 		t.Helper()
@@ -174,9 +181,12 @@ func TestWorkspaceReviewAuthority(t *testing.T) {
 		}
 	}
 	check(true)
+	items[0].Text = "Earlier restriction"
+	check(false)
+	items[0].Text = "Earlier request"
 	settings.PermissionType = "readonly"
 	check(false)
-	settings.PermissionType = "workspace"
+	settings.PermissionType = "auto_approval"
 	scope.Sandbox.Roots[0].Write = true
 	check(false)
 	scope.Sandbox.Roots[0].Write = false
@@ -194,7 +204,7 @@ func TestWorkspaceReviewAuthority(t *testing.T) {
 	check(true)
 	settings.PermissionType = "readonly"
 	check(false)
-	settings.PermissionType = "workspace"
+	settings.PermissionType = "auto_approval"
 	if err := os.Rename(dir, dir+"-old"); err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +217,7 @@ func TestWorkspaceReviewAuthority(t *testing.T) {
 }
 
 func TestWorkspaceReviewManualPermit(t *testing.T) {
-	snapshot := PermissionSnapshot{PermissionType: FlowerPermissionWorkspace, FloretToolNames: []string{"terminal_exec"},
+	snapshot := PermissionSnapshot{PermissionType: FlowerPermissionAutoApproval, FloretToolNames: []string{"terminal_exec"},
 		ToolPolicies: map[string]ToolPermissionPolicy{"terminal_exec": {ApprovalDecision: ApprovalDecisionAllow}}}
 	req := flruntime.EffectAuthorizationRequest{ToolName: "terminal_exec", Arguments: `{"command":"cat report","read_dirs":["/reports"]}`}
 	req.ArgumentHash = floretEffectArgumentHash(req.Arguments)
@@ -215,8 +225,8 @@ func TestWorkspaceReviewManualPermit(t *testing.T) {
 	r := &run{effectAuthorizations: newFloretEffectAuthorizationRegistry()}
 	r.effectAuthorizations.workspacePermits = make(map[floretEffectAuthorizationKey]*workspaceReviewPermit)
 	bind := r.workspaceReviewer(t.Context(), nil)
-	scope := runPathScope{Sandbox: &sandbox.Policy{Roots: []sandbox.Root{{Path: dir}}}}
-	inv := fltools.Invocation[map[string]any]{ThreadID: "thread", TurnID: "turn", RunID: "run", CallID: "call", RawArgs: req.Arguments}
+	scope := runPathScope{Extra: []WorkspaceGrant{{"read", "/reports"}}, Sandbox: &sandbox.Policy{Roots: []sandbox.Root{{Path: dir}}}}
+	inv := fltools.Invocation[map[string]any]{Name: "terminal_exec", ThreadID: "thread", TurnID: "turn", RunID: "run", CallID: "call", RawArgs: req.Arguments}
 	if err := bind(inv, scope, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +260,7 @@ func TestWorkspaceReviewManualPermit(t *testing.T) {
 func TestWorkspaceReviewNestedTarget(t *testing.T) {
 	decision := "allow"
 	provider := newFloretProviderAdapter(reviewGateway(func(context.Context, ModelGatewayRequest) (ModelGatewayResult, error) {
-		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"` + decision + `"}`}, nil
+		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"` + decision + `","risk":"low","authorization":"implicit","reason":"necessary"}`}, nil
 	}), "openai", "test-model", ProviderControls{}, TurnBudgets{}, "")
 	for _, tc := range []struct {
 		command, directory, verdict string
@@ -279,7 +289,7 @@ func TestWorkspaceReviewCancellation(t *testing.T) {
 	gateway := reviewGateway(func(ctx context.Context, req ModelGatewayRequest) (ModelGatewayResult, error) {
 		<-ctx.Done()
 		close(stopped)
-		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"allow"}`}, nil
+		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary"}`}, nil
 	})
 	provider := newFloretProviderAdapter(gateway, "openai", "model", ProviderControls{}, TurnBudgets{}, "")
 	var active []bool
@@ -302,5 +312,38 @@ func TestWorkspaceReviewCancellation(t *testing.T) {
 	case <-stopped:
 	case <-time.After(time.Second):
 		t.Fatal("provider request still running")
+	}
+}
+
+func TestAutoApprovalFailuresRequireManualDecision(t *testing.T) {
+	dir := t.TempDir()
+	r := &run{threadID: "thread", workingDir: dir, sessionMeta: &session.Meta{CanRead: true, CanWrite: true, CanExecute: true, UserPublicID: "user"},
+		product: runProductCapabilities{currentSettings: func(context.Context) (*threadstore.ThreadSettings, error) {
+			return &threadstore.ThreadSettings{ThreadID: "thread", PermissionType: "auto_approval", WorkingDirBound: true, WorkingDir: dir}, nil
+		}},
+		threadRuntime: attachmentPageRuntime{read: func(_ context.Context, _ threadquery.Scope, in flruntime.ThreadItemPageInput) (flruntime.ThreadItemPage, error) {
+			return flruntime.ThreadItemPage{ThreadID: in.ThreadID, Items: []flruntime.ThreadItem{{Kind: flruntime.ThreadItemUser, TurnID: "turn", Text: "Read reports"}}}, nil
+		}},
+	}
+	if err := r.observeFloretCanonicalIdentity("run", "thread", "turn"); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := buildPermissionSnapshot(FlowerPermissionAutoApproval, []ToolDef{{Name: "file_read", Source: "builtin", Visibility: ToolVisibilitySharedReadonly}}, nil)
+	snapshot.SnapshotID = "snap"
+	r.setPermissionState(FlowerPermissionAutoApproval, snapshot)
+	calls := 0
+	provider := newFloretProviderAdapter(reviewGateway(func(context.Context, ModelGatewayRequest) (ModelGatewayResult, error) {
+		calls++
+		return ModelGatewayResult{FinishReason: "stop", Text: "invalid"}, nil
+	}), "openai", "model", ProviderControls{}, TurnBudgets{}, "")
+	for range 5 {
+		permit := &workspaceReviewPermit{cwd: dir, policy: sandbox.Policy{Scratch: dir}}
+		inv := fltools.Invocation[map[string]any]{ThreadID: "thread", TurnID: "turn", RunID: "run", CallID: "call", Name: "file_read", Args: map[string]any{"path": "reports"}, HostContext: map[string]string{floretToolHostContextPermissionSnapshotIDKey: snapshot.SnapshotID, floretToolHostContextPermissionEpochKey: permissionSurfaceEpoch(snapshot)}}
+		if err := r.reviewWorkspacePermit(t.Context(), provider, inv, permit); err != nil || permit.automatic() || permit.verdict != manualReview("unavailable") {
+			t.Fatalf("%v %+v", err, permit.verdict)
+		}
+	}
+	if calls != 3 {
+		t.Fatal("review attempts", calls)
 	}
 }
