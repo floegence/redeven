@@ -1,8 +1,7 @@
 import { Show, createSignal, createUniqueId, onMount, onCleanup } from 'solid-js';
-import { Button } from '@floegence/floe-webapp-core/ui';
+import { Button, SettingsDisclosure } from '@floegence/floe-webapp-core/ui';
 import type { FlowerSurfaceAdapter } from '../contracts/flowerSurfaceContracts';
 import type { FlowerSettingsCopy } from '../copy';
-import { FlowerSubSectionHeader } from './FlowerSettingsPrimitives';
 
 export function FlowerGlobalRules(props: { store: NonNullable<FlowerSurfaceAdapter['globalRules']>; editable: boolean; copy: FlowerSettingsCopy }) {
   const lifetime = new AbortController();
@@ -10,6 +9,7 @@ export function FlowerGlobalRules(props: { store: NonNullable<FlowerSurfaceAdapt
   const id = createUniqueId();
   const [base, setBase] = createSignal<{text: string; revision: string}>();
   const [draft, setDraft] = createSignal('');
+  const [open, setOpen] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal('');
   const [compare, setCompare] = createSignal(false);
@@ -41,8 +41,13 @@ export function FlowerGlobalRules(props: { store: NonNullable<FlowerSurfaceAdapt
     finally { if (!lifetime.signal.aborted) setBusy(false); }
   };
   onMount(() => void load());
-  return <section class="flower-settings-section" aria-labelledby={id}>
-    <FlowerSubSectionHeader title={props.copy.globalRules.title} description={props.copy.globalRules.description} />
+  const summary = () => {
+    if (!open() && dirty()) return props.copy.autoSave.unsaved;
+    if (!open() && error()) return props.copy.globalRules.unreadable;
+    return props.copy.globalRules.description;
+  };
+  return <SettingsDisclosure class="flower-settings-rules" title={props.copy.globalRules.title}
+    description={summary()} open={open()} onOpenChange={setOpen}>
     <div class="flower-settings-section-content space-y-2">
       <label id={id} for={`${id}-text`} class="break-words text-xs text-muted-foreground">AGENTS.md<Show when={props.store.environment}>{name => <> · {name()}</>}</Show></label>
       <textarea id={`${id}-text`} class="block w-full resize-y rounded-md border bg-background p-3 font-mono text-sm" rows={6} spellcheck={false}
@@ -58,5 +63,5 @@ export function FlowerGlobalRules(props: { store: NonNullable<FlowerSurfaceAdapt
         <span class="ml-auto text-xs text-muted-foreground" classList={{'text-destructive': bytes() > 16384}}>{bytes()} / 16384 B</span>
       </div>
     </div>
-  </section>;
+  </SettingsDisclosure>;
 }

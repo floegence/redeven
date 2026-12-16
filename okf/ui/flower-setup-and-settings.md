@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower setup and settings
 tags: [ai, flower, settings, onboarding]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -19,7 +19,9 @@ Show welcome only without selected thread, configured provider or usable model a
 Four editable drafts cover current-folder understanding, connected computer, installed applications and folder organization. Names/dates alone never justify deletion. The [companion](flower-activity-companion.md#companion) omits the grid.
 
 ## Settings composition
-Settings edit the environment profile even with a Desktop model source. Flat sections preserve identity/drafts. Immediate switches block duplicate edits and roll back on failure.
+Environment and Desktop list Models (`ai`), Permissions (`flower_permissions`), Browser and desktop and Extensions under Flower. Standalone Flower offers the first two in its dialog. Setup, model management and provider recovery open Models, including existing provider links. Permissions controls new conversations’ default tool access and approvals. Environment Permission Policy remains separate.
+
+Both pages share one retained settings snapshot. Switching preserves drafts and pending saves. Models keeps personal conversation defaults, suggestions and expandable global rules separate from the environment profile, even with a Desktop model source. Keep disclosure text inside each switch row. Immediate switches block duplicate edits and roll back on failure.
 
 ## Provider configuration
 [Provider configuration](flower-provider-configuration.md#provider-configuration) owns authentication, layout and connection-before-model sequencing.

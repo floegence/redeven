@@ -6,7 +6,9 @@ import { ChevronLeft, ChevronRight, RefreshIcon } from '@floegence/floe-webapp-c
 import { Button, SettingsLayout } from '@floegence/floe-webapp-core/ui';
 
 import { SettingsCategoryPicker, SettingsCategorySidebar } from '../../../../../settings_ui/src/SettingsCategoryNavigation';
+import { globalRulesCopy } from '../../../../../flower_ui/src/settings/globalRulesCopy';
 import { settingsNavigationLocale } from '../../../../../settings_ui/src/settingsNavigationLocale';
+import { settingsPanelOwner } from '../../../../../settings_ui/src/settingsSession';
 import { EnvSettingsPageCtx, EnvSettingsPageProvider, useEnvSettingsPage, type EnvSettingsPageContextValue } from './settings/EnvSettingsPageContext';
 import { SETTINGS_SECTION_META, SETTINGS_GROUPS, SETTINGS_NAV_ITEMS } from './settings/settingsStructure';
 import { redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
@@ -44,7 +46,8 @@ const NAV_SEARCH_KEYWORDS: Record<EnvSettingsSection, string[]> = {
   logging: ['log', 'format', 'level', 'debug', 'info', 'warn', 'error', 'json', 'text', 'verbose'],
   codespaces: ['code server', 'browser editor', 'port', 'vscode', 'editor', 'ide', 'code runtime'],
   permission_policy: ['permission', 'policy', 'security', 'read', 'write', 'execute', 'by_user', 'by_app', 'local_max', 'schema'],
-  ai: ['api key', 'model', 'provider', 'openai', 'anthropic', 'flower', 'llm', 'gpt', 'claude', 'deepseek', 'execution policy', 'approval', 'dangerous'],
+  ai: ['api key', 'model', 'provider', 'openai', 'anthropic', 'flower', 'llm', 'gpt', 'claude', 'deepseek', 'AGENTS.md'],
+  flower_permissions: ['execution policy', 'approval', 'dangerous', 'read only', 'workspace', 'full access'],
   debug_console: ['debug', 'console', 'floating', 'overlay', 'frontend', 'performance', 'request'],
 };
 
@@ -78,6 +81,8 @@ function navLabel(section: EnvSettingsSection, fallback: string, i18n: ReturnTyp
       return t('settings.nav.permissionPolicy');
     case 'ai':
       return copy.models;
+    case 'flower_permissions':
+      return copy.permissions;
     case 'debug_console':
       return t('settings.nav.debugConsole');
     default:
@@ -120,15 +125,18 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
       overview: copy.general, runtime_configuration: copy.environment, apps: copy.apps,
       ai_configuration: 'Flower', security: copy.access, diagnostics: copy.diagnostics,
     };
-    const aliases: Partial<Record<EnvSettingsSection, string>> = {
-      applications: i18n.t('settings.nav.applications'), ai: i18n.t('settings.nav.flower'), apps: i18n.t('settings.apps.target'),
+    const aliases: Partial<Record<EnvSettingsSection, string[]>> = {
+      applications: [i18n.t('settings.nav.applications')], apps: [i18n.t('settings.apps.target')],
+      ai: [i18n.t('settings.nav.flower'), i18n.t('flowerSurface.settings.composerPredictionsTitle'), globalRulesCopy(i18n.locale()).title],
+      flower_permissions: [i18n.t('flowerSurface.settings.defaultPermissionTitle'), i18n.t('flowerSurface.settings.permissionApprovalRequiredLabel'),
+        i18n.t('flowerSurface.settings.permissionReadonlyLabel'), i18n.t('flowerSurface.settings.permissionWorkspaceLabel'), i18n.t('flowerSurface.settings.permissionFullAccessLabel')],
     };
     return SETTINGS_GROUPS.map(group => ({
       id: group.id, label: labels[group.id], items: group.sections.map(id => {
         const item = SETTINGS_SECTION_META[id];
         const label = navLabel(id, item.navLabel, i18n);
         return {
-          id, label, icon: item.icon, keywords: [...NAV_SEARCH_KEYWORDS[id], aliases[id] ?? item.navLabel],
+          id, label, icon: item.icon, keywords: [...NAV_SEARCH_KEYWORDS[id], item.navLabel, ...(aliases[id] ?? [])],
           ref: createFlowerContextTarget(() => ({ id, label, state: { navigation: id } })),
         };
       }),
@@ -188,7 +196,7 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
           </div>
         </div>
         <Show when={props.resourceHeader}><div class="redeven-settings-header-actions">{props.resourceHeader}</div></Show>
-        <Show when={ctx.activeSection() !== 'debug_console' && (!props.onHeaderChange || !props.panels?.[ctx.activeSection()])}><Button size="sm" variant="ghost" onClick={() => void ctx.refreshSettingsPage()} disabled={ctx.settings.loading} aria-label={i18n.t('common.actions.refresh')} class="gap-1.5 shrink-0">
+        <Show when={ctx.activeSection() !== 'debug_console' && (!props.onHeaderChange || !props.panels?.[settingsPanelOwner(ctx.activeSection())])}><Button size="sm" variant="ghost" onClick={() => void ctx.refreshSettingsPage()} disabled={ctx.settings.loading} aria-label={i18n.t('common.actions.refresh')} class="gap-1.5 shrink-0">
           <RefreshIcon class="w-3.5 h-3.5" />
           <span class="hidden sm:inline">{i18n.t('common.actions.refresh')}</span>
         </Button></Show>
@@ -211,14 +219,17 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
         <div class="redeven-settings-content absolute inset-0">
           <For each={SETTINGS_NAV_ITEMS}>
             {(item) => {
+              if (settingsPanelOwner(item.id) !== item.id) return null;
+              const active = () => settingsPanelOwner(ctx.activeSection()) === item.id;
+              const section = () => active() ? ctx.activeSection() : item.id;
               const Section = props.panels?.[item.id] ?? sectionComponents[item.id];
               return (
                 <UIFirstKeepAlivePanel
-                  active={ctx.activeSection() === item.id}
-                  testId={`settings-section-${item.id}`}
+                  active={active()}
+                  testId={`settings-section-${section()}`}
                   class="absolute inset-0 overflow-auto"
                   render={() => (
-                    <div ref={createFlowerContextTarget(() => ({ id: item.id, label: navLabel(item.id, item.id, i18n), state: { section: item.id } }))} data-settings-content={ctx.activeSection() === item.id ? true : undefined} tabindex="-1" class="floe-settings-page redeven-settings-page">
+                    <div ref={createFlowerContextTarget(() => ({ id: section(), label: navLabel(section(), section(), i18n), state: { section: section() } }))} data-settings-content={active() ? true : undefined} tabindex="-1" class="floe-settings-page redeven-settings-page">
                       <Show when={item.id !== 'debug_console' && ctx.settings.error}>
                         <div role="alert" class="redeven-settings-read-error">
                           <div class="min-w-0 flex-1 break-words text-[length:var(--floe-type-body)] text-destructive">

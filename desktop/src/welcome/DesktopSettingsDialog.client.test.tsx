@@ -65,7 +65,7 @@ it('gives appearance one dialog identity and no separate scope strip', async () 
   const groups = [...document.querySelectorAll('.floe-settings-navigation__group')];
   expect(groups).toHaveLength(2);
   expect(groups[1].querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
-  expect([...groups[1].querySelectorAll('button')].map(node => node.textContent)).toEqual(['Models & permissions', 'Browser and desktop', 'Extensions']);
+  expect([...groups[1].querySelectorAll('button')].map(node => node.textContent)).toEqual(['Models', 'Permissions', 'Browser and desktop', 'Extensions']);
   expect(document.querySelector('.redeven-unified-settings-dialog-header')?.textContent).toContain('Appearance & Language');
   document.querySelector<HTMLButtonElement>('.redeven-settings-dialog-mobile [role=combobox]')!.click();
   await vi.waitFor(() => expect(document.querySelectorAll('[role=listbox]')).toHaveLength(1));
@@ -76,6 +76,30 @@ it('gives appearance one dialog identity and no separate scope strip', async () 
   expect(session.revision()).toBe(revision + 1);
   session.open({ section: 'browser' });
   expect(document.querySelector('.redeven-unified-settings-dialog-root')?.textContent).not.toContain('Local Environment');
+});
+
+it('shares one Flower owner across categories and finishes a permission save after switching to models', async () => {
+  const session = createSettingsSession();
+  const snapshot = { defaults: { permission_type: 'approval_required' }, model_profile: null, provider_secrets: [] };
+  const loadSettings = vi.fn(async () => snapshot);
+  const saveDefaultPermission = vi.fn(async (permission_type: string) => ({ ...snapshot, defaults: { permission_type } }));
+  const createAdapter = vi.fn(() => ({ loadSettings, saveDefaultPermission }) as unknown as FlowerSurfaceAdapter);
+  const host = document.createElement('div'); document.body.append(host);
+  dispose = render(() => <FloeProvider><DesktopSettingsDialog session={session} panels={[]} i18n={createDesktopI18n('en-US')}
+    flowerScope="local" available createFlowerAdapter={createAdapter} changed={() => undefined} appearance={() => null} connections={() => null} /></FloeProvider>, host);
+  session.open({ section: 'flower_permissions' });
+  const selected = () => document.querySelector('.flower-settings-policy-card[aria-checked=true]')?.textContent;
+  await vi.waitFor(() => expect(selected()).toBe('Approval required'));
+  expect(document.querySelector('.flower-settings-current-model')).toBeNull();
+  document.querySelector<HTMLButtonElement>('.flower-settings-policy-card')!.click();
+  session.open({ section: 'ai' });
+  await vi.waitFor(() => expect(document.querySelector('.flower-settings-current-model')).not.toBeNull());
+  expect(document.querySelector('.flower-settings-policy-card')).toBeNull();
+  await vi.waitFor(() => expect(saveDefaultPermission).toHaveBeenCalledExactlyOnceWith('readonly'), { timeout: 2000 });
+  session.open({ section: 'flower_permissions' });
+  expect(selected()).toBe('Read only');
+  expect(createAdapter).toHaveBeenCalledOnce();
+  expect(loadSettings).toHaveBeenCalledOnce();
 });
 
 it('keeps the environment switch on the Chinese browser page, including after a failed read', async () => {
@@ -95,7 +119,7 @@ it('keeps the environment switch on the Chinese browser page, including after a 
   expect(load).not.toHaveBeenCalled();
   const group = document.querySelectorAll('.floe-settings-navigation__group')[1];
   expect(group.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
-  expect([...group.querySelectorAll('button')].map(button => button.textContent)).toEqual(['模型与权限', '浏览器与桌面', '扩展']);
+  expect([...group.querySelectorAll('button')].map(button => button.textContent)).toEqual(['模型', '权限', '浏览器与桌面', '扩展']);
   session.open({ section: 'browser' });
   await vi.waitFor(() => expect(document.querySelector('[role=alert]')?.textContent).toContain('Settings unavailable'));
   expect(document.querySelector('[data-flower-computer-panel]')).toBeNull();

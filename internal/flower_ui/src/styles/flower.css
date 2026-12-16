@@ -11082,11 +11082,11 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-settings-dialog {
   width: min(720px, 100%);
   max-width: 720px;
-  height: auto;
+  height: min(30rem, 82dvh);
 }
 
-.flower-settings-dialog-content { padding: 0; height: min(40rem, 72dvh); scrollbar-gutter: stable; }
-.flower-settings-dialog .flower-settings-frame { position: relative; padding: 0.75rem 1rem 1rem; }
+.flower-settings-dialog-content { padding: 0; min-height: 0; flex: 1; scrollbar-gutter: stable; }
+.flower-settings-dialog .flower-settings-frame { position: relative; padding: 0 1rem 1rem; }
 .flower-settings-dialog .flower-settings-surface { height: auto; overflow: visible; }
 
 /* In dialog mode the title lives in the dialog header, so this row holds nothing
@@ -11113,17 +11113,47 @@ button.flower-attachment-preview-trigger:disabled {
   --floe-line-heading: 1.25rem;
 }
 
-.flower-settings-dialog .flower-settings-section { gap: 10px; padding: 12px 0; }
+.flower-settings-switcher { position: sticky; top: 0; z-index: 1; display: flex; padding: 10px 16px; background: var(--background); }
+.flower-settings-rules-slot { padding: 0 16px 12px; }
 .flower-settings-dialog .flower-settings-provider-card { padding-block: 12px; }
-.flower-settings-dialog .flower-settings-policy-option { padding-block: 8px 12px; }
+
+/* Each owner spaces its direct children once, including personal settings
+   rendered outside the environment editor. Hidden pages retain their drafts. */
+.flower-settings-stack:where(:not([hidden]):not(:empty)),
+.flower-settings-model-sections:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  min-width: 0;
+}
+.flower-settings-stack:empty { display: none; }
+.flower-settings-stack > .flower-settings-stack { gap: 10px; }
+.redeven-settings-page .flower-settings-stack .flower-conversation-defaults .floe-setting-row { padding-block: 9px; }
+.flower-conversation-defaults .floe-settings-section__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 8px;
+}
+.flower-conversation-defaults .floe-settings-section__heading { display: contents; }
+.flower-conversation-defaults .floe-settings-section__actions { grid-column: 2; grid-row: 1; padding-top: 0; }
+.flower-conversation-defaults .floe-settings-section__heading > p { grid-column: 1 / -1; margin-top: 0; }
+@container floe-settings (max-width: 600px) {
+  .redeven-settings-page .flower-settings-stack .flower-conversation-defaults .floe-setting-row__main { gap: 6px; }
+}
+.flower-settings-rules {
+  min-width: 0;
+  border: 1px solid var(--redeven-settings-inset-border, var(--border));
+  border-radius: var(--floe-radius-lg, 10px);
+  background: var(--redeven-settings-inset-bg, var(--card));
+}
 
 .flower-settings-environment { min-width: 0; }
-.flower-settings-environment > h2 { margin: 0 0 12px; font-size: var(--floe-type-heading-sm); font-weight: 600; line-height: var(--floe-line-heading); }
-.flower-settings-environment > .flower-settings-subsection-description { margin: -6px 0 14px; }
+
 .flower-settings-model-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--destructive) 6%, transparent); font-size: var(--floe-type-supporting); }
 .flower-settings-model-error > p { flex-basis: 14rem; overflow-wrap: anywhere; }
 .flower-settings-surface { background: var(--flower-chat-surface, var(--redeven-surface-main, var(--background))); }
-.flower-settings-model-sections > .flower-settings-section:first-child { padding-top: 0; }
 
 .flower-settings-frame {
   width: min(100%, 860px);
@@ -11194,7 +11224,7 @@ button.flower-attachment-preview-trigger:disabled {
   line-height: var(--floe-line-heading);
 }
 
-.flower-settings-model-field { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; min-width: 0; align-items: center; gap: var(--floe-gap-group); padding-block: var(--floe-pad-group); }
+.flower-settings-model-field { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; min-width: 0; align-items: center; gap: var(--floe-gap-group); padding-block: 10px; }
 .flower-settings-model-identity { min-width: 0; }
 .flower-settings-model-name { color: var(--foreground); font-size: var(--floe-type-control); font-weight: 500; line-height: var(--floe-line-control); overflow-wrap: anywhere; }
 .flower-settings-model-provider { margin-top: 2px; color: var(--muted-foreground); font-size: var(--floe-type-supporting); line-height: 18px; }
@@ -12413,32 +12443,34 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-settings-permission-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  padding: 0 17px;
-  border: 1px solid var(--flower-settings-divider);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--foreground) 4%, var(--background));
+  border: 1px solid var(--redeven-settings-inset-border, var(--flower-settings-divider, var(--border)));
+  border-radius: var(--floe-radius-lg, 10px);
+  background: var(--redeven-settings-inset-bg, var(--card));
 }
 
-.flower-settings-policy-option { min-width: 0; padding-block: 9px 17px; }
+.flower-settings-policy-option { position: relative; min-width: 0; padding: 6px 12px 11px; }
+.flower-settings-policy-option:has(.flower-settings-policy-card-active) { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+.flower-settings-policy-option:first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
+.flower-settings-policy-option:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.flower-settings-policy-option:has(:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px; }
 
 .flower-settings-policy-card {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
+  gap: 10px;
   min-width: 0;
   cursor: pointer;
-  width: calc(100% + 16px);
+  width: 100%;
   min-height: 32px;
-  margin-inline: -8px;
-  padding: 6px 8px;
   border-radius: 6px;
   text-align: left;
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-.flower-settings-policy-card:hover {
-  background: color-mix(in srgb, var(--primary) 4%, transparent);
-}
+.flower-settings-policy-card::after { content: ''; position: absolute; inset: 0; }
+.flower-settings-policy-card:disabled { cursor: default; }
+.flower-settings-policy-card:focus-visible { outline: none; }
+.flower-settings-policy-option:has(.flower-settings-policy-card:hover:enabled) { background: color-mix(in srgb, var(--primary) 9%, transparent); }
 
 .flower-settings-policy-option + .flower-settings-policy-option {
   border-top: 1px solid var(--flower-settings-divider);
@@ -12452,7 +12484,8 @@ button.flower-attachment-preview-trigger:disabled {
 }
 
 .flower-settings-policy-card-desc {
-  margin: 0 0 0 30px;
+  margin: 0;
+  margin-inline-start: calc(1rem + 10px);
   overflow-wrap: anywhere;
   min-width: 0;
   color: var(--muted-foreground);
@@ -12504,14 +12537,14 @@ button.flower-attachment-preview-trigger:disabled {
 
 .flower-settings-model-group,
 .flower-settings-toggle-group {
-  padding: 0 17px;
-  border: 1px solid var(--flower-settings-divider);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--foreground) 4%, var(--background));
+  padding-inline: 12px;
+  border: 1px solid var(--redeven-settings-inset-border, var(--flower-settings-divider, var(--border)));
+  border-radius: var(--floe-radius-lg, 10px);
+  background: var(--redeven-settings-inset-bg, var(--card));
 }
 .flower-settings-model-group > p { margin: 0; padding-block: 17px; }
-.flower-settings-model-metadata { display: grid; grid-template-columns: repeat(var(--flower-settings-model-stat-count, 4), minmax(0, 1fr)); gap: 12px 0; margin: 0; padding-block: 14px 16px; border-top: 1px solid var(--flower-settings-divider); }
-.flower-settings-model-stat { display: flex; min-width: 0; flex-direction: column; gap: 5px; padding-inline: 16px; border-left: 1px solid var(--flower-settings-divider); }
+.flower-settings-model-metadata { display: grid; grid-template-columns: repeat(var(--flower-settings-model-stat-count, 4), minmax(0, 1fr)); gap: 12px 0; margin: 0; padding-block: 9px 10px; border-top: 1px solid var(--flower-settings-divider); }
+.flower-settings-model-stat { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding-inline: 12px; border-left: 1px solid var(--flower-settings-divider); }
 .flower-settings-model-stat:first-child { padding-left: 0; border-left: 0; }
 .flower-settings-model-stat:last-child { padding-right: 0; }
 .flower-settings-model-stat dt { color: var(--muted-foreground); font-size: var(--floe-type-caption); line-height: 1.5; overflow-wrap: anywhere; }
@@ -12522,7 +12555,12 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-settings-read-notice > [role='alert'] svg { flex: none; align-self: flex-start; margin-top: 2px; width: 14px; height: 14px; color: var(--warning); }
 .flower-settings-read-notice > button { flex: none; }
 .flower-settings-current-model .flower-reasoning-control { max-width: 100%; }
-.flower-settings-toggle-group .flower-settings-toggle-card { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 17px 0; border: 0; border-radius: 0; background: transparent; font-size: var(--floe-type-control); }
+.flower-settings-toggle-group { position: relative; padding-block: 9px 11px; }
+.flower-settings-toggle-group .flower-settings-toggle-card { min-height: 22px; gap: 12px; }
+.flower-settings-toggle-group .flower-settings-toggle-card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.flower-settings-toggle-group .flower-settings-toggle-card:focus-visible { outline: none; }
+.flower-settings-toggle-group:has(:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.flower-settings-toggle-group .flower-body-copy { margin: 3px 0 0; font-size: var(--floe-type-supporting); line-height: 1.5; overflow-wrap: anywhere; }
 @media (pointer: coarse) { .flower-settings-policy-card { min-height: 44px; } }
 .flower-settings-provider-add { margin: 0; }
 .flower-settings-provider-default { border-radius: 4px; background: color-mix(in srgb, var(--primary) 8%, transparent); padding: 1px 5px; color: var(--muted-foreground); font-size: var(--floe-type-caption); font-weight: 400; }
@@ -12601,10 +12639,8 @@ button.flower-attachment-preview-trigger:disabled {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
-
-  padding: 20px 0;
 }
 
 .flower-settings-subsection-header {
@@ -12664,10 +12700,10 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-settings-provider-gallery {
   --flower-settings-provider-divider: color-mix(in srgb, var(--foreground) 14%, var(--flower-settings-panel));
   display: grid;
-  padding: 0 17px;
-  border: 1px solid var(--flower-settings-provider-divider);
-  border-radius: 14px;
-  background: var(--flower-settings-panel);
+  padding-inline: 12px;
+  border: 1px solid var(--redeven-settings-inset-border, var(--flower-settings-provider-divider));
+  border-radius: var(--floe-radius-lg, 10px);
+  background: var(--redeven-settings-inset-bg, var(--flower-settings-panel));
 }
 
 :root[data-floe-theme-features~='high-contrast'] .flower-settings-provider-gallery {
@@ -12682,7 +12718,7 @@ button.flower-attachment-preview-trigger:disabled {
   column-gap: 0.875rem;
   row-gap: 0;
   text-align: left;
-  padding-block: 14px;
+  padding-block: 10px;
 }
 
 .flower-settings-provider-card + .flower-settings-provider-card {
@@ -12790,12 +12826,11 @@ button.flower-attachment-preview-trigger:disabled {
   .flower-settings-provider-details { grid-row: 3; }
   .flower-settings-provider-model-table col:nth-child(1) { width: 34%; }
   .flower-settings-provider-model-table col:nth-child(5) { width: 24%; }
-  .flower-settings-section > .flower-settings-subsection-header { grid-template-columns: minmax(0, 1fr); }
+  .flower-settings-providers-section > .flower-settings-subsection-header { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 }
 
 @container (max-width: 760px) {
   .flower-settings-frame { padding: 1rem; }
-  .flower-settings-section { gap: 12px; }
   .flower-settings-title-row { padding-bottom: 1rem; }
 }
 

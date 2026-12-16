@@ -81,7 +81,7 @@ async function mount(width = 1000, canAdmin = true, locale: RedevenLocale = 'en-
   });
   const ready = { state: 'ready', reason_code: '', retryable: false, safe_to_retry: false };
   const ctx = {
-    settings, mutateSettings: setSettings, canInteract: () => true, canAdmin: admin,
+    activeSection: () => 'ai', settings, mutateSettings: setSettings, canInteract: () => true, canAdmin: admin,
     notify: { error: vi.fn(), success: vi.fn() },
     protocol: { status: () => 'connected' },
     env: { env_id: () => 'environment', env: () => null, bumpSettingsSeq: vi.fn(),

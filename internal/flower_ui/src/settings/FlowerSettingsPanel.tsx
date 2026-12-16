@@ -10,6 +10,7 @@ import type { FlowerSurfaceCopy } from '../copy';
 /** One provider/default editor, shared by every product carrier. */
 export function FlowerSettingsPanel(props: {
   active?: boolean;
+  permissions?: boolean;
   adapter: FlowerSurfaceAdapter; copy: FlowerSurfaceCopy; canEdit: boolean;
   onChanged?: () => void;
   revision?: string | number;
@@ -54,27 +55,31 @@ export function FlowerSettingsPanel(props: {
       return result;
     } finally { if (!lifetime.signal.aborted) setSaving(false); }
   };
-  return <>
+  const modelsActive = () => props.active !== false && !props.permissions;
+  const modelsVisited = createMemo<boolean>(visited => visited || modelsActive(), false);
+  return <div class="flower-settings-stack">
     <Show when={snapshot.error}><FlowerSettingsNotice message={snapshotData() ? props.copy.settings.read.stale : props.copy.settings.read.failed} retryLabel={props.copy.settings.read.retry} busy={snapshot.loading} onRetry={() => void refetch()} /></Show>
     <Show when={!snapshotData() && !snapshot.error}><p role="status">{props.copy.chat.loadingSettings}</p></Show>
-    <Show when={snapshotData()}>{data => props.personalDefaults?.(data, acceptPreferences, () => void refetch())}</Show>
-    <Show when={props.adapter.predictComposer && props.adapter.saveConversationPreferences && snapshotData()?.conversation_preferences}>
-      <FlowerPredictionSetting copy={props.copy.settings} enabled={snapshotData()?.conversation_preferences?.composer_predictions === true}
-        disabled={props.active === false || props.adapter.canMutate === false || !!snapshot.error}
-        save={async enabled => {
-          lifetime.signal.throwIfAborted();
-          const adapter = props.adapter;
-          if (!adapter.saveConversationPreferences || adapter.canMutate === false) return;
-          const saved = await adapter.saveConversationPreferences({ composer_predictions: enabled });
-          if (!lifetime.signal.aborted && props.adapter === adapter) acceptPreferences(saved);
-        }} />
+    <Show when={modelsVisited()}>
+      <div class="flower-settings-stack" hidden={props.permissions} inert={props.permissions}>
+        <Show when={snapshotData()}>{data => props.personalDefaults?.(data, acceptPreferences, () => void refetch())}</Show>
+        <Show when={props.adapter.predictComposer && props.adapter.saveConversationPreferences && snapshotData()?.conversation_preferences}>
+          <FlowerPredictionSetting copy={props.copy.settings} enabled={snapshotData()?.conversation_preferences?.composer_predictions === true}
+            disabled={!modelsActive() || props.adapter.canMutate === false || !!snapshot.error}
+            save={async enabled => {
+              lifetime.signal.throwIfAborted();
+              const adapter = props.adapter;
+              if (!adapter.saveConversationPreferences || adapter.canMutate === false) return;
+              const saved = await adapter.saveConversationPreferences({ composer_predictions: enabled });
+              if (!lifetime.signal.aborted && props.adapter === adapter) acceptPreferences(saved);
+            }} />
+        </Show>
+        <Show when={props.adapter.globalRules} keyed>{store => <FlowerGlobalRules store={store} copy={props.copy.settings} editable={modelsActive() && props.adapter.canMutate !== false} />}</Show>
+      </div>
     </Show>
-    <Show when={props.adapter.globalRules} keyed>{store => <FlowerGlobalRules store={store} copy={props.copy.settings} editable={props.active !== false && props.adapter.canMutate !== false} />}</Show>
     <Show when={snapshotData()}>
-      <section class="flower-settings-environment" aria-label={props.copy.settings.read.environmentTitle}>
-        <h2>{props.copy.settings.read.environmentTitle}</h2>
-        <Show when={readOnly() && !snapshot.error}><p class="flower-settings-subsection-description">{props.copy.settings.read.adminOnly}</p></Show>
-        <FlowerSettingsSurface active={props.active} snapshot={snapshotData() ?? null} copy={props.copy.settings} dialog
+      <section class="flower-settings-environment" aria-label={props.permissions ? props.copy.settings.read.permissions : props.copy.settings.read.environmentTitle}>
+        <FlowerSettingsSurface permissions={props.permissions} adminNotice={readOnly() && !snapshot.error} active={props.active} snapshot={snapshotData() ?? null} copy={props.copy.settings} dialog
           providerFocusRequest={props.providerFocusRequest}
           modelFile={props.adapter.modelFile ? async command => { assertCurrent(); const result = await props.adapter.modelFile!(command); assertCurrent(); if (command.action === 'apply') await refetch(); return result; } : undefined}
           onDiscoverModels={props.adapter.discoverProviderModels ? async input => { assertCurrent(); const result = await props.adapter.discoverProviderModels!(input); assertCurrent(); return result; } : undefined}
@@ -85,5 +90,5 @@ export function FlowerSettingsPanel(props: {
           saving={saving()} readOnly={readOnly()} />
       </section>
     </Show>
-  </>;
+  </div>;
 }

@@ -29,6 +29,7 @@ import {
   normalizeFlowerPositiveInteger,
 } from './providerCatalog';
 import { applyFlowerModelDiscovery, defaultFlowerProviderModels, resolveFlowerProviderModels } from './modelSelection';
+import { useSettingsSearchTarget } from '../../../settings_ui/src/settingsSearch';
 import { FlowerModelSettings } from './FlowerModelSettings';
 import { FlowerModelFiles } from './FlowerModelFiles';
 import { FlowerProviderDialog, type FlowerProviderDialogMode } from './FlowerProviderDialog';
@@ -144,6 +145,8 @@ function normalizeProviderForSave(provider: FlowerProviderDraft): FlowerProvider
 }
 
 export type FlowerSettingsSurfaceProps = Readonly<{
+  permissions?: boolean;
+  adminNotice?: boolean;
   permissionOptions?: readonly FlowerPermissionType[];
   modelFile?: import('../contracts/flowerSurfaceContracts').FlowerSurfaceAdapter['modelFile'];
   active?: boolean;
@@ -188,7 +191,9 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const [modelSavedAt, setModelSavedAt] = createSignal<number | null>(null);
   const [paused, setPaused] = createSignal(false);
   const modelBusy = () => props.saving || modelSaving() || providerToggleSaving();
-  const modelDisabled = () => props.readOnly || props.active === false || modelBusy() || paused();
+  const modelsActive = () => props.active !== false && !props.permissions;
+  const modelsVisited = createMemo<boolean>(visited => visited || modelsActive(), false);
+  const modelDisabled = () => props.readOnly || !modelsActive() || modelBusy() || paused();
   const [providerDialogOpen, setProviderDialogOpen] = createSignal(false);
   const [providerDialogMode, setProviderDialogMode] = createSignal<FlowerProviderDialogMode>('create');
   const [providerDialogProvider, setProviderDialogProvider] = createSignal<FlowerProviderDraft | null>(null);
@@ -196,6 +201,11 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const [providerDialogSaving, setProviderDialogSaving] = createSignal(false);
   let providerDialogIdentity = 0;
   const permissionDescriptionID = createUniqueId();
+  const [permissionGroup, setPermissionGroup] = createSignal<HTMLDivElement>();
+  useSettingsSearchTarget('flower_permissions', 'permissions', () => {
+    const group = permissionGroup();
+    return group?.querySelector<HTMLButtonElement>('[aria-checked=true]:enabled') ?? group;
+  });
   const modelCatalogDisclosureID = createUniqueId();
   const permissionButtonRefs = new Map<FlowerPermissionType, HTMLButtonElement>();
 
@@ -325,7 +335,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const [recoveryProviderID, setRecoveryProviderID] = createSignal('');
   createEffect(() => {
     const request = props.providerFocusRequest;
-    if (!request || request.sequence <= consumedProviderFocus || !props.snapshot || props.readOnly || props.active === false || paused()) return;
+    if (!request || request.sequence <= consumedProviderFocus || !props.snapshot || props.readOnly || !modelsActive() || paused()) return;
     const index = providers().findIndex(provider => provider.id === request.providerID);
     consumedProviderFocus = request.sequence;
     if (index < 0) return;
@@ -489,7 +499,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const removesAccount = () => pendingRemoval()?.auth_method === 'chatgpt' && !providers().some(other =>
     other.id !== removalID() && other.auth_method === 'chatgpt' && other.account_id === pendingRemoval()?.account_id);
   createEffect(() => {
-    if (props.active === false || props.readOnly || !pendingRemoval()) setRemovalID(undefined);
+    if (!modelsActive() || props.readOnly || !pendingRemoval()) setRemovalID(undefined);
   });
   const confirmRemoval = () => {
     const provider = pendingRemoval();
@@ -667,108 +677,113 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
             <SaveFeedback />
           </header></Show>
 
-          <FlowerModelSettings actions={props.dialog ? <SaveFeedback /> : undefined} copy={copy()} providers={providers()} currentModelID={currentModelID()}
-            disabled={modelDisabled()}
-            providerReady={provider => provider.auth_method === 'chatgpt'
-              ? props.snapshot?.chatgpt_accounts?.[provider.id]?.state === 'ready'
-              : ((!provider.require_api_key && flowerProviderAPIKeyOptional(provider.type)) || providerSecretConfigured(props.snapshot, provider.id)) && (!provider.web_search?.enabled || provider.web_search.source !== 'brave' || providerWebSearchSecretConfigured(props.snapshot, provider.id))}
-            onChooseModel={id => { setCurrentModelID(id); markDirty(); }} onChangeReasoning={updateCurrentModelReasoning}
-            onAddProvider={openAddProviderDialog} onEditProvider={index => openEditProviderDialog(index)} onRemoveProvider={index => setRemovalID(providers()[index]?.id)}
-            onToggleProvider={toggleProvider} />
-          <Show when={settingsError()}>
-            <div class="flower-settings-model-error">
-              <p role="alert" class="min-w-0 flex-1 break-words text-destructive">{settingsError()}</p>
-              <Show when={paused() && dirty()}>
-                <Button size="sm" variant="ghost" disabled={modelBusy()} onClick={revertChanges}>{copy().read.revert}</Button>
-                <Button size="sm" variant="outline" disabled={modelBusy() || props.readOnly} onClick={() => void persistModelChanges()}>{copy().dialog.chatGPT.retry}</Button>
-              </Show>
-            </div>
-          </Show>
-
-          <For each={props.snapshot?.account_sign_outs?.filter(result => !result.local_cleanup_complete || !result.revocation_confirmed)}>{result => (
-            <div role="status" class="flower-settings-model-notice flex flex-wrap items-center gap-2">
-              <p>{result.local_cleanup_complete ? copy().dialog.chatGPT.revocationUnconfirmed : copy().dialog.chatGPT.cleanupFailed}</p>
-              <Show when={!result.local_cleanup_complete}>
-                <Button size="sm" variant="outline" disabled={props.readOnly || orphanRetrying() === result.account_id} onClick={async () => {
-                  if (!props.chatGPTAuth || orphanRetrying()) return;
-                  setOrphanRetrying(result.account_id);
-                  try { await props.chatGPTAuth('sign-out', { scope_id: crypto.randomUUID(), account_id: result.account_id }); }
-                  catch { /* Canonical account status remains available for another attempt. */ }
-                  finally { setOrphanRetrying(''); }
-                }}>{copy().dialog.chatGPT.retry}</Button>
-              </Show>
-              <Show when={result.local_cleanup_complete && !result.revocation_confirmed}><a class="cursor-pointer text-primary hover:underline" href="https://chatgpt.com/#settings" target="_blank" rel="noopener noreferrer">{copy().dialog.chatGPT.disconnectApps}</a></Show>
-            </div>
-          )}</For>
-          <section class="flower-settings-section flower-settings-policy-section" aria-label={copy().defaultPermissionTitle}>
-            <FlowerSubSectionHeader
-              title={copy().defaultPermissionTitle}
-              description={copy().defaultPermissionDescription}
-              actions={<FlowerAutoSaveIndicator dirty={permissionDirty()} copy={copy().autoSave} saving={permissionSaving()} error={permissionError()} savedAt={permissionSavedAt()} />}
-            />
-            <div class="flower-settings-section-content">
-              <div class="flower-settings-permission-grid" role="radiogroup" aria-label={copy().defaultPermissionTitle} aria-orientation="vertical">
-                <For each={permissionOptions()}>
-                  {kind => {
-                    const item = () => copy().permissionTypes[kind];
-                    const active = () => permissionType() === kind;
-                    return (
-                      <div class="flower-settings-policy-option">
-                        <button
-                          ref={el => { permissionButtonRefs.set(kind, el); }}
-                          type="button"
-                          class={cn('flower-settings-policy-card', active() && 'flower-settings-policy-card-active')}
-                          role="radio"
-                          disabled={props.readOnly}
-                          aria-checked={active()}
-                          aria-describedby={`${permissionDescriptionID}-${kind}`}
-                          tabIndex={active() ? 0 : -1}
-                          onKeyDown={onPermissionTypeKeyDown}
-                          onClick={() => choosePermissionType(kind)}
-                        >
-                          <span class="flower-settings-policy-radio" aria-hidden="true"><Show when={active()}><Check class="h-3 w-3" /></Show></span>
-                          <span class="flower-settings-policy-card-label">{item().label}</span>
-                        </button>
-                        <p id={`${permissionDescriptionID}-${kind}`} class="flower-settings-policy-card-desc">{item().description}</p>
-                      </div>
-                    );
-                  }}
-                </For>
-              </div>
-              <Show when={permissionError()}><p role="alert" class="mt-3 text-xs text-destructive">{permissionError()}</p></Show>
-            </div>
-          </section>
-
-          <Show when={props.onSaveComposerPredictions && props.snapshot?.conversation_preferences}>
-            <FlowerPredictionSetting copy={copy()} enabled={props.snapshot?.conversation_preferences?.composer_predictions === true}
-              disabled={props.active === false} save={enabled => props.onSaveComposerPredictions!(enabled)} />
-          </Show>
-
-          <Show when={props.onSaveAutoUpdateModelCatalog}>
-            <section class="flower-settings-section flower-settings-model-catalog-update-section" aria-label={copy().modelCatalogAutoUpdateTitle}>
+          <Show when={props.permissions}>
+            <section class="flower-settings-section flower-settings-policy-section" aria-label={copy().defaultPermissionTitle}>
               <FlowerSubSectionHeader
-                title={copy().modelCatalogAutoUpdateTitle}
-                description={copy().modelCatalogAutoUpdateDescription}
-                actions={<FlowerAutoSaveIndicator dirty={autoUpdateModelCatalogSaving()} copy={copy().autoSave} saving={autoUpdateModelCatalogSaving()} error={autoUpdateModelCatalogError()} savedAt={autoUpdateModelCatalogSavedAt()} />}
+                title={copy().defaultPermissionTitle}
+                description={props.adminNotice ? [copy().defaultPermissionDescription, copy().read.adminOnly].join(' ') : copy().defaultPermissionDescription}
+                actions={<FlowerAutoSaveIndicator dirty={permissionDirty()} copy={copy().autoSave} saving={permissionSaving()} error={permissionError()} savedAt={permissionSavedAt()} />}
               />
-              <div class="flower-settings-section-content flower-settings-toggle-group">
-                <button type="button" class="flower-settings-toggle-card" role="switch" aria-checked={autoUpdateModelCatalog()}
-                  aria-describedby={modelCatalogDisclosureID}
-                  disabled={props.readOnly || props.saving || autoUpdateModelCatalogSaving()} onClick={() => void persistAutoUpdateModelCatalog(!autoUpdateModelCatalog())}>
-                  <span class="flower-settings-toggle-label min-w-0 flex-1 truncate" title={copy().modelCatalogAutoUpdateLabel}>{copy().modelCatalogAutoUpdateLabel}</span>
-                  <span class={cn('flower-settings-toggle-track', autoUpdateModelCatalog() && 'flower-settings-toggle-track-on')} aria-hidden="true"><span class="flower-settings-toggle-thumb" /></span>
-                </button>
-                <p id={modelCatalogDisclosureID} class="flower-body-copy text-muted-foreground">{copy().modelCatalogAutoUpdateDisclosure}</p>
-                <Show when={autoUpdateModelCatalogError()}><p role="alert" class="mt-2 text-xs text-destructive">{autoUpdateModelCatalogError()}</p></Show>
+              <div class="flower-settings-section-content">
+                <div ref={setPermissionGroup} class="flower-settings-permission-grid" role="radiogroup" aria-label={copy().defaultPermissionTitle} aria-orientation="vertical">
+                  <For each={permissionOptions()}>
+                    {kind => {
+                      const item = () => copy().permissionTypes[kind];
+                      const active = () => permissionType() === kind;
+                      return (
+                        <div class="flower-settings-policy-option">
+                          <button
+                            ref={el => { permissionButtonRefs.set(kind, el); }}
+                            type="button"
+                            class={cn('flower-settings-policy-card', active() && 'flower-settings-policy-card-active')}
+                            role="radio"
+                            disabled={props.readOnly || props.active === false}
+                            aria-checked={active()}
+                            aria-describedby={`${permissionDescriptionID}-${kind}`}
+                            tabIndex={active() ? 0 : -1}
+                            onKeyDown={onPermissionTypeKeyDown}
+                            onClick={() => choosePermissionType(kind)}
+                          >
+                            <span class="flower-settings-policy-radio" aria-hidden="true"><Show when={active()}><Check class="h-3 w-3" /></Show></span>
+                            <span class="flower-settings-policy-card-label">{item().label}</span>
+                          </button>
+                          <p id={`${permissionDescriptionID}-${kind}`} class="flower-settings-policy-card-desc">{item().description}</p>
+                        </div>
+                      );
+                    }}
+                  </For>
+                </div>
+                <Show when={permissionError()}><p role="alert" class="mt-3 text-xs text-destructive">{permissionError()}</p></Show>
               </div>
             </section>
           </Show>
+          <Show when={modelsVisited()}>
+            <div class="flower-settings-model-sections" hidden={props.permissions} inert={props.permissions}>
+              <FlowerModelSettings adminNotice={props.adminNotice} actions={props.dialog ? <SaveFeedback /> : undefined} copy={copy()} providers={providers()} currentModelID={currentModelID()}
+                disabled={modelDisabled()}
+                providerReady={provider => provider.auth_method === 'chatgpt'
+                  ? props.snapshot?.chatgpt_accounts?.[provider.id]?.state === 'ready'
+                  : ((!provider.require_api_key && flowerProviderAPIKeyOptional(provider.type)) || providerSecretConfigured(props.snapshot, provider.id)) && (!provider.web_search?.enabled || provider.web_search.source !== 'brave' || providerWebSearchSecretConfigured(props.snapshot, provider.id))}
+                onChooseModel={id => { setCurrentModelID(id); markDirty(); }} onChangeReasoning={updateCurrentModelReasoning}
+                onAddProvider={openAddProviderDialog} onEditProvider={index => openEditProviderDialog(index)} onRemoveProvider={index => setRemovalID(providers()[index]?.id)}
+                onToggleProvider={toggleProvider} />
+              <Show when={settingsError()}>
+                <div class="flower-settings-model-error">
+                  <p role="alert" class="min-w-0 flex-1 break-words text-destructive">{settingsError()}</p>
+                  <Show when={paused() && dirty()}>
+                    <Button size="sm" variant="ghost" disabled={modelBusy()} onClick={revertChanges}>{copy().read.revert}</Button>
+                    <Button size="sm" variant="outline" disabled={modelBusy() || props.readOnly} onClick={() => void persistModelChanges()}>{copy().dialog.chatGPT.retry}</Button>
+                  </Show>
+                </div>
+              </Show>
 
-          <Show when={props.modelFile}>{operation => <FlowerModelFiles copy={copy()} providers={providers()} command={operation()} disabled={modelDisabled() || dirty() || providerDialogOpen()} />}</Show>
+              <For each={props.snapshot?.account_sign_outs?.filter(result => !result.local_cleanup_complete || !result.revocation_confirmed)}>{result => (
+                <div role="status" class="flower-settings-model-notice flex flex-wrap items-center gap-2">
+                  <p>{result.local_cleanup_complete ? copy().dialog.chatGPT.revocationUnconfirmed : copy().dialog.chatGPT.cleanupFailed}</p>
+                  <Show when={!result.local_cleanup_complete}>
+                    <Button size="sm" variant="outline" disabled={props.readOnly || orphanRetrying() === result.account_id} onClick={async () => {
+                      if (!props.chatGPTAuth || orphanRetrying()) return;
+                      setOrphanRetrying(result.account_id);
+                      try { await props.chatGPTAuth('sign-out', { scope_id: crypto.randomUUID(), account_id: result.account_id }); }
+                      catch { /* Canonical account status remains available for another attempt. */ }
+                      finally { setOrphanRetrying(''); }
+                    }}>{copy().dialog.chatGPT.retry}</Button>
+                  </Show>
+                  <Show when={result.local_cleanup_complete && !result.revocation_confirmed}><a class="cursor-pointer text-primary hover:underline" href="https://chatgpt.com/#settings" target="_blank" rel="noopener noreferrer">{copy().dialog.chatGPT.disconnectApps}</a></Show>
+                </div>
+              )}</For>
+              <Show when={props.onSaveComposerPredictions && props.snapshot?.conversation_preferences}>
+                <FlowerPredictionSetting copy={copy()} enabled={props.snapshot?.conversation_preferences?.composer_predictions === true}
+                  disabled={!modelsActive()} save={enabled => props.onSaveComposerPredictions!(enabled)} />
+              </Show>
+
+              <Show when={props.onSaveAutoUpdateModelCatalog}>
+                <section class="flower-settings-section flower-settings-model-catalog-update-section" aria-label={copy().modelCatalogAutoUpdateTitle}>
+                  <FlowerSubSectionHeader
+                    title={copy().modelCatalogAutoUpdateTitle}
+                    description={copy().modelCatalogAutoUpdateDescription}
+                    actions={<FlowerAutoSaveIndicator dirty={autoUpdateModelCatalogSaving()} copy={copy().autoSave} saving={autoUpdateModelCatalogSaving()} error={autoUpdateModelCatalogError()} savedAt={autoUpdateModelCatalogSavedAt()} />}
+                  />
+                  <div class="flower-settings-section-content flower-settings-toggle-group">
+                    <button type="button" class="flower-settings-toggle-card" role="switch" aria-checked={autoUpdateModelCatalog()}
+                      aria-describedby={modelCatalogDisclosureID}
+                      disabled={!modelsActive() || props.readOnly || props.saving || autoUpdateModelCatalogSaving()} onClick={() => void persistAutoUpdateModelCatalog(!autoUpdateModelCatalog())}>
+                      <span class="flower-settings-toggle-label min-w-0 flex-1" title={copy().modelCatalogAutoUpdateLabel}>{copy().modelCatalogAutoUpdateLabel}</span>
+                      <span class={cn('flower-settings-toggle-track', autoUpdateModelCatalog() && 'flower-settings-toggle-track-on')} aria-hidden="true"><span class="flower-settings-toggle-thumb" /></span>
+                    </button>
+                    <p id={modelCatalogDisclosureID} class="flower-body-copy text-muted-foreground">{copy().modelCatalogAutoUpdateDisclosure}</p>
+                    <Show when={autoUpdateModelCatalogError()}><p role="alert" class="mt-2 text-xs text-destructive">{autoUpdateModelCatalogError()}</p></Show>
+                  </div>
+                </section>
+              </Show>
+
+              <Show when={props.modelFile}>{operation => <FlowerModelFiles copy={copy()} providers={providers()} command={operation()} disabled={modelDisabled() || dirty() || providerDialogOpen()} />}</Show>
+            </div>
+          </Show>
         </div>
       </div>
 
-      <ConfirmDialog open={!!pendingRemoval() && !props.readOnly && props.active !== false} onOpenChange={open => { if (!open) setRemovalID(undefined); }}
+      <ConfirmDialog open={!!pendingRemoval() && !props.readOnly && modelsActive()} onOpenChange={open => { if (!open) setRemovalID(undefined); }}
         title={copy().removeProvider} confirmText={copy().removeProvider} cancelText={copy().files.cancel}
         variant="destructive" onConfirm={confirmRemoval}>
         <Show when={pendingRemoval()}>{provider => <div class="space-y-2 break-words">
@@ -789,7 +804,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
         chatGPTAvailable={props.snapshot?.auth_capabilities?.openai_chatgpt.available === true}
         chatGPTBindingID={props.snapshot?.auth_capabilities?.openai_chatgpt.binding_id}
         chatGPTAccount={props.snapshot?.chatgpt_accounts?.[providerDialogProvider()?.id ?? '']}
-        open={providerDialogOpen()} visible={props.active !== false && !props.readOnly} disabled={props.readOnly}
+        open={providerDialogOpen()} visible={modelsActive() && !props.readOnly} disabled={props.readOnly}
         mode={providerDialogMode()}
         provider={providerDialogProvider()}
         copy={copy().dialog}

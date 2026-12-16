@@ -30,6 +30,7 @@ async function openSection(id: typeof SETTINGS_NAV_ITEMS[number]['id']) {
   fixture.setActiveSection(id);
   await expect.element(page.getByTestId(`settings-section-${id}`)).toBeVisible();
   if (id === 'ai') await expect.poll(() => host.querySelector('[data-testid="settings-section-ai"] .flower-settings-provider-card')).not.toBeNull();
+  else if (id === 'flower_permissions') await expect.element(page.getByRole('radiogroup', { name: 'Default permission' })).toBeVisible();
   else if (id !== 'flower_recovery') await expect.element(page.getByTestId(`settings-section-${id}`).getByRole('heading', { level: 1 })).toBeVisible();
   return host.querySelector(`[data-testid="settings-section-${id}"]`)! as HTMLElement;
 }
@@ -281,14 +282,15 @@ it('pairs custom port fields in the value column without duplicating the range',
 it.each([1280, 1024, 768, 390, 320])('keeps legacy runtime sections readable without overflow at %ipx', async (width) => {
   await mount(width);
   // Injected domain panels are covered by the actual EnvSettingsDialog suite.
-  for (const item of SETTINGS_NAV_ITEMS.filter(item => ['connection', 'agent', 'runtime', 'codespaces', 'permission_policy', 'ai', 'config', 'logging', 'debug_console'].includes(item.id))) {
+  for (const item of SETTINGS_NAV_ITEMS.filter(item => ['connection', 'agent', 'runtime', 'codespaces', 'permission_policy', 'ai', 'flower_permissions', 'config', 'logging', 'debug_console'].includes(item.id))) {
     const panel = await openSection(item.id); expectNoOverflow(panel);
-    expect(panel.querySelectorAll('h1')).toHaveLength(item.id === 'ai' ? 0 : 1);
+    const flower = item.id === 'ai' || item.id === 'flower_permissions';
+    expect(panel.querySelectorAll('h1')).toHaveLength(flower ? 0 : 1);
     // Page identity takes the floe heading step, not a product-local display size.
-    if (item.id !== 'ai') {
+    if (!flower) {
       expect(getComputedStyle(panel.querySelector('h1')!).fontSize).toBe('16px');
       expect(getComputedStyle(panel.querySelector('h1')!).fontWeight).toBe('500');
-    } else expect(panel.querySelector('.flower-settings-policy-section')).not.toBeNull();
+    } else expect(!!panel.querySelector('.flower-settings-policy-section')).toBe(item.id === 'flower_permissions');
     for (const description of panel.querySelectorAll('.floe-setting-row__label p')) {
       expect(getComputedStyle(description).fontSize).toBe('12px');
     }
@@ -396,7 +398,7 @@ it('saves permission table changes, narrows grants to the ceiling, and prevents 
 
 it('selects default Flower permissions with the keyboard and saves the chosen policy', async () => {
   await mount();
-  await openSection('ai');
+  await openSection('flower_permissions');
   const selected = page.getByRole('radio', { name: /Approval required/ });
   await expect.element(selected).toBeVisible();
   await selected.click();
@@ -453,7 +455,7 @@ it('opens every provider type at a mobile width with a reachable footer', async 
 
 it('keeps Flower defaults and runtime diagnostics reachable and respects read-only state', async () => {
   await mount(1280, true);
-  await openSection('ai');
+  await openSection('flower_permissions');
   await expect.element(page.getByText('Approval required', { exact: true })).toBeVisible();
   const health = await openSection('flower_recovery');
   await expect.element(page.getByText('Status', { exact: true })).toBeVisible();
@@ -467,8 +469,11 @@ it('keeps Flower defaults and runtime diagnostics reachable and respects read-on
 it('navigates through the mobile section picker to models and runtime diagnostics', async () => {
   await mount(390);
   await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
-  await page.getByRole('option', { name: 'Models & permissions', exact: true }).click();
+  await page.getByRole('option', { name: 'Models', exact: true }).click();
   await expect.element(page.getByTestId('settings-section-ai')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
+  await page.getByRole('option', { name: 'Permissions', exact: true }).click();
+  await expect.element(page.getByRole('radio', { name: 'Approval required' })).toBeVisible();
   fixture.setReadinessSnapshot({ state: 'blocked', reason_code: 'store_integrity_error', retryable: false, safe_to_retry: false });
   await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
   await page.getByRole('option', { name: 'Flower diagnostics', exact: true }).click();

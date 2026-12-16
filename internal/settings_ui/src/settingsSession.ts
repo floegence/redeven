@@ -1,8 +1,13 @@
 import { createSignal, onCleanup } from 'solid-js';
 
-export const SETTINGS_DESTINATIONS = ['appearance', 'storage', 'flower_recovery', 'terminal', 'browser', 'extensions', 'applications', 'containers', 'services', 'apps', 'config', 'connection', 'agent', 'runtime', 'logging', 'debug_console', 'codespaces', 'permission_policy', 'ai'] as const;
+export const SETTINGS_DESTINATIONS = ['appearance', 'storage', 'flower_recovery', 'terminal', 'browser', 'extensions', 'applications', 'containers', 'services', 'apps', 'config', 'connection', 'agent', 'runtime', 'logging', 'debug_console', 'codespaces', 'permission_policy', 'ai', 'flower_permissions'] as const;
 export type SettingsSection = typeof SETTINGS_DESTINATIONS[number];
 export type SettingsTarget = Readonly<{ section: SettingsSection; resource?: string }>;
+
+// Both Flower destinations use the same retained snapshot and save controller.
+export function settingsPanelOwner<T extends SettingsSection | undefined>(section: T) {
+  return section === 'flower_permissions' ? 'ai' : section;
+}
 
 export function settingsProviderFocus(resource: string | undefined, sequence: number) {
   if (!resource) return undefined;

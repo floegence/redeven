@@ -64,7 +64,7 @@ export function ConversationDefaultsSettings(props: {
       void save({ model_id: id });
     }
   };
-  return <section data-testid="conversation-defaults-settings">
+  return <section class="flower-conversation-defaults" data-testid="conversation-defaults-settings">
     <SettingsSection title={i18n.t('settings.conversationDefaults.title')} description={i18n.t('settings.conversationDefaults.description')}
       actions={<FlowerAutoSaveIndicator dirty={false} copy={props.copy.settings.autoSave} saving={pending()} savedAt={savedAt()} error={error()} />}>
       <Show when={error()}><FlowerSettingsNotice message={error()} retryLabel={labels().retry} onRetry={() => { setError(''); props.reload(); }} /></Show>

@@ -76,7 +76,13 @@ it.each([{ width: 1280, dark: false }, { width: 390, dark: true }])(
     expect(bounds.right).toBeLessThanOrEqual(width);
     expect(bounds.bottom).toBeLessThanOrEqual(850);
     expect(dialog.element().scrollWidth).toBeLessThanOrEqual(dialog.element().clientWidth);
-    await page.screenshot({ path: '__screenshots__/flower-settings-dialog-' + width + '.png' });
+    await page.screenshot();
+    const permissions = dialog.getByRole('radio', { name: copy.settings.read.permissions, exact: true });
+    await permissions.click();
+    await expect.element(dialog.getByRole('radio', { name: copy.settings.permissionTypes.readonly.label })).toBeVisible();
+    expect(dialog.element().querySelector<HTMLElement>('.flower-settings-model-edit')!.checkVisibility()).toBe(false);
+    expect(Math.abs(dialog.element().getBoundingClientRect().top - bounds.top)).toBeLessThanOrEqual(1);
+    await dialog.getByRole('radio', { name: copy.settings.read.models, exact: true }).click();
     await userEvent.click(page.getByRole('button', { name: copy.settings.changeModel, exact: true }));
     await expect.element(page.getByRole('dialog', { name: copy.settings.changeModel, exact: true })).toBeVisible();
     await userEvent.keyboard('{Escape}');
@@ -124,7 +130,7 @@ for (const surface of ['env', 'desktop'] as const) for (const width of [1280, 39
     };
     const settings = await assertBounds(copy.settings.title);
     await expect.element(page.getByRole('button', { name: copy.settings.changeModel, exact: true })).toBeVisible();
-    await page.screenshot({ path: `__screenshots__/flower-settings-header-${surface}-${width}.png` });
+    await page.screenshot();
     await userEvent.click(page.getByRole('button', { name: copy.settings.changeModel, exact: true }));
     await assertBounds(copy.settings.changeModel);
     await userEvent.keyboard('{Escape}');
@@ -163,7 +169,7 @@ it.each([{ width: 1280, dark: false }, { width: 390, dark: true }])(
       expect(Math.abs(dialog.element().getBoundingClientRect().height - dialogRect.height)).toBeLessThanOrEqual(1);
     };
     assertStable();
-    await page.screenshot({ path: '__screenshots__/flower-settings-refresh-' + width + '.png' });
+    await page.screenshot();
     reject(new Error('Settings temporarily unavailable'));
     await expect.poll(() => document.querySelector('.flower-settings-content [role="alert"]')).not.toBeNull();
     assertStable();

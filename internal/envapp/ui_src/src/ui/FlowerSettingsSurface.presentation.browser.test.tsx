@@ -75,6 +75,7 @@ async function mount(locale: RedevenLocale = 'en-US', width = 1000, dark = false
     t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
     tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params),
   });
+  const [permissions, setPermissions] = createSignal(false);
   const [snapshot, setSnapshot] = createSignal(initial);
   const savePermission = vi.fn(async (permission_type: FlowerSettingsSnapshot['defaults']['permission_type']) => {
     const next = { ...snapshot(), defaults: { ...snapshot().defaults, permission_type } };
@@ -99,13 +100,13 @@ async function mount(locale: RedevenLocale = 'en-US', width = 1000, dark = false
     onMount(() => theme.selectShellTheme(dark ? 'dark' : 'light', dark ? 'porcelain-dark' : 'porcelain-light'));
     return null;
   }
-  dispose = render(() => <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets } }}><SettingsTheme /><FlowerSettingsSurface snapshot={snapshot()} chatGPTAuth={auth} loadChatGPTAccounts={loadAccounts} copy={copy.settings}
+  dispose = render(() => <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets } }}><SettingsTheme /><FlowerSettingsSurface permissions={permissions()} snapshot={snapshot()} chatGPTAuth={auth} loadChatGPTAccounts={loadAccounts} copy={copy.settings}
     onSaveComposerPredictions={savePredictions}
     onSaveDefaultPermission={savePermission}
     onSaveAutoUpdateModelCatalog={saveModelUpdates}
     onSaveModelProfile={saveModel}
   /></FloeProvider>, host);
-  return { copy, savePermission, saveModel, setSnapshot, saveModelUpdates, savePredictions };
+  return { copy, setPermissions, savePermission, saveModel, setSnapshot, saveModelUpdates, savePredictions };
 }
 
 for (const dark of [false, true]) {
@@ -208,29 +209,41 @@ for (const [locale, dark, width] of [
   ['en-US', false, 320], ['de-DE', true, 390], ['zh-TW', true, 544],
 ] as const) {
   it(`keeps ${locale} settings readable in a ${width}px ${dark ? 'dark' : 'light'} container`, async () => {
-    const { copy } = await mount(locale, width, dark);
+    const { copy, setPermissions } = await mount(locale, width, dark);
     const frame = host.querySelector<HTMLElement>('.flower-settings-frame')!;
     expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
     expect(getComputedStyle(frame.querySelector('.flower-settings-title')!).fontSize).toBe('16px');
     expect(getComputedStyle(frame.querySelector('.flower-settings-title')!).fontWeight).toBe('500');
     expect(getComputedStyle(frame.querySelector('.flower-settings-subsection-description')!).fontSize).toBe('12px');
     expect(document.querySelector('.flower-model-selection-dialog')).toBeNull();
-    const sections = [...frame.querySelectorAll<HTMLElement>(':scope > section')];
-    expect(sections).toHaveLength(4);
+    const sections = [...frame.querySelectorAll<HTMLElement>('.flower-settings-model-sections > section')];
+    expect(sections).toHaveLength(3);
+    expect(frame.querySelector('.flower-settings-policy-section')).toBeNull();
     for (let index = 0; index < sections.length; index++) {
       expect(sections[index].scrollWidth).toBeLessThanOrEqual(sections[index].clientWidth);
       expect(getComputedStyle(sections[index]).borderRadius).toBe('0px');
-      if (index > 0) expect(parseFloat(getComputedStyle(sections[index]).paddingTop)).toBeGreaterThanOrEqual(20);
+      if (index > 0) {
+        const gap = sections[index].getBoundingClientRect().top - sections[index - 1].getBoundingClientRect().bottom;
+        expect(gap).toBeGreaterThanOrEqual(12);
+        expect(gap).toBeLessThanOrEqual(20);
+      }
     }
     for (const control of frame.querySelectorAll<HTMLElement>('.flower-settings-policy-card, .flower-settings-provider-card')) {
       expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth);
     }
+    setPermissions(true);
+    const permission = frame.querySelector<HTMLElement>('[role="radiogroup"]')!;
+    expect(getComputedStyle(permission).gridTemplateColumns.split(' ')).toHaveLength(1);
+    expect(permission.querySelectorAll('[role=radio]')).toHaveLength(4);
+    expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
     for (const control of frame.querySelectorAll<HTMLElement>('.flower-settings-policy-card')) {
+      expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth);
       const description = document.getElementById(control.getAttribute('aria-describedby')!);
       expect(description).not.toBeNull();
       expect(control.contains(description)).toBe(false);
       expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(32);
     }
+    setPermissions(false);
     const currentModel = frame.querySelector<HTMLElement>('.flower-settings-current-model')!;
     const modelField = currentModel.querySelector<HTMLElement>('.flower-settings-model-field')!;
     expect(modelField.scrollWidth).toBeLessThanOrEqual(modelField.clientWidth);
@@ -246,9 +259,6 @@ for (const [locale, dark, width] of [
     }
     expect(currentModel.textContent).toContain(copy.settings.dialog.contextWindow);
     expect(currentModel.textContent).toContain(copy.settings.dialog.maxOutput);
-    const permission = frame.querySelector<HTMLElement>('[role="radiogroup"]')!;
-    const columns = getComputedStyle(permission).gridTemplateColumns.split(' ');
-    expect(columns.length).toBe(1);
     const thumb = frame.querySelector<HTMLElement>('.flower-settings-toggle-thumb')!;
     expect(getComputedStyle(thumb).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     expect(getComputedStyle(thumb).backgroundColor).not.toBe(getComputedStyle(thumb.parentElement!).backgroundColor);
@@ -320,17 +330,17 @@ for (const [locale, dark, width] of [
 
 it('aligns section headings separately from controls and discloses provider detail on demand', async () => {
   const { copy } = await mount();
-  const sections = [...host.querySelectorAll<HTMLElement>('.flower-settings-frame > section')];
+  const sections = [...host.querySelectorAll<HTMLElement>('.flower-settings-model-sections > section')];
   expect(sections.map(section => section.getAttribute('aria-label'))).toEqual([
-    copy.settings.currentModel, copy.settings.providersTitle, copy.settings.defaultPermissionTitle,
+    copy.settings.currentModel, copy.settings.providersTitle,
     copy.settings.modelCatalogAutoUpdateTitle,
   ]);
   const contentEdges = sections.map(section => {
     const heading = section.querySelector<HTMLElement>('.flower-settings-subsection-header')!;
     const content = section.querySelector<HTMLElement>('.flower-settings-section-content')!;
-    expect(content.getBoundingClientRect().top - heading.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(11);
+    expect(content.getBoundingClientRect().top - heading.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(8);
     expect(content.getBoundingClientRect().left).toBe(heading.getBoundingClientRect().left);
-    expect(parseFloat(getComputedStyle(section).paddingTop)).toBeGreaterThanOrEqual(20);
+    expect(parseFloat(getComputedStyle(section).paddingTop)).toBe(0);
     return content.getBoundingClientRect().left;
   });
   expect(new Set(contentEdges).size).toBe(1);
@@ -348,7 +358,8 @@ it('aligns section headings separately from controls and discloses provider deta
 });
 
 it('saves permission by keyboard', async () => {
-  const { savePermission } = await mount();
+  const { savePermission, setPermissions } = await mount();
+  setPermissions(true);
   const selected = host.querySelector<HTMLButtonElement>('[role="radio"][aria-checked="true"]')!;
   selected.focus();
   await userEvent.keyboard('{ArrowLeft}');
@@ -663,6 +674,7 @@ async function mountPanel(editable: boolean, width = 720, personal = false) {
     t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
     tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params),
   });
+  const [permissions, setPermissions] = createSignal(false);
   const base = settings();
   const preferences = { model_id: 'local/qwen3.8:27b', revision: 1, working_dir: '/projects/redeven', reasoning_by_model: {} };
   const savePreferences = vi.fn(async (patch: { model_id?: string; working_dir?: string }) => ({ ...preferences, ...patch, revision: 2 }));
@@ -686,11 +698,11 @@ async function mountPanel(editable: boolean, width = 720, personal = false) {
   host.className = 'redeven-unified-settings-dialog redeven-settings-shell';
   Object.assign(host.style, { background: 'var(--background)', height: 'auto', maxHeight: 'none' });
   document.body.append(host);
-  dispose = render(() => <FloeProvider><I18nProvider><div class="redeven-settings-page" style={{ container: 'floe-settings / inline-size' }}><div class="redeven-settings-stack"><FlowerSettingsPanel adapter={adapter} canEdit={editable} copy={copy}
+  dispose = render(() => <FloeProvider><I18nProvider><div class="redeven-settings-page" style={{ container: 'floe-settings / inline-size' }}><div class="redeven-settings-stack"><FlowerSettingsPanel permissions={permissions()} adapter={adapter} canEdit={editable} copy={copy}
     personalDefaults={personal ? (data, accept, reload) => <ConversationDefaultsSettings adapter={adapter} canEdit active scope="env" generation={1}
       snapshot={data()} copy={copy} onSaved={accept} reload={reload} /> : undefined} /></div></div></I18nProvider></FloeProvider>, host);
   await expect.poll(() => host.querySelectorAll('.flower-settings-provider-card').length).toBe(2);
-  return { copy, save, savePreferences };
+  return { copy, setPermissions, save, savePreferences };
 }
 
 it('exposes keyboard-readable model details and guards only mutations in a read-only panel', async () => {
@@ -707,7 +719,8 @@ it('exposes keyboard-readable model details and guards only mutations in a read-
 });
 
 it('isolates permission feedback from models and reserves the check mark for successful saves', async () => {
-  await mountPanel(true);
+  const { setPermissions } = await mountPanel(true);
+  setPermissions(true);
   host.querySelector<HTMLButtonElement>('[role=radio]')!.click();
   const status = (section: string) => host.querySelector<HTMLElement>(`.flower-settings-${section} [role=status]`)!;
   expect.soft(getComputedStyle(status('current-model')).visibility).toBe('hidden');

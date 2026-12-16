@@ -30,6 +30,7 @@ try {
     await page.goto(`${server.resolvedUrls.local[0]}unified-settings.html?locale=${locale}&mode=${mode}`);
     await page.locator('#fixture-open').click();
     await page.locator('.floe-theme-picker').waitFor(); await settle();
+    assert.ok(await page.evaluate(() => [...document.fonts].some(font => font.family === 'Inter Variable' && font.status === 'loaded')), 'Welcome renders with its published font');
     const dialog = page.locator('.redeven-unified-settings-dialog');
     assert.deepEqual(await dialog.locator('.floe-settings-navigation__label').allTextContents(), [{ 'en-US': 'Preferences', 'zh-CN': '偏好设置', 'de-DE': 'Einstellungen' }[locale], 'Flower'], 'preferences and Flower capabilities have distinct groups');
     if (width === 1280) {
@@ -103,9 +104,13 @@ try {
       await page.setViewportSize({ width, height: 900 }); await settle();
       assert.equal(await page.getByRole('listbox').count(), 0, 'resizing back cannot revive a hidden header popup');
     }
-    for (const category of ['appearance', 'connection', 'ai', 'extensions', 'browser']) {
+    for (const category of ['appearance', 'connection', 'ai', 'flower_permissions', 'extensions', 'browser']) {
       await page.evaluate(section => window.unifiedSettingsFixture.session.open({ section }), category);
       if (category === 'ai') await page.locator('.flower-settings-current-model').waitFor();
+      if (category === 'flower_permissions') {
+        await page.locator('.flower-settings-permission-grid').waitFor();
+        assert.equal(await page.locator('.flower-settings-current-model:visible').count(), 0);
+      }
       if (category === 'browser') await page.locator('.flower-computer-host').filter({ hasText: 'Development Mac' }).waitFor();
       await settle();
       const metrics = await dialog.evaluate(element => {
@@ -127,7 +132,7 @@ try {
       assert.equal(metrics.overflow, false, `${locale}/${mode}/${width}/${category}: overflow`);
       assert.equal(metrics.selectedCount, 1);
       assert.equal(metrics.selected, category);
-      assert.equal(metrics.icons, 5);
+      assert.equal(metrics.icons, 6);
       assert.equal(metrics.rail, 'none', 'selected rows never have a left rail');
       assert.equal(new Set(metrics.colors).size, 1, 'header/sidebar/body use a continuous background');
       if (category === 'ai') {

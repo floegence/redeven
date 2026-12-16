@@ -1,11 +1,11 @@
 import { For, Show, createMemo, createSignal, createEffect, onCleanup, type JSX } from 'solid-js';
 import { Button, SettingsLayout } from '@floegence/floe-webapp-core/ui';
 import { ChevronLeft, ChevronRight, X } from '@floegence/floe-webapp-core/icons';
-import { AppWindow, Cable, MonitorCog, Puzzle, Sparkles } from 'lucide-solid';
+import { AppWindow, Cable, MonitorCog, Puzzle, ShieldCheck, Sparkles } from 'lucide-solid';
 import { SettingsCategoryPicker, SettingsCategorySidebar, type CategoryItem } from '../../../internal/settings_ui/src/SettingsCategoryNavigation';
 import { settingsNavigationLocale } from '../../../internal/settings_ui/src/settingsNavigationLocale';
 import { SettingsDialog } from '../../../internal/settings_ui/src/SettingsDialog';
-import { settingsProviderFocus, type createSettingsSession } from '../../../internal/settings_ui/src/settingsSession';
+import { settingsPanelOwner, settingsProviderFocus, type createSettingsSession } from '../../../internal/settings_ui/src/settingsSession';
 import type { SettingsPanelRegistration } from '../../../internal/settings_ui/src/SettingsPanelHost';
 import { FlowerSettingsPanel } from '../../../internal/flower_ui/src/settings/FlowerSettingsPanel';
 import { FlowerComputerUseSettings } from '../../../internal/flower_ui/src/settings/FlowerComputerUseSettings';
@@ -30,7 +30,9 @@ export function DesktopSettingsDialog(props: {
   const items = createMemo<CategoryItem[]>(() => [
     { id: 'appearance', label: props.i18n.t('settings.interfaceTitle'), icon: MonitorCog },
     { id: 'connection', label: props.i18n.t('settings.settingsWindowTitle'), icon: Cable, keywords: [navigation().password, 'SSH', 'password'] },
-    { id: 'ai', label: navigation().models, icon: Sparkles, keywords: [props.i18n.t('settings.flowerBasic')] },
+    { id: 'ai', label: navigation().models, icon: Sparkles, keywords: [props.i18n.t('settings.flowerBasic'), copy().settings.composerPredictionsTitle, copy().settings.globalRules.title, 'AGENTS.md'] },
+    { id: 'flower_permissions', label: navigation().permissions, icon: ShieldCheck,
+      keywords: [copy().settings.defaultPermissionTitle, ...Object.values(copy().settings.permissionTypes).map(item => item.label), 'approval', 'permissions'] },
     { id: 'browser', label: copy().computer.title, icon: AppWindow, keywords: ['Chrome', 'Chromium', 'computer use'] },
     { id: 'extensions', label: copy().extensions.t('title'), icon: Puzzle },
   ]);
@@ -46,8 +48,9 @@ export function DesktopSettingsDialog(props: {
     return render(props.createFlowerAdapter(lifetime.signal));
   }}</Show>;
   const providerFocus = () => target()?.section === 'ai' ? settingsProviderFocus(target()?.resource, props.session.revision()) : undefined;
+  const owner = () => settingsPanelOwner(target()?.section);
   const panels = { appearance: props.appearance, connection: props.connections,
-    ai: () => withFlowerAdapter(adapter => <FlowerSettingsPanel active={props.session.present() && props.available && target()?.section === 'ai' && (!target()?.resource || !!providerFocus())} adapter={adapter} copy={copy()} canEdit={props.available} providerFocusRequest={providerFocus()} onChanged={props.changed} />),
+    ai: () => withFlowerAdapter(adapter => <FlowerSettingsPanel permissions={target()?.section === 'flower_permissions'} active={props.session.present() && props.available && owner() === 'ai' && (!target()?.resource || !!providerFocus())} adapter={adapter} copy={copy()} canEdit={props.available} providerFocusRequest={providerFocus()} onChanged={props.changed} />),
     extensions: () => withFlowerAdapter(adapter => <Show when={adapter.extensions}>{extensions => <FlowerExtensionsSurface presentation="embedded" active={props.session.present() && target()?.section === 'extensions' && !target()?.resource && props.available} adapter={extensions()} i18n={copy().extensions} />}</Show>),
   };
   const select = (section: string) => { if (props.session.present() && target()) props.session.open({ section: section as import('../../../internal/settings_ui/src/settingsSession').SettingsSection }); };
@@ -75,17 +78,17 @@ export function DesktopSettingsDialog(props: {
       <For each={ids}>{id => {
         const [mounted, setMounted] = createSignal(false);
         const [genericVisited, setGenericVisited] = createSignal(false);
-        const registered = () => [...props.panels].reverse().find(entry => target()?.section === id && entry.target.section === id && entry.target.resource === target()?.resource);
+        const registered = () => [...props.panels].reverse().find(entry => owner() === id && entry.target.section === target()?.section && entry.target.resource === target()?.resource);
         const generic = () => !registered() && (!target()?.resource || id === 'ai' && !!providerFocus()) && (id === 'appearance' || id === 'connection' || props.available);
-        createEffect(() => { if (target()?.section === id) { setMounted(true); if (generic()) setGenericVisited(true); } });
+        createEffect(() => { if (owner() === id) { setMounted(true); if (generic()) setGenericVisited(true); } });
         const content = (root: () => JSX.Element) => <>
           <Show when={genericVisited()}><div hidden={!generic()} inert={!generic()}>{root()}</div></Show>
-          <Show when={target()?.section === id && !registered() && !generic()}>
+          <Show when={owner() === id && !registered() && !generic()}>
             {id === 'connection' || id === 'appearance' ? <p role="alert">{props.i18n.t('environmentCenter.environmentRegistrationUnavailable')}</p> : runtimeFeedback()}
           </Show>
-          <For each={props.panels.filter(entry => entry.target.section === id)}>{entry => <Show when={props.session.present() && registered() === entry}>{entry.render()}</Show>}</For>
+          <For each={props.panels.filter(entry => settingsPanelOwner(entry.target.section) === id)}>{entry => <Show when={props.session.present() && registered() === entry}>{entry.render()}</Show>}</For>
         </>;
-        return <Show when={mounted()}> <div data-settings-content tabindex="-1" class="redeven-settings-dialog-page absolute inset-0 overflow-auto" hidden={target()?.section !== id} inert={target()?.section !== id}>
+        return <Show when={mounted()}> <div data-settings-content tabindex="-1" class="redeven-settings-dialog-page absolute inset-0 overflow-auto" hidden={owner() !== id} inert={owner() !== id}>
           {id !== 'browser' ? content(panels[id]) : <Show when={props.available} fallback={runtimeFeedback()}>{withFlowerAdapter(adapter =>
             <FlowerComputerUseSettings adapter={adapter} copy={copy()} active={props.session.present() && target()?.section === 'browser'} canEdit={props.available} root={generic()} revision={props.settingsRevision} onChanged={props.changed} unavailable={unavailable()}>
               {content(() => <FlowerComputerConnections embedded open={props.session.present() && target()?.section === 'browser' && generic()} onOpenChange={open => { if (!open) props.session.close(); }} threadID="" adapter={adapter} copy={copy().computer} onOpenFlower={props.onOpenFlower} />)}

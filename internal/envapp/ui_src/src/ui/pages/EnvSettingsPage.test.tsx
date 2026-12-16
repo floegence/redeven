@@ -599,7 +599,7 @@ describe('EnvSettingsPage', () => {
     expect(navLabels).toEqual([
       'Appearance & Language', 'Terminal', 'Connection', 'Runtime Status', 'Shell & Workspace', 'Codespaces & Tooling',
       'Host apps & desktop', 'Containers', 'Services', 'App connections',
-      'Models & permissions', 'Browser and desktop', 'Extensions', 'Permission Policy',
+      'Models', 'Permissions', 'Browser and desktop', 'Extensions', 'Permission Policy',
       'Storage', 'Flower diagnostics', 'Config File', 'Logging', 'Debug Console',
     ]);
     const renderedIDs = Array.from(host.querySelectorAll('[data-settings-nav-item]')).map(node => node.getAttribute('data-settings-nav-item'));
@@ -635,7 +635,7 @@ describe('EnvSettingsPage', () => {
 
     const aiGroup = host.querySelector('[data-settings-group="ai_configuration"]');
     const aiGroupSections = Array.from(aiGroup?.querySelectorAll('[data-settings-nav-item]') ?? []).map((node) => node.getAttribute('data-settings-nav-item'));
-    expect(aiGroupSections).toEqual(['ai', 'browser', 'extensions']);
+    expect(aiGroupSections).toEqual(['ai', 'flower_permissions', 'browser', 'extensions']);
     expect(aiGroup?.querySelector('[data-settings-nav-item="browser"]')?.textContent).toBe('Browser and desktop');
     expect(runtimeGroup?.querySelector('[data-settings-nav-item="browser"]')).toBeNull();
     expect(host.querySelector('[data-settings-group="apps"] [data-settings-nav-item="apps"]')).not.toBeNull();
@@ -946,7 +946,9 @@ describe('EnvSettingsPage', () => {
     const flowerCard = host.querySelector('.flower-settings-surface, [data-settings-card="Flower"]');
     await vi.waitFor(() => expect(flowerCard?.textContent).toContain('gpt-5.4'));
     expect(flowerCard?.textContent).toContain('Add provider');
-    expect(flowerCard?.querySelectorAll('[role="radio"]')).toHaveLength(4);
+    expect(flowerCard?.querySelectorAll('[role="radio"]')).toHaveLength(0);
+    await openSettingsSection(host, 'flower_permissions');
+    await vi.waitFor(() => expect(flowerCard?.querySelectorAll('[role="radio"]')).toHaveLength(4));
     expect(flowerCard?.textContent).not.toContain('Local AI Profile on this Mac');
   });
 
@@ -978,7 +980,7 @@ describe('EnvSettingsPage', () => {
     });
 
     render(() => <EnvSettingsPage />, host);
-    await openSettingsSection(host, 'ai');
+    await openSettingsSection(host, 'flower_permissions');
     await vi.waitFor(() => expect(host.querySelector('.flower-settings-surface, [data-settings-card="Flower"]')).toBeTruthy());
 
     const readonly = host.querySelectorAll<HTMLButtonElement>('[role="radio"]')[0];
@@ -1019,7 +1021,7 @@ describe('EnvSettingsPage', () => {
     };
 
     render(() => <EnvSettingsPage />, host);
-    await openSettingsSection(host, 'ai');
+    await openSettingsSection(host, 'flower_permissions');
     await vi.waitFor(() => {
       expect(host.querySelector('.flower-settings-surface, [data-settings-card="Flower"]')).toBeTruthy();
     });

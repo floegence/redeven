@@ -18,6 +18,7 @@ import { createFlowerActivityDisclosureMotion } from '../activityDisclosure';
 export type FlowerModelSettingsProps = Readonly<{
   copy: FlowerSettingsCopy;
   actions?: JSX.Element;
+  adminNotice?: boolean;
   providers: readonly FlowerProvider[];
   currentModelID: string;
   disabled?: boolean;
@@ -48,7 +49,7 @@ export const FlowerModelSettings: Component<FlowerModelSettingsProps> = (props) 
 
   return <>
     <section ref={current} class="flower-settings-section flower-settings-current-model" aria-label={copy().currentModel}>
-      <FlowerSubSectionHeader title={copy().models} actions={props.actions} />
+      <FlowerSubSectionHeader title={copy().read.environmentTitle} description={props.adminNotice ? copy().read.adminOnly : undefined} actions={props.actions} />
       <div class="flower-settings-section-content flower-settings-model-group">
         <Show when={props.currentModelID || modelGroups().length} fallback={<p class="flower-body-copy text-muted-foreground">{copy().noModelSelected}</p>}>
           <div class="flower-settings-model-field">

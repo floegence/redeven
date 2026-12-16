@@ -3,7 +3,7 @@ type: Product Interaction Contract
 title: Browser and desktop settings
 tags: [ai, computer-use, settings, desktop, envapp]
 lifecycle: contract
-reviewed_at: "2026-11-20"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -15,7 +15,7 @@ Both carriers share Browser and desktop settings. Runtime capabilities, thread g
 
 Computer use defaults on when `computer_use_enabled` is absent. On means discover/setup, not install/consent. Off leaves switch and historical evidence only; omit built-in desktop/browser tools and instructions, reject new operations and cancel/drain active work and capture before confirming. Plugin grants cannot override disablement. Re-enable preserves config/grants but never repeats work.
 
-Both carriers order AI settings as Flower basics, Browser and desktop (`browser`), Extensions. Only Browser and desktop has the Environment switch; leave it reachable without loading controls or probing disabled devices. Host Applications & Desktop belongs to Runtime Environment; installed plugin configuration to Plugins. Resources are independent of per-thread grants/model readiness.
+Both carriers place Browser and desktop (`browser`) between [Flower permissions](../ui/flower-setup-and-settings.md#settings-composition) and Extensions. Only Browser and desktop has the Environment switch. Keep it reachable without loading controls or probing disabled devices. Host Applications & Desktop belongs to Runtime Environment and installed plugin configuration to Plugins. Resources are independent of per-thread grants/model readiness.
 
 Show actual Runtime hostname/platform and accessible rows for built-in Chromium, connected browsers and desktop/apps. Refresh Environment only; retain last observed profiles while pending. No manual conversation target picker or advanced endpoint discovery here; candidates load only in application-grant settings. Use bundled pinned browser/OS marks, generic for unknown, and localized status/diagnostics. Opening/enabling never downloads.
 

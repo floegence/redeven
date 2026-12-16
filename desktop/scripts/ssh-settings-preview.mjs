@@ -4,7 +4,7 @@ import { pdfAssetsPlugin } from '@floegence/floe-webapp-core/pdf-assets';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 import { resolve, join } from 'node:path';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import net from 'node:net';
 import welcomeConfig from '../vite.welcome.config.mjs';
@@ -35,7 +35,12 @@ export async function createSSHSettingsPreviewServer(port, entries) {
       host: '127.0.0.1',
       port,
       strictPort: true,
-      fs: { allow: [fileURLToPath(new URL('../../', import.meta.url))] },
+      // The dependency store may live outside the checkout. Serve only the
+      // published font files the Welcome stylesheet imports from there.
+      fs: { allow: [
+        fileURLToPath(new URL('../../', import.meta.url)),
+        await realpath(fileURLToPath(new URL('../node_modules/@fontsource-variable/inter/files/', import.meta.url))),
+      ] },
     },
   });
   const close = server.close.bind(server);

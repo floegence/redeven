@@ -127,10 +127,10 @@ describe('environment card settings entry', () => {
     h.publish({ ...h.snapshot, environments: [] }); await settle();
     expect(document.querySelector('[role=dialog]')?.textContent).toContain('New Environment');
   });
-  it('explains the captured runtime state across the three Flower categories', async () => {
+  it('explains the captured runtime state across all Flower categories', async () => {
     const h = await mount(async () => success);
     button('Settings').click(); await settle();
-    for (const label of ['Models & permissions', 'Browser and desktop', 'Extensions']) {
+    for (const label of ['Models', 'Permissions', 'Browser and desktop', 'Extensions']) {
       button(label).click(); await settle();
       const feedback = document.querySelector('[data-settings-content]:not([hidden]) [data-settings-runtime-feedback]');
       expect(feedback?.textContent).toContain('Local Environment');

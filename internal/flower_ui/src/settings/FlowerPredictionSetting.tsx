@@ -1,7 +1,6 @@
 import { cn } from '@floegence/floe-webapp-core';
 import { createSignal, createUniqueId, Show } from 'solid-js';
 import type { FlowerSettingsCopy } from '../copy';
-import { FlowerSubSectionHeader } from './FlowerSettingsPrimitives';
 
 export function FlowerPredictionSetting(props: {
   copy: FlowerSettingsCopy;
@@ -26,7 +25,6 @@ export function FlowerPredictionSetting(props: {
   };
   return (
     <section class="flower-settings-section" aria-label={props.copy.composerPredictionsTitle}>
-      <FlowerSubSectionHeader title={props.copy.composerPredictionsTitle} />
       <div class="flower-settings-section-content flower-settings-toggle-group">
         <button type="button" class="flower-settings-toggle-card" role="switch" aria-checked={props.enabled}
           aria-describedby={predictionDisclosureID} aria-busy={predictionSaving()}

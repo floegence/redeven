@@ -149,7 +149,7 @@ const selectors: Partial<Record<EnvSettingsSection, string>> = {
   appearance: '.floe-setting-row', terminal: '[data-terminal-history-settings] input', browser: '.flower-computer-capabilities',
   applications: '.host-access-settings .host-access-feature-settings', containers: 'input[aria-label]', services: '[data-testid=managed-service-settings] input',
   extensions: '[data-testid=flower-extensions] .flower-extension-source', apps: '[data-app-connections] input', ai: '.flower-settings-provider-card',
-  flower_recovery: '.ai-readiness-settings .floe-setting-row',
+  flower_permissions: '.flower-settings-permission-grid', flower_recovery: '.ai-readiness-settings .floe-setting-row',
 };
 async function openCategory(section: EnvSettingsSection) {
   const resource = section === 'containers' ? 'docker-a' : section === 'services' ? 'design-service' : section === 'apps' ? appInstalledSettingsResource('metrics-instance') : section === 'terminal' ? terminalSettingsResource({ kind: 'widget', id: 'widget-a', sessionId: 'session-a' }) : undefined;
@@ -254,9 +254,9 @@ function inspectCategory(section: EnvSettingsSection, panel: HTMLElement, locale
   expect(api.mutations).not.toHaveBeenCalled();
 }
 
-it.each([1440, 1024, 768, 390, 320])('renders all 19 actual category owners without horizontal overflow at %ipx', async width => {
+it.each([1440, 1024, 768, 390, 320])('renders all 20 settings categories without horizontal overflow at %ipx', async width => {
   await mount(width);
-  expect(SETTINGS_NAV_ITEMS).toHaveLength(19);
+  expect(SETTINGS_NAV_ITEMS).toHaveLength(20);
   for (const item of SETTINGS_NAV_ITEMS) {
     const panel = await openCategory(item.id);
     inspectCategory(item.id, panel, 'en-US');
@@ -660,7 +660,7 @@ it.each([
   await mount(width, locale, dark);
   expect(matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(true);
   expect(matchMedia('(pointer: coarse)').matches).toBe(touch);
-  for (const section of ['appearance', 'terminal', 'browser', 'applications', 'containers', 'services', 'extensions', 'apps', 'runtime', 'connection', 'codespaces', 'storage', 'flower_recovery', 'agent'] as const) {
+  for (const section of ['appearance', 'terminal', 'ai', 'flower_permissions', 'browser', 'applications', 'containers', 'services', 'extensions', 'apps', 'runtime', 'connection', 'codespaces', 'storage', 'flower_recovery', 'agent'] as const) {
     const panel = await openCategory(section);
     inspectCategory(section, panel, locale);
     await page.screenshot();
@@ -874,6 +874,7 @@ it('opens matching panels and focuses the requested field without a write', asyn
     ['字体', 'terminal', '[data-terminal-preview=font][open] > summary'],
     ['主题', 'appearance', '.floe-theme-picker'],
     ['模型', 'ai', '.flower-settings-current-model'],
+    ['权限', 'flower_permissions', '.flower-settings-policy-card[aria-checked=true]'],
   ]) {
     await page.getByRole('searchbox', { name: '搜索设置', exact: true }).fill(query);
     await userEvent.click(document.querySelector<HTMLElement>(`[data-settings-nav-item=${section}]`)!);

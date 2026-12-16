@@ -88,7 +88,7 @@ vi.mock('../../services/localApi', async original => ({ ...await original<object
 } }));
 beforeEach(async () => { fromFlower = false; storageTaskOwner.canvasID = ''; writeStoredLanguagePreference('en-US'); vi.spyOn(console, 'warn'); await page.viewport(1440, 1000); terminals.getLayout.mockResolvedValue(layout); terminals.stream.mockImplementation(({ signal }: { signal: AbortSignal }) => new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))); });
 afterEach(() => { dispose?.(); localStorage.clear(); document.body.replaceChildren(); window.history.replaceState({}, '', '/'); vi.clearAllMocks(); vi.restoreAllMocks(); });
-function mount(section: 'terminal' | 'ai' | 'runtime' | 'extensions' | 'browser' | 'appearance' | 'storage', contextualBrowser = false) {
+function mount(section: 'terminal' | 'ai' | 'flower_permissions' | 'runtime' | 'extensions' | 'browser' | 'appearance' | 'storage', contextualBrowser = false) {
   const host = document.createElement('div'); document.body.append(host);
   dispose = render(() => {
     session = createSettingsSession({ history: true });
@@ -104,6 +104,72 @@ function mount(section: 'terminal' | 'ai' | 'runtime' | 'extensions' | 'browser'
       <EnvSettingsDialog onOpenAutomation={storageNavigation.automation} onOpenServiceCanvas={storageNavigation.canvas} onOpenPluginCenter={storageNavigation.plugins} session={session} panels={registrations()} onThemeSourceChange={() => true} onShellThemeChange={() => true} /></SettingsPanelContext.Provider></TerminalSettingsAttachmentsProvider></FloeProvider></I18nProvider>;
   }, host);
 }
+it.each([1440, 390])('keeps Flower suggestions compact and the disclosure inset at %ipx', async width => {
+  writeStoredLanguagePreference('zh-CN');
+  await page.viewport(width, 960);
+  vi.spyOn(env, 'createSettingsFlowerAdapter').mockResolvedValue({ ...adapter,
+    loadSettings: async () => ({ ...snapshot, conversation_preferences: { composer_predictions: true, revision: 1, reasoning_by_model: {} } }),
+    predictComposer: vi.fn(), saveConversationPreferences: vi.fn(),
+    globalRules: { environment: 'Local Environment', load: async () => ({ text: '', revision: '1' }), save: vi.fn() },
+  } as typeof adapter);
+  mount('ai');
+  const toggle = page.getByRole('switch', { name: '回复完成后建议下一条消息' });
+  await expect.element(toggle).toBeVisible();
+  await expect.poll(() => document.querySelector('[role=dialog]')?.getAttribute('data-floating-presence')).toBe('open');
+  await document.fonts.ready;
+  const button = toggle.element();
+  const hint = document.getElementById(button.getAttribute('aria-describedby')!)!;
+  const group = button.closest('.flower-settings-toggle-group')!;
+  const box = group.getBoundingClientRect();
+  const defaults = document.querySelector('[data-testid=conversation-defaults-settings]')!.getBoundingClientRect();
+  const gap = box.top - defaults.bottom;
+  const heading = document.querySelector('[data-testid=conversation-defaults-settings] .floe-settings-section__heading > p')!;
+  const list = document.querySelector('[data-testid=conversation-defaults-settings] .floe-settings-list')!;
+  expect(list.getBoundingClientRect().top - heading.getBoundingClientRect().bottom).toBeLessThanOrEqual(12);
+  await page.screenshot();
+  expect.soft(box.bottom - hint.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(9);
+  expect(gap).toBeGreaterThanOrEqual(8);
+  expect(gap).toBeLessThanOrEqual(16);
+  expect(group.scrollWidth).toBeLessThanOrEqual(group.clientWidth);
+  expect(document.querySelector('.flower-settings-policy-card')).toBeNull();
+});
+
+it('retains the rules draft and one snapshot through permission links, search and browser history', async () => {
+  const load = vi.fn(async () => snapshot);
+  const rules = { load: vi.fn(async () => ({ text: '', revision: '1' })), save: vi.fn() };
+  vi.spyOn(env, 'createSettingsFlowerAdapter').mockResolvedValue({ ...adapter, loadSettings: load, globalRules: rules } as typeof adapter);
+  window.history.replaceState({}, '', '/?settings=flower_permissions');
+  mount('appearance');
+  const current = page.getByRole('radio', { name: 'Approval required', exact: true });
+  await expect.element(current).toBeChecked();
+  expect(document.querySelector('.flower-settings-provider-card')).toBeNull();
+  expect(rules.load).not.toHaveBeenCalled();
+  await page.getByRole('searchbox').fill('Global rules');
+  expect(document.querySelector('[data-settings-nav-item=flower_permissions]')).toBeNull();
+  await page.getByRole('button', { name: 'Models', exact: true }).click();
+  await page.getByRole('button', { name: /Global rules/ }).click();
+  const editor = page.getByRole('textbox', { name: /AGENTS.md/ });
+  await editor.fill('Keep this local draft');
+  const field = editor.element();
+  await page.getByRole('searchbox').fill('approval');
+  expect(document.querySelector('[data-settings-nav-item=ai]')).toBeNull();
+  await page.getByRole('button', { name: 'Permissions', exact: true }).click();
+  await expect.element(current).toHaveFocus();
+  expect(new URL(location.href).searchParams.get('settings')).toBe('flower_permissions');
+  expect(field.checkVisibility()).toBe(false);
+  await page.screenshot();
+  history.back();
+  await expect.element(editor).toHaveValue('Keep this local draft');
+  expect(editor.element()).toBe(field);
+  history.forward();
+  await expect.element(current).toBeChecked();
+  expect(load).toHaveBeenCalledOnce();
+  expect(rules.load).toHaveBeenCalledOnce();
+  expect(rules.save).not.toHaveBeenCalled();
+  expect(vi.mocked(console.warn).mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toHaveLength(0);
+  expect(save).not.toHaveBeenCalled();
+});
+
 it('shares one Flower settings read and keeps the last provider switch confirmed through a failed refresh', async () => {
   let current: FlowerSettingsSnapshot = { ...snapshot, conversation_preferences: { working_dir: '/personal', reasoning_by_model: {}, revision: 3 } };
   let failRefresh!: (reason: Error) => void;
@@ -448,8 +514,8 @@ it('hides extension portals on invalid targets and restores the original draft',
   session.open({ section: 'extensions' });
   await expect.element(page.getByRole('textbox', { name: 'Endpoint URL', exact: true })).toHaveValue('https://draft.example.com/mcp');
 });
-it('confirms a provider save exactly once while parent settings refreshes', async () => {
-  mount('ai');
+it('confirms a permission save exactly once while parent settings refreshes', async () => {
+  mount('flower_permissions');
   await expect.poll(() => document.querySelectorAll('[role="radio"]').length).toBeGreaterThan(0);
   const readonly = document.querySelector<HTMLButtonElement>('[role="radio"]')!;
   await userEvent.click(readonly);
@@ -464,8 +530,10 @@ it('restores a provider deep link, gates its nested portal and retains unsaved c
   await expect.poll(() => document.querySelectorAll('[role="dialog"]').length).toBe(2);
   const input = document.querySelector<HTMLInputElement>('.flower-provider-dialog input[type="password"]')!;
   expect(input).not.toBeNull(); await userEvent.fill(input, 'unsaved-secret');
-  session.open({ section: 'appearance' });
+  session.open({ section: 'flower_permissions' });
   await expect.poll(() => [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].filter(node => node.checkVisibility() && !node.inert).length).toBe(1);
+  await expect.element(page.getByRole('radio', { name: 'Approval required' })).toBeVisible();
+  session.open({ section: 'appearance' });
   session.open({ section: 'ai' });
   await expect.poll(() => document.querySelector<HTMLInputElement>('.flower-provider-dialog input[type="password"]')?.value).toBe('unsaved-secret');
   session.close(); await expect.poll(() => document.querySelectorAll('[role="dialog"]').length).toBe(0);
@@ -577,7 +645,7 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
   const browserNavigation = document.querySelector<HTMLElement>('[data-settings-nav-item=browser]')!;
   const aiGroup = browserNavigation.closest('.floe-settings-navigation__group')!;
   expect(aiGroup.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
-  expect([...aiGroup.querySelectorAll('[data-settings-nav-item]')].map(item => item.getAttribute('data-settings-nav-item'))).toEqual(['ai', 'browser', 'extensions']);
+  expect([...aiGroup.querySelectorAll('[data-settings-nav-item]')].map(item => item.getAttribute('data-settings-nav-item'))).toEqual(['ai', 'flower_permissions', 'browser', 'extensions']);
   expect(document.querySelector('[data-settings-nav-item=apps]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Apps & services');
   expect(browserNavigation.textContent).toBe('Browser and desktop');
   expect(document.querySelector('[data-floe-dialog-header]')?.textContent).toContain('Browser and desktop');
@@ -595,8 +663,8 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
   if (width < 768) {
     await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
     const options = [...document.querySelectorAll<HTMLElement>('[role=option]')].map(option => option.textContent?.trim());
-    const flower = options.indexOf('Models & permissions');
-    expect(options.slice(flower, flower + 3)).toEqual(['Models & permissions', 'Browser and desktop', 'Extensions']);
+    const flower = options.indexOf('Models');
+    expect(options.slice(flower, flower + 4)).toEqual(['Models', 'Permissions', 'Browser and desktop', 'Extensions']);
     await page.getByRole('option', { name: 'Browser and desktop', exact: true }).click();
   } else {
     await page.getByRole('searchbox', { name: 'Search settings', exact: true }).fill('computer use');

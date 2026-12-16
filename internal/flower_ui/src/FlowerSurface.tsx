@@ -65,6 +65,7 @@ import { flowerDirectoryDesktopStatus } from './modelDirectory';
 import {
   Input,
   StableText,
+  SegmentedControl,
   Tabs,
   Button,
   ConfirmDialog,
@@ -1058,6 +1059,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const settingsHost = useSettingsPanelHost();
   const [sidePanel, setSidePanel] = createSignal<FlowerSurfacePanel>('chat');
   const visiblePanel = () => companionCollapsed() || sidePanel() === 'settings' ? 'chat' : sidePanel();
+  const [showPermissions, setShowPermissions] = createSignal(false);
   const [settingsDialogPresent, setSettingsDialogPresent] = createSignal(false);
   const settingsPresent = () => settingsDialogPresent() || !!settingsHost?.present();
   let settingsRestoreFocus: HTMLElement | null = null;
@@ -7118,6 +7120,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const openSettings = () => {
     if (settingsHost) { settingsHost.open({ section: 'ai' }); return Promise.resolve(); }
+    setShowPermissions(false);
     if (sidePanel() !== 'settings') settingsRestoreFocus = deepActiveElement(document) as HTMLElement | null;
     setThreadNavigationOpen(false);
     closeSubagentOverlays();
@@ -17280,10 +17283,18 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       inert={!settingsDialogPresent()} aria-hidden={!settingsDialogPresent()}>
       <Show when={settingsOpened()}>
         {settingsReadNotice()}
-        <Show when={props.adapter.globalRules} keyed>{store => <FlowerGlobalRules store={store} copy={copy().settings} editable={settingsDialogPresent() && !surfaceReadOnly()} />}</Show>
+        <div class="flower-settings-switcher">
+          <SegmentedControl role="radiogroup" aria-label={copy().settings.title} size="sm"
+            value={showPermissions() ? 'permissions' : 'models'} onChange={value => setShowPermissions(value === 'permissions')}
+            options={[{ value: 'models', label: copy().settings.read.models }, { value: 'permissions', label: copy().settings.read.permissions }]} />
+        </div>
+        <Show when={props.adapter.globalRules} keyed>{store => <div hidden={showPermissions()} class="flower-settings-rules-slot">
+          <FlowerGlobalRules store={store} copy={copy().settings} editable={settingsDialogPresent() && !showPermissions() && !surfaceReadOnly()} />
+        </div>}</Show>
         <Suspense fallback={<div class="flower-settings-skeleton flower-loading-rows" aria-hidden="true"><span /><span /><span /><span /></div>}>
           <div inert={!settingsReady() || surfaceReadOnly()} aria-busy={settingsLoading()}>
           <FlowerSettingsSurface
+            permissions={showPermissions()}
             permissionOptions={permissionOptions()}
             modelFile={props.adapter.modelFile ? async command => { const result = await props.adapter.modelFile!(command); if (command.action === 'apply') await refreshSettingsForRevision(true); return result; } : undefined}
             onDiscoverModels={props.adapter.discoverProviderModels}

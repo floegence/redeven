@@ -1,7 +1,7 @@
 import { createContext, createEffect, createSignal, onCleanup, useContext } from 'solid-js';
 import type { SettingsSection } from './settingsSession';
 
-export type SettingsField = 'font' | 'theme' | 'history' | 'model' | 'provider' | 'proxy' | 'skills' | 'mcp' | 'plugins';
+export type SettingsField = 'font' | 'theme' | 'history' | 'model' | 'provider' | 'permissions' | 'proxy' | 'skills' | 'mcp' | 'plugins';
 type SearchTarget = { section: SettingsSection; field: SettingsField };
 
 export function createSettingsSearch(activeSection: () => SettingsSection | undefined) {

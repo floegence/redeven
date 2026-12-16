@@ -29,7 +29,7 @@ function createNavigation(props: NavigationProps) {
     const copy = settingsNavigationLocale[props.locale];
     const names: Record<SettingsField, string> = { ...copy, mcp: 'MCP' };
     const sections: Partial<Record<SettingsSection, SettingsField[]>> = {
-      appearance: ['font', 'theme'], terminal: ['font', 'history'], ai: ['model', 'provider'],
+      appearance: ['font', 'theme'], terminal: ['font', 'history'], ai: ['model', 'provider'], flower_permissions: ['permissions'],
       containers: ['proxy'], extensions: ['mcp', 'skills', 'plugins'],
     };
     return (section: SettingsSection) => (sections[section] ?? []).map(field => ({
@@ -45,7 +45,7 @@ function createNavigation(props: NavigationProps) {
     return fields()(section).find(entry => entry.aliases.some(alias => alias.toLocaleLowerCase(props.locale).includes(query)));
   };
   const select = (section: SettingsSection, text: string) => {
-    const field = match(section, text)?.field;
+    const field = section === 'flower_permissions' && text.trim() ? 'permissions' : match(section, text)?.field;
     props.select(section);
     search?.setRequest(field ? { section, field } : undefined);
   };

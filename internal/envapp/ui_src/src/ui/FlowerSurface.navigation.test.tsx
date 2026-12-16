@@ -565,6 +565,12 @@ describe('FlowerSurface navigation', () => {
     expect(runtime.querySelector('.flower-runtime-restart-divider')).toBeNull();
   });
 
+  function openPermissionSettings() {
+    const permissionPage = [...document.querySelectorAll<HTMLButtonElement>('.flower-settings-switcher button')].find(item => item.textContent === 'Permissions');
+    expect(permissionPage).toBeDefined();
+    permissionPage!.click();
+  }
+
   it('shows the Local AI Profile editor without a separate Flower enable switch', async () => {
     const surfaceAdapter = mutableSettingsAdapter(false);
     const runtime = renderSurfaceWithAdapter(surfaceAdapter);
@@ -575,7 +581,8 @@ describe('FlowerSurface navigation', () => {
 
     expect(document.querySelector<HTMLElement>('.flower-settings-title-feedback [role="status"]')?.style.visibility).toBe('hidden');
     expect(document.querySelector('.flower-settings-current-model')).toBeTruthy();
-    // The header names the surface; the body carries settings only.
+    expect(document.querySelector('.flower-settings-policy-card')).toBeNull();
+    openPermissionSettings();
     expect(document.querySelector('.flower-settings-dialog')?.textContent).toContain('Default permission');
 
     const fullAccessButton = Array.from(document.querySelectorAll('.flower-settings-policy-card'))
@@ -585,7 +592,7 @@ describe('FlowerSurface navigation', () => {
     await flush();
 
     expect(surfaceAdapter.saveDefaultPermission).toHaveBeenCalledTimes(1);
-    expect(document.querySelector('.flower-settings-title-feedback')?.textContent).toContain('Saved');
+    expect(document.querySelector('.flower-settings-policy-section [role=status]')?.textContent).toContain('Saved');
   }, 5000);
 
   it('coalesces rapid default permission changes to the latest selection', async () => {
@@ -601,6 +608,7 @@ describe('FlowerSurface navigation', () => {
 
     (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
     await flush();
+    openPermissionSettings();
     const permissionButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.flower-settings-policy-card'));
     permissionButtons.find((button) => button.textContent?.includes('Read only'))?.click();
     permissionButtons.find((button) => button.textContent?.includes('Full access'))?.click();
@@ -785,7 +793,7 @@ describe('FlowerSurface navigation', () => {
     await waitFor(() => Boolean(document.querySelector('.flower-settings-model-name')));
     expect(document.querySelector('.flower-settings-model-name')?.textContent).toBe('gpt-5.2');
     expect(document.querySelector('.flower-settings-model-provider')?.textContent).toBe('OpenAI');
-    expect(document.querySelector('.flower-settings-policy-card')).toBeTruthy();
+    expect(document.querySelector('.flower-settings-policy-card')).toBeNull();
     expect(document.querySelector('.flower-settings-providers-section')).toBeTruthy();
     expect(document.querySelector('.flower-settings-dialog')?.textContent).toContain('Add provider');
     expect(runtime.textContent).toContain('OpenAI');
