@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
+import { type Accessor, type Setter, For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 import { Button, ConfirmDialog, Dialog, Input, Select, Switch } from '@floegence/floe-webapp-core/ui';
 import { Plus, Refresh, Trash, Search, Package, Settings } from '@floegence/floe-webapp-core/icons';
 import { useFlowerExtensions } from './context';
@@ -11,10 +11,9 @@ import type { AgentPluginInstall, AgentPluginListing, AgentPluginOperation, Agen
 
 type PluginView = 'official' | 'installed' | 'discover';
 const componentKeys = pluginComponentKeys;
-export function AgentPluginsPanel() {
+export function AgentPluginsPanel({ listing, setListing }: { listing: Accessor<AgentPluginListing | undefined>; setListing: Setter<AgentPluginListing | undefined> }) {
   const ctx = useFlowerExtensions(); const api = ctx.plugins;
   const t = (key: string, params?: Record<string, string | number>) => ctx.i18n.t(key, params);
-  const [listing, setListing] = createSignal<AgentPluginListing>();
   const [busy, setBusy] = createSignal(''); const [error, setError] = createSignal(''); const [notice, setNotice] = createSignal('');
   const [view, setView] = createSignal<PluginView>('official');
   const [installedQuery, setInstalledQuery] = createSignal(''); const [discoveryQuery, setDiscoveryQuery] = createSignal('');

@@ -17,13 +17,15 @@ Interactive Env App roots may call `extension_query`/`extension_change`. Every c
 
 `redeven flower ext query|change --origin ORIGIN --target RUNTIME_ID`: one stdin JSON action over authenticated global Env App route. Direct/Gateway/Cloud name persistent Local Environment ID; Cloud must match active binding/namespace. Optional private `--session-file` binds cookie to exact origin. HTTPS except explicit loopback, no redirects. Reject wrong target before dispatch. `flower.extensions.v1` receipt identifies target/action; check original operation after unknown result. Native `.redevplugin` installs belong to App Center.
 
-Use host title when embedded, own title/Back standalone. Icon tabs support Arrow/Home/End and Settings search navigation. Lead with filters/actions, keep timestamps in details. Pair decorative 32px icons with names, preserving height. Exclude untrusted SVG and icon-only actions. [MCP configuration](../ai/mcp-runtime.md#configuration-and-identity) owns icon discovery/storage.
+Use host title when embedded, own title/Back standalone. Order tabs Plugins, Skills, MCP. Default to Plugins, honor explicit destinations and focus Settings search matches. Arrow/Home/End follow visual order. Mount each panel on first visit and retain drafts and filters. Lead with filters/actions, keep timestamps in details. Pair decorative 32px icons with names, preserving height. Exclude untrusted SVG and icon-only actions. [MCP configuration](../ai/mcp-runtime.md#configuration-and-identity) owns icon discovery/storage.
 
 ## Skills and MCP
 
 Chat/CLI writes managed Environment user root, excluding shared `~/.agents`. Require whole-file digests for manual edits. Keep imported/system/plugin Skills immutable. Pin public GitHub directory/commit in bounded snapshots without Git fallback, ambient credentials or overwrite. Load metadata on usable connections. Fence stale refresh. Browsing never installs.
 
-Use compact rows with independent controls and two columns when space allows. Expand a row for full descriptions and source details. Show MCP tool counts in the list and connection type, endpoint or command and tool descriptions in details. Edit local arguments one per line. Advanced name/ID defaults to Automatic via Runtime. Existing ID is selectable read-only. Add creates, Save edits. Explain local execution once only. Preserve failed drafts. Reopen resets disclosure.
+Group Skills by scope and MCP servers by transport. Show filtered counts and independent controls. Use two columns for multi-item groups on wide surfaces. Prefer supplied icons, then local artwork. Localize known system Skills by scope and name. Match the bundled CLI Skill by installation ID from the builtin listing. Preserve original instructions and identifiers in details and search. Presentation never changes model inputs.
+
+Show MCP tool counts and search by server or tool name. Expand for connection details, last check and tool descriptions. Edit local arguments one per line. Advanced name/ID defaults to Automatic via Runtime. Existing ID is selectable read-only. Add creates, Save edits. Explain local execution once only. Preserve failed drafts. Reopen resets disclosure.
 
 ## Agent Plugins
 

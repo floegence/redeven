@@ -1002,7 +1002,8 @@ it('opens all three extension catalogs for the current workflow only', async () 
   await page.getByRole('button', { name: 'Workflow settings', exact: true }).click();
   await page.getByRole('button', { name: 'Workflow extensions', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^Workflow extensions/ });
-  await expect.element(dialog.getByRole('tab', { name: 'Skills', exact: true })).toBeVisible();
+  await expect.element(dialog.getByRole('tab', { name: 'Plugins', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await dialog.getByRole('tab', { name: 'Skills', exact: true }).click();
   await dialog.getByRole('tab', { name: 'MCP', exact: true }).click();
   await dialog.getByRole('tab', { name: 'Plugins', exact: true }).click();
   await expect.poll(() => state.calls.filter(path => path.includes('/extensions/')).map(path => path.slice(path.indexOf('/workflows/'))).sort()).toEqual(expect.arrayContaining(['skills', 'mcp', 'agent-plugins'].map(area => `/workflows/flow/extensions/${area}`)));
@@ -1024,7 +1025,8 @@ it.each([1440, 390])('keeps workflow extensions aligned and reachable at %s', as
   const launcher = page.getByRole('button', { name: '当前流程的扩展', exact: true });
   await launcher.click();
   const dialog = page.getByRole('dialog', { name: /^当前流程的扩展/ });
-  await expect.element(dialog.getByRole('heading', { name: names[0], exact: true })).toBeVisible();
+  await dialog.getByRole('tab', { name: '技能', exact: true }).click();
+  await expect.element(dialog.getByRole('heading', { name: '自动化工作流', exact: true })).toBeVisible();
   await settleFloatingWindows();
   const frame = dialog.element().getBoundingClientRect();
   const list = dialog.element().querySelector('.flower-extension-list')!.getBoundingClientRect();

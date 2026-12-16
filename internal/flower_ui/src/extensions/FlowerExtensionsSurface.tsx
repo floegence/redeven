@@ -1,4 +1,4 @@
-import { Show, createEffect, createMemo, createSignal, createUniqueId, on, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, on, type JSX } from 'solid-js';
 import { Button, Tabs } from '@floegence/floe-webapp-core/ui';
 import { ChevronLeft, Package, Wand, Workflow } from '@floegence/floe-webapp-core/icons';
 import { FlowerExtensionsContext, type ExtensionI18n } from './context';
@@ -7,21 +7,24 @@ import { AgentPluginsPanel } from './AgentPluginsPanel';
 import { MCPPanel } from './MCPPanel';
 import type { FlowerExtensionsAdapter } from './types';
 import { useSettingsSearchTarget } from '../../../settings_ui/src/settingsSearch';
+import type { AgentPluginListing } from './agentPluginTypes';
 import './extensions.css';
 
-export function FlowerExtensionsSurface(props: { initialSection?: 'skills' | 'mcp' | 'plugins'; presentation?: 'standalone' | 'embedded' | 'dialog'; active?: boolean; adapter: FlowerExtensionsAdapter; i18n: ExtensionI18n; onBack?: () => void; headerTrailingActions?: JSX.Element }) {
-  const [tab, setTab] = createSignal<'skills' | 'mcp' | 'plugins'>(props.initialSection ?? 'skills');
-  const [mcpVisited, setMCPVisited] = createSignal(props.initialSection === 'mcp');
-  const [pluginsVisited, setPluginsVisited] = createSignal(props.initialSection === 'plugins');
+const sections = ['plugins', 'skills', 'mcp'] as const;
+type Section = typeof sections[number];
+
+export function FlowerExtensionsSurface(props: { initialSection?: Section; presentation?: 'standalone' | 'embedded' | 'dialog'; active?: boolean; adapter: FlowerExtensionsAdapter; i18n: ExtensionI18n; onBack?: () => void; headerTrailingActions?: JSX.Element }) {
+  const [tab, select] = createSignal<Section>(props.initialSection ?? sections[0]);
+  const [listing, setListing] = createSignal<AgentPluginListing>();
+  const cliAgentsID = createMemo(() => listing()?.items.find(item => item.source.type === 'builtin' && item.package.manifest.name === 'cli-agents')?.id);
   const [selectedPlugin, setSelectedPlugin] = createSignal({ id: '' });
   const [catalogRevision, setCatalogRevision] = createSignal(0);
   const id = createUniqueId();
   // IMPORTANT: Tabs may read items from event handlers. Allocate reactive icon
   // nodes under this component owner, never inside an event-time prop getter.
-  const tabs = createMemo(() => (['skills', 'mcp', 'plugins'] as const).map(value => ({ id: value, label: props.i18n.t(value), domId: `${id}-${value}-tab`, panelId: `${id}-${value}-panel`,
+  const tabs = createMemo(() => sections.map(value => ({ id: value, label: props.i18n.t(value), domId: `${id}-${value}-tab`, panelId: `${id}-${value}-panel`,
     icon: value === 'skills' ? <Wand class="size-4" aria-hidden="true" /> : value === 'mcp' ? <Workflow class="size-4" aria-hidden="true" /> : <Package class="size-4" aria-hidden="true" /> })));
-  const select = (value: 'skills' | 'mcp' | 'plugins') => { if (value === 'mcp') setMCPVisited(true); if (value === 'plugins') setPluginsVisited(true); setTab(value); };
-  for (const field of ['skills', 'mcp', 'plugins'] as const) {
+  for (const field of sections) {
     useSettingsSearchTarget('extensions', field, () => {
       if (!props.active || props.presentation !== 'embedded') return;
       select(field);
@@ -49,9 +52,16 @@ export function FlowerExtensionsSurface(props: { initialSection?: 'skills' | 'mc
         <Show when={props.presentation === 'embedded' && props.headerTrailingActions}><div class="flower-extensions-header-actions">{props.headerTrailingActions}</div></Show>
       </div>
       <div class="flower-extensions-content">
-        <div role="tabpanel" id={`${id}-skills-panel`} aria-labelledby={`${id}-skills-tab`} hidden={tab() !== 'skills'} inert={tab() !== 'skills'}><SkillsSection /></div>
-        <div role="tabpanel" id={`${id}-mcp-panel`} aria-labelledby={`${id}-mcp-tab`} hidden={tab() !== 'mcp'} inert={tab() !== 'mcp'}><Show when={mcpVisited()}><MCPPanel /></Show></div>
-        <div role="tabpanel" id={id + "-plugins-panel"} aria-labelledby={id + "-plugins-tab"} hidden={tab() !== 'plugins'} inert={tab() !== 'plugins'}><Show when={pluginsVisited()}><AgentPluginsPanel /></Show></div>
+        <For each={sections}>{section => {
+          // Mount on first visit, then retain drafts and filters across tab changes.
+          const visited = createMemo<boolean>(previous => previous || tab() === section, false);
+          return <div role="tabpanel" id={id + '-' + section + '-panel'} aria-labelledby={id + '-' + section + '-tab'} hidden={tab() !== section} inert={tab() !== section}>
+            <Show when={visited()}>
+              {section === 'plugins' ? <AgentPluginsPanel listing={listing} setListing={setListing} />
+                : section === 'skills' ? <SkillsSection cliAgentsID={cliAgentsID()} /> : <MCPPanel />}
+            </Show>
+          </div>;
+        }}</For>
       </div>
     </div>
   </FlowerExtensionsContext.Provider>;

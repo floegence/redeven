@@ -574,10 +574,21 @@ it('hides retained runtime root editors when the host closes and restores their 
 it('opens the requested project extension tab when settings are already mounted', async () => {
   mount('extensions');
   const current = () => document.querySelector('[data-testid="flower-extensions"] [role="tabpanel"]:not([hidden])')?.id;
-  await expect.poll(current).toMatch(/-skills-panel$/);
+  await expect.poll(current).toMatch(/-plugins-panel$/);
   for (const resource of ['mcp', 'plugins', 'skills']) {
     session.open({section:'extensions',resource});
     await expect.poll(current).toMatch(new RegExp(`-${resource}-panel$`));
+  }
+});
+it('opens and focuses the matching extension tab from settings search', async () => {
+  await page.viewport(1280, 850);
+  mount('appearance');
+  for (const name of ['Skills', 'MCP', 'Plugins']) {
+    await page.getByRole('searchbox', { name: 'Search settings', exact: true }).fill(name);
+    await page.getByRole('button', { name: /Extensions/ }).click();
+    const tab = page.getByRole('tab', { name, exact: true });
+    await expect.element(tab).toHaveAttribute('aria-selected', 'true');
+    await expect.element(tab).toHaveFocus();
   }
 });
 it('hides extension portals on invalid targets and restores the original draft', async () => {

@@ -3,20 +3,20 @@ import { Download, Plus, Refresh, Search, Wand } from '@floegence/floe-webapp-co
 import { Button, Input, Select, Checkbox } from '@floegence/floe-webapp-core/ui';
 import { ConfirmDialog, Dialog } from '@floegence/floe-webapp-core/ui';
 import { SettingsSection, FieldLabel, RowMenu } from './primitives';
-import { SkillsCatalogList, skillScope } from './SkillsCatalogList';
+import { SkillsCatalogList, skillScope, skillPresentation } from './SkillsCatalogList';
 import { useFlowerExtensions } from './context';
 import type { SkillCatalogEntry, SkillsCatalogResponse, SkillSourceItem, SkillGitHubValidateItem } from './types';
 const formatUnknownError = (error: unknown) => error instanceof Error ? error.message : String(error);
 import { SkillFilesDialog } from './SkillFilesDialog';
 
-export function SkillsSection() {
+export function SkillsSection(props: { cliAgentsID?: string }) {
   const ctx = useFlowerExtensions();
   const i18n = ctx.i18n;
   const [skillsData, setSkillsData] = createSignal<SkillsCatalogResponse | null>(null);
   const [sourcesData, setSourcesData] = createSignal<Record<string, SkillSourceItem>>({});
   const [skillsError, setSkillsError] = createSignal<string | null>(null);
   const [skillQuery, setSkillQuery] = createSignal('');
-  const [skillScopeFilter, setSkillScopeFilter] = createSignal<'all' | 'user' | 'user_agents' | 'system_bundle'>('all');
+  const [skillScopeFilter, setSkillScopeFilter] = createSignal<'all' | 'user' | 'user_agents' | 'system_bundle' | 'agent_plugin'>('all');
   const [skillsReloading, setSkillsReloading] = createSignal(false);
   const [skillsLoading, setSkillsLoading] = createSignal(false);
   const [skillToggleSaving, setSkillToggleSaving] = createSignal<Record<string, boolean>>({});
@@ -39,8 +39,9 @@ export function SkillsSection() {
     const scope = skillScopeFilter();
     return all.filter((s) => {
       if (scope !== 'all' && skillScope(s.scope) !== scope) return false;
-      if (q && !(s.name?.toLowerCase().includes(q) || s.description?.toLowerCase().includes(q) || s.path?.toLowerCase().includes(q))) return false;
-      return true;
+      if (!q) return true;
+      const display = skillPresentation(s, i18n, props.cliAgentsID);
+      return [s.name, s.description, s.path, display.title, display.summary].some(text => text?.toLowerCase().includes(q));
     });
   });
 
@@ -179,9 +180,9 @@ export function SkillsSection() {
                   aria-label={i18n.t('skillsSettings.searchLabel')} placeholder={i18n.t('skillsSettings.searchLabel')} title={i18n.t('skillsSettings.searchPlaceholder')} size="sm" class="w-full" disabled={!ctx.canInteract()} />
             </div>
             <Show when={!ctx.managedSkillsOnly}><div class="flower-extension-filter" title={skillScopeFilter() === 'all' ? i18n.t('skillsSettings.scopeAll') : undefined}>
-              <Select ariaLabel={i18n.t('skillsSettings.scopeLabel')} value={skillScopeFilter()} onChange={(v) => { if (v === 'all' || v === 'user' || v === 'user_agents' || v === 'system_bundle') setSkillScopeFilter(v); }}
+              <Select ariaLabel={i18n.t('skillsSettings.scopeLabel')} value={skillScopeFilter()} onChange={(v) => { if (v === 'all' || v === 'user' || v === 'user_agents' || v === 'system_bundle' || v === 'agent_plugin') setSkillScopeFilter(v); }}
                 disabled={!ctx.canInteract()}
-                options={[{ value: 'all', label: i18n.t('all') }, { value: 'system_bundle', label: i18n.t('skillsSettings.source.systemBundle') }, { value: 'user', label: i18n.t('skillsSettings.scopeUserRedeven') }, { value: 'user_agents', label: i18n.t('skillsSettings.scopeUserAgents') }]}
+                options={[{ value: 'all', label: i18n.t('all') }, { value: 'agent_plugin', label: i18n.t('plugins') }, { value: 'system_bundle', label: i18n.t('skillsSettings.source.systemBundle') }, { value: 'user', label: i18n.t('skillsSettings.scopeUserRedeven') }, { value: 'user_agents', label: i18n.t('skillsSettings.scopeUserAgents') }]}
                 class="w-full" />
             </div></Show>
         </Show>}
@@ -205,11 +206,11 @@ export function SkillsSection() {
         <div class="flower-extension-section-body">
           <Show when={!skillsCatalog() && skillsError()}><Button size="sm" variant="outline" disabled={!ctx.canInteract() || catalogBusy()} onClick={() => void refreshSkillsCatalog()}>{i18n.t('common.actions.retry')}</Button></Show>
           <Show when={skillsCatalog()?.skills.length === 0}>
-            <div class="flower-extension-empty"><span class="flower-extension-empty-icon"><Wand class="h-6 w-6" aria-hidden="true" /></span><h3>{i18n.t('skillEmpty')}</h3><div class="flower-extension-empty-actions"><Button size="sm" variant="outline" icon={Download} onClick={openInstallDialog} disabled={!canManage()}>{i18n.t('skillsSettings.installFromGitHub')}</Button><Button size="sm" icon={Plus} onClick={() => { setSkillCreateError(null); setSkillCreateOpen(true); }} disabled={!canManage()}>{i18n.t('skillsSettings.createSkill')}</Button></div></div>
+            <div class="flower-extension-empty"><span class="flower-extension-empty-icon"><Wand class="h-6 w-6" aria-hidden="true" /></span><h3>{i18n.t('skillEmpty')}</h3><p>{i18n.t('skillsHint')}</p><div class="flower-extension-empty-actions"><Button size="sm" variant="outline" icon={Download} onClick={openInstallDialog} disabled={!canManage()}>{i18n.t('skillsSettings.installFromGitHub')}</Button><Button size="sm" icon={Plus} onClick={() => { setSkillCreateError(null); setSkillCreateOpen(true); }} disabled={!canManage()}>{i18n.t('skillsSettings.createSkill')}</Button></div></div>
           </Show>
           <Show when={skillsCatalog()?.skills.length !== 0}>
           <SkillsCatalogList
-            skills={filteredSkills()} sources={skillSources()} loading={skillsLoading() && !skillsCatalog()}
+            skills={filteredSkills()} cliAgentsID={props.cliAgentsID} sources={skillSources()} loading={skillsLoading() && !skillsCatalog()}
             canInteract={ctx.canInteract()} canAdmin={canMutateCatalog()}
             toggleSaving={skillToggleSaving()} reinstalling={skillReinstalling()}
             onToggle={(entry, enabled) => { void toggleSkill(entry, enabled); }}

@@ -1,6 +1,14 @@
 // Shared Flower skill copy, migrated from the runtime settings catalogs.
 export const skillsMessages = {
   "en-US": {
+    "skillsSettings.apps": "Redeven app development",
+    "skillsSettings.appsSummary": "Create, test and package Redeven apps.",
+    "skillsSettings.automation": "Automation workflows",
+    "skillsSettings.automationSummary": "Design and edit workflow drafts on the canvas.",
+    "skillsSettings.environment": "Environment management",
+    "skillsSettings.environmentSummary": "Check status, manage environments and diagnose system issues.",
+    "skillsSettings.tessiven": "Tessiven canvases",
+    "skillsSettings.tessivenSummary": "Map services and dependencies on a business canvas.",
     "settingsDesign.skillRequestFailed": "The skill operation failed. Review the details and try again.",
     "skillsSettings.title": "Skills",
     "skillsSettings.loading": "Loading",
@@ -64,6 +72,14 @@ export const skillsMessages = {
     "settingsDesign.skillReinstallDescription": "Reinstall {name} from its recorded source? Local changes will be overwritten."
   },
   "zh-CN": {
+    "skillsSettings.apps": "Redeven 应用开发",
+    "skillsSettings.appsSummary": "创建、测试和打包 Redeven 应用",
+    "skillsSettings.automation": "自动化工作流",
+    "skillsSettings.automationSummary": "在画布上设计和修改自动化流程",
+    "skillsSettings.environment": "环境管理",
+    "skillsSettings.environmentSummary": "查看运行状态、启停环境并排查系统问题",
+    "skillsSettings.tessiven": "Tessiven 业务画布",
+    "skillsSettings.tessivenSummary": "绘制业务架构，梳理服务分布与依赖关系",
     "settingsDesign.skillRequestFailed": "技能操作失败，请查看详情后重试。",
     "skillsSettings.title": "技能",
     "skillsSettings.loading": "正在加载",
@@ -127,6 +143,14 @@ export const skillsMessages = {
     "settingsDesign.skillReinstallDescription": "从已记录的来源重新安装 {name}？本地修改将被覆盖。"
   },
   "zh-TW": {
+    "skillsSettings.apps": "Redeven 應用程式開發",
+    "skillsSettings.appsSummary": "建立、測試及封裝 Redeven 應用程式",
+    "skillsSettings.automation": "自動化工作流程",
+    "skillsSettings.automationSummary": "在畫布上設計及編輯自動化工作流程",
+    "skillsSettings.environment": "環境管理",
+    "skillsSettings.environmentSummary": "查看執行狀態、啟停環境並診斷系統問題",
+    "skillsSettings.tessiven": "Tessiven 業務畫布",
+    "skillsSettings.tessivenSummary": "繪製業務架構，釐清服務分布與相依關係",
     "settingsDesign.skillRequestFailed": "技能操作失敗，請查看詳細資訊後重試。",
     "skillsSettings.title": "技能",
     "skillsSettings.loading": "正在載入",
@@ -190,6 +214,14 @@ export const skillsMessages = {
     "settingsDesign.skillReinstallDescription": "從已記錄的來源重新安裝 {name}？本機修改將被覆寫。"
   },
   "de-DE": {
+    "skillsSettings.apps": "Redeven-App-Entwicklung",
+    "skillsSettings.appsSummary": "Redeven-Apps erstellen, testen und paketieren.",
+    "skillsSettings.automation": "Automatisierte Workflows",
+    "skillsSettings.automationSummary": "Workflow-Entwürfe auf der Arbeitsfläche gestalten und bearbeiten.",
+    "skillsSettings.environment": "Umgebungsverwaltung",
+    "skillsSettings.environmentSummary": "Status prüfen, Umgebungen verwalten und Systemprobleme analysieren.",
+    "skillsSettings.tessiven": "Tessiven-Diagramme",
+    "skillsSettings.tessivenSummary": "Dienste und Abhängigkeiten auf der Arbeitsfläche darstellen.",
     "settingsDesign.skillRequestFailed": "Die Skill-Aktion ist fehlgeschlagen. Prüfen Sie die Details und versuchen Sie es erneut.",
     "skillsSettings.title": "Fähigkeiten",
     "skillsSettings.loading": "Wird geladen",
@@ -253,6 +285,14 @@ export const skillsMessages = {
     "settingsDesign.skillReinstallDescription": "{name} aus der gespeicherten Quelle neu installieren? Lokale Änderungen werden überschrieben."
   },
   "es-ES": {
+    "skillsSettings.apps": "Desarrollo de aplicaciones de Redeven",
+    "skillsSettings.appsSummary": "Crea, prueba y empaqueta aplicaciones de Redeven.",
+    "skillsSettings.automation": "Flujos automatizados",
+    "skillsSettings.automationSummary": "Diseña y edita borradores de flujos de trabajo en el lienzo.",
+    "skillsSettings.environment": "Gestión de entornos",
+    "skillsSettings.environmentSummary": "Consulta el estado, gestiona los entornos y diagnostica problemas del sistema.",
+    "skillsSettings.tessiven": "Lienzos de Tessiven",
+    "skillsSettings.tessivenSummary": "Representa los servicios y sus dependencias en un lienzo de negocio.",
     "settingsDesign.skillRequestFailed": "La operación de la habilidad falló. Revisa los detalles e inténtalo de nuevo.",
     "skillsSettings.title": "Habilidades",
     "skillsSettings.loading": "Cargando",
@@ -317,6 +357,14 @@ export const skillsMessages = {
     "settingsDesign.skillReinstallDescription": "¿Reinstalar {name} desde su origen registrado? Se sobrescribirán los cambios locales."
   },
   "fr-FR": {
+    "skillsSettings.apps": "Développement d’applications Redeven",
+    "skillsSettings.appsSummary": "Créez, testez et empaquetez des applications Redeven.",
+    "skillsSettings.automation": "Flux automatisés",
+    "skillsSettings.automationSummary": "Concevez et modifiez des ébauches de flux sur le canevas.",
+    "skillsSettings.environment": "Gestion des environnements",
+    "skillsSettings.environmentSummary": "Vérifiez l’état des environnements, gérez-les et diagnostiquez les problèmes système.",
+    "skillsSettings.tessiven": "Canevas Tessiven",
+    "skillsSettings.tessivenSummary": "Cartographiez les services et leurs dépendances sur un canevas métier.",
     "settingsDesign.skillRequestFailed": "L’opération sur la compétence a échoué. Consultez les détails et réessayez.",
     "skillsSettings.title": "Compétences",
     "skillsSettings.loading": "Chargement",
@@ -381,6 +429,14 @@ export const skillsMessages = {
     "settingsDesign.skillReinstallDescription": "Réinstaller {name} depuis sa source enregistrée ? Les modifications locales seront écrasées."
   },
   "ja-JP": {
+    "skillsSettings.apps": "Redeven アプリ開発",
+    "skillsSettings.appsSummary": "Redeven アプリを作成、テスト、パッケージ化します。",
+    "skillsSettings.automation": "ワークフローの自動化",
+    "skillsSettings.automationSummary": "キャンバスでワークフローの下書きを設計、編集します。",
+    "skillsSettings.environment": "環境管理",
+    "skillsSettings.environmentSummary": "稼働状況を確認し、環境の起動や停止、システムの診断を行います。",
+    "skillsSettings.tessiven": "Tessiven 業務キャンバス",
+    "skillsSettings.tessivenSummary": "サービスの配置と依存関係を業務キャンバスに描きます。",
     "settingsDesign.skillRequestFailed": "スキルの操作に失敗しました。詳細を確認して再試行してください。",
     "skillsSettings.title": "スキル",
     "skillsSettings.loading": "読み込み中",
@@ -444,6 +500,14 @@ export const skillsMessages = {
     "settingsDesign.skillReinstallDescription": "記録されたソースから {name} を再インストールしますか？ローカルの変更は上書きされます。"
   },
   "ko-KR": {
+    "skillsSettings.apps": "Redeven 앱 개발",
+    "skillsSettings.appsSummary": "Redeven 앱을 만들고 테스트한 후 패키징합니다.",
+    "skillsSettings.automation": "워크플로 자동화",
+    "skillsSettings.automationSummary": "캔버스에서 워크플로 초안을 설계하고 편집합니다.",
+    "skillsSettings.environment": "환경 관리",
+    "skillsSettings.environmentSummary": "상태를 확인하고 환경을 관리하며 시스템 문제를 진단합니다.",
+    "skillsSettings.tessiven": "Tessiven 비즈니스 캔버스",
+    "skillsSettings.tessivenSummary": "캔버스에 서비스 구성과 의존 관계를 표시합니다.",
     "settingsDesign.skillRequestFailed": "스킬 작업에 실패했습니다. 세부 정보를 확인한 후 다시 시도하세요.",
     "skillsSettings.title": "스킬",
     "skillsSettings.loading": "로드 중",
@@ -507,6 +571,14 @@ export const skillsMessages = {
     "settingsDesign.skillReinstallDescription": "기록된 소스에서 {name}을(를) 다시 설치할까요? 로컬 변경 사항을 덮어씁니다."
   },
   "pt-BR": {
+    "skillsSettings.apps": "Desenvolvimento de apps Redeven",
+    "skillsSettings.appsSummary": "Crie, teste e empacote apps Redeven.",
+    "skillsSettings.automation": "Fluxos automatizados",
+    "skillsSettings.automationSummary": "Crie e edite rascunhos de fluxos de trabalho na tela.",
+    "skillsSettings.environment": "Gerenciamento de ambientes",
+    "skillsSettings.environmentSummary": "Confira o status, gerencie ambientes e diagnostique problemas do sistema.",
+    "skillsSettings.tessiven": "Telas do Tessiven",
+    "skillsSettings.tessivenSummary": "Mapeie serviços e dependências na tela de negócios.",
     "settingsDesign.skillRequestFailed": "A operação da habilidade falhou. Confira os detalhes e tente novamente.",
     "skillsSettings.title": "Habilidades",
     "skillsSettings.loading": "Carregando",
@@ -571,6 +643,14 @@ export const skillsMessages = {
     "settingsDesign.skillReinstallDescription": "Reinstalar {name} a partir da origem registrada? As alterações locais serão sobrescritas."
   },
   "ru-RU": {
+    "skillsSettings.apps": "Разработка приложений Redeven",
+    "skillsSettings.appsSummary": "Создавайте, тестируйте и упаковывайте приложения Redeven.",
+    "skillsSettings.automation": "Автоматизация процессов",
+    "skillsSettings.automationSummary": "Создавайте и редактируйте черновики процессов на холсте.",
+    "skillsSettings.environment": "Управление средами",
+    "skillsSettings.environmentSummary": "Проверяйте состояние сред, управляйте ими и выявляйте системные проблемы.",
+    "skillsSettings.tessiven": "Холсты Tessiven",
+    "skillsSettings.tessivenSummary": "Отображайте сервисы и их зависимости на бизнес-холсте.",
     "settingsDesign.skillRequestFailed": "Операция с навыком не выполнена. Проверьте подробности и повторите попытку.",
     "skillsSettings.title": "Навыки",
     "skillsSettings.loading": "Загрузка",

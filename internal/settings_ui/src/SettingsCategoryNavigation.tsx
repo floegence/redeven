@@ -30,7 +30,7 @@ function createNavigation(props: NavigationProps) {
     const names: Record<SettingsField, string> = { ...copy, mcp: 'MCP' };
     const sections: Partial<Record<SettingsSection, SettingsField[]>> = {
       appearance: ['font', 'theme'], terminal: ['font', 'history'], ai: ['model'], flower_providers: ['provider'], flower_permissions: ['permissions'],
-      containers: ['proxy'], extensions: ['mcp', 'skills', 'plugins'],
+      containers: ['proxy'], extensions: ['plugins', 'skills', 'mcp'],
     };
     return (section: SettingsSection) => (sections[section] ?? []).map(field => ({
       field, label: names[field], aliases: [names[field], field, ...(field === 'provider' ? ['API key', 'OpenAI', 'Anthropic', 'GPT', 'Claude', 'DeepSeek'] : [])],

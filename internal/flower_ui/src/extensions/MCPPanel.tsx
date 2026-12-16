@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 import { Button, ConfirmDialog, Dialog, Input, Select, Switch } from '@floegence/floe-webapp-core/ui';
-import { Pencil, Plus, Refresh, Search, Trash, Workflow } from '@floegence/floe-webapp-core/icons';
+import { Package, Pencil, Plus, Refresh, Search, Trash, Workflow } from '@floegence/floe-webapp-core/icons';
 import { useFlowerExtensions } from './context';
 import { retainEqualValue } from '../presentationIdentity';
 import { SettingsPill, SettingsSection, SettingsList, SettingRow, RowMenu } from './primitives';
@@ -47,7 +47,12 @@ export function MCPPanel() {
     catch { if (!disposed && authorization()?.id === current.id) setAuthError(true); }
   }
   const canManage = () => ctx.canInteract() && ctx.canAdmin() && !busy();
-  const filtered = createMemo(() => (catalog()?.servers ?? []).filter(server => (!enabledOnly() || server.enabled) && `${server.name} ${server.id} ${server.url ?? server.command ?? ''}`.toLowerCase().includes(query().trim().toLowerCase())));
+  const filtered = createMemo(() => {
+    const term = query().trim().toLowerCase();
+    return (catalog()?.servers ?? []).filter(server => (!enabledOnly() || server.enabled) && (!term
+      || [server.name, server.id, server.url, server.command].some(text => text?.toLowerCase().includes(term))
+      || server.tools.some(tool => tool.name.toLowerCase().includes(term))));
+  });
   const failure = (error: unknown) => { const message = error instanceof Error ? error.message : String(error); return message.includes('MCP_WORKSPACE_UNAVAILABLE') ? t('workspaceUnavailable') : message; };
   async function reload() {
     if (!ctx.canInteract() || busy()) return;
@@ -103,14 +108,17 @@ export function MCPPanel() {
     catch (error) { setDeleteError(failure(error)); } finally { setBusy(''); }
   }
   return <>
-    <SettingsSection title={t('mcp')} filters={<Show when={!!catalog()?.servers.length}><div class="flower-extension-search"><Input leftIcon={<Search class="h-4 w-4" aria-hidden="true" />} type="search" aria-label={t('search')} placeholder={t('search')} value={query()} onInput={event => setQuery(event.currentTarget.value)} /></div><Select aria-label={t('skillsSettings.enabled')} value={enabledOnly() ? 'enabled' : 'all'} onChange={value => setEnabledOnly(value === 'enabled')} options={[{ value: 'all', label: t('all') }, { value: 'enabled', label: t('enabledOnly') }]} /></Show>} actions={<><Button size="icon" variant="ghost" icon={Refresh} aria-label={t('skillsSettings.reload')} title={t('skillsSettings.reload')} loading={busy() === 'load'} disabled={!ctx.canInteract() || Boolean(busy())} onClick={() => void reload()} /><Show when={!!catalog()?.servers.length}><Button size="sm" icon={Plus} disabled={!canManage()} onClick={() => open(null)}>{t('add')}</Button></Show></>}>
+    <SettingsSection title={t('mcp')} filters={<Show when={!!catalog()?.servers.length}><div class="flower-extension-search"><Input leftIcon={<Search class="h-4 w-4" aria-hidden="true" />} type="search" size="sm" aria-label={t('search')} placeholder={t('search')} value={query()} onInput={event => setQuery(event.currentTarget.value)} /></div><div class="flower-extension-filter"><Select class="w-full" ariaLabel={t('skillsSettings.enabled')} value={enabledOnly() ? 'enabled' : 'all'} onChange={value => setEnabledOnly(value === 'enabled')} options={[{ value: 'all', label: t('all') }, { value: 'enabled', label: t('enabledOnly') }]} /></div></Show>} actions={<><Button size="icon" variant="ghost" icon={Refresh} aria-label={t('skillsSettings.reload')} title={t('skillsSettings.reload')} loading={busy() === 'load'} disabled={!ctx.canInteract() || Boolean(busy())} onClick={() => void reload()} /><Show when={!!catalog()?.servers.length}><Button size="sm" icon={Plus} disabled={!canManage()} onClick={() => open(null)}>{t('add')}</Button></Show></>}>
       <Show when={error()}><div class="flower-extension-error" role="alert">{error()}<Button size="sm" variant="outline" disabled={Boolean(busy())} onClick={() => void reload()}>{t('common.actions.retry')}</Button></div></Show>
       <Show when={notice()}><p class="flower-extension-notice" role="status">{notice()}</p></Show>
       <Show when={!catalog() && busy()}><div class="flower-extension-skeleton" role="status" aria-label={t('loading')}><span /><span /><span /></div></Show>
-      <Show when={catalog()?.servers.length} fallback={<Show when={catalog()}><div class="flower-extension-empty"><span class="flower-extension-empty-icon"><Workflow class="h-6 w-6" aria-hidden="true" /></span><h3>{t('emptyMcp')}</h3><Button size="sm" variant="outline" icon={Plus} disabled={!canManage()} onClick={() => open(null)}>{t('add')}</Button></div></Show>}>
-        <SettingsList><For each={filtered()}>{server => <SettingRow title={server.name} description={server.transport === 'http' ? server.url ?? '' : server.command ?? ''}
-          icon={<ExtensionIcon identity={`mcp:${server.id}`} name={server.name} icons={server.icons} />}
-          metadata={<><span class="flower-extension-source">{ctx.i18n.tn('tools', server.tools.length)}</span><SettingsPill tone={server.enabled ? 'success' : 'default'}>{t(server.enabled ? 'enabled' : 'disabled')}</SettingsPill></>}
+      <Show when={catalog()?.servers.length} fallback={<Show when={catalog()}><div class="flower-extension-empty"><span class="flower-extension-empty-icon"><Workflow class="h-6 w-6" aria-hidden="true" /></span><h3>{t('emptyMcp')}</h3><p>{t('mcpHint')}</p><Button size="sm" icon={Plus} disabled={!canManage()} onClick={() => open(null)}>{t('add')}</Button></div></Show>}>
+        <SettingsList items={filtered()} groupBy={server => server.transport} groupLabel={type => t(type === 'http' ? 'remote' : 'local')}>{server => <SettingRow title={server.name} description={server.transport === 'http' ? server.url ?? '' : server.command ?? ''}
+          icon={<ExtensionIcon identity={`mcp:${server.id}`} name={server.name} icons={server.icons} glyph={server.transport} />}
+          metadata={<>
+            <span class="flower-extension-tool-count"><Package aria-hidden="true" class="size-3.5" />{ctx.i18n.tn('tools', server.tools.length)}</span>
+            <Show when={server.plugin_id || !server.enabled}><SettingsPill tone={server.enabled ? 'success' : 'default'}>{t(server.enabled ? 'enabled' : 'disabled')}</SettingsPill></Show>
+          </>}
           control={<Show when={!server.plugin_id} fallback={<Button size="sm" variant="outline" onClick={() => ctx.openPlugin?.(server.plugin_id!)}>{t('plugins.manage')}</Button>}><>
             <Button size="icon" variant="ghost" icon={Pencil} aria-label={`${t('edit')}: ${server.name}`} title={t('edit')} disabled={!canManage()} onClick={() => open(server)} />
             <RowMenu name={server.name} busy={busy() === server.id} items={[
@@ -122,12 +130,16 @@ export function MCPPanel() {
           </></Show>}>
           <Show when={busy() === server.id}><p role="status" class="sr-only">{t('loading')}</p></Show>
           <dl class="flower-extension-facts">
-            <dt>{t('transport')}</dt><dd>{t(server.transport === 'http' ? 'remote' : 'local')}</dd>
+            <dt>{t(server.transport === 'http' ? 'endpoint' : 'command')}</dt><dd><code>{server.transport === 'http' ? server.url : server.command}</code></dd>
+            <dt>{t('identifier')}</dt><dd><code>{server.id}</code></dd>
             <Show when={server.working_directory}><dt>{t('workspaceTitle')}</dt><dd><code>{server.working_directory}</code></dd></Show>
           </dl>
-          <Show when={server.checked_at}><p class="flower-extension-updated">{t('checked', { time: ctx.i18n.dateTime(server.checked_at) })}</p></Show>
+          <div class="flower-extension-tool-header">
+            <strong>{ctx.i18n.tn('tools', server.tools.length)}</strong>
+            <Show when={server.checked_at}><span class="flower-extension-updated">{t('checked', { time: ctx.i18n.dateTime(server.checked_at) })}</span></Show>
+          </div>
           <Show when={server.tools.length}><div class="flower-extension-tools"><For each={server.tools}>{tool => <div><code>{tool.name}</code><p>{tool.description}</p></div>}</For></div></Show>
-        </SettingRow>}</For></SettingsList>
+        </SettingRow>}</SettingsList>
         <Show when={!filtered().length}><div class="flower-extension-empty"><h3>{t('noResults')}</h3><Button variant="ghost" onClick={() => { setQuery(''); setEnabledOnly(false); }}>{t('clear')}</Button></div></Show>
       </Show>
     </SettingsSection>

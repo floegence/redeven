@@ -61,8 +61,14 @@ async function mount(width = 1280, dark = false, locale = 'en-US', empty = false
   dispose = render(() => <FloeProvider config={{ theme: { storageKey: 'extensions-test-theme', defaultTheme: dark ? 'dark' : 'light' } }}><ThemeObserver /><FlowerExtensionsSurface presentation={embedded ? 'embedded' : 'standalone'} active={active()} adapter={state.adapter} i18n={extensionI18n(locale)} onBack={onBack} /></FloeProvider>, host);
   theme.setTheme(dark ? 'dark' : 'light');
   await expect.poll(() => document.documentElement.classList.contains('dark')).toBe(dark);
-  await expect.poll(() => state.adapter.listSkills).toHaveBeenCalled();
+  await expect.poll(() => state.adapter.plugins.list).toHaveBeenCalled();
   return { ...state, setActive, onBack };
+}
+async function mountSkills(...args: Parameters<typeof mount>) {
+  const state = await mount(...args);
+  await page.getByRole('tab', { name: extensionI18n(args[2]).t('skills'), exact: true }).click();
+  await expect.poll(() => state.adapter.listSkills).toHaveBeenCalled();
+  return state;
 }
 function noOverflow() {
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth + 1);
@@ -112,7 +118,8 @@ it('separates primary tabs from the page title and keeps plugin empty state conc
   const header = host.querySelector<HTMLElement>('.flower-extensions-header')!;
   const navigation = host.querySelector<HTMLElement>('.flower-extensions-tabs')!;
   expect(navigation.getBoundingClientRect().top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
-  await page.getByRole('tab', { name: '插件', exact: true }).click();
+  expect([...navigation.querySelectorAll('[role=tab]')].map(tab => tab.textContent?.trim())).toEqual(['插件', '技能', 'MCP']);
+  await expect.element(page.getByRole('tab', { name: '插件', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => host.querySelector('.flower-plugin-empty')).not.toBeNull();
   const panel = host.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')!;
   expect(panel.querySelector('h2')).toBeNull();
@@ -135,8 +142,7 @@ it('hides discovery until a catalog is configured', async () => {
   await expect.element(page.getByRole('button', { name: 'Install plugin', exact: true })).toBeVisible();
 });
 
-function bundledPlugin(adapter: FlowerExtensionsAdapter, upgrading = false) {
-  let installed = upgrading;
+function bundledPlugin(adapter: FlowerExtensionsAdapter, upgrading = false, installed = upgrading) {
   const pkg = { manifest: { name: 'cli-agents', version: '1.1.0', description: 'Delegate a task to an installed CLI agent.' }, skills: [{ key: 'skill:cli-agents', name: 'cli-agents', description: 'Delegate a one-shot task.', path: 'skills/cli-agents/SKILL.md' }], mcp: {}, diagnostics: [] };
   const install = { id: 'official-install-1', revision: 1, source: { type: 'builtin' as const, repository: 'floegence/agent-plugins', path: 'plugins/cli-agents' }, digest: 'a'.repeat(64), package: pkg, enabled: true, components: { 'skill:cli-agents': { enabled: true } } };
   const previous = { ...pkg, manifest: { ...pkg.manifest, version: '1.0.0' } };
@@ -242,8 +248,78 @@ it('keeps the offline official gallery available after a catalog fails on a narr
   noOverflow();
 });
 
+it.each([false, true])('groups the embedded library and searches localized and technical names (dark=%s)', async dark => {
+  const { t } = extensionI18n('zh-CN');
+  const mode = dark ? 'dark' : 'light';
+  const names = ['redeven-app-authoring', 'redeven-automation-authoring', 'redeven-environment', 'redeven-tessiven'];
+  const originals = names.map(name => ({ ...skills[1], scope: 'system_bundle', name, id: name, path: '/skills/' + name + '/SKILL.md', description: 'Instructions for ' + name }));
+  const { adapter } = await mount(780, dark, 'zh-CN', false, 0, api => {
+    bundledPlugin(api, false, true);
+    vi.mocked(api.listSkills).mockResolvedValue({ catalog_version: 1, skills: [
+      { ...skills[0], scope: 'agent_plugin', plugin_id: 'official-install-1', plugin_name: 'cli-agents', name: 'cli-agents@official-install-1/cli-agents' },
+      ...originals,
+      { ...skills[0], scope: 'user_agents', id: 'review-user', icons: [{ src: suppliedSkillIcon }], description: '检查代码变更，标出潜在的回归问题' },
+      { ...skills[2], description: '将复杂的技术内容整理成易读的文档' },
+    ] });
+    vi.mocked(api.listMCP).mockResolvedValue({ servers: [
+      { ...server, name: '团队工作区', icons: [{ src: suppliedMCPIcon(dark) }], tools: [{ name: 'find_document', description: '在工作区中搜索文档。' }, { name: 'create_task', description: '创建任务并指定负责人和截止时间。' }] },
+      { ...server, name: '项目文档', id: 'docs', url: 'https://docs.example.com/mcp', tools: [{ name: 'find_reference', description: 'Search the project reference.' }] },
+      { ...server, name: '本地文件', id: 'files', transport: 'stdio', command: 'workspace-mcp', url: undefined, tools: [] },
+      { ...server, name: '版本管理', id: 'git', transport: 'stdio', command: 'git-mcp', url: undefined, enabled: false, tools: [] },
+    ] });
+  }, true);
+  host.style.padding = '18px';
+  expect(adapter.listSkills).not.toHaveBeenCalled();
+  await page.getByRole('tab', { name: '技能', exact: true }).click();
+  await expect.element(page.getByText(t('plugins.cliAgentsSkill'), { exact: true })).toBeVisible();
+  const groups = () => [...host.querySelectorAll('[role=tabpanel]:not([hidden]) .flower-extension-group')];
+  expect(groups().map(group => group.querySelectorAll('article').length)).toEqual([1, 4, 2]);
+  const glyphs = groups()[1].querySelectorAll('.flower-extension-icon svg');
+  expect(new Set([...glyphs].map(svg => svg.innerHTML)).size).toBe(4);
+  noOverflow();
+  await page.screenshot({ path: '__screenshots__/flower-extensions/library-skills-' + mode + '.png' });
+  const scope = page.getByRole('combobox', { name: t('skillsSettings.scopeLabel') });
+  await scope.click();
+  await page.getByRole('option', { name: t('plugins'), exact: true }).click();
+  expect(groups()).toHaveLength(1);
+  await expect.element(page.getByRole('heading', { name: 'cli-agents', exact: true })).toBeVisible();
+  await scope.click();
+  await page.getByRole('option', { name: t('all'), exact: true }).click();
+  const search = page.getByRole('textbox', { name: '搜索' });
+  for (const term of ['自动化工作流', 'redeven-automation-authoring', '在画布上']) {
+    await search.fill(term);
+    expect(groups()).toHaveLength(1);
+    await expect.element(page.getByRole('heading', { name: '自动化工作流', exact: true })).toBeVisible();
+  }
+  await page.getByRole('button', { name: t('details', { name: '自动化工作流' }) }).click();
+  await expect.element(page.getByText(names[1], { exact: true })).toBeVisible();
+  await expect.element(page.getByText(originals[1].description, { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'MCP', exact: true }).click();
+  await page.getByRole('button', { name: t('details', { name: '团队工作区' }) }).click();
+  expect(groups().map(group => group.querySelectorAll('article').length)).toEqual([2, 2]);
+  await expect.element(page.getByText('find_document', { exact: true })).toBeVisible();
+  noOverflow();
+  await page.screenshot({ path: '__screenshots__/flower-extensions/library-mcp-' + mode + '.png' });
+  await page.getByRole('searchbox', { name: t('search') }).fill('find_document');
+  expect(groups()).toHaveLength(1);
+  expect(groups()[0].querySelectorAll('article')).toHaveLength(1);
+  await expect.element(page.getByText('find_document', { exact: true })).toBeVisible();
+  expect(adapter.plugins.catalog).not.toHaveBeenCalled();
+});
+
+it('keeps third-party descriptions for names shared with bundled skills', async () => {
+  await mountSkills(740, false, 'en-US', false, 0, api => {
+    bundledPlugin(api, false, true);
+    vi.mocked(api.listSkills).mockResolvedValue({ catalog_version: 1, skills: [
+      { ...skills[0], name: 'redeven-environment' },
+      { ...skills[1], scope: 'agent_plugin', plugin_id: 'custom', plugin_name: 'cli-agents', name: 'cli-agents@custom/cli-agents' },
+    ] });
+  }, true);
+  for (const skill of skills.slice(0, 2)) await expect.element(page.getByText(skill.description, { exact: true })).toBeVisible();
+});
+
 it('gives every entry a compact, stable identity icon across filtering and tabs', async () => {
-  await mount();
+  await mountSkills();
   await expect.element(page.getByRole('heading', { name: 'code-review', exact: true })).toBeVisible();
   const first = host.querySelector<HTMLElement>('.flower-extension-icon');
   expect(first).not.toBeNull();
@@ -259,12 +335,12 @@ it('gives every entry a compact, stable identity icon across filtering and tabs'
   await expect.element(page.getByRole('heading', { name: 'Workspace tools', exact: true })).toBeVisible();
   const icons = host.querySelectorAll('[role="tabpanel"]:not([hidden]) .flower-extension-icon');
   expect(icons).toHaveLength(2);
-  expect(icons[0].textContent).toBe('WT');
-  expect(icons[1].textContent).toBe('LW');
+  expect(icons[0].querySelector('svg')).not.toBeNull();
+  expect(icons[1].querySelector('svg')?.innerHTML).not.toBe(icons[0].querySelector('svg')?.innerHTML);
 });
 
 it.each([false, true])('uses supplied skill and MCP icons and reacts to theme changes (dark=%s)', async dark => {
-  await mount(1280, dark, 'en-US', false, 0, adapter => {
+  await mountSkills(1280, dark, 'en-US', false, 0, adapter => {
     vi.mocked(adapter.listSkills).mockResolvedValue({ catalog_version: 1, skills: [{ ...skills[0], icons: [{ src: suppliedSkillIcon }] }, ...skills.slice(1)] });
     vi.mocked(adapter.listMCP).mockResolvedValue({ servers: [{ ...server, icons: [{ src: suppliedMCPIcon(false), theme: 'light' }, { src: suppliedMCPIcon(true), theme: 'dark' }] }] });
   });
@@ -287,7 +363,7 @@ it.each([false, true])('uses supplied skill and MCP icons and reacts to theme ch
 });
 
 it('falls back on unavailable, malformed, or mismatched icons without hiding an entry', async () => {
-  await mount(390, false, 'en-US', false, 0, adapter => {
+  await mountSkills(390, false, 'en-US', false, 0, adapter => {
     vi.mocked(adapter.listSkills).mockResolvedValue({ catalog_version: 1, skills: [
       { ...skills[0], icons: [{ src: 'data:image/png;base64,aW52YWxpZA==' }] },
       { ...skills[1], icons: [{ src: 'https://example.com/track.svg' }] },
@@ -307,7 +383,7 @@ it('falls back on unavailable, malformed, or mismatched icons without hiding an 
 });
 
 it.each([[1280, false, 'en-US'], [1280, true, 'en-US'], [390, false, 'zh-CN'], [390, true, 'de-DE']] as const)('renders both tabs without overflow at %ipx (dark=%s, locale=%s)', async (width, dark, locale) => {
-  await mount(width, dark, locale);
+  await mountSkills(width, dark, locale);
   await expect.element(page.getByRole('heading', { name: 'code-review', exact: true })).toBeVisible();
   noOverflow();
   expect(host.querySelector('.flower-extension-disclosure')).toHaveAttribute('aria-expanded', 'false');
@@ -320,7 +396,7 @@ it.each([[1280, false, 'en-US'], [1280, true, 'en-US'], [390, false, 'zh-CN'], [
 });
 
 it('retains filters across keyboard tab changes and keeps row actions keyboard accessible', async () => {
-  const state = await mount();
+  const state = await mountSkills();
   await page.getByRole('textbox', { name: 'Search', exact: true }).fill('code-review');
   await page.getByRole('button', { name: 'More actions: code-review', exact: true }).click();
   await expect.element(page.getByRole('menuitem', { name: 'Reinstall', exact: true })).toBeVisible();
@@ -330,7 +406,7 @@ it('retains filters across keyboard tab changes and keeps row actions keyboard a
   await tab.click(); await userEvent.keyboard('{ArrowRight}');
   await expect.element(page.getByRole('tab', { name: 'MCP', exact: true })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('searchbox', { name: 'Search servers' }).fill('workspace');
-  await page.getByRole('tab', { name: 'MCP', exact: true }).click(); await userEvent.keyboard('{Home}');
+  await page.getByRole('tab', { name: 'MCP', exact: true }).click(); await userEvent.keyboard('{ArrowLeft}');
   await expect.element(page.getByRole('textbox', { name: 'Search', exact: true })).toHaveValue('code-review');
   expect(state.adapter.listSkills).toHaveBeenCalledTimes(1);
   await page.getByRole('button', { name: 'Browse: code-review', exact: true }).click();
@@ -432,7 +508,7 @@ it('retains a failed connection-only draft for retry and resets advanced options
 });
 
 it.each(['cancel', 'close', 'escape', 'install'])('resets a validated skill import after %s and retains it on a temporary category switch', async action => {
-  const state = await mount();
+  const state = await mountSkills();
   const { t } = extensionI18n('en-US');
   vi.mocked(state.adapter.validateSkillImport).mockResolvedValue({ resolved: [{ name: 'project', description: 'Project skill', repo: 'example/tools', ref: 'main', repo_path: 'project', target_dir: '/skills/project', target_skill_path: '/skills/project/SKILL.md', already_exists: true }] });
   const open = page.getByRole('button', { name: t('skillsSettings.installFromGitHub'), exact: true });
@@ -514,7 +590,7 @@ it('keeps disabled servers disabled when edited and never fills saved credential
 });
 
 it('keeps management read-only while allowing browsing and tab navigation', async () => {
-  const state = await mount(); state.setAdmin(false);
+  const state = await mountSkills(); state.setAdmin(false);
   await expect.element(page.getByRole('button', { name: 'Create Skill', exact: true })).toBeDisabled();
   await expect.element(page.getByRole('button', { name: 'Browse: code-review', exact: true }).first()).not.toBeDisabled();
   await page.getByRole('tab', { name: 'MCP', exact: true }).click();
@@ -525,7 +601,7 @@ it('keeps management read-only while allowing browsing and tab navigation', asyn
 });
 
 it('offers clear first-use actions for an empty library', async () => {
-  await mount(390, false, 'en-US', true);
+  await mountSkills(390, false, 'en-US', true);
   await expect.element(page.getByRole('heading', { name: 'No skills yet', exact: true })).toBeVisible();
   const skillsDrawing = host.querySelector('[role="tab"][id$="-skills-tab"] svg')?.innerHTML;
   expect(skillsDrawing).toBeTruthy();
@@ -556,7 +632,7 @@ it.each([1280, 960])('shows at least nine complete entries at %ipx for large lib
 
 
 it('discloses full descriptions and tool details without expanding neighboring rows', async () => {
-  await mount(390);
+  await mountSkills(390);
   const description = host.querySelector<HTMLElement>('.flower-extension-identity p')!;
   expect(description.scrollWidth).toBeGreaterThan(description.clientWidth);
   expect(description.title).toBe(skills[0].description);
@@ -606,7 +682,7 @@ it.each([320, 390])('keeps compact rows usable with touch input at %ipx', async 
 });
 
 it('previews packages without execution, installs disabled, and retains filters across tabs', async () => {
-  const state = await mount();
+  const state = await mountSkills();
   await page.getByRole('tab', { name: 'Plugins', exact: true }).click();
   await page.getByRole('button', { name: 'Install plugin', exact: true }).click();
   await page.getByRole('textbox', { name: 'GitHub repository', exact: true }).fill('example/tools');
@@ -705,12 +781,12 @@ it('preserves keyboard tab navigation and focus in the separate primary bar', as
   await mount(390);
   await page.getByRole('tab', { name: 'Skills', exact: true }).click();
   await userEvent.keyboard('{End}');
-  await expect.element(page.getByRole('tab', { name: 'Plugins', exact: true })).toHaveFocus();
-  await expect.element(page.getByRole('tab', { name: 'Plugins', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await userEvent.keyboard('{ArrowLeft}');
   await expect.element(page.getByRole('tab', { name: 'MCP', exact: true })).toHaveFocus();
-  await userEvent.keyboard('{Home}');
+  await expect.element(page.getByRole('tab', { name: 'MCP', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await userEvent.keyboard('{ArrowLeft}');
   await expect.element(page.getByRole('tab', { name: 'Skills', exact: true })).toHaveFocus();
+  await userEvent.keyboard('{Home}');
+  await expect.element(page.getByRole('tab', { name: 'Plugins', exact: true })).toHaveFocus();
   expect(host.querySelectorAll('[role="tabpanel"]:not([hidden])')).toHaveLength(1);
 });
 
@@ -871,7 +947,7 @@ it('retries failed catalogs without hiding installed management and respects rea
 it('removes the final custom source and hides discovery without losing plugin management', async () => {
   const state = await mount(390);
   await state.adapter.plugins.addSource({ url: 'https://example.com/plugins.json', revision: 1 });
-  await page.getByRole('tab', { name: 'Plugins', exact: true }).click();
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
   await page.getByRole('button', { name: 'Discover', exact: true }).click();
   await expect.element(page.getByRole('heading', { name: 'review-tools', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Manage sources', exact: true }).click();
@@ -921,13 +997,13 @@ it('retains failed source input and keeps the source dialog within a narrow view
 
 it('fits localized skill controls and keeps secondary actions available in narrow settings', async () => {
   const { t } = extensionI18n('de-DE');
-  const state = await mount(320, true, 'de-DE', false, 0, adapter => {
+  const state = await mountSkills(320, true, 'de-DE', false, 0, adapter => {
     vi.mocked(adapter.listSkills).mockResolvedValue({ catalog_version: 2, skills: [{ ...skills[0], scope: 'agent_plugin', plugin_id: 'install-1', plugin_name: 'review-tools' }] });
   }, true);
   const manage = page.getByRole('button', { name: t('plugins.manage'), exact: true });
   await expect.element(manage).toBeVisible();
   expect(manage.element().scrollWidth).toBeLessThanOrEqual(manage.element().clientWidth + 1);
-  const toolbar = host.querySelector<HTMLElement>('.flower-extension-toolbar')!;
+  const toolbar = host.querySelector<HTMLElement>('[role=tabpanel]:not([hidden]) .flower-extension-toolbar')!;
   expect(toolbar.getBoundingClientRect().height).toBeLessThan(110);
   noOverflow();
   const menu = page.getByRole('button', { name: t('actions', { name: t('skillsSettings.title') }), exact: true });

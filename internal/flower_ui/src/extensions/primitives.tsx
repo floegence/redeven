@@ -1,4 +1,4 @@
-import { Show, createSignal, createUniqueId, type JSX } from 'solid-js';
+import { For, Show, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
 import { Dropdown, FeedbackIndicator, type DropdownItem, type FeedbackIndicatorEntry } from '@floegence/floe-webapp-core/ui';
 import { ChevronRight, MoreHorizontal, Refresh } from '@floegence/floe-webapp-core/icons';
 import { useFlowerExtensions } from './context';
@@ -18,8 +18,33 @@ export function SettingsSection(props: { title: string; filters?: JSX.Element; e
 export function SettingsPill(props: { tone?: string; children: string }) {
   return <span class="flower-extension-status" data-tone={props.tone} title={props.children}><span>{props.children}</span></span>;
 }
-export function SettingsList(props: { children: JSX.Element }) { return <div class="flower-extension-list">{props.children}</div>; }
-export function SettingRow(props: { title: string; description: string; icon: JSX.Element; metadata: JSX.Element; control: JSX.Element; children: JSX.Element }) {
+export function SettingsList<T>(props: {
+  items: readonly T[];
+  groupBy: (item: T) => string;
+  groupLabel: (key: string) => string;
+  children: (item: T) => JSX.Element;
+}) {
+  // Keep the catalog's ordering and key by scope so filtering preserves open rows.
+  const groups = createMemo(() => {
+    const result = new Map<string, T[]>();
+    for (const item of props.items) {
+      const key = props.groupBy(item);
+      const group = result.get(key);
+      if (group) group.push(item);
+      else result.set(key, [item]);
+    }
+    return result;
+  });
+  return <For each={[...groups().keys()]}>{key => {
+    const id = createUniqueId();
+    const items = () => groups().get(key);
+    return <section class="flower-extension-group" aria-labelledby={id}>
+      <h2 id={id}><span>{props.groupLabel(key)}</span><span class="flower-extension-group-count">{items()?.length}</span></h2>
+      <div class="flower-extension-list"><For each={items()}>{props.children}</For></div>
+    </section>;
+  }}</For>;
+}
+export function SettingRow(props: { title: string; description: string; fullDescription?: string; icon: JSX.Element; metadata: JSX.Element; control: JSX.Element; children: JSX.Element }) {
   const { i18n } = useFlowerExtensions();
   const [expanded, setExpanded] = createSignal(false);
   const id = createUniqueId();
@@ -39,15 +64,18 @@ export function SettingRow(props: { title: string; description: string; icon: JS
       <div class="flower-extension-row-control">{props.control}</div>
     </div>
     <div id={id} class="flower-extension-row-detail" hidden={!expanded()}>
-      <Show when={expanded()}><p class="flower-extension-full-description">{props.description}</p>{props.children}</Show>
+      <Show when={expanded()}>
+        <Show when={props.fullDescription}><p class="flower-extension-full-description">{props.fullDescription}</p></Show>
+        {props.children}
+      </Show>
     </div>
   </article>;
 }
 export function RowMenu(props: { name: string; busy?: boolean; items: DropdownItem[]; onSelect: (id: string) => void }) {
   const { i18n } = useFlowerExtensions();
-  return <span class="flower-extension-menu-slot" aria-busy={props.busy || undefined}><Show when={props.items.length}>
+  return <Show when={props.items.length}><span class="flower-extension-menu-slot" aria-busy={props.busy || undefined}>
     <Dropdown align="end" triggerAriaLabel={i18n.t('actions', { name: props.name })}
       triggerClass="flower-extension-menu-button" trigger={<Show when={props.busy} fallback={<MoreHorizontal class="h-4 w-4" />}><Refresh class="h-4 w-4 animate-spin" /></Show>}
       items={props.items} disabled={props.busy} onSelect={props.onSelect} />
-  </Show></span>;
+  </span></Show>;
 }
