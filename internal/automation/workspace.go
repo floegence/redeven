@@ -347,13 +347,38 @@ func (s *Store) captureReferences(ctx context.Context, d *Definition) error {
 	}
 	return nil
 }
-func (s *Store) prepareAttempt(ctx context.Context, o Owner, r Run, a Attempt, n Node) (Run, Attempt, error) {
+
+// Attempt numbers are per item. The attempt ID also distinguishes siblings
+// of a flat parallel node, including on case-insensitive filesystems.
+func (a Attempt) workspacePath() (string, error) {
+	if !identityPattern.MatchString(a.ID) || !identityPattern.MatchString(a.NodeID) {
+		return "", ErrInvalid
+	}
+	return filepath.Join("steps", a.NodeID, a.ID), nil
+}
+
+func (a Attempt) HasWorkspaceIn(r Run) bool {
+	rel, err := a.workspacePath()
+	if err != nil || !filepath.IsAbs(r.Directory) {
+		return false
+	}
+	if a.Directory == filepath.Join(r.Directory, rel) {
+		return true
+	}
+	// Threads admitted before ID-based allocation retain their recorded path.
+	return a.Directory == filepath.Join(r.Directory, "steps", a.NodeID, fmt.Sprintf("attempt-%d", a.Number))
+}
+
+func (s *Store) prepareAttempt(ctx context.Context, o Owner, r Run, a Attempt) (Run, Attempt, error) {
 	root, err := s.openWorkspace(r)
 	if err != nil {
 		return r, a, err
 	}
 	defer root.Close()
-	directory := filepath.Join("steps", n.ID, fmt.Sprintf("attempt-%d", a.Number))
+	directory, err := a.workspacePath()
+	if err != nil {
+		return r, a, err
+	}
 	if err = root.MkdirAll(directory, 0700); err != nil {
 		return r, a, err
 	}

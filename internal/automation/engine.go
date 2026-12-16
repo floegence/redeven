@@ -425,7 +425,7 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 			}
 			if r.Directory != "" || r.Definition.Format == FlowFormat {
 				var prepareErr error
-				r, a, prepareErr = e.Store.prepareAttempt(ctx, o, r, a, n)
+				r, a, prepareErr = e.Store.prepareAttempt(ctx, o, r, a)
 				if prepareErr != nil {
 					_, err = e.Store.UpdateRun(ctx, o, id, func(current *Run) error {
 						current.Status = "blocked"

@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -42,8 +41,7 @@ func workspaceForAutomationThread(ctx context.Context, store *automation.Store, 
 	} // already-admitted legacy work
 	for _, a := range r.Attempts {
 		if a.ID == binding.AttemptID {
-			rel := filepath.Join("steps", a.NodeID, fmt.Sprintf("attempt-%d", a.Number))
-			if !filepath.IsLocal(rel) || filepath.Join(r.Directory, rel) != a.Directory {
+			if !a.HasWorkspaceIn(r) {
 				break
 			}
 			return &automationWorkspace{&r, a.Directory}, owner, nil

@@ -10,6 +10,45 @@ import (
 	"github.com/floegence/redeven/internal/filesystemscope"
 )
 
+func TestParallelAttemptWorkspaceIsolation(t *testing.T) {
+	n := agent("inspect")
+	n.Kind, n.Concurrency = "parallel", 2
+	n.Items = []Item{{ID: "Alpha", Data: []byte("1")}, {ID: "alpha", Data: []byte("2")}}
+	_, e, r := fixture(t, []Node{n})
+	r = step(t, e, r.ID)
+	if len(r.Attempts) != 2 {
+		t.Fatal(r.Attempts)
+	}
+	for _, a := range r.Attempts {
+		if !a.HasWorkspaceIn(r) || a.Number != 1 {
+			t.Fatal(a)
+		}
+		ckReview(t, os.WriteFile(filepath.Join(a.Directory, "observed.json"), a.Item.Data, 0600))
+	}
+	for _, a := range r.Attempts {
+		data, err := os.ReadFile(filepath.Join(a.Directory, "observed.json"))
+		ckReview(t, err)
+		if string(data) != string(a.Item.Data) {
+			t.Fatalf("parallel item %s read sibling output in %s", a.Item.ID, a.Directory)
+		}
+	}
+}
+
+func TestRetainedAttemptDirectory(t *testing.T) {
+	r := Run{Directory: t.TempDir()}
+	a := Attempt{ID: "attempt_one", NodeID: "inspect", Number: 1}
+	a.Directory = filepath.Join(r.Directory, "steps", a.NodeID, "attempt-1")
+	if !a.HasWorkspaceIn(r) {
+		t.Fatal("lost retained workspace")
+	}
+	for _, leaf := range []string{"attempt-2", "attempt_other", ".."} {
+		a.Directory = filepath.Join(r.Directory, "steps", a.NodeID, leaf)
+		if a.HasWorkspaceIn(r) {
+			t.Fatal("accepted unrelated workspace", leaf)
+		}
+	}
+}
+
 func TestIsolatedInputsAndExplicitExport(t *testing.T) {
 	s, _, first := flowFixture(t, []Node{task("write")})
 	ctx := t.Context()

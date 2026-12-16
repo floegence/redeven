@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -50,7 +52,12 @@ func TestE2E_AutomationRealProviderSharedContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer svc.Close()
-	nodes := []automation.Node{{ID: "inspect", Title: "Inspect clusters", Kind: "parallel", Concurrency: 2, Instruction: "Read your assigned item. Report its cluster_id and observed health exactly. Submit JSON with cluster_id and healthy. Do not infer unobserved facts.", Items: []automation.Item{{ID: "alpha", Label: "Alpha", Data: json.RawMessage(`{"cluster_id":"alpha","healthy":true}`)}, {ID: "beta", Label: "Beta", Data: json.RawMessage(`{"cluster_id":"beta","healthy":false}`)}}, OutputSchema: json.RawMessage(`{"type":"object","required":["cluster_id","healthy"],"properties":{"cluster_id":{"type":"string"},"healthy":{"type":"boolean"}},"additionalProperties":false}`)}, {ID: "summary", Title: "Summarize shared observations", Kind: "agent", DependsOn: []string{"inspect"}, Instruction: "Read the shared workflow context with automation_read_context to find both cluster inspection results. Submit {total:2,healthy:1,unhealthy:1}. These counts must come from the preceding confirmed results.", OutputSchema: json.RawMessage(`{"type":"object","required":["total","healthy","unhealthy"],"properties":{"total":{"const":2},"healthy":{"const":1},"unhealthy":{"const":1}},"additionalProperties":false}`)}, {ID: "report", Title: "Inspection report", Kind: "render", DependsOn: []string{"summary"}, Template: `<h1>{{.Title}}</h1>{{range index .Inputs "summary"}}<p>Coverage {{.total}}; healthy {{.healthy}}; unhealthy {{.unhealthy}}</p>{{end}}`}, {ID: "save", Title: "Save report", Kind: "deliver", DependsOn: []string{"report"}, Tool: "artifact.save"}}
+	nodes := []automation.Node{
+		{ID: "inspect", Title: "Inspect clusters", Kind: "parallel", Concurrency: 2, Instruction: "Read your assigned item. Report its cluster_id and observed health exactly. Submit JSON with cluster_id and healthy. Do not infer unobserved facts.", Items: []automation.Item{{ID: "alpha", Label: "Alpha", Data: json.RawMessage(`{"cluster_id":"alpha","healthy":true}`)}, {ID: "beta", Label: "Beta", Data: json.RawMessage(`{"cluster_id":"beta","healthy":false}`)}}, OutputSchema: json.RawMessage(`{"type":"object","required":["cluster_id","healthy"],"properties":{"cluster_id":{"type":"string"},"healthy":{"type":"boolean"}},"additionalProperties":false}`)},
+		{ID: "summary", Title: "Summarize shared observations", Kind: "agent", DependsOn: []string{"inspect"}, Instruction: "Use automation_read_context to index the inspection results and read each result body. Count the confirmed observations and submit integer counts for total, healthy and unhealthy.", OutputSchema: json.RawMessage(`{"type":"object","required":["total","healthy","unhealthy"],"properties":{"total":{"type":"integer"},"healthy":{"type":"integer"},"unhealthy":{"type":"integer"}},"additionalProperties":false}`)},
+		{ID: "report", Title: "Inspection report", Kind: "render", DependsOn: []string{"summary"}, Template: `<h1>{{.Title}}</h1>{{range index .Inputs "summary"}}<p>Coverage {{.total}}; healthy {{.healthy}}; unhealthy {{.unhealthy}}</p>{{end}}`},
+		{ID: "save", Title: "Save report", Kind: "deliver", DependsOn: []string{"report"}, Tool: "artifact.save"},
+	}
 	definition := automation.Definition{Title: "Real-model inspection qualification", Goal: "Inspect both clusters using shared evidence and save the report", Model: modelID, WorkingDirectory: home, MaxConcurrent: 2, TimeoutSeconds: 480, Nodes: nodes}
 	w, err := store.Create(t.Context(), owner, "qualification", definition)
 	if err != nil {
@@ -85,6 +92,31 @@ func TestE2E_AutomationRealProviderSharedContext(t *testing.T) {
 	}
 	if run.Status != "completed" || len(run.Artifacts) != 1 {
 		t.Fatalf("qualification status %s: %+v", run.Status, run.Attempts)
+	}
+	// The expected counts belong to the oracle, never to model-visible inputs.
+	var reads []int64
+	for _, a := range run.Attempts {
+		if a.NodeID == "summary" {
+			reads = a.EvidenceRevisions
+		}
+		if a.NodeID == "inspect" {
+			var result struct {
+				ID      string `json:"cluster_id"`
+				Healthy *bool  `json:"healthy"`
+			}
+			if json.Unmarshal(a.Result, &result) != nil || result.ID != a.ItemID() || result.Healthy == nil || *result.Healthy != (result.ID == "alpha") {
+				t.Fatalf("incorrect inspection for %s: %s", a.ItemID(), a.Result)
+			}
+		}
+	}
+	seen := 0
+	for _, c := range run.Contributions {
+		if c.NodeID == "inspect" && c.Kind == "result" && slices.Contains(reads, c.Revision) {
+			seen++
+		}
+	}
+	if seen != 2 || !strings.Contains(run.Artifacts[0].Content, "Coverage 2; healthy 1; unhealthy 1") {
+		t.Fatalf("unexpected inspection evidence or counts: revisions=%v report=%s", reads, run.Artifacts[0].Content)
 	}
 	if out := os.Getenv("REDEVEN_AUTOMATION_REPORT_DIR"); out != "" {
 		if err := os.MkdirAll(out, 0700); err != nil {
