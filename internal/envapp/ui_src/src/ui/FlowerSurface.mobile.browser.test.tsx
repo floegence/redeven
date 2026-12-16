@@ -1,6 +1,7 @@
 import '../index.css';
 import './flower-feature.css';
 
+import { watchSolidOwnership } from '../test/solidOwnership';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { createSignal, mergeProps } from 'solid-js';
@@ -10,6 +11,7 @@ import { adapter, deferred, liveBootstrap, mutableSettingsAdapter, readStatus, r
 import { REDEVEN_BROWSER_MOBILE_QUERY } from './mobileViewportPolicy';
 
 const touchCommands = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
+beforeEach(watchSolidOwnership);
 beforeEach(() => touchCommands.emulateTouchInput(true));
 afterEach(() => touchCommands.emulateTouchInput(false));
 const renderSurfaceWithAdapterProps: typeof renderSurface = (adapter, props) => renderSurface(adapter,

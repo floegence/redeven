@@ -17292,6 +17292,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </div>
   );
 
+  // Workspace reveal rechecks visibility in an animation frame. Keep these
+  // reads plain so the JSX compiler never allocates a memo in that callback.
+  const threadListVisible = () => surfaceEngaged() && transcriptVisible();
+  const threadNavigationVisible = () => !navigationOverlay() || threadDrawerOpen();
   const ThreadRail = createRetainedContent(() => (
       <aside class="flower-component-thread-rail" aria-label={copy().chat.conversationsAria}
         inert={settingsDialogPresent() || (navigationOverlay() && !threadNavigationOpen())}
@@ -17352,7 +17356,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           onSelectFromWorkspace={threadID => { setThreadListRevealID(threadID); selectThread(threadID); }}
           revealThreadID={threadListRevealID()}
           onRevealComplete={threadID => { if (threadListRevealID() === threadID) setThreadListRevealID(''); }}
-          navigationVisible={!navigationOverlay() || threadDrawerOpen()}
+          navigationVisible={threadNavigationVisible()}
           onNewInDirectory={startComposeInDirectory}
           onDirectoryMenuAction={(action, path, restore) => void handleDirectoryMenuAction(action, { source: 'directory_group', path }, true, restore)}
           onAskInNew={canAskAboutThread() ? (item, x, y) => askAboutThread(captureAskThread(item), x, y) : undefined}
@@ -17368,7 +17372,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           actionsBusy={threadActionBusy() !== null}
           directoryActions={threadDirectoryMenuAvailability(false)}
           boundDirectoryActions={threadDirectoryMenuAvailability(true)}
-          visible={surfaceEngaged() && transcriptVisible()}
+          visible={threadListVisible()}
           onMenuAction={(action, item, restore) => void handleThreadMenuAction(action, item, restore)}
         />
       </aside>
