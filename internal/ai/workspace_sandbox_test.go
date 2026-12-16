@@ -445,7 +445,7 @@ func TestWorkspaceReviewDecision(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
 	defer cancel()
-	if got := workspaceReviewDecision(ctx, make(chan flprovider.Event), &flprovider.Usage{}).Decision; got != ApprovalDecisionAsk {
+	if got := workspaceReviewDecision(ctx, make(chan flprovider.Event), &flprovider.Usage{}); got != manualReview("unavailable") {
 		t.Fatal("timed out review did not request consent")
 	}
 }
@@ -454,6 +454,14 @@ func TestWorkspaceFixedAccess(t *testing.T) {
 	r := &run{permissionType: FlowerPermissionWorkspace}
 	tools := []ToolDef{{Name: "terminal_exec", InputSchema: toolSchemaRaw(map[string]any{"properties": map[string]any{}})}, {Source: "mcp", Name: "server"}, {Name: "web_fetch"}}
 	for _, mode := range []FlowerPermissionType{FlowerPermissionWorkspace, FlowerPermissionAutoApproval} {
+		active := newPermissionToolFilter(true).FilterTools(mode, r.workspaceTools(builtInToolDefinitions(), mode))
+		snapshot := buildPermissionSnapshot(mode, active, nil)
+		if err := validatePermissionSnapshotConsistency(snapshot); err != nil {
+			t.Fatal(err)
+		}
+		if snapshot.ToolPolicies["file_search"].ApprovalDecision != ApprovalDecisionAllow {
+			t.Errorf("%s lacks scoped file search", mode)
+		}
 		actual := r.workspaceTools(tools, mode)
 		if len(actual) == 0 || mode == FlowerPermissionWorkspace && len(actual) != 1 {
 			t.Fatal(actual)

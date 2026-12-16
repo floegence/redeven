@@ -338,8 +338,8 @@ func awaitSessionReview(t *testing.T, ctx context.Context, svc *Service, meta *s
 					t.Fatal("unexpected scope")
 				}
 			}
-			if proposal.name != "fallback" && slices.Contains(i.Approval.Targets, "review_reason:unavailable") {
-				t.Error("manual fallback instead of review decision")
+			if slices.Contains(i.Approval.Targets, "review_reason:unavailable") != (proposal.name == "fallback") {
+				t.Error("unexpected review availability on approval card")
 			}
 			if proposal.name == "replace" {
 				if err := replaceReviewDirectory(proposal.extra); err != nil {
@@ -369,6 +369,7 @@ func replaceReviewDirectory(extra string) error {
 }
 
 type sessionReviewObservation struct {
+	writeMarker, blockedMarker           string
 	strict                               bool
 	networkDenied                        atomic.Bool
 	sandboxDenied                        atomic.Bool
@@ -405,7 +406,16 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 			return nil, errors.New("unexpected wire model")
 		}
 		review := bytes.Contains(b, []byte("independent permission reviewer"))
+		if review && o.writeMarker != "" && !bytes.Contains(b, []byte(o.writeMarker)) {
+			t.Error("write proposal omitted the search result")
+		}
 		if !review {
+			if o.blockedMarker != "" && bytes.Contains(b, []byte(o.blockedMarker)) {
+				t.Error("partial or revoked search result sent to model")
+			}
+			if bytes.Contains(b, []byte("sandbox_access_denied")) {
+				o.sandboxDenied.Store(true)
+			}
 			if o.strict {
 				for _, tool := range input.Tools {
 					for _, key := range []string{"host_execution", "read_dirs", "write_dirs", "connect", "access_reason"} {
@@ -417,9 +427,6 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 				}
 				if bytes.Contains(b, []byte("network_not_granted")) {
 					o.networkDenied.Store(true)
-				}
-				if bytes.Contains(b, []byte("sandbox_access_denied")) {
-					o.sandboxDenied.Store(true)
 				}
 			}
 			if len(input.Tools) > 0 && o.mainAttempts.Add(1) > 5 {

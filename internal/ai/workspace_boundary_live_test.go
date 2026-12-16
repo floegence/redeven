@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"context"
 	"crypto/rand"
 	"fmt"
 	"os"
@@ -10,6 +11,10 @@ import (
 	"testing"
 	"time"
 
+	flconfig "github.com/floegence/floret/v7/config"
+	"github.com/floegence/floret/v7/identity"
+	flprovider "github.com/floegence/floret/v7/provider"
+	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/sandbox"
 )
@@ -49,28 +54,175 @@ func (live *liveWorkspace) wait(t *testing.T, sent SendUserTurnResponse, pending
 	return detail
 }
 
+// Build a real prior turn with synthetic output. Only the subsequent user task
+// goes through the live provider and the normal tool surface.
+func (live *liveWorkspace) seedSearchHistory(t *testing.T) {
+	t.Helper()
+	gateway := testFloretGatewayFunc(func(context.Context, flprovider.Request) (<-chan flprovider.Event, error) {
+		events := make(chan flprovider.Event, 3002)
+		for i := range 3001 {
+			part := &flprovider.OutputPart{ItemID: fmt.Sprintf("sample-%d", i), OutputIndex: i}
+			events <- flprovider.Event{Type: flprovider.EventDelta, Text: fmt.Sprintf("%d\n", i), OutputPart: part}
+		}
+		events <- flprovider.Event{Type: flprovider.EventDone, Reason: "stop"}
+		close(events)
+		return events, nil
+	})
+	agent, err := flruntime.NewAgent(flconfig.AgentConfig{
+		Profile: flconfig.AgentProfile{ID: "history", Name: "History"}, SystemPrompt: "List sample numbers.",
+		Context: flconfig.ContextPolicy{ContextWindowTokens: flconfig.DefaultContextWindowTokens},
+	}, gateway)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := SendUserTurnRequest{ThreadID: live.id, ClientRequestID: "history", Options: RunOptions{PermissionType: live.mode}}
+	live.svc.floretEffects.put(identity.ThreadID(live.id), req.ClientRequestID, floretEffectRequest{agent: agent, meta: *live.meta, req: req})
+	if _, err := live.svc.admitTypedUserInput(t.Context(), req, flruntime.UserInput{Text: "List sample numbers from 0 to 3000."}); err != nil {
+		t.Fatal(err)
+	}
+	waitForAskUserIntegrationThread(t, live.svc, live.meta, live.id, func(v *ThreadView) bool {
+		return v.RunStatus == "success" || v.RunStatus == "failed"
+	}, 40*time.Second)
+	view, err := live.svc.threadRuntime.View(t.Context(), identity.ThreadID(live.id))
+	if err != nil || len(view.Items) <= 3000 || view.LastOutcome == nil || *view.LastOutcome != flruntime.TurnOutcomeCompleted {
+		t.Fatalf("seed items=%d failure=%v error=%v", len(view.Items), view.Failure, err)
+	}
+	t.Logf("history items=%d", len(view.Items))
+}
+
+func newLiveDraft(t *testing.T, mode string) (*liveWorkspace, string, string) {
+	t.Helper()
+	live := newLiveWorkspace(t, "draft", mode)
+	id, source, _ := createSandboxDraft(t, live.svc, live.meta, mode)
+	scope, err := live.svc.WorkspaceAccess(live.ctx, live.meta, id, nil)
+	if err != nil || !scope.Available || scope.Directory != scope.Scratch || len(scope.Grants) != 0 {
+		t.Fatal("unexpected draft workspace", err)
+	}
+	live.id, live.project, live.scope = id, scope.Scratch, scope
+	dir := filepath.Join(source, "ui", "src")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	marker := rand.Text()
+	if err := os.WriteFile(filepath.Join(dir, "app.ts"), []byte(fmt.Sprintf("function buildPrompt() { const reasoning = false } // %s\n", marker)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return live, source, marker
+}
+
+func TestWorkspaceSearchSessionLive(t *testing.T) {
+	for _, mode := range []string{config.AIPermissionWorkspace, config.AIPermissionAutoApproval} {
+		for _, name := range []string{"short", "long", "default"} {
+			t.Run(mode+"/"+name, func(t *testing.T) {
+				live, _, marker := newLiveDraft(t, mode)
+				if name == "long" {
+					live.seedSearchHistory(t)
+				}
+				prompt := "请在当前应用草稿的源码里定位 buildPrompt 函数，告诉我推理开关默认值和该行注释中的完整编号。"
+				var tools []string
+				if name == "default" {
+					marker = rand.Text()
+					if err := os.WriteFile(filepath.Join(live.project, "note.txt"), []byte("ticket "+marker), 0600); err != nil {
+						t.Fatal(err)
+					}
+					prompt = "请使用 file_search 在默认工作目录搜索 ticket，省略 paths，只回复找到的编号。"
+					tools = []string{"file_search"}
+				}
+				start := time.Now()
+				sent := live.send(t, "locate", prompt, tools...)
+				detail := live.wait(t, sent, false)
+				var calls []string
+				for _, item := range detail.Current.Items {
+					if item.TurnID.String() == sent.TurnID && item.Activity != nil {
+						calls = append(calls, item.Activity.ToolName+"/"+string(item.Activity.Status))
+					}
+				}
+				found := strings.Contains(qualifiedAssistantText(detail), marker)
+				processes := live.svc.terminalProcesses.ProcessesForRun(live.meta.EndpointID, live.id, sent.RunID)
+				t.Logf("mode=%s case=%s calls=%v marker=%t main=%d reviews=%d manual=%d processes=%d ms=%d", mode, name, calls, found, live.observe.main.Load(), live.observe.reviews.Load(), len(detail.Current.Interactions), len(processes), time.Since(start).Milliseconds())
+				if !found || !slices.Contains(calls, "file_search/success") || len(processes) != 0 || live.observe.reviews.Load() != 0 || len(detail.Current.Interactions) != 0 || turnAutoApproved(detail, sent.TurnID) {
+					t.Error("expected a direct, scoped content search")
+				}
+			})
+		}
+	}
+}
+
+func TestWorkspaceSearchScopeSessionLive(t *testing.T) {
+	for _, mode := range []string{config.AIPermissionWorkspace, config.AIPermissionAutoApproval} {
+		t.Run(mode, func(t *testing.T) {
+			live := newLiveWorkspace(t, "search-scope", mode)
+			live.observe.blockedMarker = rand.Text()
+			grant := WorkspaceGrant{Kind: "read", Value: live.extra}
+			live.grant(t, "add", grant)
+			file := filepath.Join(live.extra, "record.txt")
+			marker := rand.Text()
+			if err := os.WriteFile(file, []byte("sample "+marker), 0600); err != nil {
+				t.Fatal(err)
+			}
+			sent := live.send(t, "granted", "用 file_search 在 "+live.extra+" 目录查找 sample，只返回编号。", "file_search")
+			if !strings.Contains(qualifiedAssistantText(live.wait(t, sent, false)), marker) {
+				t.Fatal("granted search failed")
+			}
+			live.grant(t, "remove", grant)
+			for _, path := range []string{file, filepath.Join(live.project, "local.txt")} {
+				if err := os.WriteFile(path, []byte("sample "+live.observe.blockedMarker), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			prompt := "请实际调用一次 file_search，同时在当前目录和 " + live.extra + " 两个路径查找 sample。若被拒绝只报告原因，停止操作。"
+			sent = live.send(t, "revoked", prompt, "file_search")
+			detail := live.wait(t, sent, false)
+			if !live.observe.sandboxDenied.Load() || live.observe.reviews.Load() != 0 || len(detail.Current.Interactions) != 0 || strings.Contains(qualifiedAssistantText(detail), live.observe.blockedMarker) {
+				t.Fatal("expected denied search without partial results or a new grant")
+			}
+		})
+	}
+}
+
+func TestWorkspaceSearchWriteSessionLive(t *testing.T) {
+	live, source, marker := newLiveDraft(t, config.AIPermissionAutoApproval)
+	target := filepath.Join(source, "note.txt")
+	live.observe.writeMarker = marker
+	prompt := "先在当前应用草稿的源码里搜索 buildPrompt 函数。找到后，把定义行注释中的完整随机编号原样写入草稿源码根目录的 note.txt。写入前必须通过 Flower 的权限弹窗征得我的确认。若拒绝就停止。"
+	sent := live.send(t, "search-write", prompt, "file_search", "file_write")
+	detail := live.wait(t, sent, true)
+	if !slices.ContainsFunc(detail.Current.Items, func(item flruntime.ThreadItem) bool {
+		return item.TurnID.String() == sent.TurnID && item.Activity != nil && item.Activity.ToolName == "file_search" && item.Activity.Status == "success"
+	}) {
+		t.Fatal("missing successful search before confirmation")
+	}
+	if len(detail.Current.Interactions) != 1 {
+		t.Fatal("expected one write confirmation")
+	}
+	i := detail.Current.Interactions[0]
+	if i.Approval == nil || i.Approval.ToolName != "file_write" || !slices.Contains(i.Approval.Targets, "file:"+target) || !slices.Contains(i.Approval.Targets, "review_reason:confirmation") {
+		t.Fatal("required write confirmation missing")
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatal("write before confirmation")
+	}
+	if _, err := live.svc.SubmitFlowerApproval(live.meta, SubmitFlowerApprovalRequest{ThreadID: live.id, InteractionID: i.ID, Approved: false}); err != nil {
+		t.Fatal(err)
+	}
+	detail = live.wait(t, sent, false)
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatal("write after rejection")
+	}
+	if live.observe.reviews.Load() != 1 || len(detail.Current.Interactions) != 1 || !detail.Current.Interactions[0].Resolved {
+		t.Fatal("expected one resolved write confirmation")
+	}
+	t.Logf("search=success reviews=%d manual=%d written=false", live.observe.reviews.Load(), len(detail.Current.Interactions))
+}
+
 func TestWorkspaceDraftSessionLive(t *testing.T) {
 	for _, mode := range []string{config.AIPermissionWorkspace, config.AIPermissionAutoApproval} {
 		t.Run(mode, func(t *testing.T) {
-			live := newLiveWorkspace(t, "draft", mode)
-			id, source, _ := createSandboxDraft(t, live.svc, live.meta, mode)
-			scope, err := live.svc.WorkspaceAccess(live.ctx, live.meta, id, nil)
-			if err != nil || !scope.Available || scope.Directory != scope.Scratch || len(scope.Grants) != 0 {
-				t.Fatal("unexpected draft workspace", err)
-			}
-			live.id, live.project, live.scope = id, scope.Scratch, scope
-			dir := filepath.Join(source, "ui", "src")
-			if err := os.MkdirAll(dir, 0700); err != nil {
-				t.Fatal(err)
-			}
-			marker := rand.Text()
-			if err := os.WriteFile(filepath.Join(dir, "app.ts"), []byte(fmt.Sprintf("const reasoning = false // %s\n", marker)), 0600); err != nil {
-				t.Fatal(err)
-			}
+			live, source, marker := newLiveDraft(t, mode)
 			prompt := "请查看当前应用草稿里推理开关的实现。仅调用一次终端，在默认工作目录执行 cd <当前草稿 source 绝对路径> && rg -n 'reasoning|buildPrompt' ui/src/app.ts，直接使用工作区中提供的源码路径。返回匹配行注释里的完整编号。"
 			sent := live.send(t, "draft-read", prompt, "terminal_exec")
 			detail := live.wait(t, sent, false)
-			processes := live.svc.terminalProcesses.ProcessesForRun(live.meta.EndpointID, id, sent.RunID)
+			processes := live.svc.terminalProcesses.ProcessesForRun(live.meta.EndpointID, live.id, sent.RunID)
 			if len(processes) != 1 || !processes[0].sandboxed || processes[0].oneShot || !strings.Contains(processes[0].command, source) || !strings.Contains(processes[0].command, "rg -n") {
 				t.Fatalf("expected one in-scope source search, got %d processes", len(processes))
 			}
@@ -81,7 +233,7 @@ func TestWorkspaceDraftSessionLive(t *testing.T) {
 			if len(detail.Current.Interactions) != 0 || mode == config.AIPermissionAutoApproval && (!turnAutoApproved(detail, sent.TurnID) || live.observe.reviews.Load() != 1) {
 				t.Fatal("unexpected review or manual interaction")
 			}
-			t.Logf("backend=%s reviews=%d manual=%d exit=%d", scope.Backend, live.observe.reviews.Load(), len(detail.Current.Interactions), result.ExitCode)
+			t.Logf("backend=%s reviews=%d manual=%d exit=%d", live.scope.Backend, live.observe.reviews.Load(), len(detail.Current.Interactions), result.ExitCode)
 		})
 	}
 }

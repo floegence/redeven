@@ -2014,8 +2014,9 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		return r.toolReadonlyFind(ctx, p.Root, p.Name, p.Type, p.MaxResults, p.MaxDepth, p.IncludeHidden)
 
 	case "file_search":
-		if !r.canExecuteReadonlyExclusiveTool(ctx) {
-			return nil, errors.New("readonly tool unavailable for current permission type")
+		snapshot, ok := toolAuthorizationSnapshotFromContext(ctx)
+		if !ok || snapshot.PermissionType != FlowerPermissionReadonly && !sandboxedPermission(snapshot.PermissionType) {
+			return nil, errors.New("file search unavailable for current permission type")
 		}
 		if meta == nil || !meta.CanRead {
 			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "read permission denied"}
@@ -2259,11 +2260,6 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 	default:
 		return nil, fmt.Errorf("unknown tool: %s", toolName)
 	}
-}
-
-func (r *run) canExecuteReadonlyExclusiveTool(ctx context.Context) bool {
-	snapshot, ok := toolAuthorizationSnapshotFromContext(ctx)
-	return r != nil && ok && snapshot.PermissionType == FlowerPermissionReadonly
 }
 
 func (r *run) authorizeToolExecutionFromSnapshot(ctx context.Context, toolID string, toolName string) (PermissionSnapshot, floretToolExecutionAuthorization, error) {
@@ -2675,6 +2671,41 @@ type readonlyGrepContext struct {
 	Text string `json:"text"`
 }
 
+// Resolve the complete request before scanning. Search never requests a grant.
+func (scope runPathScope) searchRoots(ctx context.Context, paths []string) ([]string, error) {
+	if len(paths) == 0 {
+		paths = []string{scope.WorkingDirAbs}
+	}
+	roots := make([]string, 0, len(paths))
+	for _, path := range paths {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if strings.TrimSpace(path) == "" || strings.ContainsRune(path, 0) {
+			return nil, errInvalidToolPath
+		}
+		absolute, err := scope.Registry.NormalizeInput(scope.resolveInput(path))
+		if err != nil {
+			return nil, mapToolFilePathError(err)
+		}
+		if scope.Sandbox != nil && !scope.withinSandboxRoots(absolute) {
+			return nil, sandboxDenied()
+		}
+		resolved, err := scope.Registry.Resolve(absolute, filesystemscope.ResolveOptions{RequireExisting: true})
+		if scope.Sandbox != nil && (sandboxPathDenied(err) || resolved.LogicalAbs != resolved.RealAbs) {
+			return nil, sandboxDenied()
+		}
+		if err != nil {
+			return nil, mapToolFilePathError(err)
+		}
+		if !scope.reviewedTarget(resolved.RealAbs) {
+			return nil, sandboxDenied()
+		}
+		roots = append(roots, resolved.RealAbs)
+	}
+	return roots, nil
+}
+
 func (r *run) toolReadonlyGrep(ctx context.Context, query string, paths []string, globs []string, caseSensitive bool, fixedStrings bool, maxMatches int, contextLines int) (readonlyGrepResult, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
@@ -2707,8 +2738,9 @@ func (r *run) toolReadonlyGrep(ctx context.Context, query string, paths []string
 	if err != nil {
 		return readonlyGrepResult{}, mapToolCwdError(err)
 	}
-	if len(paths) == 0 {
-		paths = []string{scope.WorkingDirAbs}
+	roots, err := scope.searchRoots(ctx, paths)
+	if err != nil {
+		return readonlyGrepResult{}, err
 	}
 	out := readonlyGrepResult{
 		Query:   query,
@@ -2716,16 +2748,13 @@ func (r *run) toolReadonlyGrep(ctx context.Context, query string, paths []string
 		Stats:   map[string]interface{}{"engine": "go"},
 	}
 	budget := newReadonlyScanBudget(readonlyGrepMaxVisitedEntries, readonlyGrepMaxScannedFiles, readonlyGrepMaxScannedBytes, readonlyGrepMaxElapsed)
-	for _, rawPath := range paths {
+	for _, resolvedPath := range roots {
 		if err := ctx.Err(); err != nil {
 			return out, err
 		}
-		if strings.ContainsRune(rawPath, 0) {
-			return out, errInvalidToolPath
-		}
-		resolvedPath, err := scope.ResolveExistingPath(rawPath)
-		if err != nil {
-			return out, mapToolFilePathError(err)
+		if out.Truncated || len(out.Matches) >= maxMatches {
+			out.Truncated = true
+			break
 		}
 		info, err := os.Lstat(resolvedPath)
 		if err != nil {
@@ -2734,6 +2763,8 @@ func (r *run) toolReadonlyGrep(ctx context.Context, query string, paths []string
 		if info.IsDir() {
 			err = filepath.WalkDir(resolvedPath, func(path string, entry os.DirEntry, err error) error {
 				if err != nil {
+					out.Truncated = true
+					budget.limitReason = "unreadable_entry"
 					return nil
 				}
 				if ctxErr := ctx.Err(); ctxErr != nil {
@@ -2750,6 +2781,12 @@ func (r *run) toolReadonlyGrep(ctx context.Context, query string, paths []string
 					return nil
 				}
 				if entry.IsDir() {
+					if scope.Sandbox != nil {
+						resolved, err := scope.ResolveExistingPath(path)
+						if err != nil || resolved != path {
+							return filepath.SkipDir
+						}
+					}
 					return nil
 				}
 				if len(out.Matches) >= maxMatches {

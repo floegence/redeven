@@ -269,13 +269,22 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 			}
 		}
 	}
-	if review != nil && reviewableFile(req.ToolName) {
-		scope, err := r.workspaceScope(append(r.host.workspaceGrants.list(r.workspaceOwner()), review.extra...))
-		if err != nil || !review.valid(executionContext, r, req.TurnID, scope, scope.WorkingDirAbs) {
-			releaseAuthorization()
-			return errors.New("file authorization changed before execution")
+	if req.ToolName == "file_search" || (review != nil && reviewableFile(req.ToolName)) {
+		var scope runPathScope
+		if req.ToolName == "file_search" {
+			scope, err = r.runPathScope()
+			if err != nil {
+				releaseAuthorization()
+				return mapToolCwdError(err)
+			}
+		} else {
+			scope, err = r.workspaceScope(append(r.host.workspaceGrants.list(r.workspaceOwner()), review.extra...))
+			if err != nil || !review.valid(executionContext, r, req.TurnID, scope, scope.WorkingDirAbs) {
+				releaseAuthorization()
+				return errors.New("file authorization changed before execution")
+			}
+			scope.OverwriteTargets = review.overwrites
 		}
-		scope.OverwriteTargets = review.overwrites
 		scope.ReviewedTargets = reviewedFileTargets(req.Resources)
 		if len(scope.ReviewedTargets) == 0 {
 			releaseAuthorization()

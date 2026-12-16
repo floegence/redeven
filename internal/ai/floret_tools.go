@@ -105,6 +105,9 @@ func buildFloretTools(r *run, activeTools []ToolDef, bindings map[string]webTool
 			toolDef,
 			decode,
 			func(inv fltools.Invocation[map[string]any]) ([]fltools.ResourceRef, error) {
+				if inv.Name == "file_search" {
+					return r.fileSearchResources(inv.RawArgs)
+				}
 				if sandboxedPermission(authorizationSnapshot.PermissionType) {
 					if inv.Name == "terminal_exec" {
 						return r.workspaceTerminalResources(inv, review)
@@ -671,6 +674,28 @@ func floretToolOpenWorld(def ToolDef) bool {
 	}
 }
 
+func (r *run) fileSearchResources(raw string) ([]fltools.ResourceRef, error) {
+	var input struct {
+		Paths []string `json:"paths"`
+	}
+	if err := json.Unmarshal([]byte(raw), &input); err != nil {
+		return nil, errInvalidToolPath
+	}
+	scope, err := r.runPathScope()
+	if err != nil {
+		return nil, mapToolCwdError(err)
+	}
+	roots, err := scope.searchRoots(context.Background(), input.Paths)
+	if err != nil {
+		return nil, err
+	}
+	refs := make([]fltools.ResourceRef, 0, len(roots))
+	for _, root := range roots {
+		refs = append(refs, fltools.ResourceRef{Kind: "file", Value: root})
+	}
+	return refs, nil
+}
+
 func floretToolResources(inv fltools.Invocation[map[string]any]) ([]fltools.ResourceRef, error) {
 	args := cloneAnyMap(inv.Args)
 	switch strings.TrimSpace(inv.Name) {
@@ -702,22 +727,6 @@ func floretToolResources(inv fltools.Invocation[map[string]any]) ([]fltools.Reso
 		}
 	case "file_read_many":
 		paths := extractStringSlice(args["paths"])
-		out := make([]fltools.ResourceRef, 0, len(paths))
-		for _, path := range paths {
-			if path = strings.TrimSpace(path); path != "" {
-				out = append(out, fltools.ResourceRef{Kind: "file", Value: path})
-			}
-		}
-		if len(out) > 0 {
-			return out, nil
-		}
-	case "file_search":
-		paths := extractStringSlice(args["paths"])
-		if len(paths) == 0 {
-			if query := strings.TrimSpace(anyToString(args["query"])); query != "" {
-				return []fltools.ResourceRef{{Kind: "file", Value: query}}, nil
-			}
-		}
 		out := make([]fltools.ResourceRef, 0, len(paths))
 		for _, path := range paths {
 			if path = strings.TrimSpace(path); path != "" {

@@ -618,7 +618,7 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:             "file_search",
-			Description:      "Search text files without a shell.",
+			Description:      "Prefer for code or text search unless a command is requested. Paths default to cwd. Pass draft source explicitly. Recursion skips hidden entries and links. Narrow truncated searches.",
 			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"query": map[string]any{"type": "string"}, "paths": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "glob": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "case_sensitive": map[string]any{"type": "boolean"}, "fixed_strings": map[string]any{"type": "boolean"}, "max_matches": map[string]any{"type": "integer", "minimum": 1, "maximum": 1000}, "context_lines": map[string]any{"type": "integer", "minimum": 0, "maximum": 10}}, "required": []string{"query"}, "additionalProperties": false}),
 			Mutating:         false,
 			RequiresApproval: false,

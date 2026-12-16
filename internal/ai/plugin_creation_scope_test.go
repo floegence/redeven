@@ -12,6 +12,7 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	fltools "github.com/floegence/floret/v7/tools"
 	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/session"
@@ -195,6 +196,61 @@ func TestPluginDraftSandboxScope(t *testing.T) {
 			if err := os.Symlink(other, alias); err != nil {
 				t.Fatal(err)
 			}
+			search := func(paths ...string) (readonlyGrepResult, error) {
+				return r.toolReadonlyGrep(t.Context(), "reasoning", paths, nil, false, true, 10, 0)
+			}
+			refs, err := r.fileSearchResources(`{"query":"reasoning"}`)
+			if err != nil || len(refs) != 1 || refs[0].Kind != "file" || refs[0].Value != scope.Sandbox.Scratch {
+				t.Fatalf("missing default search root: %v %v", refs, err)
+			}
+			args, _ := json.Marshal(map[string]any{"query": "reasoning", "paths": []string{".", file}})
+			refs, err = r.fileSearchResources(string(args))
+			if err != nil || len(refs) != 2 || refs[0].Value != scope.Sandbox.Scratch || refs[1].Value != file {
+				t.Fatalf("unexpected search roots: %v %v", refs, err)
+			}
+			cancelled, cancel := context.WithCancel(t.Context())
+			cancel()
+			if _, err := r.toolReadonlyGrep(cancelled, "reasoning", nil, nil, false, true, 1, 0); !errors.Is(err, context.Canceled) {
+				t.Errorf("expected cancellation, got %v", err)
+			}
+			for _, path := range []string{filepath.Join(source, ".env"), filepath.Join(other, "secret")} {
+				if err := os.WriteFile(path, []byte("reasoning private"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if result, err := search(); err != nil || len(result.Matches) != 0 {
+				t.Fatalf("default search escaped scratch: %+v %v", result, err)
+			}
+			if result, err := search(".", file); err != nil || len(result.Matches) != 1 || result.Matches[0].Path != file {
+				t.Fatalf("draft search: %+v %v", result, err)
+			}
+			if result, err := search(source); err != nil || len(result.Matches) == 0 {
+				t.Fatalf("recursive search: %+v %v", result, err)
+			} else {
+				for _, match := range result.Matches {
+					if strings.Contains(match.Text, "private") {
+						t.Error("read a protected file")
+					}
+				}
+			}
+			link := filepath.Join(source, "link-"+mode)
+			if err := os.Symlink(file, link); err != nil {
+				t.Fatal(err)
+			}
+			for _, denied := range []string{other, filepath.Join(other, "absent"), alias, link, filepath.Join(source, ".env"), " "} {
+				args, _ := json.Marshal(map[string]any{"query": "reasoning", "paths": []string{file, denied}})
+				refs, err := r.fileSearchResources(string(args))
+				if err == nil || len(refs) != 0 {
+					t.Errorf("prepared mixed roots: %v %v", refs, err)
+				}
+				var deniedErr *fltools.PreparationError
+				if denied != " " && (!errors.As(err, &deniedErr) || deniedErr.Code != "sandbox_access_denied") {
+					t.Errorf("expected scope denial for %q, got %v", denied, err)
+				}
+				if result, err := search(file, denied); err == nil || len(result.Matches) != 0 {
+					t.Errorf("searched before validating all roots: %q matches=%d error=%v", denied, len(result.Matches), err)
+				}
+			}
 			if os.Getenv("FLOWER_NATIVE_SANDBOX_TEST") == "1" {
 				checkDraftProcess(t, scope, source, other, alias, file)
 			}
@@ -210,6 +266,9 @@ func TestPluginDraftSandboxScope(t *testing.T) {
 				t.Error("draft source persisted as an additional grant")
 			}
 			r.host.authorityThreadID = "ordinary-thread"
+			if result, err := search(source); err == nil || len(result.Matches) != 0 {
+				t.Error("unbound thread searched draft source")
+			}
 			ordinary, err := r.runPathScope()
 			if err != nil || len(ordinary.Sandbox.Roots) != 1 {
 				t.Fatal("project path without a live binding granted access", err)

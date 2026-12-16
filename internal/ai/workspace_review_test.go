@@ -469,9 +469,45 @@ func TestAutoApprovalFailuresRequireManualDecision(t *testing.T) {
 		calls++
 		return ModelGatewayResult{FinishReason: "stop", Text: "invalid"}, nil
 	}), "openai", "model", ProviderControls{}, TurnBudgets{}, "")
+	inv := fltools.Invocation[map[string]any]{ThreadID: "thread", TurnID: "turn", RunID: "run", CallID: "call", Name: "file_read", Args: map[string]any{"path": "reports"}, HostContext: map[string]string{floretToolHostContextPermissionSnapshotIDKey: snapshot.SnapshotID, floretToolHostContextPermissionEpochKey: permissionSurfaceEpoch(snapshot)}}
+	for _, tc := range []struct {
+		name, reason string
+	}{
+		{"history", "unavailable"}, {"arguments", "unavailable"}, {"evidence", "unavailable"},
+		{"stdin", "confirmation"}, {"combined", "scope"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			permit := &workspaceReviewPermit{cwd: dir, policy: sandbox.Policy{Scratch: dir}}
+			call := inv
+			switch tc.name {
+			case "history":
+				runtime := r.threadRuntime
+				r.threadRuntime = nil
+				defer func() { r.threadRuntime = runtime }()
+			case "arguments":
+				call.RawArgs = strings.Repeat(" ", 16385)
+			case "evidence":
+				permit.overwrites = []string{strings.Repeat("a", 32769)}
+			case "stdin":
+				call.Args = map[string]any{"stdin": "input"}
+			case "combined":
+				permit.extra = []WorkspaceGrant{{Kind: "read", Value: dir}}
+				permit.policy.Connect = []string{"example.com:443"}
+			}
+			if err := r.reviewWorkspacePermit(t.Context(), provider, call, permit); err != nil || permit.verdict != manualReview(tc.reason) || calls != 0 || r.reviewFailures.Load() != 0 {
+				t.Errorf("%v verdict=%+v calls=%d failures=%d", err, permit.verdict, calls, r.reviewFailures.Load())
+			}
+		})
+	}
+	ambiguous := newFloretProviderAdapter(reviewGateway(func(context.Context, ModelGatewayRequest) (ModelGatewayResult, error) {
+		return ModelGatewayResult{FinishReason: "stop", Text: `{"minimum_access":"none","decision":"ask","risk":"low","authorization":"unclear","reason":"uncertain"}`}, nil
+	}), "openai", "model", ProviderControls{}, TurnBudgets{}, "")
+	permit := &workspaceReviewPermit{cwd: dir, policy: sandbox.Policy{Scratch: dir}}
+	if err := r.reviewWorkspacePermit(t.Context(), ambiguous, inv, permit); err != nil || permit.verdict.Reason != "uncertain" || permit.verdict.Decision != ApprovalDecisionAsk {
+		t.Fatalf("ambiguous review: %v %+v", err, permit.verdict)
+	}
 	for range 5 {
 		permit := &workspaceReviewPermit{cwd: dir, policy: sandbox.Policy{Scratch: dir}}
-		inv := fltools.Invocation[map[string]any]{ThreadID: "thread", TurnID: "turn", RunID: "run", CallID: "call", Name: "file_read", Args: map[string]any{"path": "reports"}, HostContext: map[string]string{floretToolHostContextPermissionSnapshotIDKey: snapshot.SnapshotID, floretToolHostContextPermissionEpochKey: permissionSurfaceEpoch(snapshot)}}
 		if err := r.reviewWorkspacePermit(t.Context(), provider, inv, permit); err != nil || permit.automatic() || permit.verdict != manualReview("unavailable") {
 			t.Fatalf("%v %+v", err, permit.verdict)
 		}

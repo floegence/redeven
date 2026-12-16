@@ -42,6 +42,10 @@ func (scope runPathScope) reviewedTarget(path string) bool {
 	return scope.ReviewedTargets == nil || slices.Contains(scope.ReviewedTargets, path)
 }
 
+func (scope runPathScope) withinSandboxRoots(absolute string) bool {
+	return slices.ContainsFunc(scope.Sandbox.Roots, func(root sandbox.Root) bool { return taskPathWithin(absolute, root.Path) })
+}
+
 func reviewableFile(name string) bool {
 	switch name {
 	case "file_read", "file_read_many", "file_write", "file_apply_patch", "path_find", "image_read":
@@ -90,7 +94,7 @@ func (r *run) sandboxFileResources(inv fltools.Invocation[map[string]any], revie
 		if err != nil {
 			return nil, err
 		}
-		if !slices.ContainsFunc(scope.Sandbox.Roots, func(root sandbox.Root) bool { return taskPathWithin(absolute, root.Path) }) {
+		if !scope.withinSandboxRoots(absolute) {
 			if review == nil {
 				return nil, sandboxDenied()
 			}
