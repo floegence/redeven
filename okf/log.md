@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-15: Document [focused SubAgent reading](ui/flower-subagent-detail.md#detail-window), the maximized task directory and disclosure behavior.
+
 - 2026-12-15: Adopt Floret v7.165.0 for [adaptive summary requests and progress details](ai/model-context-usage-and-compaction.md#foreground-summary). Document [route-specific qualification](operations/flower-compaction-qualification.md#evidence).
 
 - 2026-12-15: Document [compact SubAgent reports](ui/flower-parent-events.md#contract) and on-demand reading from published receipts.
