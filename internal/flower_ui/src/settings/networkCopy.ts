@@ -389,5 +389,10 @@ export function networkCopy(locale: string) {
     network_isolation_unavailable: copy.isolation + ' · ' + copy.failed,
     network_test_unavailable: 'curl · ' + copy.failed,
   };
-  return { ...copy, error: (code: string) => Object.hasOwn(messages, code) ? messages[code] : copy.failed };
+  return {
+    ...copy,
+    // The diagnostic uses the same fixed destination in every locale.
+    testTarget: copy.testTarget + ' · example.com:443',
+    error: (code: string) => Object.hasOwn(messages, code) ? messages[code] : copy.failed,
+  };
 }

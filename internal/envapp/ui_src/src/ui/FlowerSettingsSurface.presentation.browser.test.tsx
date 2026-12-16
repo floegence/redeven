@@ -232,6 +232,7 @@ for (const [locale, width] of [['zh-CN', 860], ['en-US', 320]] as const) {
     expect(test).toHaveBeenCalledWith(expect.objectContaining(config), expect.any(AbortSignal));
     expect(save).not.toHaveBeenCalled();
     const panel = host.querySelector<HTMLElement>('.flower-network-settings')!;
+    expect(panel.textContent).toContain(locale === 'zh-CN' ? '测试目标 · example.com:443' : 'Test target · example.com:443');
     expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
     if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') {
       const transitions = document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity);

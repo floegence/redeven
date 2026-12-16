@@ -103,7 +103,7 @@ export function FlowerNetworkSettings(props: { active: boolean; access: FlowerNe
         {field('fake_ranges', labels().ranges, '198.18.0.0/15, 2001:2::/48')}
       </details>
       <div class="flower-network-footer">
-        <span class="text-xs text-muted-foreground">{labels().testTarget} · example.com:443</span>
+        <span class="text-xs text-muted-foreground">{labels().testTarget}</span>
         <div class="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" disabled={!!pending()} icon={pending() === 'test' ? Refresh : undefined} onClick={() => void run('test')}>{labels().test}</Button>
           <Button size="sm" disabled={!!pending() || !dirty()} onClick={() => void run('save')}>{pending() === 'save' ? props.copy.autoSave.saving : labels().save}</Button>
