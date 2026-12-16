@@ -407,6 +407,7 @@ it('opens the latest stopped turn at its last progress while older stops and too
   expect(toggle('latest')?.getAttribute('aria-expanded')).toBe('false');
   expect(document.getElementById(toggle('latest')!.getAttribute('aria-controls')!)!.inert).toBe(true);
   await waitFor(() => !root.innerText.includes('Recorded progress step 45.'));
+  expect(history.reading.page).toHaveBeenCalledTimes(1);
   root.querySelector<HTMLButtonElement>('[data-thread-id="peer"] button')!.click();
   await waitFor(() => other.loadHistory.mock.calls.length > 0 && !toggle('latest'));
   root.querySelector<HTMLButtonElement>('[data-thread-id="interrupted-tail"] button')!.click();

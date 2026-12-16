@@ -37,20 +37,22 @@ type Props = Readonly<{
   renderBodyBoundary?: (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => JSX.Element;
 }>;
 
-function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' | 'after' }) {
+function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' | 'after'; folding?: boolean }) {
   const [failed, setFailed] = createSignal(false);
   let marker!: HTMLButtonElement;
   let observer: IntersectionObserver | undefined;
   let pending = false;
   const read = async () => {
-    if (pending) return;
+    // Closing moves the page marker through the viewport. Ignore even
+    // callbacks that were queued before the marker was unobserved.
+    if (pending || props.folding || !marker.isConnected) return;
     pending = true;
     setFailed(false);
     try {
       await props.document.read(props.parent, props.direction);
       if (observer && marker.isConnected && props.document.hasMore(props.parent, props.direction)) {
         observer.unobserve(marker);
-        queueMicrotask(() => { if (marker.isConnected) observer?.observe(marker); });
+        queueMicrotask(() => { if (marker.isConnected && !props.folding) observer?.observe(marker); });
       }
     }
     catch { setFailed(true); }
@@ -67,7 +69,7 @@ function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' |
     createEffect(() => {
       props.scroll.followingLatest();
       observer?.unobserve(marker);
-      observer?.observe(marker);
+      if (!props.folding) observer?.observe(marker);
     });
     onCleanup(() => { observer?.disconnect(); observer = undefined; });
   });
