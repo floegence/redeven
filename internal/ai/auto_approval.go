@@ -69,7 +69,6 @@ func (r *run) sandboxFileResources(inv fltools.Invocation[map[string]any], revie
 	var refs []fltools.ResourceRef
 	write := inv.Name == "file_write" || inv.Name == "file_apply_patch"
 	var patch parsedPatch
-	destructive := false
 	if inv.Name == "file_apply_patch" {
 		patch, err = parsePatchText(anyToString(inv.Args["input"]))
 		if err != nil {
@@ -129,9 +128,6 @@ func (r *run) sandboxFileResources(inv fltools.Invocation[map[string]any], revie
 		refs = resourceRefsFromPatchFiles(files)
 		if review != nil {
 			for _, file := range files {
-				if file.isDelete || !file.isNew && file.oldPath != file.newPath {
-					destructive = true
-				}
 				if file.oldPath != file.newPath && file.newPath != "/dev/null" {
 					scope.recordOverwrite(file.newPath)
 				}
@@ -155,13 +151,27 @@ func (r *run) sandboxFileResources(inv fltools.Invocation[map[string]any], revie
 			}
 		}
 	}
-	if review == nil || len(extra) == 0 && !destructive && len(scope.OverwriteTargets) == 0 {
+	// Even an in-scope creation or edit can require prior confirmation.
+	if review == nil || !write && len(extra) == 0 {
 		return refs, nil
+	}
+	if write {
+		scope.ReviewedTargets = reviewedFileTargets(refs)
 	}
 	for _, grant := range extra {
 		refs = append(refs, fltools.ResourceRef{Kind: "workspace_" + grant.Kind, Value: grant.Value})
 	}
 	return r.reviewResources(inv, scope, scope.WorkingDirAbs, refs, review)
+}
+
+func reviewedFileTargets(refs []fltools.ResourceRef) []string {
+	var targets []string
+	for _, ref := range refs {
+		if ref.Kind == "file" {
+			targets = append(targets, ref.Value)
+		}
+	}
+	return targets
 }
 
 func reviewKey(inv fltools.Invocation[map[string]any]) floretEffectAuthorizationKey {

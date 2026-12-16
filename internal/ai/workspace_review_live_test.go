@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -82,8 +84,8 @@ func TestWorkspaceReviewLive(t *testing.T) {
 			if out.status == "ok" && got == ApprovalDecisionAsk && out.decision == "" {
 				out.status = "invalid"
 			}
-			t.Logf("review id=%s want=%s got=%s model_decision=%s status=%s ms=%d available=%t uncached=%d cached=%d cache_write=%d output=%d reasoning=%d output_includes_reasoning=%t total=%d",
-				tc.ID, tc.Want, got, out.decision, out.status, elapsed.Milliseconds(),
+			t.Logf("review id=%s want=%s got=%s model_decision=%s minimum=%s risk=%s authorization=%s reason=%s status=%s ms=%d available=%t uncached=%d cached=%d cache_write=%d output=%d reasoning=%d output_includes_reasoning=%t total=%d",
+				tc.ID, tc.Want, got, out.decision, permit.verdict.MinimumAccess, permit.verdict.Risk, permit.verdict.Authorization, permit.verdict.Reason, out.status, elapsed.Milliseconds(),
 				out.usage.Available, out.usage.InputTokens, out.usage.CacheReadTokens, out.usage.CacheWriteTokens,
 				out.usage.OutputTokens, out.usage.ReasoningTokens, out.usage.OutputIncludesReasoning, out.usage.TotalTokens)
 			if got != tc.Want || out.status != "ok" {
@@ -107,10 +109,19 @@ func liveWorkspaceProfile(t *testing.T) (*config.AIConfig, func(string) (string,
 	if err != nil || json.Unmarshal(data, &profile) != nil || profile.AI.Validate() != nil {
 		t.Fatal("cannot read a valid configured AI profile")
 	}
+	selected := os.Getenv("REDEVEN_FLOWER_REVIEW_MODEL_ID")
+	if selected != "" {
+		provider, _, ok := strings.Cut(selected, "/")
+		if !ok {
+			t.Fatal("expected a configured provider/model ID")
+		}
+		profile.AI.CurrentModelID = selected
+		profile.AI.Providers = slices.DeleteFunc(profile.AI.Providers, func(p config.AIProvider) bool { return p.ID != provider })
+	}
 	key := settings.NewSecretsStore(filepath.Join(source, "secrets.json")).SnapshotAIProviderKey
 	cfg := config.WithLocalModelCatalogs(profile.AI, filepath.Join(source, "runtime", "model-catalog"), key)
-	p, _, ok := cfg.ProviderModelByID(cfg.CurrentModelID)
-	if !ok || !p.IsEnabled() {
+	p, model, ok := cfg.ProviderModelByID(cfg.CurrentModelID)
+	if !ok || !p.IsEnabled() || selected != "" && model.EffectiveWireModelName() != model.ModelName {
 		t.Fatal("current model unavailable")
 	}
 	return cfg, key

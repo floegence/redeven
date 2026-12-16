@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-15: Cover [minimum access checks, file review, refusal handling and live sandbox qualification](ai/tool-permission-runtime.md#workspace-access).
+
 - 2026-12-15: Document the [fixed workspace sandbox and Auto approval](ai/tool-permission-runtime.md#workspace-access), individual grants, process transitions and schema 25.
 
 - 2026-12-15: Document [focused SubAgent reading](ui/flower-subagent-detail.md#detail-window), the maximized task directory and disclosure behavior.

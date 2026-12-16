@@ -15,6 +15,7 @@ import (
 	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
 	"github.com/floegence/redeven/internal/ai/threadstore"
+	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/sandbox"
 	"github.com/floegence/redeven/internal/session"
 )
@@ -32,7 +33,7 @@ func TestWorkspaceReviewIsolatedRequest(t *testing.T) {
 		if len(requests) == 2 {
 			return ModelGatewayResult{}, errors.New("unavailable")
 		}
-		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary"}`}, nil
+		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary","minimum_access":"read"}`}, nil
 	})
 	provider := newFloretProviderAdapter(gateway, "openai", "session-wire-model", ProviderControls{}, TurnBudgets{}, "openai")
 	r := &run{}
@@ -257,10 +258,67 @@ func TestWorkspaceReviewManualPermit(t *testing.T) {
 	}
 }
 
+func TestWorkspaceReviewReasoningBudget(t *testing.T) {
+	controls := ProviderControls{ReasoningCapability: config.AIReasoningCapabilityForModel("deepseek", "deepseek-flash"), ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelHigh}}
+	for _, limit := range []int{4096, 768} {
+		called := false
+		gateway := reviewGateway(func(_ context.Context, req ModelGatewayRequest) (ModelGatewayResult, error) {
+			called = true
+			if req.ProviderControls.ReasoningSelection.Level != config.AIReasoningLevelLow || req.Budgets.MaxOutputToken != min(2048, limit) {
+				t.Errorf("review reasoning %s, output budget %d", req.ProviderControls.ReasoningSelection.Level, req.Budgets.MaxOutputToken)
+			}
+			return ModelGatewayResult{}, errors.New("unavailable")
+		})
+		provider := newFloretProviderAdapter(gateway, "deepseek", "deepseek-flash", controls, TurnBudgets{MaxOutputToken: limit}, "")
+		inv := fltools.Invocation[map[string]any]{Name: "terminal_exec", Args: map[string]any{"command": "pwd"}}
+		got := (&run{}).requestWorkspaceReview(t.Context(), provider, inv, []string{"Print directory"}, nil, &workspaceReviewPermit{})
+		if !called || got != ApprovalDecisionAsk || provider.controls.ReasoningSelection.Level != config.AIReasoningLevelHigh || provider.budgets.MaxOutputToken != limit {
+			t.Fatal("review changed conversation controls or skipped fallback")
+		}
+	}
+}
+
+func TestWorkspaceReviewMinimumAccess(t *testing.T) {
+	for _, tc := range []struct {
+		minimum string
+		kinds   []string
+		want    ApprovalDecisionKind
+	}{
+		{"", []string{"write"}, ApprovalDecisionAsk},
+		{"read", []string{"write"}, ApprovalDecisionAsk},
+		{"unknown", []string{"read"}, ApprovalDecisionAsk},
+		{"none", []string{"read"}, ApprovalDecisionAsk},
+		{"read", []string{"read", "read"}, ApprovalDecisionAsk},
+		{"read,unused", []string{"read", "read"}, ApprovalDecisionAsk},
+		{"write,read", []string{"read", "write"}, ApprovalDecisionAsk},
+		{"read,write", []string{"read", "write"}, ApprovalDecisionAllow},
+		{"connect", []string{"connect"}, ApprovalDecisionAllow},
+		{"none", nil, ApprovalDecisionAllow},
+	} {
+		gateway := reviewGateway(func(context.Context, ModelGatewayRequest) (ModelGatewayResult, error) {
+			body := `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary"`
+			if tc.minimum != "" {
+				body += `,"minimum_access":"` + tc.minimum + `"`
+			}
+			return ModelGatewayResult{FinishReason: "stop", Text: body + "}"}, nil
+		})
+		provider := newFloretProviderAdapter(gateway, "openai", "test-model", ProviderControls{}, TurnBudgets{}, "")
+		var grants []WorkspaceGrant
+		for i, kind := range tc.kinds {
+			grants = append(grants, WorkspaceGrant{kind, []string{"/reports", "/output"}[i]})
+		}
+		inv := fltools.Invocation[map[string]any]{Name: "terminal_exec", Args: map[string]any{"command": "ls /reports"}}
+		got := (&run{}).requestWorkspaceReview(t.Context(), provider, inv, []string{"List reports"}, grants, &workspaceReviewPermit{})
+		if got != tc.want {
+			t.Errorf("minimum=%q grants=%v got %s want %s", tc.minimum, tc.kinds, got, tc.want)
+		}
+	}
+}
+
 func TestWorkspaceReviewNestedTarget(t *testing.T) {
 	decision := "allow"
 	provider := newFloretProviderAdapter(reviewGateway(func(context.Context, ModelGatewayRequest) (ModelGatewayResult, error) {
-		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"` + decision + `","risk":"low","authorization":"implicit","reason":"necessary"}`}, nil
+		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"` + decision + `","risk":"low","authorization":"implicit","reason":"necessary","minimum_access":"read"}`}, nil
 	}), "openai", "test-model", ProviderControls{}, TurnBudgets{}, "")
 	for _, tc := range []struct {
 		command, directory, verdict string
@@ -289,7 +347,7 @@ func TestWorkspaceReviewCancellation(t *testing.T) {
 	gateway := reviewGateway(func(ctx context.Context, req ModelGatewayRequest) (ModelGatewayResult, error) {
 		<-ctx.Done()
 		close(stopped)
-		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary"}`}, nil
+		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary","minimum_access":"read"}`}, nil
 	})
 	provider := newFloretProviderAdapter(gateway, "openai", "model", ProviderControls{}, TurnBudgets{}, "")
 	var active []bool

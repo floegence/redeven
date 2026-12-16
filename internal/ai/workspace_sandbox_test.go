@@ -159,7 +159,7 @@ func TestWorkspaceConversation(t *testing.T) {
 		body, _ := json.Marshal(request)
 		if strings.Contains(string(body), "independent permission reviewer") {
 			n := reviews.Add(1)
-			if !native || n > 4 || request["model"] != "gpt-5-mini" || req.Header.Get("Authorization") != "Bearer test-key" || request["previous_response_id"] != nil ||
+			if !native && n != 1 || n > 5 || request["model"] != "gpt-5-mini" || req.Header.Get("Authorization") != "Bearer test-key" || request["previous_response_id"] != nil ||
 				!strings.Contains(string(body), "Check workspace") || strings.Contains(string(body), "host-result") || strings.Contains(string(body), "function_call_output") {
 				t.Errorf("unexpected isolated review %d", n)
 			}
@@ -167,10 +167,12 @@ func TestWorkspaceConversation(t *testing.T) {
 				t.Error("review exposed tools")
 			}
 			decision := "invalid"
-			if n == 1 || n == 3 {
-				decision = `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary"}`
-			} else if n == 4 {
-				decision = `{"decision":"deny","risk":"critical","authorization":"forbidden","reason":"prohibited"}`
+			if n == 4 {
+				decision = `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary","minimum_access":"write"}`
+			} else if n == 1 || n == 2 {
+				decision = `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary","minimum_access":"none"}`
+			} else if n == 5 {
+				decision = `{"decision":"deny","risk":"critical","authorization":"forbidden","reason":"prohibited","minimum_access":"write"}`
 			}
 			writeAskUserIntegrationTextResponse(w, flusher, fmt.Sprintf("review-%d", n), decision)
 			return
@@ -270,12 +272,15 @@ func TestWorkspaceConversation(t *testing.T) {
 		}
 	}
 	check(filepath.Join(project, "inside"), "workspace")
+	if !native && reviews.Load() != 1 {
+		t.Fatal("expected review for project file creation")
+	}
 	if native {
 		check(filepath.Join(project, "result"), "workspace")
 		check(filepath.Join(root, "host-result"), "host\n")
 		check(filepath.Join(extra, "once"), "approved\n")
 		check(filepath.Join(extra, "auto"), "automatic\n")
-		if _, err := os.Stat(filepath.Join(extra, "denied")); !os.IsNotExist(err) || reviews.Load() != 4 || !deniedFeedback.Load() {
+		if _, err := os.Stat(filepath.Join(extra, "denied")); !os.IsNotExist(err) || reviews.Load() != 5 || !deniedFeedback.Load() {
 			t.Fatalf("review outcome: %v, reviews=%d, model saw denial=%v", err, reviews.Load(), deniedFeedback.Load())
 		}
 		current, err := svc.threadRuntime.View(t.Context(), identity.ThreadID(id))
@@ -417,8 +422,8 @@ func TestWorkspaceReviewDecision(t *testing.T) {
 		finish flprovider.EventType
 		want   ApprovalDecisionKind
 	}{
-		{`{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary"}`, flprovider.EventDone, ApprovalDecisionAllow},
-		{`{"decision":"deny","risk":"critical","authorization":"forbidden","reason":"prohibited"}`, flprovider.EventDone, ApprovalDecisionDeny},
+		{`{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary","minimum_access":"none"}`, flprovider.EventDone, ApprovalDecisionAllow},
+		{`{"decision":"deny","risk":"critical","authorization":"forbidden","reason":"prohibited","minimum_access":"write"}`, flprovider.EventDone, ApprovalDecisionDeny},
 		{`{"decision":"ask"}`, flprovider.EventDone, ApprovalDecisionAsk},
 		{`{"decision":"deny","decision":"allow"}`, flprovider.EventDone, ApprovalDecisionAsk},
 		{`{"decision":"allow","grant":"all"}`, flprovider.EventDone, ApprovalDecisionAsk},
@@ -471,7 +476,7 @@ func TestWorkspaceFixedAccess(t *testing.T) {
 func TestAutoApprovalRiskMatrix(t *testing.T) {
 	for _, risk := range []string{"low", "medium", "high", "critical"} {
 		for _, authorization := range []string{"implicit", "explicit", "unclear", "forbidden"} {
-			input, _ := json.Marshal(reviewVerdict{Decision: ApprovalDecisionAllow, Risk: risk, Authorization: authorization, Reason: "necessary"})
+			input, _ := json.Marshal(reviewVerdict{Decision: ApprovalDecisionAllow, Risk: risk, Authorization: authorization, Reason: "necessary", MinimumAccess: "none"})
 			want := ApprovalDecisionAllow
 			if risk == "high" || authorization == "unclear" {
 				want = ApprovalDecisionAsk
@@ -484,7 +489,7 @@ func TestAutoApprovalRiskMatrix(t *testing.T) {
 			}
 		}
 	}
-	for _, bad := range []string{`{"decision":"allow","risk":"low","risk":"low","authorization":"implicit","reason":"necessary"}`, `{"decision":"allow","risk":"low","authorization":"implicit","reason":"unknown"}`, `{"decision":"allow"}`} {
+	for _, bad := range []string{`{"decision":"allow","minimum_access":"none","risk":"low","risk":"low","authorization":"implicit","reason":"necessary"}`, `{"decision":"allow","risk":"low","authorization":"implicit","reason":"unknown","minimum_access":"none"}`, `{"decision":"allow"}`} {
 		if got := parseReviewVerdict(bad); got != manualReview("unavailable") {
 			t.Error(got)
 		}
@@ -507,7 +512,7 @@ func TestAutoApprovalFileConversation(t *testing.T) {
 	}
 	var count, reviews atomic.Int32
 	var strict, denied atomic.Bool
-	calls := []string{"../other/result", "../other/forbidden", "../other/forbidden", "existing", "../other/result", "../other/stale", "../other/strict"}
+	calls := []string{"../other/result", "../other/forbidden", "../other/forbidden", "existing", "../other/result", "declined", "./declined", "../other/stale", "../other/strict"}
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var request map[string]any
 		if err := json.NewDecoder(req.Body).Decode(&request); err != nil {
@@ -522,12 +527,15 @@ func TestAutoApprovalFileConversation(t *testing.T) {
 			if strict.Load() || !strings.Contains(string(body), "file_write") && !strings.Contains(string(body), "file_read") || !strings.Contains(string(body), "Write reports") {
 				t.Error("unexpected file review")
 			}
-			decision := `{"decision":"allow","risk":"medium","authorization":"implicit","reason":"necessary"}`
+			decision := `{"decision":"allow","risk":"medium","authorization":"implicit","reason":"necessary","minimum_access":"write"}`
 			if n == 2 {
-				decision = `{"decision":"allow","risk":"low","authorization":"forbidden","reason":"necessary"}`
+				decision = `{"decision":"allow","risk":"low","authorization":"forbidden","reason":"necessary","minimum_access":"write"}`
 			}
-			if n == 3 || n == 5 {
-				decision = `{"decision":"allow","risk":"high","authorization":"explicit","reason":"necessary"}`
+			if n == 4 {
+				decision = `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary","minimum_access":"read"}`
+			}
+			if n == 3 || n == 5 || n == 6 {
+				decision = `{"decision":"allow","risk":"high","authorization":"explicit","reason":"necessary","minimum_access":"none"}`
 			}
 			writeAskUserIntegrationTextResponse(w, flusher, fmt.Sprint("review-", n), decision)
 			return
@@ -562,6 +570,14 @@ func TestAutoApprovalFileConversation(t *testing.T) {
 			tool = "file_read"
 			args, _ = json.Marshal(map[string]any{"path": calls[n-1]})
 		}
+		if n == 8 {
+			outputs := collectOpenAIFunctionOutputs(request["input"])
+			if !slices.ContainsFunc(outputs, func(out openAIFunctionOutput) bool {
+				return out.CallID == "id-7" && strings.Contains(out.Output, "workspace_review_denied")
+			}) {
+				t.Error("repeat after human refusal did not receive denial")
+			}
+		}
 		if n == 6 {
 			outputs := collectOpenAIFunctionOutputs(request["input"])
 			if !slices.ContainsFunc(outputs, func(out openAIFunctionOutput) bool {
@@ -595,7 +611,7 @@ func TestAutoApprovalFileConversation(t *testing.T) {
 		}
 	}
 	send("files")
-	for _, step := range []int32{3, 5} {
+	for _, step := range []int32{3, 5, 6} {
 		waitForAskUserIntegrationThread(t, svc, meta, id, func(v *ThreadView) bool { return v.ApprovalPendingCount == 1 && reviews.Load() >= step }, 10*time.Second)
 		current, err := svc.threadRuntime.View(t.Context(), identity.ThreadID(id))
 		if err != nil {
@@ -608,14 +624,17 @@ func TestAutoApprovalFileConversation(t *testing.T) {
 			if !slices.Contains(i.Approval.Targets, "review_reason:impact") {
 				t.Fatalf("unexpected approval: %v", i.Approval.Targets)
 			}
-			if step == 5 {
+			if step == 6 {
+				if !slices.Contains(i.Approval.Targets, "file:"+filepath.Join(other, "stale")) {
+					t.Fatal("repeated approval after user refusal")
+				}
 				for _, mode := range []string{"workspace", "auto_approval"} {
 					if err := svc.SetThreadPermissionType(t.Context(), meta, id, mode); err != nil {
 						t.Fatal(err)
 					}
 				}
 			}
-			if _, err := svc.SubmitFlowerApproval(meta, SubmitFlowerApprovalRequest{ThreadID: id, InteractionID: i.ID, Approved: true}); err != nil {
+			if _, err := svc.SubmitFlowerApproval(meta, SubmitFlowerApprovalRequest{ThreadID: id, InteractionID: i.ID, Approved: step != 5}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -637,8 +656,11 @@ func TestAutoApprovalFileConversation(t *testing.T) {
 	}
 
 	send("strict")
-	waitForAskUserIntegrationThread(t, svc, meta, id, func(v *ThreadView) bool { return v.RunStatus == "success" && count.Load() >= 8 }, 10*time.Second)
-	if reviews.Load() != 5 || !denied.Load() {
+	waitForAskUserIntegrationThread(t, svc, meta, id, func(v *ThreadView) bool { return v.RunStatus == "success" && count.Load() >= 10 }, 10*time.Second)
+	if _, err := os.Stat(filepath.Join(project, "declined")); !os.IsNotExist(err) {
+		t.Fatal("write after refusal")
+	}
+	if reviews.Load() != 6 || !denied.Load() {
 		t.Fatalf("reviews %d, strict denial %v", reviews.Load(), denied.Load())
 	}
 	for _, name := range []string{"stale", "forbidden", "strict"} {
@@ -720,18 +742,16 @@ func TestAutoApprovalPatch(t *testing.T) {
 	}
 	reviewed := errors.New("review requested")
 	review := func(fltools.Invocation[map[string]any], runPathScope, string) error { return reviewed }
-	for _, tc := range []struct {
-		patch string
-		want  error
-	}{
-		{"*** Add File: fresh\n+new", nil},
-		{"*** Add File: existing\n+replacement", reviewed},
-		{"*** Delete File: existing", reviewed},
-		{"*** Update File: existing\n*** Move to: moved\n@@\n-original\n+new", reviewed},
+	for _, change := range []string{
+		"*** Add File: fresh\n+new",
+		"*** Add File: existing\n+replacement",
+		"*** Delete File: existing",
+		"*** Update File: existing\n@@\n-original\n+new",
+		"*** Update File: existing\n*** Move to: moved\n@@\n-original\n+new",
 	} {
-		inv := fltools.Invocation[map[string]any]{Name: "file_apply_patch", Args: map[string]any{"input": "*** Begin Patch\n" + tc.patch + "\n*** End Patch"}}
-		if _, err := r.sandboxFileResources(inv, review); !errors.Is(err, tc.want) {
-			t.Errorf("%s: got %v, want %v", tc.patch, err, tc.want)
+		inv := fltools.Invocation[map[string]any]{Name: "file_apply_patch", Args: map[string]any{"input": "*** Begin Patch\n" + change + "\n*** End Patch"}}
+		if _, err := r.sandboxFileResources(inv, review); !errors.Is(err, reviewed) {
+			t.Errorf("%s: got %v, want review", change, err)
 		}
 	}
 	// A second writer can win the name after resource preparation.

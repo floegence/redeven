@@ -151,7 +151,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	if sandboxedPermission(permissionType) {
 		prompt += "\nWorkspace mode: use only the listed roots. Commands run with private HOME and temporary storage, offline except for approved HTTPS CONNECT destinations. Do not repeat a command with unconfirmed effects."
 		if permissionType == FlowerPermissionAutoApproval && r.canRequestAccess() {
-			prompt += " For tasks requiring additional access, file tools request review automatically. For terminal_exec request the narrowest extra access with access_reason. Host execution always requires separate human approval. A rejection stops that action."
+			prompt += " Flower automatically reviews file_write, file_apply_patch, terminal_exec and requests for additional file access before execution. If the user asks for confirmation through Flower, submit the exact proposed call once so Flower can display the approval request. Never assume approval. For terminal_exec request the narrowest extra access with access_reason. Host execution always requires separate human approval. A rejection stops that action."
 		} else {
 			prompt += " The sandbox is fixed. Only the user can configure access. When blocked, use available alternatives or explain the required resource."
 		}

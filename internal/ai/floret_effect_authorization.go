@@ -275,12 +275,7 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 			return errors.New("file authorization changed before execution")
 		}
 		scope.OverwriteTargets = review.overwrites
-		scope.ReviewedTargets = []string{}
-		for _, ref := range req.Resources {
-			if ref.Kind == "file" {
-				scope.ReviewedTargets = append(scope.ReviewedTargets, ref.Value)
-			}
-		}
+		scope.ReviewedTargets = reviewedFileTargets(req.Resources)
 		if len(scope.ReviewedTargets) == 0 {
 			releaseAuthorization()
 			return errors.New("missing file review targets")
