@@ -948,7 +948,7 @@ describe('EnvSettingsPage', () => {
     expect(flowerCard?.textContent).toContain('Add provider');
     expect(flowerCard?.querySelectorAll('[role="radio"]')).toHaveLength(0);
     await openSettingsSection(host, 'flower_permissions');
-    await vi.waitFor(() => expect(flowerCard?.querySelectorAll('[role="radio"]')).toHaveLength(4));
+    await vi.waitFor(() => expect(flowerCard?.querySelectorAll('[role="radio"]')).toHaveLength(5));
     expect(flowerCard?.textContent).not.toContain('Local AI Profile on this Mac');
   });
 
@@ -1027,7 +1027,7 @@ describe('EnvSettingsPage', () => {
     });
 
     const radios = () => Array.from(host.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-    expect(radios().map((button) => button.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false']);
+    expect(radios().map((button) => button.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false', 'false']);
 
     radios()[1]?.focus();
     expect(document.activeElement).toBe(radios()[1]);
@@ -1035,12 +1035,12 @@ describe('EnvSettingsPage', () => {
     radios()[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await nextMicrotask();
     expect(document.activeElement).toBe(radios()[2]);
-    expect(radios().map((button) => button.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true', 'false']);
+    expect(radios().map((button) => button.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true', 'false', 'false']);
 
     radios()[2]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     await nextMicrotask();
     expect(document.activeElement).toBe(radios()[1]);
-    expect(radios().map((button) => button.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false']);
+    expect(radios().map((button) => button.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false', 'false']);
   });
 
   it('notifies the app settings revision after saving a Flower provider bundle', async () => {

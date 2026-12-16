@@ -234,7 +234,14 @@ for (const [locale, dark, width] of [
     setPermissions(true);
     const permission = frame.querySelector<HTMLElement>('[role="radiogroup"]')!;
     expect(getComputedStyle(permission).gridTemplateColumns.split(' ')).toHaveLength(1);
-    expect(permission.querySelectorAll('[role=radio]')).toHaveLength(4);
+    const types = copy.settings.permissionTypes;
+    expect(Array.from(permission.querySelectorAll('[role=radio]'), (radio) => radio.textContent)).toEqual([
+      types.readonly.label,
+      types.approval_required.label,
+      types.workspace.label,
+      types.auto_approval.label,
+      types.full_access.label,
+    ]);
     expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
     if (width <= 544) {
       const description = frame.querySelector<HTMLElement>('.flower-settings-policy-section .flower-settings-subsection-description')!;
