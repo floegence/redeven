@@ -236,6 +236,10 @@ for (const [locale, dark, width] of [
     expect(getComputedStyle(permission).gridTemplateColumns.split(' ')).toHaveLength(1);
     expect(permission.querySelectorAll('[role=radio]')).toHaveLength(4);
     expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
+    if (width <= 544) {
+      const description = frame.querySelector<HTMLElement>('.flower-settings-policy-section .flower-settings-subsection-description')!;
+      expect(description.clientWidth, 'Save feedback only reserves space beside the title').toBe(permission.offsetWidth);
+    }
     for (const control of frame.querySelectorAll<HTMLElement>('.flower-settings-policy-card')) {
       expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth);
       const description = document.getElementById(control.getAttribute('aria-describedby')!);

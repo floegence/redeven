@@ -12520,6 +12520,18 @@ button.flower-attachment-preview-trigger:disabled {
   gap: 0.875rem;
 }
 
+/* Reserve the save indicator beside the title only. The explanation gets
+   the full row even when a translated status needs a wider placeholder. */
+:is(.flower-settings-policy-section, .flower-settings-model-catalog-update-section, .flower-settings-current-model) > .flower-settings-subsection-header {
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  gap: 0 8px;
+  & .flower-settings-subsection-copy { display: contents; }
+  & .flower-settings-subsection-title { overflow-wrap: anywhere; }
+  & .flower-settings-subsection-actions { min-width: 0; grid-column: 2; grid-row: 1; }
+  & [role='status'] { min-width: 0; overflow-wrap: anywhere; }
+  & .flower-settings-subsection-description { grid-column: 1 / -1; }
+}
+
 .flower-settings-model-capabilities {
   display: flex;
   flex-wrap: wrap;

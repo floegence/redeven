@@ -208,6 +208,10 @@ function inspectCategory(section: EnvSettingsSection, panel: HTMLElement, locale
   expect(selected?.getAttribute('data-settings-nav-item')).toBe(section);
   expect(getComputedStyle(selected!, '::before').content).toBe('none');
   if (section === 'ai') expect(panel.querySelector('.flower-settings-title-row')).toBeNull();
+  if (section === 'flower_permissions') {
+    const title = panel.querySelector<HTMLElement>('.flower-settings-policy-section h3')!;
+    expect(title.offsetHeight, 'The status placeholder leaves room for the permission title').toBeLessThanOrEqual(Math.ceil(parseFloat(getComputedStyle(title).lineHeight)));
+  }
   if (section === 'browser') {
     const navigation = dialog.querySelector<HTMLElement>('[data-settings-nav-item=browser]')!;
     expect(navigation.textContent).toBe(copy.t('flowerSurface.computer.title'));
