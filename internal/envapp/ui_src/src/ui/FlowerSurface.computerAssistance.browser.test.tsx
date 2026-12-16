@@ -2,13 +2,16 @@ import { controlText } from '../testSupport/controlText';
 import type { FlowerChromeStatus, FlowerComputerEnvironment, FlowerTurnLaunchInput } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import '../index.css';
 import './flower-feature.css';
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { watchSolidOwnership } from '../test/solidOwnership';
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
 import { createFlowerComposerDraftCoordinator, type FlowerComposerDraftCoordinator } from '../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 import type { FlowerBrowserInstallationSnapshot, FlowerComputerUserInput, FlowerLiveStreamEnvelope } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { activityItem, activityTimeline, adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, renderSurfaceWithDraftCoordinator, runtimeCurrentView, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+
+beforeEach(watchSolidOwnership);
 
 async function setup(kind: 'site' | 'captcha' | 'unknown' | 'connection' | 'installation' | 'desktop_setup' = 'site', permission: 'approval_required' | 'full_access' = 'approval_required', draftCoordinator?: FlowerComposerDraftCoordinator) {
   await page.viewport(1280, 900);
@@ -143,7 +146,8 @@ it('does not redirect another conversation when delayed repair acceptance arrive
   await waitFor(() => s.surface.querySelector('[data-thread-id="other-conversation"]')?.getAttribute('data-flower-thread-active') === 'true');
   pending.resolve({ client_request_id: s.launchTurn.mock.calls[0][0].client_request_id, thread_id: 'repair-conversation' });
   await waitFor(() => !s.surface.querySelector('[data-flower-transport-delivery="pending"]'));
-  expect(s.surface.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id')).toBe('other-conversation');
+  // The sidebar selects immediately. The retained transcript changes after the new detail loads.
+  await waitFor(() => s.surface.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === 'other-conversation');
   expect(s.submitInput).not.toHaveBeenCalled();
 });
 
@@ -155,6 +159,10 @@ it('accepts canonical repair confirmation before a lost HTTP receipt without sen
   const request = s.launchTurn.mock.calls[0][0];
   const repaired = thread({ thread_id: 'repair-conversation', messages: [{ id: `user:${request.client_request_id}`,
     turn_id: 'repair-turn', role: 'user', content: request.prompt, status: 'complete', created_at_ms: 10 }] });
+  // Runtime rows are admitted only after the workspace owns the new conversation.
+  s.publish({ schema_version: 3, kind: 'summary.batch', summaries: [{ ...repaired, messages: [] }] });
+  await waitFor(() => !!s.surface.querySelector('[data-thread-id="repair-conversation"]'));
+  expect(s.surface.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id')).toBe('assistance-fixture');
   s.publish({ schema_version: 3, kind: 'thread.batch', thread_id: repaired.thread_id, current: runtimeCurrentView(repaired, 1) });
   await waitFor(() => s.surface.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === repaired.thread_id);
   pending.reject(flowerTurnAdmissionError('unknown', new Error('Receipt lost')));

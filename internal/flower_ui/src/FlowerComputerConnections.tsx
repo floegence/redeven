@@ -49,6 +49,8 @@ export function FlowerComputerConnections(props: {
   let diagnosticsInput: HTMLTextAreaElement | undefined;
   onCleanup(() => { generation++; });
   const management = () => props.adapter.computerManagement;
+  // Installation notifications read this after render, including after navigation.
+  const installationContinuation = () => props.installationOnly ? props.onContinue : undefined;
   const readable = () => props.open && !loading() && !busy();
   const mutable = () => props.adapter.canMutate !== false && readable();
   const guideKey = createMemo(() => (props.embedded || props.open) ? `${props.threadID}:${props.connectionOnly ? 'assistance' : page()}` : '');
@@ -233,7 +235,7 @@ export function FlowerComputerConnections(props: {
           </div>
         </Show>
         <Show when={page() === 'managed'}>
-          <Show when={management()?.loadBrowserInstallation}><FlowerManagedBrowser continuationKey={props.continuationKey} management={management()!} copy={props.copy} canMutate={props.adapter.canMutate !== false} onChange={() => void load()} onContinue={props.installationOnly ? props.onContinue : undefined} /></Show>
+          <Show when={management()?.loadBrowserInstallation}><FlowerManagedBrowser continuationKey={props.continuationKey} management={management()!} copy={props.copy} canMutate={props.adapter.canMutate !== false} onChange={() => void load()} onContinue={installationContinuation()} /></Show>
           <p class="flower-computer-description">{props.copy.managedModeValue}</p>
           <Show when={!props.installationOnly}><details class="flower-computer-detail-card" onToggle={event => { if (event.currentTarget.open) loadProfiles(); }}><summary class="cursor-pointer text-xs font-medium">{props.copy.browserProfiles}</summary>
             <p class="mt-3 flower-computer-description">{props.copy.profileHint} {props.copy.profileIsolationHint}</p>
