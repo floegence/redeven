@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn submission, outbox and input recall
 tags: [ui, flower, composer, commands]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -31,7 +31,11 @@ Paint pending row immediately. One ordered outbox accepts overlapping submission
 
 `createFlowerSendMotion` fades bubble and attachments once over 160 ms per explicit send, Send now, private question, child guidance or structured answer. Share preview/publication deadline by request. Skip history, toolbars, later updates, forced colors and reduced motion.
 
-`flowerScrollTail` paces net distance after composer shrink, retargets growth and corrects clamping before shorter reply paints. Reveal structured answers immediately. Manual scroll interrupts.
+Keep transcript insets consistent across chat, questions and approvals. Prompts handled in the composer occupy no timeline row. Reserve the localized answered label and keep the answer's dimensions and spacing stable from submission through publication.
+
+`flowerScrollTail` reveals the submitted answer on first paint and paces the remaining distance as the composer shrinks or the next question opens. Preserve the reading position through native scroll clamping and release temporary space at the tail. Manual scroll interrupts.
+
+`bindFlowerComposerMotion` anchors the footer and retargets from the current height. Allow 220 ms for mode changes and 160 ms for editing. Share the behavior with private chat. Skip motion for reduced motion, forced colors, active drag or resize, and the collapsed companion.
 
 For Send now use same transcript/outbox bound to original thread/item, never launch a new message. Hide dock duplicate while pending; preserve refs/files. Dismissing failed local row reveals remaining canonical item. Rejection/uncertainty retains input and exact per-row Retry (explicit queue in dock). 5xx grants neither rejection nor new ID. Copy/restore/remove do not send. Localize unavailable workspace without paths. Prepare canonical authority once; full model history gates execution, not paint.
 
@@ -58,5 +62,7 @@ Unmodified Up in exactly empty textarea recalls newest canonical ordinary user t
 Outbox owns unconfirmed non-secret browser input and identity, never canonical state. Confirmation or terminal cleanup retires transport state without another durable command.
 
 # Evidence
+
+The pagedInputResponse, pagedSend and composerStability browser tests sample answer visibility, spacing, focus and movement across frames in short and long conversations.
 
 FlowerContextPreviewWindow, flowerInputHistory, sendLatest browser regressions and built check-flower-send-latest.mjs cover both adapters, wire, immediate paint, ordering, reading, recovery, English/Chinese and reduced motion.
