@@ -106,6 +106,37 @@ function windowsManagerFixture() {
 }
 
 describe('SSH package upload deadlines', () => {
+  it.each(['reported failure', 'clean exit', 'stalled exit'])('handles a broken upload pipe followed by a %s', async scenario => {
+    vi.useFakeTimers();
+    const fixture = managerFixture();
+    try {
+      const lease = await fixture.manager.acquire({ target: target(), credentialScope: 'upload' });
+      const child = fakeProcess({ longLived: true });
+      fixture.spawnProcess.mockImplementationOnce(() => child);
+      const transfer = lease.run('cat > package', {
+        stdinData: Buffer.alloc(512 * 1024), stdin_progress_timeout_ms: 30_000,
+      });
+      const error = Object.assign(new Error('write EPIPE'), { code: 'EPIPE' });
+      child.stdin?.emit('error', error);
+      if (scenario === 'reported failure') {
+        child.stderr.write('write failed');
+        child.emit('close', 1, null);
+        await expect(transfer).resolves.toMatchObject({ exit_code: 1, stderr: 'write failed' });
+      } else {
+        const rejected = expect(transfer).rejects.toBe(error);
+        if (scenario === 'clean exit') child.emit('close', 0, null);
+        else {
+          await vi.advanceTimersByTimeAsync(1_000);
+          expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+        }
+        await rejected;
+      }
+    } finally {
+      await fixture.manager.dispose();
+      vi.useRealTimers();
+    }
+  });
+
   it('allows a slow progressing upload beyond the command deadline', async () => {
     vi.useFakeTimers();
     const fixture = managerFixture();

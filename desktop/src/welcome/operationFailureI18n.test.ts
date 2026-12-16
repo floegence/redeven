@@ -11,6 +11,17 @@ import {
 } from './operationFailureI18n';
 
 describe('operationFailureI18n', () => {
+  it('shows the SSH host and measured upload space in the localized failure', () => {
+    const failure: DesktopOperationFailurePresentation = {
+      code: 'ssh_upload_directory_unavailable', severity: 'error', title: 'SSH Upload Directory Unavailable',
+      summary: 'Insufficient space', summary_key: 'progress.sshUploadSpaceSummary',
+      detail: '4 KiB / 5 KiB', detail_key: 'progress.sshUploadSpaceDetail', target_label: 'devbox',
+    };
+    const i18n = createDesktopI18n('zh-CN');
+    expect(localizedOperationFailureCompactSummary(i18n, failure)).toBe('“devbox”的临时目录空间不足，无法上传运行时安装包。');
+    expect(localizedOperationFailureDetail(i18n, failure)).toBe('可用空间 / 安装包大小：4 KiB / 5 KiB');
+  });
+
   it('explains SSH authentication rejection and password retry in Chinese', () => {
     const failure = { code: 'ssh_authentication_failed', severity: 'error', title: 'SSH Authentication Failed',
       summary: 'SSH authentication failed.', target_label: 'orange' } as DesktopOperationFailurePresentation;

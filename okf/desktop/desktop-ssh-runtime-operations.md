@@ -3,7 +3,7 @@ type: Desktop Contract
 title: Desktop SSH runtime operations
 tags: [desktop, ssh, runtime, process]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -25,6 +25,8 @@ Known placement remains dial hint if management stale, never lifecycle authority
 ## Execution
 
 Reuse one transport/platform probe per operation. Only inventory/stop prepares small helper; Start/Stop never build. Update verifies package before mutation and reports build/acquisition/upload. Public deps; Desktop dependencies before Env assets. Validate archive once before writes, 256 MiB compressed/512 MiB expanded, including Runtime/Computer/signed plugin. Upload stall deadline separate from command timeout, resumes after final write; password prompt no upload deadline. Stall/cancel/loss kills owned command; pipe bytes not receipt.
+
+Before uploading to an SSH host, Desktop checks available KiB in `${TMPDIR:-/tmp}` against the compressed package. A measured shortfall stops preparation and reports both sizes. Unknown capacity permits the usual upload. A broken upload pipe allows up to one second for SSH diagnostics and a nonzero exit. An incomplete write always fails.
 
 Private managed dirs/bin/executables 0700, proof/stamps 0600; normalization failure retains live slot. Bind confirmed user/root or exact saved container ID. Start/Restart/Update/Reinstall may start container; Stop never, accepts empty. Signal verified scope and retain before/after. Wipe tolerates helper failure only if direct access isolates root. Bounded remote snippets; Desktop owns ordering/deadlines/cancel/retry, not a remote lock/heartbeat/supervisor.
 

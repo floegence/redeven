@@ -1465,6 +1465,7 @@ async function probeRemotePlatform(args: Readonly<{
 
 async function createRemoteTempDir(args: Readonly<{
   session: SSHControlSessionContext;
+  archiveData: Buffer;
   onProgress: StartManagedSSHRuntimeArgs['onProgress'];
 }>): Promise<string> {
   throwIfSSHRuntimeCanceled(args.session.signal);
@@ -1474,39 +1475,58 @@ async function createRemoteTempDir(args: Readonly<{
     'Preparing remote upload directory',
     'Desktop is creating a private temporary directory on the SSH host.',
   );
+  const archiveKiB = Math.ceil(args.archiveData.length / 1024);
+  // Only reject a known shortfall. Hosts without a usable POSIX df can still upload.
+  const script = [
+    'set -eu',
+    'umask 077',
+    'root="${TMPDIR:-/tmp}"',
+    'if usage="$(LC_ALL=C df -Pk "$root" 2>/dev/null)"; then',
+    `  available="$(printf '%s\\n' "$usage" | awk 'NR == 2 && $4 ~ /^[0-9]+$/ && $5 ~ /^[0-9]+%$/ { print $4 }' 2>/dev/null || :)"`,
+    '  if [ -n "$available" ] && [ "$available" -lt "$1" ]; then',
+    '    echo "insufficient-space $available"',
+    '    exit 1',
+    '  fi',
+    'fi',
+    'mktemp -d "$root/redeven-ssh-upload.XXXXXX"',
+  ].join('\n');
   const result = await runSSHControlCommand(
     args.session,
-    remoteShellCommand('set -eu\numask 077\nmktemp -d "${TMPDIR:-/tmp}/redeven-ssh-upload.XXXXXX"', 'redeven-ssh-create-upload-dir'),
+    remoteShellCommand(script, 'redeven-ssh-create-upload-dir', [String(archiveKiB)]),
   );
-  if (result.exit_code !== 0) {
-    const targetLabel = desktopSSHAuthority(args.session.target);
-    throw readinessFailure(`Desktop could not create a private SSH upload directory on "${targetLabel}".`, args.session.logs, {
-      code: 'ssh_upload_directory_unavailable',
-      title: 'SSH Upload Directory Unavailable',
-      titleKey: 'progress.sshUploadDirectoryUnavailableTitle',
-      summaryKey: 'progress.sshUploadDirectoryUnavailableSummary',
-      detail: 'The SSH connection is still active, but the host could not create a private directory under $TMPDIR or /tmp.',
-      detailKey: 'progress.sshUploadDirectoryUnavailableDetail',
-      recoveryHint: 'Check free disk space, user quota, and write permissions for $TMPDIR or /tmp, then retry.',
-      recoveryHintKey: 'progress.sshUploadDirectoryUnavailableRecoveryHint',
-      targetLabel,
-    });
-  }
   const remoteDir = compact(result.stdout);
-  if (remoteDir === '') {
-    throw readinessFailure('Desktop received an empty remote upload directory from SSH bootstrap.', args.session.logs, {
-      code: 'ssh_upload_directory_unavailable',
-      title: 'SSH Upload Directory Unavailable',
-      titleKey: 'progress.sshUploadDirectoryUnavailableTitle',
-      summaryKey: 'progress.sshUploadDirectoryUnavailableSummary',
-      detail: 'The SSH connection is still active, but the host did not report the private upload directory path.',
-      detailKey: 'progress.sshUploadDirectoryUnavailableDetail',
-      recoveryHint: 'Check free disk space, user quota, and write permissions for $TMPDIR or /tmp, then retry.',
-      recoveryHintKey: 'progress.sshUploadDirectoryUnavailableRecoveryHint',
-      targetLabel: desktopSSHAuthority(args.session.target),
+  if (result.exit_code === 0 && remoteDir) return remoteDir;
+
+  const targetLabel = desktopSSHAuthority(args.session.target);
+  const directoryFailure = {
+    code: 'ssh_upload_directory_unavailable',
+    title: 'SSH Upload Directory Unavailable',
+    titleKey: 'progress.sshUploadDirectoryUnavailableTitle',
+    recoveryHint: 'Check free disk space, user quota, and write permissions for $TMPDIR or /tmp, then retry.',
+    recoveryHintKey: 'progress.sshUploadDirectoryUnavailableRecoveryHint',
+    targetLabel,
+  } as const;
+  const shortfall = /^insufficient-space (\d+)$/u.exec(remoteDir);
+  if (shortfall) {
+    throw readinessFailure(`The temporary directory on "${targetLabel}" has too little space for the Runtime package.`, args.session.logs, {
+      ...directoryFailure,
+      summaryKey: 'progress.sshUploadSpaceSummary',
+      detail: `${shortfall[1]} KiB / ${archiveKiB} KiB`,
+      detailKey: 'progress.sshUploadSpaceDetail',
     });
   }
-  return remoteDir;
+  const emptyResponse = result.exit_code === 0;
+  const message = emptyResponse
+    ? 'Desktop received an empty remote upload directory from SSH bootstrap.'
+    : `Desktop could not create a private SSH upload directory on "${targetLabel}".`;
+  throw readinessFailure(message, args.session.logs, {
+    ...directoryFailure,
+    summaryKey: 'progress.sshUploadDirectoryUnavailableSummary',
+    detail: emptyResponse
+      ? 'The SSH connection is still active, but the host did not report the private upload directory path.'
+      : 'The SSH connection is still active, but the host could not create a private directory under $TMPDIR or /tmp.',
+    detailKey: 'progress.sshUploadDirectoryUnavailableDetail',
+  });
 }
 
 async function removeRemotePath(args: Readonly<{
@@ -1687,16 +1707,25 @@ async function prepareRemoteRuntimeViaDesktopUpload(args: Readonly<{
         stdin_progress_timeout_ms: DEFAULT_RUNTIME_HOST_TRANSFER_TIMEOUT_MS,
         onStdinProgress: runtimeUploadProgressObserver(publishTransfer),
       },
-    );
-    if (uploadResult.exit_code !== 0) {
+    ).catch((error: unknown) => {
+      const pipeError = error as NodeJS.ErrnoException;
+      if (pipeError?.code !== 'EPIPE') throw error;
+      return { pipeError };
+    });
+    if ('pipeError' in uploadResult || uploadResult.exit_code !== 0) {
       throw readinessFailure(
         `Desktop could not upload the ${args.platform.release_package_name} release archive over SSH.`,
         args.session.logs,
         {
           code: 'ssh_runtime_install_failed',
           title: 'SSH Runtime Upload Failed',
+          summaryKey: 'progress.sshRuntimeUploadFailedSummary',
           detail: 'Desktop could not copy the runtime package archive to the SSH host.',
           recoveryHint: 'Check SSH permissions, available disk space, and the remote temporary directory.',
+          recoveryHintKey: 'progress.sshUploadDirectoryUnavailableRecoveryHint',
+          diagnostics: 'pipeError' in uploadResult
+            ? [{ channel: 'ssh_stdin', label: 'SSH stdin', text: uploadResult.pipeError.message }]
+            : [],
           targetLabel: desktopSSHAuthority(args.session.target),
         },
       );

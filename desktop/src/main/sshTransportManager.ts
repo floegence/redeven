@@ -823,7 +823,7 @@ export class DefaultDesktopSSHTransportManager implements DesktopSSHTransportMan
       }
       let stdout = '';
       let stderr = '';
-      let spawnError: Error | null = null;
+      let pipeError: Error | undefined;
       let settled = false;
       const normalizedTimeoutMs = Number(timeoutMs);
       const progressTimeoutMs = Number(stdinProgressTimeoutMs);
@@ -836,7 +836,7 @@ export class DefaultDesktopSSHTransportManager implements DesktopSSHTransportMan
               if (settled) return;
               settled = true;
               child.kill('SIGTERM');
-              reject(new DesktopSSHCommandTimeoutError(
+              reject(pipeError ?? new DesktopSSHCommandTimeoutError(
                 desktopSSHAuthority(entry.target), Math.floor(duration), stdout, stderr,
               ));
             }, duration)
@@ -847,13 +847,18 @@ export class DefaultDesktopSSHTransportManager implements DesktopSSHTransportMan
         if (settled) return;
         settled = true;
         if (timeout) this.deps.clearTimer(timeout);
-        spawnError = error instanceof Error ? error : new Error(String(error));
-        reject(spawnError);
+        reject(error);
       };
       child.once('error', fail);
-      // Cancellation or early remote exit can close an upload pipe before SSH
-      // emits its own exit event. Keep that failure inside the command promise.
-      child.stdin?.once('error', fail);
+      const onInputError = (error: NodeJS.ErrnoException) => {
+        if (settled || pipeError) return;
+        if (!progressDeadline || error.code !== 'EPIPE') return fail(error);
+        // SSH can close stdin before delivering the remote exit status and stderr.
+        // Stop writing and allow a bounded drain without accepting a short upload.
+        pipeError = error;
+        armTimeout(Math.min(progressTimeoutMs, 1_000));
+      };
+      child.stdin?.once('error', onInputError);
       child.stdout?.setEncoding('utf8');
       child.stdout?.on('data', (chunk: string) => {
         stdout += chunk;
@@ -872,7 +877,7 @@ export class DefaultDesktopSSHTransportManager implements DesktopSSHTransportMan
           let offset = 0;
           onStdinProgress?.(0, stdinData.length);
           const writeNext = () => {
-            if (settled) return;
+            if (settled || pipeError) return;
             if (offset === stdinData.length) {
               armTimeout(normalizedTimeoutMs);
               child.stdin?.end();
@@ -880,8 +885,8 @@ export class DefaultDesktopSSHTransportManager implements DesktopSSHTransportMan
             }
             const end = Math.min(offset + 256 * 1024, stdinData.length);
             child.stdin?.write(stdinData.subarray(offset, end), error => {
-              if (settled) return;
-              if (error) { fail(error); return; }
+              if (settled || pipeError) return;
+              if (error) return onInputError(error);
               offset = end;
               onStdinProgress?.(offset, stdinData.length);
               if (progressDeadline) armTimeout(progressTimeoutMs);
@@ -895,8 +900,8 @@ export class DefaultDesktopSSHTransportManager implements DesktopSSHTransportMan
         if (settled) return;
         settled = true;
         if (timeout) this.deps.clearTimer(timeout);
-        if (spawnError) {
-          reject(spawnError);
+        if (pipeError && (exitCode === 0 || exitCode === null)) {
+          reject(pipeError);
           return;
         }
         resolve({

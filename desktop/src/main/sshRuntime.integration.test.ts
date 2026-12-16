@@ -29,6 +29,8 @@ type FakeSSHScenario =
   | 'remote_install'
   | 'desktop_upload'
   | 'upload_install_fail'
+  | 'upload_no_space'
+  | 'upload_receiver_exit'
   | 'upload_temp_dir_fail'
   | 'upload_temp_dir_connection_interrupted'
   | 'upload_install_connection_interrupted'
@@ -478,6 +480,19 @@ if (args.includes('-M') && args.includes('-N')) {
         interruptControlConnection('Connection closed by remote host during upload directory creation.');
         break;
       }
+      if (scenario === 'upload_no_space' || scenario === 'upload_receiver_exit' || scenario === 'desktop_upload') {
+        const words = remoteCommandWords();
+        let df = '';
+        if (scenario === 'upload_no_space') {
+          df = 'df() { printf "%s\\n" "Filesystem 1024-blocks Used Available Capacity Mounted on" "tmpfs 4 0 4 0% /tmp"; }';
+        }
+        if (scenario === 'upload_receiver_exit') df = 'df() { return 1; }';
+        const result = require('node:child_process').spawnSync('sh', ['-c', df + '\n' + words[2], ...words.slice(3)], {
+          env: { ...process.env, TMPDIR: path.dirname(statePath) },
+          stdio: 'inherit',
+        });
+        process.exit(result.status ?? 1);
+      }
       process.stdout.write('/tmp/redeven-ssh-upload.fake\n');
       process.exit(0);
       break;
@@ -492,6 +507,11 @@ if (args.includes('-M') && args.includes('-N')) {
       process.exit(0);
       break;
     case 'redeven-ssh-upload-archive':
+      if (scenario === 'upload_receiver_exit') {
+        appendLog('upload_archive');
+        fs.writeSync(2, 'cat: write error: No space left on device\n');
+        process.exit(1);
+      }
       readStdin((data) => {
         appendLog('upload_archive', { bytes: data.length });
         process.exit(0);
@@ -938,6 +958,10 @@ async function createFakeSourceRuntimeRoot(root: string): Promise<Readonly<{
   const binDir = path.join(root, 'fake-bin');
   await fs.mkdir(path.join(sourceRoot, 'cmd', 'redeven'), { recursive: true });
   await fs.mkdir(path.join(sourceRoot, 'scripts'), { recursive: true });
+  await fs.writeFile(path.join(sourceRoot, 'scripts', 'redevplugin_build_toolchain.json'), JSON.stringify({
+    build_inputs: ['redevplugin_build_toolchain.json', 'prepare_redevplugin_build_toolchain.mjs'],
+  }));
+  await fs.writeFile(path.join(sourceRoot, 'scripts', 'prepare_redevplugin_build_toolchain.mjs'), "console.log('{}');\n");
   await fs.mkdir(binDir, { recursive: true });
   await fs.writeFile(path.join(sourceRoot, 'go.mod'), [
     'module example.invalid/redeven-source-runtime-fixture',
@@ -1434,6 +1458,52 @@ describe('sshRuntime integration', () => {
     expect(eventNames).toContain('upload_install');
     expect(eventNames).not.toContain('remote_install');
     await removeFakeSSHFixture(fixture);
+  });
+
+  it('checks free space before sending a package or stopping the installed Runtime', async () => {
+    const fixture = await createFakeSSHFixture('upload_no_space');
+    installReleaseFetchMock(new Map([['redeven_linux_amd64.tar.gz', Buffer.alloc(4097)]]));
+    try {
+      await fs.writeFile(fixture.statePath, JSON.stringify({ installed: true, installed_version: 'v1.2.3', runtime_live: true }));
+      const failure = await captureDesktopOperationFailure(() => startWithFakeSSH(fixture, 'auto', {
+        forceRuntimeUpdate: true, runtimeProcessIntent: 'update',
+      }));
+      expect(failure).toMatchObject({
+        code: 'ssh_upload_directory_unavailable',
+        summary_key: 'progress.sshUploadSpaceSummary',
+        detail_key: 'progress.sshUploadSpaceDetail',
+        detail: '4 KiB / 5 KiB',
+        recovery_hint_key: 'progress.sshUploadDirectoryUnavailableRecoveryHint',
+      });
+      const events = (await readFakeSSHEvents(fixture)).map(event => event.event);
+      expect(events).toContain('create_remote_temp_dir');
+      expect(events).not.toContain('upload_archive');
+      expect(events).not.toContain('stop_runtime');
+      expect(events).not.toContain('remote_install');
+      expect((await fs.readdir(fixture.root)).filter(name => name.startsWith('redeven-ssh-upload.'))).toEqual([]);
+    } finally {
+      await removeFakeSSHFixture(fixture);
+    }
+  });
+
+  it('uploads with unknown capacity and retains diagnostics when the receiver exits early', async () => {
+    const fixture = await createFakeSSHFixture('upload_receiver_exit');
+    installReleaseFetchMock(new Map([['redeven_linux_amd64.tar.gz', Buffer.alloc(4 * 1024 * 1024)]]));
+    try {
+      const failure = await captureDesktopOperationFailure(() => startWithFakeSSH(fixture, 'desktop_upload'));
+      expect(failure).toMatchObject({
+        code: 'ssh_runtime_install_failed',
+        summary_key: 'progress.sshRuntimeUploadFailedSummary',
+        recovery_hint_key: 'progress.sshUploadDirectoryUnavailableRecoveryHint',
+      });
+      expect(failure.diagnostics?.find(item => item.channel === 'control_stderr')?.text).toContain('No space left on device');
+      const events = (await readFakeSSHEvents(fixture)).map(event => event.event);
+      expect(events.filter(event => event === 'upload_archive')).toHaveLength(1);
+      expect(events).toContain('cleanup_remote_path');
+      expect(events).not.toContain('upload_install');
+    } finally {
+      await removeFakeSSHFixture(fixture);
+    }
   });
 
   it('reports an unavailable remote upload directory while the SSH control session remains healthy', async () => {
