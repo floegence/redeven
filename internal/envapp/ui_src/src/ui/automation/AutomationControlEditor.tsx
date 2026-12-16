@@ -6,6 +6,7 @@ import { useI18n } from '../i18n';
 import { inspectorCopy } from './automationInspectorMessages';
 import { AutomationTaskResult } from './AutomationTaskResult';
 import { AutomationChoice } from "./AutomationChoice";
+import { calendarCadence, weekdayChoices } from './calendarCadence';
 import { AutomationReferences } from "./AutomationReferences";
 import { dependencies, type FlowNode } from "./api";
 
@@ -284,33 +285,32 @@ export function AutomationControlEditor(props: Props) {
             label={props.t("schedule")}
             value={props.node.trigger!.cadence!.kind}
             disabled={props.disabled}
-            items={["interval", "daily"].map((id) => ({
+            items={["interval", "daily", "weekly"].map((id) => ({
               id,
               label: props.t(id),
             }))}
             onChange={(kind) =>
               trigger({
                 cadence:
-                  kind === "daily"
-                    ? {
-                        kind,
-                        timezone:
-                          Intl.DateTimeFormat().resolvedOptions().timeZone,
-                        hour: 8,
-                        minute: 0,
-                      }
+                  kind === "daily" || kind === "weekly"
+                    ? calendarCadence(kind, props.node.trigger?.cadence)
                     : { kind, interval_ms: 3600000 },
               })
             }
           />
         </Show>
-        <Show when={props.node.trigger?.cadence?.kind === "daily"}>
+        <Show when={props.node.trigger?.cadence?.kind === "weekly"}>
+          <AutomationChoice label={props.t('weekday')} disabled={props.disabled}
+            items={weekdayChoices(i18n.locale())} value={String(props.node.trigger?.cadence?.weekday)}
+            onChange={value => trigger({cadence:{...props.node.trigger!.cadence!,weekday:Number(value)}})} />
+        </Show>
+        <Show when={props.node.trigger?.cadence?.kind === "daily" || props.node.trigger?.cadence?.kind === "weekly"}>
           <label class="automation-control-input">
             <span>{props.t("time")}</span>
             <input
               type="time"
               disabled={props.disabled}
-              value={`${String(props.node.trigger!.cadence!.hour ?? 8).padStart(2, "0")}:${String(props.node.trigger!.cadence!.minute ?? 0).padStart(2, "0")}`}
+              value={`${String(props.node.trigger!.cadence!.hour ?? 0).padStart(2, "0")}:${String(props.node.trigger!.cadence!.minute ?? 0).padStart(2, "0")}`}
               onInput={(event) => {
                 const [hour, minute] = event.currentTarget.value
                   .split(":")
@@ -341,7 +341,7 @@ export function AutomationControlEditor(props: Props) {
         <Show
           when={
             props.node.trigger?.cadence &&
-            props.node.trigger.cadence.kind !== "daily"
+            props.node.trigger.cadence.kind !== "daily" && props.node.trigger.cadence.kind !== "weekly"
           }
         >
           {field(

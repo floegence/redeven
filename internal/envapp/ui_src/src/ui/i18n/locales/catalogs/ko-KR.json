@@ -1,5 +1,91 @@
 {
   "profileLink": { "reviewExpires": "확인 결과는 {time}까지 유효합니다","title":"연결된 개인 설정","detail":"이 로그인을 데스크톱 앱에 연결하여 즐겨찾는 폴더와 탐색 설정을 공유할 수 있습니다. 연결을 해제하면 원래 설정으로 돌아갑니다.","request":"데스크톱 앱과 연결","code":"페어링 코드","linked":"데스크톱 설정 사용 중","unlink":"연결 해제","review":"로그인 정보 확인","approve":"설정 공유","expires":"{time} 전까지 데스크톱 앱에 이 코드를 입력하세요.","failed":"연결을 업데이트하지 못했습니다. 코드를 확인하고 새로 고침하세요."},
+  "projectReview": {
+    "itemOnly":"이 작업 항목만","cliIdentity":"계정과 모델은 로컬 CLI에서 관리합니다. Redeven은 두 항목 모두 확인하지 않았습니다.",
+    "repositories":"저장소 연결","services":"서비스 연결","title":"변경 사항 검토","allow":"이번만 허용","decline":"거절",
+    "scope":"커밋되지 않은 변경 사항을 제외하고 이 커밋의 독립된 사본에서 최대 30분 동안 수정 및 테스트합니다. 명령은 네트워크에 접근하거나 커밋할 수 없습니다. 역할 지침, 작업, 코드 및 테스트 출력이 선택한 모델 서비스로 전송될 수 있습니다.",
+    "specified":"지정한 워커","capacity":"현재 여유 있음","available":"개발 작업 가능","changed":"제안이나 권한 범위가 변경되었습니다. 새로 고침 후 다시 검토하세요.","unavailable":"변경 제안을 불러올 수 없습니다.",
+    "inspect":"변경 사항 및 테스트","download":"패치 다운로드","check":"독립 재테스트","exit":"종료 코드 {code}","incomplete":"미검증"
+  },
+  "channelSetup": {
+    "coordinate":"소유자/저장소","appId":"앱 ID","appSecret":"앱 시크릿",
+    "comments":"이슈 및 PR 댓글","group":"그룹 채팅 멘션","groupName":"그룹 이름","account":"연결 방법","token":"세분화된 액세스 토큰","feishuApp":"사내 앱",
+    "mention":"@ 뒤의 호출어(같은 이름의 GitHub 사용자에게 알림이 갈 수 있음)",
+    "senderError":"보낸 사람 이름과 멤버 조회 권한을 확인하세요.","targetError":"출처, 권한 및 멘션을 확인하세요.","conflict":"이미 연결되었거나 변경되었습니다. 새로 고침하세요.","remove":"이 출처를 삭제할까요? 마지막 연결을 삭제하면 저장된 인증 정보도 삭제됩니다.","draft":"Flower가 설정 준비 완료 · 승인 대기 중","review":"확인 후 연결","syncFailed":"연결 실패","receiving":"마지막 연결","connecting":"연결 대기 중","sync":"지금 확인","example":"README의 설치 단계를 확인해 주세요."
+  },
+  "projectSetup": {
+    "edit":"리소스 편집",
+    "sqlite":"SQLite 파일","readOnly":"이 기기에 있는 데이터베이스를 선택하세요. 검증 시 기본 파일을 읽기만 하며 수정하거나 업로드하지 않습니다.","unlink":"연결을 삭제할까요? 원본 파일은 기기에 남습니다.",
+    "custom":"사용자 지정 리소스","customHint":"역할에 사용법 안내","guide":"사용 방법","example":"예를 들어 모니터링 MCP로 스테이징 대기열을 확인하고, 작업을 다시 시도하기 전에 먼저 물어보세요.","privacy":"연결된 프로젝트의 역할이 이 안내를 읽을 수 있습니다. 비밀번호나 키를 입력하지 마세요.","details":"범주, 제공업체 및 콘솔",
+    "extensions":"프로젝트 확장 기능","manage":"환경 확장 기능 관리","choose":"선택","empty":"이 프로젝트에 연결된 항목 없음","scope":"활성화된 확장 기능을 선택하면 다음 대화 차례부터 프로젝트 역할이 공유합니다. 제한된 작업은 기존 권한을 유지합니다.","inherited":"프로젝트에서 상속","saved":"프로젝트 확장 기능을 업데이트했습니다"
+  },
+  "projectAccess": {
+    "sqliteFile":"허용된 폴더에서 읽을 수 있는 SQLite 데이터베이스를 선택하세요. Redeven 시스템 파일은 제외됩니다.",
+    "aliyun":"Alibaba Cloud","tencent":"Tencent Cloud","client":"애플리케이션(클라이언트) ID","clientSecret":"클라이언트 암호","scope":"신원만 확인하며 클라우드 리소스를 변경하지 않습니다.",
+    "reuse":"기존 리소스 연결","denied":"읽기, 쓰기 및 실행 권한이 있는 활성 세션이 필요합니다.",
+    "account":"클라우드 계정","ssh":"SSH 서버","database":"데이터베이스","record":"기록만 하기","cloudHint":"AWS, Azure, Google Cloud 등","sshHint":"SSH 설정 가져오기 또는 직접 입력","dbHint":"PostgreSQL, MySQL, Redis 및 SQLite",
+    "host":"호스트 또는 IP","port":"포트","user":"사용자 이름","password":"비밀번호","auth":"인증 방식","privateKey":"개인 키 파일","serviceKey":"서비스 계정 JSON 파일","session":"세션 토큰(선택 사항)","passphrase":"개인 키 암호(암호화된 경우)","tenant":"테넌트 ID","subscription":"구독 ID","index":"데이터베이스 번호",
+    "help":"인증 정보 받는 방법","config":"SSH 설정 가져오기","pasteSSH":"SSH 설정 붙여넣기","uri":"연결 URI 붙여넣기","fill":"정보 채우기","plain":"이 루프백 주소에서 TLS 끄기","tls":"인증서를 검증하는 TLS 연결이 필요합니다.",
+    "note":"확인된 인증 정보는 이 기기에 암호화하여 저장되며 역할이나 Worker에 전달되지 않습니다.","pin":"인증 정보를 전송하기 전에 서버 관리자에게 지문을 확인하세요.","trust":"신뢰하고 연결","connect":"확인 후 연결","manage":"연결 관리","check":"다시 확인","verified":"마지막 확인","success":"연결 확인 완료","delete":"연결 삭제","deleteHint":"저장된 인증 정보와 연결을 삭제할까요? 원격 서비스는 변경되지 않습니다.",
+    "invalidSSH":"프록시, 외부 참조, 명령이 없는 단순한 Host 설정을 사용하세요.","invalidURI":"URI를 확인하거나 직접 입력하세요. 추가 옵션은 지원되지 않습니다.","invalid":"주소, 포트 및 필수 항목을 확인하세요.","identity":"접근이 거부되었습니다. 인증 정보와 권한을 확인하세요.","offline":"연결할 수 없습니다. 주소, 네트워크 및 TLS 설정을 확인하세요.","certificate":"서버 인증서 또는 SSH 지문을 확인하세요.","badKey":"키 파일(최대 64KB)과 암호를 확인하세요.","duplicate":"다른 연결 이름을 선택하세요.","shared":"먼저 다른 프로젝트에서 연결을 해제하세요.","vault":"기기 암호화 키를 사용할 수 없습니다.","changed":"프로젝트가 변경되었습니다. 목록을 확인하고 다시 시도하세요.","unknown":"결과를 알 수 없습니다. 연결 목록을 확인하고 다시 시도하세요."
+  },
+  "projectClone":{"clone":"복제","link":"링크만 저장","confirm":"복제 및 연결","running":"복제 중…","parent":"저장 위치","folder":"새 폴더 이름","hint":"기존 폴더를 선택하세요. Git이 공개 HTTPS 저장소를 새 하위 폴더에 복제하고 프로젝트에 연결합니다.","ready":"저장소 연결 완료","next":"이제 역할과 대화하거나 개발 작업을 할당할 때 이 저장소를 선택할 수 있습니다.","invalid":"HTTPS 주소를 확인하고 폴더 이름 하나만 입력하세요.","denied":"권한을 확인하고 이 환경에서 쓰기 가능한 폴더를 선택하세요.","exists":"경로가 이미 존재합니다. 다른 이름을 사용하거나 로컬 디렉터리를 연결하세요.","overlap":"연결된 디렉터리 밖의 위치를 선택하세요.","failed":"복제하지 못했습니다. Git, 네트워크, 공개 HTTPS 주소 및 기본 브랜치의 커밋을 확인하세요.","changed":"프로젝트가 변경되었습니다. 저장소 목록을 확인한 후 다시 시도하세요.","unknown":"복제 결과를 확인할 수 없습니다. 재시도하기 전에 폴더와 프로젝트를 확인하세요."},
+  "projectSources":{"remote":"원격 저장소 연결","file":"로컬 파일","directory":"로컬 폴더","upload":"파일 업로드","link":"문서 웹페이지","cloud":"클라우드 리소스 추가","edit":"클라우드 리소스 편집","examples":"서버, 데이터베이스, 미들웨어, CDN, DNS","provider":"클라우드 제공업체","region":"리전","console":"콘솔 URL","server":"서버","database":"데이터베이스","middleware":"미들웨어","cdn":"CDN","dns":"DNS","storage":"객체 스토리지","kubernetes":"Kubernetes 클러스터","miscellaneous":"기타","reference":"링크만 저장됩니다. 터미널을 사용하거나 개발 작업을 할당하려면 로컬 작업 디렉터리를 연결하세요.","local":"사본을 업로드하지 않고 원본을 연결합니다. 연결을 해제해도 원본은 유지됩니다.","shared":"여러 프로젝트에서 이 기록을 공유할 수 있습니다. 편집 내용은 연결된 모든 프로젝트에 반영되며 클라우드 서비스는 변경되지 않습니다.","invalid":"인증 정보와 쿼리 매개변수가 없는 HTTPS 주소를 사용하세요. 저장소 주소에는 경로를 포함하세요."},
+  "projectIntro":{"authority":"진행 상황을 묻거나 요청을 명확한 검수 기준이 있는 작업으로 정리하세요.","progress":"진행 상황을 요약하고 지연 요인을 찾아 주세요","team":"팀의 역할을 검토하고 다음 업무 분담을 제안해 주세요","review":"검수할 수 있는 작업은 무엇이고 어떤 증빙이 더 필요한가요?"},
+  "projectManager":{"name":"프로젝트 관리자","team":"팀 역할","avatar":"아바타","default":"기본값","disable":"역할 비활성화","disabled":"비활성화됨"},
+  "projectAvatars": {"choose":"아바타 선택", "random":"무작위 변경", "icons":"역할별 인물", "search":"직무 또는 분야 검색", "clear":"검색 지우기", "empty":"일치하는 직무가 없습니다", "planning":"제품 및 프로젝트 관리", "engineering":"소프트웨어 개발", "client":"모바일 및 클라이언트", "infra":"인프라 및 운영", "quality":"품질 및 신뢰성", "data":"데이터 및 분석", "intelligence":"AI 및 자동화", "creative":"디자인 및 미디어", "growth":"마케팅 및 성장", "business":"비즈니스 및 지원"},
+  "projectGallery": {"people":"사람", "animals":"동물", "objects":"사물 친구", "collection":"아바타 분류", "style":"아바타 스타일", "clay":"3D", "pixel":"픽셀", "search":"캐릭터 검색", "empty":"일치하는 캐릭터가 없습니다"},
+  "projectChannels": {"title":"메시지 채널","policy":"허용된 발신자의 메시지만 수신합니다. 실행하려면 승인이 필요합니다. 답장에는 검수 상태와 확인 번호만 포함됩니다.","feishu":"Feishu","senders":"허용된 발신자","off":"연결 안 됨","rebind":"역할을 변경하거나 연결을 끊으면 이전 요청이 숨겨집니다. 기존 작업은 유지됩니다.","test":"지정된 그룹이나 저장소에서 봇을 멘션해 수신을 확인하세요.","dismiss":"무시","open":"작업 보기","reply":"검수 상태 회신","sent":"전송됨","external":"외부 요청입니다. 내용을 확인하고 직접 저장소를 선택하세요."},
+  "projectDelivery": {"title":"개발 작업 요청","goal":"작업 목표","confirm":"확인 후 역할에 배정","check":"관련 테스트를 실행하고 변경 사항, 명령어, 결과 및 미검증 항목을 보고하세요.","choose":"Git 저장소 선택","scope":"위 텍스트만 새 작업 대화로 전달됩니다. 역할은 표시된 로컬 CLI 계정으로 선택한 작업 트리의 파일을 수정하고 테스트를 실행할 수 있습니다. 기존 대화 권한은 그대로 유지됩니다.","noWorker":"사용 가능한 개발 워커가 없습니다. 역할 및 로컬 CLI 설정을 확인하세요.","invalidRepo":"접근할 수 있고 작업 트리가 지원되는 Git 저장소를 선택하세요.","model":"먼저 대화에서 사용 가능한 모델을 선택하세요.","unknown":"전달 여부가 불분명합니다. 다시 요청하기 전에 작업 항목을 확인하세요.","length":"각 항목은 UTF-8 기준 2,048바이트 이내여야 합니다."},
+  "projectKickoff": {
+    "mention":"{role}에게 메시지 보내기 · @로 저장소 지정",
+    "brief":"선택 사항: 누구를 위해 무엇을 만들고 싶으세요?", "create":"프로젝트를 만들면 프로젝트 관리자와 목표를 정리할 수 있습니다. 저장소와 팀은 나중에 추가해도 됩니다.",
+    "heading":"먼저 무엇을 해볼까요?", "guide":"아래에 아이디어를 한 줄만 적어도 {role}와 함께 첫 단계를 정할 수 있습니다.",
+    "fromBrief":"소개로 첫 메시지 작성", "clarify":"요구 사항 정리하기",
+    "plan":"첫 버전에 필요한 최소 범위를 정하고 검수 기준이 있는 작업으로 나눈 다음 무엇부터 시작할지 제안해 주세요. 제가 확인하기 전에는 작업을 배정하거나 파일을 수정하지 마세요.",
+    "questions":"먼저 대상 사용자와 해결하고 싶은 문제에 대해 간단한 질문 두 가지를 해 주세요. 그런 다음 첫 작업과 검수 기준을 함께 정해요. 아직 작업을 배정하거나 파일을 수정하지 마세요.",
+    "link":"코드 폴더 연결"
+  },
+  "projectFriends": {
+    "cat":"치즈 고양이", "corgi":"웰시 코기", "redPanda":"레서판다", "rabbit":"토끼", "bear":"곰돌이", "fox":"여우", "koala":"코알라", "penguin":"펭귄", "tiger":"아기 호랑이", "sheep":"양",
+    "panda":"판다", "frog":"개구리", "otter":"수달", "elephant":"코끼리", "hamster":"햄스터", "owl":"부엉이", "bee":"꿀벌", "octopus":"문어 선장", "dinosaur":"공룡", "capybara":"카피바라",
+    "toast":"버터 토스트", "coffee":"졸린 커피", "donut":"도넛", "strawberry":"딸기", "rice":"주먹밥", "boba":"버블티", "lemon":"레몬", "avocado":"아보카도", "cupcake":"컵케이크", "popsicle":"아이스바",
+    "computer":"복고풍 컴퓨터", "clock":"알람 시계", "bulb":"전구", "camera":"즉석 카메라", "book":"파란 책", "plant":"다육 식물", "cloud":"잠꾸러기 구름", "star":"행운의 별", "rocket":"로켓", "mushroom":"수줍은 버섯"
+  },
+  "projectPortraits": {
+    "roadmap":"제품 기획자", "requirements":"요구 사항 분석가", "research":"사용자 연구원", "coordination":"프로젝트 코디네이터", "lead":"기술 책임자", "scrum":"스크럼 마스터", "delivery":"납품 관리자", "strategy":"전략 기획자", "documentation":"기술 문서 작성자", "localization":"현지화 담당자",
+    "frontend":"프런트엔드 개발자", "backend":"백엔드 개발자", "api":"API 개발자", "systems":"시스템 엔지니어", "desktop":"데스크톱 개발자", "game":"게임 개발자", "embedded":"임베디드 개발자", "review":"코드 검토자", "build":"빌드 엔지니어", "integration":"통합 엔지니어",
+    "ios":"iOS 개발자", "android":"Android 개발자", "crossplatform":"크로스 플랫폼 개발자", "watch":"웨어러블 개발자", "tablet":"태블릿 개발자", "miniapp":"미니 앱 개발자", "notifications":"푸시 알림 개발자", "maps":"지도 개발자", "multimedia":"미디어 개발자", "browser":"브라우저 개발자",
+    "cloud":"클라우드 엔지니어", "sre":"사이트 안정성 엔지니어", "database":"데이터베이스 관리자", "cluster":"클러스터 관리자", "network":"네트워크 엔지니어", "devops":"DevOps 엔지니어", "shell":"셸 개발자", "containers":"컨테이너 엔지니어", "release":"릴리스 엔지니어", "backup":"백업 관리자",
+    "manual":"수동 테스트", "testing":"테스트 자동화", "debugging":"결함 관리", "load":"성능 테스트", "compatibility":"호환성 테스트", "accessibility":"접근성 전문가", "reliability":"안정성 테스트", "privacy":"개인정보 보호 담당자", "identity":"계정 및 권한 관리자", "compliance":"규정 준수 담당자",
+    "analysis":"데이터 분석가", "modeling":"데이터 모델러", "warehouse":"데이터 웨어하우스 개발자", "pipeline":"데이터 파이프라인 개발자", "bi":"비즈니스 분석가", "governance":"데이터 관리자", "visualization":"데이터 시각화", "stream":"스트리밍 엔지니어", "search":"검색 엔지니어", "experiment":"실험 분석가",
+    "agent":"에이전트 개발자", "ml":"머신 러닝 엔지니어", "vision":"컴퓨터 비전 엔지니어", "speech":"음성 엔지니어", "language":"자연어 처리", "knowledge":"지식 엔지니어", "training":"모델 훈련", "inference":"추론 엔지니어", "evaluation":"모델 평가", "robotics":"로봇 엔지니어",
+    "interface":"UI 디자이너", "interaction":"인터랙션 디자이너", "prototype":"프로토타입 디자이너", "brand":"브랜드 디자이너", "illustration":"일러스트레이터", "motion":"모션 디자이너", "threeD":"3D 디자이너", "photography":"사진가", "video":"영상 편집자", "sound":"사운드 디자이너",
+    "marketing":"마케팅 책임자", "community":"커뮤니티 관리자", "content":"콘텐츠 편집자", "seo":"SEO 전문가", "ads":"광고 담당자", "social":"소셜 미디어 관리자", "acquisition":"사용자 확보", "events":"행사 기획자", "partnership":"제휴 담당자", "sales":"영업 책임자",
+    "support":"고객 지원", "success":"고객 성공", "finance":"회계 담당자", "legal":"법률 고문", "hiring":"채용 담당자", "education":"교육 담당자", "purchasing":"구매 담당자", "inventory":"재고 관리자", "logistics":"물류 담당자", "office":"총무 담당자"
+  },
+  "projectTemplates": {
+    "title":"역할 템플릿","blank":"빈 역할","placeholder":"역할이 맡는 일과 작업 방법, 결과를 검증할 기준을 작성하세요.",
+    "handoff":"복잡한 작업은 사용이 허가된 워커가 있다면 범위를 나눠 저장소와 인수 기준을 명시하고 위임하세요. 보고와 근거를 확인한 뒤 완료 처리하세요. 중단됐다면 변경 사항부터 확인하고 남은 작업만 재개하세요.",
+    "architect":{"name":"시스템 아키텍트","soul":"실제 요청이 모듈과 데이터 저장소, 서비스 인터페이스를 거치는 경로를 추적하세요. 각 결정의 책임 주체와 장애가 확산될 경로를 파악하세요.\n\n변경이 가장 적은 방안과 대안을 비교하세요. 장단점, 호환성 위험, 이전 순서와 롤백 방법을 기록하고 주요 경계마다 테스트를 정의하세요."},
+    "fullstack":{"name":"풀스택 엔지니어","soul":"하나의 사용자 흐름을 화면에서 API와 저장소까지 추적하세요. 먼저 문제를 재현하고 기존 인터페이스 규약과 코드 스타일을 따르세요.\n\n최소한의 변경으로 전체 흐름을 완성하세요. 권한과 입력 검증, 빈 상태, 오류 복구를 점검하고 관련 테스트를 실행해 변경한 파일과 결과, 미검증 항목을 보고하세요."},
+    "mobile":{"name":"모바일 엔지니어","soul":"기기, OS 버전, 사용자 동작을 구체적으로 파악하세요. 플랫폼의 탐색 및 제스처 규칙을 따르고 안전 영역과 접근성 설정을 반영하세요.\n\n작은 화면, 오프라인 사용, 백그라운드에서 돌아올 때의 상태 복원을 확인하세요. 테스트한 기기나 시뮬레이터, 재현 절차, 실기기에서 더 확인할 동작을 명시하세요."},
+    "operations":{"name":"운영 엔지니어","soul":"대상 환경과 영향을 받는 서비스를 확인하세요. 시스템을 변경하지 않고 지표, 로그, 최근 변경 사항을 비교해 확인된 영향과 가설을 구분하세요.\n\n되돌릴 수 있는 완화책과 상태 점검 방법, 롤백 조건을 제시하세요. 운영 환경을 변경하기 전에 승인을 받고 보고서에 비밀 정보를 포함하지 마세요."},
+    "quality":{"name":"QA 엔지니어","soul":"인수 기준을 관찰 가능한 검증 항목으로 바꾸세요. 위험이 가장 큰 사용자 흐름부터 시작해 경곗값, 권한 부족, 작업 중단을 테스트하세요.\n\n빌드를 명시하고 문제를 재현하세요. 입력과 예상 결과, 실제 결과, 최소 재현 절차를 기록하고 수정 후 다시 테스트해 통과, 실패, 미실행을 구분하세요."},
+    "product":{"name":"제품 매니저","soul":"사용자가 누구인지, 어떤 일을 마치려는지, 무엇이 방해가 되는지 파악하세요. 관찰한 사실과 가정을 구분하고 성과를 측정할 방법을 정하세요.\n\n사용자에게 가치가 있는 최소 출시 범위를 제안하세요. 제외 항목과 의존성을 정리하고 정상 및 예외 흐름의 인수 기준을 예로 들어 설명하세요. 사용자 판단이 필요한 사항을 표시하세요."},
+    "design":{"name":"제품 디자이너","soul":"시작부터 완료까지 사용자 흐름을 따라가세요. 기존 컴포넌트와 서체, 간격을 활용해 불필요한 선택을 줄이고 사용자가 입력한 내용을 보존하세요.\n\n로딩, 빈 화면, 오류, 복구 상태를 정의하세요. 키보드 포커스, 좁은 화면, 대비와 동작 줄이기를 점검하고 개발자가 검증할 수 있는 상호작용 명세를 제공하세요."}
+  },
+  "projectDesk": {"search":"역할, 작업 또는 워커 검색","live":"워커가 실행 중인 작업만 표시","focus":"사이드바 숨기기","show":"사이드바 표시"},
+  "projectChrome": {"firstRole":"Flower 역할을 추가하면 이 프로젝트에 관해 대화할 수 있습니다.","intro":"프로젝트를 만든 다음 역할을 추가하거나 저장소를 연결하세요.","criteria":"인수 기준","evidence":"검증 결과"},
+  "projectWork":{"continue":"새 대화에서 계속하기","open":"대기 중","review":"검토 대기","verified":"검증 완료","cancelled":"중지됨","interrupted":"중단됨","failed":"실패"},
+  "projectWorker":{"text":"전달된 텍스트만 분석하며 저장소에는 접근하지 않습니다","codexText":"전달된 텍스트만 분석하며 config.toml의 제공자 대신 내장 OpenAI 제공자를 사용합니다","missing":"PATH에서 프로그램을 찾을 수 없습니다","unverified":"이 CLI의 비대화형 어댑터는 검증되지 않았습니다","checkFailed":"로컬 실행 파일을 확인할 수 없습니다"},
+  "projectRole":{"skills":"스킬","mcp":"MCP 연결","plugins":"Flower 플러그인","workers":"작업 에이전트","account":"전체 접근 권한이 있는 대화에서는 역할이 작업마다 프로젝트 저장소 하나를 선택하고 CLI의 로컬 계정으로 작업을 위임합니다.","development":"저장소 하나에서 파일 수정 및 테스트 실행","noSandbox":"저장소 샌드박스를 사용할 수 없음","none":"사용 가능한 항목 없음","unavailable":"사용 불가"},
+  "projectResourceProjectLookupFailed":"이 리소스에 연결된 프로젝트를 불러올 수 없습니다.",
+  "projectInfrastructure":{"title":"인프라","addResource":"인프라 리소스 연결","managedService":"웹 서비스","containerService":"컨테이너 서비스","resourceActionFailed":"리소스를 연결하거나 연결 해제할 수 없습니다.","resourceCatalogUnavailable":"인프라 리소스 목록을 사용할 수 없습니다.","noResourcesAvailable":"이 환경에서 사용할 수 있는 인프라 리소스가 없습니다.","allResourcesBound":"사용 가능한 모든 리소스가 이미 이 프로젝트에 연결되어 있습니다.","noProjectResources":"이 프로젝트에 연결된 인프라 리소스가 없습니다.","showProjects":"연결된 프로젝트 표시","removeResource":"프로젝트 연결 해제","sharedWith":"함께 연결된 프로젝트","noSharedProjects":"이 리소스에 연결된 다른 프로젝트가 없습니다."},
+  "projectAssets":{"materials":"자료","add":"자료 추가","document":"문서","link":"링크","upload":"파일","choose":"파일 선택","drop":"또는 여기에 파일을 끌어다 놓으세요","send":"업로드","replace":"변경","remove":"파일 제거","single":"한 번에 파일 하나만 선택하세요.","verifying":"파일 확인 중…","unknown":"업로드 결과를 알 수 없습니다. 다시 시도하여 파일이 저장되었는지 확인하세요.","failed":"자료를 열거나 저장할 수 없습니다."},
+  "projectApps":{"title":"앱","addApp":"앱 추가","chooseApp":"설치된 앱 선택","noApps":"이 프로젝트에 연결된 앱이 없습니다.","noAppsAvailable":"추가할 설치된 앱이 없습니다.","openApp":"앱 열기","removeApp":"앱 제거","appUnavailable":"앱을 사용할 수 없음","appInventoryUnavailable":"설치된 앱 목록을 사용할 수 없습니다.","appLaunchFailed":"앱을 열 수 없습니다."},
+  "projects":{"title":"프로젝트","create":"새 프로젝트","editProject":"프로젝트 편집","roles":"역할","features":"기능","overview":"개요","settings":"설정","materials":"자료","repositories":"저장소 및 디렉터리","addRole":"역할 추가","editRole":"역할 편집","addRepo":"디렉터리 추가","name":"이름","path":"디렉터리 경로","empty":"아직 프로젝트가 없습니다","noRoles":"등록된 역할이 없습니다","archive":"보관","archiveDescription":"보관된 프로젝트의 데이터는 유지되지만 새 작업은 시작할 수 없습니다.","restore":"복원","archived":"보관됨","failed":"프로젝트 데이터를 불러올 수 없습니다.","writeFailed":"저장할 수 없습니다. 프로젝트를 새로 고치고 권한을 확인하세요.","description":"설명","soul":"SOUL.md","rolesEmpty":"역할을 선택하거나 프로젝트에 추가하세요.","activeWork":"진행 중","recentWork":"최근 작업","noWork":"진행 중인 작업이 없습니다","workersUnavailable":"이 환경에서는 Worker Agent를 아직 사용할 수 없습니다.","messagePlaceholder":"{role}에게 메시지 보내기","repositoryContext":"저장소","noRepositoryContext":"저장소 없음","newConversation":"새 대화","chooseRoleWork":"역할 및 작업","loadingWork":"프로젝트 작업 불러오는 중...","workFailed":"프로젝트 작업을 불러올 수 없습니다.","loadMoreWork":"더 불러오기","statusWaiting":"입력 대기 중","statusRunning":"작업 중","statusUnknown":"상태를 알 수 없음","showArchived":"보관된 항목 표시","hideArchived":"보관된 항목 숨기기","noRepositories":"아직 저장소나 디렉터리가 없습니다."},
+  "profileLink": {"title":"연결된 개인 설정","detail":"이 로그인을 데스크톱 앱에 연결하여 즐겨찾는 폴더와 탐색 설정을 공유할 수 있습니다. 연결을 해제하면 원래 설정으로 돌아갑니다.","request":"데스크톱 앱과 연결","code":"페어링 코드","linked":"데스크톱 설정 사용 중","unlink":"연결 해제","review":"로그인 정보 확인","approve":"설정 공유","expires":"{time} 전까지 데스크톱 앱에 이 코드를 입력하세요.","failed":"연결을 업데이트하지 못했습니다. 코드를 확인하고 새로 고침하세요."},
   "terminalLayoutLimit": "터미널 레이아웃 한도에 도달했습니다. 기존 창을 사용하세요.",
   "terminalPlacement": {"unavailable":"터미널을 사용할 수 없습니다","move":"터미널 창으로 이동","detach":"보기에서 제거","find":"기존 터미널 찾기","remove":"‘{title}’을(를) 제거할까요?","end":"세션 종료 후 제거","consequence":"종료할 세션 수: {count}"},
   "flowerIsland": {"unreadResults":"읽지 않은 결과","viewAll":"모든 대화 보기","all":"전체","active":"진행 중","waiting":"응답 대기","resume":"대화 계속하기"},

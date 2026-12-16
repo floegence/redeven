@@ -420,7 +420,7 @@ func TestAutomationV9TimerMigration(t *testing.T) {
 	ledger, err := schedule.Open(timer)
 	ckReview(t, err)
 	tr := reviewTrigger().Trigger
-	plan, err := ledger.Put(ctx, schedule.Plan{ID: schedulePlanID(w.ID, "tick"), Owner: scheduleOwner(testOwner), Enabled: true, Payload: json.RawMessage(jsonText(schedulePayload{"tick", w.ID, 1})), Cadence: *tr.Cadence, Overlap: "queue", QueueLimit: 3, MaxConcurrent: 1, Missed: "latest"}, 0, time.Now().UTC())
+	plan, err := ledger.Put(ctx, schedule.Plan{ID: schedulePlanID(w.ID, "tick"), Owner: scheduleOwner(testOwner), Enabled: true, Payload: json.RawMessage(jsonText(schedulePayload{TriggerID: "tick", WorkflowID: w.ID, Version: 1})), Cadence: *tr.Cadence, Overlap: "queue", QueueLimit: 3, MaxConcurrent: 1, Missed: "latest"}, 0, time.Now().UTC())
 	ckReview(t, err)
 	ckReview(t, ledger.Close())
 	snapshot := plan

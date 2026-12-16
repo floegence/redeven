@@ -230,6 +230,7 @@ export function toWireTerminalSessionCreateRequest(req: TerminalSessionCreateReq
   const workingDir = req.workingDir?.trim();
   const groupId = req.groupId?.trim();
   return {
+    ...(req.projectId ? { project_id: req.projectId } : {}),
     ...(name ? { name } : {}),
     ...(workingDir ? { working_dir: workingDir } : {}),
     ...(groupId ? { group_id: groupId } : {}),
@@ -254,6 +255,7 @@ export function fromWireTerminalSessionListResponse(resp: wire_terminal_session_
 
 function fromWireTerminalGroup(value: wire_terminal_group): TerminalGroup {
   const id = String(value?.id ?? '').trim();
+  const projectId = String(value?.project_id ?? '').trim();
   const name = String(value?.name ?? '').trim();
   const defaultWorkingDir = canonicalAbsolutePath(value?.default_working_dir);
   const sortOrder = Number(value?.sort_order);
@@ -265,12 +267,12 @@ function fromWireTerminalGroup(value: wire_terminal_group): TerminalGroup {
     || !Number.isSafeInteger(updatedAtMs) || updatedAtMs < 0
     || typeof isDefault !== 'boolean'
     || Array.from(name).length > 64
-    || (id === 'default') !== isDefault
+    || (projectId === '' && id === 'default') !== isDefault
     || (isDefault && (name !== 'Default' || sortOrder !== 0))) {
     throw new Error('invalid terminal group');
   }
   if (value.shell && value.launcher) throw new Error('ambiguous terminal group launcher');
-  return { id, name, defaultWorkingDir, sortOrder, createdAtMs, updatedAtMs, isDefault, ...(value.shell ? {shell: value.shell} : {}), ...(value.launcher ? { launcher: value.launcher } : {}), ...(value.claude_naming === true ? {claudeNaming: true} : {}), ...(value.agent_preview === true ? {agentPreview: true} : {}), ...(value.agent_labels === true ? {agentLabels: true} : {}) };
+  return { id, ...(projectId ? { projectId } : {}), name, defaultWorkingDir, sortOrder, createdAtMs, updatedAtMs, isDefault, ...(value.shell ? {shell: value.shell} : {}), ...(value.launcher ? { launcher: value.launcher } : {}), ...(value.claude_naming === true ? {claudeNaming: true} : {}), ...(value.agent_preview === true ? {agentPreview: true} : {}), ...(value.agent_labels === true ? {agentLabels: true} : {}) };
 }
 
 function terminalCatalogRevision(value: unknown): number {
@@ -282,6 +284,7 @@ function terminalCatalogRevision(value: unknown): number {
 }
 
 export function fromWireTerminalGroupListResponse(resp: wire_terminal_group_list_resp): TerminalGroupCatalogSnapshot {
+  const projectId = String(resp?.project_id ?? '').trim();
   const groups = Array.isArray(resp?.groups) ? resp.groups.map(fromWireTerminalGroup) : [];
   const ids = new Set<string>();
   const names = new Set<string>();
@@ -289,29 +292,31 @@ export function fromWireTerminalGroupListResponse(resp: wire_terminal_group_list
   for (const group of groups) {
     const foldedName = keys.get(group.name)!;
     const key = JSON.stringify([group.launcher ?? '', group.shell ?? '', foldedName]);
+    if ((group.projectId ?? '') !== projectId) throw new Error('terminal group catalog contains a foreign project group');
     if (ids.has(group.id) || names.has(key) || (!group.isDefault && foldedName === 'default')) {
       throw new Error('terminal group catalog contains duplicates');
     }
     ids.add(group.id);
     names.add(key);
   }
-  if (groups.filter((group) => group.id === 'default' && group.isDefault).length !== 1) {
+  if (projectId === '' && groups.filter((group) => group.id === 'default' && group.isDefault).length !== 1) {
     throw new Error('terminal group catalog is missing Default');
   }
   const inventory = resp.shell_inventory;
-  return { revision: terminalCatalogRevision(resp?.revision), groups, ...(inventory ? {shellInventory: {
+  return { ...(projectId ? { projectId } : {}), revision: terminalCatalogRevision(resp?.revision), groups, ...(inventory ? {shellInventory: {
     default: inventory.default, choices: inventory.choices, installedAgents: inventory.installed_agents,
   }} : {}) };
 }
 
 export function toWireTerminalGroupCreateRequest(req: TerminalGroupCreateRequest): wire_terminal_group_create_req {
-  return { scoped_names: true, shell_choices: true, name: req.name.trim(), default_working_dir: req.defaultWorkingDir.trim(), ...(req.shell ? {shell: req.shell} : {}), ...(req.launcher ? {launcher: req.launcher} : {}), ...(req.claudeNaming ? {claude_naming: true} : {}), ...(req.agentPreview ? {agent_preview: true} : {}), ...(req.agentLabels ? {agent_labels: true} : {}) };
+  return { scoped_names: true, shell_choices: true, name: req.name.trim(), default_working_dir: req.defaultWorkingDir.trim(), ...(req.projectId ? { project_id: req.projectId } : {}), ...(req.shell ? {shell: req.shell} : {}), ...(req.launcher ? {launcher: req.launcher} : {}), ...(req.claudeNaming ? {claude_naming: true} : {}), ...(req.agentPreview ? {agent_preview: true} : {}), ...(req.agentLabels ? {agent_labels: true} : {}) };
 }
 
 export function toWireTerminalGroupUpdateRequest(req: TerminalGroupUpdateRequest): wire_terminal_group_update_req {
   return {
     scoped_names: true,
     group_id: req.groupId.trim(),
+    ...(req.projectId ? { project_id: req.projectId } : {}),
     shell_choices: true,
     ...(req.shell === undefined ? {} : { shell: req.shell }),
     ...(req.name === undefined ? {} : { name: req.name.trim() }),
@@ -328,7 +333,7 @@ export function fromWireTerminalGroupMutationResponse(resp: wire_terminal_group_
 }
 
 export function toWireTerminalGroupDeleteRequest(req: TerminalGroupDeleteRequest): wire_terminal_group_delete_req {
-  return { group_id: req.groupId.trim() };
+  return { group_id: req.groupId.trim(), ...(req.projectId ? { project_id: req.projectId } : {}) };
 }
 
 export function fromWireTerminalGroupDeleteResponse(resp: wire_terminal_group_delete_resp): TerminalGroupDeleteResponse {
@@ -345,6 +350,7 @@ export function toWireTerminalGroupReorderRequest(req: TerminalGroupReorderReque
   const beforeGroupId = String(req.beforeGroupId ?? '').trim();
   return {
     scoped_names: true,
+    ...(req.projectId ? { project_id: req.projectId } : {}),
     group_id: groupId,
     shell_choices: true,
     ...(beforeGroupId ? { before_group_id: beforeGroupId } : {}),
@@ -352,7 +358,7 @@ export function toWireTerminalGroupReorderRequest(req: TerminalGroupReorderReque
 }
 
 export function toWireTerminalSessionMoveRequest(req: TerminalSessionMoveRequest): wire_terminal_session_move_req {
-  return { session_id: req.sessionId.trim(), group_id: req.groupId.trim() };
+  return { session_id: req.sessionId.trim(), group_id: req.groupId.trim(), ...(req.projectId ? { project_id: req.projectId } : {}) };
 }
 
 export function fromWireTerminalSessionMoveResponse(resp: wire_terminal_session_move_resp): TerminalSessionMoveResponse {
@@ -461,7 +467,7 @@ export function fromWireTerminalSemanticClearResponse(
 }
 
 export function toWireTerminalSessionDeleteRequest(req: TerminalSessionDeleteRequest): wire_terminal_session_delete_req {
-  return { session_id: req.sessionId };
+  return { session_id: req.sessionId, ...(req.projectId ? { project_id: req.projectId } : {}) };
 }
 
 export function fromWireTerminalSessionDeleteResponse(resp: wire_terminal_session_delete_resp): TerminalSessionDeleteResponse {

@@ -2931,9 +2931,12 @@ SOFTWARE.
 
 | Component | Version | License | Used by | Source | Notes |
 | --- | --- | --- | --- | --- | --- |
+| filippo.io/edwards25519 | v1.2.0 | BSD-style | Runtime | https://pkg.go.dev/filippo.io/edwards25519@v1.2.0 | Detected from LICENSE. |
 | github.com/acobaugh/osrelease | v0.1.0 | BSD-style | Runtime | https://pkg.go.dev/github.com/acobaugh/osrelease@v0.1.0 | Detected from LICENSE. |
 | github.com/andybalholm/brotli | v1.2.0 | MIT | Runtime | https://pkg.go.dev/github.com/andybalholm/brotli@v1.2.0 | Detected from LICENSE. |
 | github.com/asaskevich/govalidator | v0.0.0-20230301143203-a9d515a09cc2 | MIT | Runtime | https://pkg.go.dev/github.com/asaskevich/govalidator@v0.0.0-20230301143203-a9d515a09cc2 | Detected from LICENSE. |
+| github.com/aws/aws-sdk-go-v2 | v1.47.3 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/aws/aws-sdk-go-v2@v1.47.3 | Detected from LICENSE.txt. |
+| github.com/aws/smithy-go | v1.28.5 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/aws/smithy-go@v1.28.5 | Detected from LICENSE. |
 | github.com/Azure/go-ansiterm | v0.0.0-20250102033503-faa5f7b0171c | MIT | Runtime | https://pkg.go.dev/github.com/Azure/go-ansiterm@v0.0.0-20250102033503-faa5f7b0171c | Detected from LICENSE. |
 | github.com/bodgit/plumbing | v1.3.0 | BSD-style | Runtime | https://pkg.go.dev/github.com/bodgit/plumbing@v1.3.0 | Detected from LICENSE. |
 | github.com/bodgit/sevenzip | v1.6.1 | BSD-style | Runtime | https://pkg.go.dev/github.com/bodgit/sevenzip@v1.6.1 | Detected from LICENSE. |
@@ -2986,8 +2989,10 @@ SOFTWARE.
 | github.com/go-openapi/swag/typeutils | v0.29.2 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/go-openapi/swag/typeutils@v0.29.2 | Detected from LICENSE. |
 | github.com/go-openapi/swag/yamlutils | v0.29.1 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/go-openapi/swag/yamlutils@v0.29.1 | Detected from LICENSE. |
 | github.com/go-openapi/validate | v1.0.0 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/go-openapi/validate@v1.0.0 | Detected from LICENSE. |
+| github.com/go-sql-driver/mysql | v1.10.1 | MPL-2.0 | Runtime | https://pkg.go.dev/github.com/go-sql-driver/mysql@v1.10.1 | Detected from LICENSE. |
 | github.com/go-viper/mapstructure/v2 | v2.5.0 | MIT | Runtime | https://pkg.go.dev/github.com/go-viper/mapstructure/v2@v2.5.0 | Detected from LICENSE. |
 | github.com/godbus/dbus/v5 | v5.2.2 | BSD-style | Runtime | https://pkg.go.dev/github.com/godbus/dbus/v5@v5.2.2 | Detected from LICENSE. |
+| github.com/gogo/protobuf | v1.3.2 | BSD-style | Runtime | https://pkg.go.dev/github.com/gogo/protobuf@v1.3.2 | Detected from LICENSE. |
 | github.com/golang/snappy | v1.0.0 | BSD-style | Runtime | https://pkg.go.dev/github.com/golang/snappy@v1.0.0 | Detected from LICENSE. |
 | github.com/google/certificate-transparency-go | v1.3.3 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/google/certificate-transparency-go@v1.3.3 | Detected from LICENSE. |
 | github.com/google/go-containerregistry | v0.22.1 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/google/go-containerregistry@v0.22.1 | Detected from LICENSE. |
@@ -3004,6 +3009,8 @@ SOFTWARE.
 | github.com/JohannesKaufmann/html-to-markdown/v2 | v2.5.2 | MIT | Runtime | https://pkg.go.dev/github.com/JohannesKaufmann/html-to-markdown/v2@v2.5.2 | Detected from LICENSE. |
 | github.com/klauspost/compress | v1.20.5 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/klauspost/compress@v1.20.5 | Detected from LICENSE. |
 | github.com/klauspost/pgzip | v1.2.6 | MIT | Runtime | https://pkg.go.dev/github.com/klauspost/pgzip@v1.2.6 | Detected from LICENSE. |
+| github.com/larksuite/oapi-sdk-go/v3 | v3.14.0 | MIT | Runtime | https://pkg.go.dev/github.com/larksuite/oapi-sdk-go/v3@v3.14.0 | Detected from LICENSE. |
+| github.com/lib/pq | v1.12.3 | MIT | Runtime | https://pkg.go.dev/github.com/lib/pq@v1.12.3 | Detected from LICENSE. |
 | github.com/libp2p/go-buffer-pool | v0.0.2 | MIT | Runtime | https://pkg.go.dev/github.com/libp2p/go-buffer-pool@v0.0.2 | Detected from LICENSE, LICENSE-BSD. |
 | github.com/libp2p/go-yamux/v5 | v5.1.0 | MPL-2.0 | Runtime | https://pkg.go.dev/github.com/libp2p/go-yamux/v5@v5.1.0 | Detected from LICENSE, LICENSE-BSD. |
 | github.com/lufia/plan9stats | v0.0.0-20211012122336-39d0f177ccd0 | BSD-style | Runtime | https://pkg.go.dev/github.com/lufia/plan9stats@v0.0.0-20211012122336-39d0f177ccd0 | Detected from LICENSE. |
@@ -3031,6 +3038,7 @@ SOFTWARE.
 | github.com/quic-go/qpack | v0.6.0 | MIT | Runtime | https://pkg.go.dev/github.com/quic-go/qpack@v0.6.0 | Detected from LICENSE.md. |
 | github.com/quic-go/quic-go | v0.64.1 | MIT | Runtime | https://pkg.go.dev/github.com/quic-go/quic-go@v0.64.1 | Detected from LICENSE. |
 | github.com/quic-go/webtransport-go | v0.13.0 | MIT | Runtime | https://pkg.go.dev/github.com/quic-go/webtransport-go@v0.13.0 | Detected from LICENSE. |
+| github.com/redis/go-redis/v9 | v9.22.0 | BSD-style | Runtime | https://pkg.go.dev/github.com/redis/go-redis/v9@v9.22.0 | Detected from LICENSE. |
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | BSD-style | Runtime | https://pkg.go.dev/github.com/remyoudompheng/bigfft@v0.0.0-20230129092748-24d4a6f8daec | Detected from LICENSE. |
 | github.com/rivo/uniseg | v0.4.7 | MIT | Runtime | https://pkg.go.dev/github.com/rivo/uniseg@v0.4.7 | Detected from LICENSE.txt. |
 | github.com/santhosh-tekuri/jsonschema/v5 | v5.3.1 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/santhosh-tekuri/jsonschema/v5@v5.3.1 | Detected from LICENSE. |
@@ -3075,6 +3083,7 @@ SOFTWARE.
 | go.opentelemetry.io/otel/log | v1.47.0 | Apache-2.0 | Runtime | https://pkg.go.dev/go.opentelemetry.io/otel/log@v1.47.0 | Detected from LICENSE. |
 | go.opentelemetry.io/otel/metric | v1.47.0 | Apache-2.0 | Runtime | https://pkg.go.dev/go.opentelemetry.io/otel/metric@v1.47.0 | Detected from LICENSE. |
 | go.opentelemetry.io/otel/trace | v1.47.0 | Apache-2.0 | Runtime | https://pkg.go.dev/go.opentelemetry.io/otel/trace@v1.47.0 | Detected from LICENSE. |
+| go.uber.org/atomic | v1.11.0 | MIT | Runtime | https://pkg.go.dev/go.uber.org/atomic@v1.11.0 | Detected from LICENSE.txt. |
 | go.uber.org/multierr | v1.11.0 | MIT | Runtime | https://pkg.go.dev/go.uber.org/multierr@v1.11.0 | Detected from LICENSE.txt. |
 | go.uber.org/zap | v1.28.0 | MIT | Runtime | https://pkg.go.dev/go.uber.org/zap@v1.28.0 | Detected from LICENSE. |
 | go.yaml.in/yaml/v3 | v3.0.5 | Apache-2.0 | Runtime | https://pkg.go.dev/go.yaml.in/yaml/v3@v3.0.5 | Detected from LICENSE. |

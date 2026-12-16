@@ -545,7 +545,7 @@ func floretToolDefinitionForSnapshot(def ToolDef, authorizationSnapshot Permissi
 		}
 	}
 	effects := floretToolEffects(def)
-	readOnly := !def.Mutating && !floretToolOpenWorld(def) && toolName != "terminal_exec" && toolName != "subagent_report"
+	readOnly := !def.Mutating && !floretToolOpenWorld(def) && toolName != "terminal_exec" && toolName != "subagent_report" && toolName != "worker_agent_report"
 	permissionType := authorizationSnapshot.PermissionType
 	if permissionType == "" {
 		return fltools.Definition{}, fmt.Errorf("permission snapshot for Floret tool %s is missing permission type", toolName)
@@ -652,6 +652,8 @@ func floretToolResourceKinds(toolName string) []string {
 		return []string{"skill"}
 	case "subagent_manage":
 		return []string{"subagent", "subagent_thread"}
+	case "worker_agent_delegate", "worker_agent_manage", "worker_agent_report":
+		return []string{"worker_agent"}
 	default:
 		return nil
 	}
@@ -662,7 +664,7 @@ func floretToolOpenWorld(def ToolDef) bool {
 		return true
 	}
 	switch strings.TrimSpace(def.Name) {
-	case "terminal_exec", "terminal_write", "terminal_terminate", "web_search_pages", "skill_use", "extension_change":
+	case "terminal_exec", "terminal_write", "terminal_terminate", "web_search_pages", "skill_use", "extension_change", "worker_agent_delegate":
 		return true
 	default:
 		return false
@@ -775,6 +777,14 @@ func floretToolResources(inv fltools.Invocation[map[string]any]) ([]fltools.Reso
 			}
 			return out, nil
 		}
+	case "worker_agent_delegate":
+		if workerID := strings.TrimSpace(anyToString(args["worker_agent_id"])); workerID != "" {
+			return []fltools.ResourceRef{{Kind: "worker_agent", Value: workerID}}, nil
+		}
+	case "worker_agent_manage", "worker_agent_report":
+		if workID := strings.TrimSpace(anyToString(args["work_id"])); workID != "" {
+			return []fltools.ResourceRef{{Kind: "worker_agent", Value: workID}}, nil
+		}
 	}
 	return nil, nil
 }
@@ -862,6 +872,12 @@ func floretToolEffects(def ToolDef) []fltools.Effect {
 	}
 	name := strings.TrimSpace(def.Name)
 	switch name {
+	case "worker_agent_delegate":
+		return []fltools.Effect{fltools.EffectWrite, fltools.EffectNetwork, fltools.EffectShell}
+	case "project_assign":
+		return []fltools.Effect{fltools.EffectWrite, fltools.EffectNetwork, fltools.EffectShell}
+	case "worker_agent_manage", "worker_agent_report", "project_automation_create", "project_manage", "environment_projects":
+		return []fltools.Effect{fltools.EffectWrite}
 	case "computer_select_target", "computer_exec", "computer_click", "computer_double_click", "computer_type_text", "computer_press_key", "computer_scroll", "computer_drag", "browser_navigate", "browser_go_back", "browser_reload":
 		return []fltools.Effect{fltools.EffectWrite}
 	case "terminal_exec", "terminal_write", "terminal_terminate":

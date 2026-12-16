@@ -118,6 +118,8 @@ type mcpManager struct {
 	oauthLocks       sync.Map
 	plugins          *agentplugins.Manager
 	pluginSecrets    *settings.SecretsStore
+	projectBase      *mcpManager
+	projectRoleScope *projectRoleMCPScope
 
 	mu       sync.RWMutex
 	path     string

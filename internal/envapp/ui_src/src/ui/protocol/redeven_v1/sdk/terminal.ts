@@ -21,6 +21,7 @@ export type TerminalSessionInfo = FloetermTerminalSessionInfo & {
 };
 
 export type TerminalSessionCreateRequest = {
+  projectId?: string;
   useGroupLauncher?: boolean;
   name?: string;
   workingDir?: string;
@@ -51,6 +52,7 @@ export type TerminalSemanticClearResponse = {
 };
 
 export type TerminalSessionDeleteRequest = {
+  projectId?: string;
   sessionId: string;
 };
 
@@ -67,6 +69,7 @@ export type TerminalGroup = Readonly<{
   agentPreview?: boolean;
   launcher?: TerminalGroupLauncher;
   id: string;
+  projectId?: string;
   name: string;
   defaultWorkingDir: string;
   sortOrder: number;
@@ -77,6 +80,7 @@ export type TerminalGroup = Readonly<{
 }>;
 
 export type TerminalGroupCatalogSnapshot = Readonly<{
+  projectId?: string;
   shellInventory?: TerminalShellInventory;
   revision: number;
   groups: readonly TerminalGroup[];
@@ -85,6 +89,7 @@ export type TerminalGroupCatalogSnapshot = Readonly<{
 export type TerminalShellInventory = Readonly<{ default: string; choices: readonly {name: string; path: string}[]; installedAgents?: readonly string[] }>;
 
 export type TerminalGroupCreateRequest = Readonly<{
+  projectId?: string;
   shell?: string;
   claudeNaming?: boolean;
   agentLabels?: boolean;
@@ -95,6 +100,7 @@ export type TerminalGroupCreateRequest = Readonly<{
 }>;
 
 export type TerminalGroupUpdateRequest = Readonly<{
+  projectId?: string;
   shell?: string;
   claudeNaming?: boolean;
   agentLabels?: boolean;
@@ -110,7 +116,7 @@ export type TerminalGroupMutationResponse = Readonly<{
   group: TerminalGroup;
 }>;
 
-export type TerminalGroupDeleteRequest = Readonly<{ groupId: string }>;
+export type TerminalGroupDeleteRequest = Readonly<{ projectId?: string; groupId: string }>;
 
 export type TerminalGroupDeleteResponse = Readonly<{
   revision: number;
@@ -118,11 +124,12 @@ export type TerminalGroupDeleteResponse = Readonly<{
 }>;
 
 export type TerminalGroupReorderRequest = Readonly<{
+  projectId?: string;
   groupId: string;
   beforeGroupId: string | null;
 }>;
 
-export type TerminalSessionMoveRequest = Readonly<{ sessionId: string; groupId: string }>;
+export type TerminalSessionMoveRequest = Readonly<{ projectId?: string; sessionId: string; groupId: string }>;
 
 export type TerminalSessionMoveResponse = Readonly<{
   revision: number;

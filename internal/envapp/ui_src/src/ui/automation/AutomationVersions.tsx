@@ -14,6 +14,7 @@ type VersionSummary = Omit<PublishedVersion, 'workflow_id' | 'definition'> & { t
 type VersionPage = { items: VersionSummary[]; next_before?: number };
 const noop = () => {};
 export function AutomationVersions(props: {
+  projectID?: string;
   open: boolean; ready: boolean; workflow: Workflow; draft: Definition; boundary?: HTMLElement; locale: RedevenLocale;
   t: (key: string) => string; storageKey: string; busy: boolean; dirty: boolean; canRestore: boolean;
   canPrepare?: boolean; prepareLabel?: string; onPrepare?: () => void;
@@ -46,7 +47,7 @@ export function AutomationVersions(props: {
     const id = workflowID(), sequence = ++listSequence;
     setListLoading(true); setListError('');
     try {
-      const result = await request<VersionPage>(`/workflows/${id}/versions${append && next() ? `?before=${next()}` : ''}`);
+      const result = await request<VersionPage>(`/workflows/${id}/versions${append && next() ? `?before=${next()}` : ''}`, undefined, undefined, props.projectID);
       if (disposed || sequence !== listSequence || workflowID() !== id) return;
       setItems(previous => append ? [...previous, ...result.items] : result.items);
       setNext(result.next_before);
@@ -64,7 +65,7 @@ export function AutomationVersions(props: {
     const controller = new AbortController();
     onCleanup(() => controller.abort());
     setDetailLoading(true); setError(''); setNodeID(''); setExpanded(new Set<string>());
-    void request<PublishedVersion>(`/workflows/${id}/versions/${version}`, undefined, controller.signal).then(value => {
+    void request<PublishedVersion>(`/workflows/${id}/versions/${version}`, undefined, controller.signal, props.projectID).then(value => {
       if (!controller.signal.aborted) setPublication(value);
     }).catch(e => { if (!controller.signal.aborted) setError((e as Error).message); })
       .finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
@@ -74,7 +75,7 @@ export function AutomationVersions(props: {
     if (!props.open || !props.ready || view() !== 'changes' || !published || published.version !== selected()) return;
     const controller = new AbortController(); onCleanup(() => { controller.abort(); setDiffLoading(false); });
     setDiffLoading(true); setError('');
-    void request<DefinitionChange[]>(`/workflows/${workflowID()}/diff`, { before: published.definition, after: current }, controller.signal)
+    void request<DefinitionChange[]>(`/workflows/${workflowID()}/diff`, { before: published.definition, after: current }, controller.signal, props.projectID)
       .then(value => { if (!controller.signal.aborted) setChanges(value); })
       .catch(e => { if (!controller.signal.aborted) setError((e as Error).message); })
       .finally(() => { if (!controller.signal.aborted) setDiffLoading(false); });

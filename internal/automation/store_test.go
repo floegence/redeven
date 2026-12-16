@@ -484,7 +484,7 @@ func TestWorkflowOverviewProjectsActiveAndLatestRunsWithoutChangingDraft(t *test
 	if strings.Contains(string(raw), "contributions") || strings.Contains(string(raw), "attempts") {
 		t.Fatal("overview leaked full execution payload")
 	}
-	other, err := s.ListOverview(ctx, Owner{"other", "env"})
+	other, err := s.ListOverview(ctx, Owner{User: "other", Environment: "env"})
 	if err != nil || len(other) != 0 {
 		t.Fatal("owner boundary", other, err)
 	}
@@ -540,7 +540,7 @@ func TestRunHistoryDoesNotHideOlderInstances(t *testing.T) {
 	if len(seen) != 117 || !seen[first.ID] || cursor != "" {
 		t.Fatal("incomplete history", len(seen), cursor)
 	}
-	if _, err := s.RunSummaries(t.Context(), Owner{"other", "env"}, first.WorkflowID, first.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := s.RunSummaries(t.Context(), Owner{User: "other", Environment: "env"}, first.WorkflowID, first.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatal("owner boundary", err)
 	}
 	other, err := s.Create(t.Context(), testOwner, "other-history", first.Definition)
@@ -636,7 +636,7 @@ func TestAllRunSummariesRetainOwnerHistoryAndFilterBeforePaging(t *testing.T) {
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != first.ID {
 		t.Fatal(page, err)
 	}
-	for _, owner := range []Owner{{"other", "env"}, {"user", "other-env"}} {
+	for _, owner := range []Owner{{User: "other", Environment: "env"}, {User: "user", Environment: "other-env"}} {
 		page, err := s.AllRunSummaries(t.Context(), owner, "", "", "")
 		if err != nil || len(page.Items) != 0 {
 			t.Fatal("owner leak", page, err)

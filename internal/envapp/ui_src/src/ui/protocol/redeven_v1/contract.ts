@@ -253,7 +253,7 @@ export type RedevenV1Rpc = {
   };
   terminal: {
     createSession: (req: TerminalSessionCreateRequest) => Promise<TerminalSessionCreateResponse>;
-    listSessions: () => Promise<{ sessions: TerminalSessionInfo[] }>;
+    listSessions: (projectId?: string) => Promise<{ sessions: TerminalSessionInfo[] }>;
     semanticHistory: (req: TerminalSemanticHistoryRequest) => Promise<TerminalSemanticHistoryResponse>;
     semanticClear: (req: TerminalSemanticClearRequest) => Promise<TerminalSemanticClearResponse>;
     deleteSession: (req: TerminalSessionDeleteRequest) => Promise<TerminalSessionDeleteResponse>;
@@ -262,7 +262,7 @@ export type RedevenV1Rpc = {
     putView: (req: TerminalViewPutRequest) => Promise<TerminalViewSnapshot>;
     deleteView: (req: TerminalViewDeleteRequest) => Promise<TerminalViewSnapshot>;
     onViewsChanged: (handler: (event: TerminalViewSnapshot) => void) => () => void;
-    listGroups: () => Promise<TerminalGroupCatalogSnapshot>;
+    listGroups: (projectId?: string) => Promise<TerminalGroupCatalogSnapshot>;
     createGroup: (req: TerminalGroupCreateRequest) => Promise<TerminalGroupMutationResponse>;
     updateGroup: (req: TerminalGroupUpdateRequest) => Promise<TerminalGroupMutationResponse>;
     deleteGroup: (req: TerminalGroupDeleteRequest) => Promise<TerminalGroupDeleteResponse>;
@@ -530,8 +530,8 @@ export function createRedevenV1Rpc(helpers: RpcHelpers): RedevenV1Rpc {
         const resp = await call(redevenV1TypeIds.terminal.sessionCreate, payload, decodeWire(redevenWireSchemaNames.fromWireTerminalSessionCreateResponse, fromWireTerminalSessionCreateResponse));
         return resp;
       },
-      listSessions: async () => {
-        const resp = await call(redevenV1TypeIds.terminal.sessionList, {}, decodeWire(redevenWireSchemaNames.fromWireTerminalSessionListResponse, fromWireTerminalSessionListResponse));
+      listSessions: async (projectId) => {
+        const resp = await call(redevenV1TypeIds.terminal.sessionList, projectId ? { project_id: projectId } : {}, decodeWire(redevenWireSchemaNames.fromWireTerminalSessionListResponse, fromWireTerminalSessionListResponse));
         return resp;
       },
       semanticHistory: async (req) => {
@@ -554,7 +554,11 @@ export function createRedevenV1Rpc(helpers: RpcHelpers): RedevenV1Rpc {
       putView: async req => call(redevenV1TypeIds.terminal.viewPut, toWireTerminalViewPutRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalViewSnapshot, fromWireTerminalViewSnapshot)),
       deleteView: async req => call(redevenV1TypeIds.terminal.viewDelete, toWireTerminalViewDeleteRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalViewSnapshot, fromWireTerminalViewSnapshot)),
       onViewsChanged: handler => helpers.onNotify(redevenV1TypeIds.terminal.viewsChanged, decodeWire(redevenWireSchemaNames.fromWireTerminalViewSnapshot, fromWireTerminalViewSnapshot), handler),
-      listGroups: async () => call(redevenV1TypeIds.terminal.groupList, { scoped_names: true, shell_choices: true, agent_choices: true }, decodeWire(redevenWireSchemaNames.fromWireTerminalGroupListResponse, fromWireTerminalGroupListResponse)),
+      listGroups: async (projectId) => {
+        const snapshot = await call(redevenV1TypeIds.terminal.groupList, { scoped_names: true, shell_choices: true, agent_choices: true, ...(projectId ? { project_id: projectId } : {}) }, decodeWire(redevenWireSchemaNames.fromWireTerminalGroupListResponse, fromWireTerminalGroupListResponse));
+        if ((snapshot.projectId ?? '') !== (projectId ?? '')) throw new Error('terminal catalog scope mismatch');
+        return snapshot;
+      },
       createGroup: async (req) => call(redevenV1TypeIds.terminal.groupCreate, toWireTerminalGroupCreateRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalGroupMutationResponse, fromWireTerminalGroupMutationResponse)),
       updateGroup: async (req) => call(redevenV1TypeIds.terminal.groupUpdate, toWireTerminalGroupUpdateRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalGroupMutationResponse, fromWireTerminalGroupMutationResponse)),
       deleteGroup: async (req) => call(redevenV1TypeIds.terminal.groupDelete, toWireTerminalGroupDeleteRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalGroupDeleteResponse, fromWireTerminalGroupDeleteResponse)),

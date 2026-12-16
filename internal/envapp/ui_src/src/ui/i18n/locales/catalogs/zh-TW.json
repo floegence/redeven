@@ -1,5 +1,91 @@
 {
   "profileLink": { "reviewExpires": "核對結果於 {time} 前有效","title":"連結個人偏好","detail":"將這次登入與桌面版連結，共用資料夾收藏與導覽偏好。解除連結後會恢復這次登入原有的偏好。","request":"與桌面版配對","code":"配對碼","linked":"目前使用桌面版偏好","unlink":"解除連結","review":"核對登入身分","approve":"共用偏好","expires":"請於 {time} 前在桌面版輸入此碼。","failed":"無法更新連結。請檢查配對碼並重新整理。"},
+  "projectReview": {
+    "itemOnly":"僅限此工作項目","cliIdentity":"執行代理使用本機 CLI 設定的帳號及模型，Redeven 尚未確認這兩項資訊。",
+    "repositories":"連結儲存庫","services":"連接服務","title":"確認這次修改","allow":"僅允許這一次","decline":"暫不授權",
+    "scope":"只在此提交的獨立副本中修改及測試，最長 30 分鐘。不含未提交的變更，指令無法連網或提交。角色指示、工作、程式碼和測試輸出可能傳送至所選的模型服務。",
+    "specified":"指定的執行代理程式","capacity":"目前閒置","available":"可執行開發工作","changed":"提案或授權範圍已變更，請重新整理後再確認。","unavailable":"無法載入修改提案。",
+    "inspect":"查看變更與測試","download":"下載修補檔","check":"獨立複測","exit":"結束代碼 {code}","incomplete":"尚未驗證"
+  },
+  "channelSetup": {
+    "coordinate":"擁有者/儲存庫名稱","appId":"應用程式 ID","appSecret":"應用程式密鑰",
+    "comments":"Issue 與 PR 留言","group":"群組中的 @ 訊息","groupName":"群組名稱","account":"連線方式","token":"細部權限存取權杖","feishuApp":"企業自建應用程式",
+    "mention":"@ 後的觸發詞（可能通知同名 GitHub 使用者）",
+    "senderError":"請確認傳送者名稱及成員存取權限。","targetError":"請確認來源、存取權限及觸發詞。","conflict":"來源已連線或設定已變更，請重新整理。","remove":"移除此來源？移除最後一個關聯時也會刪除已儲存的憑證。","draft":"Flower 已備妥設定，等待授權","review":"確認並連線","syncFailed":"連線失敗","receiving":"上次連線","connecting":"等候連線","sync":"立即收取","example":"請檢查 README 的安裝步驟。"
+  },
+  "projectSetup": {
+    "edit":"編輯設施",
+    "sqlite":"SQLite 檔案","readOnly":"選取此裝置上現有的資料庫。驗證時只會讀取主檔，不會上傳或修改原始檔案。","unlink":"確定刪除連線？裝置上的原始檔案會保留。",
+    "custom":"自訂設施","customHint":"告訴角色如何使用這項設施","guide":"使用說明","example":"例如，透過監控 MCP 查看預備環境的佇列狀態，重試工作前先向我確認。","privacy":"已連結專案的角色可以查閱說明。請勿填入密碼或金鑰。","details":"類別、雲端平台和主控台",
+    "extensions":"專案擴充功能","manage":"管理環境擴充功能","choose":"選取","empty":"此專案尚未連結","scope":"選取環境中已啟用的擴充功能，專案角色從下一輪對話開始共用。受限的交付工作仍沿用原有權限。","inherited":"來自專案","saved":"已更新專案擴充功能"
+  },
+  "projectAccess": {
+    "sqliteFile":"請選取授權目錄中可讀取的 SQLite 資料庫。無法選取 Redeven 系統檔案。",
+    "aliyun":"Alibaba Cloud","tencent":"騰訊雲","client":"應用程式（用戶端）ID","clientSecret":"用戶端密碼","scope":"僅驗證存取身分，不會變更雲端資源。",
+    "reuse":"連結現有資源","denied":"請使用具備讀取、寫入和執行權限的有效工作階段。",
+    "account":"雲端帳號","ssh":"SSH 伺服器","database":"資料庫","record":"僅登錄資源","cloudHint":"AWS、Azure、Google Cloud 等","sshHint":"匯入 SSH 設定或手動填寫","dbHint":"PostgreSQL、MySQL、Redis、SQLite",
+    "host":"主機名稱或 IP","port":"連接埠","user":"使用者名稱","password":"密碼","auth":"驗證方式","privateKey":"私密金鑰檔案","serviceKey":"服務帳號 JSON 檔案","session":"工作階段權杖（選填）","passphrase":"私密金鑰通關密語（若已加密）","tenant":"租用戶 ID","subscription":"訂用帳戶 ID","index":"資料庫編號",
+    "help":"如何取得存取認證","config":"匯入 SSH 設定","pasteSSH":"貼上 SSH 設定","uri":"貼上連線網址","fill":"填入連線資訊","plain":"此回送位址不使用 TLS","tls":"連線會使用 TLS 並驗證伺服器憑證。",
+    "note":"通過驗證後，認證資料會加密儲存在此裝置，不會提供給角色或 Worker。","pin":"請先向伺服器管理員核對主機指紋。確認後才會傳送登入資料。","trust":"信任並連線","connect":"驗證並連線","manage":"管理連線","check":"重新驗證","verified":"上次驗證","success":"連線驗證成功","delete":"刪除連線","deleteHint":"要刪除儲存的認證資料並取消連結嗎？這不會變更遠端服務。",
+    "invalidSSH":"請使用不含代理、檔案引用或指令的獨立 Host 設定。","invalidURI":"請檢查連線網址或手動填寫。不支援額外參數。","invalid":"請檢查位址、連接埠和必填欄位。","identity":"存取遭拒，請檢查認證資料和權限。","offline":"無法連線，請檢查位址、網路和 TLS 設定。","certificate":"無法驗證伺服器身分，請核對憑證或 SSH 指紋。","badKey":"請檢查金鑰檔案（上限 64 KB）和通關密語。","duplicate":"請使用其他連線名稱。","shared":"請先在其他專案中取消連結，再刪除連線。","vault":"此裝置的加密金鑰無法使用。","changed":"專案已更新，請核對清單後再試。","unknown":"結果尚未確認，請先檢查連線清單再試。"
+  },
+  "projectClone":{"clone":"複製到本機","link":"僅儲存連結","confirm":"複製並連結","running":"正在複製…","parent":"儲存位置","folder":"新資料夾名稱","hint":"選擇現有目錄。Git 會將公開的 HTTPS 儲存庫複製到新資料夾，並自動連結至此專案。","ready":"已連結儲存庫","next":"現在可以在角色對話或安排開發工作時選擇這個儲存庫。","invalid":"請檢查 HTTPS 網址，並輸入單一資料夾名稱。","denied":"請檢查權限，並選擇此環境中可寫入的目錄。","exists":"目標路徑已存在。請更換名稱，或直接連結現有的本機目錄。","overlap":"請選擇已連結目錄以外的位置。","failed":"複製失敗。請檢查 Git、網路和公開的 HTTPS 網址，並確認預設分支已有提交。","changed":"專案已更新，請確認儲存庫清單後再試。","unknown":"尚未確認複製結果。請先檢查目標目錄及專案的儲存庫再試。"},
+  "projectSources":{"remote":"連結遠端儲存庫","file":"本機檔案","directory":"本機資料夾","upload":"上傳檔案","link":"文件網頁","cloud":"新增雲端資源","edit":"編輯雲端資源","examples":"伺服器、資料庫、中介軟體、CDN、DNS","provider":"雲端平台","region":"區域","console":"管理主控台網址","server":"伺服器","database":"資料庫","middleware":"中介軟體","cdn":"CDN","dns":"DNS","storage":"物件儲存空間","kubernetes":"Kubernetes 叢集","miscellaneous":"其他","reference":"這裡只儲存儲存庫連結。使用終端機或指派開發工作前，請先連結本機程式碼目錄。","local":"直接參照原始檔案或資料夾，不會上傳複本。移除連結後仍會保留原件。","shared":"多個專案可以共用這筆記錄。編輯會同步至所有已連結的專案，不會變更雲端服務。","invalid":"請使用不含認證資訊和查詢參數的 HTTPS 網址。儲存庫網址需要包含儲存庫路徑。"},
+  "projectIntro":{"authority":"可以詢問進度，也可以將需求整理成有明確驗收標準的工作項目。","progress":"整理目前進度，找出受阻的工作","team":"盤點團隊職責，建議下一步分工","review":"哪些工作可以驗收？還缺少哪些佐證？"},
+  "projectManager":{"name":"專案管理者","team":"團隊角色","avatar":"頭像","default":"預設","disable":"停用角色","disabled":"已停用"},
+  "projectAvatars": {"choose":"選擇頭像", "random":"隨機更換", "icons":"角色肖像", "search":"搜尋職務或領域", "clear":"清除搜尋", "empty":"找不到相符的職務", "planning":"產品與專案管理", "engineering":"軟體開發", "client":"行動與用戶端應用", "infra":"平台與維運", "quality":"品質與保障", "data":"資料與分析", "intelligence":"人工智慧與自動化", "creative":"設計與創意", "growth":"行銷與成長", "business":"業務與支援"},
+  "projectGallery": {"people":"人物", "animals":"小動物", "objects":"擬人小物", "collection":"頭像分類", "style":"頭像風格", "clay":"高畫質 3D", "pixel":"像素", "search":"搜尋夥伴", "empty":"找不到相符的夥伴"},
+  "projectChannels": {"title":"訊息管道","policy":"只接收允許名單內的訊息，執行前需由你確認。回覆只包含驗收狀態和回執編號。","feishu":"飛書","senders":"允許的傳送者","off":"未連線","rebind":"更換角色或中斷連線會隱藏原有請求，已建立的工作項目仍會保留。","test":"在指定群組或儲存庫中 @機器人，測試收件。","dismiss":"忽略","open":"檢視工作項目","reply":"回傳驗收狀態","sent":"已回傳","external":"這是外部請求，請確認內容並自行選擇儲存庫。"},
+  "projectDelivery": {"title":"安排開發工作","goal":"工作目標","confirm":"確認並交給角色","check":"執行相關測試，列出變更、測試指令、結果及未驗證項目。","choose":"選擇 Git 儲存庫","scope":"只將以上文字帶入新的工作對話。角色可使用列出的本機 CLI 帳號，在所選工作目錄修改檔案、執行測試。原對話權限不變。","noWorker":"沒有可用的開發執行代理。請檢查角色設定和本機 CLI。","invalidRepo":"請選擇可存取且工作目錄受支援的 Git 儲存庫。","model":"請先在對話中選擇可用的模型。","unknown":"尚未確認送達。請先核對工作項目，不要重複安排。","length":"每項不可超過 2,048 個 UTF-8 位元組。"},
+  "projectKickoff": {
+    "mention":"和{role}聊聊，輸入 @ 可指定儲存庫",
+    "brief":"選填，例如：為社區書店製作線上預約取書的應用程式。", "create":"建立後，專案管理者會和你一起釐清目標。不必先設定儲存庫或團隊。",
+    "heading":"你想先完成什麼？", "guide":"在下方告訴{role}你的構想。即使只有一句話，也能一起擬定第一步。",
+    "fromBrief":"根據簡介草擬第一則訊息", "clarify":"幫我釐清需求",
+    "plan":"請幫我規劃第一版最精簡的可用範圍，拆成附驗收標準的工作，並建議先做哪一項。等我確認後再指派工作或修改檔案。",
+    "questions":"先問我兩個簡短的問題，了解使用對象和我想解決的問題，再一起訂出第一項工作和驗收標準。暫時不要指派工作或修改檔案。",
+    "link":"連結程式碼目錄"
+  },
+  "projectFriends": {
+    "cat":"眼鏡橘貓", "corgi":"柯基犬", "redPanda":"耳機小貓熊", "rabbit":"垂耳兔", "bear":"領結熊", "fox":"小狐狸", "koala":"無尾熊", "penguin":"小企鵝", "tiger":"小老虎", "sheep":"綿羊",
+    "panda":"大貓熊", "frog":"小青蛙", "otter":"水獺", "elephant":"小象", "hamster":"倉鼠", "owl":"貓頭鷹", "bee":"小蜜蜂", "octopus":"章魚船長", "dinosaur":"小恐龍", "capybara":"水豚",
+    "toast":"奶油吐司", "coffee":"愛睏咖啡", "donut":"甜甜圈", "strawberry":"草莓", "rice":"小飯糰", "boba":"珍珠奶茶", "lemon":"檸檬", "avocado":"酪梨", "cupcake":"杯子蛋糕", "popsicle":"薄荷冰棒",
+    "computer":"復古電腦", "clock":"小鬧鐘", "bulb":"靈感燈泡", "camera":"拍立得", "book":"小藍書", "plant":"多肉盆栽", "cloud":"瞌睡雲朵", "star":"幸運星", "rocket":"小火箭", "mushroom":"害羞蘑菇"
+  },
+  "projectPortraits": {
+    "roadmap":"產品企劃", "requirements":"需求分析師", "research":"使用者研究員", "coordination":"專案協調員", "lead":"技術主管", "scrum":"敏捷教練", "delivery":"交付經理", "strategy":"策略規劃師", "documentation":"技術文件撰寫", "localization":"在地化專員",
+    "frontend":"前端開發", "backend":"後端開發", "api":"API 開發", "systems":"系統工程師", "desktop":"桌面應用開發", "game":"遊戲開發", "embedded":"嵌入式開發", "review":"程式碼審查", "build":"建置工程師", "integration":"整合工程師",
+    "ios":"iOS 開發", "android":"Android 開發", "crossplatform":"跨平台開發", "watch":"穿戴裝置開發", "tablet":"平板應用開發", "miniapp":"小程式開發", "notifications":"推播工程師", "maps":"地圖工程師", "multimedia":"多媒體開發", "browser":"瀏覽器開發",
+    "cloud":"雲端平台工程師", "sre":"網站可靠性工程師", "database":"資料庫管理員", "cluster":"叢集管理員", "network":"網路工程師", "devops":"DevOps 工程師", "shell":"指令碼開發", "containers":"容器工程師", "release":"發行工程師", "backup":"備份管理員",
+    "manual":"手動測試", "testing":"自動化測試", "debugging":"缺陷管理", "load":"效能測試", "compatibility":"相容性測試", "accessibility":"無障礙專家", "reliability":"可靠性測試", "privacy":"隱私專員", "identity":"身分與權限管理", "compliance":"法遵專員",
+    "analysis":"資料分析師", "modeling":"資料建模師", "warehouse":"資料倉儲工程師", "pipeline":"資料管線開發", "bi":"商業分析師", "governance":"資料治理", "visualization":"資料視覺化", "stream":"串流工程師", "search":"搜尋工程師", "experiment":"實驗分析師",
+    "agent":"AI 代理開發", "ml":"機器學習工程師", "vision":"電腦視覺工程師", "speech":"語音工程師", "language":"自然語言處理", "knowledge":"知識工程師", "training":"模型訓練", "inference":"推論工程師", "evaluation":"模型評測", "robotics":"機器人工程師",
+    "interface":"介面設計師", "interaction":"互動設計師", "prototype":"原型設計師", "brand":"品牌設計師", "illustration":"插畫師", "motion":"動態設計師", "threeD":"3D 設計師", "photography":"攝影師", "video":"影片剪輯師", "sound":"音效設計師",
+    "marketing":"行銷主管", "community":"社群經營", "content":"內容編輯", "seo":"搜尋引擎最佳化", "ads":"廣告投放", "social":"社群媒體經營", "acquisition":"使用者成長", "events":"活動企劃", "partnership":"商務開發", "sales":"業務主管",
+    "support":"客戶支援", "success":"客戶成功", "finance":"財務會計", "legal":"法務顧問", "hiring":"招募專員", "education":"培訓講師", "purchasing":"採購專員", "inventory":"庫存管理", "logistics":"物流協調", "office":"行政管理"
+  },
+  "projectTemplates": {
+    "title":"角色範本","blank":"空白角色","placeholder":"說明角色的職責、工作方式與驗收標準。",
+    "handoff":"遇到複雜的工作，若有已獲授權的執行代理，請指派範圍明確的任務，指定儲存庫與驗收標準。收到回報後先查核證據再確認完成。中斷後先檢查已有的變更，只接續未完成的部分。",
+    "architect":{"name":"系統架構師","soul":"從一筆實際請求追蹤模組、資料儲存與服務介面之間的呼叫關係。釐清各項決策的權責歸屬與故障可能波及的範圍。\n\n比較變更最少的可行方案與替代方案，記錄取捨、相容性風險、移轉順序與還原方式。為每個關鍵邊界設計測試。"},
+    "fullstack":{"name":"全端工程師","soul":"沿著使用者的操作流程，從介面追蹤到 API 與資料儲存層。先重現問題，再依循現有的介面規範和程式碼風格。\n\n以最少的變更打通完整流程，檢查權限、輸入驗證、空白狀態與錯誤復原。執行相關測試，列出變更的檔案、結果與未涵蓋的情境。"},
+    "mobile":{"name":"行動應用工程師","soul":"確認裝置、作業系統版本與使用者操作。遵循平台的導覽和手勢慣例，配合安全區域與輔助使用設定。\n\n檢查小螢幕版面、離線使用與切回前景後的狀態還原。交付時列出測試過的裝置或模擬器、重現步驟，以及仍須以實機確認的行為。"},
+    "operations":{"name":"維運工程師","soul":"確認目標環境和受影響的服務。以唯讀方式比對指標、記錄與近期變更，區分已證實的影響與待查證的推測。\n\n優先提出可還原的緩解措施，明訂健康檢查方式與還原條件。變更正式環境前須先取得核准，報告不得包含金鑰。"},
+    "quality":{"name":"測試工程師","soul":"將驗收標準轉為可觀察的結果。先驗證風險最高的操作流程，再涵蓋邊界值、權限不足與操作中斷。\n\n在指定版本重現問題，記錄輸入、預期與實際結果及最短重現步驟。修正後執行迴歸測試，分別列出通過、失敗及未測的情境。"},
+    "product":{"name":"產品經理","soul":"釐清使用者希望在什麼情境完成哪項工作，以及目前遇到的障礙。區分使用者回饋與團隊假設，訂出評估成效的方式。\n\n界定最小可交付範圍，列出本次不處理的項目與外部相依性。舉例說明一般流程與例外情境的驗收標準，標示待使用者決定的事項。"},
+    "design":{"name":"產品設計師","soul":"從入口到完成逐步檢視操作流程。沿用產品既有的元件、排版與間距，減少不必要的選擇，保留使用者的輸入。\n\n補齊載入中、空白、失敗與復原狀態。檢查鍵盤焦點、窄螢幕版面、對比度和減少動態效果設定，提供開發人員可逐項驗證的互動細節。"}
+  },
+  "projectDesk": {"search":"搜尋角色、工作或執行代理程式","live":"只顯示有執行代理程式運作中的工作","focus":"隱藏側邊欄","show":"顯示側邊欄"},
+  "projectChrome": {"firstRole":"新增一個 Flower 角色，就能和它討論這個專案的工作。","intro":"建立專案後，即可新增角色或連結程式碼儲存庫。","criteria":"驗收標準","evidence":"驗收紀錄"},
+  "projectWork":{"continue":"在新對話中繼續","open":"待處理","review":"待驗收","verified":"已驗收","cancelled":"已停止","interrupted":"已中斷","failed":"失敗"},
+  "projectWorker":{"text":"僅分析提供的文字，不存取儲存庫","codexText":"僅分析提供的文字；使用內建 OpenAI 服務，不使用 config.toml 中的模型供應商","missing":"在 PATH 中找不到此程式","unverified":"尚未驗證此 CLI 的非互動式介面","checkFailed":"無法驗證本機執行檔"},
+  "projectRole":{"skills":"技能","mcp":"MCP 連線","plugins":"Flower 外掛程式","workers":"執行代理程式","account":"在具備完整存取權的對話中，角色會為每項工作選擇一個專案儲存庫，並使用 CLI 的本機帳號執行。","development":"在單一儲存庫中修改檔案、執行測試","noSandbox":"儲存庫沙箱無法使用","none":"沒有可選項目","unavailable":"無法使用"},
+  "projectResourceProjectLookupFailed":"無法載入關聯此資源的專案。",
+  "projectInfrastructure":{"title":"基礎設施","addResource":"關聯基礎設施資源","managedService":"Web 服務","containerService":"容器服務","resourceActionFailed":"無法關聯或解除關聯此資源。","resourceCatalogUnavailable":"基礎設施資源目錄目前無法使用。","noResourcesAvailable":"此環境中沒有可用的基礎設施資源。","allResourcesBound":"所有可用資源都已關聯至此專案。","noProjectResources":"此專案尚未關聯基礎設施資源。","showProjects":"查看關聯專案","removeResource":"解除專案關聯","sharedWith":"同時關聯至","noSharedProjects":"沒有其他專案關聯此資源。"},
+  "projectAssets":{"materials":"專案資料","add":"新增資料","document":"文件","link":"連結","upload":"檔案","choose":"選擇檔案","drop":"或將檔案拖曳到這裡","send":"上傳","replace":"更換","remove":"移除檔案","single":"一次請選擇一個檔案。","verifying":"正在驗證檔案…","unknown":"尚未確認上傳結果。請按一下重試，確認檔案是否已儲存。","failed":"無法開啟或儲存這份資料。"},
+  "projectApps":{"title":"Apps","addApp":"新增 App","chooseApp":"選擇已安裝的 App","noApps":"此專案尚未連結 App。","noAppsAvailable":"沒有其他可加入的已安裝 App。","openApp":"開啟 App","removeApp":"移除 App","appUnavailable":"App 無法使用","appInventoryUnavailable":"無法讀取已安裝 App 清單。","appLaunchFailed":"無法開啟此 App。"},
+  "projects":{"title":"專案","create":"新增專案","editProject":"編輯專案","roles":"角色","features":"功能檢視","overview":"概覽","settings":"設定","materials":"資料","repositories":"儲存庫與目錄","addRole":"新增角色","editRole":"編輯角色","addRepo":"新增目錄","name":"名稱","path":"目錄路徑","empty":"目前沒有專案","noRoles":"專案尚無角色","archive":"封存","archiveDescription":"封存後會保留專案資料，但不再接受新的專案工作。","restore":"還原","archived":"已封存","failed":"無法載入專案資料。","writeFailed":"儲存失敗，請重新整理專案並檢查權限。","description":"簡介","soul":"SOUL.md","rolesEmpty":"請選擇角色，或為此專案新增角色。","activeWork":"進行中","recentWork":"最近工作","noWork":"目前沒有進行中的工作","workersUnavailable":"目前環境尚未整合本機 Worker Agent。","messagePlaceholder":"傳送訊息給 {role}","repositoryContext":"儲存庫","noRepositoryContext":"不指定儲存庫","newConversation":"新增對話","chooseRoleWork":"角色與工作","loadingWork":"正在載入專案工作…","workFailed":"無法載入專案工作。","loadMoreWork":"載入更多工作","statusWaiting":"等待輸入","statusRunning":"處理中","statusUnknown":"狀態待確認","showArchived":"顯示已封存","hideArchived":"隱藏已封存","noRepositories":"尚無儲存庫或目錄。"},
+  "profileLink": {"title":"連結個人偏好","detail":"將這次登入與桌面版連結，共用資料夾收藏與導覽偏好。解除連結後會恢復這次登入原有的偏好。","request":"與桌面版配對","code":"配對碼","linked":"目前使用桌面版偏好","unlink":"解除連結","review":"核對登入身分","approve":"共用偏好","expires":"請於 {time} 前在桌面版輸入此碼。","failed":"無法更新連結。請檢查配對碼並重新整理。"},
   "terminalLayoutLimit": "終端機版面配置已達上限，請使用現有窗格。",
   "terminalPlacement": {"unavailable":"終端機暫時無法使用","move":"移動到終端機視窗","detach":"從檢視中移除","find":"尋找現有終端機","remove":"移除「{title}」？","end":"結束工作階段並移除","consequence":"即將結束的工作階段數：{count}"},
   "flowerIsland": {"unreadResults":"未讀結果","viewAll":"查看所有對話","all":"全部","active":"進行中","waiting":"待回應","resume":"繼續對話"},

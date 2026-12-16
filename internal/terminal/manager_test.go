@@ -217,6 +217,59 @@ func TestCreateSessionReportsWorkingDirErrors(t *testing.T) {
 	}
 }
 
+func TestCreateGroupTerminalPreservesEnvironmentPathErrors(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	m := newQuietTestManager(t, root)
+	t.Cleanup(m.Cleanup)
+
+	filePath := filepath.Join(root, "plain.txt")
+	if err := os.WriteFile(filePath, []byte("hello"), 0o644); err != nil {
+		t.Fatalf("WriteFile(%q): %v", filePath, err)
+	}
+
+	homeOnlyScope, err := filesystemscope.NewRegistry(&config.Config{
+		AgentHomeDir: root,
+		FilesystemScope: &config.FilesystemScope{
+			SchemaVersion: config.FilesystemScopeSchemaVersionV1,
+			DefaultRootID: "home",
+			Roots: []config.FilesystemRootPolicy{{
+				ID: "home", Label: "Home", Path: root, Kind: config.FilesystemRootHome,
+				Permissions: config.FilesystemPermissionSet{Read: true, Write: true},
+			}},
+		},
+	})
+	if err != nil {
+		t.Fatalf("NewRegistry() error = %v", err)
+	}
+	outsideManager := NewManagerWithScope(filepath.Join(root, "sleep-shell.sh"), homeOnlyScope, t.TempDir(), nil)
+	t.Cleanup(outsideManager.Cleanup)
+
+	tests := []struct {
+		name    string
+		manager *Manager
+		path    string
+		code    uint32
+		message string
+	}{
+		{name: "outside scope", manager: outsideManager, path: outside, code: 403, message: "working_dir outside filesystem scope"},
+		{name: "not found", manager: m, path: filepath.Join(root, "missing"), code: 404, message: "working_dir not found"},
+		{name: "not directory", manager: m, path: filePath, code: 400, message: "working_dir is not a directory"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := tt.manager.createGroupTerminal(DefaultTerminalGroupID, "test", tt.path, false)
+			rpcErr, ok := err.(*sessionrpc.Error)
+			if !ok {
+				t.Fatalf("createGroupTerminal() error = %#v, want rpc error", err)
+			}
+			if rpcErr.Code != tt.code || rpcErr.Message != tt.message {
+				t.Fatalf("createGroupTerminal() error = (%d, %q), want (%d, %q)", rpcErr.Code, rpcErr.Message, tt.code, tt.message)
+			}
+		})
+	}
+}
+
 func TestLocalPathCapabilityExistsBeforeCreatedSessionBecomesVisible(t *testing.T) {
 	root := t.TempDir()
 	workingDir := filepath.Join(root, "repo")

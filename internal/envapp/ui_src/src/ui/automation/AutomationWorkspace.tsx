@@ -71,7 +71,7 @@ import {
 } from "./AutomationCanvas";
 import { useI18n } from "../i18n";
 import {
-  request,
+  request as requestAutomation,
   descendants,
   dependencies,
   latestAttempts,
@@ -92,6 +92,7 @@ import "./automation-surfaces.css";
 import "./automation-flow.css";
 import "../pages/resource-header.css";
 import { AutomationChoice } from "./AutomationChoice";
+import { calendarCadence, weekdayChoices } from './calendarCadence';
 import { AutomationRevisionReview } from "./AutomationRevisionReview";
 import { automationSurfaceMessages } from "./automationSurfaceMessages";
 import { starterDefinition, type Starter } from "./templates";
@@ -129,6 +130,9 @@ const WorkflowExtensions = lazy(() => import('./AutomationWorkflowExtensions'));
 type ValidationIssue = { node_id?: string; node_path?: string[]; field: string; code: string; value?: string };
 
 export type AutomationWorkspaceProps = {
+  projectID?: string;
+  initialWorkflowID?: string;
+  canStop?: boolean;
   registerAsk?: RegisterFlowerAsk;
   visible?: boolean;
   canManageExtensions?: boolean;
@@ -158,6 +162,7 @@ function sameEditableDefinition(a?: Definition, b?: Definition) {
 }
 
 export function AutomationWorkspace(props: AutomationWorkspaceProps) {
+  const request = <T,>(path: string, body?: unknown, signal?: AbortSignal) => requestAutomation<T>(path, body, signal, props.projectID);
   const [filePreview, setFilePreview] = createSignal<AutomationFileTarget>();
   const i18n = useI18n(),
     t = (key: string) => automationText(i18n.locale(), key),
@@ -1404,6 +1409,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   async function downloadArtifact(runID: string, artifactID: string) {
     const response = await fetchSessionHTTP(
       `${base}/runs/${encodeURIComponent(runID)}/artifacts/${encodeURIComponent(artifactID)}`,
+      { headers: props.projectID ? { 'X-Redeven-Project-ID': props.projectID } : undefined },
     );
     if (!response.ok) await readApiJSONResponse(response);
     const blob = await response.blob();
@@ -1434,6 +1440,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       "pending"
     );
   };
+  let initialWorkflowID = props.initialWorkflowID;
   createEffect(on([ready, libraryRefresh], ([connected]) => {
     if (!connected) return;
     const controller = new AbortController(), signal = controller.signal;
@@ -1447,6 +1454,12 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       setOptions(configuration);
       setFlows(items);
       setLibraryLoaded(true);
+      if (initialWorkflowID && !flow()) {
+        const target = items.find(item => item.id === initialWorkflowID);
+        initialWorkflowID = undefined;
+        if (target) void action(() => open(target));
+        else fail(new Error(t('loadError')));
+      }
     }).catch((error: unknown) => {
       if (!signal.aborted) setLibraryError(error instanceof Error ? error.message : t("loadError"));
     }).finally(() => {
@@ -1625,7 +1638,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         { id: "flower", label: t("askFlower"), icon: () => <FlowerIcon size={15} />, disabled: !props.canWrite || !!item.plugin || !props.renderFlower },
                         { id: "settings", label: t("settings"), icon: () => <SlidersHorizontal size={15} /> },
                         { id: "runs", label: t("runs"), disabled: !item.activity },
-                        { id: "delete", label: t("delete"), tone: "danger", disabled: !props.canWrite },
+                        { id: "delete", label: t("delete"), tone: "danger", disabled: !(props.canStop ?? props.canWrite) },
                       ]} onSelect={id => {
                         if (id === "delete") { setArchiveTarget(clone(item)); return; }
                         void action(async () => { await open(item); if (flow()?.id !== item.id) return; if (id === "versions") setVersionsOpen(true); else if (id === "runs") showHistory(); else if (id === "run") { if (conflict()) await reviewChanges(); else if (runnable()) await runNow(); else openGrant(); } else if (id === "flower") void design(); else if (id === "settings") setInspector("workflow"); });
@@ -1637,7 +1650,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             </Show>
             </Show>
           </TabPanel>
-          <AutomationRuns panelId={`${runsTabId}-panel`} tabId={runsTabId} active={!flow() && libraryTab() === "runs"}
+          <AutomationRuns projectID={props.projectID} panelId={`${runsTabId}-panel`} tabId={runsTabId} active={!flow() && libraryTab() === "runs"}
             ready={ready()} locale={i18n.locale()} t={t} onOpen={openGlobalRun} />
       </div>
       <Show when={flow()}>
@@ -1751,7 +1764,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
         </Show>
         </>}>{current => <AutomationRunHeader run={current()} locale={i18n.locale()} t={t} page={runPage()} onPage={setRunPage}
           canOpenWorkflow={!flow()?.archived} onBack={backFromRun} onWorkflow={() => { setGlobalRun(false); showHistory(); setTab("canvas"); }}
-          ready={ready()} busy={busy()} canWrite={props.canWrite} refreshing={historyLoading()}
+          ready={ready()} busy={busy()} canWrite={props.canWrite} canStop={props.canStop} refreshing={historyLoading()}
           onRefresh={() => void updateRun("refresh").catch(fail)} onStop={() => void action(() => updateRun("cancel"))}
           onRetry={() => setRecoveryOpen(true)} />}</Show>
         <div
@@ -1820,8 +1833,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     onClose={() => setRecoveryOpen(false)} onRetry={intent => updateRun("retry", intent)} onRefresh={() => updateRun("refresh")}
                     onWorkflow={flow()?.archived ? undefined : () => { setGlobalRun(false); showHistory(); setTab("canvas"); }} />
                   <div class="automation-run-execution" hidden={runPage() !== "execution"} inert={runPage() !== "execution"}>
-                    <AutomationRunCanvas run={current()} active={props.visible !== false && tab() === "runs" && runPage() === "execution"} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
-                      ready={ready()} onPreview={(path, location) => setFilePreview({ runID: current().id, path, location })} onOpenDirectory={path => { setRunFilesPath(path); setRunPage("files"); }} onFiles={() => { setRunFilesPath(""); setRunPage("files"); }} onRecover={() => setRecoveryOpen(true)} onRefresh={() => void updateRun("refresh").catch(fail)} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
+                    <AutomationRunCanvas projectID={props.projectID} run={current()} active={props.visible !== false && tab() === "runs" && runPage() === "execution"} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
+                      ready={ready()} onPreview={(path, location) => setFilePreview({ runID: current().id, path, location, projectID: props.projectID })} onOpenDirectory={path => { setRunFilesPath(path); setRunPage("files"); }} onFiles={() => { setRunFilesPath(""); setRunPage("files"); }} onRecover={() => setRecoveryOpen(true)} onRefresh={() => void updateRun("refresh").catch(fail)} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
                   </div>
                   <Show when={runPage() === "context"}>
                     <section class="automation-run-context" aria-label={t("context")}>
@@ -1848,7 +1861,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   <Show when={runPage() === "files"}>
                     <div class="automation-run-file-view">
                       <Show when={current().definition.format === 2} fallback={<AutomationArtifacts run={current()} locale={i18n.locale()} busy={busy()} t={t} onDownload={(id, artifactID) => void action(() => downloadArtifact(id, artifactID))} />}>
-                        <AutomationRunFiles ready={ready()} onPreview={path => setFilePreview({ runID: current().id, path })} run={current()} t={t} initialPath={runFilesPath()} />
+                        <AutomationRunFiles projectID={props.projectID} ready={ready()} onPreview={path => setFilePreview({ runID: current().id, path, projectID: props.projectID })} run={current()} t={t} initialPath={runFilesPath()} />
                       </Show>
                     </div>
                   </Show>
@@ -2374,7 +2387,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               </span></span>}
               onOpenChange={open => { if (!open) { returningFromExtensions = id; setPanel(''); setInspector('workflow'); refreshExtensionTools(n => n+1); } }}
               class="automation-extensions-dialog" contentClass="automation-dialog-content">
-              <WorkflowExtensions id={id} ready={ready()} admin={!!props.canManageExtensions && canEdit()}/>
+              <WorkflowExtensions id={id} ready={ready()} admin={!!props.canManageExtensions && canEdit()} projectID={props.projectID}/>
             </Dialog>}</Show>
           </DialogPlacementProvider>
           <Show when={flowerMounted() && props.renderFlower}>
@@ -2443,7 +2456,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       variant="ghost"
                       size="sm"
                       disabled={
-                        busy() || !props.canWrite || !schedule().enabled
+                        busy() || !(props.canStop ?? props.canWrite) || !schedule().enabled
                       }
                       onClick={() => void action(() => saveSchedule(false))}
                     >
@@ -2571,7 +2584,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       role="group"
                       aria-label={t("schedule")}
                     >
-                      <For each={["daily", "interval", "completion"]}>
+                      <For each={["daily", "weekly", "interval", "completion"]}>
                         {(kind) => (
                           <Button
                             variant="ghost"
@@ -2581,22 +2594,15 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                               setSchedule((s) => ({
                                 ...s,
                                 cadence:
-                                  kind === "daily"
-                                    ? {
-                                        kind,
-                                        timezone:
-                                          Intl.DateTimeFormat().resolvedOptions()
-                                            .timeZone,
-                                        hour: 8,
-                                        minute: 0,
-                                      }
+                                  kind === "daily" || kind === "weekly"
+                                    ? calendarCadence(kind, s.cadence)
                                     : { kind, interval_ms: 3600000 },
                               }))
                             }
                           >
                             {kind === "daily" ? (
                               <Sun size={17} />
-                            ) : kind === "interval" ? (
+                            ) : kind === "weekly" ? <CalendarDays size={17}/> : kind === "interval" ? (
                               <Timer size={17} />
                             ) : (
                               <Repeat2 size={17} />
@@ -2607,7 +2613,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       </For>
                     </div>
                     <Show
-                      when={schedule().cadence.kind === "daily"}
+                      when={schedule().cadence.kind === "daily" || schedule().cadence.kind === "weekly"}
                       fallback={
                         <div class="automation-interval">
                           <Field label={t("interval")}>
@@ -2642,6 +2648,13 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         </div>
                       }
                     >
+                      <Show when={schedule().cadence.kind === 'weekly'}>
+                        <Field label={t('weekday')} class="automation-property-field">
+                          <AutomationChoice label={t('weekday')} items={weekdayChoices(i18n.locale())}
+                            value={String(schedule().cadence.weekday)} disabled={!canEdit()}
+                            onChange={value => setSchedule(current => ({...current,cadence:{...current.cadence,weekday:Number(value)}}))}/>
+                        </Field>
+                      </Show>
                       <Field label={t("timezone")} class="automation-property-field">
                         <input
                           value={schedule().cadence.timezone ?? ""}
@@ -2659,7 +2672,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       <Field label={t("time")} class="automation-property-field">
                         <input
                           type="time"
-                          value={`${String(schedule().cadence.hour ?? 8).padStart(2, "0")}:${String(schedule().cadence.minute ?? 0).padStart(2, "0")}`}
+                          value={`${String(schedule().cadence.hour ?? 0).padStart(2, "0")}:${String(schedule().cadence.minute ?? 0).padStart(2, "0")}`}
                           onInput={(e) => {
                             const [hour, minute] = e.currentTarget.value
                               .split(":")
@@ -2790,7 +2803,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             </Dialog>
           </Show>
           </DialogPlacementProvider>
-          <Show when={!starterSession()}><AutomationVersions open={versionsOpen()} ready={ready()} workflow={flow()!} draft={draft()!} boundary={boundary()} locale={i18n.locale()} t={t} storageKey={props.storageKey}
+          <Show when={!starterSession()}><AutomationVersions projectID={props.projectID} open={versionsOpen()} ready={ready()} workflow={flow()!} draft={draft()!} boundary={boundary()} locale={i18n.locale()} t={t} storageKey={props.storageKey}
             busy={busy()} dirty={dirty()} canRestore={canEdit() && !conflict()} prepareLabel={conflict() ? versionCopy().review : actionCopy().saveFirst} canPrepare={canEdit() && (dirty() || conflict())} onPrepare={() => void action(async () => { if (conflict()) { setVersionsOpen(false); await reviewChanges(); } else await save(); })} onClose={() => setVersionsOpen(false)} onRestore={version => action(() => restoreVersion(version))}/></Show>
           <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}>
           <AutomationRunInput draftKey={flow() && draftKey(flow()!.id, flow()!.published_version)} pending={pendingSummary()} onCheck={() => void action(runNow)} open={runInputOpen()} busy={busy()} error={error()} definition={draft()} t={t} requiredMessage={actionCopy().requiredInput} onClose={() => setRunInputOpen(false)} onRun={(entry, input) => void action(() => runNow({ entry, input }))} />
@@ -2800,7 +2813,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       </Show>
       <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}><Dialog open={!!archiveTarget()} closeLabel={t("close")} onOpenChange={open => { if (!open) setArchiveTarget(undefined); }} title={t("delete")}
         footer={<div class="automation-confirm-actions"><Button variant="ghost" disabled={busy()} onClick={() => setArchiveTarget(undefined)}>{i18n.t("common.actions.cancel")}</Button>
-          <Button variant="destructive" disabled={busy() || !props.canWrite || !ready()} onClick={() => void action(async () => {
+          <Button variant="destructive" disabled={busy() || !(props.canStop ?? props.canWrite) || !ready()} onClick={() => void action(async () => {
             const target = archiveTarget(); if (!target) return;
             await request(`/workflows/${target.id}/archive`, { revision: target.revision });
             writeUIStorageJSON(cacheKey(target.id), null);

@@ -140,6 +140,7 @@ export type Schedule = {
   cadence: {
     kind: string;
     interval_ms?: number;
+    weekday?: number;
     timezone?: string;
     hour?: number;
     minute?: number;
@@ -154,9 +155,11 @@ export const request = <T>(
   path: string,
   body?: unknown,
   signal?: AbortSignal,
+  projectID?: string,
 ): Promise<T> =>
   fetchSessionJSON<T>(`${base}${path}`, {
     method: body === undefined ? 'GET' : 'POST',
+    ...(projectID ? { headers: { 'X-Redeven-Project-ID': projectID } } : {}),
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     ...(signal ? { signal } : {}),
   }, parseAutomationJSON);

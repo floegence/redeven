@@ -571,6 +571,15 @@ it('hides retained runtime root editors when the host closes and restores their 
   await expect.poll(() => document.querySelectorAll('[role="dialog"]').length).toBe(1);
   expect(session.target()?.section).toBe('runtime');
 });
+it('opens the requested project extension tab when settings are already mounted', async () => {
+  mount('extensions');
+  const current = () => document.querySelector('[data-testid="flower-extensions"] [role="tabpanel"]:not([hidden])')?.id;
+  await expect.poll(current).toMatch(/-skills-panel$/);
+  for (const resource of ['mcp', 'plugins', 'skills']) {
+    session.open({section:'extensions',resource});
+    await expect.poll(current).toMatch(new RegExp(`-${resource}-panel$`));
+  }
+});
 it('hides extension portals on invalid targets and restores the original draft', async () => {
   mount('extensions');
   await page.getByRole('tab', { name: 'MCP', exact: true }).click();

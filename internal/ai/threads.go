@@ -548,7 +548,7 @@ func (s *Service) threadSettingsForRead(ctx context.Context, meta *session.Meta,
 	if s.automation != nil {
 		owner, _, e := s.automation.AnyThread(ctx, threadID)
 		if e == nil {
-			expected, _ := automation.OwnerFromSession(meta)
+			expected, _ := automationOwnerForContext(ctx, meta)
 			if owner != expected {
 				return nil, automation.ErrNotFound
 			}
@@ -577,6 +577,66 @@ func (s *Service) threadSettingsForRead(ctx context.Context, meta *session.Meta,
 	}
 	if namespace == "" || th.NamespacePublicID != namespace {
 		return nil, sql.ErrNoRows
+	}
+	if s.projectThreads != nil {
+		projectScope, projectScoped := projectThreadScope(ctx)
+		if projectScoped && projectScope.Owner != meta.PersonalOwner() {
+			return nil, sql.ErrNoRows
+		}
+		lookup := func(id string) (ProjectThreadBinding, bool, error) {
+			if projectScoped {
+				return s.projectThreads.Thread(ctx, meta.PersonalOwner(), id)
+			}
+			assigned, err := s.projectThreads.ThreadAssignments(ctx, []string{id})
+			binding, found := assigned[id]
+			return binding, found, err
+		}
+		binding, found, err := lookup(threadID)
+		if err != nil {
+			return nil, err
+		}
+		projectOwned := found && projectScoped && projectScope.ProjectID == binding.ProjectID
+		rootThreadID := threadID
+		if !found {
+			root, rootErr := db.OwnerRoot(ctx, threadID)
+			if rootErr == nil && root != threadID {
+				rootThreadID = root
+				binding, found, err = lookup(root)
+				if err != nil {
+					return nil, err
+				}
+				projectOwned = found && projectScoped && projectScope.ProjectID == binding.ProjectID
+			} else if rootErr != nil && !errors.Is(rootErr, sql.ErrNoRows) {
+				return nil, rootErr
+			}
+		}
+		if !found && projectScoped && s.automation != nil {
+			owner, _, automationErr := s.automation.AnyThread(ctx, rootThreadID)
+			if automationErr == nil {
+				expected, ownerErr := automationOwnerForContext(ctx, meta)
+				projectOwned = ownerErr == nil && owner == expected
+			} else if !errors.Is(automationErr, automation.ErrNotFound) {
+				return nil, automationErr
+			}
+		}
+		if found && (!projectScoped || projectScope.ProjectID != binding.ProjectID) || projectScoped && (!projectOwned || projectScope.ProjectID == "") {
+			return nil, sql.ErrNoRows
+		}
+	} else if projectScope, projectScoped := projectThreadScope(ctx); projectScoped {
+		if s.automation == nil {
+			return nil, sql.ErrNoRows
+		}
+		rootThreadID := threadID
+		if root, rootErr := db.OwnerRoot(ctx, threadID); rootErr == nil {
+			rootThreadID = root
+		} else if !errors.Is(rootErr, sql.ErrNoRows) {
+			return nil, rootErr
+		}
+		owner, _, automationErr := s.automation.AnyThread(ctx, rootThreadID)
+		expected, ownerErr := automationOwnerForContext(ctx, meta)
+		if automationErr != nil || ownerErr != nil || owner != expected || owner.ProjectID != projectScope.ProjectID {
+			return nil, sql.ErrNoRows
+		}
 	}
 	return th, nil
 }
@@ -644,6 +704,45 @@ func (s *Service) ListThreads(ctx context.Context, meta *session.Meta, limit int
 	return s.sidebarPage(ctx, meta, limit, cursor)
 }
 
+func (s *Service) ListProjectThreads(ctx context.Context, meta *session.Meta, projectID string, limit int, cursor string) (*ListThreadsResponse, error) {
+	if s == nil {
+		return nil, errors.New("nil service")
+	}
+	if err := requireRead(meta); err != nil {
+		return nil, err
+	}
+	if s.projectThreads == nil {
+		return nil, errors.New("project Flower ownership is unavailable")
+	}
+	scope, scoped := projectThreadScope(ctx)
+	owner := meta.PersonalOwner()
+	if !scoped || scope.ProjectID != projectID || scope.Owner != owner {
+		return nil, ErrProjectThreadScope
+	}
+	s.mu.Lock()
+	db := s.threadsDB
+	s.mu.Unlock()
+	if db == nil {
+		return nil, errors.New("threads store not ready")
+	}
+	page, err := s.projectThreads.ThreadPage(ctx, owner, projectID, limit, cursor)
+	if err != nil {
+		return nil, err
+	}
+	threadIDs := make([]string, 0, len(page.Threads))
+	for _, binding := range page.Threads {
+		if binding.ProjectID != projectID || binding.Namespace != owner.Namespace || binding.Environment != owner.Environment || binding.Actor != owner.User {
+			return nil, ErrProjectThreadScope
+		}
+		threadIDs = append(threadIDs, binding.ThreadID)
+	}
+	settings, err := db.ProjectRootSettings(ctx, meta.EndpointID, meta.NamespacePublicID, threadIDs)
+	if err != nil {
+		return nil, err
+	}
+	return s.threadListFromSettings(ctx, settings, page.NextCursor, meta)
+}
+
 // A settings-only placeholder never invents canonical facts. The explicit
 // discriminator permits a local unavailable row in both baseline and live lists.
 func (s *Service) unavailableThreadSummary(ctx context.Context, settings *threadstore.ThreadSettings, cause error) (ThreadView, error) {
@@ -673,10 +772,24 @@ func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore
 	}
 	ids := make([]identity.ThreadID, 0, len(list))
 	settings := make(map[identity.ThreadID]*threadstore.ThreadSettings, len(list))
+	projectRoles := map[string]ProjectThreadBinding{}
 	for index := range list {
 		id := identity.ThreadID(list[index].ThreadID)
 		ids = append(ids, id)
 		settings[id] = &list[index]
+	}
+	if _, scoped := ProjectScope(ctx); scoped {
+		if s.projectThreads == nil {
+			return nil, errors.New("project Flower ownership is unavailable")
+		}
+		threadIDs := make([]string, 0, len(list))
+		for index := range list {
+			threadIDs = append(threadIDs, list[index].ThreadID)
+		}
+		projectRoles, err = s.projectThreads.ThreadAssignments(ctx, threadIDs)
+		if err != nil {
+			return nil, err
+		}
 	}
 	rows, err := flruntime.ReadThreadSummaryPage(ctx, reader, ids, func(ctx context.Context, candidates []identity.ThreadID) ([]identity.ThreadID, error) {
 		batch := make([]threadstore.ThreadSettings, 0, len(candidates))
@@ -725,6 +838,12 @@ func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore
 		view, err := s.threadViewFromSummary(ctx, t, summary)
 		if err != nil {
 			return nil, fmt.Errorf("build thread %s summary: %w", threadID, err)
+		}
+		if binding, ok := projectRoles[threadID]; ok {
+			view.ProjectWorkItemID = binding.WorkItemID
+			view.ProjectRoleID = binding.RoleID
+			view.ProjectRoleName = binding.RoleName
+			view.ProjectRoleVersion = binding.RoleVersion
 		}
 		if viewer != nil && t.EndpointID != viewer.EndpointID {
 			limitSharedThreadMetadata(&view, sharedWritable)
@@ -867,7 +986,8 @@ func (s *Service) buildThreadCreateSettings(ctx context.Context, meta *session.M
 	}
 	now := time.Now().UnixMilli()
 	endpoint, namespace := strings.TrimSpace(meta.EndpointID), strings.TrimSpace(meta.NamespacePublicID)
-	if req.pluginConversationID == "" && req.automationWork == nil && req.TessivenCanvasID == "" && req.managedSource == nil && req.appDraftID == "" && s.writesSharedWorkspace(ctx, meta) {
+	_, projectScoped := projectThreadScope(ctx)
+	if !projectScoped && req.pluginConversationID == "" && req.automationWork == nil && req.TessivenCanvasID == "" && req.managedSource == nil && req.appDraftID == "" && s.writesSharedWorkspace(ctx, meta) {
 		endpoint, namespace = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace
 	}
 	return threadstore.ThreadSettings{
@@ -887,6 +1007,34 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 	}
 	if _, scoped := pluginScope(ctx); scoped && req.pluginConversationID == "" {
 		return nil, pluginflower.ErrUnavailable
+	}
+	projectID, projectScoped := ProjectScope(ctx)
+	projectCreation, hasProjectCreation := projectThreadCreation(ctx)
+	if projectScoped && hasProjectCreation {
+		if projectCreation.ProjectID != projectID || projectCreation.RequestID != strings.TrimSpace(req.ClientRequestID) || !validClientRequestID(projectCreation.RequestID) || s.projectThreads == nil {
+			return nil, ErrProjectThreadScope
+		}
+		scope, _ := projectThreadScope(ctx)
+		if scope.Owner != meta.PersonalOwner() {
+			return nil, ErrProjectThreadScope
+		}
+		if err := s.projectThreads.PrepareThread(ctx, scope.Owner, projectID, projectCreation.RoleID, projectCreation.RoleVersion, projectCreation.RequestID, projectCreation.Digest); err != nil {
+			return nil, err
+		}
+	} else if projectScoped {
+		if req.automationWork == nil || s.automation == nil {
+			return nil, ErrProjectThreadScope
+		}
+		owner, err := automationOwnerForContext(ctx, meta)
+		if err != nil {
+			return nil, ErrProjectThreadScope
+		}
+		if _, err := s.automation.Get(ctx, owner, req.automationWork.WorkflowID); err != nil {
+			return nil, ErrProjectThreadScope
+		}
+	}
+	if hasProjectCreation && (!projectScoped || projectCreation.ProjectID != projectID || s.projectThreads == nil) {
+		return nil, ErrProjectThreadScope
 	}
 	s.mu.Lock()
 	db := s.threadsDB
@@ -927,6 +1075,27 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 		return nil, err
 	}
 	defer unlockCreate()
+	existingWorkspace, err := db.GetThreadSettingsByCanonicalThreadID(ctxOrBackground(ctx), t.ThreadID)
+	if err != nil {
+		return nil, err
+	}
+	if hasProjectCreation && existingWorkspace != nil {
+		binding, found, err := s.projectThreads.Thread(ctx, meta.PersonalOwner(), t.ThreadID)
+		if err != nil {
+			return nil, err
+		}
+		if !found || binding.ProjectID != projectID || binding.RoleID != projectCreation.RoleID || binding.RoleVersion != projectCreation.RoleVersion {
+			return nil, threadstore.ErrCanonicalThreadSettingsConflict
+		}
+	} else if !hasProjectCreation && s.projectThreads != nil {
+		assigned, err := s.projectThreads.ThreadAssignments(ctxOrBackground(ctx), []string{t.ThreadID})
+		if err != nil {
+			return nil, err
+		}
+		if _, found := assigned[t.ThreadID]; found {
+			return nil, threadstore.ErrCanonicalThreadSettingsConflict
+		}
+	}
 	if err := s.admitPluginConversation(ctx, meta, req, t.ThreadID); err != nil {
 		return nil, err
 	}
@@ -940,19 +1109,13 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 			if ownerErr != nil || owner != expected || draft.ID != req.appDraftID || draft.LaunchRequestID != clientRequestID {
 				return nil, threadstore.ErrCanonicalThreadSettingsConflict
 			}
-		} else if req.appDraftID != "" {
-			existing, lookupErr := db.GetThreadSettingsByCanonicalThreadID(ctxOrBackground(ctx), t.ThreadID)
-			if lookupErr != nil {
-				return nil, lookupErr
-			}
-			if existing != nil {
-				return nil, threadstore.ErrCanonicalThreadSettingsConflict
-			}
+		} else if req.appDraftID != "" && existingWorkspace != nil {
+			return nil, threadstore.ErrCanonicalThreadSettingsConflict
 		}
 	}
 	if s.automation != nil {
 		owner, binding, lookupErr := s.automation.AnyThread(ctx, t.ThreadID)
-		expected, ownerErr := automation.OwnerFromSession(meta)
+		expected, ownerErr := automationOwnerForContext(ctx, meta)
 		if lookupErr == nil && (ownerErr != nil || owner != expected || req.automationWork == nil || binding != *req.automationWork) {
 			return nil, threadstore.ErrCanonicalThreadSettingsConflict
 		}
@@ -960,16 +1123,12 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 			return nil, lookupErr
 		}
 		if req.automationWork != nil {
-			existing, e := db.GetThreadSettingsByCanonicalThreadID(ctx, t.ThreadID)
-			if e != nil {
-				return nil, e
-			}
-			if existing != nil && lookupErr != nil {
+			if existingWorkspace != nil && lookupErr != nil {
 				return nil, threadstore.ErrCanonicalThreadSettingsConflict
 			}
 			b := req.automationWork
-			if e = s.automation.BindThread(ctx, expected, b.WorkflowID, b.RunID, b.AttemptID, t.ThreadID); e != nil {
-				return nil, e
+			if err := s.automation.BindThread(ctx, expected, b.WorkflowID, b.RunID, b.AttemptID, t.ThreadID); err != nil {
+				return nil, err
 			}
 		}
 	}
@@ -987,11 +1146,12 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 			return nil, err
 		}
 	}
-	if err := s.admitTessivenThread(ctxOrBackground(ctx), t.ThreadID, req.TessivenCanvasID); err != nil {
-		return nil, err
+	if hasProjectCreation {
+		if err := s.projectThreads.BindThread(ctx, meta.PersonalOwner(), projectCreation.ProjectID, projectCreation.RoleID, projectCreation.RoleVersion, projectCreation.RequestID, t.ThreadID); err != nil {
+			return nil, err
+		}
 	}
-	existingWorkspace, err := db.GetThreadSettingsByCanonicalThreadID(ctx, t.ThreadID)
-	if err != nil {
+	if err := s.admitTessivenThread(ctxOrBackground(ctx), t.ThreadID, req.TessivenCanvasID); err != nil {
 		return nil, err
 	}
 	if existingWorkspace == nil {

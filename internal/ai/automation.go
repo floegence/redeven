@@ -300,7 +300,7 @@ func (s *Service) prepareAutomationDesigner(ctx context.Context, meta *session.M
 	if s.automation == nil {
 		return nil, automation.ErrNotFound
 	}
-	owner, err := automation.OwnerFromSession(meta)
+	owner, err := automationOwnerForContext(ctx, meta)
 	if err != nil {
 		return nil, err
 	}
@@ -368,7 +368,7 @@ func (r *run) authorizeAutomationTool(ctx context.Context, name string) error {
 	if r == nil || r.host.automation == nil || r.sessionMeta == nil {
 		return nil
 	}
-	o, err := automation.OwnerFromSession(r.sessionMeta)
+	o, err := automationOwnerForContext(ctx, r.sessionMeta)
 	if err != nil {
 		return err
 	}
@@ -417,7 +417,7 @@ func (s *Service) requireBackgroundThreadAuthority(ctx context.Context, meta *se
 	if s == nil || s.automation == nil || meta == nil || meta.SessionKind != "automation" {
 		return automation.ErrUnauthorized
 	}
-	owner, err := automation.OwnerFromSession(meta)
+	owner, err := automationOwnerForContext(ctx, meta)
 	if err != nil {
 		return err
 	}
@@ -649,7 +649,7 @@ func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *sessi
 // AutomationContextReceipt projects only the canonical workflow partition. It
 // does not infer that listed evidence was fetched or that a model understood it.
 func (s *Service) AutomationContextReceipt(ctx context.Context, meta *session.Meta, runID, attemptID string) (any, error) {
-	owner, err := automation.OwnerFromSession(meta)
+	owner, err := automationOwnerForContext(ctx, meta)
 	if err != nil {
 		return nil, err
 	}

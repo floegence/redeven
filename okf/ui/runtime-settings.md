@@ -19,6 +19,8 @@ Env/Desktop share AI configuration and [Browser and desktop settings](../ai/comp
 
 Both hosts use the same grouped navigation, icons, selection tokens and separate keyboard focus. Keep the current item visible in the sidebar and compact picker. Search localized categories and fields. Escape clears a pending filter before dismissal. A field result focuses its owner or asks for a resource when identity is required. Explicit close retires the tab’s settings trail and returns to its work entry. A new work navigation takes precedence. Back and Forward traverse live targets.
 
+In the Env App, `extensions` accepts `skills`, `mcp` or `plugins` as the requested tab. Apply it even when the Extensions panel is already mounted. An unknown resource leaves the retained draft intact behind the unavailable view. Returning to [Projects](../architecture/project-interaction.md) restores the pending selection and refreshes its enabled choices.
+
 ## Authority and durable owners
 
 Authority change fences reads; current admin/connection gates writes. Provider save ACKs once without a parent read; Flower visibility covers exit. Install binds environment/incarnation and rejects stopped/replaced Runtime. Use existing preference stores. Opening only reads; Terminal never attaches or takes over, and font writes read/CAS the exact widget. Reconnect preserves draft but invalidates confirmation. Container save needs explicit preflight; refresh cannot rebase an edited revision. Reconcile exact operations without replay; only pre-admission rejection unlocks, storage admission clears its marker.

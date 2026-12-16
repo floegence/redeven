@@ -19,6 +19,7 @@ import (
 type runHostCapabilities struct {
 	workspaceGrants          *workspaceGrants
 	workspaceReviewStatus    func(workspaceOwner, workspaceReviewStatus)
+	authorizeDevelopment     func(context.Context, *session.Meta, string) error
 	extensionCall            func(context.Context, *session.Meta, string, map[string]any) (map[string]any, error)
 	resolveExtensionSession  func(string) (*session.Meta, bool)
 	computerUseEnabled       func() bool
@@ -26,6 +27,10 @@ type runHostCapabilities struct {
 	automation               *automation.Store
 	automationModelValidator func(context.Context, *session.Meta) (automation.ModelValidator, error)
 	automationAuthorize      func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
+	projectThreads           ProjectThreadDirectory
+	projectCatalog           func(*session.Meta, string) ([]projectCapability, error)
+	projectAssignment        func(context.Context, *session.Meta, teamAssignment) (assignmentReceipt, error)
+	projectResources         func(context.Context) ([]ProjectResource, error)
 	openAIConnections        *openAIResponsesPool
 	deepSeekImageFiles       *deepSeekImageFileOwners
 	webProvider              func(string) (config.AIProvider, bool)
@@ -43,6 +48,7 @@ type runHostCapabilities struct {
 	saveToolMedia            func(context.Context, TargetToolAttachment, []byte) error
 	readToolMedia            func(context.Context, string) ([]byte, error)
 	terminal                 runTerminalHost
+	workerAgents             *workerAgentManager
 	computerStore            ComputerTargetBindingStore
 }
 
@@ -60,6 +66,9 @@ func (s *Service) bindRunHostCapabilities(meta *session.Meta, settings *threadst
 	}
 	if s.temporaryParent == nil {
 		host.extensionCall = s.ExtensionOperation
+		host.projectCatalog = s.projectCapabilityCatalog
+		host.projectAssignment = s.sendProjectAssignment
+		host.projectResources = s.projectResources
 		host.resolveExtensionSession = s.resolveExtensionSession
 	}
 	host.resolveRunModel = s.resolveRunModel
@@ -83,6 +92,7 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 	}
 	s.mu.Lock()
 	terminalProcesses := s.terminalProcesses
+	workerAgents := s.workerAgents
 	s.mu.Unlock()
 	terminal, err := newBoundRunTerminalHost(
 		terminalProcesses,
@@ -137,10 +147,24 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 			if err != nil {
 				return nil, err
 			}
+			if s.projectThreads != nil {
+				binding, found, err := s.projectThreads.Thread(ctx, meta.PersonalOwner(), effectAuthorityThreadID)
+				if err != nil {
+					return nil, err
+				}
+				if found {
+					if binding.ThreadID != effectAuthorityThreadID {
+						return nil, errReadPermissionDenied
+					}
+					ctx = context.WithValue(ctx, projectQueryThreadKey{}, executionThreadID)
+				}
+			}
 			return s.execThreadQueryTool(ctx, meta, name, args, canvasID)
 		},
-		pluginCreation: s.pluginCreation,
-		tessiven:       s.tessiven, tessivenResources: s.tessivenResources,
+		pluginCreation:       s.pluginCreation,
+		projectThreads:       s.projectThreads,
+		authorizeDevelopment: s.authorizeDevelopment,
+		tessiven:             s.tessiven, tessivenResources: s.tessivenResources,
 		saveToolMedia: s.toolMedia.put, readToolMedia: s.resolveToolMedia,
 		readImageAttachment: func(ctx context.Context, meta *session.Meta, locator string) (canonicalImageSnapshot, error) {
 			if meta == nil || strings.TrimSpace(meta.EndpointID) != endpointID {
@@ -159,7 +183,8 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 			}
 			return s.readCanonicalThreadImage(ctx, meta, executionThreadID, locator, "")
 		},
-		terminal: terminal,
+		terminal:     terminal,
+		workerAgents: workerAgents,
 	}, nil
 }
 

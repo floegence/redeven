@@ -61,6 +61,7 @@ import {
   ActivityBarFlowerIcon,
   ActivityBarTessivenIcon,
   ActivityBarAutomationIcon,
+  ActivityBarProjectsIcon,
   ActivityBarPluginsIcon,
   ActivityBarContainersIcon,
   ActivityBarHostApplicationsIcon,
@@ -360,6 +361,7 @@ const AppWorkspaceNavigation = lazy(() => import('./apps/AppWorkspaceNavigation'
 const AppPageViewport = lazy(() => import('./apps/AppPageViewport').then(module => ({ default: module.AppPageViewport })));
 const AppDraftLibrary = lazy(() => import('./apps/AppDraftLibrary').then(module => ({ default: module.AppDraftLibrary })));
 const EnvAutomationPage = lazy(() => import('./pages/EnvAutomationPage'));
+const EnvProjectsPage = lazy(() => import('./pages/EnvProjectsPage'));
 const EnvTessivenPage = lazy(() => import('./pages/EnvTessivenPage'));
 const EnvTerminalPage = lazy(() => import('./pages/EnvTerminalPage').then((module) => ({ default: module.EnvTerminalPage })));
 const EnvMonitorPage = lazy(() => import('./pages/EnvMonitorPage').then((module) => ({ default: module.EnvMonitorPage })));
@@ -381,7 +383,7 @@ const FilePreviewHost = lazy(() => import('./widgets/FilePreviewHost').then((mod
 const FileBrowserSurfaceHost = lazy(() => import('./widgets/FileBrowserSurfaceHost').then((module) => ({ default: module.FileBrowserSurfaceHost })));
 const EnvWorkbenchPage = lazy(() => import('./workbench/EnvWorkbenchPage').then((module) => ({ default: module.EnvWorkbenchPage })));
 
-type EnvActivitySurfaceId = EnvSurfaceId | typeof ENV_TESSIVEN_ACTIVITY_ID | 'automation';
+type EnvActivitySurfaceId = EnvSurfaceId | typeof ENV_TESSIVEN_ACTIVITY_ID | 'automation' | 'projects';
 
 type PluginWindowOwner = Readonly<{ kind: 'center' } | { kind: 'creation'; id: string }>;
 
@@ -1399,6 +1401,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     ...(isLocalMode() || (!layout.isMobile() && desktopLocalRail) ? [{ id: 'tessiven', label: i18n.t('shell.tessivenLabel'), icon: ActivityBarTessivenIcon }] : []),
     { id: 'containers', label: i18n.t('shell.nav.containers'), icon: ActivityBarContainersIcon },
     { id: 'automation', label: i18n.t('automation.title'), icon: ActivityBarAutomationIcon },
+    { id: 'projects', label: i18n.t('projects.title'), icon: ActivityBarProjectsIcon },
   ]);
   const hiddenBuiltinEntries = createMemo(() => builtinEntries().filter(entry => navigationPlacements().activity.hidden.includes(entry.id)));
   const moreEntries = createMemo(() => hiddenBuiltinEntries().filter(entry =>
@@ -4594,6 +4597,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     list.push({
       id: 'automation', name: i18n.t('automation.title'), icon: ActivityBarAutomationIcon, component: () => <EnvAutomationPage registerAsk={automationAsk.register} visible={activityDocumentVisible('automation')} />, sidebar: {order:96,fullScreen:true},
     });
+    list.push({ id: 'projects', name: i18n.t('projects.title'), icon: ActivityBarProjectsIcon, component: EnvProjectsPage, sidebar: { order: 95, fullScreen: true } });
     list.push({
       id: ENV_TESSIVEN_ACTIVITY_ID,
       name: i18n.t('shell.tessivenLabel'),
@@ -4611,7 +4615,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
   const pageModules = { terminal: EnvTerminalPage, monitor: EnvMonitorPage, files: EnvFileBrowserPage,
     codespaces: EnvCodespacesPage, ports: EnvPortForwardsPage, applications: EnvHostApplicationsPage,
-    containers: EnvContainersPage, ai: EnvAIPage, tessiven: EnvTessivenPage, automation: EnvAutomationPage };
+    containers: EnvContainersPage, ai: EnvAIPage, tessiven: EnvTessivenPage, automation: EnvAutomationPage, projects: EnvProjectsPage };
   if (initialSurface in pageModules) void pageModules[initialSurface as keyof typeof pageModules].preload().catch(() => undefined);
 
   const [persistReady, setPersistReady] = createSignal(false);
@@ -5047,6 +5051,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       });
     }
     items.push({id:'automation',icon:ActivityBarAutomationIcon,label:i18n.t('automation.title'),collapseBehavior:'preserve',onClick:()=>activateActivitySurface('automation')});
+    items.push({id:'projects',icon:ActivityBarProjectsIcon,label:i18n.t('projects.title'),collapseBehavior:'preserve',onClick:()=>activateActivitySurface('projects')});
     items.push(pluginPanelItem);
     if (!layout.isMobile() && hiddenBuiltinEntries().length) items.push({
       id: 'activity-more', reorderable: false,
@@ -5711,6 +5716,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const renderActivityPageLoading = (page: string) => <EnvPageLoading page={page} environment={envId()} />;
 
   const [mobilePluginContentHost, setMobilePluginContentHost] = createSignal<HTMLElement | null>(null);
+  const pluginPanelVisited = createMemo<boolean>(visited => visited || pluginsPanelOpen(), false);
   const activateFromPluginPanel = (action: () => unknown) => {
     if (layout.isMobile() && (mobileNavigationPage() !== 'closed' || afterMobileNavigationClose)) runAfterMobileNavigation(action);
     else return action();
@@ -6151,6 +6157,23 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         openFlowerTurnLauncher,
         sendFlowerTurn: (input, threadID) => sendFlowerTurn({ ...input, intent: withFlowerTurnExecutionContext(input.intent) }, threadID),
         openFlowerConversation,
+        projectAppInventory: () => {
+          const projection = pluginInventoryProjection();
+          const failed = !!pluginInventoryError() && !pluginInventorySessionState.loading;
+          return {
+            state: failed ? 'error' : !projection || pluginInventoryError() ? 'loading' : 'ready',
+            items: (projection?.items ?? []).flatMap(item => item.pluginInstanceID ? [{
+              pluginInstanceID: item.pluginInstanceID,
+              displayName: item.displayName,
+              launchTarget: item.defaultLaunchTarget,
+            }] : []),
+          };
+        },
+        refreshProjectApps: refreshPluginSurfaceInventory,
+        openProjectApp: target => {
+          if (!canOpenPluginSurfaces()) return Promise.reject(pluginSurfaceFailure());
+          return openPluginSurface({ ...target });
+        },
         activatePluginSurface,
         revealHostApplication: standaloneFilePreview ? undefined : revealHostApplication,
         revealHostApplicationRequest,
@@ -6173,7 +6196,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       }}
     ><SettingsPanelContext.Provider value={settingsPanelHost}>
       <Show when={!standalone}>
-        {renderPluginPanel()}
+        <Show when={pluginPanelVisited()}><Suspense>{renderPluginPanel()}</Suspense></Show>
         <NavigationMorePanel open={activityMoreOpen()} trigger={activityMoreTrigger()} entries={moreEntries()}
           activeID={pluginPageOpen() ? '' : workspaceActivityTab()}
           onClose={() => setActivityMoreOpen(false)} onPin={id => setBuiltinPinned(id, true)}

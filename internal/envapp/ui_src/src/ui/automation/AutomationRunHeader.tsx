@@ -8,6 +8,7 @@ export function AutomationRunHeader(props: {
   page: string; onPage: (page: string) => void;
   canOpenWorkflow?: boolean; onBack: () => void; onWorkflow: () => void;
   ready: boolean; busy: boolean; canWrite: boolean; refreshing: boolean;
+  canStop?: boolean;
   onRefresh: () => void; onStop: () => void; onRetry: () => void;
 }) {
   const [details, setDetails] = createSignal(false);
@@ -36,7 +37,7 @@ export function AutomationRunHeader(props: {
         <span class="automation-status" data-state={props.run.status}>{props.t(`states.${props.run.status}`)}</span>
       </div>
       <div class="automation-run-actions">
-        <Show when={props.run.actions?.stop}><Button variant="ghost" size="sm" disabled={!props.ready || props.busy || !props.canWrite} onClick={props.onStop}><Pause size={14} />{props.t("stop")}</Button></Show>
+        <Show when={props.run.actions?.stop}><Button variant="ghost" size="sm" disabled={!props.ready || props.busy || !(props.canStop ?? props.canWrite)} onClick={props.onStop}><Pause size={14} />{props.t("stop")}</Button></Show>
         <Show when={props.run.actions?.retry}><Button variant="secondary" size="sm" disabled={!props.ready || props.busy || !props.canWrite} onClick={props.onRetry}>{props.t("recovery.continue")}</Button></Show>
         <Button variant="ghost" size="icon" aria-label={props.t("refresh")} title={props.t("refresh")} disabled={!props.ready || props.refreshing} onClick={props.onRefresh}><RefreshCw size={15} /></Button>
         <Popover open={details()} onOpenChange={setDetails} placement="bottom-end" ariaLabel={props.t("history.details")} class="automation-run-metadata"

@@ -22,10 +22,6 @@ export const FILE_BROWSER_PATH_CURRENT_MIN_WIDTH = 96;
 export const FILE_BROWSER_WORKSPACE_INLINE_MIN_WIDTH = 768;
 
 export function buildFileBrowserPathSegments(path: string, rootLabel: string): FileBrowserPathSegment[] {
-  if (path === '/' || path === '') {
-    return [{ name: rootLabel, path: '/' }];
-  }
-
   const parts = path.split('/').filter(Boolean);
   const result: FileBrowserPathSegment[] = [{ name: rootLabel, path: '/' }];
 
@@ -42,50 +38,17 @@ export function resolveFileBrowserPathLayout(options: FileBrowserPathLayoutOptio
   const { containerWidth, segments, segmentWidths, separatorWidth, ellipsisWidth } = options;
   const currentSegmentMinWidth = Math.max(0, options.currentSegmentMinWidth ?? FILE_BROWSER_PATH_CURRENT_MIN_WIDTH);
 
-  if (segments.length <= 2 || containerWidth <= 0 || segmentWidths.length !== segments.length || segmentWidths.some((width) => width <= 0)) {
-    return {
-      visible: segments,
-      collapsed: [],
-      shouldCollapse: false,
-    };
+  const full = { visible: segments, collapsed: [], shouldCollapse: false };
+  if (segments.length <= 2 || containerWidth <= 0 || segmentWidths.length !== segments.length || segmentWidths.some(width => width <= 0)) return full;
+  let remaining = containerWidth - segmentWidths[0] - separatorWidth - currentSegmentMinWidth;
+  let start = segments.length - 1;
+  for (let index = start - 1; index > 0; index--) {
+    remaining -= separatorWidth + segmentWidths[index];
+    if (remaining < 0) break;
+    if (index === 1) return full;
+    if (remaining >= separatorWidth + ellipsisWidth) start = index;
   }
-
-  const firstSegment = segments[0];
-  const lastSegment = segments[segments.length - 1];
-  const middleSegments = segments.slice(1, -1);
-  const firstWidth = segmentWidths[0] ?? 0;
-  const middleWidths = segmentWidths.slice(1, -1);
-
-  for (let visibleMiddleCount = middleSegments.length; visibleMiddleCount >= 0; visibleMiddleCount -= 1) {
-    const collapsedCount = middleSegments.length - visibleMiddleCount;
-    let requiredWidth = firstWidth + separatorWidth + currentSegmentMinWidth;
-
-    if (collapsedCount > 0) {
-      requiredWidth += separatorWidth + ellipsisWidth;
-    }
-
-    const visibleMiddleWidths = middleWidths.slice(middleWidths.length - visibleMiddleCount);
-    for (const width of visibleMiddleWidths) {
-      requiredWidth += separatorWidth + width;
-    }
-
-    if (requiredWidth <= containerWidth || visibleMiddleCount === 0) {
-      const visibleMiddle = middleSegments.slice(middleSegments.length - visibleMiddleCount);
-      const collapsed = middleSegments.slice(0, middleSegments.length - visibleMiddle.length);
-
-      return {
-        visible: [firstSegment, ...visibleMiddle, lastSegment],
-        collapsed,
-        shouldCollapse: collapsed.length > 0,
-      };
-    }
-  }
-
-  return {
-    visible: [firstSegment, lastSegment],
-    collapsed: middleSegments,
-    shouldCollapse: true,
-  };
+  return { visible: [segments[0], ...segments.slice(start)], collapsed: segments.slice(1, start), shouldCollapse: true };
 }
 
 export function resolveFileBrowserToolbarLayout(width: number): 'inline' | 'stacked' {

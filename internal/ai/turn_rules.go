@@ -91,7 +91,7 @@ func (r *run) attachTurnRules(ctx context.Context, input *flruntime.TurnInput) e
 		return err
 	}
 	input.ModelContextSnapshot = snapshot
-	if r.pluginFlower != nil || r.isolatedAutomation {
+	if r.pluginFlower != nil || r.isolatedAutomation || developmentRequest(r.sessionMeta) != "" {
 		return nil
 	}
 	var docs []ruleDocument

@@ -184,6 +184,7 @@ export type TerminalPanelGeometryPreferences = TerminalGeometryPreferences & Rea
 }>;
 
 export interface TerminalPanelProps {
+  projectID?: string;
   widgetId?: string;
   terminalWidgets?: () => readonly TerminalWidgetLocation[];
   focusTerminalWidget?: (id: string) => boolean;
@@ -196,6 +197,7 @@ export interface TerminalPanelProps {
   openSessionRequest?: {
     requestId: string;
     workingDir: string;
+    groupId?: string;
     preferredName?: string;
     targetMode?: 'activity' | 'workbench';
   } | null;
@@ -3079,6 +3081,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     const sessionCoordinator = terminalCatalog?.getCoordinator() ?? fallbackSessionsCoordinator;
     if (!sessionCoordinator) return null;
     const response = await rpc.terminal.createSession({
+      ...(props.projectID ? { projectId: props.projectID } : {}),
       name: String(name ?? '').trim() || undefined,
       workingDir: normalizedWorkingDir || undefined,
       ...(useGroupLauncher ? {useGroupLauncher} : {}),
@@ -3274,7 +3277,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     void beginCreateSession(name, group.defaultWorkingDir, group.id, true, undefined, true);
   };
 
-  const activeGroupId = createMemo(() => activeSession()?.groupId || 'default');
+  const activeGroupId = createMemo(() => activeSession()?.groupId || (props.projectID ? terminalCatalog?.groups()[0]?.id ?? '' : 'default'));
   const createSession = () => createSessionInGroup(activeGroupId());
 
   let lastHandledOpenSessionRequestId = '';
@@ -3288,7 +3291,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     if (targetMode !== currentMode) return;
 
     const workingDir = normalizeAskFlowerAbsolutePath(String(request?.workingDir ?? '').trim());
-    if (!workingDir) {
+    const targetGroup = request?.groupId;
+    if (!workingDir || (targetGroup && !terminalCatalog?.groups().some(group => group.id === targetGroup && group.projectId === props.projectID && !group.pending && !group.launcher && !group.shell && group.defaultWorkingDir === workingDir))) {
       lastHandledOpenSessionRequestId = requestId;
       props.onOpenSessionRequestHandled?.(requestId);
       setError(i18n.t('terminal.invalidWorkingDirectory'));
@@ -3303,7 +3307,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         await beginCreateSession(
           resolveRequestedSessionName(request?.preferredName, workingDir, i18n.t('terminal.terminalName', { index: nextIndex })),
           workingDir,
-          activeGroupId(),
+          targetGroup ?? activeGroupId(),
         );
       } finally {
         props.onOpenSessionRequestHandled?.(requestId);

@@ -51,6 +51,7 @@ const state = vi.hoisted(() => ({
   revision: 1,
   schedule: undefined as Schedule | undefined,
   calls: [] as string[],
+  scopedCalls: [] as { path: string; projectID: string | null }[],
   workflowSkills: [] as SkillCatalogEntry[],
   plugin: false,
   archived: false,
@@ -105,9 +106,10 @@ vi.mock("../services/sessionHTTP", () => ({
   },
   fetchSessionJSON: async (
     path: string,
-    options: { method: string; body?: string; signal?: AbortSignal },
+    options: { method: string; body?: string; signal?: AbortSignal; headers?: HeadersInit },
   ) => {
     state.calls.push(path);
+    state.scopedCalls.push({ path, projectID: new Headers(options.headers).get('X-Redeven-Project-ID') });
     if (path.endsWith("/file-content")) {
       const content = "<h1>Retained report</h1>";
       return { bytes: btoa(content), size: content.length, next_offset: content.length, version: "report-1", media_type: "text/html" };
@@ -328,6 +330,7 @@ afterEach(() => {
   state.revision = 1;
   state.schedule = undefined;
   state.calls = [];
+  state.scopedCalls = [];
   state.workflowSkills = [];
   state.plugin = false;
   state.archived = false;
@@ -350,7 +353,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   document.documentElement.classList.remove("dark");
 });
-async function mount(width = 1200, canWrite: boolean | (() => boolean) = true, select = true, ready: boolean | (() => boolean) = true, filePicker?: (dir:string, accept:(file:string)=>void)=>void) {
+async function mount(width = 1200, canWrite: boolean | (() => boolean) = true, select = true, ready: boolean | (() => boolean) = true, filePicker?: (dir:string, accept:(file:string)=>void)=>void, projectID?: string, initialWorkflowID?: string) {
   await page.viewport(width, 900);
   host = document.createElement("div");
   host.style.cssText = `height:800px;width:${width}px`;
@@ -359,6 +362,8 @@ async function mount(width = 1200, canWrite: boolean | (() => boolean) = true, s
     () => (
       <GlobalFlowerContextMenu label="Ask Flower" editingLabels={{ undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all", openLink: "Open link", copyLink: "Copy link" }} onError={error => { throw error; }} prepare={() => () => { state.genericAsk++; }}>
       <AutomationWorkspace
+        projectID={projectID}
+        initialWorkflowID={initialWorkflowID}
         ready={typeof ready === "function" ? ready() : ready}
         canWrite={typeof canWrite === "function" ? canWrite() : canWrite}
         storageKey="acceptance"
@@ -368,13 +373,28 @@ async function mount(width = 1200, canWrite: boolean | (() => boolean) = true, s
     ),
     host,
   );
-  await page.getByRole("button", { name: /^Morning research/ }).click();
+  if (!initialWorkflowID) await page.getByRole("button", { name: /^Morning research/ }).click();
   await expect
     .poll(() => host.querySelectorAll(".automation-node").length)
     .toBe(2);
   if (select)
     await page.getByRole("button", { name: "Research", exact: true }).click();
 }
+it('keeps Project workflow and extension requests in the selected scope', async () => {
+  const projectID = '00000000-0000-4000-8000-000000000123';
+  versionFixture();
+  await mount(1200, true, false, true, undefined, projectID, 'flow');
+  await page.getByRole('button',{name:'Version history',exact:true}).click();
+  await page.getByRole('button',{name:/^v1 /}).click();
+  await page.getByRole('button',{name:'Compare with draft',exact:true}).click();
+  await expect.poll(() => state.scopedCalls.some(item => item.path.endsWith('/diff'))).toBe(true);
+
+  const automationCalls = state.scopedCalls.filter(item => item.path.startsWith('/_redeven_proxy/api/automation/'));
+  expect(automationCalls.length).toBeGreaterThan(0);
+  expect(automationCalls.every(item => item.projectID === projectID)).toBe(true);
+  expect(automationCalls.some(item => item.path.endsWith('/extensions/tools'))).toBe(true);
+});
+
 it("saves focused input without blur, preserves node focus, and undoes an edit", async () => {
   await mount();
   const field = page.getByRole("textbox", { name: "Instruction", exact: true });
@@ -1734,13 +1754,36 @@ it.each([1440, 390])("edits daily trigger settings without a second schedule sur
   expect((await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } })).violations.map(v => v.id)).toEqual([]);
 });
 
+it.each([1440, 390])('saves a weekly local time and weekday without enabling the schedule at %s', async width => {
+  const starter = starterDefinition('news', key => automationText('en-US', key), 'provider/model', '/work');
+  state.saved = {...starter,title:'Morning research',nodes:starter.nodes.slice(0,2)};
+  await mount(width,true,false);
+  await page.getByRole('button',{name:'Scheduled',exact:true}).click();
+  await page.getByLabelText('Time',{exact:true}).fill('09:30');
+  await page.getByLabelText('Timezone',{exact:true}).fill('America/New_York');
+  await page.getByRole('button',{name:'Schedule',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Weekly',exact:true}).click();
+  const weekday=page.getByRole('button',{name:'Day of week',exact:true});
+  await expect.element(weekday).toHaveTextContent('Monday');
+  await weekday.click();
+  await page.getByRole('menuitem',{name:'Friday',exact:true}).click();
+  await page.getByRole('button',{name:'Close',exact:true}).last().click();
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  expect(state.saved.nodes[0].trigger?.cadence).toEqual({kind:'weekly',weekday:5,hour:9,minute:30,timezone:'America/New_York'});
+  expect(state.schedule).toBeUndefined();
+  await page.getByRole('button',{name:'Scheduled',exact:true}).click();
+  await expect.element(weekday).toHaveTextContent('Friday');
+  await expect.element(page.getByLabelText('Time',{exact:true})).toHaveValue('09:30');
+});
+
 it("collects typed manual input and previews actual run files", async () => {
   const warnings = vi.spyOn(console, "warn");
+  const projectID = '00000000-0000-4000-8000-000000000123';
   state.saved = { ...starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work"), title: "Morning research", input_schema: { type: "object", properties: { topic: { type: "string", title: "Topic" }, limit: { type: "integer", title: "Limit", default: 5 } }, required: ["topic"] } };
   state.saved.nodes = state.saved.nodes.slice(0, 2);
   state.publishedVersion = state.publishedRevision = 1;
   state.run = { id: "large", workflow_id: "flow", definition_version: 1, definition: state.saved, status: "running", revision: 1, context_revision: 1, scheduled_at: "2026-11-10T16:00:00Z", directory: "/runs/flow/large", workspace_ready: true, attempts: [], artifacts: [], contributions: [] };
-  await mount(1200, true, false);
+  await mount(1200, true, false, true, undefined, projectID);
   await page.getByRole("button", { name: "Run now", exact: true }).click();
   await page.getByRole("textbox", { name: "Topic", exact: true }).fill("Energy policy");
   await page.getByRole("spinbutton", { name: "Limit", exact: true }).fill("3");
@@ -1752,6 +1795,7 @@ it("collects typed manual input and previews actual run files", async () => {
   await page.getByRole("button", { name: "report.html", exact: true }).click();
   await expect.element(page.getByRole("dialog", { name: "report.html", exact: true })).toBeVisible();
   await expect.poll(() => state.calls.some(path => path.endsWith("/runs/large/file-content"))).toBe(true);
+  expect(state.scopedCalls.filter(call => call.path.includes('/runs/large/')).every(call => call.projectID === projectID)).toBe(true);
   expect(state.previews).toEqual([]);
   await expect.poll(() => document.querySelector('.flower-task-file-preview-dialog iframe')).not.toBeNull();
   await page.screenshot({ path: "__screenshots__/managed-run-file-preview-light.png" });
@@ -3144,7 +3188,8 @@ it.each([["light", 1440], ["dark", 1440], ["light", 390], ["dark", 390]] as cons
 
 it("keeps global history loading, failure, retry and canceled navigation distinct", async () => {
   globalHistoryFixture();
-  await mount(1200, true, false);
+  const projectID = '00000000-0000-4000-8000-000000000123';
+  await mount(1200, true, false, true, undefined, projectID);
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
   let release!: () => void;
   state.historyWait = new Promise<void>(resolve => { release = resolve; });
@@ -3153,6 +3198,7 @@ it("keeps global history loading, failure, retry and canceled navigation distinc
   expect(host.querySelector(".automation-global-runs .automation-empty")).toBeNull();
   state.historyFailure = true; release();
   await expect.element(page.getByText("History temporarily unavailable", { exact: true })).toBeVisible();
+  expect(state.scopedCalls.find(call => call.path.endsWith('/automation/runs'))?.projectID).toBe(projectID);
   state.historyFailure = false; state.historyWait = undefined;
   await page.getByRole("button", { name: "Refresh", exact: true }).last().click();
   await expect.poll(() => host.querySelectorAll(".automation-global-runs .automation-history-row").length).toBe(50);

@@ -9,6 +9,7 @@ import (
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
+	"github.com/floegence/redeven/internal/session"
 )
 
 const terminalDescriptionMaxRunes = 120
@@ -47,6 +48,12 @@ func toolSuccessSummary(toolName string) string {
 		return "okf.concept.opened"
 	case "skill_use":
 		return "skill.activated"
+	case "worker_agent_delegate":
+		return "worker_agent.started"
+	case "worker_agent_manage":
+		return "worker_agent.managed"
+	case "worker_agent_report":
+		return "worker_agent.report"
 	case "subagent_manage":
 		return "delegation.managed"
 	default:
@@ -754,6 +761,53 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 			Priority:     100,
 		},
 		{
+			Name:        "worker_agent_delegate",
+			Description: "Delegate one bounded assignment to a configured local CLI and one authorized project repository by ID. On macOS Codex (built-in OpenAI account), OpenCode and Pi can inspect and edit the selected Git working tree and run local tests under a network-denied sandbox. On Linux these three adapters analyze supplied text only. Claude Code has restricted file tools without a shell. Workers do not inherit role extensions. Review the asynchronous result and acknowledge it; never automatically replay an interrupted assignment.",
+			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
+				"worker_agent_id": map[string]any{"type": "string", "minLength": 1, "description": "Optional hard restriction. Omit to use the runtime's authorized development route. Never substitute an alternative after an uncertain launch."},
+				"work_item_id":    map[string]any{"type": "string", "description": "The work item bound to this conversation."},
+				"previous_run_id": map[string]any{"type": "string", "description": "Only for a deliberate follow-up: supply the latest terminal work_id after reviewing its effects and acknowledging it. Never replay an uncertain effect."},
+				"returned_sha256": map[string]any{"type": "string", "description": "Required only after the user edits and returns this attempt. Review the current item and user_return in read_output. Preserve their edits; the old tests no longer apply. Never delegate while user_editing."},
+				"repository_id":   map[string]any{"type": "string", "description": "Choose one authorized repository ID from the project worker repositories in your context. Do not supply a path."},
+				"task":            map[string]any{"type": "string", "minLength": 1, "maxLength": 24576, "description": "Bounded task instructions for this Worker."},
+			}, "required": []string{"work_item_id", "repository_id", "task"}, "additionalProperties": false}),
+			Mutating:     true,
+			Visibility:   ToolVisibilityStandard,
+			Capabilities: []ToolCapabilityClass{ToolCapabilityDelegation, ToolCapabilityMutation, ToolCapabilityOpenWorld},
+			Source:       "builtin",
+			Namespace:    "builtin.project_worker",
+			Priority:     100,
+		},
+		{
+			Name:        "worker_agent_manage",
+			Description: "Open a durable role work item for this conversation (goal and acceptance_criteria; include repository_id for development, omit it for work without a repository). An ordinary question needs none. Cancel a run of the current item by work_id, or accept the item after checking its criteria: supply evidence and the latest completed, acknowledged work_id, omitting work_id only if no worker ever ran. For an assigned specialist item without a Worker, the manager reviews the initial report. After a later turn resolves an interrupted or missing report, use submit_report with evidence once for manager review instead of self-acceptance. This closes the item to new Worker starts. Neither opening an item nor receiving a report launches a worker.",
+			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
+				"action":        map[string]any{"type": "string", "enum": []string{"open", "cancel", "accept", "submit_report"}},
+				"repository_id": map[string]any{"type": "string"}, "goal": map[string]any{"type": "string", "maxLength": 512}, "acceptance_criteria": map[string]any{"type": "string", "maxLength": 2048}, "evidence": map[string]any{"type": "string", "maxLength": 2048},
+				"work_id": map[string]any{"type": "string", "minLength": 1, "maxLength": 128},
+			}, "required": []string{"action"}, "additionalProperties": false}),
+			Mutating:     true,
+			Visibility:   ToolVisibilityStandard,
+			Capabilities: []ToolCapabilityClass{ToolCapabilityDelegation, ToolCapabilityMutation},
+			Source:       "builtin",
+			Namespace:    "builtin.project_worker",
+			Priority:     100,
+		},
+		{
+			Name:        "worker_agent_report",
+			Description: "Read retained Worker output (after_seq defaults to zero) or acknowledge a terminal report for this role. For acceptance inspect the completed output through its final chunk. If has_more, pass next_after_seq as after_seq for the next page, or final_chunk_after_seq for the final chunk. Acknowledgment alone is not review. Neither action starts, stops or verifies a Worker.",
+			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
+				"action":    map[string]any{"type": "string", "enum": []string{"read_output", "acknowledge"}},
+				"after_seq": map[string]any{"type": "integer", "minimum": 0},
+				"work_id":   map[string]any{"type": "string", "minLength": 1, "maxLength": 128},
+			}, "required": []string{"action", "work_id"}, "additionalProperties": false}),
+			Visibility:   ToolVisibilitySharedReadonly,
+			Capabilities: []ToolCapabilityClass{ToolCapabilityInteraction},
+			Source:       "builtin",
+			Namespace:    "builtin.project_worker",
+			Priority:     100,
+		},
+		{
 			Name:         "subagent_manage",
 			Description:  "Manage direct child threads; inherited history does not transfer ownership. spawn requires task_name, task_description and message (task instructions and execution authorization). context_mode: mission_only (default) or full_history. send_input requires target and message: steers an active child or starts a new turn when idle, including after completion. close requires target; close_all cancels all unfinished direct children of the current parent thread, including earlier turns. Neither deletes threads or history; later send_input can continue them. accepted/accepted_count confirms cancellation admission; stopped/stopped_count (also closed/closed_count) confirms settled execution, not rollback of child effects. Already-terminal children are not counted. status/inspect require target or ids (deduplicated union, target first); await and wait require ids. Fields apply only to their documented actions; omit all others. status returns metadata. Do independent work first. When only child results remain, await the remaining ids once (until: all by default, or any). Do not poll or end the answer while waiting. Use bounded wait for a real timed decision; it also returns on child events. await/wait/inspect include available complete reports in handoffs[].content and failures in items[].failure.",
 			InputSchema:  toSchema(subagentsToolInputSchema()),
@@ -769,6 +823,7 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 	defs = append(defs, extensionToolDefinitions()...)
 	defs = append(defs, builtInPluginAuthorToolDefinitions()...)
 	defs = append(defs, builtInAutomationToolDefinitions()...)
+	defs = append(defs, projectToolDefinitions()...)
 	defs = append(defs, builtInThreadQueryToolDefinitions()...)
 	defs = append(defs, builtInParentEventToolDefinitions()...)
 	defs = append(defs, builtInComputerToolDefinitions()...)
@@ -827,6 +882,18 @@ func registerBuiltInTools(reg *InMemoryToolRegistry, r *run, webBindings ...map[
 	}
 	managedOutputs := r != nil && r.isolatedAutomation && r.scope.PathContext().DefaultRootID == automationAttemptRoot
 	for _, def := range builtInToolDefinitionsForWorkspace(managedOutputs) {
+		if def.Namespace == "builtin.project" {
+			if !r.projectToolRoot() || (def.Mutating && !r.projectMutationAllowed()) {
+				continue
+			}
+			if def.Name == "environment_projects" {
+				if work != nil || !r.environmentProjectRoot(context.Background()) {
+					continue
+				}
+			} else if work == nil || work.Binding.Kind != "project.role" || !work.Profile.AllowsTool(def.Name) {
+				continue
+			}
+		}
 		if isExtensionTool(def.Name) {
 			meta, ok := r.extensionPrincipal()
 			if !ok || work != nil || def.Name == "extension_change" && !meta.CanAdmin {
@@ -860,6 +927,17 @@ func registerBuiltInTools(reg *InMemoryToolRegistry, r *run, webBindings ...map[
 		if !r.allowSubagentDelegate {
 			switch def.Name {
 			case "subagent_manage":
+				continue
+			}
+		}
+		if def.Name == "project_automation_create" && (r == nil || !r.canCreateRoleAutomation() || work == nil || work.Binding.Kind != "project.role") {
+			continue
+		}
+		if def.Name == "worker_agent_delegate" || def.Name == "worker_agent_manage" || def.Name == "worker_agent_report" {
+			if r == nil || work == nil || work.Binding.Kind != "project.role" || r.host.workerAgents == nil || r.sessionMeta == nil || !r.sessionMeta.CanRead {
+				continue
+			}
+			if r.threadID != r.host.authorityThreadID || r.subagentDepth != 0 || !r.workerInteractionAllowed() || (def.Name != "worker_agent_report" && !session.AllowsProcessLaunch(r.sessionMeta)) || (def.Name == "worker_agent_delegate" && (r.toolTargetPolicy.requiresExplicitTarget() || len(work.Profile.WorkerAgents) == 0)) {
 				continue
 			}
 		}

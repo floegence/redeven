@@ -34,6 +34,18 @@ func pluginMCPToolName(server mcpServerRecord, tool mcpToolRecord) string {
 	return toolnames.MCP("mcp_" + server.ID + "_" + hex.EncodeToString(h[:8]))
 }
 func (m *mcpManager) allServersLocked() []mcpServerRecord {
+	if m.projectBase != nil {
+		m.projectBase.mu.RLock()
+		servers := m.projectBase.allServersLocked()
+		m.projectBase.mu.RUnlock()
+		out := servers[:0]
+		for _, server := range servers {
+			if m.projectRoleScope.allows(server) {
+				out = append(out, server)
+			}
+		}
+		return out
+	}
 	out := append([]mcpServerRecord{}, m.servers...)
 	if m.plugins == nil {
 		return out

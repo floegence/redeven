@@ -17,6 +17,7 @@ import (
 func TestNativeAttachmentHeadersCrossProductProxy(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		expected := map[string]string{
+			"X-Redeven-Project-ID": "665c8470-cf9d-4ed1-b235-26494ad7e2a2",
 			"Upload-Staging-Scope-ID": "scope-test", "Upload-Staging-Capability": "cap-test",
 			"Upload-Content-Length": "2", "Upload-Content-SHA256": "content-test",
 			"Upload-Display-Name-SHA256": "name-test", "Idempotency-Key": "request-test",
@@ -107,7 +108,7 @@ func proxyAttachmentRequest(t *testing.T, options Options) (int, map[string]stri
 		"path": "/_redeven_proxy/api/ai/uploads",
 		"headers": []map[string]string{
 			{"name": "content-type", "value": "application/json"},
-
+			{"name": "X-Redeven-Project-ID", "value": "665c8470-cf9d-4ed1-b235-26494ad7e2a2"},
 			{"name": "Upload-Staging-Scope-ID", "value": "scope-test"},
 			{"name": "Upload-Staging-Capability", "value": "cap-test"},
 			{"name": "Upload-Content-Length", "value": "2"},

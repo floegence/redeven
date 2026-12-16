@@ -33,6 +33,9 @@ type mcpManagedOAuth struct {
 }
 
 func (m *mcpManager) managedMCPOAuth(record mcpServerRecord) auth.OAuthHandler {
+	if m.projectBase != nil {
+		return m.projectBase.managedMCPOAuth(record)
+	}
 	return mcpManagedOAuth{m, record}
 }
 func (h mcpManagedOAuth) TokenSource(ctx context.Context) (oauth2.TokenSource, error) {

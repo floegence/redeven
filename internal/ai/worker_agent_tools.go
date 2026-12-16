@@ -1,0 +1,310 @@
+package ai
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/floegence/floret/v7/identity"
+	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/redeven/internal/filesystemscope"
+	"github.com/floegence/redeven/internal/projects"
+	"github.com/floegence/redeven/internal/session"
+)
+
+func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map[string]any) (map[string]any, error) {
+	if r == nil || r.host.workerAgents == nil || r.host.projectThreads == nil || r.threadRuntime == nil {
+		return nil, errors.New("Project Worker Agent execution is unavailable")
+	}
+	if snapshot, ok := toolAuthorizationSnapshotFromContext(ctx); !ok || snapshot.PermissionType != FlowerPermissionFullAccess {
+		return nil, errors.New("Project Worker Agent execution requires a full-access Flower thread")
+	}
+	work, err := r.resolveFlowerWork(ctx)
+	runID, threadID, turnID := r.floretCanonicalIdentity()
+	if err != nil || runID == "" || turnID == "" || threadID != r.threadID || !r.workerInteractionAllowed() || r.subagentDepth != 0 || r.toolTargetPolicy.requiresExplicitTarget() || work == nil || work.Binding.Kind != "project.role" || work.Binding.ThreadID != threadID || threadID != r.host.authorityThreadID || len(work.Profile.WorkerAgents) == 0 {
+		return nil, errors.New("Worker delegation is available only to a configured Project Role Flower thread")
+	}
+	meta := r.sessionMeta
+	if meta == nil || !meta.CanRead || !session.AllowsProcessLaunch(meta) || meta.EndpointID != r.endpointID {
+		return nil, errors.New("Environment write and execute permissions are required to start a Worker Agent")
+	}
+	authorization, ok := floretToolExecutionAuthorizationFromContext(ctx, toolID, "worker_agent_delegate")
+	if !ok || authorization.effectAttemptID == "" || authorization.decision != ApprovalDecisionAllow || !authorization.approvalSatisfied {
+		return nil, errors.New("Worker delegation lacks an authorized Flower effect attempt")
+	}
+	workerID := strings.TrimSpace(anyToString(args["worker_agent_id"]))
+	if _, specified := args["worker_agent_id"]; specified && (workerID == "" || !slices.Contains(work.Profile.WorkerAgents, workerID)) {
+		return nil, errors.New("Worker Agent is not selected for this Project Role")
+	}
+	task := strings.TrimSpace(anyToString(args["task"]))
+	if task == "" || len(task) > workerAgentMaxTaskBytes {
+		return nil, errors.New("Worker task must contain 1 to 24576 bytes")
+	}
+	repositoryID := strings.TrimSpace(anyToString(args["repository_id"]))
+	if repositoryID == "" {
+		return nil, errors.New("select a registered Project repository before delegating work")
+	}
+	owner := meta.PersonalOwner()
+	binding, found, err := r.host.projectThreads.Thread(ctx, owner, r.host.authorityThreadID)
+	if err != nil || !found || binding.Archived || binding.Disabled || binding.ThreadID != threadID || binding.ProjectID != work.Binding.Scope || binding.RoleID != work.Binding.ID || strconv.FormatInt(binding.RoleVersion, 10) != work.Binding.Revision || workerID != "" && !slices.Contains(binding.RoleWorkers, workerID) {
+		return nil, errors.New("Project Role Worker selection is unavailable or has changed")
+	}
+	repositories, err := r.workerRepositories(ctx, owner, binding.ProjectID)
+	index := slices.IndexFunc(repositories, func(repo projects.Repository) bool { return repo.ID == repositoryID })
+	if err != nil || index < 0 {
+		return nil, errors.New("Worker working directory is not a registered repository in this Project")
+	}
+	item, err := r.host.workerAgents.store.ThreadWorkItem(ctx, owner, binding.ProjectID, binding.RoleID, threadID)
+	if err != nil || item.ID != anyToString(args["work_item_id"]) || item.RepositoryID != repositoryID {
+		return nil, errors.New("delegate only within the work item and repository bound to this conversation; open a work item first")
+	}
+	reason := "specified"
+	if item.Editing || item.ReturnedDigest != strings.TrimSpace(anyToString(args["returned_sha256"])) {
+		return nil, errors.New("the user is editing or returned a different snapshot; inspect the current item and report before requesting a follow-up")
+	}
+	if item.LastRun != strings.TrimSpace(anyToString(args["previous_run_id"])) || item.Status == "running" || item.Status == "accepted" || item.Status == "unknown" || item.Status == "verified" {
+		return nil, fmt.Errorf("worker was not newly admitted; inspect the latest attempt before continuing, do not replay: %w", projects.ErrConflict)
+	}
+	if item.Scope != nil && workerID == "" {
+		workerID = item.Scope.Worker
+	}
+	if workerID == "" {
+		previous := ""
+		if item.LastRun != "" {
+			latest, err := r.host.workerAgents.store.ThreadWorker(ctx, owner, binding.ProjectID, binding.RoleID, threadID, item.LastRun)
+			if err != nil || !latest.Acknowledged || latest.Status == "unknown" {
+				return nil, projects.ErrConflict
+			}
+			previous = latest.WorkerID
+		}
+		workspace, err := r.host.workerAgents.store.Workspace(ctx, owner, binding.ProjectID)
+		if err != nil {
+			return nil, err
+		}
+		selected, decision, err := r.host.workerAgents.routeDevelopment(ctx, binding.RoleWorkers, repositories[index].Path, r.stateDir, "", previous, workspace.Execution.ForRole(binding.RoleID))
+		if err != nil {
+			return nil, err
+		}
+		workerID, reason = selected.ID, decision
+	}
+	if item.Scope != nil {
+		reason = item.Scope.Reason
+	}
+	var authorize func(context.Context) error
+	if developmentRequest(meta) != "" {
+		if item.LastRun != "" || r.checkDevelopment(ctx) != nil {
+			return nil, projects.ErrConflict
+		}
+		authorize = r.checkDevelopment
+	}
+	workID, err := r.host.workerAgents.Start(workerAgentStartRequest{
+		WorkItemID: item.ID, Predecessor: strings.TrimSpace(anyToString(args["previous_run_id"])), ReturnedDigest: item.ReturnedDigest,
+		Runtime: r.threadRuntime, SessionMeta: meta, ProjectID: binding.ProjectID,
+		RoleID: binding.RoleID, RoleName: binding.RoleName, RoleSoul: binding.RoleSoul,
+		RoleWorkers: append([]string(nil), binding.RoleWorkers...), ThreadID: r.host.authorityThreadID,
+		EndpointID: meta.EndpointID,
+		RunID:      runID, TurnID: turnID, ToolID: toolID, WorkerID: workerID, Task: task,
+		RepositoryID: repositoryID, WorkingDir: repositories[index].Path, StateDir: r.stateDir, EffectAttemptID: authorization.effectAttemptID,
+		ExecutionContext: ctx, AuthorizeDevelopment: authorize,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"work_item_id": item.ID, "work_id": workID, "worker_agent_id": workerID, "route_reason": reason, "repository_id": repositoryID, "status": "accepted", "project_id": binding.ProjectID, "role_id": binding.RoleID, "thread_id": binding.ThreadID}, nil
+}
+
+func (r *run) workerRepositories(ctx context.Context, owner session.PersonalDataOwner, projectID string) ([]projects.Repository, error) {
+	return eligibleWorkerRepositories(ctx, r.host.workerAgents.store, r.scope, r.stateDir, owner, projectID)
+}
+
+func eligibleWorkerRepositories(ctx context.Context, store *projects.Store, scope *filesystemscope.Registry, stateDir string, owner session.PersonalDataOwner, projectID string) ([]projects.Repository, error) {
+	if store == nil || scope == nil {
+		return nil, errors.New("repository scope unavailable")
+	}
+	all, err := store.WorkerRepositories(ctx, owner, projectID)
+	if err != nil {
+		return nil, err
+	}
+	var eligible []projects.Repository
+	for _, repo := range all {
+		resolved, err := scope.Resolve(repo.Path, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: true, ForWrite: true})
+		if err != nil || resolved.RealAbs != repo.Path || !resolved.Permissions.Read || repo.Path == filepath.Dir(repo.Path) || insideWorkerRepository(repo.Path, stateDir) || insideWorkerRepository(stateDir, repo.Path) {
+			continue
+		}
+		blocked := slices.ContainsFunc(scope.PathContext().Roots, func(root filesystemscope.Root) bool {
+			return insideWorkerRepository(repo.Path, root.PathReal) && (!root.Permissions.Read || !root.Permissions.Write)
+		})
+		if blocked || slices.ContainsFunc(all, func(other projects.Repository) bool {
+			return repo.ID != other.ID && (insideWorkerRepository(repo.Path, other.Path) || insideWorkerRepository(other.Path, repo.Path))
+		}) {
+			continue
+		}
+		eligible = append(eligible, repo)
+	}
+	return eligible, nil
+}
+
+func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolID, toolName string, args map[string]any) (map[string]any, error) {
+	if r == nil || r.host.workerAgents == nil || r.host.projectThreads == nil {
+		return nil, errors.New("Project Worker Agent execution is unavailable")
+	}
+	work, err := r.resolveFlowerWork(ctx)
+	if err != nil || !r.workerInteractionAllowed() || r.threadID != r.host.authorityThreadID || work == nil || work.Binding.Kind != "project.role" || work.Binding.ThreadID != r.threadID {
+		return nil, errors.New("Worker management is available only to a Project Role Flower thread")
+	}
+	auth, ok := floretToolExecutionAuthorizationFromContext(ctx, toolID, toolName)
+	if !ok || auth.effectAttemptID == "" || !auth.approvalSatisfied || auth.decision != ApprovalDecisionAllow || r.subagentDepth != 0 || meta == nil || !meta.CanRead || meta.EndpointID != r.endpointID {
+		return nil, errors.New("Worker management lacks an authorized role invocation")
+	}
+	action := strings.TrimSpace(anyToString(args["action"]))
+	switch toolName {
+	case "worker_agent_manage":
+		if action != "open" && action != "cancel" && action != "accept" && action != "submit_report" {
+			return nil, errors.New("unsupported Worker management action")
+		}
+		snapshot, ok := toolAuthorizationSnapshotFromContext(ctx)
+		if !ok || snapshot.PermissionType != FlowerPermissionFullAccess || !session.AllowsProcessLaunch(meta) {
+			return nil, errors.New("work item management requires a full-access role with Environment write and execute permissions")
+		}
+	case "worker_agent_report":
+		if action != "read_output" && action != "acknowledge" {
+			return nil, errors.New("unsupported Worker report action")
+		}
+	default:
+		return nil, errors.New("unsupported Worker tool")
+	}
+	if err := r.checkDevelopment(ctx); err != nil {
+		return nil, err
+	}
+	if toolName == "worker_agent_manage" && action == "open" {
+		if developmentRequest(meta) != "" {
+			return nil, projects.ErrConflict
+		}
+		if r.host.workerAgents.store == nil {
+			return nil, projects.ErrMissing
+		}
+		repo := anyToString(args["repository_id"])
+		if repo != "" {
+			choices, err := r.workerRepositories(ctx, meta.PersonalOwner(), work.Binding.Scope)
+			if err != nil || !slices.ContainsFunc(choices, func(choice projects.Repository) bool { return choice.ID == repo }) {
+				return nil, projects.ErrMissing
+			}
+		}
+		id, err := r.host.workerAgents.store.OpenWorkItem(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, repo, anyToString(args["goal"]), anyToString(args["acceptance_criteria"]))
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"work_item_id": id, "repository_id": repo}, nil
+	}
+	workID := strings.TrimSpace(anyToString(args["work_id"]))
+	if action == "submit_report" {
+		if workID != "" || developmentRequest(meta) != "" {
+			return nil, projects.ErrInvalid
+		}
+		store := r.host.workerAgents.store
+		item, err := store.ThreadWorkItem(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID)
+		if err != nil {
+			return nil, err
+		}
+		if err := store.SubmitAssignmentReport(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, anyToString(args["evidence"])); err != nil {
+			return nil, err
+		}
+		return map[string]any{"work_item_id": item.ID, "parent_work_item_id": item.Parent, "awaiting_manager_review": true}, nil
+	}
+	if action == "accept" {
+		item, err := r.host.workerAgents.store.ThreadWorkItem(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID)
+		if err != nil {
+			return nil, err
+		}
+		if err := r.checkDeliveryAcceptance(ctx, meta.PersonalOwner(), work.Binding.Scope, item, workID); err != nil {
+			return nil, err
+		}
+		if err := r.checkDevelopment(ctx); err != nil {
+			return nil, err
+		}
+		if err := r.host.workerAgents.store.AcceptWorkItem(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, workID, anyToString(args["evidence"])); err != nil {
+			return nil, err
+		}
+		return map[string]any{"work_item_id": item.ID, "verified": true}, nil
+	}
+	if workID == "" {
+		return nil, errors.New("work_id is required")
+	}
+	record, err := r.host.workerAgents.store.ThreadWorker(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, workID)
+	if err != nil {
+		return nil, err
+	}
+	switch action {
+	case "read_output":
+		output, ok := r.threadRuntime.(flruntime.ThreadOutputService)
+		if !ok {
+			return nil, errors.New("worker output unavailable")
+		}
+		page, err := output.ReadHostWorkOutputChunks(ctx, flruntime.HostWorkOutputChunksInput{ThreadID: identity.ThreadID(record.ThreadID), WorkID: workID, AfterSeq: readInt64Field(args, "after_seq"), MaxBytes: 8192})
+		if err != nil {
+			return nil, err
+		}
+		if record.WorkItemID != "" && record.Status == "completed" && page.Complete && !page.HasMore && len(page.Chunks) > 0 && page.LastSeq == page.LatestSeq {
+			if err := r.host.workerAgents.store.RecordWorkOutputRead(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, workID, page.LastSeq); err != nil {
+				return nil, err
+			}
+			r.host.workerAgents.signalWorkerReview(workID)
+		}
+		result := map[string]any{"work_id": workID, "report": record, "page": page}
+		if page.HasMore {
+			result["next_after_seq"] = page.LastSeq
+			result["final_chunk_after_seq"] = page.LatestSeq - 1
+		}
+		if record.WorkItemID != "" {
+			proof, err := r.host.workerAgents.store.DeliveryEvidence(ctx, meta.PersonalOwner(), work.Binding.Scope, record.WorkItemID)
+			if err == nil && proof.RunID == workID {
+				if proof.ReturnedDigest != "" {
+					result["user_return"] = map[string]any{"returned_sha256": proof.ReturnedDigest, "patch_preview": workerBoundedText(proof.ReturnedPatch, 4096), "verified": false}
+				}
+				result["independent_check"] = map[string]any{"command": proof.Command, "exit_code": proof.ExitCode, "patch_sha256": proof.Digest, "patch_bytes": len(proof.Patch), "patch_preview": workerBoundedText(proof.Patch, 4096)}
+			}
+		}
+		return result, nil
+	case "acknowledge":
+		if err := r.host.workerAgents.store.AcknowledgeWorker(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, workID); err != nil {
+			return nil, err
+		}
+		r.host.workerAgents.signalWorkerReview(workID)
+		return map[string]any{"work_id": workID, "acknowledged": true}, nil
+	case "cancel":
+	default:
+		return nil, errors.New("unsupported Worker Agent action")
+	}
+	cancelled, err := r.host.workerAgents.Cancel(workID, record.ThreadID, work.Binding.Scope)
+	if err != nil || !cancelled {
+		return nil, errors.New("Worker Agent was not found for this Project Role thread")
+	}
+	return map[string]any{"work_id": workID, "status": "cancelling"}, nil
+}
+
+func (s *Service) StopProjectWorker(ctx context.Context, meta *session.Meta, projectID, id string) (string, error) {
+	if s == nil || !session.AllowsProcessLaunch(meta) || !meta.CanRead {
+		return "", projects.ErrMissing
+	}
+	s.mu.Lock()
+	manager := s.workerAgents
+	s.mu.Unlock()
+	if manager == nil || manager.store == nil {
+		return "", errors.New("Worker service unavailable")
+	}
+	work, err := manager.store.ProjectWorker(ctx, meta.PersonalOwner(), projectID, id)
+	if err != nil {
+		return "", err
+	}
+	if work.Status != "running" && work.Status != "accepted" {
+		return work.Status, nil
+	}
+	if ok, _ := manager.Cancel(id, work.ThreadID, projectID); !ok {
+		return "", projects.ErrConflict
+	}
+	return "cancelling", nil
+}

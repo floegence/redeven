@@ -50,13 +50,26 @@ func (r *run) activateSkill(ctx context.Context, name string) (SkillActivation, 
 	if !profile.AllowsSkill(strings.TrimSpace(name), flowerWorkProfiles) {
 		return SkillActivation{}, false, errors.New("skill is unavailable in the current Flower work profile")
 	}
+	var selected func(SkillMeta) bool
+	if work != nil && work.Binding.Kind == "project.role" {
+		selected = func(meta SkillMeta) bool { return projectRoleAllowsSkill(profile, meta) }
+	}
 
 	if r.pluginFlower != nil {
 		ctx = context.WithValue(ctx, skillDependencyCheckKey{}, skillDependencyCheck(func(ctx context.Context, dependencies []SkillMCPDependency) error {
 			return r.pluginFlower.skillDependencies(ctx, r.mcpManager, dependencies)
 		}))
+	} else if work != nil && work.Binding.Kind == "project.role" {
+		ctx = context.WithValue(ctx, skillDependencyCheckKey{}, skillDependencyCheck(func(_ context.Context, dependencies []SkillMCPDependency) error {
+			for _, dependency := range dependencies {
+				if r.mcpManager == nil || !r.mcpManager.HasDependency(dependency) {
+					return errors.New("a selected project role skill dependency is unavailable")
+				}
+			}
+			return nil
+		}))
 	}
-	activation, alreadyActive, err := mgr.Activate(ctx, name, permissionTypeString(snapshot.PermissionType), false)
+	activation, alreadyActive, err := mgr.activateSelected(ctx, name, permissionTypeString(snapshot.PermissionType), false, selected)
 	if err != nil {
 		r.recordRunDiagnostic("skill.activate.error", RealtimeStreamKindLifecycle, map[string]any{"name": strings.TrimSpace(name), "error": err.Error()})
 		return SkillActivation{}, false, err

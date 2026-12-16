@@ -13,6 +13,12 @@ Repository knowledge derived from current source, generated contracts and releas
 - [Automation run history and execution inspection](architecture/automation-run-inspection.md)
 - [Precise automation definition editing](architecture/automation-definition-editing.md)
 - [Flower work profiles and installed-plugin Agent work](architecture/flower-work-profiles.md)
+- [Project workspaces and Flower scope](architecture/project-workspaces.md)
+- [Project manager and specialist assignments](architecture/project-management.md)
+- [Project workspace interaction](architecture/project-interaction.md)
+- [Project repositories, Materials and shared resources](architecture/project-sources.md)
+- [Project message channels](architecture/project-channels.md)
+- [Project Worker repository development](architecture/project-worker-development.md)
 - [Product storage placement and lifecycle](architecture/storage-ownership.md)
 
 - [Applications keyboard, pointer and composition](architecture/host-application-input.md)

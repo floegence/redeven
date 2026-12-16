@@ -12,6 +12,7 @@ type sidebarPageScope struct {
 	endpoint, namespace, user, channel string
 	sharedLocal                        bool
 	plugin                             pluginConversationScope
+	project                            projectScopeContext
 }
 
 type sidebarPageSnapshot struct {
@@ -50,7 +51,8 @@ func (s *Service) rememberSidebarPage(page sidebarPageSnapshot) (string, error) 
 
 func (s *Service) sidebarPage(ctx context.Context, meta *session.Meta, limit int, cursor string) (*ListThreadsResponse, error) {
 	plugin, _ := pluginScope(ctx)
-	scope := sidebarPageScope{endpoint: meta.EndpointID, namespace: meta.NamespacePublicID, user: meta.UserPublicID, channel: meta.ChannelID, plugin: plugin, sharedLocal: s.readsSharedLocalRoots(ctx, meta)}
+	project, _ := projectThreadScope(ctx)
+	scope := sidebarPageScope{endpoint: meta.EndpointID, namespace: meta.NamespacePublicID, user: meta.UserPublicID, channel: meta.ChannelID, plugin: plugin, project: project, sharedLocal: s.readsSharedLocalRoots(ctx, meta)}
 	page := sidebarPageSnapshot{scope: scope}
 	if cursor != "" {
 		s.mu.Lock()

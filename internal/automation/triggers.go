@@ -77,7 +77,7 @@ func (s *Store) setTrigger(ctx context.Context, o Owner, id, node string, versio
 		if state.Enabled == enabled && state.Version == version {
 			return w, nil
 		}
-		raw := json.RawMessage(jsonText(schedulePayload{node, id, version}))
+		raw := json.RawMessage(jsonText(schedulePayload{TriggerID: node, WorkflowID: id, Version: version, ProjectID: o.ProjectID, ProjectNamespace: o.Namespace}))
 		_, err = schedule.Shared(s.db).Put(ctx, schedule.Plan{ID: schedulePlanID(id, node), Mode: trigger.Mode, Owner: scheduleOwner(o), Enabled: enabled, Overlap: trigger.Overlap, Missed: "latest", QueueLimit: trigger.QueueLimit, MaxConcurrent: trigger.Capacity, Payload: raw}, state.Revision, time.Now().UTC())
 		if err != nil {
 			return w, scheduleError(err)

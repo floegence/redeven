@@ -27,6 +27,15 @@ type automationExecutor struct {
 	resolveSession func(string) (*session.Meta, bool)
 }
 
+func automationRuntimeScope(ctx context.Context, owner automation.Owner) context.Context {
+	if owner.ProjectID == "" {
+		return ctx
+	}
+	return ai.WithProjectScope(ctx, owner.ProjectID, session.PersonalDataOwner{
+		User: owner.User, Environment: owner.Environment, Namespace: owner.Namespace,
+	})
+}
+
 func automationAuthority(store *automation.Store, configPath string, resolve func(string) (*session.Meta, bool)) func(context.Context, automation.Owner, automation.Run) (*session.Meta, error) {
 	return func(ctx context.Context, o automation.Owner, r automation.Run) (*session.Meta, error) {
 		if err := store.ValidatePluginAuthority(ctx, o, r.WorkflowID); err != nil {
@@ -64,6 +73,7 @@ func automationAuthority(store *automation.Store, configPath string, resolve fun
 	}
 }
 func (x *automationExecutor) Authorize(ctx context.Context, o automation.Owner, r automation.Run) error {
+	ctx = automationRuntimeScope(ctx, o)
 	_, err := automationAuthority(x.store, x.configPath, x.resolveSession)(ctx, o, r)
 	if err != nil || r.Definition.Format != automation.FlowFormat {
 		return err
@@ -78,6 +88,7 @@ func (x *automationExecutor) Authorize(ctx context.Context, o automation.Owner, 
 	return service.ValidateAutomationWorkspace(r)
 }
 func (x *automationExecutor) Start(ctx context.Context, o automation.Owner, r automation.Run, a automation.Attempt) (string, error) {
+	ctx = automationRuntimeScope(ctx, o)
 	s, c, _, release, err := x.provider.AcquireAIService(ctx)
 	if release != nil {
 		defer release()
@@ -93,6 +104,7 @@ func (x *automationExecutor) Inspect(ctx context.Context, o automation.Owner, r 
 			return automation.ExecutionStatus{Terminal: true, Outcome: "interrupted_read"}, nil
 		}
 	}
+	ctx = automationRuntimeScope(ctx, o)
 	s, c, _, release, err := x.provider.AcquireAIService(ctx)
 	if release != nil {
 		defer release()
@@ -103,6 +115,7 @@ func (x *automationExecutor) Inspect(ctx context.Context, o automation.Owner, r 
 	return (ai.AutomationExecutor{Service: s}).Inspect(c, o, r, a)
 }
 func (x *automationExecutor) Cancel(ctx context.Context, o automation.Owner, a automation.Attempt) error {
+	ctx = automationRuntimeScope(ctx, o)
 	s, c, _, release, err := x.provider.AcquireAIService(ctx)
 	if release != nil {
 		defer release()

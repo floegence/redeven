@@ -13,7 +13,7 @@ Connection-local chips preserve ordered references until Send. Pages add no hidd
 
 ## Reference drafts
 
-Search actual cwd; private scratch uses bounded file list, unplaced new draft searches nothing. `@` needs whitespace and collapsed caret. Bound matches/layout; retry root errors, skip inaccessible children within limits. Picker/favorites dedupe without changing text/cwd/preferences or sending. Fence picks by draft/scope/engagement/editability. `file_path` mapper authorizes. Reauthorize queued Thread/Queue/Reference; use canonical reads after outbox cleanup.
+File search uses the actual cwd, a bounded list for private scratch and no filesystem search for unplaced drafts. A collapsed caret can trigger `@` at the start or after whitespace outside IME composition. [Project role drafts](../architecture/project-interaction.md) with linked roots also accept an adjacent CJK character or common CJK punctuation and can offer roots without a cwd. Repository matches precede ordinary paths and deduplicate the same directory. Selecting one by click, Enter or Tab creates a directory reference without sending. Bound matches and layout, retry root errors and skip inaccessible children within limits. Fence picks by draft, scope, engagement and editability. The `file_path` mapper authorizes. Reauthorize queued Thread/Queue/Reference and use canonical reads after outbox cleanup.
 
 ## Origin page
 

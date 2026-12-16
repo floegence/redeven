@@ -13,6 +13,7 @@ export type TerminalCatalogListFence = Readonly<{
 }>;
 
 export type TerminalCatalogTransportOptions = Readonly<{
+  projectID?: string;
   beginListSessions?: () => TerminalCatalogListFence;
   onSessionsListed?: (
     sessions: readonly TerminalSessionInfo[],
@@ -32,16 +33,18 @@ export function createRedevenTerminalCatalogTransport(
   rpc: RedevenV1Rpc,
   options: TerminalCatalogTransportOptions = {},
 ): TerminalTransport {
+  const projectId = options.projectID?.trim() || undefined;
   return {
     listSessions: async () => {
       const fence = options.beginListSessions?.() ?? null;
-      const response = await rpc.terminal.listSessions();
+      const response = await rpc.terminal.listSessions(projectId);
       const sessions = Array.isArray(response?.sessions) ? response.sessions : [];
       options.onSessionsListed?.(sessions, fence);
       return sessions.map(runtimeSession);
     },
     createSession: async (name, workingDir) => {
       const response = await rpc.terminal.createSession({
+        ...(projectId ? { projectId } : {}),
         name: name?.trim() || undefined,
         workingDir: workingDir?.trim() || undefined,
       });
@@ -49,7 +52,7 @@ export function createRedevenTerminalCatalogTransport(
       return runtimeSession(response.session);
     },
     deleteSession: async (sessionId) => {
-      await rpc.terminal.deleteSession({ sessionId });
+      await rpc.terminal.deleteSession({ sessionId, ...(projectId ? { projectId } : {}) });
     },
   };
 }

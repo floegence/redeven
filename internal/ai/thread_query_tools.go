@@ -25,6 +25,8 @@ type threadBrowseInput struct {
 	Cursor   string             `json:"cursor,omitempty"`
 }
 
+type projectQueryThreadKey struct{}
+
 func builtInThreadQueryToolDefinitions() []ToolDef {
 	str := map[string]any{"type": "string"}
 	add := func(name, description string, properties map[string]any, required []string) ToolDef {
@@ -84,6 +86,32 @@ func (s *Service) threadQueryScope(ctx context.Context, meta *session.Meta, canv
 		return threadquery.Scope{}, err
 	}
 	scope := threadquery.Scope{Authority: string(authority)}
+	if source, ok := ctx.Value(projectQueryThreadKey{}).(string); ok {
+		scope.Authority += ":project-thread:" + source
+		for _, id := range ids {
+			if id == source {
+				scope.ThreadIDs = []identity.ThreadID{identity.ThreadID(source)}
+				return scope, nil
+			}
+		}
+		return threadquery.Scope{}, errReadPermissionDenied
+	}
+	if s.projectThreads != nil {
+		visible := make([]string, 0, len(ids))
+		for start := 0; start < len(ids); start += 200 {
+			batch := ids[start:min(start+200, len(ids))]
+			assignments, err := s.projectThreads.ThreadAssignments(ctx, batch)
+			if err != nil {
+				return threadquery.Scope{}, err
+			}
+			for _, id := range batch {
+				if _, found := assignments[id]; !found {
+					visible = append(visible, id)
+				}
+			}
+		}
+		ids = visible
+	}
 	for _, id := range ids {
 		if s.pluginFlower != nil || pluginScoped {
 			binding, conversation, e := s.pluginThreadOwner(ctx, id)
@@ -100,7 +128,7 @@ func (s *Service) threadQueryScope(ctx context.Context, meta *session.Meta, canv
 		if s.automation != nil {
 			owner, b, lookupErr := s.automation.AnyThread(ctx, id)
 			if lookupErr == nil {
-				expected, _ := automation.OwnerFromSession(meta)
+				expected, _ := automationOwnerForContext(ctx, meta)
 				if owner != expected || b.RunID != "" {
 					continue
 				}

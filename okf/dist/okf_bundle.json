@@ -7,7 +7,7 @@
     "frontmatter": {
       "okf_version": "0.2"
     },
-    "body": "# Redeven OKF Bundle\n\nRepository knowledge derived from current source, generated contracts and release automation. Concepts own maintained contracts; Git retains their history.\n\n## Architecture\n\n- [Scheduled workflows and shared Flower work](architecture/automation-workflows.md)\n- [Automation canvas and run inspection](architecture/automation-interaction.md)\n- [Automation run history and execution inspection](architecture/automation-run-inspection.md)\n- [Precise automation definition editing](architecture/automation-definition-editing.md)\n- [Flower work profiles and installed-plugin Agent work](architecture/flower-work-profiles.md)\n- [Product storage placement and lifecycle](architecture/storage-ownership.md)\n\n- [Applications keyboard, pointer and composition](architecture/host-application-input.md)\n- [Applications viewing, display and resource lifetime](architecture/host-application-viewer.md)\n- [service release discovery and version selection](architecture/managed-service-release-discovery.md)\n- [service template publication, acquisition and formats](architecture/managed-web-service-templates.md)\n- [Service template marketplace discovery and acquisition](architecture/service-template-marketplace.md)\n- [Personal service templates and pinned source derivation](architecture/personal-service-templates.md)\n- [Service management recovery and resource ownership](architecture/service-management-recovery.md)\n- [Web service browser routing and authorization](architecture/web-service-browser-sessions.md)\n- [Independent Web Environment Center](architecture/web-environment-center.md)\n- [startup and recovery presentation](architecture/flower-startup-presentation.md)\n- [Tessiven canvas contract](architecture/tessiven-canvas-contract.md)\n- [Native bridge](architecture/native-runtime-bridge.md)\n- [browser source ownership](architecture/flower-browser-sources.md)\n- [browser Linux preparation](architecture/flower-browser-linux-preparation.md)\n- [Database schema migration ownership](architecture/database-schema-migrations.md)\n- [AI readiness and service generation lifecycle](architecture/ai-readiness-lifecycle.md)\n- [startup presentation](architecture/runtime-startup-presentation.md)\n- [Observation and target action events](architecture/observation-events.md)\n- [Local UI surface](architecture/local-ui-surface.md)\n- [Env App session event transport](architecture/env-event-transport.md)\n- [Web Services interface](architecture/web-services-interface.md)\n- [Desktop sessions](architecture/remote-desktop.md)\n- [Deploy remote desktop through SSH](architecture/remote-desktop-ssh-deployment.md)\n- [Restore remote desktop sharing approval](architecture/remote-desktop-authorization.md)\n- [Desktop connection launcher](architecture/remote-desktop-launcher.md)\n- [Graphical window transport](architecture/graphical-window-transport.md)\n- [Desktop viewer interaction](architecture/remote-desktop-viewer.md)\n- [Desktop media and input scheduling](architecture/remote-desktop-media.md)\n- [Host Applications](architecture/host-applications.md)\n- [Cross-platform application behavior](architecture/host-application-behavior.md)\n- [Native macOS Applications](architecture/macos-host-applications.md)\n- [Binary Portability](architecture/runtime-binary-portability.md)\n- [Web Service opening](architecture/managed-web-service-opening.md)\n- [Independent Host service lifecycle](architecture/independent-host-services.md)\n- [Web Services](architecture/managed-web-services.md)\n- [Service operation progress](architecture/managed-service-operation-progress.md)\n- [Service instance configuration](architecture/managed-service-instance-configuration.md)\n- [Service snapshot](architecture/runtime-service-snapshot.md)\n- [session permission gates](architecture/runtime-session-permission-gates.md)\n- [system monitoring](architecture/runtime-system-monitoring.md)\n- [transport dependencies](architecture/runtime-transport-dependencies.md)\n- [artifact spend and control pool](architecture/runtime-artifact-spend-and-control-pool.md)\n- [terminal lifecycle](architecture/runtime-terminal-lifecycle.md)\n- [Product RPC request encoding](architecture/product-rpc-request-encoding.md)\n- [Git workspace inventory lifecycle](architecture/git-workspace-inventory-lifecycle.md)\n- [Env App upstream web dependencies](architecture/env-app-upstream-web-dependencies.md)\n- [Env App terminal and surface composition](architecture/env-app-terminal-and-surface-composition.md)\n- [ReDevPlugin host integration boundary](architecture/redevplugin-boundary.md)\n- [ReDevPlugin Redeven adapters](architecture/redevplugin-redeven-adapters.md)\n- [Plugin platform integration](architecture/plugin-platform-integration.md)\n- [Plugin process sessions](architecture/plugin-process-sessions.md)\n- [Plugin background entries](architecture/plugin-background-entries.md)\n- [Plugin package and runtime lifecycle](architecture/redevplugin-package-lifecycle.md)\n- [Plugin surface recovery and permissions](architecture/redevplugin-surface-recovery.md)\n- [Plugin market consumption](architecture/plugin-market-consumption.md)\n- [Native container operation observation](architecture/containers-operation-observation.md)\n- [Native container resources](architecture/container-resources-capability.md)\n- [Container service management](architecture/container-service-management.md)\n\n## Security\n\n- [Web Center access security](security/web-center-access.md)\n- [access sessions](security/runtime-access-sessions.md)\n- [two-factor authentication](security/runtime-two-factor-authentication.md)\n- [Local UI network exposure](security/local-ui-network-exposure.md)\n- [Permission policy and filesystem scope](security/permission-policy-and-filesystem-scope.md)\n- [Plugin platform integration security](security/plugin-platform-integration-security.md)\n\n## Desktop\n\n- [Verified Environment access routes](desktop/desktop-environment-access.md)\n- [Applications component cache](desktop/host-application-component-cache.md)\n- [qualification lifecycle](desktop/desktop-test-lifecycle.md)\n- [development sessions and bundles](desktop/desktop-development-bundles.md)\n- [Web Service browser window](desktop/web-service-browser-window.md)\n- [host application titlebar](desktop/host-application-titlebar.md)\n- [shell theme state](desktop/desktop-shell-theme-state.md)\n- [Environment library](desktop/desktop-environment-library.md)\n- [Preserve interaction sessions](desktop/desktop-interaction-continuity.md)\n- [Welcome navigation](desktop/desktop-welcome-navigation.md)\n- [transport recovery](desktop/desktop-transport-recovery.md)\n- [SSH runtime operations](desktop/desktop-ssh-runtime-operations.md)\n- [WSL runtime operations](desktop/desktop-wsl-runtime-operations.md)\n- [environment settings](desktop/desktop-environment-settings.md)\n- [SSH environment settings](desktop/desktop-ssh-environment-settings.md)\n- [runtime process lifecycle](desktop/desktop-runtime-process-lifecycle.md)\n- [managed Environment reinstall](desktop/desktop-reinstall-operations.md)\n- [application updates](desktop/desktop-application-updates.md)\n- [CodeSpace system-browser access](desktop/codespace-system-browser.md)\n- [Native CodeSpace access](desktop/codespace-native-access.md)\n\n## Gateway\n\n- [Optional Cloud egress](gateway/gateway-cloud-access.md)\n- [Gateway client access](gateway/gateway-client-access.md)\n- [Gateway service](gateway/gateway-service.md)\n- [Gateway network settings](gateway/gateway-network-settings.md)\n- [Gateway interactions](gateway/gateway-desktop-interactions.md)\n- [Gateway access sessions](gateway/gateway-access-sessions.md)\n- [Gateway deployment qualification](gateway/gateway-deployment-qualification.md)\n\n## Code\n\n- [Browser Editor runtime](code/browser-editor-runtime.md)\n\n## UI\n\n- [File preview rendering, formats and viewport](ui/file-preview-viewport-and-rendering.md)\n- [File preview actions and dismissal](ui/file-preview-window-actions.md)\n- [companion presence, composer and motion](ui/flower-companion-presence.md)\n- [conversation selection and detail reads](ui/flower-thread-selection.md)\n- [Activity navigation restoration](ui/activity-navigation-restoration.md)\n- [Env App resource snapshots](ui/env-resource-cache.md)\n- [Redeven loading and layout continuity](ui/page-loading-continuity.md)\n- [Whole-window status surfaces](ui/window-status-surfaces.md)\n- [Tessiven canvas](ui/tessiven-canvas.md)\n- [settings](ui/runtime-settings.md)\n- [extensions](ui/flower-extensions.md)\n- [UI presentation transactions](ui/ui-presentation-transactions.md)\n- [Env App floating layer order](ui/env-app-floating-layer-order.md)\n- [Dialog content placement](ui/dialog-content.md)\n- [Adaptive desktop layout](ui/adaptive-desktop-layout.md)\n- [Git workspace generation and Files decoration](ui/git-workspace-generation-and-decoration.md)\n- [Shared surface material](ui/surface-material.md)\n- [Product accessibility for AI agents](ui/agent-accessibility.md)\n- [Input focus boundaries](ui/input-focus-boundaries.md)\n- [Workbench composition surfaces and editing](ui/workbench-composition.md)\n- [Workbench terminal interaction](ui/workbench-terminal-interaction.md)\n- [Terminal fonts across client devices](ui/terminal-fonts.md)\n- [Terminal session groups](ui/terminal-session-groups.md)\n- [Terminal session titles](ui/terminal-session-titles.md)\n- [App package review](ui/plugin-package-review.md)\n- [File icon presentation](ui/file-icon-presentation.md)\n- [Files context menus](ui/files-context-menu.md)\n- [App Center interaction](ui/plugin-center-interaction.md)\n- [Plugin creation interaction](ui/plugin-creation-interaction.md)\n- [Plugin visual comments](ui/plugin-visual-comments.md)\n- [Plugin surfaces](ui/plugin-surfaces.md)\n- [turn launcher](ui/flower-turn-launcher.md)\n- [latest user message editing](ui/flower-message-editing.md)\n- [composer references](ui/flower-composer-references.md)\n- [Absolute filesystem directory selection](ui/filesystem-picker-navigation.md)\n- [Personal directory favorites](ui/directory-favorites.md)\n- [working directory navigation](ui/flower-working-directory-navigation.md)\n- [Activity companion](ui/flower-activity-companion.md)\n- [read state](ui/flower-read-state.md)\n- [live timeline](ui/flower-live-timeline.md)\n- [timeline ordering](ui/flower-timeline-ordering.md)\n- [terminal turn process disclosure](ui/flower-turn-process-disclosure.md)\n- [personal conversation preferences](ui/flower-conversation-preferences.md)\n- [model and navigation presentation](ui/flower-model-navigation.md)\n- [setup and settings](ui/flower-setup-and-settings.md)\n- [provider configuration](ui/flower-provider-configuration.md)\n- [failure recovery](ui/flower-failure-recovery.md)\n- [composer attachments](ui/flower-composer-attachments.md)\n- [consecutive tool sequences](ui/flower-tool-sequences.md)\n- [activity disclosure interaction](ui/flower-activity-interaction.md)\n- [conversation sidebar](ui/flower-thread-sidebar.md)\n- [inline media](ui/flower-inline-media.md)\n- [streaming stability](ui/flower-streaming-stability.md)\n- [received output progress](ui/flower-output-progress.md)\n- [Markdown diagrams](ui/markdown-diagrams.md)\n- [code highlighting](ui/flower-code-highlighting.md)\n- [message appearance](ui/flower-message-appearance.md)\n- [terminal activity presentation](ui/flower-terminal-activity.md)\n- [Shared interface scale](ui/interface-scale.md)\n- [approval surface](ui/flower-approval-surface.md)\n- [citations](ui/flower-citations.md)\n- [subagent detail presentation](ui/flower-subagent-detail.md)\n- [parent event timeline](ui/flower-parent-events.md)\n- [computer viewer presentation](ui/flower-computer-viewer.md)\n\n## AI\n\n- [working files and deliverables](ai/flower-task-files.md)\n- [MCP runtime](ai/mcp-runtime.md)\n- [Flower conversations embedded in user plugins](ai/flower-plugin-conversations.md)\n- [Agent Plugins](ai/flower-agent-plugins.md)\n- [plugin catalog integration](ai/flower-plugin-catalogs.md)\n- [thread Goals](ai/flower-goals.md)\n- [Tessiven discovery and operations](ai/tessiven-runtime-operations.md)\n- [Authorized platform model gateway](ai/platform-model-gateway.md)\n- [Model directory and selection](ai/model-directory-and-selection.md)\n- [Model web search](ai/model-web-search.md)\n- [ChatGPT account lifecycle](ai/chatgpt-account-lifecycle.md)\n- [Provider configuration validation](ai/provider-configuration-validation.md)\n- [Provider API and catalog review](ai/provider-api-catalog-review.md)\n- [Direct image reading and retention](ai/image-read-and-retention.md)\n- [AI tool runtime](ai/ai-tool-runtime.md)\n- [storage ownership and migrations](ai/flower-storage-ownership-and-migrations.md)\n- [backup and recovery](ai/flower-backup-and-recovery.md)\n- [historical writer acceptance](ai/flower-upgrade-compatibility.md)\n- [attachment resources](ai/flower-attachment-resources.md)\n- [AI tool permissions and dispatch](ai/tool-permission-runtime.md)\n- [Computer and browser use runtime](ai/computer-use-runtime.md)\n- [Computer semantic snapshots](ai/computer-use-semantics.md)\n- [Computer script execution](ai/computer-use-scripts.md)\n- [Computer script read and validation boundaries](ai/computer-script-read-contract.md)\n- [Computer source detail and continuation reads](ai/computer-source-reads.md)\n- [Optional built-in browser installation](ai/computer-use-browser-installation.md)\n- [Built-in browser Linux system preparation](ai/computer-use-browser-system.md)\n- [Browser and desktop settings](ai/computer-use-environment-settings.md)\n- [Guided Chrome connection](ai/computer-use-browser-connection.md)\n- [Chrome connection diagnostics and recovery](ai/computer-use-chrome-diagnostics.md)\n- [browsers and authorized Chrome tabs](ai/computer-use-browser.md)\n- [Semantic desktop operations](ai/computer-use-desktop.md)\n- [Computer target selection across threads](ai/computer-use-target-selection.md)\n- [Computer use safety pauses and user control](ai/computer-use-takeover.md)\n- [Private browser observation and input](ai/computer-use-private-browser-control.md)\n- [Computer use media and visual requests](ai/computer-use-media.md)\n- [Computer use qualification](ai/computer-use-qualification.md)\n- [Computer use provider qualification evidence](ai/computer-use-provider-evidence.md)\n- [Computer use qualification evidence](ai/computer-use-qualification-evidence.md)\n- [Browser drag timing qualification](ai/computer-drag-qualification.md)\n- [Media contention and native read qualification](ai/computer-media-read-qualification.md)\n- [Computer use paired model measurements](ai/computer-use-performance.md)\n- [Codex design evidence](ai/computer-use-design-evidence.md)\n- [AI terminal tool runtime](ai/terminal-tool-runtime.md)\n- [Model reasoning capabilities and transport](ai/model-reasoning-runtime.md)\n- [prompt and rule sources](ai/flower-prompt-and-rule-sources.md)\n- [AI model and context runtime](ai/model-context-runtime.md)\n- [Model provider surface and history](ai/model-provider-surface-and-history.md)\n- [Model request recovery](ai/model-request-recovery.md)\n- [Model request reuse](ai/model-request-reuse.md)\n- [Model context usage and compaction](ai/model-context-usage-and-compaction.md)\n- [DeepSeek Responses](ai/deepseek-responses.md)\n- [canonical thread queries](ai/flower-thread-queries.md)\n- [Floret thread runtime integration](ai/floret-thread-runtime.md)\n- [Floret Redeven adapter and projection](ai/floret-redeven-adapter-and-projection.md)\n- [subagent runtime](ai/subagent-runtime.md)\n- [thread fork coordination](ai/flower-thread-fork-coordination.md)\n- [plugin generation](ai/flower-plugin-generation.md)\n- [Plugin build visibility proposal](ui/plugin-build-visibility.md)\n- [Redeven environment operations](ai/redeven-env-operations.md)\n- [OKF bundle lifecycle](ai/okf-bundle-lifecycle.md)\n- [OKF tool suite](ai/okf-search-tool.md)\n- [runtime facts](ai/flower-managed-model-context.md)\n\n## Protocol\n\n- [Gateway v6 protocol](protocol/gateway-v6-protocol.md)\n- [RCPP v5 Cloud API](protocol/rcpp-v5-cloud-api.md)\n\n## Release\n\n- [Self-contained installer distribution](release/self-contained-installer.md)\n- [CI and release gates](release/ci-and-release-gates.md)\n- [ReDevPlugin release artifact gate](release/redevplugin-release-gates.md)\n- [Plugin integration gate](release/plugin-integration-gates.md)\n- [OKF release assets](release/okf-release-assets.md)\n- [Automated service-template catalog updates](release/service-template-updates.md)\n\n## Operations\n\n- [Web Center deployment](operations/web-center-deployment.md)\n- [startup performance acceptance](operations/flower-startup-performance.md)\n- [Control-plane capacity qualification](operations/controlplane-capacity-qualification.md)\n- [ReDevPlugin target build toolchain](operations/redevplugin-cross-build.md)\n- [Graphical window transport qualification](operations/graphical-window-transport-results.md)\n- [Desktop validation](operations/remote-desktop-validation.md)\n- [Desktop acceptance results](operations/remote-desktop-results.md)\n- [Published LAN C05 outcomes](operations/remote-desktop-lan-c05-results.md)\n- [Wayland desktop qualification](operations/remote-desktop-wayland-results.md)\n- [Host Application Setup](operations/host-application-setup.md)\n- [Host Application Validation](operations/host-application-validation.md)\n- [Applications picture performance](operations/host-application-performance.md)\n- [ReDevPlugin performance qualification](operations/redevplugin-performance-qualification.md)\n- [explicit long-thread qualification](operations/flower-long-thread-gate.md)\n- [live queue CPU qualification](operations/flower-live-queue-performance.md)\n- [context compaction qualification](operations/flower-compaction-qualification.md)\n- [Ollama task qualification](operations/flower-ollama-task-qualification.md)",
+    "body": "# Redeven OKF Bundle\n\nRepository knowledge derived from current source, generated contracts and release automation. Concepts own maintained contracts; Git retains their history.\n\n## Architecture\n\n- [Scheduled workflows and shared Flower work](architecture/automation-workflows.md)\n- [Automation canvas and run inspection](architecture/automation-interaction.md)\n- [Automation run history and execution inspection](architecture/automation-run-inspection.md)\n- [Precise automation definition editing](architecture/automation-definition-editing.md)\n- [Flower work profiles and installed-plugin Agent work](architecture/flower-work-profiles.md)\n- [Project workspaces and Flower scope](architecture/project-workspaces.md)\n- [Project manager and specialist assignments](architecture/project-management.md)\n- [Project workspace interaction](architecture/project-interaction.md)\n- [Project repositories, Materials and shared resources](architecture/project-sources.md)\n- [Project message channels](architecture/project-channels.md)\n- [Project Worker repository development](architecture/project-worker-development.md)\n- [Product storage placement and lifecycle](architecture/storage-ownership.md)\n\n- [Applications keyboard, pointer and composition](architecture/host-application-input.md)\n- [Applications viewing, display and resource lifetime](architecture/host-application-viewer.md)\n- [service release discovery and version selection](architecture/managed-service-release-discovery.md)\n- [service template publication, acquisition and formats](architecture/managed-web-service-templates.md)\n- [Service template marketplace discovery and acquisition](architecture/service-template-marketplace.md)\n- [Personal service templates and pinned source derivation](architecture/personal-service-templates.md)\n- [Service management recovery and resource ownership](architecture/service-management-recovery.md)\n- [Web service browser routing and authorization](architecture/web-service-browser-sessions.md)\n- [Independent Web Environment Center](architecture/web-environment-center.md)\n- [startup and recovery presentation](architecture/flower-startup-presentation.md)\n- [Tessiven canvas contract](architecture/tessiven-canvas-contract.md)\n- [Native bridge](architecture/native-runtime-bridge.md)\n- [browser source ownership](architecture/flower-browser-sources.md)\n- [browser Linux preparation](architecture/flower-browser-linux-preparation.md)\n- [Database schema migration ownership](architecture/database-schema-migrations.md)\n- [AI readiness and service generation lifecycle](architecture/ai-readiness-lifecycle.md)\n- [startup presentation](architecture/runtime-startup-presentation.md)\n- [Observation and target action events](architecture/observation-events.md)\n- [Local UI surface](architecture/local-ui-surface.md)\n- [Env App session event transport](architecture/env-event-transport.md)\n- [Web Services interface](architecture/web-services-interface.md)\n- [Desktop sessions](architecture/remote-desktop.md)\n- [Deploy remote desktop through SSH](architecture/remote-desktop-ssh-deployment.md)\n- [Restore remote desktop sharing approval](architecture/remote-desktop-authorization.md)\n- [Desktop connection launcher](architecture/remote-desktop-launcher.md)\n- [Graphical window transport](architecture/graphical-window-transport.md)\n- [Desktop viewer interaction](architecture/remote-desktop-viewer.md)\n- [Desktop media and input scheduling](architecture/remote-desktop-media.md)\n- [Host Applications](architecture/host-applications.md)\n- [Cross-platform application behavior](architecture/host-application-behavior.md)\n- [Native macOS Applications](architecture/macos-host-applications.md)\n- [Binary Portability](architecture/runtime-binary-portability.md)\n- [Web Service opening](architecture/managed-web-service-opening.md)\n- [Independent Host service lifecycle](architecture/independent-host-services.md)\n- [Web Services](architecture/managed-web-services.md)\n- [Service operation progress](architecture/managed-service-operation-progress.md)\n- [Service instance configuration](architecture/managed-service-instance-configuration.md)\n- [Service snapshot](architecture/runtime-service-snapshot.md)\n- [session permission gates](architecture/runtime-session-permission-gates.md)\n- [system monitoring](architecture/runtime-system-monitoring.md)\n- [transport dependencies](architecture/runtime-transport-dependencies.md)\n- [artifact spend and control pool](architecture/runtime-artifact-spend-and-control-pool.md)\n- [terminal lifecycle](architecture/runtime-terminal-lifecycle.md)\n- [Product RPC request encoding](architecture/product-rpc-request-encoding.md)\n- [Git workspace inventory lifecycle](architecture/git-workspace-inventory-lifecycle.md)\n- [Env App upstream web dependencies](architecture/env-app-upstream-web-dependencies.md)\n- [Env App terminal and surface composition](architecture/env-app-terminal-and-surface-composition.md)\n- [ReDevPlugin host integration boundary](architecture/redevplugin-boundary.md)\n- [ReDevPlugin Redeven adapters](architecture/redevplugin-redeven-adapters.md)\n- [Plugin platform integration](architecture/plugin-platform-integration.md)\n- [Plugin process sessions](architecture/plugin-process-sessions.md)\n- [Plugin background entries](architecture/plugin-background-entries.md)\n- [Plugin package and runtime lifecycle](architecture/redevplugin-package-lifecycle.md)\n- [Plugin surface recovery and permissions](architecture/redevplugin-surface-recovery.md)\n- [Plugin market consumption](architecture/plugin-market-consumption.md)\n- [Native container operation observation](architecture/containers-operation-observation.md)\n- [Native container resources](architecture/container-resources-capability.md)\n- [Container service management](architecture/container-service-management.md)\n\n## Security\n\n- [Web Center access security](security/web-center-access.md)\n- [access sessions](security/runtime-access-sessions.md)\n- [two-factor authentication](security/runtime-two-factor-authentication.md)\n- [Local UI network exposure](security/local-ui-network-exposure.md)\n- [Permission policy and filesystem scope](security/permission-policy-and-filesystem-scope.md)\n- [Plugin platform integration security](security/plugin-platform-integration-security.md)\n\n## Desktop\n\n- [Verified Environment access routes](desktop/desktop-environment-access.md)\n- [Applications component cache](desktop/host-application-component-cache.md)\n- [qualification lifecycle](desktop/desktop-test-lifecycle.md)\n- [development sessions and bundles](desktop/desktop-development-bundles.md)\n- [Web Service browser window](desktop/web-service-browser-window.md)\n- [host application titlebar](desktop/host-application-titlebar.md)\n- [shell theme state](desktop/desktop-shell-theme-state.md)\n- [Environment library](desktop/desktop-environment-library.md)\n- [Preserve interaction sessions](desktop/desktop-interaction-continuity.md)\n- [Welcome navigation](desktop/desktop-welcome-navigation.md)\n- [transport recovery](desktop/desktop-transport-recovery.md)\n- [SSH runtime operations](desktop/desktop-ssh-runtime-operations.md)\n- [WSL runtime operations](desktop/desktop-wsl-runtime-operations.md)\n- [environment settings](desktop/desktop-environment-settings.md)\n- [SSH environment settings](desktop/desktop-ssh-environment-settings.md)\n- [runtime process lifecycle](desktop/desktop-runtime-process-lifecycle.md)\n- [managed Environment reinstall](desktop/desktop-reinstall-operations.md)\n- [application updates](desktop/desktop-application-updates.md)\n- [CodeSpace system-browser access](desktop/codespace-system-browser.md)\n- [Native CodeSpace access](desktop/codespace-native-access.md)\n\n## Gateway\n\n- [Optional Cloud egress](gateway/gateway-cloud-access.md)\n- [Gateway client access](gateway/gateway-client-access.md)\n- [Gateway service](gateway/gateway-service.md)\n- [Gateway network settings](gateway/gateway-network-settings.md)\n- [Gateway interactions](gateway/gateway-desktop-interactions.md)\n- [Gateway access sessions](gateway/gateway-access-sessions.md)\n- [Gateway deployment qualification](gateway/gateway-deployment-qualification.md)\n\n## Code\n\n- [Browser Editor runtime](code/browser-editor-runtime.md)\n\n## UI\n\n- [File preview rendering, formats and viewport](ui/file-preview-viewport-and-rendering.md)\n- [File preview actions and dismissal](ui/file-preview-window-actions.md)\n- [companion presence, composer and motion](ui/flower-companion-presence.md)\n- [conversation selection and detail reads](ui/flower-thread-selection.md)\n- [Activity navigation restoration](ui/activity-navigation-restoration.md)\n- [Env App resource snapshots](ui/env-resource-cache.md)\n- [Redeven loading and layout continuity](ui/page-loading-continuity.md)\n- [Whole-window status surfaces](ui/window-status-surfaces.md)\n- [Tessiven canvas](ui/tessiven-canvas.md)\n- [settings](ui/runtime-settings.md)\n- [extensions](ui/flower-extensions.md)\n- [UI presentation transactions](ui/ui-presentation-transactions.md)\n- [Env App floating layer order](ui/env-app-floating-layer-order.md)\n- [Dialog content placement](ui/dialog-content.md)\n- [Adaptive desktop layout](ui/adaptive-desktop-layout.md)\n- [Git workspace generation and Files decoration](ui/git-workspace-generation-and-decoration.md)\n- [Shared surface material](ui/surface-material.md)\n- [Product accessibility for AI agents](ui/agent-accessibility.md)\n- [Input focus boundaries](ui/input-focus-boundaries.md)\n- [Workbench composition surfaces and editing](ui/workbench-composition.md)\n- [Workbench terminal interaction](ui/workbench-terminal-interaction.md)\n- [Terminal fonts across client devices](ui/terminal-fonts.md)\n- [Terminal session groups](ui/terminal-session-groups.md)\n- [Terminal session titles](ui/terminal-session-titles.md)\n- [App package review](ui/plugin-package-review.md)\n- [File icon presentation](ui/file-icon-presentation.md)\n- [Files context menus](ui/files-context-menu.md)\n- [App Center interaction](ui/plugin-center-interaction.md)\n- [Plugin creation interaction](ui/plugin-creation-interaction.md)\n- [Plugin visual comments](ui/plugin-visual-comments.md)\n- [Plugin surfaces](ui/plugin-surfaces.md)\n- [turn launcher](ui/flower-turn-launcher.md)\n- [latest user message editing](ui/flower-message-editing.md)\n- [composer references](ui/flower-composer-references.md)\n- [Absolute filesystem directory selection](ui/filesystem-picker-navigation.md)\n- [Personal directory favorites](ui/directory-favorites.md)\n- [working directory navigation](ui/flower-working-directory-navigation.md)\n- [Activity companion](ui/flower-activity-companion.md)\n- [read state](ui/flower-read-state.md)\n- [live timeline](ui/flower-live-timeline.md)\n- [timeline ordering](ui/flower-timeline-ordering.md)\n- [terminal turn process disclosure](ui/flower-turn-process-disclosure.md)\n- [personal conversation preferences](ui/flower-conversation-preferences.md)\n- [model and navigation presentation](ui/flower-model-navigation.md)\n- [setup and settings](ui/flower-setup-and-settings.md)\n- [provider configuration](ui/flower-provider-configuration.md)\n- [failure recovery](ui/flower-failure-recovery.md)\n- [composer attachments](ui/flower-composer-attachments.md)\n- [consecutive tool sequences](ui/flower-tool-sequences.md)\n- [activity disclosure interaction](ui/flower-activity-interaction.md)\n- [conversation sidebar](ui/flower-thread-sidebar.md)\n- [inline media](ui/flower-inline-media.md)\n- [streaming stability](ui/flower-streaming-stability.md)\n- [received output progress](ui/flower-output-progress.md)\n- [Markdown diagrams](ui/markdown-diagrams.md)\n- [code highlighting](ui/flower-code-highlighting.md)\n- [message appearance](ui/flower-message-appearance.md)\n- [terminal activity presentation](ui/flower-terminal-activity.md)\n- [Shared interface scale](ui/interface-scale.md)\n- [approval surface](ui/flower-approval-surface.md)\n- [citations](ui/flower-citations.md)\n- [subagent detail presentation](ui/flower-subagent-detail.md)\n- [parent event timeline](ui/flower-parent-events.md)\n- [computer viewer presentation](ui/flower-computer-viewer.md)\n\n## AI\n\n- [working files and deliverables](ai/flower-task-files.md)\n- [MCP runtime](ai/mcp-runtime.md)\n- [Flower conversations embedded in user plugins](ai/flower-plugin-conversations.md)\n- [Agent Plugins](ai/flower-agent-plugins.md)\n- [plugin catalog integration](ai/flower-plugin-catalogs.md)\n- [thread Goals](ai/flower-goals.md)\n- [Tessiven discovery and operations](ai/tessiven-runtime-operations.md)\n- [Authorized platform model gateway](ai/platform-model-gateway.md)\n- [Model directory and selection](ai/model-directory-and-selection.md)\n- [Model web search](ai/model-web-search.md)\n- [ChatGPT account lifecycle](ai/chatgpt-account-lifecycle.md)\n- [Provider configuration validation](ai/provider-configuration-validation.md)\n- [Provider API and catalog review](ai/provider-api-catalog-review.md)\n- [Direct image reading and retention](ai/image-read-and-retention.md)\n- [AI tool runtime](ai/ai-tool-runtime.md)\n- [storage ownership and migrations](ai/flower-storage-ownership-and-migrations.md)\n- [backup and recovery](ai/flower-backup-and-recovery.md)\n- [historical writer acceptance](ai/flower-upgrade-compatibility.md)\n- [attachment resources](ai/flower-attachment-resources.md)\n- [AI tool permissions and dispatch](ai/tool-permission-runtime.md)\n- [Computer and browser use runtime](ai/computer-use-runtime.md)\n- [Computer semantic snapshots](ai/computer-use-semantics.md)\n- [Computer script execution](ai/computer-use-scripts.md)\n- [Computer script read and validation boundaries](ai/computer-script-read-contract.md)\n- [Computer source detail and continuation reads](ai/computer-source-reads.md)\n- [Optional built-in browser installation](ai/computer-use-browser-installation.md)\n- [Built-in browser Linux system preparation](ai/computer-use-browser-system.md)\n- [Browser and desktop settings](ai/computer-use-environment-settings.md)\n- [Guided Chrome connection](ai/computer-use-browser-connection.md)\n- [Chrome connection diagnostics and recovery](ai/computer-use-chrome-diagnostics.md)\n- [browsers and authorized Chrome tabs](ai/computer-use-browser.md)\n- [Semantic desktop operations](ai/computer-use-desktop.md)\n- [Computer target selection across threads](ai/computer-use-target-selection.md)\n- [Computer use safety pauses and user control](ai/computer-use-takeover.md)\n- [Private browser observation and input](ai/computer-use-private-browser-control.md)\n- [Computer use media and visual requests](ai/computer-use-media.md)\n- [Computer use qualification](ai/computer-use-qualification.md)\n- [Computer use provider qualification evidence](ai/computer-use-provider-evidence.md)\n- [Computer use qualification evidence](ai/computer-use-qualification-evidence.md)\n- [Browser drag timing qualification](ai/computer-drag-qualification.md)\n- [Media contention and native read qualification](ai/computer-media-read-qualification.md)\n- [Computer use paired model measurements](ai/computer-use-performance.md)\n- [Codex design evidence](ai/computer-use-design-evidence.md)\n- [AI terminal tool runtime](ai/terminal-tool-runtime.md)\n- [Model reasoning capabilities and transport](ai/model-reasoning-runtime.md)\n- [prompt and rule sources](ai/flower-prompt-and-rule-sources.md)\n- [AI model and context runtime](ai/model-context-runtime.md)\n- [Model provider surface and history](ai/model-provider-surface-and-history.md)\n- [Model request recovery](ai/model-request-recovery.md)\n- [Model request reuse](ai/model-request-reuse.md)\n- [Model context usage and compaction](ai/model-context-usage-and-compaction.md)\n- [DeepSeek Responses](ai/deepseek-responses.md)\n- [canonical thread queries](ai/flower-thread-queries.md)\n- [Floret thread runtime integration](ai/floret-thread-runtime.md)\n- [Floret Redeven adapter and projection](ai/floret-redeven-adapter-and-projection.md)\n- [subagent runtime](ai/subagent-runtime.md)\n- [thread fork coordination](ai/flower-thread-fork-coordination.md)\n- [plugin generation](ai/flower-plugin-generation.md)\n- [Plugin build visibility proposal](ui/plugin-build-visibility.md)\n- [Redeven environment operations](ai/redeven-env-operations.md)\n- [OKF bundle lifecycle](ai/okf-bundle-lifecycle.md)\n- [OKF tool suite](ai/okf-search-tool.md)\n- [runtime facts](ai/flower-managed-model-context.md)\n\n## Protocol\n\n- [Gateway v6 protocol](protocol/gateway-v6-protocol.md)\n- [RCPP v5 Cloud API](protocol/rcpp-v5-cloud-api.md)\n\n## Release\n\n- [Self-contained installer distribution](release/self-contained-installer.md)\n- [CI and release gates](release/ci-and-release-gates.md)\n- [ReDevPlugin release artifact gate](release/redevplugin-release-gates.md)\n- [Plugin integration gate](release/plugin-integration-gates.md)\n- [OKF release assets](release/okf-release-assets.md)\n- [Automated service-template catalog updates](release/service-template-updates.md)\n\n## Operations\n\n- [Web Center deployment](operations/web-center-deployment.md)\n- [startup performance acceptance](operations/flower-startup-performance.md)\n- [Control-plane capacity qualification](operations/controlplane-capacity-qualification.md)\n- [ReDevPlugin target build toolchain](operations/redevplugin-cross-build.md)\n- [Graphical window transport qualification](operations/graphical-window-transport-results.md)\n- [Desktop validation](operations/remote-desktop-validation.md)\n- [Desktop acceptance results](operations/remote-desktop-results.md)\n- [Published LAN C05 outcomes](operations/remote-desktop-lan-c05-results.md)\n- [Wayland desktop qualification](operations/remote-desktop-wayland-results.md)\n- [Host Application Setup](operations/host-application-setup.md)\n- [Host Application Validation](operations/host-application-validation.md)\n- [Applications picture performance](operations/host-application-performance.md)\n- [ReDevPlugin performance qualification](operations/redevplugin-performance-qualification.md)\n- [explicit long-thread qualification](operations/flower-long-thread-gate.md)\n- [live queue CPU qualification](operations/flower-live-queue-performance.md)\n- [context compaction qualification](operations/flower-compaction-qualification.md)\n- [Ollama task qualification](operations/flower-ollama-task-qualification.md)",
     "sections": [
       {
         "title": "Architecture",
@@ -78,6 +78,88 @@
               "plugins"
             ],
             "summary": "Flower uses one owner-bound profile to adapt ordinary conversations, Tessiven, plugin authoring and workflow work to canonical Floret. Domain stores own results and lifecycle; profiles never grant authority. One declarative catalog scopes tools, skills and required results; live owner checks remain mandatory.",
+            "section_count": 3
+          },
+          {
+            "concept_id": "architecture.project-workspaces",
+            "path": "architecture/project-workspaces.md",
+            "type": "Product Architecture",
+            "title": "Project workspaces and Flower scope",
+            "tags": [
+              "flower",
+              "projects",
+              "scope",
+              "storage"
+            ],
+            "summary": "A Project is an Environment-owned workspace for metadata, versioned SOUL.md Flower roles, repository references, Materials, scoped Automation, project terminal groups/sessions, shared infrastructure references and installed-App entry references. It narrows navigation and context; it does not grant filesystem, process, network, provider or plugin authority. Floret remains the canonical owner of Flower conversations and execution.",
+            "section_count": 3
+          },
+          {
+            "concept_id": "architecture.project-management",
+            "path": "architecture/project-management.md",
+            "type": "Product Architecture",
+            "title": "Project manager and specialist assignments",
+            "tags": [
+              "delegation",
+              "flower",
+              "permissions",
+              "projects"
+            ],
+            "summary": "An ordinary Environment Flower conversation manages the user's Project index. The built-in manager of each [Project](project-workspaces.md) coordinates that Project's specialist roles, work, Workers and resources. These are existing Flower conversations with different live bindings, not an additional agent runtime or a blanket administrative grant.",
+            "section_count": 2
+          },
+          {
+            "concept_id": "architecture.project-interaction",
+            "path": "architecture/project-interaction.md",
+            "type": "Interaction Contract",
+            "title": "Project workspace interaction",
+            "tags": [
+              "flower",
+              "projects",
+              "ui"
+            ],
+            "summary": "Open the Project directly. The navigator groups work and running Workers by role. The main pane stays interactive in Flower. [Project scope](project-workspaces.md) owns membership and authority.",
+            "section_count": 2
+          },
+          {
+            "concept_id": "architecture.project-sources",
+            "path": "architecture/project-sources.md",
+            "type": "Product Architecture",
+            "title": "Project repositories, Materials and shared resources",
+            "tags": [
+              "filesystem",
+              "git",
+              "projects"
+            ],
+            "summary": "A Project references external working directories by repository ID and canonical path. Saving a remote link is not a checkout. Cloning creates a user-owned working tree on the Environment device, then returns an ordinary registered repository. Neither action starts a Worker or grants access to a conversation.",
+            "section_count": 2
+          },
+          {
+            "concept_id": "architecture.project-channels",
+            "path": "architecture/project-channels.md",
+            "type": "Product Architecture",
+            "title": "Project message channels",
+            "tags": [
+              "channels",
+              "flower",
+              "permissions",
+              "projects"
+            ],
+            "summary": "Connect GitHub or Feishu from the Project conversation header, without a public endpoint or startup file. A [manager](project-management.md) can prepare settings, not authorize an account. Inbox access grants no execution. Document answers, development and receipts require separate consent.",
+            "section_count": 2
+          },
+          {
+            "concept_id": "architecture.project-worker-development",
+            "path": "architecture/project-worker-development.md",
+            "type": "Product Architecture",
+            "title": "Project Worker repository development",
+            "tags": [
+              "flower",
+              "projects",
+              "sandbox",
+              "workers"
+            ],
+            "summary": "One authorized Flower role invocation delegates one bounded assignment to one registered working tree. The CLI decides what to do; Redeven, not the CLI or a prompt, owns command execution and cancellation. This is local development, not a general-purpose host terminal.",
             "section_count": 3
           },
           {
@@ -4256,6 +4338,42 @@
         "path": "architecture/product-rpc-request-encoding.md",
         "concept_id": "architecture.product-rpc-request-encoding",
         "title": "Product RPC request encoding"
+      },
+      {
+        "label": "Project message channels",
+        "path": "architecture/project-channels.md",
+        "concept_id": "architecture.project-channels",
+        "title": "Project message channels"
+      },
+      {
+        "label": "Project workspace interaction",
+        "path": "architecture/project-interaction.md",
+        "concept_id": "architecture.project-interaction",
+        "title": "Project workspace interaction"
+      },
+      {
+        "label": "Project manager and specialist assignments",
+        "path": "architecture/project-management.md",
+        "concept_id": "architecture.project-management",
+        "title": "Project manager and specialist assignments"
+      },
+      {
+        "label": "Project repositories, Materials and shared resources",
+        "path": "architecture/project-sources.md",
+        "concept_id": "architecture.project-sources",
+        "title": "Project repositories, Materials and shared resources"
+      },
+      {
+        "label": "Project Worker repository development",
+        "path": "architecture/project-worker-development.md",
+        "concept_id": "architecture.project-worker-development",
+        "title": "Project Worker repository development"
+      },
+      {
+        "label": "Project workspaces and Flower scope",
+        "path": "architecture/project-workspaces.md",
+        "concept_id": "architecture.project-workspaces",
+        "title": "Project workspaces and Flower scope"
       },
       {
         "label": "ReDevPlugin host integration boundary",
@@ -10949,15 +11067,15 @@
         "title": "Scheduled workflows and shared Flower work",
         "type": "Architecture Contract"
       },
-      "body_length": 7575,
+      "body_length": 7830,
       "summary": "Automation owns workflow definitions, scheduling, shared evidence and files. Floret owns canonical execution, approval and observation. Versioned grants and current permissions govern effects. The optional plugin adapter consumes [agent.work](flower-work-profiles.md).",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Definition and authorization\n\nScope drafts and schedules to verified personal owner and Environment. Separate public logins and preserve native local ownership. Store routed publisher user, app and Runtime separately. Cloud effects require original live member, level, issuer, key and binding generation. Local grants survive disconnect under current caps. A restored owner locates data only. Channel-free work requires retained ownership/delegation. Labels, admin status and public Runtime ID cannot replace local identity. Interactive work requires a channel. Never persist bearer, admin, Desktop or platform-model authority.\n\n[Drafts](automation-definition-editing.md) allow zero nodes. Normalize missing/null nodes to `[]` after hashing original create input. Publish a valid nonempty DAG with supported background models and reasoning (including nested overrides), tools, result schemas and explicit expiring grant. Bind request ID, publication, purpose and time. Replay exact receipts only. Publish changes before editor Run or enablement. Restore changes only the draft. Republish retains earlier grants. Revoke all versions and cancel exact work. Recheck grants and caps before effects.\n\nIsolate owner-managed Skills, MCP, plugins, packages and credentials under `apps/automation/extensions/\u003cworkflow-id\u003e/`. Reuse managers and review. Resolve execution by binding/ancestry. Require exact MCP grant and live enablement. Installed analysis cannot manage extensions. Chat uses the Environment catalog.\n\n## Scheduling\n\nFormat 2 requires authenticated full permission and schema-valid input for manual, schedule, event, call and completion triggers. No public webhook or browser bearer. Run reachable selected branches only. Preview the pinned interval, IANA daily or completion cadence without enabling. Enable against the publication, retain missed policy on resume and preserve next date and queue on repeat. Require explicit enablement for new versions.\n\nCommit occurrence, admission and next date together. Match occurrence ID to request, owner, publication, time, entry, source and reference. Historical missing sources require matching acknowledgment. Pause and atomic archive stop future admission while preserving history, admitted work and bounded FIFO. Retries rejoin last with original run ID. Start deadlines on admission. Apply the lowest active, effective and head capacity across versions. Unknown claims occupy slots. Completion capacity is one and failure normally pauses. Honor overlap, missed policy, count and stop time.\n\n## Execution and context\n\nNested blocks have local IDs. Run once without items, zero times with `[]`, otherwise once per stable item. Bound depth, expansion, nodes, items and concurrency. Ignore unselected paths at joins, retain failures and fail unmet loop limits. Persist waits without model slots. Same resume ID/input is idempotent. Reject changed input and preserve JSON precision.\n\nCommit recovery request, owner, revision, guidance and attempts together. Exact repeats return receipts even after later failures. Reject changed, stale, unauthorized, canceled or exhausted requests. Keep successful siblings, retire stale dependents and preserve confirmed effects. Recheck dependencies, deadline, cancellation and original invocation identities. Never replay uncertain effects. They retain capacity through cancellation. Reserve brief space for latest guidance and previous locations. Guidance grants nothing.\n\nAdmit goal and requirements once per attempt. Signal relevant changes by revision. Require canonical success and schema-valid results with producer, item path, iteration, attempt and basis. Propagate scoped requirements through dependencies, enclosing summaries and evidence body reads.\n\nPage a body-free index through a frozen revision, including withdrawals in deltas. Read selected bodies, inputs, items or materials by UTF-8 offset. Include deep origins in bodies when needed. Budget serialized responses at 8 KiB by default, 24 KiB maximum. Reject oversized mandatory text before dispatch. Bound evidence to 128 MiB including inputs, submissions and superseded notes, with 2,000 user/model contributions and space reserved for settlement and cancellation.\n\nFixed tools permit one canonical Flower invocation with exact model, name and arguments. A terminal receipt can settle despite later model failure. Atomically retain full receipt in run files and bounded identity, path and outcome in context. Custom schemas belong to Flower tasks. Mismatch, repetition, missing, oversized or unknown results never authorize replay.\n\nUnder `StateDir/apps/automation/runs/\u003cworkflow\u003e/\u003ctimestamp\u003e_\u003crun\u003e`, write only `steps/\u003cexecution-node\u003e/\u003cattempt-id\u003e/`, `shared/` and `outputs/`. Item numbers repeat. Keep recorded historical `attempt-N/` paths. Require existing roots. Prior steps and `inputs/` are read-only. Designer writes verified thread scratch only. No ambient terminal, computer or delegation. Extensions are separate effects.\n\nSnapshot untrusted attachments by ID, fixed at publication or latest at admission. Record bytes, digest, time and source. Reject links and special files. URLs confer no access. Rename prepared inputs atomically and verify the tree digest on interrupted readiness. Pin export directory identity for new grants only. Verify digest in a new run child. Never overwrite or replay interrupted exports. Preserve format-0 reads, escaped HTML and artifacts.\n\n## Persistence and lifecycle\n\nLock and migrate `apps/automation/workflows.sqlite` atomically before readiness. [Schema history](database-schema-migrations.md) covers grants (2) and published revisions (3). Version 4 converts editable non-plugin drafts to task/block DAGs without joins, retaining template references and fencing old grants. Version 5 normalizes node arrays without changing revisions, timestamps or create hashes. Version 6 adds atomic edit receipts. Versions 7 and 8 retire editable output and format-2 working directories and fence affected new admissions until republication. Version 9 indexes unfinished runs. Review and republish converted drafts. Preserve published templates, prior grants, results, analysis, original cancellation identities and receipt hashes. Omit retired paths on restore, diff and undo. Existing directories remain authoritative until [offline relocation](storage-ownership.md#automation-run-relocation).\n\nVersion 10 unifies plans and receipts and splits run headers, attempts, inputs, expanded instances, evidence, artifacts and recovery requests. Reuse templates, item data and result bodies. Write changed records only. Verify against original runs. Keep Floret storage opaque. Gate generation on readiness. Stop scheduling, drain control and stop AI before closing storage.",
-          "char_count": 6766
+          "body": "## Definition and authorization\n\nScope drafts and schedules to verified personal owner and Environment. Separate public logins and preserve native local ownership. Store routed publisher user, app and Runtime separately. Cloud effects require original live member, level, issuer, key and binding generation. Local grants survive disconnect under current caps. A restored owner locates data only. Channel-free work requires retained ownership/delegation. Labels, admin status and public Runtime ID cannot replace local identity. Interactive work requires a channel. Never persist bearer, admin, Desktop or platform-model authority.\n\n[Drafts](automation-definition-editing.md) allow zero nodes. Normalize missing/null nodes to `[]` after hashing original create input. Publish a valid nonempty DAG with supported background models and reasoning (including nested overrides), tools, result schemas and explicit expiring grant. Bind request ID, publication, purpose and time. Replay exact receipts only. Publish changes before editor Run or enablement. Restore changes only the draft. Republish retains earlier grants. Revoke all versions and cancel exact work. Recheck grants and caps before effects.\n\nIsolate owner-managed Skills, MCP, plugins, packages and credentials under `apps/automation/extensions/\u003cworkflow-id\u003e/`. Reuse managers and review. Resolve execution by binding/ancestry. Require exact MCP grant and live enablement. Installed analysis cannot manage extensions. Chat uses the Environment catalog.\n\n## Scheduling\n\nFormat 2 requires authenticated full permission and schema-valid input for manual, schedule, event, call and completion triggers. No public webhook or browser bearer. Run reachable selected branches only. Preview the pinned interval, IANA daily or completion cadence without enabling. Enable against the publication, retain missed policy on resume and preserve next date and queue on repeat. Require explicit enablement for new versions.\nWeekly cadence uses ISO weekday (Monday 1), local hour and minute, and an IANA zone. Pick the first repeated minute or first valid minute after a gap on that date. Project plans retain namespace and Project ID; recheck active membership before admission.\n\nCommit occurrence, admission and next date together. Match occurrence ID to request, owner, publication, time, entry, source and reference. Historical missing sources require matching acknowledgment. Pause and atomic archive stop future admission while preserving history, admitted work and bounded FIFO. Retries rejoin last with original run ID. Start deadlines on admission. Apply the lowest active, effective and head capacity across versions. Unknown claims occupy slots. Completion capacity is one and failure normally pauses. Honor overlap, missed policy, count and stop time.\n\n## Execution and context\n\nNested blocks have local IDs. Run once without items, zero times with `[]`, otherwise once per stable item. Bound depth, expansion, nodes, items and concurrency. Ignore unselected paths at joins, retain failures and fail unmet loop limits. Persist waits without model slots. Same resume ID/input is idempotent. Reject changed input and preserve JSON precision.\n\nCommit recovery request, owner, revision, guidance and attempts together. Exact repeats return receipts even after later failures. Reject changed, stale, unauthorized, canceled or exhausted requests. Keep successful siblings, retire stale dependents and preserve confirmed effects. Recheck dependencies, deadline, cancellation and original invocation identities. Never replay uncertain effects. They retain capacity through cancellation. Reserve brief space for latest guidance and previous locations. Guidance grants nothing.\n\nAdmit goal and requirements once per attempt. Signal relevant changes by revision. Require canonical success and schema-valid results with producer, item path, iteration, attempt and basis. Propagate scoped requirements through dependencies, enclosing summaries and evidence body reads.\n\nPage a body-free index through a frozen revision, including withdrawals in deltas. Read selected bodies, inputs, items or materials by UTF-8 offset. Include deep origins in bodies when needed. Budget serialized responses at 8 KiB by default, 24 KiB maximum. Reject oversized mandatory text before dispatch. Bound evidence to 128 MiB including inputs, submissions and superseded notes, with 2,000 user/model contributions and space reserved for settlement and cancellation.\n\nFixed tools permit one canonical Flower invocation with exact model, name and arguments. A terminal receipt can settle despite later model failure. Atomically retain full receipt in run files and bounded identity, path and outcome in context. Custom schemas belong to Flower tasks. Mismatch, repetition, missing, oversized or unknown results never authorize replay.\n\nUnder `StateDir/apps/automation/runs/\u003cworkflow\u003e/\u003ctimestamp\u003e_\u003crun\u003e`, write only `steps/\u003cexecution-node\u003e/\u003cattempt-id\u003e/`, `shared/` and `outputs/`. Item numbers repeat. Keep recorded historical `attempt-N/` paths. Require existing roots. Prior steps and `inputs/` are read-only. Designer writes verified thread scratch only. No ambient terminal, computer or delegation. Extensions are separate effects.\n\nSnapshot untrusted attachments by ID, fixed at publication or latest at admission. Record bytes, digest, time and source. Reject links and special files. URLs confer no access. Rename prepared inputs atomically and verify the tree digest on interrupted readiness. Pin export directory identity for new grants only. Verify digest in a new run child. Never overwrite or replay interrupted exports. Preserve format-0 reads, escaped HTML and artifacts.\n\n## Persistence and lifecycle\n\nLock and migrate `apps/automation/workflows.sqlite` atomically before readiness. [Schema history](database-schema-migrations.md) covers grants (2) and published revisions (3). Version 4 converts editable non-plugin drafts to task/block DAGs without joins, retaining template references and fencing old grants. Version 5 normalizes node arrays without changing revisions, timestamps or create hashes. Version 6 adds atomic edit receipts. Versions 7 and 8 retire editable output and format-2 working directories and fence affected new admissions until republication. Version 9 indexes unfinished runs. Review and republish converted drafts. Preserve published templates, prior grants, results, analysis, original cancellation identities and receipt hashes. Omit retired paths on restore, diff and undo. Existing directories remain authoritative until [offline relocation](storage-ownership.md#automation-run-relocation).\n\nVersion 10 unifies plans and receipts and splits run headers, attempts, inputs, expanded instances, evidence, artifacts and recovery requests. Reuse templates, item data and result bodies. Write changed records only. Verify against original runs. Keep Floret storage opaque. Gate generation on readiness. Stop scheduling, drain control and stop AI before closing storage.",
+          "char_count": 7021
         },
         {
           "id": "boundaries",
@@ -14000,6 +14118,670 @@
       ]
     },
     {
+      "path": "architecture/project-channels.md",
+      "concept_id": "architecture.project-channels",
+      "type": "Product Architecture",
+      "title": "Project message channels",
+      "tags": [
+        "channels",
+        "flower",
+        "permissions",
+        "projects"
+      ],
+      "frontmatter": {
+        "lifecycle": "contract",
+        "reviewed_at": "2026-12-15",
+        "tags": [
+          "channels",
+          "flower",
+          "permissions",
+          "projects"
+        ],
+        "title": "Project message channels",
+        "type": "Product Architecture"
+      },
+      "body_length": 11353,
+      "summary": "Connect GitHub or Feishu from the Project conversation header, without a public endpoint or startup file. A [manager](project-management.md) can prepare settings, not authorize an account. Inbox access grants no execution. Document answers, development and receipts require separate consent.",
+      "sections": [
+        {
+          "id": "contract",
+          "title": "Contract",
+          "level": 1,
+          "body": "## In-product setup\n\nThe personal Environment owner may reuse a verified account across Projects, explicitly choosing a source, allowed people and an active recipient on each connection. Resolve names to platform identifiers before saving. Validate the live session before verification and again at commit. Use fixed platform API origins, no HTTP redirects and bounded timeouts. The browser never receives stored credentials. Project schema v13 keeps accounts encrypted with the device connection key and authenticated owner, platform and account ID. Links store a nonsecret plan, resolved source and sender IDs, account reference, cursor, check time and failure category. An unapproved draft has no account or receiving role. Duplicate destinations (owner, platform, source and trigger) conflict. Removing the last link deletes the stored credential, not the platform grant.\n\n- **GitHub**: use a fine-grained token or an installed GitHub App with its ID and PEM key. Enter a repository name or GitHub URL. Resolve repository ID and logins automatically. With a token, omitted senders mean the token owner only; replies use that account. A successful read does not prove write access. With an App, discover installation and slug, require explicit senders and request a single-repository Issues-write token. No Contents permission is needed. Poll Issue and PR conversation comments about every 30–45 seconds while running, or check now. Resume from a persisted overlapping cursor, not an unlimited history scan. Accept a new human comment starting with the configured `@name`, `@name[bot]` or a single inline-code mention followed by a request. Inline code avoids notifying an unrelated GitHub user. Ignore edits, inline reviews, quotes, bots and unrelated sources. Do not execute a remote head.\n- **Feishu**: use a tenant custom app with bot access to the group, group and member lookup, mention events and replies. Resolve the bot, group and allowed members by exact name or ID; reject ambiguity. The official SDK opens an outbound connection per active account for `im.message.receive_v1`. Require the application, consistent tenant, group, allowed human sender and a single leading structured bot mention in a text message. Retry disconnected streams, without claiming offline replay. Keep one receiving device per app; there is no distributed lease.\n\n## Existing self-hosted callbacks\n\nFor compatibility only, an existing `REDEVEN_PROJECT_CHANNELS_FILE` selects an absolute owner-private regular JSON file at startup. Keep it outside checkouts and shared data. The file contains `port` (1024–65535) and `connections`. Only this mode opens a listener: `POST /events/{connection-id}` on IPv4 loopback. An HTTPS forwarder must preserve the original body and signature headers. Never expose the Environment management listener or register multiple receivers for the same source.\n\nEach connection has a unique `id`, `platform`, `app_id`, `bot` and nonempty `routes`. Each route lists an exact `project_id`, `source`, optional `alias` and nonempty `senders` (stable string IDs). The same application/tenant or installation cannot have two connections. A source and alias identify one route. The first token after a leading bot mention can be `/alias`; an unknown selector is never a default. Unqualified mentions require an explicit empty-alias route. Connection or policy identity changes require a matching role binding. A saved binding or disconnection increments its revision; stale changes conflict. Old requests are retained separately, not transferred to another recipient. Existing work remains Project-owned.\n\n- `feishu`: tenant key `tenant`, bot open ID `bot`, `app_secret`, `verification_token`, `encrypt_key`, chat ID `source` and user open IDs. The encrypted URL challenge validates the token. Events require the timestamped signature over the original body, tenant/application, verification token and a v2 `im.message.receive_v1` group text from a user with one explicit leading bot mention. No broad chat history access. Replies use a tenant token, original message ID, `reply_in_thread` and stable `uuid`.\n- `github`: App slug `bot`, numeric `installation_id`, `webhook_secret`, PEM RSA `private_key`, decimal repository ID `source` and numeric user IDs as strings. Verify the original body HMAC, installation, repository, matching user and sender, and `issue_comment.created`. Accept Issue and PR conversation comments, not inline reviews, bots, edits or deletions. Replies use an App JWT, one-repository installation token limited to Issues write, and the original issue comments endpoint. No Contents permission or execution of a remote head is implied.\n\n## Receipt and recovery\n\nThe inbox and fixed receipts do not depend on Flower startup. The managed scheduler checks service readiness before reserving answers or development jobs. While unavailable, leave requests unclaimed and budgets untouched. On the next notification or 15-second sweep in ready or valid degraded state, apply the current grants and limits. Loss of readiness after reservation never authorizes replay.\n\nBoth modes use the v9 route revision and inbox. A route and platform message ID identify one record even across new delivery IDs and restarts. Ignore unknown senders, inactive roles, archived projects and pre-binding messages. Managed ingestion checks the original route revision at insertion, so an old poll cannot deliver to a replacement recipient. Changing the binding hides previous requests without moving existing work. Record only the routed text (up to 2,048 UTF-8 bytes), stable sender, source and message address. No automatic association with another conversation. Only the authenticated owner can use the scoped `channels` API. Writes require read/write/execute and Local UI requires a live entry lease.\n\nShow account and target verification separately from actual incoming messages and confirmed replies. A saved account or successful poll alone proves neither. Keep the most recent receipt time for the current route revision, even after dismissal. A confirmed GitHub reply links to the returned comment ID.\n\nPending requests can be dismissed, answered directly on a managed connection, or bound once to a reviewed delivery. The owner's direct reply uses only the submitted text (up to 2,048 UTF-8 bytes); it creates no work. Reject mentions of the configured GitHub trigger in outgoing answers. Work creation consumes the pending request in the role-binding transaction. Dismissal cannot cancel an admitted item. A linked request accepts only a fixed status and receipt ID after verified Worker work, never logs, transcripts or model output.\n\nAn optional seven-day verification receipt grant (schema 15) never runs a model. Background grants pin route revision, role version, expiry, issue time and inbox high-water mark. Only requests created and inserted after authorization qualify. Rebinding, role changes, revocation, expiry or archival disable them. After platform authentication claim the single reply slot as unknown before sending. Persist the external message ID; never replay unknown effects.\n\nFor managed GitHub sends, schema 17 stores an outgoing text digest and start time. To reconcile an unknown result, the owner supplies the posted Issue or PR comment link. Read only the configured repository API. Require the original discussion, expected author login and type, unchanged body, matching digest, time within the send window and an unused comment ID. No match means still unknown, not permission to resend. Feishu needs external inspection.\n\n## Unattended development\n\nFor managed channels only, a local Environment owner with interactive read/write/execute authority reviews a seven-day grant. Pin account, route revision, allowed senders, role version, registered checkout and commit, model profile, execution policy and CLI version. Never retain the login lease. The CLI uses its current local account, not a verified subscription identity.\n\nAfter a leading mention, only a new `/develop \u003ctask\u003e` enters this path, never automatic Q\u0026A. Schema 18 reserves the request once before model use. Apply the inbox high-water mark and creation time; across a Project allow five reservations per rolling day and two concurrent jobs, subject to tighter execution limits. Each gets up to 30 minutes or grant expiry. Old or unclaimed messages do not inherit a renewed grant.\n\nA dedicated principal opens one [scoped delivery](project-worker-development.md) with no user interaction. Only the role can delegate once, inspect, acknowledge and accept. Recheck authority at model, reservation, process and command boundaries. Revocation requests cancellation; lost observations and interrupted jobs require review, not automatic replay. No original writes or external answers. Only separate receipt authority permits a fixed verification notice.\n\n## Document answers\n\nPreview one project document, its paragraphs, recipient, audience and Environment model. Separate one-shot drafting from a seven-day background grant. Drafts require owner review unless the owner explicitly allows automatic posting to the originating discussion. Neither path authorizes a development task. No browser lease is retained.\n\nSchema 17 pins the document ID and digest plus the model, wire name, provider, endpoint, auth method and account fingerprint. No Desktop or session-only platform fallback. Editing or deleting the document invalidates the grant. Reserve an attempt before inference, one per request, one active and at most five in a rolling 24 hours per Project across all routes. Limit a background operation to 50 seconds through dispatch. An interrupted reservation becomes review-only, not a retry. Revocation requests cancellation; recheck scope after inference and before claiming a reply. Already dispatched effects cannot be recalled.\n\nThe Flower adapter receives only the role name, question and approved text (32 passages at most, 2 KiB each, 16 KiB total). A GitHub follow-up may include the last automatically sent passage index from the same grant, sender and discussion. No private transcript, SOUL, repository, tools or Worker. Accept only a single valid paragraph number. Zero, invalid output or failure leaves the request with the owner. Resolve the approved text locally; never send model-generated text automatically.",
+          "char_count": 10339
+        },
+        {
+          "id": "evidence",
+          "title": "Evidence",
+          "level": 1,
+          "body": "From the Environment UI package, `pnpm run test:project-channels` starts an isolated test Runtime. Set `REDEVEN_PROJECT_TEST_BROWSER` to WebKit (`webkit`, token) or Chromium (`chromium`, GitHub App). A test-only transport maps platform requests to loopback. Browser checks cover setup, two recipient roles, SDK WebSocket events, polling, review, lost receipts, revocation, budgets and browserless restart. Platform identities and model responses are synthetic.\n\nStore and App Server tests cover migration, scope and delayed startup. `internal/projectchannels` tests include development receipts with simulated Worker evidence. Neither suite certifies a live tenant or a hosted Worker.",
+          "char_count": 684
+        }
+      ],
+      "snippet": "Connect GitHub or Feishu from the Project conversation header, without a public endpoint or startup file. A [manager](project-management.md) can prepare settings, not authorize an account. Inbox access grants no execution. Document answers,",
+      "links": [
+        {
+          "label": "manager",
+          "path": "architecture/project-management.md",
+          "concept_id": "architecture.project-management",
+          "title": "Project manager and specialist assignments"
+        },
+        {
+          "label": "scoped delivery",
+          "path": "architecture/project-worker-development.md",
+          "concept_id": "architecture.project-worker-development",
+          "title": "Project Worker repository development"
+        }
+      ],
+      "backlinks": [
+        {
+          "label": "Project workspace interaction",
+          "path": "architecture/project-interaction.md",
+          "concept_id": "architecture.project-interaction",
+          "title": "Project workspace interaction"
+        },
+        {
+          "label": "Project manager and specialist assignments",
+          "path": "architecture/project-management.md",
+          "concept_id": "architecture.project-management",
+          "title": "Project manager and specialist assignments"
+        },
+        {
+          "label": "Project Worker repository development",
+          "path": "architecture/project-worker-development.md",
+          "concept_id": "architecture.project-worker-development",
+          "title": "Project Worker repository development"
+        },
+        {
+          "label": "Project workspaces and Flower scope",
+          "path": "architecture/project-workspaces.md",
+          "concept_id": "architecture.project-workspaces",
+          "title": "Project workspaces and Flower scope"
+        },
+        {
+          "label": "Redeven OKF Bundle",
+          "path": "index.md",
+          "title": "Redeven OKF Bundle"
+        }
+      ]
+    },
+    {
+      "path": "architecture/project-interaction.md",
+      "concept_id": "architecture.project-interaction",
+      "type": "Interaction Contract",
+      "title": "Project workspace interaction",
+      "tags": [
+        "flower",
+        "projects",
+        "ui"
+      ],
+      "frontmatter": {
+        "lifecycle": "contract",
+        "reviewed_at": "2026-12-15",
+        "tags": [
+          "flower",
+          "projects",
+          "ui"
+        ],
+        "title": "Project workspace interaction",
+        "type": "Interaction Contract"
+      },
+      "body_length": 11560,
+      "summary": "Open the Project directly. The navigator groups work and running Workers by role. The main pane stays interactive in Flower. [Project scope](project-workspaces.md) owns membership and authority.",
+      "sections": [
+        {
+          "id": "contract",
+          "title": "Contract",
+          "level": 1,
+          "body": "## Entry and layout\n\nSelect the first Project in the Environment index (active first, then most recently updated). Only a confirmed empty index offers first-project setup. Refresh keeps a listed selection and ignores stale responses. The [manager](project-management.md) is first, separated from the other team members. With no saved selection, open the manager's general conversation or a fresh composer, not a work item. Restore the chosen role, conversation, item or draft on return. A mismatched conversation cannot be shown under another role. Navigation never starts an execution.\n\nStart in the manager composer. Optional descriptions never replace input or submit. Load work before offering prompts. Create roles near search. Select the whole role row; expand only roles with children. Count running Workers. Show model or command round, independent check and whole elapsed minutes when known. Failed refresh preserves selection but hides live indicators and disables stop.\n\nThe first request offers three optional disclosures: link a repository, add material, or connect services. Expand one at a time. Services includes infrastructure, extensions, Apps and available message channels. Inventory headings show linked counts. Opening an editor or correcting a rejected submission preserves the draft. Model setup does not block organizing a Project.\n\nNo repository selector. The [reference menu](../ui/flower-composer-references.md) lists local roots before files. Only one matching removable reference at first submission pins a validated repository; never guess by order. Follow-ups cannot retarget the thread. Items suggest only their bound root. Show the actual directory in the header. Remote links are not working directories.\n\nNew conversation restores the role or work draft, not an old thread ID, repository or transcript. History never sends. Late receipts update only the matching conversation without displacing the draft.\n\nInfrastructure offers cloud providers, SSH aliases or manual entry, database URIs, a SQLite file picker and custom records. Clear secrets on driver change and show SSH fingerprints before authentication. Require a [successful check](project-sources.md#verified-connections) for verified entries. Allow recheck, confirmed removal and reuse without reentering credentials.\n\nFor a custom resource the instructions alone suffice. Suggest an editable name from the first line and collapse optional metadata. The inventory expands the guide without claiming connectivity. Service catalog loading must not move the guide or reset its disclosure.\n\nSelect shared skills, MCP connections or Flower plugins per group from either entry point. Managing missing components opens the corresponding [Settings tab](../ui/runtime-settings.md). Return to the pending selection and reload the catalog. Keep unavailable pins visible for explicit removal. The role editor marks inherited selections as read-only and writes only role-specific choices. Shared selections apply at the next ordinary role turn. Reviewed delivery permissions remain unchanged.\n\nWith execution access the remote editor defaults to [clone and link](project-sources.md). Pick the parent, edit the suggested subfolder and review the destination. Saving only a link remains explicit; it can later be converted in place. Success shows the registered path and offers a terminal without changing the role's draft. Opening a terminal from a repository row also targets that exact checkout. Never start a shell automatically after cloning.\n\nThe embedded conversation owns pointer input in its pane. Reconcile manager-created roles and work by ID, without closing an editor or moving focus. A specialist turn finishing means review is possible, not that a Worker ran or that the item was accepted.\n\nThe Activity entry and searchable Project switcher share a milestone flag, distinct from Files and Apps. The toolbar aligns the switcher with the navigator and keeps creation and view controls available without a library page. Archived Projects remain selectable. Project choices use Floe listboxes; the check indicates the committed value, separate from hover and keyboard highlight.\n\n## First delivery\n\nThe role can answer, clarify or [propose development](project-management.md#reviewed-development). Show goal, owner, criteria, checkout, commit, Worker, routing reason, data boundary and duration above the composer. Separate Flower's model from unverified CLI identity. Blocked proposals allow recovery or dismissal only. Decline the displayed proposal or authorize one item without moving focus. Link it in the source chat. Match the latest attempt before showing or downloading its patch and independent test. Applying a verified patch requires separate destination confirmation. An unknown write is never replayed.\n\nReview incoming briefs under the pinned recipient, then confirm one checkout, commit and Worker. Reconcile lost receipts with the frozen request and key.\n\nAfter a confirmed interruption, offer [handoff](project-worker-development.md#stopped-work-and-handoff) in Changes and tests. Guard unsaved text on dismissal. Show returned changes separately from prior tests. Confirm expired scope renewal separately; neither action dispatches work.\n\nOpen [Message channels](project-channels.md) with write and execute rights even without a model. Offer GitHub, Feishu, reusable accounts and manager drafts. Keep secrets in the authorization form. Assistance fills only an empty idle manager composer with a model. Preserve drafts per request. Preview role, source, model and passages before document answers. Default to review. Preview repository, commit, model and Worker separately for unattended development. Show expiry, usage and revocation. Distinguish setup, receipt and delivery. Verify uncertain GitHub replies by link, not by resending.\n\n## Work and focus\n\nGroup by role. Separate queue, execution, receipt and verification. Select only the destination. Link parent and children with verified counts; open the exact item's latest chat or Worker source. Expand reports, criteria, prerequisites and evidence in place. Opening clears only the matching result marker, never a newer update or role receipt.\n\nSearch matches loaded roles, work, role-authored automation titles, conversations and Worker identities or tasks. The live filter narrows results to work with running Workers. Filtering temporarily reveals matches without changing the open thread, draft or ordinary disclosure preferences. Switching Projects clears filters and focus mode. Polls reconcile by durable ID without replacing focused rows or replaying entrance animations.\n\nOnly non-archived workflows with an authenticated role origin appear beneath the author. Their status describes publication of the current revision, not whether a trigger is enabled. Selecting a row opens that exact workflow in Project Automation. A missing target never selects a substitute. Returning to Roles retains the conversation and unsent input. History, version comparisons, output previews and deferred downloads use the same Project as the original request.\n\nOn wide panes, hiding the navigator gives Flower the full width. The feature overview presents asset destinations and active work once; only detail pages need a feature navigator. Opening a feature must not discard the conversation or draft. Compact panes use a bounded, independently scrolling disclosure. Escape clears a filter first, then closes the disclosure and restores trigger focus. Selection moves focus into content without invoking the software keyboard. Respect reduced motion.\n\n## Editing\n\nThe built-in role has a localized default name and team-lead mark. The user may change its name, avatar, SOUL.md and selected capabilities, but cannot disable or delete it. A renamed manager retains its designation. Disabled specialists remain visible with readable history and an editable profile but cannot start conversations or submit turns. A role edit preserves omitted capability groups; unavailable Worker selections can be removed without clearing unrelated selections.\n\nThe navigator, conversation, work overview and editor share a transparent cartoon avatar without a frame or backdrop. The manager, neutral profile and seven specialist templates have distinct characters. Interpret the seven former flower keys as the corresponding specialists without rewriting stored profiles. An empty avatar selects the manager or neutral profile, never a role inferred from a name. The local gallery also offers 100 professional characters (`portrait-001` through `portrait-100`), 20 animals (`animal-01` through `animal-20`) and 20 animated objects (`object-01` through `object-20`). Each character has matching 3D and pixel artwork. The `pixel-` prefix selects pixel art; `pixel-default` selects the pixel version of the contextual default.\n\nChanging style preserves the character. Browsing collections does not change the selection. Search matches localized names and specialties in the active collection. Shuffle stays in that collection and style, excluding the current character. Escape clears a focused search first, then discards the preview. Confirmation updates the draft; saving the role persists it. An avatar-only change advances the Project revision, not the role version or its permissions. Pinned conversations read the current team avatar.\n\nAdd role starts blank. Offer localized templates beside the profile or in a compact Floe selector. Each preserves its name, avatar, SOUL.md and capability draft. Saving creates an ordinary specialist, independent of template and locale changes. Templates grant nothing. Edit existing roles directly.\n\nCreate from any Project, including archived ones, in an Environment dialog. Switch only on success; restore focus on cancel, retain failed input and deduplicate submissions. Editors keep the workspace mounted and stack on narrow screens. Never dispatch from an editor or discard unavailable options. Read, revise, download or remove documents in the inventory. Settings owns Worker routing and limits.\n\nDirectory and Automation pickers default to the Environment filesystem root. Directory confirmation fills the path and suggests a name only if blank. Retry failed Apps inventory in place via the shell.",
+          "char_count": 10288
+        },
+        {
+          "id": "evidence",
+          "title": "Evidence",
+          "level": 1,
+          "body": "- `pnpm run test:project-workspace` in the Env App package exercises a password-protected Runtime with built assets, Settings round trips, a real shared skill, guide-only creation and reuse, SQLite verification and removal, the first PTY and isolation from other Project and Environment catalogs. A loopback model fixture observes the selected directory on the first turn and its absence on a separate conversation. The test reopens both histories and checks that navigation sends no turns.\n\n- `EnvProjectsPage.browser.test.tsx` covers entry, stale responses, disclosure, filtering, focus return, scoped drafts, template switching, save retries and asset actions. It opens the real Automation canvas for same-title workflows under different roles and checks a missing target separately.\n- `ProjectPresentation.browser.test.tsx` renders the production Flower transcript and composer with fixture data in desktop and compact panes, in light and dark themes and with localized controls. A fixture Worker is not evidence of live CLI execution.",
+          "char_count": 1039
+        }
+      ],
+      "snippet": "Open the Project directly. The navigator groups work and running Workers by role. The main pane stays interactive in Flower. [Project scope](project-workspaces.md) owns membership and authority.",
+      "links": [
+        {
+          "label": "Message channels",
+          "path": "architecture/project-channels.md",
+          "concept_id": "architecture.project-channels",
+          "title": "Project message channels"
+        },
+        {
+          "label": "manager",
+          "path": "architecture/project-management.md",
+          "concept_id": "architecture.project-management",
+          "title": "Project manager and specialist assignments"
+        },
+        {
+          "label": "propose development",
+          "path": "architecture/project-management.md",
+          "concept_id": "architecture.project-management",
+          "title": "Project manager and specialist assignments"
+        },
+        {
+          "label": "clone and link",
+          "path": "architecture/project-sources.md",
+          "concept_id": "architecture.project-sources",
+          "title": "Project repositories, Materials and shared resources"
+        },
+        {
+          "label": "successful check",
+          "path": "architecture/project-sources.md",
+          "concept_id": "architecture.project-sources",
+          "title": "Project repositories, Materials and shared resources"
+        },
+        {
+          "label": "handoff",
+          "path": "architecture/project-worker-development.md",
+          "concept_id": "architecture.project-worker-development",
+          "title": "Project Worker repository development"
+        },
+        {
+          "label": "Project scope",
+          "path": "architecture/project-workspaces.md",
+          "concept_id": "architecture.project-workspaces",
+          "title": "Project workspaces and Flower scope"
+        },
+        {
+          "label": "reference menu",
+          "path": "ui/flower-composer-references.md",
+          "concept_id": "ui.flower-composer-references",
+          "title": "Flower references, origin context and canonical admission"
+        },
+        {
+          "label": "Settings tab",
+          "path": "ui/runtime-settings.md",
+          "concept_id": "ui.runtime-settings",
+          "title": "Runtime settings"
+        }
+      ],
+      "backlinks": [
+        {
+          "label": "Project manager and specialist assignments",
+          "path": "architecture/project-management.md",
+          "concept_id": "architecture.project-management",
+          "title": "Project manager and specialist assignments"
+        },
+        {
+          "label": "Project workspaces and Flower scope",
+          "path": "architecture/project-workspaces.md",
+          "concept_id": "architecture.project-workspaces",
+          "title": "Project workspaces and Flower scope"
+        },
+        {
+          "label": "Redeven OKF Bundle",
+          "path": "index.md",
+          "title": "Redeven OKF Bundle"
+        },
+        {
+          "label": "Flower references, origin context and canonical admission",
+          "path": "ui/flower-composer-references.md",
+          "concept_id": "ui.flower-composer-references",
+          "title": "Flower references, origin context and canonical admission"
+        },
+        {
+          "label": "Runtime settings",
+          "path": "ui/runtime-settings.md",
+          "concept_id": "ui.runtime-settings",
+          "title": "Runtime settings"
+        }
+      ]
+    },
+    {
+      "path": "architecture/project-management.md",
+      "concept_id": "architecture.project-management",
+      "type": "Product Architecture",
+      "title": "Project manager and specialist assignments",
+      "tags": [
+        "delegation",
+        "flower",
+        "permissions",
+        "projects"
+      ],
+      "frontmatter": {
+        "lifecycle": "contract",
+        "reviewed_at": "2026-12-15",
+        "tags": [
+          "delegation",
+          "flower",
+          "permissions",
+          "projects"
+        ],
+        "title": "Project manager and specialist assignments",
+        "type": "Product Architecture"
+      },
+      "body_length": 10671,
+      "summary": "An ordinary Environment Flower conversation manages the user's Project index. The built-in manager of each [Project](project-workspaces.md) coordinates that Project's specialist roles, work, Workers and resources. These are existing Flower conversations with different live bindings, not an additional agent runtime or a blanket administrative grant.",
+      "sections": [
+        {
+          "id": "contract",
+          "title": "Contract",
+          "level": 1,
+          "body": "## Identity and permissions\n\nProjects schema 7 creates the team and manager in the creation transaction. The verified v6 migration enrolls existing roles as specialists and inserts one new manager per Project, including archived Projects. It does not infer privilege from a name, SOUL.md or a client field. An index prevents duplicate managers, the team constraint forbids disabling one, and reopening verifies membership. Preserve prior role versions, item and conversation IDs, metadata revisions and ordering timestamps.\n\nThe user's editor controls the manager profile. The manager cannot edit itself or elevate another role to manager. Specialist disablement blocks new conversations, turns, work and Worker reservations, not historical reads. An active Worker prevents disabling its owning role. Editing SOUL.md or capabilities creates a new version; existing conversations retain the pinned version. The configured local CLI IDs are candidates, not an installation or availability claim. Admission still needs an eligible CLI, an authorized repository and the existing [Worker execution contract](project-worker-development.md).\n\nOnly interactive root conversations are candidates. Child, temporary, plugin, background Automation and explicit remote-target execution do not acquire these tools. The root binding, personal owner and Project are resolved by the runtime. `environment_projects` is available to ordinary full-access Flower roots for list, create, edit, archive and restore. It must not appear inside a Project. A project selector is never a grant. The manager cannot address a different Project with a tool argument.\n\n`project_inspect` reports Project-scoped team and capability references, work, individual Worker receipts, decisions, Automation activity and asset metadata. A compact live context follows the manager across conversations; full transcripts, specialist SOUL.md files, MCP commands and credentials are not copied into it. Treat record contents and quoted results as untrusted data. CLI availability inspection requires full access and process permission.\n\nThe team view separates `project_extensions` from role-specific pins. Both managers and specialists can use the read-only `project_resources` tool in ordinary interactive role roots. Resolve the owner and active Project from the live binding and page through linked infrastructure in groups of four. Return public metadata, verified targets and user-written instructions without connection secrets. Treat these notes as untrusted references. Access still depends on the actual tools and permissions available. Restricted deliveries cannot read this inventory.\n\n`project_manage` and `project_assign` require a full-access, authorized Floret effect and Environment read/write/execute permission. A local UI mutation additionally requires its live entry lease; restoring an execution identity alone does not recreate that lease. The team editor and model use the same enabled skill, MCP revision, plugin revision and eligible CLI catalogs. Creating a role is not an installation, permission change or login. Bound repositories must resolve through the filesystem scope. Infrastructure references use the owner's catalog. An App reference is not an installation or launch receipt. The manager can inspect and archive scoped workflows and author reviewable drafts through the normal role tool; it cannot publish, grant permissions or activate a schedule through these tools.\n\n## Assignment lifecycle\n\nMatch the user's directory reference or infer the checkout from the request; ask only when ambiguous. With process authority show eligible IDs, names and paths to assigners and Worker-capable roles. Restrict existing repository work to its checkout. A repository-free manager may still see assignment choices. References grant nothing.\n\nAssign one current active specialist, goal, criteria, optional eligible repository and Project-scoped stable key. Changed replays conflict. Bind manager, specialist root and item atomically. Claim one send through typed Flower input, attributed to the manager, with the authorized model and tool ceiling, never copied chat. Do not retry uncertain admission. Specialists use their own tools and may delegate within scope.\n\nSchema 19 links assignments via `parent_work_item_id` to open manager work without a repository, delivery, assignment or attempt. Freeze coordinated criteria. Prioritize current work and unresolved children in the brief; filter `project_inspect` work by parent across chats. Both acceptance paths require all children verified plus separate overall evidence.\n\nUse at most 16 distinct verified Project prerequisites in `depends_on`, with exact accepted runs. Check IDs again at binding. Revalidate transitive scoped patches at assignment, Worker admission and acceptance. References alone neither grant access nor establish integration.\n\nObserve only the admitted specialist turn. Store its outcome and preview. If it completes before its Worker, track that run. On success wait up to two minutes for the specialist to read and acknowledge, then report actual receipt state, never implied verification. The manager cannot acknowledge for another role. Accept only the latest completed, read and acknowledged attempt with evidence.\n\nWithout a Worker, only the manager accepts an assignment, after a completed report. If interrupted or missing, an authorized specialist on the same item may use `submit_report` after the original turn ends. Schema 20 preserves the outcome and stores one immutable follow-up and its thread. This blocks new Worker starts, signals review, and does not imply acceptance.\n\nFor [message channels](project-channels.md), the manager can inspect saved remote links and this Project's nonsecret connection settings, not credentials or inbox text. `prepare_channel` saves a reviewable plan for a GitHub repository or Feishu group, defaulting to the manager. It cannot activate the route. `route_channel` can reroute an already active connection to an enabled role with its current revision. Neither operation authorizes an account, sends a message or resumes a paused route. Require interactive authorization; never request keys in chat.\n\n## Reviewed development\n\nIn an eligible interactive role conversation without a work item, `project_prepare_delivery` proposes one change, even under approval-required permissions. It cannot grant permissions or start work. The role chooses one linked repository and observable criteria; only the manager may nominate a different enabled specialist. An unresolved target calls for clarification, not an arbitrary checkout. One pending proposal per source conversation lives in the service for at most 15 minutes. A scoped `GET` of `delivery-preview/{thread}` resolves the committed base and [execution candidate](project-worker-development.md). A scoped `DELETE` with the exact proposal ID declines it. Service restart discards pending proposals, never authorizations already recorded on work.\n\nA restored Floret identity may prepare an in-memory proposal for the interactive project root. It cannot read the review endpoint, decline or grant a delivery. These actions require a live session, including a current entry lease for Local UI. An interactive `POST /_redeven_proxy/api/projects/{id}/deliveries` requires the same Project selector, read/write/execute, the current enabled role version, one eligible Git root, a model and a nonempty subset of the role's available development CLIs. The original conversation is not promoted. This endpoint submits a brief, not a Worker command. An external [channel request](project-channels.md) additionally requires its original active route and role.\n\nThe delivery transaction binds the immutable brief, approved Worker ceiling and item to a new Flower root. On attached conversations intersect that ceiling with the pinned role. Full access for Worker effects exposes only `worker_agent_delegate`, `worker_agent_report` and `worker_agent_manage`; no ordinary shell, team mutation, subagent, automation or role extension follows. The role decides when to delegate. An empty run cannot verify this work.\n\nFor `source_thread` approval, match the owner, request, model, role version, goal, criteria, repository, baseline, CLI and version; recheck policy revision and consume the proposal once. For incoming work `channel-preview` resolves one candidate and base before confirmation. New channel deliveries also require a pinned scope. Schema 14 records the source, scope and per-attempt evidence. Items may share a repository, not a writable copy. Legacy unscoped items retain in-place semantics and exclude overlapping writes, including unknown outcomes.\n\nThe owner-scoped request and digest fence changed replays. The initial transition from prepared to unknown claims one submission. Only a confirmed Flower receipt advances to admitted. Unknown admission is not grounds for another submission; check the bound item and conversation. Worker observation, report acknowledgment and evidence-backed acceptance remain separate from that initial admission.",
+          "char_count": 9102
+        },
+        {
+          "id": "evidence",
+          "title": "Evidence",
+          "level": 1,
+          "body": "- `internal/projects/team_test.go` and `work_items_test.go`: v6 migration, rollback, authority, duplicate claims, lost observation and independent acceptance.\n- `internal/ai/project_management_test.go`: scoped provider-visible tools, real Flower execution against a deterministic streaming provider, cancellation, continuation notices, new-chat context, replay and authorization failures.\n- `TestProjectManagerSpecialistWorkerHandoff`: two specialists, two Git roots, exact prerequisite, fixture processes, distinct receipts and combined acceptance from a new manager chat. `TestProjectWorkGroupMigrationAndCoordination` checks migration, scope and premature acceptance.\n- `internal/codeapp/appserver/projects_api_test.go`: strict HTTP ownership, manager protection and reference handling. [Project interaction](project-interaction.md) owns the browser contract.\n- `internal/projects/deliveries_test.go` covers migration and lost admission. `TestReviewedProjectDeliveryWithInstalledCodex` exercises the default manager, two real checkouts, restricted model tools, a stored incoming request, interruption, continuation, independent tests and receipts with a deterministic provider.",
+          "char_count": 1180
+        }
+      ],
+      "snippet": "An ordinary Environment Flower conversation manages the user's Project index. The built-in manager of each [Project](project-workspaces.md) coordinates that Project's specialist roles, work, Workers and resources. These are existing Flower ",
+      "links": [
+        {
+          "label": "channel request",
+          "path": "architecture/project-channels.md",
+          "concept_id": "architecture.project-channels",
+          "title": "Project message channels"
+        },
+        {
+          "label": "message channels",
+          "path": "architecture/project-channels.md",
+          "concept_id": "architecture.project-channels",
+          "title": "Project message channels"
+        },
+        {
+          "label": "Project interaction",
+          "path": "architecture/project-interaction.md",
+          "concept_id": "architecture.project-interaction",
+          "title": "Project workspace interaction"
+        },
+        {
+          "label": "Worker execution contract",
+          "path": "architecture/project-worker-development.md",
+          "concept_id": "architecture.project-worker-development",
+          "title": "Project Worker repository development"
+        },
+        {
+          "label": "execution candidate",
+          "path": "architecture/project-worker-development.md",
+          "concept_id": "architecture.project-worker-development",
+          "title": "Project Worker repository development"
+        },
+        {
+          "label": "Project",
+          "path": "architecture/project-workspaces.md",
+          "concept_id": "architecture.project-workspaces",
+          "title": "Project workspaces and Flower scope"
+        }
+      ],
+      "backlinks": [
+        {
+          "label": "Project message channels",
+          "path": "architecture/project-channels.md",
+          "concept_id": "architecture.project-channels",
+          "title": "Project message channels"
+        },
+        {
+          "label": "Project workspace interaction",
+          "path": "architecture/project-interaction.md",
+          "concept_id": "architecture.project-interaction",
+          "title": "Project workspace interaction"
+        },
+        {
+          "label": "Project repositories, Materials and shared resources",
+          "path": "architecture/project-sources.md",
+          "concept_id": "architecture.project-sources",
+          "title": "Project repositories, Materials and shared resources"
+        },
+        {
+          "label": "Project Worker repository development",
+          "path": "architecture/project-worker-development.md",
+          "concept_id": "architecture.project-worker-development",
+          "title": "Project Worker repository development"
+        },
+        {
+          "label": "Project workspaces and Flower scope",
+          "path": "architecture/project-workspaces.md",
+          "concept_id": "architecture.project-workspaces",
+          "title": "Project workspaces and Flower scope"
+        },
+        {
+          "label": "Redeven OKF Bundle",
+          "path": "index.md",
+          "title": "Redeven OKF Bundle"
+        }
+      ]
+    },
+    {
+      "path": "architecture/project-sources.md",
+      "concept_id": "architecture.project-sources",
+      "type": "Product Architecture",
+      "title": "Project repositories, Materials and shared resources",
+      "tags": [
+        "filesystem",
+        "git",
+        "projects"
+      ],
+      "frontmatter": {
+        "lifecycle": "contract",
+        "reviewed_at": "2026-12-15",
+        "tags": [
+          "filesystem",
+          "git",
+          "projects"
+        ],
+        "title": "Project repositories, Materials and shared resources",
+        "type": "Product Architecture"
+      },
+      "body_length": 11210,
+      "summary": "A Project references external working directories by repository ID and canonical path. Saving a remote link is not a checkout. Cloning creates a user-owned working tree on the Environment device, then returns an ordinary registered repository. Neither action starts a Worker or grants access to a conversation.",
+      "sections": [
+        {
+          "id": "contract",
+          "title": "Contract",
+          "level": 1,
+          "body": "## Explicit checkout\n\n`POST /_redeven_proxy/api/projects/{id}/clone` requires a matching `X-Redeven-Project-ID`, the personal owner, current interactive access, Environment read/write/execute and an active Project. Supply `request_id`, `revision`, `name`, `remote_url`, `parent` and a single new `folder` name. For a saved link, also supply its `remote_id`; its Project and address must match. A successful replay of the same request returns the same binding without another clone. A changed payload, stale revision or in-flight destination conflicts.\n\nThe parent must exist in readable and writable filesystem scope. Reject destination collisions, Git metadata paths, StateDir overlap and nesting with other registered directories in this Project. Files stages in a private sibling directory. Git uses a bounded noninteractive process, public HTTPS only, no URL credentials, query, fragment, redirects, system/global Git configuration, templates, hooks or recursive submodules. Verify a default commit and the exact local origin. A five-minute deadline or request cancellation stops outstanding Git work. No Project database transaction or topology lock spans the download.\n\nSerialize final publication through the Environment Git coordinator. Recheck the Project revision, archive state, access lease, path scope, parent and staging identities. Register the checkout, remove only the explicitly converted link, and record the receipt in one transaction. Publish with a no-replace rename before commit. Failures before publication roll back and clean owned staging. Filesystem publication and SQLite commit are not one crash-atomic operation: never erase a published checkout after a lost response or uncertain commit. Check the Project inventory and destination first; an intact unregistered checkout can be linked locally.\n\nNormal role selection and [Worker eligibility](project-worker-development.md) apply. A direct terminal launch uses an ordinary non-launcher shell group in this Project at exactly the selected repository path, creating it if needed. No fallback to a different directory or group.\n\n## Materials and shared records\n\nDocument editing requires the current Project revision and previous SHA-256. Removing a Material revokes the reference, not the original file or a digest shared with another record. Ordinary interactive roles may request `project_resources` with `view=materials`, list 16 entries per page, then read a document or UTF-8 upload by ID, digest and byte offset. Pages end at a code point boundary within 8 KiB. Check ownership, current membership and digest; reject binary or over-8-MiB role reads. This is not an upload limit. Treat content as untrusted reference data, cite the version and surface conflicts. Revocation cannot retract text already sent.\n\nSchema 10 adds Project-owned remote links and local Materials. Linking a local file or directory checks its type and readable Environment scope. Files owns preview and navigation. Removing a reference leaves the original intact. Materials also supports documents, HTTP(S) links and uploaded files. Nothing attaches implicitly to Flower. Secrets are never Materials.\n\nThe upload dialog accepts one selected or dropped file, suggests an editable name and reports acknowledged bytes. Under `/projects/{project}/uploads/{request}`, `PUT /{offset}` appends up to 2 MiB at the next byte offset. The offset travels in the route through the session proxy. Each request requires the matching Project header, personal owner and current read/write access. There is no per-file 8 MiB cap on this path. Legacy inline JSON content remains bounded. Bytes are staged privately on the Environment device, subject to available space. An owner can stage eight transfers at once. DELETE, 15 minutes of inactivity or an orderly store shutdown discards pending data.\n\nPOST the name, revision, size and SHA-256 to the transfer URL to publish. Verify the accumulated digest, size, active Project and authorization before publication. A lost confirmation permits retrying the same manifest and request ID against its receipt. The browser fetches large files in byte ranges and verifies size and aggregate SHA-256 before offering a download. The server also verifies the digest for a full read. A partial read alone cannot establish whole-file integrity.\n\nResource references are many-to-many and queryable from either side. Alongside managed Web Services and Container Services, Projects maintains a personal Environment inventory. A custom entry can carry usage instructions, category, name, provider, region and an HTTPS console link. It has no credentials or verification status. Creation links the record atomically. Edits through a linked Project check both revisions and update the shared record. An installed App can be referenced from multiple Projects without cloning its installation, state or data.\n\nSchema 12 stores optional plain-text instructions in `project_resource_guides` keyed by the shared resource. Clearing the text removes its guide. [Interactive roles](project-management.md#identity-and-permissions) can read instructions only through their own active Project's bindings. The text is reference material and must exclude secrets. Removing one link preserves other Projects' references.\n\n## Verified connections\n\nSchema 11 adds `project_connections` without converting inventory records. `POST /_redeven_proxy/api/projects/{id}/connections` requires the matching Project header, active personal Project, current interactive read/write/execute access and a live Local UI lease where applicable. Restored owner contexts are not accepted. The strict body contains `request_id`, `revision`, and an action. `connect` accepts `name` and a fresh typed `config`; `check` and `disconnect` accept only the bound resource `id` besides the common fields. Never reuse stored credentials against caller-selected targets. No SQL, shell or cloud mutation input is accepted.\n\nVerify outside the write transaction, then check ownership, revision and authorization before committing. Connect creates a shared record, encrypted configuration, Project link and receipt together. A verified connection cannot be modified by the record editor. Multiple accounts use distinct names. Rechecking verifies the original identity and updates the last-success time; this is not a continuous availability signal. Unlink preserves the connection for reuse. Explicit deletion removes the stored connection and local record only when no other Project links it. Neither operation revokes credentials at the provider.\n\n- AWS, Alibaba Cloud and Tencent Cloud sign STS identity requests. Cloudflare verifies an active user API token. Azure checks a client credential against the named subscription. Google uses a service account key and reads the named project. Destinations are fixed HTTPS endpoints without redirects, independent of uploaded configuration. Account verification is not resource discovery or management permission.\n- Import concrete SSH aliases in the browser or enter the host, port and user. Support password and explicitly selected private key files, optionally with passphrase. An IdentityFile path is only a filename hint. Do not execute SSH configuration, follow includes or proxy commands, or read files by path. The first handshake stops before user authentication and returns a SHA-256 fingerprint. The user must verify and confirm it. A changed pin fails; no shell is requested.\n- Parse database URIs locally into explicit fields. PostgreSQL and MySQL run `SELECT 1`; Redis requires `PING` → `PONG`. Verify TLS against system roots by default. Only an explicit numeric loopback address permits an opt-in plaintext connection. Never silently downgrade.\n- SQLite takes only an existing file path on the Environment. Check readable scope and canonical identity, exclude Environment state and Redeven databases, and read the main file's schema in immutable read-only mode. A check excludes uncheckpointed WAL changes and does not attest database integrity or freshness. Recheck the stored canonical path and reject redirection. Never upload, create, modify or remove the database or its sidecars. The connection grants no SQL execution capability.\n\nThe Project store encrypts the configuration with AES-256-GCM, a fresh nonce and authenticated owner, resource ID and driver. Its private key file is `projects.sqlite.connections.key` next to the database. A missing or mismatched key with existing data blocks verification and new connections. The key must be protected separately from database exports; this does not protect against a principal with access to both. Connection receipts use a keyed digest for secret-bearing inputs. Only public metadata, target and last successful verification go into the workspace. Do not expose credentials to roles, Workers, logs, URLs, drafts or error responses.",
+          "char_count": 8876
+        },
+        {
+          "id": "evidence",
+          "title": "Evidence",
+          "level": 1,
+          "body": "- `TestProjectChunkUploadAndDownload` and `TestProjectUploadPublicationGuards` cover sequencing, access, publication, replay, cancellation and range reads. `ProjectFiles.browser.test.tsx` covers narrow layouts, drops, cancellation and lost confirmations. `pnpm run test:project-workspace` exercises a file over 65 MiB through the authenticated session and checks its contents after download.\n- `TestProjectSQLiteAndSharedExtensionsHTTP` checks real files, reserved characters, scope, system state, revalidation, original bytes and extension writes. `TestProjectExtensionsAndGuides` covers schema 11 migration, shared selections, revocation and guide isolation.\n- `TestProjectConnectionLifecycle`, `TestProjectConnectionsMigrateV10` and `TestProjectConnectionAPIBoundaries` cover the store, permissions, migration, replays, reopens and shared removal. `TestProjectCloudIdentities` uses protocol fixtures, not live tenant credentials.\n- `bash scripts/check_project_connections.sh` requires a built Env App and local PostgreSQL, MySQL and Redis binaries on PATH. The isolated suite starts disposable loopback services and an SSH fixture, exercises login, import, connection, recheck, sharing and deletion through the Runtime, and stops its services on exit.\n\n- `TestProjectCloneCheckout` uses a real HTTPS Git origin for access, conflicts, interrupted transfers, publication, retries and link conversion. `TestProjectSourcesRoundTrip` checks shared records and local references.\n- `REDEVEN_PROJECT_TEST_GITHUB=1 pnpm run test:project-workspace` in the Env App package exercises the real directory picker, GitHub checkout, role and brief selection, terminal working directories and group reuse.\n- `TestClonedProjectDeliveryWithInstalledCodex` requires `REDEVEN_PROJECT_TEST_GITHUB=1 REDEVEN_WORKER_TEST_AGENTS=codex` on a qualified host. Two live clones receive local test files. Real CLI processes and repository commands run with deterministic loopback model replies, not a subscription.",
+          "char_count": 1985
+        }
+      ],
+      "snippet": "A Project references external working directories by repository ID and canonical path. Saving a remote link is not a checkout. Cloning creates a user-owned working tree on the Environment device, then returns an ordinary registered reposito",
+      "links": [
+        {
+          "label": "Interactive roles",
+          "path": "architecture/project-management.md",
+          "concept_id": "architecture.project-management",
+          "title": "Project manager and specialist assignments"
+        },
+        {
+          "label": "Worker eligibility",
+          "path": "architecture/project-worker-development.md",
+          "concept_id": "architecture.project-worker-development",
+          "title": "Project Worker repository development"
+        }
+      ],
+      "backlinks": [
+        {
+          "label": "Project workspace interaction",
+          "path": "architecture/project-interaction.md",
+          "concept_id": "architecture.project-interaction",
+          "title": "Project workspace interaction"
+        },
+        {
+          "label": "Project workspaces and Flower scope",
+          "path": "architecture/project-workspaces.md",
+          "concept_id": "architecture.project-workspaces",
+          "title": "Project workspaces and Flower scope"
+        },
+        {
+          "label": "Redeven OKF Bundle",
+          "path": "index.md",
+          "title": "Redeven OKF Bundle"
+        }
+      ]
+    },
+    {
+      "path": "architecture/project-worker-development.md",
+      "concept_id": "architecture.project-worker-development",
+      "type": "Product Architecture",
+      "title": "Project Worker repository development",
+      "tags": [
+        "flower",
+        "projects",
+        "sandbox",
+        "workers"
+      ],
+      "frontmatter": {
+        "lifecycle": "contract",
+        "reviewed_at": "2026-12-15",
+        "tags": [
+          "flower",
+          "projects",
+          "sandbox",
+          "workers"
+        ],
+        "title": "Project Worker repository development",
+        "type": "Product Architecture"
+      },
+      "body_length": 11374,
+      "summary": "One authorized Flower role invocation delegates one bounded assignment to one registered working tree. The CLI decides what to do; Redeven, not the CLI or a prompt, owns command execution and cancellation. This is local development, not a general-purpose host terminal.",
+      "sections": [
+        {
+          "id": "contract",
+          "title": "Contract",
+          "level": 1,
+          "body": "- The role sees eligible repository IDs and names from its own Project. The service resolves the ID again at dispatch, including filesystem permissions, restricted subroots, Project archival and role configuration. It refuses overlapping registrations, Environment state, nested Git repositories, mounted trees, special files and pre-existing hard-linked regular files. Reservation atomically checks both ID and canonical path. The CLI and each command start through a directory identity check. The active row and role inbox identify the selected repository.\n- Codex uses ephemeral `exec` and the built-in OpenAI provider. Preserve `CODEX_HOME` for the CLI, including subscription tests. On macOS, 0.177.4 uses `respect_system_proxy` for the model client. Repository commands stay offline. Account-level guidance can still apply; user provider overrides, repository discovery, shell, MCP and extension tools are not the development authority. OpenCode uses standalone archived sessions and a deny-all tool policy. Pi uses noninteractive, sessionless print without built-in tools, MCP, extensions or project context. The CLI owns authentication; the shell receives no tokens.\n- In private storage the CLI receives the role, task and bounded untrusted observations. It returns one JSON command or final report per decision. Require valid OpenCode stream completion. Stop on malformed or oversized answers, exhausted budgets or lost observation. Retain commands and results in Flower; exit alone proves nothing.\n- On macOS the executor starts each command in the selected Git root under a default-deny Seatbelt policy. Selected files and private scratch are writable; Git metadata and agent configuration directories are excluded. System runtime and toolchain paths have limited read/execute access. Command subprocesses have no network grant, user credentials, unrestricted home directory or global temp directory. Only the model client uses its account and provider network. Unsupported hosts do not get a general shell fallback.\n- Bound time, output and command count. Sandboxed commands cannot escape the managed process group. Unconfirmed closure means unknown. Cancellation before settlement wins over exit zero; a bounded post-stop snapshot can preserve edits but never rerun checks. No reset or replay. See [receipts](project-workspaces.md).\n\n## Single-work approval\n\nFor a [reviewed brief](project-management.md#reviewed-development), resolve installed development adapters within the role selection. Schema 15 stores automatic, preferred or fixed routing per Project and optional role overrides. A Project pin is absolute. Honor a specified adapter; omission on continuation retains the previous one. Otherwise minimize active load, favor the configured preference on ties and break remaining ties by stable ID. Never replace an unavailable pin. If no eligible route remains, distinguish a failed sandbox probe on an allowed candidate from a missing CLI. Retrying a blocked review never launches work. Probes do not attest accounts, quotas or models. Approval binds one CLI version and a 30-minute deadline across attempts.\n\nOnly an authorized live delegation waits for admission. At most 64 tickets wait up to 90 seconds, in eligible arrival order, skipping Projects at capacity. Cancelling a queued ticket cannot stop an already launched process. Tickets are neither active runs nor restartable jobs. Recheck permissions, snapshot, version and scope after waiting. Reserve atomically under the Project concurrency limit (1–8, unknown outcomes count) and rolling 24-hour start limit (0 disables that limit). The device admits at most eight concurrent starts/runs. A budget failure does not try a different CLI.\n\nUse the approved commit from an independent local Git directory. Clone without hard links, templates or submodule recursion under the Project store's `workspaces/\u003citem\u003e` directory. The working tree does not include uncommitted source edits. Commands run in this private copy, not the registered source. An observed interruption retains its partial diff. Continuation requires the previous attempt's matching snapshot, acknowledgment and a new authorized role action. Neither reopening nor a missing receipt triggers execution.\n\nRequire a verification command in the final answer or, only for approved copies, `verify_on_success` alongside a command. Exit zero submits directly; otherwise return the observation for a new decision. Apply the nonempty UTF-8 Git diff (binary-capable, ≤1 MiB) to a fresh baseline and rerun offline. Reject missing checks, failure or changed patches. Record patch, SHA-256, command, bounded output and exit per attempt. Show check facts and a preview. Compare the current copy to successful evidence before acceptance. This does not judge test adequacy or apply changes.\n\nApplying the accepted patch to the original is a separate foreground write. Confirm the exact repository ID and path, base, latest verified run and digest. Verify the current private snapshot, clean source and `git apply --check`. Claim a unique unknown receipt before the effect, then mark it applied only on success. Reopening reads the receipt; an uncertain result never retries the write. Do not stage or commit.\n\n## Stopped work and handoff\n\nSchema 16 adds edit claims and renewal receipts. Only the authenticated owner with current full interactive access can claim the latest failed, cancelled or interrupted scoped attempt with retained changes. Stop a running Worker first. Unknown observation is never writable. A claim survives restart and excludes a successor reservation. The editor offers up to 32 changed regular UTF-8 files totaling 256 KiB. Paths come from the checked Git diff, not a directory supplied by the browser. Unsaved text is local to the open editor. Discard releases the claim without modifying the previous copy.\n\nReturning reconstructs the exact patch on the original baseline in a new independent directory, edits only the eligible files and publishes a new copy ID and digest atomically in the store. The old attempt and evidence remain immutable. The returned patch has no passing check. A new delegation must name both the acknowledged predecessor and the returned digest; the role sees the unverified snapshot in the work context and report. Revalidate at admission, use the new generation and recheck the combined result. Return does not launch a Worker, issue credentials, expose a shell or edit the registered source.\n\nAn expired grant for such a stopped attempt can be explicitly renewed for 30 minutes. Check the current snapshot, eligible checkout, same CLI version, active role, routing and limits. Compare the prior expiry, last run and digest at commit; never extend an active grant or silently substitute a target. Neither renewal nor opening the editor schedules follow-up work.",
+          "char_count": 6846
+        },
+        {
+          "id": "boundaries",
+          "title": "Boundaries",
+          "level": 1,
+          "body": "[Channel grants](project-channels.md#unattended-development) use the same offline executor. A stopped background attempt ends its scope; continued execution needs interactive renewal against the retained evidence. Codex account and quota diagnostics never forward raw stderr. On macOS `REDEVEN_PROJECT_CODEX_TEST=subscription` opts into paid CLI inference. `TestProjectCodexSubscriptionProtocol` requires a no-command JSON result. `TestUnattendedParallelDevelopment` requires two concurrent, independently verified patches; the role model and channel ingress are controlled. Set `fixture` for loopback inference and mid-run revocation.\n\nThis profile targets offline development. Git commits, dependency downloads, access to neighboring checkouts, privileged services and arbitrary user-specific toolchains are not granted. Registered paths and the local machine are administered by the same trusted Environment owner: isolation from a concurrent external actor moving or relinking project files during a run is not attested. The CLI is installed trusted software, not a hostile executable made trustworthy by a version check. Linux has text-only adapters; Windows and Antigravity do not launch these jobs.",
+          "char_count": 1205
+        },
+        {
+          "id": "evidence",
+          "title": "Evidence",
+          "level": 1,
+          "body": "`TestProjectHandoff` uses Git, restart, competing reservation, discard, invalid targets and a real returned copy. `TestProjectExpiredDeliveryRenewal` upgrades a version 15 database, checks owner and patch identity and refuses repeated extension.\n\n`pnpm run test:project-delivery` requires macOS, WebKit, `REDEVEN_PROJECT_TEST_BINARY`, `REDEVEN_PROJECT_TEST_CODEX` and the product command sandbox. It signs in, links two Git repositories, approves scoped work, checks a live Worker, acknowledgment and acceptance, downloads the patch and repeats the regression on a fresh clone. Both originals must remain clean until explicit confirmation, which modifies only the target without staging or committing. Reopen the receipt. Both model endpoints are deterministic loopback fixtures, not online accounts or autonomous model judgment.\n\n`TestIsolatedProjectDeliveryWithInstalledCodex` starts from ordinary approval-required conversations and checks concurrent work, interrupted continuation, role-visible evidence, exact admissions and unchanged sources. `TestProjectDeliveryWorkspace` checks patch round trips and stale evidence. `TestProjectDeliveryScopeMigrationAndEvidence` covers v13 data preservation, parallel scopes, version pinning, owner isolation and failed-check rejection by both role and manager.\n\n`TestInstalledCodexRoleWorkContinuity`, `TestInstalledOpenCodeRoleWorkContinuity` and `TestInstalledPiRoleWorkContinuity` run separately on macOS (`REDEVEN_WORKER_TEST_AGENTS` selects the adapter). One role assigns two Git repositories concurrently. After a command interruption, a new chat receives only that item's evidence and finishes the edit. Tests check both loopback models for leaks, deny sibling reads and writes in both directions, independently rerun tests and verify exactly three runs, predecessor, receipts and acceptance. `TestProjectWorkItemConcurrentContinuation` separately checks competing successor reservations and rejects wrong-item, wrong-repository, stale and unreviewed acceptance requests.\n\n`TestProjectWorkerInstalledFlowerDelivery` with `REDEVEN_WORKER_TEST_AGENTS=codex,opencode,pi` exercises the actual executables, two separately committed Git fixtures, the Projects store, Floret and the final model-visible receipt. It selects a repository different from the conversation directory, reads and changes tracked source, runs the repository test and independently checks its diff and result. Direct reads and writes to the sibling, writes via a symlink and Git metadata writes are negative controls. In-flight stop records a real test process ID and checks it no longer exists after receipt. Other scenarios cover normal completion, role cancel, user stop, Environment shutdown and model failure. CLI/provider exchanges use isolated test configuration and deterministic loopback models, not personal subscriptions or a test of model judgment. `TestDevelopmentWorkerProtocolAndRepositoryAdmission` covers malformed responses, shared inodes and nested repositories.",
+          "char_count": 2999
+        }
+      ],
+      "snippet": "One authorized Flower role invocation delegates one bounded assignment to one registered working tree. The CLI decides what to do; Redeven, not the CLI or a prompt, owns command execution and cancellation. This is local development, not a g",
+      "links": [
+        {
+          "label": "Channel grants",
+          "path": "architecture/project-channels.md",
+          "concept_id": "architecture.project-channels",
+          "title": "Project message channels"
+        },
+        {
+          "label": "reviewed brief",
+          "path": "architecture/project-management.md",
+          "concept_id": "architecture.project-management",
+          "title": "Project manager and specialist assignments"
+        },
+        {
+          "label": "receipts",
+          "path": "architecture/project-workspaces.md",
+          "concept_id": "architecture.project-workspaces",
+          "title": "Project workspaces and Flower scope"
+        }
+      ],
+      "backlinks": [
+        {
+          "label": "Project message channels",
+          "path": "architecture/project-channels.md",
+          "concept_id": "architecture.project-channels",
+          "title": "Project message channels"
+        },
+        {
+          "label": "Project workspace interaction",
+          "path": "architecture/project-interaction.md",
+          "concept_id": "architecture.project-interaction",
+          "title": "Project workspace interaction"
+        },
+        {
+          "label": "Project manager and specialist assignments",
+          "path": "architecture/project-management.md",
+          "concept_id": "architecture.project-management",
+          "title": "Project manager and specialist assignments"
+        },
+        {
+          "label": "Project repositories, Materials and shared resources",
+          "path": "architecture/project-sources.md",
+          "concept_id": "architecture.project-sources",
+          "title": "Project repositories, Materials and shared resources"
+        },
+        {
+          "label": "Project workspaces and Flower scope",
+          "path": "architecture/project-workspaces.md",
+          "concept_id": "architecture.project-workspaces",
+          "title": "Project workspaces and Flower scope"
+        },
+        {
+          "label": "Redeven OKF Bundle",
+          "path": "index.md",
+          "title": "Redeven OKF Bundle"
+        }
+      ]
+    },
+    {
+      "path": "architecture/project-workspaces.md",
+      "concept_id": "architecture.project-workspaces",
+      "type": "Product Architecture",
+      "title": "Project workspaces and Flower scope",
+      "tags": [
+        "flower",
+        "projects",
+        "scope",
+        "storage"
+      ],
+      "frontmatter": {
+        "lifecycle": "contract",
+        "reviewed_at": "2026-12-15",
+        "tags": [
+          "flower",
+          "projects",
+          "scope",
+          "storage"
+        ],
+        "title": "Project workspaces and Flower scope",
+        "type": "Product Architecture"
+      },
+      "body_length": 11178,
+      "summary": "A Project is an Environment-owned workspace for metadata, versioned SOUL.md Flower roles, repository references, Materials, scoped Automation, project terminal groups/sessions, shared infrastructure references and installed-App entry references. It narrows navigation and context; it does not grant filesystem, process, network, provider or plugin authority. Floret remains the canonical owner of Flower conversations and execution.",
+      "sections": [
+        {
+          "id": "contract",
+          "title": "Contract",
+          "level": 1,
+          "body": "## Ownership and storage\n\nProjects is keyed by the personal Environment owner tuple (namespace, environment, actor) and stable Project ID. Its store is `StateDir/apps/projects/projects.sqlite`; Materials content is owned below `StateDir/apps/projects/materials/\u003cproject-id\u003e`. Repository paths are references to user-owned external directories, not copied Project data. Never infer Project membership from a path, name, cwd or Git remote.\n\nThe Project store owns metadata, immutable role versions, repository bindings, Materials metadata/content, installed-App entry bindings, shared infrastructure references, [encrypted connection profiles](project-sources.md#verified-connections), [encrypted channel accounts and routes](project-channels.md) and the mapping from an upstream Flower root thread to one Project role version. Automation owns its workflow, publication, schedule and run records; each record carries an explicit Project scope and uses the Environment-only default when unscoped. The terminal group catalog owns terminal groups and PTY sessions; group scope is an explicit Project ID and session scope follows its group. The Project store does not own conversation history, Automation runs, PTYs, plugin state, remote infrastructure, legacy callback files or Worker processes.\n\n## Flower membership\n\nEvery Project has one [built-in manager](project-management.md). Its team membership, decisions and specialist assignments belong to that Project, not to an Environment-wide administrator. Project membership also excludes a root from ordinary direct reads by a different principal, even when the caller omits the Project selector.\n\nThe Environment session proxy forwards `X-Redeven-Project-ID` on requests, including Flower history, live observation and turns. The server checks Project membership against the authenticated session on every scoped request. A new role draft prepares its bound thread exactly once using the composer's original Floret logical request ID, including its `client_` prefix. A follow-up addresses the selected thread directly. A direct HTTP check alone does not qualify browser access through the proxy.\n\nCreating a Project conversation requires an explicit Project scope, owner identity, role ID and role version. The thread freezes the role's SOUL.md, standalone skill IDs, MCP connection and Flower plugin revisions, and local Worker IDs. Role edits apply to new conversations. A selected plugin contributes its enabled skills and MCP tools at that revision. Skill activation checks the resolved source. MCP credentials, workspace validation and component revocation remain with their existing owners.\n\nSchema 12 stores shared extension references separately. `PATCH /_redeven_proxy/api/projects/{id}/extensions` requires matching scope, current interactive read/write/execute access, a live local lease where applicable, a request ID and the Project revision. Validate against enabled Environment catalogs. Replace only supplied groups (`skills`, `mcp_connections`, `agent_plugins`). An empty array clears that group. Reject empty changes and Worker fields.\n\nAt ordinary turn resolution, merge current Project selections into the pinned role by ID. Role pins take precedence even when a newer revision exists. Removing a shared selection leaves independent role choices intact. This also applies to existing conversations without changing the role version. Archived Projects, disabled roles and restricted delivery conversations do not inherit. Selecting an extension does not grant permissions or install components.\n\nProject thread listing pages through the Project membership index first, then reads each bounded page of root summaries through the released Floret Runtime API. It must not scan history bodies, issue per-thread summary reads or infer membership from directory metadata. The Environment Flower list excludes Project-owned roots. Project list, detail, live stream and mutation requests revalidate the Project ID and Environment owner; child threads inherit the root's product scope only after resolving the canonical owner root.\n\nAn Environment request without an explicit Project scope remains Environment-only. A Project request cannot read or mutate an Environment thread, another Project's thread or another actor's Project. Missing ownership data fails closed rather than widening results.\n\nSee [Project interaction](project-interaction.md) for entry and drafts, [reviewed work](project-management.md#reviewed-development) for local delivery, and [channels](project-channels.md) for external requests.\n\n## Role delegation and receipts\n\nA role owns durable goals, criteria and optional fixed repositories. Ordinary chat needs no item. Bind at most one per conversation; resume by ID with latest evidence, not other transcripts. History stays conversation-local. Opening never dispatches. See [routing and budgets](project-worker-development.md) and [coordinated work and reports](project-management.md#assignment-lifecycle).\n\nOnly a full-access role root with Environment read/write/execute and a Floret-authorized effect can delegate. Match caller, role, item, adapter and repository ID/path. No HTTP launch. Different items can run concurrently; a unique item/predecessor reservation fences competing continuations. Require the latest acknowledged terminal run; unknown state blocks redispatch. A stop request is not proof of exit.\n\nReserve `(thread, turn, tool call)` once, retaining role, repository, task, version and outcome. Floret owns invocation, output and original-thread continuation. Run outside the sending turn with workload admission, timeout and private scratch. Claude Code requires restricted file tools, safe mode, strict empty MCP and noninteractive prompt denial. Authentication and administrator policy stay with the CLI.\n\nCodex 0.172.0 or 0.177.4, OpenCode 2.4.5 and Pi 1.6.0 support [single-repository development](project-worker-development.md) on qualified macOS hosts. Linux retains the supplied-text-only adapter. The picker distinguishes repository development, text-only operation, missing executables and unsupported versions. Failed native sandbox readiness disables development; the adapter never silently retries with a wider policy.\n\nPersist the item receipt before Floret notification. Same-item conversations can inspect output and acknowledge; stopping needs full control. Readonly and approval-required conversations retain receipt-only access. Acceptance requires criteria evidence, latest completed attempt, reading the final chunk of its sealed complete output, and acknowledgment. Reading an earlier page alone never completes review. Incomplete capture fails the attempt. Record thread and run. Interrupted or unknown never means success. Schema 6 retains legacy runs in their source conversation without inferring items. Projects never edits Floret history or invents user messages.\n\n## Archive and authoring\n\nArchive preserves Project-owned data, role versions, Materials, App/resource references and external repository contents. It blocks new Project writes, Flower thread admission and Automation authoring/admission while allowing authorized reads and safe stop/pause actions for existing Automation work. Project terminal groups cannot be created while archived; existing terminals are not implicitly killed or deleted. It does not stop, delete, re-scope or claim settlement of other existing external work. Restore is an explicit revision-checked operation. Project deletion requires owner-specific preview and recovery contracts before it is exposed.\n\n`project_automation_create` requires an interactive full-access role root, authorized write, Environment read/write/execute, active binding and eligible background model, not a Worker. Derive immutable Project, role version, thread and work item from the binding. A Project/role request key rejects changed input or origin. Manual, daily and weekly flows start as drafts: no grant, run, publication or activation. Background tasks inherit neither chat nor permissions.\n\n## Domain boundaries\n\nAutomation has Project-aware owner scope across workflow authoring, publications, schedules, runs, files, artifacts, extensions and Flower designer threads. Environment requests without a Project header remain Environment-only. Terminal groups/sessions have an explicit Project scope in the terminal owner. The wire catalog must match the requested scope even when empty. Only the Environment has a default group. Ordinary new sessions use the active or first scoped group. A repository launch targets its own directory and group, never the Environment default.\n\nSee [Project sources](project-sources.md) for cloning and registering repositories, Materials, shared resources and App bindings.",
+          "char_count": 8756
+        },
+        {
+          "id": "boundaries",
+          "title": "Boundaries",
+          "level": 1,
+          "body": "Provider-backed cloud discovery and platform connection selection are separate integrations. CLI feature probes do not attest a logged-in subscription or a vendor service's availability. Windows execution and Antigravity delegation are unavailable. Antigravity supports [headless execution](https://antigravity.google/docs/cli/headless/), but a sandboxed plan-mode run of 1.5.28 executed a configured global session-start hook despite deny rules for commands and files. The CLI returned exit code zero with a protocol-level error on timeout. Do not substitute a terminal or unattended approval.",
+          "char_count": 594
+        },
+        {
+          "id": "evidence",
+          "title": "Evidence",
+          "level": 1,
+          "body": "- `internal/ai/project_role_provider_test.go` checks role and shared selections at the provider boundary, including skill activation, MCP results, plugin visibility, guide scope and removal. `internal/ai/project_role_extensions_test.go` checks source identity and revocation.\n- `internal/projects/workers_test.go`, `internal/ai/project_worker_guard_test.go` and `internal/ai/project_worker_integration_test.go` check reservation, unauthorized dispatch, normal exit, errors, signals, stop, timeout, shutdown, recovery, paged output and low-permission acknowledgment. CLI fixtures do not use a vendor account.\n- See the [development qualification](project-worker-development.md#evidence) for real CLI, repository isolation and recipient checks.\n\n- `internal/projects/*_test.go` and `internal/ai/project_threads_test.go` cover storage, paged thread summaries, membership and Environment exclusion.\n- `internal/codeapp/appserver/projects_api_test.go` and `automation_project_scope_test.go` cover HTTP ownership, resource reverse lookup, Materials, App references, scoped Automation and archive behavior.\n- `internal/ai/project_role_provider_test.go` exercises the provider-visible role tool and its persisted draft and receipt.\n- `internal/terminal/group_catalog_test.go` and `manager_test.go` cover group scope and working directory validation.",
+          "char_count": 1341
+        }
+      ],
+      "snippet": "A Project is an Environment-owned workspace for metadata, versioned SOUL.md Flower roles, repository references, Materials, scoped Automation, project terminal groups/sessions, shared infrastructure references and installed-App entry refere",
+      "links": [
+        {
+          "label": "channels",
+          "path": "architecture/project-channels.md",
+          "concept_id": "architecture.project-channels",
+          "title": "Project message channels"
+        },
+        {
+          "label": "encrypted channel accounts and routes",
+          "path": "architecture/project-channels.md",
+          "concept_id": "architecture.project-channels",
+          "title": "Project message channels"
+        },
+        {
+          "label": "Project interaction",
+          "path": "architecture/project-interaction.md",
+          "concept_id": "architecture.project-interaction",
+          "title": "Project workspace interaction"
+        },
+        {
+          "label": "built-in manager",
+          "path": "architecture/project-management.md",
+          "concept_id": "architecture.project-management",
+          "title": "Project manager and specialist assignments"
+        },
+        {
+          "label": "coordinated work and reports",
+          "path": "architecture/project-management.md",
+          "concept_id": "architecture.project-management",
+          "title": "Project manager and specialist assignments"
+        },
+        {
+          "label": "reviewed work",
+          "path": "architecture/project-management.md",
+          "concept_id": "architecture.project-management",
+          "title": "Project manager and specialist assignments"
+        },
+        {
+          "label": "Project sources",
+          "path": "architecture/project-sources.md",
+          "concept_id": "architecture.project-sources",
+          "title": "Project repositories, Materials and shared resources"
+        },
+        {
+          "label": "encrypted connection profiles",
+          "path": "architecture/project-sources.md",
+          "concept_id": "architecture.project-sources",
+          "title": "Project repositories, Materials and shared resources"
+        },
+        {
+          "label": "development qualification",
+          "path": "architecture/project-worker-development.md",
+          "concept_id": "architecture.project-worker-development",
+          "title": "Project Worker repository development"
+        },
+        {
+          "label": "routing and budgets",
+          "path": "architecture/project-worker-development.md",
+          "concept_id": "architecture.project-worker-development",
+          "title": "Project Worker repository development"
+        },
+        {
+          "label": "single-repository development",
+          "path": "architecture/project-worker-development.md",
+          "concept_id": "architecture.project-worker-development",
+          "title": "Project Worker repository development"
+        }
+      ],
+      "backlinks": [
+        {
+          "label": "Project workspace interaction",
+          "path": "architecture/project-interaction.md",
+          "concept_id": "architecture.project-interaction",
+          "title": "Project workspace interaction"
+        },
+        {
+          "label": "Project manager and specialist assignments",
+          "path": "architecture/project-management.md",
+          "concept_id": "architecture.project-management",
+          "title": "Project manager and specialist assignments"
+        },
+        {
+          "label": "Project Worker repository development",
+          "path": "architecture/project-worker-development.md",
+          "concept_id": "architecture.project-worker-development",
+          "title": "Project Worker repository development"
+        },
+        {
+          "label": "Product storage placement and lifecycle",
+          "path": "architecture/storage-ownership.md",
+          "concept_id": "architecture.storage-ownership",
+          "title": "Product storage placement and lifecycle"
+        },
+        {
+          "label": "Redeven OKF Bundle",
+          "path": "index.md",
+          "title": "Redeven OKF Bundle"
+        }
+      ]
+    },
+    {
       "path": "architecture/redevplugin-boundary.md",
       "concept_id": "architecture.redevplugin-boundary",
       "type": "Architecture Boundary",
@@ -15782,15 +16564,15 @@
         "title": "Product storage placement and lifecycle",
         "type": "Storage Contract"
       },
-      "body_length": 8681,
+      "body_length": 8925,
       "summary": "Redeven allocates feature roots; published upstream owners retain opaque formats. Inspection publishes completed location measurements separately from OS disk capacity. Environment, Desktop and external projects have distinct backup ownership. Relocation is explicit and offline with verified recovery; inspection grants neither deletion nor backup-success authority.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Resolve `StateRoot`: explicit → `REDEVEN_STATE_ROOT` → `~/.redeven`. `StateDir=StateRoot/local-environment`; registrations `StateRoot/catalog`; Gateway override or `StateRoot/gateways/default/state`. Center requires explicit root. Electron userData owns credentials/preferences. Only cache owner may reacquire/evict `REDEVEN_DESKTOP_CACHE_ROOT` or `StateRoot/cache/desktop`. Environment backup excludes Desktop and external projects. Sanitize portable exports: atomic config contains identity/bindings/outbox/one-shot controls; `secrets.json` holds credentials.\n\nSpent Gateway lookup keys/expiry (never bearer) live in Desktop `userData/gateway-access-spends.sqlite`, Runtime attachment and [Center](web-environment-center.md) worker respectively. Cache clearing cannot reset replay protection.\n\n`storagecontract` assigns locations, not formats:\n\n- Leave retired `apps/notes/notes.sqlite` untouched; Workbench notes belong to layout. Back up `apps/personal-ui` client-scoped shell libraries and Environment-user terminal/navigation records. Desktop snapshot is startup cache only. [Appearance migration](../desktop/desktop-shell-theme-state.md); `scripts/migrate_local_personal_ui.mjs` retains input, excludes SSH/provider placement.\n- ReDevPlugin owns opaque `apps/plugins/platform`, author workspaces and migrations. Retired roots block admission. Redeven owns `apps/plugin-creation`, external market snapshots/adoption outbox and `ai/agent-plugins`.\n- `apps/skills/{packages,state.json,sources.json}`: reject linked/non-directory ancestors or linked metadata. Retired metadata blocks Flower. Keep source/disabled decisions with files, explicit `.agents/skills`, no Home fallback.\n- Open Redeven-owned workflow and schedule stores under `apps/automation` before admission. Count `apps/automation/runs` once, separate from projects/exports. [Workflows](automation-workflows.md)\n- Templates own no data. Read-only review allocates service ID. Instance owns `instances/\u003cservice-id\u003e/workspace` and Host `install,data,logs`. Only pending install initializes `.service-owner`; missing ready paths/linked replacements fail. Rooted removal protects StateDir/other services. External workspaces user-owned; family data is relocation input only.\n- All Flower profiles use `task-files/\u003cThreadID\u003e/scratch`; projects/plugin/author sources are explicit targets. Stdio [MCP](../ai/mcp-runtime.md) uses `ai/mcp/servers/\u003cMCPID\u003e/work` or authorized external cwd, not a sandbox.\n- Terminal requires absolute cache; Floeterm owns `cache/terminal/shell-init`. `diagnostics/desktop-runtime/launch-*` logs are not handshakes. Install (including Ripgrep) defaults to `StateRoot/bin`; Flower extends PATH only via `REDEVEN_CLI_PATH`. Home/Snap browser extensions and OS Native Messaging registration are external.\n\n## Storage inspection\n\nAdmin/no-store reads return memory immediately and share one scan (fresh 5 min). Hide stops polling, not work. Shutdown cancels/joins; new listener resets. No startup traversal, persistent scan cache or upstream DB inspection. Count completed directory-relative batches, including nested links themselves. Linked root/ancestor or read error is unavailable, distinct from pending/missing. Report time/count/top 12 immediate children/remainder. OS capacity is separate.\n\nExclude independent subtrees. Flower groups `ai`, `computer/keyframes`, `task-files`; count `flower_media` once outside `computer`. Missing media counts zero; pending/unreadable suppresses only Flower aggregate. Page task dirs 20 lexically; scoped summary titles only, no history/actions for absent/deleted/foreign threads. Exact Tessiven binding opens without draft loss; failed page retains rows/coverage.\n\nSeparate Environment (identity/auth/TLS/web/container/Gateway), device excluding nested Environment, and external bindings. Enumerate owners, never scan Home or external data: owner-filtered Automation pages of 50, service bindings, MCP/skills/browser registrations, authenticated Desktop and executing binary. Shared paths add no bytes. Missing owner fails visibly. Show disk then locations; only complete measurements numeric. Open via owner. Hide fences replies, access loss clears.\n\nCleanup requires confirmed admin/RWX and live owner. [Task cleanup](../ai/flower-task-files.md#cleanupdeletion) preserves history, attachments and projects and blocks on work/input/queue/process/download. Browser requires locked stopped profile; remove declared Chromium web/code/GPU/shader caches only. Keep sessions/site data, history, downloads, helpers/packages and referenced keyframes. Icon owner coordinates readers and clears memory/disk. Rooted removal preserves roots, rejects client paths, links and special files. Report confirmed counts or unknown; invalidate partial removals and stale scans. No inferred retry.",
-          "char_count": 4805
+          "body": "Resolve `StateRoot`: explicit → `REDEVEN_STATE_ROOT` → `~/.redeven`. `StateDir=StateRoot/local-environment`; registrations `StateRoot/catalog`; Gateway override or `StateRoot/gateways/default/state`. Center requires explicit root. Electron userData owns credentials/preferences. Only cache owner may reacquire/evict `REDEVEN_DESKTOP_CACHE_ROOT` or `StateRoot/cache/desktop`. Environment backup excludes Desktop and external projects. Sanitize portable exports: atomic config contains identity/bindings/outbox/one-shot controls; `secrets.json` holds credentials.\n\nSpent Gateway lookup keys/expiry (never bearer) live in Desktop `userData/gateway-access-spends.sqlite`, Runtime attachment and [Center](web-environment-center.md) worker respectively. Cache clearing cannot reset replay protection.\n\n`storagecontract` assigns locations, not formats:\n\n- Leave retired `apps/notes/notes.sqlite` untouched; Workbench notes belong to layout. Back up `apps/personal-ui` client-scoped shell libraries and Environment-user terminal/navigation records. Desktop snapshot is startup cache only. [Appearance migration](../desktop/desktop-shell-theme-state.md); `scripts/migrate_local_personal_ui.mjs` retains input, excludes SSH/provider placement.\n- ReDevPlugin owns opaque `apps/plugins/platform`, author workspaces and migrations. Retired roots block admission. Redeven owns `apps/plugin-creation`, external market snapshots/adoption outbox and `ai/agent-plugins`.\n- `apps/skills/{packages,state.json,sources.json}`: reject linked/non-directory ancestors or linked metadata. Retired metadata blocks Flower. Keep source/disabled decisions with files, explicit `.agents/skills`, no Home fallback.\n- Open Redeven-owned workflow and schedule stores under `apps/automation` before admission. Count `apps/automation/runs` once, separate from projects/exports. [Workflows](automation-workflows.md)\n- Projects owns `apps/projects/projects.sqlite` and `apps/projects/materials`; project repository paths remain external references, and role/thread membership does not copy or migrate Floret history. [Project workspaces](project-workspaces.md)\n- Templates own no data. Read-only review allocates service ID. Instance owns `instances/\u003cservice-id\u003e/workspace` and Host `install,data,logs`. Only pending install initializes `.service-owner`; missing ready paths/linked replacements fail. Rooted removal protects StateDir/other services. External workspaces user-owned; family data is relocation input only.\n- All Flower profiles use `task-files/\u003cThreadID\u003e/scratch`; projects/plugin/author sources are explicit targets. Stdio [MCP](../ai/mcp-runtime.md) uses `ai/mcp/servers/\u003cMCPID\u003e/work` or authorized external cwd, not a sandbox.\n- Terminal requires absolute cache; Floeterm owns `cache/terminal/shell-init`. `diagnostics/desktop-runtime/launch-*` logs are not handshakes. Install (including Ripgrep) defaults to `StateRoot/bin`; Flower extends PATH only via `REDEVEN_CLI_PATH`. Home/Snap browser extensions and OS Native Messaging registration are external.\n\n## Storage inspection\n\nAdmin/no-store reads return memory immediately and share one scan (fresh 5 min). Hide stops polling, not work. Shutdown cancels/joins; new listener resets. No startup traversal, persistent scan cache or upstream DB inspection. Count completed directory-relative batches, including nested links themselves. Linked root/ancestor or read error is unavailable, distinct from pending/missing. Report time/count/top 12 immediate children/remainder. OS capacity is separate.\n\nExclude independent subtrees. Flower groups `ai`, `computer/keyframes`, `task-files`; count `flower_media` once outside `computer`. Missing media counts zero; pending/unreadable suppresses only Flower aggregate. Page task dirs 20 lexically; scoped summary titles only, no history/actions for absent/deleted/foreign threads. Exact Tessiven binding opens without draft loss; failed page retains rows/coverage.\n\nSeparate Environment (identity/auth/TLS/web/container/Gateway), device excluding nested Environment, and external bindings. Enumerate owners, never scan Home or external data: owner-filtered Automation pages of 50, service bindings, MCP/skills/browser registrations, authenticated Desktop and executing binary. Shared paths add no bytes. Missing owner fails visibly. Show disk then locations; only complete measurements numeric. Open via owner. Hide fences replies, access loss clears.\n\nCleanup requires confirmed admin/RWX and live owner. [Task cleanup](../ai/flower-task-files.md#cleanupdeletion) preserves history, attachments and projects and blocks on work/input/queue/process/download. Browser requires locked stopped profile; remove declared Chromium web/code/GPU/shader caches only. Keep sessions/site data, history, downloads, helpers/packages and referenced keyframes. Icon owner coordinates readers and clears memory/disk. Rooted removal preserves roots, rejects client paths, links and special files. Report confirmed counts or unknown; invalidate partial removals and stale scans. No inferred retry.",
+          "char_count": 5049
         },
         {
           "id": "pre-release-relocation",
@@ -15839,6 +16621,12 @@
           "path": "architecture/automation-workflows.md",
           "concept_id": "architecture.automation-workflows",
           "title": "Scheduled workflows and shared Flower work"
+        },
+        {
+          "label": "Project workspaces",
+          "path": "architecture/project-workspaces.md",
+          "concept_id": "architecture.project-workspaces",
+          "title": "Project workspaces and Flower scope"
         },
         {
           "label": "Center",
@@ -21801,7 +22589,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-12-14",
         "tags": [
           "filesystem",
           "flower",
@@ -21812,15 +22600,15 @@
         "title": "Absolute filesystem directory selection",
         "type": "UI Contract"
       },
-      "body_length": 3838,
+      "body_length": 4470,
       "summary": "Floe owns picker navigation/validity/request lifetime; Redeven supplies authoritative path context/connection/locales/form. Existing browse/cache owner shows only visited target's snapshot while verifying. Uncached targets preserve readable listing with separate pending intent.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Absolute paths and runtime authority\nReleased Floe DirectoryPicker/DirectoryInput/file pickers own navigation/validity/request lifetime. Redeven supplies connection, authoritative path context, i18n/form state. [Filesystem policy](../security/permission-policy-and-filesystem-scope.md) reauthorizes operations; Home/Root/context never invent grants.\n\n## Navigation state and failures\nEach picker owns directory/entries/input/hidden switch/validity. Fence stale success/failure by current intent; validation is no later authorization. Files uses released parsePickerPath/formatPickerPath without Home-prefixing absolute paths. Real viewports declare Workbench local-scroll; host/Floe retain modal/focus/keyboard.\n\n## Live language changes\nTranslate Home/Root in place without replacing drafts/selection or reloading authority; Desktop/Env App share the adapter.\n\n## Product presentations\nA failed Files navigation retains its last readable listing and one dismissible notice:selectable full path, copy, recovery actions. Without a readable listing use a bounded recovery card. Paths wrap/controls reflow inside scaled/narrow views. Link input to this notice by ID; syntax/cancellation retain own explanation. Editing clears stale invalid-input state, not unresolved navigation. Retry keeps focus/geometry through pending/repeated failure.\n\nCurrent clicks do not reload; pending duplicates share a request. Unverified cached destinations still verify/commit. Superseded reads release queue immediately and cannot alter content/persistence/recovery. Manual/hidden-path changes verify first.\n\nReveal each changed tree destination once per visible container; revalidation cannot repeat scrollIntoView or undo user scroll. Pointer navigation keeps row anchor; selection typography/geometry never transitions.\n\n## Creating a child directory\nReleased picker owns New folder and nonmodal anchored popup:parent, name, actions, focus, Enter/Escape, pending/stale-request handling. No extra backdrop/resize. Escape/Cancel/outside idle closes popup only. Failure retains name/local error. One authenticated callback serves Flower, DirectoryInput/Env adapters. Names are one child, not traversal/nested paths. Success refreshes parent; enter/confirm remain explicit. Canceling picker preserves draft and cannot undo submitted work.\n\nEnv App uses nonrecursive filesystem RPC/invalidation; Desktop exact POST /_redeven_proxy/api/fs/mkdir. Both share filesystem/scope/Git mutation owners. Require session write, strict fields, existing parent and preserve existing entries. No recursive creation, synthetic list or automatic retry. Unknown effects require inspection. All ten locales translate errors. Compatibility epoch 70 requires the Desktop resource; older peers upgrade. Gateway/Floret/schema unchanged.\n\n## Shared directory favorites\n[Favorites](directory-favorites.md) owns scoped persistence/refresh/failures; shortcut views cannot confirm an old selection.",
-          "char_count": 2952
+          "body": "## Absolute paths and runtime authority\nReleased Floe DirectoryPicker/DirectoryInput/file pickers own navigation/validity/request lifetime. Redeven supplies connection, authoritative path context, i18n/form state. [Filesystem policy](../security/permission-policy-and-filesystem-scope.md) reauthorizes operations; Home/Root/context never invent grants.\n\n## Navigation state and failures\nEach picker owns directory/entries/input/hidden switch/validity. Fence stale success/failure by current intent; validation is no later authorization. Files uses released parsePickerPath/formatPickerPath without Home-prefixing absolute paths. Real viewports declare Workbench local-scroll; host/Floe retain modal/focus/keyboard.\n\n## Live language changes\nTranslate Home/Root in place without replacing drafts/selection or reloading authority; Desktop/Env App share the adapter.\n\n## Product presentations\nProject file and directory dialogs share the Files single-line breadcrumb layout. Keep the root and current directory visible and fit the nearest ancestors into the remaining width. The ellipsis opens a scrollable menu of omitted ancestors. Choosing an entry delegates its absolute path to the existing picker action. The editable path, favorites, validity and confirmation stay with Floe. The directory footer shows actions only. File pickers retain their selection summary.\n\nA failed Files navigation retains its last readable listing and one dismissible notice:selectable full path, copy, recovery actions. Without a readable listing use a bounded recovery card. Paths wrap/controls reflow inside scaled/narrow views. Link input to this notice by ID; syntax/cancellation retain own explanation. Editing clears stale invalid-input state, not unresolved navigation. Retry keeps focus/geometry through pending/repeated failure.\n\nCurrent clicks do not reload; pending duplicates share a request. Unverified cached destinations still verify/commit. Superseded reads release queue immediately and cannot alter content/persistence/recovery. Manual/hidden-path changes verify first.\n\nReveal each changed tree destination once per visible container; revalidation cannot repeat scrollIntoView or undo user scroll. Pointer navigation keeps row anchor; selection typography/geometry never transitions.\n\n## Creating a child directory\nReleased picker owns New folder and nonmodal anchored popup:parent, name, actions, focus, Enter/Escape, pending/stale-request handling. No extra backdrop/resize. Escape/Cancel/outside idle closes popup only. Failure retains name/local error. One authenticated callback serves Flower, DirectoryInput/Env adapters. Names are one child, not traversal/nested paths. Success refreshes parent; enter/confirm remain explicit. Canceling picker preserves draft and cannot undo submitted work.\n\nEnv App uses nonrecursive filesystem RPC/invalidation; Desktop exact POST /_redeven_proxy/api/fs/mkdir. Both share filesystem/scope/Git mutation owners. Require session write, strict fields, existing parent and preserve existing entries. No recursive creation, synthetic list or automatic retry. Unknown effects require inspection. All ten locales translate errors. Compatibility epoch 70 requires the Desktop resource; older peers upgrade. Gateway/Floret/schema unchanged.\n\n## Shared directory favorites\n[Favorites](directory-favorites.md) owns scoped persistence/refresh/failures; shortcut views cannot confirm an old selection.",
+          "char_count": 3429
         },
         {
           "id": "boundaries",
@@ -21833,8 +22621,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.localization.browser.test.tsx` - Tests.\n- `redeven:internal/envapp/ui_src/src/ui/widgets/FileBrowserWorkspace.tsx` - Source.\n\n- redeven:internal/envapp/ui_src/src/ui/FlowerSurface.directoryPicker.test.shared.tsx — creation, explicit confirmation, failed-name retention and canceled draft preservation.",
-          "char_count": 356
+          "body": "- `redeven:internal/envapp/ui_src/src/ui/pages/ProjectFiles.browser.test.tsx` covers hidden ancestors, Escape, selection and confirmation at phone widths.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.localization.browser.test.tsx` - Tests.\n- `redeven:internal/envapp/ui_src/src/ui/widgets/FileBrowserWorkspace.tsx` - Source.\n\n- redeven:internal/envapp/ui_src/src/ui/FlowerSurface.directoryPicker.test.shared.tsx — creation, explicit confirmation, failed-name retention and canceled draft preservation.",
+          "char_count": 511
         }
       ],
       "evidence": [
@@ -22603,15 +23391,15 @@
         "title": "Flower references, origin context and canonical admission",
         "type": "UI Contract"
       },
-      "body_length": 7444,
+      "body_length": 7799,
       "summary": "Connection-local chips preserve ordered references until Send. Pages add no hidden context. References grant no authority. [Tool runtime](../ai/ai-tool-runtime.md#runtime) owns MessageReference/context admission. Freeze origin before focus changes. Preserve drafts and retry identity.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Reference drafts\n\nSearch actual cwd; private scratch uses bounded file list, unplaced new draft searches nothing. `@` needs whitespace and collapsed caret. Bound matches/layout; retry root errors, skip inaccessible children within limits. Picker/favorites dedupe without changing text/cwd/preferences or sending. Fence picks by draft/scope/engagement/editability. `file_path` mapper authorizes. Reauthorize queued Thread/Queue/Reference; use canonical reads after outbox cleanup.\n\n## Origin page\n\nRight-click and keyboard menus cover the active transcript, including table cells, links, message edges and background. Keep eligible New and Side Ask actions alongside the target's copy, link and quote actions. In an ordinary transcript, New Ask opens a draft with the selected passage and its source thread as independently removable references. The thread reference carries the source ID and captured title. Without a selection, the draft contains just the thread reference. An ineligible selection opens an empty draft. Private New Ask carries only an explicitly selected eligible passage. Side Ask in a private panel focuses its composer or adds a local quote with a comment. Opening any of these destinations leaves Send to the user.\n\nPrivate and parent composers use the same draft coordinator and transfer the submitted text revision and references to the send operation. The editor accepts the next draft while a receipt is pending. A private first receipt carries this draft into the admitted child. An uncertain send keeps its exact payload and has its own retry action. A definitive rejection restores input only into an empty editor. Each conversation owns its files and scroll.\n\nParent and private transcripts share the handoff from live replies to published rows. Reopening a child reads its admitted queue from its own observer. A queued row shows its input and status until execution takes it. Bounded text keeps its source offsets across chunks. Complete assistant replies render automatically in the same reader. [Publication and retry](flower-streaming-stability.md)\n\nFor a follow-up, the child's authorized queue or published input can confirm the frozen request ID before its HTTP receipt arrives. This releases the next draft for sending. A late transport error cannot restore an already admitted request. The first send still needs its scoped receipt to identify the newly created child.\n\nBoth editors keep input method composition and Shift+Enter in the draft. For an existing conversation, Enter and the Send button request steering. Ctrl+Enter or ⌘+Enter requests queueing. Retrying a frozen follow-up retains its original mode.\n\nQuote pairs one settled body's selection with an editable comment in a removable chip. Keep existing text/files; number refs with their comments at Send. New opens an unsent card with the selection. Capture only authorized visible text (terminal: current screen), not hidden resources/replacement editor. Activity captures only explicit New/open without selection, including close reversal. Navigation/existing threads add nothing; automatic refs never enable empty Send. Share presentation, not authority.\n\nSide Ask freezes selection and SHA-256 of full published UTF-8 text. Adjacent loaded parts of one body may be selected. Read whole source by published identity/revision on action, not on menu open. First Send captures committed parent history. Show admitted question in child until its published row renders. Parent header reopens independent panel, full width when narrow. Close releases observer; reopen reauthorizes. In child, Quote and ordered comments stay local, Send freezes them with key. New Ask exports text only. No nested side or cross-resource/message selection. [Membership](../ai/flower-thread-fork-coordination.md#parent-scoped-membership) · [Read confirmation](flower-read-state.md)\n\n## Global Ask Flower\n\nFloe chooses nearest declared source/keyboard owner across portals, no fallback page. Palette/Mod+Shift+J accepts valid or empty source; open creates nothing, repeat focuses. Retarget replaces auto refs/capture, preserves text/model/manual files. Pending/unknown Send locks target; new editable target gets new key.\n\n`FlowerContextSource` binds bounded preview/send text; resource change, not geometry, fences screenshot. Retry keeps command/staging. Answers never auto-capture. Desktop child exposes credential-free title/URL, no shell IPC. Exclude external apps; opaque embeds expose host facts only. Automation gets removable workflow snapshot, Tessiven version/object. Wait for pending selection/submission; only admission clears refs.\n\n### Web Service identity\n\nManaged snapshot binds `managed_web_service`, `runtime_ref`, `owner=managed_service`, exact `resourceId` and allowlisted deployment/status/cwd/port. Workspace is not install/source cwd. Manual `port_forward` distinct; names confer no authority.\n\n### Explicit screenshots\n\nCamera only. Cancel/error/retarget fence capture and retain draft. Desktop validates WebContents/region/privacy/PNG before/after. Browser requires exact picker/Region Capture, drains pre-crop frames and checks fresh crop rate. Release tracks/frames. Hide then restore prompt before encoding. Pixels grant no DOM access or redaction guarantee.\n\n## Reference previews and thread references\n\nFrozen text selectable/scrollable with error/truncation. Release image URLs on close/replace/dispose; bound other media. Header identifies target/close/navigation. Thread menu appends without selection/send. Serialize identity, not path. [Thread tools](../ai/flower-thread-queries.md) authorize; draft owns dedupe/remove/recovery.\n\n## Context actions\n\nValidate ordered refs/`UserInput.Context` before serialization. Reject forged/malformed/unknown, retain draft, omit unsupported fields. `assistant.ask.flower` carries target/source/presentation/items. Runtime authorizes route independently for file path, terminal selection, process and bounded Git/Environment snapshots. Confirm absence. Authenticate author guidance. Source conversation only on first accepted new-thread Send when explicitly provided. [Frozen annotation](../ai/flower-plugin-generation.md#visual-revision) can be repaired text-only, independent of composer. Active work queues in durable outbox.\n\n## Context-menu discovery\n\nFreeze target/anchor/selection. Name each Flower destination. Transcript space: New references current thread, Side opens child draft. List title: New references that row. Other pages share one Ask. Portals stack above cards. Shell menus survive scroll. Native checks owner. Remote pixels/foreign frames use host chrome.",
-          "char_count": 6631
+          "body": "## Reference drafts\n\nFile search uses the actual cwd, a bounded list for private scratch and no filesystem search for unplaced drafts. A collapsed caret can trigger `@` at the start or after whitespace outside IME composition. [Project role drafts](../architecture/project-interaction.md) with linked roots also accept an adjacent CJK character or common CJK punctuation and can offer roots without a cwd. Repository matches precede ordinary paths and deduplicate the same directory. Selecting one by click, Enter or Tab creates a directory reference without sending. Bound matches and layout, retry root errors and skip inaccessible children within limits. Fence picks by draft, scope, engagement and editability. The `file_path` mapper authorizes. Reauthorize queued Thread/Queue/Reference and use canonical reads after outbox cleanup.\n\n## Origin page\n\nRight-click and keyboard menus cover the active transcript, including table cells, links, message edges and background. Keep eligible New and Side Ask actions alongside the target's copy, link and quote actions. In an ordinary transcript, New Ask opens a draft with the selected passage and its source thread as independently removable references. The thread reference carries the source ID and captured title. Without a selection, the draft contains just the thread reference. An ineligible selection opens an empty draft. Private New Ask carries only an explicitly selected eligible passage. Side Ask in a private panel focuses its composer or adds a local quote with a comment. Opening any of these destinations leaves Send to the user.\n\nPrivate and parent composers use the same draft coordinator and transfer the submitted text revision and references to the send operation. The editor accepts the next draft while a receipt is pending. A private first receipt carries this draft into the admitted child. An uncertain send keeps its exact payload and has its own retry action. A definitive rejection restores input only into an empty editor. Each conversation owns its files and scroll.\n\nParent and private transcripts share the handoff from live replies to published rows. Reopening a child reads its admitted queue from its own observer. A queued row shows its input and status until execution takes it. Bounded text keeps its source offsets across chunks. Complete assistant replies render automatically in the same reader. [Publication and retry](flower-streaming-stability.md)\n\nFor a follow-up, the child's authorized queue or published input can confirm the frozen request ID before its HTTP receipt arrives. This releases the next draft for sending. A late transport error cannot restore an already admitted request. The first send still needs its scoped receipt to identify the newly created child.\n\nBoth editors keep input method composition and Shift+Enter in the draft. For an existing conversation, Enter and the Send button request steering. Ctrl+Enter or ⌘+Enter requests queueing. Retrying a frozen follow-up retains its original mode.\n\nQuote pairs one settled body's selection with an editable comment in a removable chip. Keep existing text/files; number refs with their comments at Send. New opens an unsent card with the selection. Capture only authorized visible text (terminal: current screen), not hidden resources/replacement editor. Activity captures only explicit New/open without selection, including close reversal. Navigation/existing threads add nothing; automatic refs never enable empty Send. Share presentation, not authority.\n\nSide Ask freezes selection and SHA-256 of full published UTF-8 text. Adjacent loaded parts of one body may be selected. Read whole source by published identity/revision on action, not on menu open. First Send captures committed parent history. Show admitted question in child until its published row renders. Parent header reopens independent panel, full width when narrow. Close releases observer; reopen reauthorizes. In child, Quote and ordered comments stay local, Send freezes them with key. New Ask exports text only. No nested side or cross-resource/message selection. [Membership](../ai/flower-thread-fork-coordination.md#parent-scoped-membership) · [Read confirmation](flower-read-state.md)\n\n## Global Ask Flower\n\nFloe chooses nearest declared source/keyboard owner across portals, no fallback page. Palette/Mod+Shift+J accepts valid or empty source; open creates nothing, repeat focuses. Retarget replaces auto refs/capture, preserves text/model/manual files. Pending/unknown Send locks target; new editable target gets new key.\n\n`FlowerContextSource` binds bounded preview/send text; resource change, not geometry, fences screenshot. Retry keeps command/staging. Answers never auto-capture. Desktop child exposes credential-free title/URL, no shell IPC. Exclude external apps; opaque embeds expose host facts only. Automation gets removable workflow snapshot, Tessiven version/object. Wait for pending selection/submission; only admission clears refs.\n\n### Web Service identity\n\nManaged snapshot binds `managed_web_service`, `runtime_ref`, `owner=managed_service`, exact `resourceId` and allowlisted deployment/status/cwd/port. Workspace is not install/source cwd. Manual `port_forward` distinct; names confer no authority.\n\n### Explicit screenshots\n\nCamera only. Cancel/error/retarget fence capture and retain draft. Desktop validates WebContents/region/privacy/PNG before/after. Browser requires exact picker/Region Capture, drains pre-crop frames and checks fresh crop rate. Release tracks/frames. Hide then restore prompt before encoding. Pixels grant no DOM access or redaction guarantee.\n\n## Reference previews and thread references\n\nFrozen text selectable/scrollable with error/truncation. Release image URLs on close/replace/dispose; bound other media. Header identifies target/close/navigation. Thread menu appends without selection/send. Serialize identity, not path. [Thread tools](../ai/flower-thread-queries.md) authorize; draft owns dedupe/remove/recovery.\n\n## Context actions\n\nValidate ordered refs/`UserInput.Context` before serialization. Reject forged/malformed/unknown, retain draft, omit unsupported fields. `assistant.ask.flower` carries target/source/presentation/items. Runtime authorizes route independently for file path, terminal selection, process and bounded Git/Environment snapshots. Confirm absence. Authenticate author guidance. Source conversation only on first accepted new-thread Send when explicitly provided. [Frozen annotation](../ai/flower-plugin-generation.md#visual-revision) can be repaired text-only, independent of composer. Active work queues in durable outbox.\n\n## Context-menu discovery\n\nFreeze target/anchor/selection. Name each Flower destination. Transcript space: New references current thread, Side opens child draft. List title: New references that row. Other pages share one Ask. Portals stack above cards. Shell menus survive scroll. Native checks owner. Remote pixels/foreign frames use host chrome.",
+          "char_count": 6986
         },
         {
           "id": "boundaries",
@@ -22655,6 +23443,12 @@
           "title": "Flower canonical thread queries"
         },
         {
+          "label": "Project role drafts",
+          "path": "architecture/project-interaction.md",
+          "concept_id": "architecture.project-interaction",
+          "title": "Project workspace interaction"
+        },
+        {
           "label": "Read confirmation",
           "path": "ui/flower-read-state.md",
           "concept_id": "ui.flower-read-state",
@@ -22668,6 +23462,12 @@
         }
       ],
       "backlinks": [
+        {
+          "label": "Project workspace interaction",
+          "path": "architecture/project-interaction.md",
+          "concept_id": "architecture.project-interaction",
+          "title": "Project workspace interaction"
+        },
         {
           "label": "Redeven OKF Bundle",
           "path": "index.md",
@@ -26261,15 +27061,15 @@
         "title": "Runtime settings",
         "type": "UI Contract"
       },
-      "body_length": 6136,
+      "body_length": 6497,
       "summary": "One global Settings dialog retains work surfaces and exact resource drafts. Env owns destinations/adapters, Floe owns layout/navigation/presence/focus. Opening or switching categories never starts Runtime or navigates the underlying workspace. Scope-bound authorization and revision checks fence stale reads/writes.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Host and destinations\n\nPlace global dialog beside retained work/Flower portals. Preserve plugin route, search, scroll, draft and preview; only actual departure triggers close/save. Owners originate in placement context, not DOM moves. Fixed header carries breadcrumb/mobile picker, close and scoped refresh. Category/reselect returns root; resource ancestry and picker retain exact identity. Hide retires actions, resize keeps drafts. Search and Retry only read. Welcome shares focus/Escape and retires popups with triggers.\n\nEnv/Desktop share AI configuration and [Browser and desktop settings](../ai/computer-use-environment-settings.md). Installed configuration belongs under Plugins, install/update/remove only in Center; authoring and Welcome setup are distinct. Restore `settings/settings_resource` to exact target or unavailable, never substitute or revive closed sessions. Language works before access.\n\nBoth hosts use the same grouped navigation, icons, selection tokens and separate keyboard focus. Keep the current item visible in the sidebar and compact picker. Search localized categories and fields. Escape clears a pending filter before dismissal. A field result focuses its owner or asks for a resource when identity is required. Explicit close retires the tab’s settings trail and returns to its work entry. A new work navigation takes precedence. Back and Forward traverse live targets.\n\n## Authority and durable owners\n\nAuthority change fences reads; current admin/connection gates writes. Provider save ACKs once without a parent read; Flower visibility covers exit. Install binds environment/incarnation and rejects stopped/replaced Runtime. Use existing preference stores. Opening only reads; Terminal never attaches or takes over, and font writes read/CAS the exact widget. Reconnect preserves draft but invalidates confirmation. Container save needs explicit preflight; refresh cannot rebase an edited revision. Reconcile exact operations without replay; only pre-admission rejection unlocks, storage admission clears its marker.\n\nAuthor preview binds workspace/preview without installed grant/resume/replacement. Identity gates writes/portals. Viewers use authenticated preference/native opener; forwarded windows cannot switch environment.\n\n## Controls and stable interaction\n\nFloe owns dialog focus, responsive slots and nested Escape. Dismiss without saving or activating underlying work. Resolve category slots once and scroll only the category. ThemePicker renders; host fences unadmitted writes and reconciles admitted ones. Keep model feedback local.\n\nEvent handlers and async continuations must read current presentation and permissions without allocating reactive work. Define predicates in the component body. Inline JSX conditions can compile to prop getters that create Solid computations outside the render owner.\n\nPermissions preserve ordered checkbox identity, dirty drafts and focus across ceilings, resize and ACK; append sorted additions. Invalid JSON remains editable and blocks preflight. Confirm named Host feature Off; show success only when observed. Retire intent on hide/access change. Sharing, Wayland unattended and forget stay owner-gated. Collapse hides portals/retires restart intent; expansion grants nothing. Preserve state in forced colors.\n\nBind edits to selected workspace/instance/version/fingerprint/revision. Distinguish failed read from absence, disambiguate same names, omit unsupported controls. Refresh retains dirty revision/tab; preview metadata is read-only. Lifecycle editors and stale callbacks honor admitted read-only state. Serialize full picture records preserving unrelated fields; equal writes don't retrigger feedback. Pause failed writes for Retry, retire on scope loss without replay. Leaving retires preflight, not admitted work.\n\nSerialize logging, shell and port saves. Acknowledgements only confirm the submitted revision. Keep later edits, pause after failures and provide retry. Preview affected permission rules before a ceiling change. Show the exact member under review through approval. Keep service drafts per instance and section. Reset only the requested section. Stopping preserves edits for a fresh preflight. Show the server’s change scope, rebuild requirement and risks before applying.\n\nEach connector owns its draft and original revision. Expired approvals require fresh review. The proxy form and advanced editor share one Docker JSON or Podman TOML draft. Preserve unrelated settings and require valid, unique registry names before preflight. Separate loading, empty, unavailable and failed reads. Confirm conversation deletion and surface copy failure at the affected control.\n\n## Browser Editor and configuration\n\nOne heading/status/refresh; embedded install omits duplication. Primary action exposes actual stages/progress/cancel/diagnostics and Retry on failure. Ready version/source/update/path/remove/copy retain install authority. Show actual ports (including disabled default) and normalization ranges; existing autosave/restart handles config via flat PUT. Diagnostics retain permissions/narrow geometry; obsolete full-backup restore stays retired. [Storage](../architecture/storage-ownership.md#storage-inspection) owns async snapshots and inline statistics; [extensions](flower-extensions.md) owns Skills/MCP.",
-          "char_count": 5325
+          "body": "## Host and destinations\n\nPlace global dialog beside retained work/Flower portals. Preserve plugin route, search, scroll, draft and preview; only actual departure triggers close/save. Owners originate in placement context, not DOM moves. Fixed header carries breadcrumb/mobile picker, close and scoped refresh. Category/reselect returns root; resource ancestry and picker retain exact identity. Hide retires actions, resize keeps drafts. Search and Retry only read. Welcome shares focus/Escape and retires popups with triggers.\n\nEnv/Desktop share AI configuration and [Browser and desktop settings](../ai/computer-use-environment-settings.md). Installed configuration belongs under Plugins, install/update/remove only in Center; authoring and Welcome setup are distinct. Restore `settings/settings_resource` to exact target or unavailable, never substitute or revive closed sessions. Language works before access.\n\nBoth hosts use the same grouped navigation, icons, selection tokens and separate keyboard focus. Keep the current item visible in the sidebar and compact picker. Search localized categories and fields. Escape clears a pending filter before dismissal. A field result focuses its owner or asks for a resource when identity is required. Explicit close retires the tab’s settings trail and returns to its work entry. A new work navigation takes precedence. Back and Forward traverse live targets.\n\nIn the Env App, `extensions` accepts `skills`, `mcp` or `plugins` as the requested tab. Apply it even when the Extensions panel is already mounted. An unknown resource leaves the retained draft intact behind the unavailable view. Returning to [Projects](../architecture/project-interaction.md) restores the pending selection and refreshes its enabled choices.\n\n## Authority and durable owners\n\nAuthority change fences reads; current admin/connection gates writes. Provider save ACKs once without a parent read; Flower visibility covers exit. Install binds environment/incarnation and rejects stopped/replaced Runtime. Use existing preference stores. Opening only reads; Terminal never attaches or takes over, and font writes read/CAS the exact widget. Reconnect preserves draft but invalidates confirmation. Container save needs explicit preflight; refresh cannot rebase an edited revision. Reconcile exact operations without replay; only pre-admission rejection unlocks, storage admission clears its marker.\n\nAuthor preview binds workspace/preview without installed grant/resume/replacement. Identity gates writes/portals. Viewers use authenticated preference/native opener; forwarded windows cannot switch environment.\n\n## Controls and stable interaction\n\nFloe owns dialog focus, responsive slots and nested Escape. Dismiss without saving or activating underlying work. Resolve category slots once and scroll only the category. ThemePicker renders; host fences unadmitted writes and reconciles admitted ones. Keep model feedback local.\n\nEvent handlers and async continuations must read current presentation and permissions without allocating reactive work. Define predicates in the component body. Inline JSX conditions can compile to prop getters that create Solid computations outside the render owner.\n\nPermissions preserve ordered checkbox identity, dirty drafts and focus across ceilings, resize and ACK; append sorted additions. Invalid JSON remains editable and blocks preflight. Confirm named Host feature Off; show success only when observed. Retire intent on hide/access change. Sharing, Wayland unattended and forget stay owner-gated. Collapse hides portals/retires restart intent; expansion grants nothing. Preserve state in forced colors.\n\nBind edits to selected workspace/instance/version/fingerprint/revision. Distinguish failed read from absence, disambiguate same names, omit unsupported controls. Refresh retains dirty revision/tab; preview metadata is read-only. Lifecycle editors and stale callbacks honor admitted read-only state. Serialize full picture records preserving unrelated fields; equal writes don't retrigger feedback. Pause failed writes for Retry, retire on scope loss without replay. Leaving retires preflight, not admitted work.\n\nSerialize logging, shell and port saves. Acknowledgements only confirm the submitted revision. Keep later edits, pause after failures and provide retry. Preview affected permission rules before a ceiling change. Show the exact member under review through approval. Keep service drafts per instance and section. Reset only the requested section. Stopping preserves edits for a fresh preflight. Show the server’s change scope, rebuild requirement and risks before applying.\n\nEach connector owns its draft and original revision. Expired approvals require fresh review. The proxy form and advanced editor share one Docker JSON or Podman TOML draft. Preserve unrelated settings and require valid, unique registry names before preflight. Separate loading, empty, unavailable and failed reads. Confirm conversation deletion and surface copy failure at the affected control.\n\n## Browser Editor and configuration\n\nOne heading/status/refresh; embedded install omits duplication. Primary action exposes actual stages/progress/cancel/diagnostics and Retry on failure. Ready version/source/update/path/remove/copy retain install authority. Show actual ports (including disabled default) and normalization ranges; existing autosave/restart handles config via flat PUT. Diagnostics retain permissions/narrow geometry; obsolete full-backup restore stays retired. [Storage](../architecture/storage-ownership.md#storage-inspection) owns async snapshots and inline statistics; [extensions](flower-extensions.md) owns Skills/MCP.",
+          "char_count": 5686
         },
         {
           "id": "boundaries",
@@ -26295,6 +27095,12 @@
           "title": "Browser and desktop settings"
         },
         {
+          "label": "Projects",
+          "path": "architecture/project-interaction.md",
+          "concept_id": "architecture.project-interaction",
+          "title": "Project workspace interaction"
+        },
+        {
           "label": "Storage",
           "path": "architecture/storage-ownership.md",
           "concept_id": "architecture.storage-ownership",
@@ -26308,6 +27114,12 @@
         }
       ],
       "backlinks": [
+        {
+          "label": "Project workspace interaction",
+          "path": "architecture/project-interaction.md",
+          "concept_id": "architecture.project-interaction",
+          "title": "Project workspace interaction"
+        },
         {
           "label": "Environment settings sessions, connections and presentation",
           "path": "desktop/desktop-environment-settings.md",
@@ -27092,5 +27904,5 @@
       ]
     }
   ],
-  "source_sha256": "b86a2116ea73bc93c8dc9172842102777095213718ef79cce3269b83750e49ac"
+  "source_sha256": "46b19f2f4357befcf3951f4b3aa5e3874313ed0af2c8b703983ed903da37c3fb"
 }

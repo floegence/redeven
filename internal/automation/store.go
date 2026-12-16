@@ -297,6 +297,30 @@ func migratePublishedRevision(tx *sql.Tx) error {
 	return nil
 }
 func (s *Store) Close() error { return errors.Join(s.db.Close(), s.processLock.Release()) }
+func workflowInScope(workflow Workflow, owner Owner) bool {
+	return workflow.ProjectID == owner.ProjectID && workflow.ProjectNamespace == owner.Namespace
+}
+func runInScope(run Run, owner Owner) bool {
+	return run.ProjectID == owner.ProjectID && run.ProjectNamespace == owner.Namespace
+}
+func workflowID(owner Owner, request string) string {
+	if owner.ProjectID == "" {
+		return stableID("flow_", owner.User, owner.Environment, request)
+	}
+	return stableID("flow_", owner.User, owner.Environment, owner.Namespace, owner.ProjectID, request)
+}
+func runIDForOwner(owner Owner, request string) string {
+	if owner.ProjectID == "" {
+		return stableID("run_", owner.User, owner.Environment, request)
+	}
+	return stableID("run_", owner.User, owner.Environment, owner.Namespace, owner.ProjectID, request)
+}
+func scopedRequestID(owner Owner, request string) string {
+	if owner.ProjectID == "" {
+		return request
+	}
+	return owner.Namespace + ":" + owner.ProjectID + ":" + request
+}
 func stableID(prefix string, parts ...string) string {
 	h := sha256.New()
 	for _, p := range parts {
@@ -332,6 +356,9 @@ func (s *Store) Get(ctx context.Context, o Owner, id string) (Workflow, error) {
 	if err != nil {
 		return w, err
 	}
+	if !workflowInScope(w, o) {
+		return Workflow{}, ErrNotFound
+	}
 	return s.withPlans(ctx, o, w)
 }
 func (s *Store) List(ctx context.Context, o Owner) ([]Workflow, error) {
@@ -349,7 +376,7 @@ func (s *Store) List(ctx context.Context, o Owner) ([]Workflow, error) {
 		if e != nil {
 			return nil, e
 		}
-		if !v.Archived {
+		if !v.Archived && workflowInScope(v, o) {
 			out = append(out, v)
 		}
 	}
@@ -366,21 +393,31 @@ func (s *Store) List(ctx context.Context, o Owner) ([]Workflow, error) {
 	return out, nil
 }
 func (s *Store) Create(ctx context.Context, o Owner, request string, d Definition) (Workflow, error) {
-	return s.create(ctx, o, request, d, nil)
+	return s.create(ctx, o, request, d, nil, nil)
 }
-func (s *Store) create(ctx context.Context, o Owner, request string, d Definition, plugin *PluginWork) (Workflow, error) {
+
+func (s *Store) CreateRoleWorkflow(ctx context.Context, o Owner, request string, d Definition, origin RoleOrigin) (Workflow, error) {
+	if o.ProjectID == "" || !identityPattern.MatchString(request) || !identityPattern.MatchString(origin.RoleID) || origin.RoleVersion < 1 || origin.ThreadID == "" || d.Format != FlowFormat || d.check() != nil {
+		return Workflow{}, ErrInvalid
+	}
+	key := stableID("role_", origin.RoleID, request)
+	return s.create(ctx, o, key, d, nil, &origin)
+}
+
+func (s *Store) create(ctx context.Context, o Owner, request string, d Definition, plugin *PluginWork, origin *RoleOrigin) (Workflow, error) {
 	if !o.valid() || !identityPattern.MatchString(request) || d.checkDraft() != nil {
 		return Workflow{}, ErrInvalid
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	id := stableID("flow_", o.User, o.Environment, request)
+	id := workflowID(o, request)
+	storedRequest := scopedRequestID(o, request)
 	if old, e := s.Get(ctx, o, id); e == nil {
 		var hash string
 		if err := s.db.QueryRowContext(ctx, "SELECT request_hash FROM workflows WHERE id=?", id).Scan(&hash); err != nil {
 			return Workflow{}, err
 		}
-		if hash != stableID("", jsonText(d)) {
+		if hash != stableID("", jsonText(d)) || (old.RoleOrigin == nil) != (origin == nil) || origin != nil && (*old.RoleOrigin != *origin || old.Archived) {
 			return Workflow{}, ErrConflict
 		}
 		return old, nil
@@ -388,8 +425,8 @@ func (s *Store) create(ctx context.Context, o Owner, request string, d Definitio
 		return Workflow{}, e
 	}
 	now := time.Now().UTC()
-	w := Workflow{Plugin: plugin, ID: id, Revision: 1, Definition: d.withNodeArray(), CreatedAt: now, UpdatedAt: now}
-	_, e := s.db.ExecContext(ctx, "INSERT INTO workflows(id,owner_user,owner_env,request_id,request_hash,body) VALUES(?,?,?,?,?,?)", id, o.User, o.Environment, request, stableID("", jsonText(d)), encodeWorkflow(w))
+	w := Workflow{Plugin: plugin, RoleOrigin: origin, ID: id, Revision: 1, Definition: d.withNodeArray(), CreatedAt: now, UpdatedAt: now, ProjectID: o.ProjectID, ProjectNamespace: o.Namespace}
+	_, e := s.db.ExecContext(ctx, "INSERT INTO workflows(id,owner_user,owner_env,request_id,request_hash,body) VALUES(?,?,?,?,?,?)", id, o.User, o.Environment, storedRequest, stableID("", jsonText(d)), encodeWorkflow(w))
 	return w, e
 }
 func (s *Store) Save(ctx context.Context, o Owner, id string, revision int64, d Definition) (Workflow, error) {
@@ -480,7 +517,7 @@ func (s *Store) Publish(ctx context.Context, o Owner, id string, revision int64,
 	w.Revision++
 	w.PublishedRevision = w.Revision
 	w.UpdatedAt = time.Now().UTC()
-	p := Published{w.ID, w.PublishedVersion, w.Definition, w.UpdatedAt}
+	p := Published{WorkflowID: w.ID, Version: w.PublishedVersion, Definition: w.Definition, PublishedAt: w.UpdatedAt, ProjectID: w.ProjectID, ProjectNamespace: w.ProjectNamespace}
 	g.Revision = w.PublishedVersion
 	tx, e := s.db.BeginTx(ctx, nil)
 	if e != nil {
@@ -508,7 +545,11 @@ func (s *Store) Publication(ctx context.Context, o Owner, id string, v int64) (P
 	if _, e := s.Get(ctx, o, id); e != nil {
 		return Published{}, e
 	}
-	return decodeRow[Published](s.db.QueryRowContext(ctx, "SELECT body FROM publications WHERE workflow_id=? AND version=?", id, v))
+	p, err := decodeRow[Published](s.db.QueryRowContext(ctx, "SELECT body FROM publications WHERE workflow_id=? AND version=?", id, v))
+	if err != nil || p.ProjectID != o.ProjectID || p.ProjectNamespace != o.Namespace {
+		return Published{}, ErrNotFound
+	}
+	return p, nil
 }
 func (s *Store) Grant(ctx context.Context, o Owner, id string) (Grant, error) {
 	if _, e := s.Get(ctx, o, id); e != nil {
@@ -627,6 +668,8 @@ type Run struct {
 	Contributions     []Contribution  `json:"contributions"`
 	Artifacts         []Artifact      `json:"artifacts"`
 	CancelRequested   bool            `json:"cancel_requested"`
+	ProjectID         string          `json:"project_id,omitempty"`
+	ProjectNamespace  string          `json:"project_namespace,omitempty"`
 }
 
 func (s *Store) CreateRun(ctx context.Context, o Owner, id, request string, version int64, purpose string, at time.Time) (Run, error) {
@@ -713,7 +756,7 @@ func (s *Store) admit(ctx context.Context, tx *sql.Tx, o Owner, w Workflow, p Pu
 	if entry != "" || source != "manual" || string(input) != "{}" {
 		hash = stableID("", hash, entry, source, string(input))
 	}
-	runID := stableID("run_", o.User, o.Environment, request)
+	runID := runIDForOwner(o, request)
 	var raw, priorHash string
 	e = tx.QueryRowContext(ctx, "SELECT body,request_hash FROM runs WHERE id=? AND owner_user=? AND owner_env=?", runID, o.User, o.Environment).Scan(&raw, &priorHash)
 	if e == nil {
@@ -753,7 +796,7 @@ func (s *Store) admit(ctx context.Context, tx *sql.Tx, o Owner, w Workflow, p Pu
 	if admissionErr != nil {
 		return Run{}, admissionErr
 	}
-	r := Run{ID: runID, WorkflowID: id, Entry: entry, DefinitionVersion: version, Definition: p.Definition, Revision: 1, ContextRevision: 1, Status: admitted, Purpose: purpose, TriggerID: request, ScheduledAt: at, CreatedAt: time.Now().UTC(), DeadlineAt: time.Now().UTC().Add(time.Duration(p.Definition.TimeoutSeconds) * time.Second), Attempts: []Attempt{}, Contributions: []Contribution{}, Artifacts: []Artifact{}}
+	r := Run{ID: runID, ProjectID: o.ProjectID, ProjectNamespace: o.Namespace, WorkflowID: id, Entry: entry, DefinitionVersion: version, Definition: p.Definition, Revision: 1, ContextRevision: 1, Status: admitted, Purpose: purpose, TriggerID: request, ScheduledAt: at, CreatedAt: time.Now().UTC(), DeadlineAt: time.Now().UTC().Add(time.Duration(p.Definition.TimeoutSeconds) * time.Second), Attempts: []Attempt{}, Contributions: []Contribution{}, Artifacts: []Artifact{}}
 	if legacy != nil {
 		r.Capacity = legacy.Capacity
 	}
@@ -777,7 +820,7 @@ func (s *Store) admit(ctx context.Context, tx *sql.Tx, o Owner, w Workflow, p Pu
 }
 func insertRun(ctx context.Context, tx *sql.Tx, o Owner, r Run, hash string) error {
 	body, parts := splitRun(r)
-	if _, err := tx.ExecContext(ctx, "INSERT INTO runs(id,workflow_id,owner_user,owner_env,request_id,request_hash,body) VALUES(?,?,?,?,?,?,?)", r.ID, r.WorkflowID, o.User, o.Environment, r.TriggerID, hash, body); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO runs(id,workflow_id,owner_user,owner_env,request_id,request_hash,body) VALUES(?,?,?,?,?,?,?)", r.ID, r.WorkflowID, o.User, o.Environment, scopedRequestID(o, r.TriggerID), hash, body); err != nil {
 		return err
 	}
 	return writeRecords(ctx, tx, r.ID, nil, parts)
@@ -984,7 +1027,7 @@ func (s *Store) ForThread(ctx context.Context, o Owner, thread string) (ThreadBi
 	if !o.valid() {
 		return b, ErrNotFound
 	}
-	e := s.db.QueryRowContext(ctx, "SELECT workflow_id,run_id,attempt_id FROM work_threads WHERE thread_id=? AND owner_user=? AND owner_env=?", thread, o.User, o.Environment).Scan(&b.WorkflowID, &b.RunID, &b.AttemptID)
+	e := s.db.QueryRowContext(ctx, `SELECT wt.workflow_id,wt.run_id,wt.attempt_id FROM work_threads wt JOIN workflows w ON w.id=wt.workflow_id WHERE wt.thread_id=? AND wt.owner_user=? AND wt.owner_env=? AND coalesce(json_extract(w.body,'$.project_id'),'')=? AND coalesce(json_extract(w.body,'$.project_namespace'),'')=?`, thread, o.User, o.Environment, o.ProjectID, o.Namespace).Scan(&b.WorkflowID, &b.RunID, &b.AttemptID)
 	if errors.Is(e, sql.ErrNoRows) {
 		e = ErrNotFound
 	}
@@ -994,14 +1037,70 @@ func (s *Store) ForThread(ctx context.Context, o Owner, thread string) (ThreadBi
 func (s *Store) AnyThread(ctx context.Context, thread string) (Owner, ThreadBinding, error) {
 	var o Owner
 	var b ThreadBinding
-	e := s.db.QueryRowContext(ctx, "SELECT owner_user,owner_env,workflow_id,run_id,attempt_id FROM work_threads WHERE thread_id=?", thread).Scan(&o.User, &o.Environment, &b.WorkflowID, &b.RunID, &b.AttemptID)
+	var raw string
+	e := s.db.QueryRowContext(ctx, `SELECT wt.owner_user,wt.owner_env,wt.workflow_id,wt.run_id,wt.attempt_id,w.body FROM work_threads wt JOIN workflows w ON w.id=wt.workflow_id WHERE wt.thread_id=?`, thread).Scan(&o.User, &o.Environment, &b.WorkflowID, &b.RunID, &b.AttemptID, &raw)
+	if e == nil {
+		var workflow Workflow
+		e = json.Unmarshal([]byte(raw), &workflow)
+		o.ProjectID, o.Namespace = workflow.ProjectID, workflow.ProjectNamespace
+	}
 	if errors.Is(e, sql.ErrNoRows) {
 		e = ErrNotFound
 	}
 	return o, b, e
 }
+
+func (s *Store) ThreadAssignments(ctx context.Context, o Owner, threadIDs []string) (map[string]ThreadBinding, error) {
+	if !o.valid() || o.ProjectID == "" || len(threadIDs) > 250 {
+		return nil, ErrInvalid
+	}
+	ids := make([]string, 0, len(threadIDs))
+	seen := make(map[string]struct{}, len(threadIDs))
+	for _, id := range threadIDs {
+		id = strings.TrimSpace(id)
+		if id == "" || len(id) > 256 {
+			return nil, ErrInvalid
+		}
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	assignments := make(map[string]ThreadBinding, len(ids))
+	if len(ids) == 0 {
+		return assignments, nil
+	}
+	placeholders := make([]string, len(ids))
+	args := []any{o.User, o.Environment, o.ProjectID, o.Namespace}
+	for index, id := range ids {
+		placeholders[index] = "?"
+		args = append(args, id)
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT wt.thread_id,wt.workflow_id,wt.run_id,wt.attempt_id FROM work_threads wt JOIN workflows w ON w.id=wt.workflow_id WHERE wt.owner_user=? AND wt.owner_env=? AND coalesce(json_extract(w.body,'$.project_id'),'')=? AND coalesce(json_extract(w.body,'$.project_namespace'),'')=? AND wt.thread_id IN (`+strings.Join(placeholders, ",")+")", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var threadID string
+		var binding ThreadBinding
+		if err := rows.Scan(&threadID, &binding.WorkflowID, &binding.RunID, &binding.AttemptID); err != nil {
+			return nil, err
+		}
+		assignments[threadID] = binding
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return assignments, nil
+}
+
 func (s *Store) ThreadForWork(ctx context.Context, o Owner, workflow, run, attempt string) (string, error) {
 	var thread string
+	if _, err := s.Get(ctx, o, workflow); err != nil {
+		return "", err
+	}
 	e := s.db.QueryRowContext(ctx, "SELECT thread_id FROM work_threads WHERE owner_user=? AND owner_env=? AND workflow_id=? AND run_id=? AND attempt_id=?", o.User, o.Environment, workflow, run, attempt).Scan(&thread)
 	if errors.Is(e, sql.ErrNoRows) {
 		e = ErrNotFound
@@ -1026,6 +1125,8 @@ func (s *Store) ActiveRuns(ctx context.Context) ([]OwnedRun, error) {
 		if err := json.Unmarshal([]byte(raw), &item.Run); err != nil {
 			return nil, err
 		}
+		item.Owner.ProjectID = item.Run.ProjectID
+		item.Owner.Namespace = item.Run.ProjectNamespace
 		if !terminal(item.Run.Status) {
 			out = append(out, item)
 		}
@@ -1051,7 +1152,7 @@ func (s *Store) RequestCancel(ctx context.Context, o Owner, id string) (Run, err
 
 func (s *Store) ThreadForAttempt(ctx context.Context, o Owner, attempt string) (string, error) {
 	var thread string
-	err := s.db.QueryRowContext(ctx, "SELECT thread_id FROM work_threads WHERE owner_user=? AND owner_env=? AND attempt_id=?", o.User, o.Environment, attempt).Scan(&thread)
+	err := s.db.QueryRowContext(ctx, `SELECT wt.thread_id FROM work_threads wt JOIN workflows w ON w.id=wt.workflow_id WHERE wt.owner_user=? AND wt.owner_env=? AND wt.attempt_id=? AND coalesce(json_extract(w.body,'$.project_id'),'')=? AND coalesce(json_extract(w.body,'$.project_namespace'),'')=?`, o.User, o.Environment, attempt, o.ProjectID, o.Namespace).Scan(&thread)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
@@ -1079,6 +1180,7 @@ func (s *Store) Archive(ctx context.Context, o Owner, id string, revision int64)
 type RunSummary struct {
 	WorkflowID        string    `json:"workflow_id,omitempty"`
 	WorkflowTitle     string    `json:"workflow_title,omitempty"`
+	ProjectID         string    `json:"project_id,omitempty"`
 	ID                string    `json:"id"`
 	Status            string    `json:"status"`
 	DefinitionVersion int64     `json:"definition_version"`
@@ -1118,8 +1220,8 @@ func (s *Store) runSummaries(ctx context.Context, o Owner, id, before, status, s
 	if !o.valid() {
 		return page, ErrNotFound
 	}
-	where := "owner_user=? AND owner_env=?"
-	args := []any{o.User, o.Environment}
+	where := "owner_user=? AND owner_env=? AND coalesce(json_extract(body,'$.project_id'),'')=? AND coalesce(json_extract(body,'$.project_namespace'),'')=?"
+	args := []any{o.User, o.Environment, o.ProjectID, o.Namespace}
 	if id != "" {
 		where += " AND workflow_id=?"
 		args = append(args, id)
@@ -1145,7 +1247,7 @@ func (s *Store) runSummaries(ctx context.Context, o Owner, id, before, status, s
 		where += " AND (instr(lower(json_extract(body,'$.definition.title')),lower(?))>0 OR instr(lower(id),lower(?))>0)"
 		args = append(args, search, search)
 	}
-	query := `SELECT json_object('id',id,'workflow_id',workflow_id,'workflow_title',json_extract(body,'$.definition.title'),'status',json_extract(body,'$.status'),'definition_version',json_extract(body,'$.definition_version'),'revision',json_extract(body,'$.revision'),'scheduled_at',json_extract(body,'$.scheduled_at')) FROM runs WHERE ` + where
+	query := `SELECT json_object('id',id,'workflow_id',workflow_id,'workflow_title',json_extract(body,'$.definition.title'),'project_id',coalesce(json_extract(body,'$.project_id'),''),'status',json_extract(body,'$.status'),'definition_version',json_extract(body,'$.definition_version'),'revision',json_extract(body,'$.revision'),'scheduled_at',json_extract(body,'$.scheduled_at')) FROM runs WHERE ` + where
 	if before != "" {
 		query += " AND rowid<?"
 		args = append(args, cursor)
@@ -1171,6 +1273,37 @@ func (s *Store) runSummaries(ctx context.Context, o Owner, id, before, status, s
 
 // WorkflowOverview projects current execution facts without persisting duplicate state.
 // Activity prefers an unfinished run over a newer completed run.
+type RoleWorkflowSummary struct {
+	ID        string `json:"id"`
+	RoleID    string `json:"role_id"`
+	Title     string `json:"title"`
+	Published bool   `json:"published"`
+}
+
+func (s *Store) ListRoleWorkflows(ctx context.Context, o Owner) ([]RoleWorkflowSummary, error) {
+	if !o.valid() || o.ProjectID == "" {
+		return nil, ErrNotFound
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, json_extract(body,'$.role_origin.role_id'), json_extract(body,'$.definition.title'),
+          json_extract(body,'$.published_revision')=json_extract(body,'$.revision')
+        FROM workflows WHERE owner_user=? AND owner_env=? AND json_extract(body,'$.project_id')=? AND json_extract(body,'$.project_namespace')=?
+          AND json_extract(body,'$.archived')=0 AND json_extract(body,'$.role_origin.role_id') IS NOT NULL
+        ORDER BY json_extract(body,'$.updated_at') DESC, id`, o.User, o.Environment, o.ProjectID, o.Namespace)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RoleWorkflowSummary{}
+	for rows.Next() {
+		var item RoleWorkflowSummary
+		if err := rows.Scan(&item.ID, &item.RoleID, &item.Title, &item.Published); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
 type WorkflowOverview struct {
 	Workflow
 	Activity   *RunSummary `json:"activity,omitempty"`
@@ -1186,12 +1319,12 @@ func (s *Store) ListOverview(ctx context.Context, o Owner) ([]WorkflowOverview, 
           json_object('id',id,'status',json_extract(body,'$.status'),'definition_version',json_extract(body,'$.definition_version'),'revision',json_extract(body,'$.revision'),'scheduled_at',json_extract(body,'$.scheduled_at')) AS summary,
           sum(json_extract(body,'$.status') NOT IN ('completed','partial','failed','canceled','skipped')) OVER (PARTITION BY workflow_id) AS active_runs,
           row_number() OVER (PARTITION BY workflow_id ORDER BY (json_extract(body,'$.status') NOT IN ('completed','partial','failed','canceled','skipped')) DESC, rowid DESC) AS rank
-        FROM runs WHERE owner_user=? AND owner_env=?
+        FROM runs WHERE owner_user=? AND owner_env=? AND coalesce(json_extract(body,'$.project_id'),'')=? AND coalesce(json_extract(body,'$.project_namespace'),'')=?
       )
       SELECT w.body, a.summary, coalesce(a.active_runs,0)
       FROM workflows w LEFT JOIN activity a ON a.workflow_id=w.id AND a.rank=1
-      WHERE w.owner_user=? AND w.owner_env=? AND json_extract(w.body,'$.archived')=0
-      ORDER BY json_extract(w.body,'$.updated_at') DESC, w.id`, o.User, o.Environment, o.User, o.Environment)
+      WHERE w.owner_user=? AND w.owner_env=? AND coalesce(json_extract(w.body,'$.project_id'),'')=? AND coalesce(json_extract(w.body,'$.project_namespace'),'')=? AND json_extract(w.body,'$.archived')=0
+      ORDER BY json_extract(w.body,'$.updated_at') DESC, w.id`, o.User, o.Environment, o.ProjectID, o.Namespace, o.User, o.Environment, o.ProjectID, o.Namespace)
 	if err != nil {
 		return nil, err
 	}
@@ -1251,6 +1384,6 @@ func (s *Store) ResolveRequest(ctx context.Context, o Owner, workflow, request s
 	if !errors.Is(err, ErrNotFound) {
 		return nil, err
 	}
-	_, err = s.db.ExecContext(ctx, "INSERT INTO closed_requests(id) VALUES(?) ON CONFLICT DO NOTHING", stableID("run_", o.User, o.Environment, request))
+	_, err = s.db.ExecContext(ctx, "INSERT INTO closed_requests(id) VALUES(?) ON CONFLICT DO NOTHING", runIDForOwner(o, request))
 	return nil, err
 }

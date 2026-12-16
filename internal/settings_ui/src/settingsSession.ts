@@ -32,8 +32,15 @@ function normalizeTarget(target: SettingsTarget): SettingsTarget {
     ? { ...target, section: 'flower_providers' } : target;
 }
 
+export function settingsExtensionTab(target: SettingsTarget | null) {
+  if (target?.section !== 'extensions') return undefined;
+  const tab = target.resource;
+  return tab === 'skills' || tab === 'mcp' || tab === 'plugins' ? tab : undefined;
+}
+
 export function settingsTargetSupported(target: SettingsTarget) {
   return !target.resource || ['terminal', 'browser', 'apps', 'containers', 'services', 'connection'].includes(target.section)
+    || !!settingsExtensionTab(target)
     || target.section === 'flower_providers' && !!settingsProviderFocus(target.resource, 0);
 }
 

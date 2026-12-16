@@ -45,7 +45,7 @@ func (x *testExecutor) Authorize(context.Context, Owner, Run) error {
 	return nil
 }
 
-var testOwner = Owner{"user", "env"}
+var testOwner = Owner{User: "user", Environment: "env"}
 
 func fixture(t *testing.T, nodes []Node, partial ...bool) (*Store, *Engine, Run) {
 	t.Helper()
@@ -192,7 +192,7 @@ func TestUnknownIsNotReplayedOrRetried(t *testing.T) {
 func TestOwnershipRevisionAndRequestIdentity(t *testing.T) {
 	s, _, r := fixture(t, []Node{agent("one")})
 	ctx := context.Background()
-	if _, err := s.Run(ctx, Owner{"other", "env"}, r.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := s.Run(ctx, Owner{User: "other", Environment: "env"}, r.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatal(err)
 	}
 	w, _ := s.Get(ctx, testOwner, r.WorkflowID)

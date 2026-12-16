@@ -21,6 +21,7 @@ type Entry = {
   modified: string;
 };
 export function AutomationRunFiles(props: {
+  projectID?: string;
   ready?: boolean;
   initialPath?: string;
   onPreview?: (path: string) => void;
@@ -64,6 +65,7 @@ export function AutomationRunFiles(props: {
           `/runs/${id}/files`,
           { path: directory },
           controller.signal,
+          props.projectID,
         );
         if (current) {
           setFiles(reconcile(
@@ -100,7 +102,7 @@ export function AutomationRunFiles(props: {
     });
   });
   const download = (entry: Entry) => {
-    if (downloads && props.run) downloadAutomationFile(downloads, { runID: props.run.id, path: entry.path });
+    if (downloads && props.run) downloadAutomationFile(downloads, { runID: props.run.id, path: entry.path, projectID: props.projectID });
   };
   return (
     <section class="automation-run-files">
@@ -171,7 +173,7 @@ export function AutomationRunFiles(props: {
                       ? setPath(entry.path)
                       : props.onPreview
                         ? props.onPreview(entry.path)
-                        : setPreview({ runID: props.run!.id, path: entry.path })
+                        : setPreview({ runID: props.run!.id, path: entry.path, projectID: props.projectID })
                   }
                 >
                   <span class="automation-file-symbol">

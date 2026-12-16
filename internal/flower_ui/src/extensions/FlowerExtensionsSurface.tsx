@@ -1,4 +1,4 @@
-import { Show, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
+import { Show, createEffect, createMemo, createSignal, createUniqueId, on, type JSX } from 'solid-js';
 import { Button, Tabs } from '@floegence/floe-webapp-core/ui';
 import { ChevronLeft, Package, Wand, Workflow } from '@floegence/floe-webapp-core/icons';
 import { FlowerExtensionsContext, type ExtensionI18n } from './context';
@@ -28,6 +28,7 @@ export function FlowerExtensionsSurface(props: { initialSection?: 'skills' | 'mc
       return document.getElementById(`${id}-${field}-tab`);
     });
   }
+  createEffect(on(() => props.initialSection, section => { if (section) select(section); }, { defer: true }));
   return <FlowerExtensionsContext.Provider value={{ ...props.adapter, isPresented: section => props.active !== false && tab() === section, openPlugin: id => { setSelectedPlugin({ id }); select('plugins'); }, selectedPlugin, catalogRevision, catalogChanged: () => setCatalogRevision(value => value + 1), i18n: { t: (key, params) => props.i18n.t(key, params), tn: (key, count) => props.i18n.tn(key, count), dateTime: timestamp => props.i18n.dateTime(timestamp) } }}>
     {/* IMPORTANT: An embedded category delegates its title, close action, outer
         spacing and scrolling to Settings. Back only belongs to real navigation. */}

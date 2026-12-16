@@ -1,0 +1,815 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { chromium, webkit } from 'playwright';
+import { expect } from 'playwright/test';
+import { createSession, openEnvPage, readTLSServerSPKIHash, sendTerminalCommand, startRuntime, stopRuntime } from './checkSemanticTerminalCarrier.mjs';
+
+const root = await mkdtemp(path.join(process.env.FLOEGENCE_TEST_RUN_DIR, 'project-'));
+const reports = process.env.FLOEGENCE_TEST_REPORTS;
+const state = path.join(process.env.FLOEGENCE_TEST_PROJECT_ROOT, `p${path.basename(root).split('-').at(-1)}`);
+const checkout = path.join(root, 'home', 'studio');
+const live = process.env.REDEVEN_PROJECT_TEST_GITHUB === '1';
+const github = 'https://github.com/octocat/Hello-World.git';
+const link = live ? github : 'https://example.org/studio/app.git';
+const clones = path.join(root,'home','clones');
+const engine = process.env.REDEVEN_PROJECT_TEST_BROWSER ?? 'chromium';
+assert.ok(['chromium','webkit'].includes(engine));
+const result = { engine, checks: [], passed: false, cleaned: false };
+const accessPassword = randomUUID();
+let runtime, browser, page, linked = false;
+const button = (scope, name) => scope.getByRole('button', { name, exact: true });
+const input = (scope, name) => scope.getByRole('textbox', { name, exact: true });
+const project = () => page.locator('.pr-page');
+async function expandSources(group) {
+  const control = project().locator(`.pr-sources:visible [data-source="${group}"]`);
+  await expect(control).toBeVisible({timeout:15000});
+  if (await control.getAttribute('aria-expanded') !== 'true') await control.click();
+  await expect(control).toHaveAttribute('aria-expanded','true');
+}
+const dialog = () => page.getByRole('dialog');
+async function checkManagerReference() {
+  const prompt = 'Check the selected checkout';
+  const answer = 'Received the selected checkout.';
+  const question = 'What should we discuss first?';
+  const development = 'Fix the duplicate reservation and test it.';
+  let prepared = 0;
+  let reviewed = false;
+  const clarification = 'What outcome do you want for the first release?';
+  const docs = path.join(root,'home','docs');
+  const seen = [];
+  const coordination = { calls:[], reports:[], tools:[], items:{} };
+  const release = 'Review the booking release';
+  const approve = 'Verify both booking reports';
+  const team = [
+    {name:'Planner',goal:'Check the API contract',report:'One reservation per request',profile:'BOOKING_PLANNER'},
+    {name:'Editor',goal:'Check release notes',report:'Notes describe deduplication',profile:'BOOKING_EDITOR'},
+  ];
+  const provider = createServer(async (request, response) => {
+    if (request.method !== 'POST') return response.writeHead(404).end();
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    const payload = JSON.parse(body);
+    const input = payload.messages ?? payload.input ?? [];
+    const messages = JSON.stringify(input);
+    const isTitle = body.includes('You generate concise thread titles');
+    const plain = messages.includes(question);
+    let reply = isTitle ? (plain ? 'First release' : 'Studio conversation') : plain ? clarification : answer;
+    if (!isTitle) {
+      const user = JSON.stringify(input.filter(message => message.role === 'user'));
+      const [submission, snapshot = ''] = user.split('Runtime context snapshots (effective');
+      seen.push({
+        prompt:submission.includes(prompt), question:submission.includes(question),
+        reference:submission.includes('Submitted references') && submission.includes(checkout),
+        selected:snapshot.includes(`Working directory: ${checkout}`),
+        inventory:snapshot.includes('Project worker repositories') && snapshot.includes(checkout) && snapshot.includes(docs),
+      });
+    }
+    response.writeHead(200,{'Content-Type':'text/event-stream'});
+    const send = value => response.write(`data: ${JSON.stringify(value)}\n\n`);
+    const id = randomUUID();
+    const emitTool = (name,args) => {
+      const call = { name, arguments: JSON.stringify(args) };
+      if (payload.messages) {
+        const chunk = {id,model:'studio',object:'chat.completion.chunk',created:Math.floor(Date.now()/1000)};
+        send({...chunk,choices:[{index:0,delta:{role:'assistant',tool_calls:[{index:0,id,type:'function',function:call}]}}]});
+        send({...chunk,choices:[{index:0,delta:{},finish_reason:'tool_calls'}]});
+      } else {
+        const item = {...call,type:'function_call',id,call_id:id};
+        for (const type of ['response.output_item.added','response.output_item.done']) send({type,output_index:0,item});
+        send({type:'response.completed',response:{id,model:'studio',status:'completed',output:[item]}});
+      }
+      response.end('data: [DONE]\n\n');
+    };
+    if (!isTitle && (messages.includes(release) || messages.includes(approve) || team.some(person => messages.includes(person.profile)))) {
+      const tools = payload.tools?.map(tool => (tool.function ?? tool).name) ?? [];
+      const decoded = messages.replace(/\\+"/g,'"').replaceAll('\n',' ');
+      const person = team.find(member => messages.includes(member.profile));
+      const call = (name, args) => {
+        coordination.calls.push(args.request_id ?? args.action ?? args.view);
+        return emitTool(name,args);
+      };
+      if (person) {
+        if (messages.includes(release) || team.some(other => other!==person && messages.includes(other.profile)) || tools.includes('project_assign')) coordination.mixed = true;
+        coordination.reports.push(person.name);
+        reply = person.report;
+      } else if (tools.includes('project_assign')) {
+        const itemIDs = [...decoded.matchAll(/"work_item_id"\s*:\s*"([0-9a-f-]{36})"/g)];
+        coordination.parent ??= itemIDs[0]?.[1];
+        const parent = coordination.parent;
+        if (messages.includes(approve)) {
+          if (messages.includes('PRIVATE_MANAGER_INPUT')) coordination.mixed = true;
+          if (!coordination.calls.includes('work') && parent) return call('project_inspect',{view:'work',parent_work_item_id:parent});
+          for (const member of team) {
+            const marker = decoded.indexOf('"assignment_summary":"'+member.report+'"');
+            if (marker<0) continue;
+            const work = decoded.slice(marker).match(/"work_item_id":"([0-9a-f-]{36})"/)?.[1];
+            const request = 'verify-'+member.name;
+            if (work && !coordination.calls.includes(request)) {
+              coordination.items[member.name] = work;
+              return call('project_manage',{action:'accept_work',request_id:request,work_item_id:work,evidence:member.report});
+            }
+          }
+          if (Object.keys(coordination.items).length===2 && !coordination.calls.includes('verify-release')) {
+            return call('project_manage',{action:'accept_work',request_id:'verify-release',work_item_id:parent,evidence:'API and notes agree on deduplication'});
+          }
+          reply = 'Review finished.';
+        } else {
+          if (!coordination.calls.length) return call('worker_agent_manage',{action:'open',goal:release,acceptance_criteria:'API and release notes agree'});
+          for (const member of team) {
+            const role = [...decoded.matchAll(/"id":"([0-9a-f-]{36})","manager":false,"name":"([^"]+)"/g)].find(match=>match[2]===member.name)?.[1];
+            if (role && parent && !coordination.calls.includes(member.name)) return call('project_assign',{role_id:role,role_version:1,request_id:member.name,goal:member.goal,acceptance_criteria:'Document reservation behavior',parent_work_item_id:parent});
+          }
+          reply = 'Waiting for review.';
+        }
+      } else coordination.tools = tools.filter(name=>name?.startsWith('project_'));
+    }
+    if (!isTitle && messages.includes(development)) {
+      reviewed ||= messages.includes('awaiting_user_review');
+      const tools = payload.tools?.map(tool => (tool.function ?? tool).name) ?? [];
+      const decoded = messages.replace(/\\+"/g,'"').replaceAll('\\n',' ');
+      const repo = decoded.match(/"name"\s*:\s*"Docs"\s*,\s*"path"\s*:\s*"[^"]*"\s*,\s*"repository_id"\s*:\s*"([0-9a-f-]+)"/);
+      result.proposal = {tools:tools.filter(name => name?.startsWith('project_')),inventory:messages.includes('Project worker repositories'),matched:!!repo,prepared,reviewed};
+      if (!prepared && tools.includes('project_prepare_delivery')) {
+        if (repo) {
+          prepared++;
+          return emitTool('project_prepare_delivery',{repository_id:repo[1],goal:development,acceptance_criteria:'One reservation per request.'});
+        }
+      }
+    }
+    if (payload.messages) {
+      const chunk = {id,model:'studio',object:'chat.completion.chunk',created:Math.floor(Date.now()/1000)};
+      send({...chunk,choices:[{index:0,delta:{role:'assistant',content:reply}}]});
+      send({...chunk,choices:[{index:0,delta:{},finish_reason:'stop'}]});
+    } else {
+      send({type:'response.output_text.delta',output_index:0,content_index:0,delta:reply});
+      send({type:'response.completed',response:{id,model:'studio',status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:reply}]}]}});
+    }
+    response.end('data: [DONE]\n\n');
+  });
+  await new Promise((resolve,reject) => provider.once('error',reject).listen(0,'127.0.0.1',resolve));
+  try {
+    const profile = JSON.stringify({version:1,current_model_id:'local/studio',providers:[{
+      id:'local',type:'openai_compatible',require_api_key:false,base_url:`http://127.0.0.1:${provider.address().port}/v1`,
+      models:[{model_name:'studio',context_window:65536,max_output_tokens:4096,supports_tools:true}],
+    }]});
+    const models = (...args) => execFileSync(path.join(root,'redeven'),['models',...args],{
+      env:{...process.env,HOME:path.join(root,'home')},input:profile,encoding:'utf8',
+    });
+    models('validate');
+    const {revision} = JSON.parse(models('diff','--state-root',state));
+    models('apply','--state-root',state,'--revision',revision);
+    await page.reload();
+    await page.getByRole('tab',{name:'Activity',exact:true}).click();
+    await button(page.locator('nav[data-floe-shell-slot="activity-bar"]'),'Projects').click();
+    await createProject('References');
+    await expandSources('repositories');
+    const composer = project().locator('.flower-composer textarea');
+    await expect(composer).toBeEnabled();
+    for (const [name,folder] of [['Studio checkout',checkout],['Docs',docs]]) {
+      await mkdir(folder,{recursive:true});
+      await button(project(),'Link a code directory').click();
+      await input(dialog(),'Name').fill(name);
+      await input(dialog(),'Directory path').fill(folder);
+      await button(dialog(),'Add directory').click();
+      await expect(dialog()).toHaveCount(0);
+      await expect(page.locator('[role="dialog"]:visible')).toHaveCount(0);
+    }
+    await composer.fill(`${prompt} @studio`);
+    const option = page.getByRole('option',{name:/Studio checkout/});
+    await expect(option).toBeVisible();
+    await page.screenshot({path:path.join(reports,'repository-mention.png')});
+    await option.click();
+    await expect(project().locator('.flower-composer-reference-chip[data-repository]')).toHaveAttribute('title',checkout);
+    await composer.press('Enter');
+    await expect(project().locator('.pr-repository span')).toHaveAttribute('title',checkout,{timeout:15000});
+    await expect(project().locator('.pr-repository')).toContainText('Studio checkout');
+    await expect(project().getByText(answer,{exact:true})).toBeVisible({timeout:15000});
+    const referenced = {prompt:true,question:false,reference:true,selected:true,inventory:true};
+    assert.deepEqual(seen,[referenced]);
+    await page.screenshot({path:path.join(reports,'manager-receipt.png')});
+    result.checks.push('Two linked directories, @ mention, scoped thread and exact checkout delivered to a loopback provider in one role turn');
+    await button(project().locator('.pr-conversation__head'),'New conversation').click();
+    await expect(project().locator('.pr-kickoff')).toBeVisible();
+    await expect(project().locator('.pr-repository')).toHaveCount(0);
+    await expect(project().getByText(answer,{exact:true})).toHaveCount(0);
+    await expect(composer).toHaveValue('');
+    await composer.fill(question);
+    await expect(project().locator('[data-flower-primary-action="send"]')).toBeEnabled();
+    await composer.press('Enter');
+    await expect(project().getByText(clarification,{exact:true})).toBeVisible({timeout:15000});
+    await expect(project().locator('.pr-repository')).toHaveCount(0);
+    await expect(project().getByText(answer,{exact:true})).toHaveCount(0);
+    assert.deepEqual(seen,[referenced,{prompt:false,question:true,reference:false,selected:false,inventory:true}]);
+    result.checks.push('Plain first message with two checkouts follows the ordinary role path without carrying a previous selection');
+    const conversations = project().locator('.pr-history button');
+    await expect(conversations).toHaveCount(2);
+    const inactiveConversation = project().locator('.pr-history button:not([aria-current])');
+    await inactiveConversation.click();
+    await expect(project().getByText(answer,{exact:true})).toBeVisible();
+    await expect(project().getByText(clarification,{exact:true})).toHaveCount(0);
+    await expect(project().locator('.pr-repository span')).toHaveAttribute('title',checkout);
+    await inactiveConversation.click();
+    await expect(project().getByText(clarification,{exact:true})).toBeVisible();
+    await expect(project().getByText(answer,{exact:true})).toHaveCount(0);
+    await expect(project().locator('.pr-repository')).toHaveCount(0);
+    await page.screenshot({path:path.join(reports,'manager-history.png')});
+    assert.equal(seen.length,2);
+    result.checks.push('Switching between both conversations restores only their own messages and repository without resubmission');
+    await button(project().locator('.pr-conversation__head'),'New conversation').click();
+    await expect(project().locator('.pr-kickoff')).toBeVisible();
+    await composer.fill(development);
+    await project().locator('[data-flower-primary-action="send"]').click();
+    await expect(project().getByText(development,{exact:true}).first()).toBeVisible({timeout:15000});
+    await expect.poll(() => prepared,{timeout:15000}).toBe(1);
+    await expect.poll(() => reviewed,{timeout:15000}).toBe(true);
+    const review = project().getByRole('region',{name:'Review this change'});
+    await expect(review).toContainText('Docs');
+    await expect(review.getByRole('alert')).toContainText('Git checkout');
+    await expect(button(review,'Allow once')).toHaveCount(0);
+    await composer.fill('Draft to keep');
+    await page.screenshot({path:path.join(reports,'delivery-blocked.png')});
+    await button(review,'Decline').click();
+    await expect(review).toHaveCount(0);
+    await expect(composer).toHaveValue('Draft to keep');
+    await expect(project().locator('.pr-work')).toHaveCount(0);
+    result.checks.push('Real role proposal, uncommitted directory blocked, declined without dispatch or draft loss');
+    result.coordination = coordination;
+    await createProject('Coordination');
+    for (const member of team) {
+      await button(project(),'Add role').click();
+      await input(dialog(),'Name').fill(member.name);
+      await input(dialog(),'SOUL.md').fill(member.profile);
+      await button(dialog(),'Add role').click();
+      await expect(dialog()).toHaveCount(0);
+      await expect(project().locator('.pr-role-button').filter({hasText:member.name})).toBeVisible();
+    }
+    await project().locator('.pr-role-button').filter({hasText:'Project manager'}).click();
+    const enable = async () => {
+      const trigger = project().locator('button.flower-permission-trigger:visible');
+      await expect(trigger).toBeEnabled();
+      if (await trigger.getAttribute('data-permission-type') !== 'full_access') {
+        await trigger.click();
+        await page.locator('.flower-permission-menu-item[data-permission-type="full_access"]').click();
+      }
+      await expect(trigger).toHaveAttribute('data-permission-type','full_access');
+    };
+    await enable();
+    await composer.fill(release+' PRIVATE_MANAGER_INPUT');
+    await composer.press('Enter');
+    const header = project().locator('.pr-conversation__head');
+    await expect(project().locator('aside .pr-work')).toHaveCount(3,{timeout:35000});
+    await project().locator('aside .pr-work').filter({hasText:release}).click();
+    await button(header,'Subtasks · 2').click();
+    const children = header.locator('.pr-children button');
+    await expect(children.locator('[data-state=review]')).toHaveCount(2,{timeout:30000});
+    await page.screenshot({path:path.join(reports,'group.png'),animations:'disabled'});
+    await children.filter({hasText:team[0].goal}).click();
+    await button(header,'Acceptance criteria').click();
+    await expect(header).toContainText(team[0].report);
+    await expect(header).not.toContainText(team[1].report);
+    await button(header,'Parent task · '+release).click();
+    await button(header,'Continue in a new conversation').click();
+    await enable();
+    await composer.fill(approve);
+    await composer.press('Enter');
+    await expect(header.locator('.pr-meta .pr-status')).toHaveText('Verified',{timeout:35000});
+    await button(header,'Subtasks · 2').click();
+    await expect(children.locator('[data-state=verified]')).toHaveCount(2);
+    await expect(children.first()).toBeVisible();
+    await button(header,'Acceptance evidence').click();
+    await expect(header.getByText('API and notes agree on deduplication',{exact:true})).toBeVisible();
+    await page.screenshot({path:path.join(reports,'group-verified.png'),animations:'disabled'});
+    assert.deepEqual([...coordination.reports].sort(),['Editor','Planner']);
+    assert.equal(new Set([coordination.parent,...Object.values(coordination.items)]).size,3);
+    assert.equal(coordination.mixed,undefined);
+    assert.deepEqual(coordination.calls,['open','Planner','Editor','work','verify-Planner','verify-Editor','verify-release']);
+    result.checks.push('Two distinct specialist roles, independent reports, exact parent and child navigation, review in a new manager conversation and explicit combined acceptance');
+  } finally {
+    await new Promise(resolve => provider.close(resolve));
+  }
+}
+async function waitForDialog() {
+  await dialog().evaluate(async element => Promise.all(element.getAnimations({subtree:true}).filter(animation=>Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation=>animation.finished.catch(()=>{}))));
+}
+async function captureDialog(name) {
+  await waitForDialog();
+  await page.screenshot({path:path.join(reports,`${name}.png`)});
+}
+async function visitExtensionSettings(tab) {
+  await button(dialog(),'Manage environment extensions').click();
+  const settings = page.getByTestId('flower-extensions');
+  await expect(settings.getByRole('tabpanel')).toHaveAttribute('id',new RegExp(`-${tab}-panel$`));
+  await page.locator('.redeven-env-settings-dialog-close').click();
+  await expect(page.getByRole('dialog',{name:'Project extensions'})).toBeVisible();
+}
+async function checkSQLite() {
+  const file = path.join(checkout,'studio #1.sqlite');
+  const database = new DatabaseSync(file);
+  try { database.exec('CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT); INSERT INTO books VALUES (1, \'Demo\')'); }
+  finally { database.close(); }
+  const bytes = await readFile(file);
+  await button(project(),'Database').click();
+  await dialog().locator('input[type=password]').fill('temporary-example');
+  await dialog().getByRole('combobox').click();
+  await page.getByRole('option',{name:'SQLite',exact:true}).click();
+  await expect(dialog().locator('input[type=password]')).toHaveCount(0);
+  const selected = input(dialog(),'SQLite file');
+  await selected.fill(path.join(checkout,'brief.md'));
+  await button(dialog(),'Verify and connect').click();
+  await expect(dialog().getByRole('alert')).toContainText('SQLite');
+  await button(dialog(),'Choose a host file').click();
+  const picker = page.getByRole('dialog',{name:'Choose a host file'});
+  await picker.getByText('studio',{exact:true}).dblclick();
+  await picker.getByText(path.basename(file),{exact:true}).click();
+  await button(picker,'Confirm').click();
+  await expect(selected).toHaveValue(file);
+  await expect(dialog().getByRole('alert')).toHaveCount(0);
+  await expect(picker).toHaveCount(0);
+  await captureDialog('sqlite');
+  await button(dialog(),'Verify and connect').click();
+  await expect(project().getByText(path.basename(file),{exact:true})).toBeVisible();
+  const manage = button(project(),'Manage connection');
+  await manage.click();
+  await button(dialog(),'Verify again').click();
+  await expect(dialog().getByRole('status')).toContainText('Connection verified');
+  await button(dialog(),'Delete connection').click();
+  await expect(dialog()).toContainText('original file');
+  await button(dialog(),'Delete connection').click();
+  await expect(manage).toHaveCount(0);
+  assert.deepEqual(await readFile(file),bytes);
+  assert.deepEqual((await readdir(checkout)).filter(name=>name.startsWith(path.basename(file))),[path.basename(file)]);
+  result.checks.push('SQLite rejected a text file, linked from the device picker, reverified and removed with original bytes intact and no sidecars');
+}
+async function checkConnections() {
+  const ports = process.env.REDEVEN_TEST_DATABASE_PORTS.split(',');
+  const secret = (await readFile(path.join(process.env.FLOEGENCE_TEST_RUN_DIR,'connection-fixtures','password'),'utf8')).trim();
+  const [sshPort,fingerprint] = (await readFile(path.join(process.env.FLOEGENCE_TEST_RUN_DIR,'connection-fixtures','ssh-address'),'utf8')).trim().split(' ');
+  const manage = button(project(),'Manage connection');
+  await page.screenshot({path:path.join(reports,'infrastructure.png')});
+  await button(project(),'Cloud account').click();
+  await captureDialog('cloud');
+  await dialog().locator('input[type=password]').first().fill('placeholder');
+  for (const provider of ['Alibaba Cloud','Tencent Cloud','Microsoft Azure','Google Cloud','Cloudflare','AWS']) {
+    await button(dialog(),provider).click();
+    await expect(button(dialog(),provider)).toHaveAttribute('aria-pressed','true');
+    await expect(button(dialog(),'Verify and connect')).toBeDisabled();
+    if (provider==='Google Cloud') await expect(dialog().locator('input[type=file]')).toHaveCount(1);
+    else await expect(dialog().locator('input[type=password]').first()).toHaveValue('');
+  }
+  result.checks.push('Six provider forms and clearing sensitive input on provider switch');
+  await page.keyboard.press('Escape');
+  await button(project(),'SSH server').click();
+  await dialog().locator('input[type=file]').setInputFiles({name:'config',mimeType:'text/plain',buffer:Buffer.from('Host studio\n  HostName app.example.org\n  User deploy\n  Port 2222\nHost development\n  HostName dev.example.org\n  User demo')});
+  await expect(input(dialog(),'Host or IP')).toHaveValue('app.example.org');
+  await expect(input(dialog(),'Username')).toHaveValue('deploy');
+  await captureDialog('ssh');
+  await dialog().getByRole('combobox',{name:'Import SSH config'}).click();
+  await page.getByRole('option',{name:/dev.example.org/}).click();
+  await expect(input(dialog(),'Username')).toHaveValue('demo');
+  await expect(input(dialog(),'Port')).toHaveValue('22');
+  await page.keyboard.press('Escape');
+  result.checks.push('SSH config file import, explicit alias selection and default port');
+  for (const [index,driver] of ['postgres','mysql','redis'].entries()) {
+    await button(project(),'Database').click();
+    await button(dialog(),'Paste connection URI').click();
+    const user = driver === 'redis' ? 'default' : 'fixture';
+    const database = driver === 'postgres' ? 'postgres' : driver === 'redis' ? '1' : '';
+    await dialog().getByLabel('Paste connection URI',{exact:true}).fill(`${driver}://${user}:placeholder@127.0.0.1:${ports[index]}/${database}`);
+    await button(dialog(),'Fill in details').click();
+    await expect(input(dialog(),'Port')).toHaveValue(ports[index]);
+    await dialog().getByRole('checkbox').check();
+    await input(dialog(),'Name').fill(`Studio ${driver}`);
+    const connect = button(dialog(),'Verify and connect');
+    if (driver==='redis') {
+      await connect.click();
+      await expect(dialog().getByRole('alert')).toBeVisible();
+      await expect(manage).toHaveCount(0);
+      await expect(input(dialog(),'Name')).toHaveValue('Studio redis');
+    }
+    await dialog().locator('input[type=password]').fill(secret);
+    if (driver==='postgres') await captureDialog('postgres');
+    await connect.click();
+    await expect(manage).toBeVisible({timeout:16000});
+    await expect(project()).not.toContainText('placeholder');
+    assert.equal((await project().innerText()).includes(secret),false);
+    await manage.click();
+    await button(dialog(),'Verify again').click();
+    await expect(dialog().getByRole('status')).toContainText('Connection verified');
+    await button(dialog(),'Delete connection').click();
+    await button(dialog(),'Delete connection').click();
+    await expect(manage).toHaveCount(0);
+    result.checks.push(`${driver}: verified, reopened with encrypted credentials, reverified and deleted`);
+  }
+  await button(project(),'SSH server').click();
+  await button(dialog(),'Paste SSH config').click();
+  await dialog().getByRole('textbox',{name:'Paste SSH config'}).fill(`Host studio-shell\n HostName 127.0.0.1\n User fixture\n Port ${sshPort}`);
+  await button(dialog(),'Fill in details').click();
+  await dialog().locator('input[type=password]').fill(secret);
+  await button(dialog(),'Verify and connect').click();
+  await expect(dialog().locator('code')).toHaveText(fingerprint);
+  await expect(manage).toHaveCount(0);
+  await captureDialog('fingerprint');
+  await button(dialog(),'Trust and connect').click();
+  await expect(manage).toBeVisible();
+  await expect(project().locator('.pr-asset strong')).toHaveCount(2);
+  await expect(project().getByText('studio-shell',{exact:true})).toBeVisible();
+  await page.screenshot({path:path.join(reports,'linked.png')});
+  result.checks.push('SSH paste, real handshake, exact host fingerprint, consent and login');
+}
+async function createProject(name) {
+  await button(project(), 'New project').click();
+  await input(dialog(), 'Name').fill(name);
+  await button(dialog(), 'New project').click();
+  await expect(project().getByRole('combobox', { name: 'Projects', exact: true })).toContainText(name);
+  await expect(project().locator('.pr-role').first()).toBeVisible();
+}
+async function save() {
+  await button(dialog(), 'Save').click();
+  await expect(dialog()).toHaveCount(0);
+}
+async function terminal() {
+  await project().getByRole('radio', { name: 'Features', exact: true }).click();
+  await button(project().getByRole('navigation'), 'Terminal').click();
+  await expect(button(project().getByRole('main'), 'Add directory')).toBeVisible({timeout:15000});
+  await expect(project()).not.toContainText('RPC transport');
+}
+async function checkClone(panel, folder, count) {
+  const dir = path.join(clones,folder);
+  const git = (...args) => execFileSync('git',['-C',dir,...args],{encoding:'utf8', env:{...process.env,GIT_CONFIG_GLOBAL:'/dev/null',GIT_CONFIG_NOSYSTEM:'1'}}).trim();
+  assert.equal(git('remote','get-url','origin'),github);
+  const head = git('rev-parse','HEAD');
+  assert.equal(head,'7fd1a60b01f91b314f59955a4e4d4e80d8edf11d');
+  assert.equal((await readFile(path.join(dir,'README'),'utf8')).trim(),'Hello World!');
+  assert.equal(git('status','--porcelain'),'');
+  await expect(panel.locator('[data-terminal-group-header]')).toHaveCount(count);
+  const runtime = panel.locator('[data-terminal-runtime-session]:visible').last();
+  await sendTerminalCommand(page, 'pwd -P > terminal-proof; git rev-parse HEAD >> terminal-proof', runtime);
+  await expect.poll(async () => (await readFile(path.join(dir,'terminal-proof'),'utf8').catch(() => '')).trim(), {timeout:15000}).toBe(`${await realpath(dir)}\n${head}`);
+  assert.equal(git('status','--porcelain'),'?? terminal-proof');
+  assert.equal((await readdir(clones)).some(name=>name.startsWith('.redeven-clone-')),false);
+  result.checks.push(`${folder}: ${github} ${head}, clean checkout, project PTY verified physical directory and HEAD`);
+  await page.screenshot({path:path.join(reports,`${folder}-terminal.png`)});
+}
+try {
+  await mkdir(checkout, { recursive:true });
+  if (live) await mkdir(path.join(clones,'existing'),{recursive:true});
+  await mkdir(path.join(root, 'state'));
+  const skill = path.join(root,'state','local-environment','apps','skills','packages','studio-review');
+  await mkdir(skill,{recursive:true});
+  await writeFile(path.join(skill,'SKILL.md'),'---\nname: studio-review\ndescription: Review the studio release checklist.\n---\nReview the release notes.\n');
+  await symlink(path.join(root, 'state'), state);
+  linked = true;
+  await writeFile(path.join(checkout, 'brief.md'), 'Project brief');
+  runtime = await startRuntime(root, { accessPassword, stateRoot:state, protocol:engine === 'webkit' ? 'http' : 'https', binary:process.env.REDEVEN_PROJECT_TEST_BINARY });
+  const downloadsPath = path.join(root,'downloads');
+  await mkdir(downloadsPath);
+  browser = engine === 'webkit' ? await webkit.launch({headless:true, downloadsPath}) : await chromium.launch({headless:true, downloadsPath,
+    args:['--ignore-certificate-errors-spki-list=' + await readTLSServerSPKIHash(runtime.startup.local_ui_url, runtime.authorityCertificatePath)]});
+  const context = await browser.newContext({locale:'en-US', acceptDownloads:true, viewport:{width:1440,height:940}});
+  const opened = await openEnvPage(context, new URL('_redeven_proxy/env/', runtime.startup.local_ui_url).toString());
+  page = opened.page;
+  page.setDefaultTimeout(15000);
+  const password = page.locator('input[type="password"]');
+  await password.fill(accessPassword);
+  await password.press('Enter');
+  await expect(password).toHaveCount(0);
+  await page.getByRole('tab', {name:'Activity',exact:true}).click();
+  const activity = page.locator('nav[data-floe-shell-slot="activity-bar"]');
+  await button(activity, 'Projects').click();
+  await createProject('Studio');
+  result.checks.push('Password login and new project');
+  await expect(button(project(), 'Link repository')).toBeVisible({timeout:15000});
+  const currentRole = project().locator('.pr-role-button[aria-current]');
+  await expect(currentRole).toBeVisible();
+  assert.equal(await currentRole.evaluate(element => element.ownerDocument.defaultView.getComputedStyle(element, '::before').content), 'none');
+  await expect(project().locator('.pr-conversation .flower-setup-inline')).toHaveCount(0);
+  await expect(button(project(),'Arrange development work')).toHaveCount(0);
+  await expect(project().getByRole('combobox',{name:'Repository',exact:true})).toHaveCount(0);
+  result.checks.push('Selected manager row and first request without a manual handoff, repository picker or duplicate model prompt');
+  await page.screenshot({path:path.join(reports,'start.png')});
+  await button(project(),'Message channels').click();
+  await dialog().getByRole('button',{name:/GitHub.*Issue/}).click();
+  await input(dialog(),'Repository').fill('floegence/redeven');
+  await expect(button(dialog(),'Verify and connect')).toBeDisabled();
+  await expect(dialog().getByRole('combobox',{name:'Roles'})).toContainText('Project manager');
+  await dialog().evaluate(async element => {
+    await Promise.allSettled(element.getAnimations({subtree:true}).filter(animation=>Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation=>animation.finished));
+  });
+  await expect(button(dialog(),'Verify and connect')).toBeInViewport();
+  await page.screenshot({path:path.join(reports,'channel-setup.png'),animations:'disabled'});
+  await button(dialog(),'Back').click();
+  await dialog().getByRole('button',{name:/Feishu.*Group/}).click();
+  await expect(input(dialog(),'Group name')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog()).toHaveCount(0);
+  result.checks.push('GitHub and Feishu setup accessible without startup files, with the manager preselected and no external requests');
+  await expandSources('repositories');
+  await button(project(), 'Link remote repository').click();
+  await dialog().getByRole('radio',{name:'Save link only'}).click();
+  await input(dialog(), 'Link').fill(link);
+  await save();
+  await expect(project().locator('.pr-source-title span')).toHaveText(['1']);
+  await expandSources('materials');
+  await button(project(), 'Local file').click();
+  await button(dialog(), 'Choose a host file').click();
+  const filePicker = page.getByRole('dialog',{name:'Choose a host file'});
+  await filePicker.getByText('studio', {exact:true}).dblclick();
+  await filePicker.getByText('brief.md', {exact:true}).click();
+  await button(filePicker,'Confirm').click();
+  await expect(dialog().getByRole('textbox').first()).toHaveValue(path.join(checkout,'brief.md'));
+  await save();
+  await button(project(), 'Local folder').click();
+  await page.setViewportSize({width:390,height:840});
+  await button(dialog(),'Choose a host folder').click();
+  const directoryPicker = page.getByRole('dialog',{name:'Choose a host folder'});
+  const pathMenu = button(directoryPicker,'Show hidden path segments');
+  await expect(pathMenu).toBeVisible();
+  await expect(directoryPicker.locator('[data-floe-dialog-footer] span[title]')).toBeHidden();
+  await expect(directoryPicker.locator('nav')).toHaveCount(1);
+  assert.ok((await directoryPicker.locator('nav').boundingBox()).height < 40);
+  await pathMenu.click();
+  await expect(page.getByRole('menuitem').first()).toBeVisible();
+  await expect(page.getByRole('menu')).toHaveCSS('opacity','1');
+  await page.screenshot({path:path.join(reports,'path-menu.png'), animations:'disabled'});
+  await page.keyboard.press('Escape');
+  await directoryPicker.getByText('studio',{exact:true}).click();
+  await expect(directoryPicker.getByRole('textbox')).toHaveValue(checkout);
+  await button(directoryPicker,'Confirm').click();
+  await expect(dialog().getByRole('textbox').first()).toHaveValue(checkout);
+  await save();
+  result.checks.push('Single-line directory menu and confirmed folder on a narrow screen');
+  await button(project(), 'Documentation page').click();
+  await input(dialog(), 'Link').fill('https://example.org/docs');
+  await save();
+  await button(project(), 'Upload').click();
+  await captureDialog('upload-empty');
+  const original = Buffer.alloc(65*1024*1024+37);
+  for (let offset=0;offset<original.length;offset+=4093) original[offset]=offset%251;
+  const source = path.join(root,'release-notes-and-product-walkthrough.bin');
+  await writeFile(source,original);
+  await dialog().locator('input[type=file]').setInputFiles(source);
+  await expect(input(dialog(),'Name')).toHaveValue(path.basename(source));
+  await input(dialog(), 'Name').fill('Uploaded brief.bin');
+  await captureDialog('upload-file');
+  await button(dialog(),'Upload').click();
+  await expect.poll(async () => dialog().count().then(async count => count ? Number(await dialog().getByRole('progressbar').getAttribute('value',{timeout:1000}).catch(()=>0)) : 100),{timeout:15000}).toBeGreaterThan(0);
+  await expect(dialog()).toHaveCount(0,{timeout:90000});
+  await page.setViewportSize({width:1440,height:940});
+  await expect(project().locator('.pr-source-title span')).toHaveText(['4']);
+  await expandSources('resources');
+  await button(project(), 'Skills').click();
+  await dialog().getByText('studio-review',{exact:true}).click();
+  await visitExtensionSettings('skills');
+  await expect(dialog().getByRole('checkbox',{name:'studio-review'})).toBeChecked();
+  await save();
+  await expect(project().locator('.pr-source-title span')).toHaveText(['1']);
+  await button(project(),'Skills').click();
+  await expect(dialog().getByRole('checkbox',{name:'studio-review'})).toBeChecked();
+  await captureDialog('extensions');
+  await button(dialog(),'Cancel').click();
+  for (const [label,tab] of [['MCP connections','mcp'],['Flower plugins','plugins']]) {
+    await button(project(),label).click();
+    await visitExtensionSettings(tab);
+    await button(dialog(),'Cancel').click();
+  }
+  result.checks.push('All three settings tabs opened from Projects, retained a pending skill selection, saved it and reopened it');
+  await button(project(), 'Custom resource').click();
+  const guide = 'Release queue\nCheck the release queue with the monitoring MCP.';
+  await input(dialog(),'Usage instructions').fill(guide);
+  await expect(input(dialog(),'Name')).toHaveAttribute('placeholder','Release queue');
+  await captureDialog('instructions');
+  await save();
+  await expect(project().locator('.pr-source-title span')).toHaveText(['1','1']);
+  await expandSources('materials');
+  await project().locator('.pr-source-title').click();
+  await expect(project().locator('.pr-asset strong')).toHaveText(['Uploaded brief.bin','example.org','brief.md','studio']);
+  await expect(project().getByRole('link', {name:'Open'})).toHaveAttribute('href','https://example.org/docs');
+  const upload = project().locator('.pr-asset').filter({hasText:'Uploaded brief'});
+  const [download] = await Promise.all([page.waitForEvent('download',{timeout:90000}),button(upload,'Download').click()]);
+  assert.equal(download.suggestedFilename(),'Uploaded brief.bin');
+  const checksum = createHash('sha256').update(original).digest('hex');
+  assert.equal(await page.evaluate(async url => {
+    const data=await (await fetch(url)).arrayBuffer();
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),value=>value.toString(16).padStart(2,'0')).join('');
+  }, download.url()),checksum);
+  result.checks.push(`Uploaded ${original.length} bytes, matched SHA-256 ${checksum} after download and checked the edited name`);
+  const failure = await download.failure();
+  if (failure === 'canceled' && engine === 'chromium' && process.platform === 'darwin') {
+    result.downloadLimitation = 'Chromium canceled the native save; verify disk output in WebKit';
+  } else {
+    assert.equal(failure,null);
+    assert.ok(original.equals(await readFile(await download.path())));
+    result.checks.push('Browser download saved to disk and contents verified');
+  }
+  await button(project(),'Add material').click();
+  await input(dialog(),'Name').fill('Reader policy');
+  await input(dialog(),'Document').fill('Edition one');
+  await save();
+  const note=project().locator('.pr-asset').filter({hasText:'Reader policy'});
+  await button(note,'Open').click();
+  await expect(dialog()).toContainText('Edition one');
+  await button(dialog(),'Edit document').click();
+  await dialog().locator('textarea').fill('Edition two');
+  await save();
+  await button(note,'Open').click();
+  await expect(dialog()).toContainText('Edition two');
+  await page.keyboard.press('Escape');
+  await note.locator('button[aria-label]').last().click();
+  await expect(dialog()).toContainText('Roles will lose access');
+  await button(dialog(),'Confirm').click();
+  await expect(note).toHaveCount(0);
+  result.checks.push('Stored document opened, revised, reopened and removed with confirmation');
+  await button(project().getByRole('navigation'),'Settings').click();
+  const policy=project().locator('.pr-policy');
+  await policy.getByRole('combobox').first().click();
+  await page.getByRole('option',{name:/Prefer · Codex/}).click();
+  await policy.getByRole('spinbutton').first().fill('2');
+  await policy.getByRole('spinbutton').last().fill('9');
+  await button(policy,'Save').click();
+  await expect(button(policy,'Save')).toHaveCount(0);
+  await button(project().getByRole('navigation'),'Materials').click();
+  await button(project().getByRole('navigation'),'Settings').click();
+  await expect(policy.getByRole('combobox').first()).toContainText('Prefer · Codex');
+  await expect(policy.getByRole('spinbutton').first()).toHaveValue('2');
+  await expect(policy.getByRole('spinbutton').last()).toHaveValue('9');
+  await page.screenshot({path:path.join(reports,'routing.png'),animations:'disabled'});
+  result.checks.push('Worker routing, concurrent runs and rolling start budget saved and reopened');
+  await button(project().getByRole('navigation'),'Repositories and directories').click();
+  await expect(project().getByRole('link',{name:'Open'})).toHaveAttribute('href',link);
+  await button(project().getByRole('navigation'), 'Infrastructure').click();
+  await expect(project().locator('.pr-asset strong')).toHaveText('Release queue');
+  await button(project(),'Edit resource').click();
+  await expect(input(dialog(),'Usage instructions')).toHaveValue(guide);
+  await input(dialog(),'Usage instructions').fill('Check the release queue with the monitoring MCP.');
+  await dialog().getByText('Category, provider and console').click();
+  await dialog().getByRole('combobox').click();
+  await page.getByRole('option', {name:'Database',exact:true}).click();
+  await input(dialog(), 'Cloud provider').fill('Example');
+  await input(dialog(), 'Console URL').fill('https://example.org/console');
+  await input(dialog(), 'Name').fill('Main database');
+  await save();
+  await expect(project().locator('.pr-asset strong')).toHaveText('Main database');
+  await expect(project().getByRole('link',{name:'Console URL'})).toHaveAttribute('href','https://example.org/console');
+  result.checks.push('Instructions alone create a resource with a suggested name and optional metadata can be added later');
+  await button(project(),'Usage instructions').click();
+  await expect(project().getByText('Check the release queue with the monitoring MCP.')).toBeVisible();
+  await page.screenshot({path:path.join(reports,'custom-resource.png')});
+  await checkSQLite();
+  result.checks.push('Remote link, local file and folder, documentation, upload and shared cloud inventory');
+  if (process.env.REDEVEN_TEST_DATABASE_PORTS) await checkConnections();
+  await project().getByRole('radio', {name:'Roles',exact:true}).click();
+  await terminal();
+  result.checks.push('Empty terminal catalog with no local checkout');
+  await button(project().getByRole('main'), 'Add directory').click();
+  await input(dialog(),'Name').fill('Studio checkout');
+  await input(dialog(),'Directory path').fill(checkout);
+  await button(dialog(),'Add directory').click();
+  await button(project(), 'New group').click();
+  const panel = project().locator('[data-terminal-panel-variant="panel"]:visible');
+  await expect(panel.locator('[data-terminal-group-header]')).toHaveCount(1);
+  const created = await createSession(page, panel);
+  const marker = path.join(checkout, 'terminal-proof');
+  await sendTerminalCommand(page, 'pwd -P | tee terminal-proof', created.runtime);
+  const expected = await realpath(checkout);
+  await expect.poll(async () => (await readFile(marker, 'utf8').catch(() => '')).trim(), {timeout:10000}).toBe(expected);
+  await page.screenshot({path:path.join(reports,'terminal.png')});
+  result.checks.push('Real shell created and pwd matches the linked directory');
+  await createProject('Separate');
+  await terminal();
+  await expect(panel).toHaveCount(0);
+  if (live) {
+    await project().getByRole('radio',{name:'Roles',exact:true}).click();
+    await expandSources('repositories');
+    await button(project(),'Link remote repository').click();
+    await input(dialog(),'Link').fill(github);
+    await input(dialog(),'Clone into').fill(clones);
+    await button(dialog(),'Clone and link').click();
+    const success = page.getByRole('dialog',{name:'Repository linked'});
+    await expect(success).toContainText(path.join(clones,'Hello-World'),{timeout:60000});
+    await button(success,'Open in Terminal').click();
+    await checkClone(panel,'Hello-World',1);
+    await expect(panel.locator(`[data-terminal-session-id="${created.sessionID}"]`)).toHaveCount(0);
+    result.checks.push('First project terminal opens directly without a pre-existing group');
+  }
+  await button(project().getByRole('navigation'), 'Infrastructure').click();
+  if (process.env.REDEVEN_TEST_DATABASE_PORTS) {
+    await button(project(),'Link existing').click();
+    await dialog().getByRole('button',{name:/studio-shell/}).click();
+    await button(project(),'Manage connection').click();
+    await button(dialog(),'Verify again').click();
+    await expect(dialog().getByRole('status')).toContainText('Connection verified');
+    await button(dialog(),'Delete connection').click();
+    await button(dialog(),'Delete connection').click();
+    await expect(dialog().getByRole('alert')).toContainText('Unlink');
+    await button(dialog(),'Cancel').click();
+    await page.keyboard.press('Escape');
+    await button(project(),'Remove Project link').click();
+    await expect(button(project(),'Manage connection')).toHaveCount(0);
+    result.checks.push('SSH reused from a second project, verified, shared deletion refused, link removed');
+  }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) {
+      await button(project(),'Remove Project link').click();
+      await expect(button(project(),'Usage instructions')).toHaveCount(0);
+    }
+    await button(project(),'Link existing').click();
+    await waitForDialog();
+    await dialog().getByRole('button',{name:/Main database/}).click();
+    await expect(dialog()).toHaveCount(0);
+    await expect(page.locator('[role="dialog"]:visible')).toHaveCount(0);
+    await expect(project().locator('.pr-asset strong')).toHaveText('Main database');
+    const instructions = button(project(),'Usage instructions');
+    await expect(instructions).toHaveAttribute('aria-expanded','false');
+    await instructions.click();
+    await expect(instructions).toHaveAttribute('aria-expanded','true');
+    await expect(project().getByText('Check the release queue with the monitoring MCP.')).toBeVisible();
+    await instructions.press('Enter');
+    await expect(instructions).toHaveAttribute('aria-expanded','false');
+  }
+  result.checks.push('Three consecutive cross-project links: opened usage instructions by pointer and closed by keyboard on every first attempt');
+  await button(project(),'Show linked projects').click();
+  await button(project(),'Studio').click();
+  await expect(project().getByRole('combobox',{name:'Projects',exact:true})).toContainText('Studio');
+  await expect(panel.locator(`[data-terminal-session-id="${created.sessionID}"]`).first()).toBeVisible({timeout:15000});
+  await project().getByRole('radio',{name:'Roles',exact:true}).click();
+  const composer = project().locator('.flower-composer textarea');
+  await expect(composer).toHaveAttribute('placeholder', /@/);
+  await expect(project().getByRole('combobox',{name:'Repository',exact:true})).toHaveCount(0);
+  await expect(button(project(),'Arrange development work')).toHaveCount(0);
+  result.checks.push('Linking a directory exposes the @ hint and keeps the role composer free of manual routing controls');
+  if (live) {
+    await expandSources('repositories');
+    await button(project(),'Link remote repository').click();
+    await input(dialog(),'Link').fill(github);
+    const folder = input(dialog(),'New folder name');
+    await expect(folder).toHaveValue('Hello-World');
+    await button(dialog(),'Choose a host folder').click();
+    const picker = page.getByRole('dialog',{name:'Choose a host folder'});
+    await picker.getByText('clones',{exact:true}).click();
+    await expect(picker.getByText('existing',{exact:true})).toBeVisible();
+    await button(picker,'Confirm').click();
+    await expect(input(dialog(),'Clone into')).toHaveValue(clones);
+    await folder.fill('existing');
+    await button(dialog(),'Clone and link').click();
+    await expect(dialog().getByRole('alert')).toContainText('already exists');
+    assert.deepEqual(await readdir(path.join(clones,'existing')),[]);
+    await folder.fill('First checkout');
+    await page.screenshot({path:path.join(reports,'clone.png')});
+    await button(dialog(),'Clone and link').click();
+    await expect(page.getByRole('dialog',{name:'Repository linked'})).toContainText(path.join(clones,'First checkout'),{timeout:60000});
+    await button(dialog(),'Open in Terminal').click();
+    await checkClone(panel,'First checkout',2);
+    await project().getByRole('radio',{name:'Roles',exact:true}).click();
+    await expect(composer).toHaveAttribute('placeholder', /@/);
+    await expect(project().getByRole('combobox',{name:'Repository',exact:true})).toHaveCount(0);
+    result.checks.push('Real folder picker, no overwrite and return to the manager composer after cloning');
+    await expandSources('repositories');
+    await project().locator('.pr-source-title').first().click();
+    await button(project(),'Clone').click();
+    await expect(input(dialog(),'Link')).toHaveValue(github);
+    await input(dialog(),'Clone into').fill(clones);
+    await folder.fill('Second');
+    await button(dialog(),'Clone and link').click();
+    await expect(page.getByRole('dialog',{name:'Repository linked'})).toContainText(path.join(clones,'Second'),{timeout:60000});
+    await page.keyboard.press('Escape');
+    await expect(dialog()).toHaveCount(0);
+    await expect(project().getByRole('link',{name:'Open'})).toHaveCount(0);
+    const second = project().locator('.pr-asset').filter({hasText:path.join(clones,'Second')});
+    await button(second,'Open in Terminal').click();
+    await checkClone(panel,'Second',3);
+    await button(project().getByRole('navigation'),'Repositories and directories').click();
+    await button(second,'Open in Terminal').click();
+    await expect(panel.locator('[data-terminal-session-id]:visible')).toHaveCount(4);
+    await expect(panel.locator('[data-terminal-group-header]')).toHaveCount(3);
+    result.checks.push('Saved link converted once; repeated shell launch reuses the correct project group');
+  }
+  await button(activity,'Terminal').click();
+  const globalPanel = page.locator('[data-terminal-panel-variant="panel"]:visible');
+  await expect(globalPanel.locator('[data-terminal-group-header="default"]')).toBeVisible();
+  await expect(globalPanel.locator(`[data-terminal-session-id="${created.sessionID}"]`)).toHaveCount(0);
+  await expect(globalPanel).not.toContainText('Studio checkout');
+  assert.deepEqual(opened.problems.page, []);
+  result.checks.push('Shared resource lookup and return, project and Environment terminal isolation');
+  await checkManagerReference();
+  assert.deepEqual(opened.problems.page, []);
+  result.passed = true;
+} catch (error) {
+  if (page && !await page.locator('input[type="password"]').count()) await page.screenshot({path:path.join(reports,'failure.png')});
+  throw error;
+} finally {
+  await browser?.close();
+  await stopRuntime(runtime);
+  if (!runtime || runtime.state.exited) {
+    if (linked) await unlink(state);
+    await rm(root,{recursive:true,force:true});
+    result.cleaned = true;
+  }
+  await writeFile(path.join(reports,'project-workspace.json'), JSON.stringify(result,null,2));
+  console.log(result);
+  assert.equal(result.cleaned,true);
+}

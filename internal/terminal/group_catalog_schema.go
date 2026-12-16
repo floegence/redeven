@@ -10,11 +10,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/floegence/redeven/internal/persistence/sqliteutil"
+	"github.com/google/uuid"
 )
 
 const (
 	terminalGroupCatalogSchemaKind           = "terminal_group_catalog"
-	terminalGroupCatalogCurrentSchemaVersion = 9
+	terminalGroupCatalogCurrentSchemaVersion = 10
 )
 
 func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
@@ -50,7 +51,10 @@ func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
 			if err := migrateGroupShells(tx); err != nil {
 				return err
 			}
-			return restrictClaudeNamingToClaudeGroups(tx)
+			if err := restrictClaudeNamingToClaudeGroups(tx); err != nil {
+				return err
+			}
+		return migrateProjectTerminalGroups(tx)
 		},
 		Migrations: []sqliteutil.Migration{
 			{FromVersion: 0, ToVersion: 1, Apply: initialize},
@@ -62,11 +66,28 @@ func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
 			{FromVersion: 6, ToVersion: 7, Apply: migrateClaudeNaming},
 			{FromVersion: 7, ToVersion: 8, Apply: migrateGroupShells},
 			{FromVersion: 8, ToVersion: 9, Apply: restrictClaudeNamingToClaudeGroups},
+			{FromVersion: 9, ToVersion: 10, Apply: migrateProjectTerminalGroups},
 		},
 		Verify: func(tx *sql.Tx) error {
 			return verifyTerminalGroupCatalogSchema(tx, terminalGroupCatalogCurrentSchemaVersion)
 		},
 	}
+}
+
+func migrateProjectTerminalGroups(tx *sql.Tx) error {
+	if err := verifyTerminalGroupCatalogSchema(tx, 9); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`ALTER TABLE terminal_groups ADD COLUMN project_id TEXT NOT NULL DEFAULT '';
+DROP INDEX terminal_groups_launcher_name_idx;
+DROP INDEX terminal_groups_legacy_name_idx;
+DROP INDEX terminal_groups_scoped_alias_idx;
+DROP INDEX terminal_groups_sort_order_idx;
+CREATE UNIQUE INDEX terminal_groups_launcher_name_idx ON terminal_groups(project_id,lower(name),CASE WHEN lower(name)='default' THEN '' ELSE launcher END,CASE WHEN lower(name)='default' THEN '' ELSE shell END);
+CREATE UNIQUE INDEX terminal_groups_legacy_name_idx ON terminal_groups(project_id,lower(coalesce(nullif(legacy_name,''),name)));
+CREATE UNIQUE INDEX terminal_groups_scoped_alias_idx ON terminal_groups(project_id,launcher,lower(coalesce(nullif(scoped_alias,''),name)));
+CREATE UNIQUE INDEX terminal_groups_sort_order_idx ON terminal_groups(project_id,sort_order);`)
+	return err
 }
 
 func migrateTerminalGroupCatalogToV1(tx *sql.Tx, home string) error {
@@ -195,6 +216,9 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 	if version >= 9 {
 		expectedColumns["terminal_groups"] = append(expectedColumns["terminal_groups"], "claude_naming")
 	}
+	if version >= 10 {
+		expectedColumns["terminal_groups"] = append(expectedColumns["terminal_groups"], "project_id")
+	}
 	for tableName, expected := range expectedColumns {
 		columns, columnErr := sqliteutil.TableColumnNamesTx(tx, tableName)
 		if columnErr != nil {
@@ -215,6 +239,9 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 	if version >= 8 {
 		expectedIndexes = []string{"terminal_groups_launcher_name_idx", "terminal_groups_legacy_name_idx", "terminal_groups_scoped_alias_idx", "terminal_groups_sort_order_idx"}
 	}
+	if version >= 10 {
+		expectedIndexes = []string{"terminal_groups_launcher_name_idx", "terminal_groups_legacy_name_idx", "terminal_groups_scoped_alias_idx", "terminal_groups_sort_order_idx"}
+	}
 	if !slices.Equal(indexes, expectedIndexes) {
 		return fmt.Errorf("terminal group catalog index mismatch: got %v", indexes)
 	}
@@ -226,7 +253,11 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 	if catalogRows != 1 || revision < 1 {
 		return fmt.Errorf("terminal group catalog singleton invariant is invalid")
 	}
-	rows, err := tx.Query(`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels FROM terminal_groups`)
+	projectColumn := "''"
+	if version >= 10 {
+		projectColumn = "project_id"
+	}
+	rows, err := tx.Query(`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, ` + projectColumn + ` FROM terminal_groups`)
 	if err != nil {
 		return err
 	}
@@ -234,10 +265,10 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 	groupCount := 0
 	defaultCount := 0
 	for rows.Next() {
-		var groupID, name, defaultWorkingDir, launcher string
+		var groupID, name, defaultWorkingDir, launcher, projectID string
 		var sortOrder, labels int
 		var createdAtMs, updatedAtMs int64
-		if err := rows.Scan(&groupID, &name, &defaultWorkingDir, &sortOrder, &createdAtMs, &updatedAtMs, &launcher, &labels); err != nil {
+		if err := rows.Scan(&groupID, &name, &defaultWorkingDir, &sortOrder, &createdAtMs, &updatedAtMs, &launcher, &labels, &projectID); err != nil {
 			return err
 		}
 		groupCount++
@@ -247,6 +278,9 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 			sortOrder < 0 || createdAtMs <= 0 || updatedAtMs <= 0 || !validGroupLauncher(launcher) || (version == 3 && launcher == "opencode") ||
 			(labels != 0 && (labels != 1 || !supportsGroupAgentLabels(launcher) || (version < 5 && (launcher == "opencode" || launcher == "")))) {
 			return fmt.Errorf("terminal group %q data invariant is invalid", groupID)
+		}
+		if projectID != "" && uuid.Validate(projectID) != nil {
+			return fmt.Errorf("terminal group %q has an invalid project scope", groupID)
 		}
 		if groupID == DefaultTerminalGroupID {
 			defaultCount++
@@ -266,18 +300,18 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 		if err != nil {
 			return err
 		}
-		legacyNames := make(map[string]bool)
-		scopedNames := make(map[[3]string]bool)
-		compatNames := make(map[[2]string]bool)
+		legacyNames := make(map[[2]string]bool)
+		scopedNames := make(map[[4]string]bool)
+		compatNames := make(map[[3]string]bool)
 		for _, group := range groups {
 			if group.ClaudeNaming && (!group.AgentLabels || (group.Launcher != "claude" && (version >= 9 || group.Launcher != ""))) {
 				return fmt.Errorf("invalid Claude naming setting for terminal group %q", group.ID)
 			}
 			legacy := group.clientName(false)
-			legacyKey := legacyGroupNameKey(legacy)
-			scopedKey := [3]string{group.Launcher, group.Shell, groupNameKey(group.Name)}
+			legacyKey := [2]string{group.ProjectID, legacyGroupNameKey(legacy)}
+			scopedKey := [4]string{group.ProjectID, group.Launcher, group.Shell, groupNameKey(group.Name)}
 			compat := group.forClient(true, false).Name
-			compatKey := [2]string{group.Launcher, groupNameKey(compat)}
+			compatKey := [3]string{group.ProjectID, group.Launcher, groupNameKey(compat)}
 			if valid, err := validateTerminalGroupName(compat); err != nil || valid != compat || compatNames[compatKey] || (group.Shell != "" && (group.Launcher != "" || !validShellName(group.Shell))) {
 				return fmt.Errorf("invalid terminal group shell or compatibility name for %q", group.ID)
 			}

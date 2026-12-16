@@ -38,6 +38,7 @@ export { NodeIcon } from "./AutomationNodeIcon";
 import { FlowerIcon } from "../icons/FlowerIcon";
 import { dependencies, descendants, referenceFromText, type FlowNode, type FlowReference } from "./api";
 import { useI18n } from '../i18n';
+import { weekdayChoices } from './calendarCadence';
 import { canvasCopy } from './automationCanvasMessages';
 import { layoutCanvas, NODE_WIDTH as WIDTH, NODE_HEIGHT as HEIGHT, type CanvasNode } from "./canvasLayout";
 import { readUIStorageJSON, writeUIStorageJSON } from "../services/uiStorage";
@@ -174,7 +175,10 @@ export function AutomationCanvas(props: {
   const triggerSummary = (node: FlowNode) => {
     const cadence = node.trigger?.cadence;
     if (!cadence) return props.t(`flow.${node.trigger?.mode ?? "manual"}`);
-    if (cadence.kind === "daily") return `${props.t("daily")} ${String(cadence.hour ?? 8).padStart(2, "0")}:${String(cadence.minute ?? 0).padStart(2, "0")} · ${cadence.timezone}`;
+    if (cadence.kind === 'daily' || cadence.kind === 'weekly') {
+      const day = cadence.kind === 'weekly' ? ` · ${weekdayChoices(i18n.locale())[(cadence.weekday ?? 1)-1]?.label ?? '—'}` : '';
+      return `${props.t(cadence.kind)}${day} ${String(cadence.hour ?? 0).padStart(2, '0')}:${String(cadence.minute ?? 0).padStart(2, '0')} · ${cadence.timezone}`;
+    }
     const seconds = (cadence.interval_ms ?? 60000) / 1000;
     const interval = seconds % 3600 === 0 ? `${seconds / 3600} ${props.t("hours")}` : seconds % 60 === 0 ? `${seconds / 60} ${props.t("minutes")}` : `${seconds} ${props.t("seconds")}`;
     return `${props.t(cadence.kind === "completion" ? "flow.completion" : "interval")} · ${interval}`;

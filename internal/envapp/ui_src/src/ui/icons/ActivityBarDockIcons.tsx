@@ -43,6 +43,12 @@ export function ActivityBarAutomationIcon(props: ActivityRailIconProps) {
   );
 }
 
+export function ActivityBarProjectsIcon(props: ActivityRailIconProps) {
+  return <ActivityRailGlyph {...props} identity="projects"
+    lines={() => <path d="M5.25 21V4.5" />}
+    shape={() => <path d="M5.25 4.5c2.5-1.6 4.8-1.5 7.3-.2 2.2 1.15 4.2 1.25 6.7.1v9.1c-2.5 1.15-4.5 1.05-6.7-.1-2.5-1.3-4.8-1.4-7.3.2Z" />} />;
+}
+
 export function ActivityBarMoreIcon(props: ActivityRailIconProps) {
   return <ActivityRailGlyph {...props} identity="more"
     shape={() => <g fill="currentColor" fill-opacity="1" stroke="none"><circle cx="6" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="18" cy="12" r="1.5" /></g>}

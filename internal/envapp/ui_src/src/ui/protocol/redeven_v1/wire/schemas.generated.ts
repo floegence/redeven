@@ -6214,6 +6214,9 @@ export const redevenWireSchemas = {
   "wire_terminal_group_list_resp": {
     "kind": "object",
     "properties": {
+      "project_id": {
+        "kind": "string"
+      },
       "shell_inventory": {
         "kind": "object",
         "properties": {
@@ -6326,6 +6329,9 @@ export const redevenWireSchemas = {
               ]
             },
             "id": {
+              "kind": "string"
+            },
+            "project_id": {
               "kind": "string"
             },
             "name": {
@@ -6441,6 +6447,9 @@ export const redevenWireSchemas = {
             ]
           },
           "id": {
+            "kind": "string"
+          },
+          "project_id": {
             "kind": "string"
           },
           "name": {

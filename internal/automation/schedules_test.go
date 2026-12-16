@@ -67,7 +67,7 @@ func TestScheduleDispatchPinnedVersionPauseRestartAndRevocation(t *testing.T) {
 	if got, err := adapter.Claims(t.Context(), testOwner, run.WorkflowID); err != nil || len(got) != 1 {
 		t.Fatal(got, err)
 	}
-	if _, err = adapter.Get(context.Background(), Owner{"foreign", "env"}, workflow.ID); !errors.Is(err, ErrNotFound) {
+	if _, err = adapter.Get(context.Background(), Owner{User: "foreign", Environment: "env"}, workflow.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatal("foreign plan read", err)
 	}
 }

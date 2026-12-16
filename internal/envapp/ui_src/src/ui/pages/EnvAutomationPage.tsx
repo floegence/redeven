@@ -10,7 +10,7 @@ import { useEnvContext } from './EnvContext';
 import { automationFileNavigation } from '../automation/automationFiles';
 import { AutomationWorkspace } from '../automation/AutomationWorkspace';
 import type { RegisterFlowerAsk } from '../../../../../flower_ui/src/FlowerAskScope';
-export default function EnvAutomationPage(props: { registerAsk?: RegisterFlowerAsk; visible?: boolean }) {
+export default function EnvAutomationPage(props: { registerAsk?: RegisterFlowerAsk; visible?: boolean; projectID?: string; initialWorkflowID?: string; readOnly?: boolean }) {
   const picker = useEnvFilesystemPicker(),
     i18n = useI18n();
   const [select, setSelect] = createSignal<{
@@ -36,15 +36,20 @@ export default function EnvAutomationPage(props: { registerAsk?: RegisterFlowerA
     <>
       <AutomationWorkspace
         registerAsk={props.registerAsk} visible={props.visible}
+        projectID={props.projectID}
+        initialWorkflowID={props.initialWorkflowID}
         ready={ready()}
         selectDirectory={(path, accept, purpose) => setSelect({ kind: 'directory', path, accept, prompt: purpose === 'prompt' })}
         selectFile={(path, accept) => setSelect({ kind: 'file', path, accept })}
-        canWrite={canWrite()}
-        canManageExtensions={!!(env.env()?.permissions?.can_admin || env.env()?.permissions?.is_owner)}
-        storageKey={env.flowerScopeKey?.() ?? env.env_id()}
-        renderRunFlower={surface => <EnvAIPage draftCoordinator={drafts} readOnly fileNavigation={defaults => automationFileNavigation(() => surface.run, defaults, surface)} presentation="companion" engaged={surface.engaged} transcriptVisible={surface.transcriptVisible} embeddedConversation={surface.embeddedConversation} />}
+        canWrite={canWrite() && !props.readOnly}
+        canStop={canWrite()}
+        canManageExtensions={!props.readOnly && !!(env.env()?.permissions?.can_admin || env.env()?.permissions?.is_owner)}
+        storageKey={`${env.flowerScopeKey?.() ?? env.env_id()}${props.projectID ? `:project:${props.projectID}` : ''}`}
+        renderRunFlower={surface => <EnvAIPage projectID={props.projectID} draftCoordinator={drafts} readOnly fileNavigation={defaults => automationFileNavigation(() => surface.run, defaults, surface, props.projectID)} presentation="companion" engaged={surface.engaged} transcriptVisible={surface.transcriptVisible} embeddedConversation={surface.embeddedConversation} />}
         renderFlower={(surface) => (
           <EnvAIPage
+            projectID={props.projectID}
+            readOnly={props.readOnly}
             draftCoordinator={drafts}
             presentation="companion"
             engaged={surface.engaged}
@@ -60,7 +65,7 @@ export default function EnvAutomationPage(props: { registerAsk?: RegisterFlowerA
         onOpenChange={(open) => {
           if (!open) setSelect(undefined);
         }}
-        initialPath={select()?.path || '/'}
+        initialPath={select()?.path || undefined}
         title={select()?.prompt ? automationStudioMessages[i18n.locale()].chooseDirectory : automationText(i18n.locale(), 'directory')}
         confirmText={i18n.t(select()?.prompt ? 'common.actions.confirm' : 'common.actions.save')}
         cancelText={i18n.t('common.actions.cancel')}
@@ -70,7 +75,7 @@ export default function EnvAutomationPage(props: { registerAsk?: RegisterFlowerA
         }}
       />
       <FileOpenPicker {...picker} open={select()?.kind === 'file'} selectionMode="single"
-        initialPath={select()?.path || '/'} title={automationStudioMessages[i18n.locale()].chooseFile}
+        initialPath={select()?.path || undefined} title={automationStudioMessages[i18n.locale()].chooseFile}
         confirmText={i18n.t('common.actions.confirm')} cancelText={i18n.t('common.actions.cancel')}
         onOpenChange={open => { if (!open) setSelect(undefined); }}
         onSelect={acceptFile()} />

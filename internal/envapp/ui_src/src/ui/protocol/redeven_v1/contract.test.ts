@@ -29,9 +29,35 @@ describe('Redeven v1 file writes', () => {
 });
 
 describe('Redeven v1 terminal notifications', () => {
+  it('decodes scoped terminal groups before and after the first project group is created', async () => {
+    const projectId = '87e38024-995c-4cee-9c10-9de29b5f7868';
+    const group = { project_id: projectId, id: 'group-1', name: 'Web', default_working_dir: '/workspace/web', sort_order: 1, created_at_ms: 1, updated_at_ms: 1, is_default: false };
+    const groups: typeof group[] = [];
+    const call = vi.fn(async (typeId: number, payload: unknown, decode: (value: unknown) => unknown) => {
+      expect(payload).toMatchObject({ project_id: projectId });
+      if (typeId === redevenV1TypeIds.terminal.groupCreate) {
+        groups.push(group);
+        return decode({ revision: 2, group });
+      }
+      expect(typeId).toBe(redevenV1TypeIds.terminal.groupList);
+      return decode({ project_id: projectId, revision: 1 + groups.length, groups });
+    });
+    const rpc = createRedevenV1Rpc({ call, onNotify: vi.fn() } as any);
+    await expect(rpc.terminal.listGroups(projectId)).resolves.toMatchObject({ projectId, groups: [] });
+    await expect(rpc.terminal.createGroup({ projectId, name: 'Web', defaultWorkingDir: '/workspace/web' })).resolves.toMatchObject({ group: { projectId } });
+    await expect(rpc.terminal.listGroups(projectId)).resolves.toMatchObject({ projectId, groups: [{ projectId, name: 'Web' }] });
+  });
+
   it('keeps every RPC type ID globally unique', () => {
     const typeIds = Object.values(redevenV1TypeIds).flatMap((group) => Object.values(group));
     expect(new Set(typeIds).size).toBe(typeIds.length);
+  });
+
+  it('rejects a valid terminal catalog returned for a different scope', async () => {
+    const call = vi.fn(async (_type: number, _payload: unknown, decode: (value: unknown) => unknown) => decode({project_id:'project-b',revision:1,groups:[]}));
+    const rpc = createRedevenV1Rpc({call,onNotify:vi.fn()} as any);
+    await expect(rpc.terminal.listGroups('project-a')).rejects.toThrow(/scope/);
+    await expect(rpc.terminal.listGroups()).rejects.toThrow(/scope/);
   });
 
   it('passes archive extraction cancellation through the typed RPC', async () => {

@@ -137,10 +137,21 @@ func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, r
 	if endpointID == "" {
 		return SendUserTurnResponse{}, errors.New("invalid request")
 	}
+	if threadID != "" && s.projectThreads != nil {
+		if scope, scoped := projectThreadScope(ctx); scoped {
+			binding, found, err := s.projectThreads.Thread(ctx, meta.PersonalOwner(), threadID)
+			if err != nil {
+				return SendUserTurnResponse{}, err
+			}
+			if found && (scope.Owner != meta.PersonalOwner() || scope.ProjectID != binding.ProjectID || binding.Disabled || binding.Archived) {
+				return SendUserTurnResponse{}, ErrProjectThreadScope
+			}
+		}
+	}
 	if threadID != "" && s.automation != nil {
 		owner, b, e := s.automation.AnyThread(ctx, threadID)
 		if e == nil {
-			expected, _ := automation.OwnerFromSession(meta)
+			expected, _ := automationOwnerForContext(ctx, meta)
 			if expected != owner {
 				return SendUserTurnResponse{}, automation.ErrNotFound
 			}
@@ -582,6 +593,9 @@ func (s *Service) workspaceForAdmission(ctx context.Context, meta *session.Meta,
 		SessionMeta: &metaCopy, EndpointID: strings.TrimSpace(meta.EndpointID), ThreadID: strings.TrimSpace(req.ThreadID),
 		NoUserInteraction: req.Options.NoUserInteraction, FloretThreadRuntime: s.threadRuntime, SkillManager: skills, MCPManager: mcp,
 	})
+	if err := r.limitProjectDelivery(ctx); err != nil {
+		return nil, err
+	}
 	if err := r.bindAutomationWorkspace(ctx); err != nil {
 		return nil, err
 	}

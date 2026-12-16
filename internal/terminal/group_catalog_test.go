@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -96,6 +97,72 @@ func TestTerminalGroupShellChoiceCompatibility(t *testing.T) {
 	group := snapshot["groups"].([]any)[2].(map[string]any)
 	if group["shell"] != "sh" || group["id"] != id || group["name"] != "project" || snapshot["shell_inventory"] == nil {
 		t.Fatal(snapshot)
+	}
+}
+
+func TestProjectTerminalGroupsRequireOwnedProjectScope(t *testing.T) {
+	home := t.TempDir()
+	manager := newQuietTestManager(t, home)
+	t.Cleanup(manager.Cleanup)
+	ownerID := "owner-one"
+	projectID := "123e4567-e89b-12d3-a456-426614174000"
+	archivedProjectID := "123e4567-e89b-12d3-a456-426614174001"
+	foreignProjectID := "123e4567-e89b-12d3-a456-426614174002"
+	manager.SetProjectScopeValidator(func(_ context.Context, meta *session.Meta, id string, allowArchived bool) bool {
+		if meta == nil || meta.UserPublicID != ownerID {
+			return false
+		}
+		if id == projectID {
+			return true
+		}
+		return id == archivedProjectID && allowArchived
+	})
+	manager.SetProjectWorkingDirectoryValidator(func(_ context.Context, meta *session.Meta, id, _ string) bool {
+		return meta != nil && meta.UserPublicID == ownerID && id == projectID
+	})
+	_, projectGroup, err := manager.groupCatalog.createForProject(projectID, "Project shell", home, "", false, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, archivedGroup, err := manager.groupCatalog.createForProject(archivedProjectID, "Archived shell", home, "", false, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := sessionrpc.NewRouter()
+	registerTerminalGroupRPCs(manager, router, &session.Meta{UserPublicID: ownerID, CanWrite: true, CanExecute: true}, nil)
+
+	var projectGroups terminalGroupListResp
+	if err := router.Call(t.Context(), TypeID_TERMINAL_GROUP_LIST, map[string]string{"project_id": projectID}, &projectGroups); err != nil {
+		t.Fatalf("list project groups: %v", err)
+	}
+	if projectGroups.ProjectID != projectID || len(projectGroups.Groups) != 1 || projectGroups.Groups[0].ID != projectGroup.ID {
+		t.Fatalf("project group list = %#v", projectGroups)
+	}
+	var environmentGroups terminalGroupListResp
+	if err := router.Call(t.Context(), TypeID_TERMINAL_GROUP_LIST, map[string]any{}, &environmentGroups); err != nil {
+		t.Fatalf("list environment groups: %v", err)
+	}
+	if len(environmentGroups.Groups) != 1 || environmentGroups.Groups[0].ID != DefaultTerminalGroupID {
+		t.Fatalf("environment group list leaked project groups: %#v", environmentGroups.Groups)
+	}
+	if err := router.Call(t.Context(), TypeID_TERMINAL_GROUP_LIST, map[string]string{"project_id": foreignProjectID}, &terminalGroupListResp{}); err == nil {
+		t.Fatal("foreign project group list was accepted")
+	}
+	if err := router.Call(t.Context(), TypeID_TERMINAL_GROUP_LIST, map[string]string{"project_id": projectID}, &terminalGroupListResp{}); err != nil {
+		t.Fatalf("owned project group list was rejected: %v", err)
+	}
+	if err := router.Call(t.Context(), TypeID_TERMINAL_GROUP_DELETE, map[string]string{"project_id": foreignProjectID, "group_id": projectGroup.ID}, &terminalGroupDeleteResp{}); err == nil {
+		t.Fatal("cross-project group deletion was accepted")
+	}
+	if err := router.Call(t.Context(), TypeID_TERMINAL_GROUP_DELETE, map[string]string{"project_id": projectID, "group_id": projectGroup.ID}, &terminalGroupDeleteResp{}); err != nil {
+		t.Fatalf("owned project group deletion was rejected: %v", err)
+	}
+	if err := router.Call(t.Context(), TypeID_TERMINAL_GROUP_DELETE, map[string]string{"project_id": archivedProjectID, "group_id": archivedGroup.ID}, &terminalGroupDeleteResp{}); err != nil {
+		t.Fatalf("safe group deletion for archived project was rejected: %v", err)
+	}
+	var mutation terminalGroupMutationResp
+	if err := router.Call(t.Context(), TypeID_TERMINAL_GROUP_CREATE, map[string]string{"project_id": archivedProjectID, "name": "blocked", "default_working_dir": home}, &mutation); err == nil {
+		t.Fatal("archived project accepted a new terminal group")
 	}
 }
 

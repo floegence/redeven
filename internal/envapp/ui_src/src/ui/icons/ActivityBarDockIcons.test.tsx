@@ -8,7 +8,7 @@ import {
   ActivityBarCodespacesIcon, ActivityBarContainersIcon, ActivityBarFolderIcon,
   ActivityBarHostApplicationsIcon, ActivityBarMonitorIcon, ActivityBarPortsIcon,
   ActivityBarSettingsIcon, ActivityBarSwitchIcon, ActivityBarTerminalIcon,
-  ActivityBarFlowerIcon, ActivityBarTessivenIcon, ActivityBarPluginsIcon, ActivityBarAutomationIcon, ActivityBarMoreIcon,
+  ActivityBarFlowerIcon, ActivityBarTessivenIcon, ActivityBarPluginsIcon, ActivityBarAutomationIcon, ActivityBarProjectsIcon, ActivityBarMoreIcon,
 } from './ActivityBarDockIcons';
 
 const disposers: Array<() => void> = [];
@@ -20,7 +20,7 @@ const cases: Array<[string, Component<ActivityRailIconProps>]> = [
   ['containers', ActivityBarContainersIcon], ['switch', ActivityBarSwitchIcon],
   ['settings', ActivityBarSettingsIcon],
   ['connections', ActivityBarTessivenIcon], ['launchpad', ActivityBarPluginsIcon],
-  ['automation', ActivityBarAutomationIcon], ['more', ActivityBarMoreIcon],
+  ['automation', ActivityBarAutomationIcon], ['projects', ActivityBarProjectsIcon], ['more', ActivityBarMoreIcon],
 ];
 describe('Activity Bar published Floe adapters', () => {
   it('reuses all five original Flower petals through selection without resizing or remounting', () => {

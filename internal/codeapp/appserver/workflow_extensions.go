@@ -45,6 +45,36 @@ func (g *Server) handleExtensionAPI(w http.ResponseWriter, r *http.Request) bool
 	if !ok {
 		return true
 	}
+	projectIDs := r.Header.Values(projectScopeHeader)
+	if workflow == "" && len(projectIDs) > 0 {
+		writeAutomation(w, nil, automation.ErrNotFound)
+		return true
+	}
+	if workflow != "" {
+		owner, err := g.automationOwnerForRequest(r.Context(), meta, projectIDs)
+		if err != nil {
+			automationScopeHTTPError(w, err)
+			return true
+		}
+		r = r.WithContext(automationProjectContext(r.Context(), owner))
+		if owner.ProjectID != "" {
+			if g.automation == nil {
+				writeAutomation(w, nil, automation.ErrNotFound)
+				return true
+			}
+			if r.Method != http.MethodGet {
+				personal := meta.PersonalOwner()
+				if err := g.projects.ProjectExists(r.Context(), personal, owner.ProjectID, false); err != nil {
+					automationScopeHTTPError(w, err)
+					return true
+				}
+			}
+			if _, err := g.automation.Get(r.Context(), owner, workflow); err != nil {
+				writeAutomation(w, nil, automation.ErrNotFound)
+				return true
+			}
+		}
+	}
 	if g.aiProvider == nil {
 		g.requireAIService(w, nil)
 		return true

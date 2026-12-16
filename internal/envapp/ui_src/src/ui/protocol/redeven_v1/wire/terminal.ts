@@ -67,6 +67,7 @@ export type wire_terminal_session_info = {
 };
 
 export type wire_terminal_session_create_req = {
+  project_id?: string;
   use_group_launcher?: boolean;
   name?: string;
   working_dir?: string;
@@ -77,7 +78,7 @@ export type wire_terminal_session_create_resp = {
   session: wire_terminal_session_info;
 };
 
-export type wire_terminal_session_list_req = Record<string, never>;
+export type wire_terminal_session_list_req = { project_id?: string };
 export type wire_terminal_session_list_resp = {
   sessions: wire_terminal_session_info[];
 };
@@ -166,6 +167,7 @@ export type wire_terminal_clear_resp = {
 };
 
 export type wire_terminal_session_delete_req = {
+  project_id?: string;
   session_id: string;
 };
 
@@ -182,6 +184,7 @@ export type wire_terminal_group = {
   agent_preview?: boolean;
   claude_naming?: boolean;
   id: string;
+  project_id?: string;
   name: string;
   default_working_dir: string;
   sort_order: number;
@@ -191,12 +194,14 @@ export type wire_terminal_group = {
 };
 
 export type wire_terminal_group_list_resp = {
+  project_id?: string;
   shell_inventory?: { default: string; choices: {name: string; path: string}[]; installed_agents?: string[] };
   revision: number;
   groups: wire_terminal_group[];
 };
 
 export type wire_terminal_group_create_req = {
+  project_id?: string;
   shell_choices?: boolean;
   shell?: string;
   scoped_names?: boolean;
@@ -209,6 +214,7 @@ export type wire_terminal_group_create_req = {
 };
 
 export type wire_terminal_group_update_req = {
+  project_id?: string;
   shell_choices?: boolean;
   shell?: string;
   scoped_names?: boolean;
@@ -226,10 +232,10 @@ export type wire_terminal_group_mutation_resp = {
   group: wire_terminal_group;
 };
 
-export type wire_terminal_group_delete_req = { group_id: string };
+export type wire_terminal_group_delete_req = { project_id?: string; group_id: string };
 export type wire_terminal_group_delete_resp = { revision: number; failed_session_ids: string[] };
-export type wire_terminal_group_reorder_req = { group_id: string; before_group_id?: string; scoped_names?: boolean; shell_choices?: boolean };
-export type wire_terminal_session_move_req = { session_id: string; group_id: string };
+export type wire_terminal_group_reorder_req = { project_id?: string; group_id: string; before_group_id?: string; scoped_names?: boolean; shell_choices?: boolean };
+export type wire_terminal_session_move_req = { project_id?: string; session_id: string; group_id: string };
 export type wire_terminal_session_move_resp = { revision: number; session_id: string; group_id: string };
 
 export type wire_terminal_group_catalog_changed_notify = {

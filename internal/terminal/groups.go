@@ -13,6 +13,7 @@ import (
 	"github.com/floegence/redeven/internal/accessgate"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/sessionrpc"
+	"github.com/google/uuid"
 )
 
 type DeleteGroupResult struct {
@@ -48,6 +49,36 @@ func (m *Manager) GroupCatalogSnapshot() GroupCatalogSnapshot {
 	return m.groupCatalog.Snapshot()
 }
 
+func (m *Manager) GroupCatalogSnapshotForProject(projectID string) GroupCatalogSnapshot {
+	snapshot := m.GroupCatalogSnapshot()
+	projectID = strings.TrimSpace(projectID)
+	groups := make([]Group, 0, len(snapshot.Groups))
+	for _, group := range snapshot.Groups {
+		if group.ProjectID == projectID {
+			groups = append(groups, group)
+		}
+	}
+	snapshot.Groups = groups
+	snapshot.ProjectID = projectID
+	return snapshot
+}
+
+func (m *Manager) requireGroupProjectScope(groupID string, projectID string) error {
+	group, ok := m.groupCatalog.Group(strings.TrimSpace(groupID))
+	if !ok || group.ProjectID != strings.TrimSpace(projectID) {
+		return ErrTerminalGroupNotFound
+	}
+	return nil
+}
+
+func (m *Manager) requireSessionProjectScope(sessionID string, projectID string) error {
+	groupID := m.sessionGroupID(sessionID)
+	if groupID == "" {
+		return ErrSessionNotFound
+	}
+	return m.requireGroupProjectScope(groupID, projectID)
+}
+
 func (m *Manager) CreateGroup(name string, defaultWorkingDir string) (GroupCatalogSnapshot, Group, error) {
 	return m.createGroup(name, defaultWorkingDir, "", false, false, true)
 }
@@ -64,6 +95,14 @@ func supportsGroupAgentLabels(launcher string) bool {
 }
 
 func (m *Manager) createGroup(name string, defaultWorkingDir string, launcher string, labels, preview, scoped bool, naming ...bool) (GroupCatalogSnapshot, Group, error) {
+	return m.createGroupForProject("", name, defaultWorkingDir, launcher, labels, preview, scoped, naming...)
+}
+
+func (m *Manager) createGroupForProject(projectID, name string, defaultWorkingDir string, launcher string, labels, preview, scoped bool, naming ...bool) (GroupCatalogSnapshot, Group, error) {
+	projectID = strings.TrimSpace(projectID)
+	if projectID != "" && uuid.Validate(projectID) != nil {
+		return GroupCatalogSnapshot{}, Group{}, errors.New("invalid project scope")
+	}
 	agent, shell := splitGroupChoice(launcher)
 	if !validGroupLauncher(agent) {
 		return GroupCatalogSnapshot{}, Group{}, errUnknownLauncher
@@ -88,7 +127,7 @@ func (m *Manager) createGroup(name string, defaultWorkingDir string, launcher st
 			return GroupCatalogSnapshot{}, Group{}, err
 		}
 	}
-	snapshot, group, err := m.groupCatalog.create(name, resolved, launcher, labels, preview, scoped, naming...)
+	snapshot, group, err := m.groupCatalog.createForProject(projectID, name, resolved, launcher, labels, preview, scoped, naming...)
 	m.groupOperationMu.Unlock()
 	if err != nil {
 		return GroupCatalogSnapshot{}, Group{}, err
@@ -160,12 +199,16 @@ func (m *Manager) updateGroupClient(groupID string, name *string, defaultWorking
 }
 
 func (m *Manager) ReorderGroup(groupID string, beforeGroupID string) (GroupCatalogSnapshot, error) {
+	return m.ReorderGroupForProject(groupID, beforeGroupID, "")
+}
+
+func (m *Manager) ReorderGroupForProject(groupID string, beforeGroupID string, projectID string) (GroupCatalogSnapshot, error) {
 	if m == nil || m.groupCatalog == nil {
 		return GroupCatalogSnapshot{}, errors.New("terminal group catalog is unavailable")
 	}
 	m.groupOperationMu.Lock()
 	previousRevision := m.groupCatalog.Snapshot().Revision
-	snapshot, err := m.groupCatalog.Reorder(groupID, beforeGroupID)
+	snapshot, err := m.groupCatalog.ReorderForProject(groupID, beforeGroupID, projectID)
 	m.groupOperationMu.Unlock()
 	if err != nil {
 		return GroupCatalogSnapshot{}, err
@@ -177,6 +220,10 @@ func (m *Manager) ReorderGroup(groupID string, beforeGroupID string) (GroupCatal
 }
 
 func (m *Manager) MoveSessionToGroup(sessionID string, groupID string) (uint64, error) {
+	return m.MoveSessionToGroupForProject(sessionID, groupID, "")
+}
+
+func (m *Manager) MoveSessionToGroupForProject(sessionID string, groupID string, projectID string) (uint64, error) {
 	if m == nil || m.groupCatalog == nil {
 		return 0, errors.New("terminal group catalog is unavailable")
 	}
@@ -187,7 +234,8 @@ func (m *Manager) MoveSessionToGroup(sessionID string, groupID string) (uint64, 
 	}
 	m.groupOperationMu.Lock()
 	defer m.groupOperationMu.Unlock()
-	if _, ok := m.groupCatalog.Group(groupID); !ok {
+	target, ok := m.groupCatalog.Group(groupID)
+	if !ok || target.ProjectID != strings.TrimSpace(projectID) {
 		return 0, ErrTerminalGroupNotFound
 	}
 	if _, ok := m.term.GetSession(sessionID); !ok || m.sessionHidden(sessionID) {
@@ -197,6 +245,10 @@ func (m *Manager) MoveSessionToGroup(sessionID string, groupID string) (uint64, 
 	currentGroupID := m.sessionGroupIDs[sessionID]
 	_, deleting := m.deletingGroupIDs[groupID]
 	m.mu.Unlock()
+	current, exists := m.groupCatalog.Group(currentGroupID)
+	if !exists || current.ProjectID != strings.TrimSpace(projectID) {
+		return 0, ErrTerminalGroupNotFound
+	}
 	if deleting {
 		return 0, errors.New("terminal group is being deleted")
 	}
@@ -221,6 +273,10 @@ func (m *Manager) MoveSessionToGroup(sessionID string, groupID string) (uint64, 
 }
 
 func (m *Manager) DeleteGroup(groupID string) (DeleteGroupResult, error) {
+	return m.DeleteGroupForProject(groupID, "")
+}
+
+func (m *Manager) DeleteGroupForProject(groupID string, projectID string) (DeleteGroupResult, error) {
 	if m == nil || m.groupCatalog == nil {
 		return DeleteGroupResult{}, errors.New("terminal group catalog is unavailable")
 	}
@@ -230,7 +286,8 @@ func (m *Manager) DeleteGroup(groupID string) (DeleteGroupResult, error) {
 	}
 	m.groupOperationMu.Lock()
 	defer m.groupOperationMu.Unlock()
-	if _, ok := m.groupCatalog.Group(groupID); !ok {
+	group, ok := m.groupCatalog.Group(groupID)
+	if !ok || group.ProjectID != strings.TrimSpace(projectID) {
 		return DeleteGroupResult{}, ErrTerminalGroupNotFound
 	}
 	m.mu.Lock()
@@ -330,41 +387,73 @@ func (m *Manager) broadcastGroupCatalogChanged(reason string, groupID string, se
 }
 
 func registerTerminalGroupRPCs(m *Manager, r *sessionrpc.Router, meta *session.Meta, gate *accessgate.Gate) {
-	accessgate.RegisterTyped[terminalGroupListReq, terminalGroupListResp](r, TypeID_TERMINAL_GROUP_LIST, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalGroupListReq) (*terminalGroupListResp, error) {
+	accessgate.RegisterTyped[terminalGroupListReq, terminalGroupListResp](r, TypeID_TERMINAL_GROUP_LIST, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *terminalGroupListReq) (*terminalGroupListResp, error) {
 		if err := requireProcessLaunchPermission(meta); err != nil {
 			return nil, err
 		}
-		snapshot := m.GroupCatalogSnapshot()
+		projectID := ""
+		if req != nil {
+			projectID = req.ProjectID
+		}
+		if projectID != "" && uuid.Validate(projectID) != nil {
+			return nil, &sessionrpc.Error{Code: 400, Message: "invalid project scope"}
+		}
+		if projectID != "" && !m.projectScopeAllowed(ctx, meta, projectID, true) {
+			return nil, &sessionrpc.Error{Code: 404, Message: "project terminal scope not found"}
+		}
+		snapshot := m.GroupCatalogSnapshotForProject(projectID)
 		resp := m.groupListResponse(snapshot, req != nil && req.ScopedNames, req != nil && req.ShellChoices)
 		if resp.ShellInventory != nil && req.AgentChoices {
 			resp.ShellInventory.InstalledAgents = installedGroupAgents()
 		}
 		return resp, nil
 	})
-	accessgate.RegisterTyped[terminalGroupCreateReq, terminalGroupMutationResp](r, TypeID_TERMINAL_GROUP_CREATE, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalGroupCreateReq) (*terminalGroupMutationResp, error) {
+	accessgate.RegisterTyped[terminalGroupCreateReq, terminalGroupMutationResp](r, TypeID_TERMINAL_GROUP_CREATE, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *terminalGroupCreateReq) (*terminalGroupMutationResp, error) {
 		if err := requireProcessLaunchPermission(meta); err != nil {
 			return nil, err
 		}
 		if req == nil {
 			return nil, &sessionrpc.Error{Code: 400, Message: "invalid payload"}
 		}
+		if req.ProjectID != "" && !m.projectScopeAllowed(ctx, meta, req.ProjectID, false) {
+			return nil, &sessionrpc.Error{Code: 404, Message: "project terminal scope not found"}
+		}
+		resolvedDir, resolveErr := m.resolveGroupWorkingDir(req.DefaultWorkingDir)
+		if resolveErr != nil {
+			return nil, terminalGroupRPCError(terminalGroupWorkingDirError(resolveErr))
+		}
+		if !m.projectWorkingDirectoryAllowed(ctx, meta, req.ProjectID, resolvedDir) {
+			return nil, &sessionrpc.Error{Code: 403, Message: "working directory is outside the project repositories"}
+		}
 		choice, err := groupChoice(req.Launcher, req.Shell, req.ShellChoices)
 		if err != nil {
 			return nil, terminalGroupRPCError(err)
 		}
-		snapshot, group, err := m.createGroup(req.Name, req.DefaultWorkingDir, choice, req.AgentLabels, req.AgentPreview, req.ScopedNames, req.ClaudeNaming)
+		snapshot, group, err := m.createGroupForProject(req.ProjectID, req.Name, req.DefaultWorkingDir, choice, req.AgentLabels, req.AgentPreview, req.ScopedNames, req.ClaudeNaming)
 		if err != nil {
 			return nil, terminalGroupRPCError(err)
 		}
 		group = group.forClient(req.ScopedNames, req.ShellChoices)
 		return &terminalGroupMutationResp{Revision: snapshot.Revision, Group: &group}, nil
 	})
-	accessgate.RegisterTyped[terminalGroupUpdateReq, terminalGroupMutationResp](r, TypeID_TERMINAL_GROUP_UPDATE, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalGroupUpdateReq) (*terminalGroupMutationResp, error) {
+	accessgate.RegisterTyped[terminalGroupUpdateReq, terminalGroupMutationResp](r, TypeID_TERMINAL_GROUP_UPDATE, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *terminalGroupUpdateReq) (*terminalGroupMutationResp, error) {
 		if err := requireProcessLaunchPermission(meta); err != nil {
 			return nil, err
 		}
 		if req == nil {
 			return nil, &sessionrpc.Error{Code: 400, Message: "invalid payload"}
+		}
+		if req.ProjectID != "" && !m.projectScopeAllowed(ctx, meta, req.ProjectID, false) {
+			return nil, &sessionrpc.Error{Code: 404, Message: "project terminal scope not found"}
+		}
+		if req.DefaultWorkingDir != nil {
+			resolvedDir, resolveErr := m.resolveGroupWorkingDir(*req.DefaultWorkingDir)
+			if resolveErr != nil {
+				return nil, terminalGroupRPCError(terminalGroupWorkingDirError(resolveErr))
+			}
+			if !m.projectWorkingDirectoryAllowed(ctx, meta, req.ProjectID, resolvedDir) {
+				return nil, &sessionrpc.Error{Code: 403, Message: "working directory is outside the project repositories"}
+			}
 		}
 		var choice *string
 		if req.Launcher != nil || req.Shell != nil {
@@ -381,6 +470,9 @@ func registerTerminalGroupRPCs(m *Manager, r *sessionrpc.Router, meta *session.M
 			}
 			choice = &value
 		}
+		if err := m.requireGroupProjectScope(req.GroupID, req.ProjectID); err != nil {
+			return nil, terminalGroupRPCError(err)
+		}
 		snapshot, group, err := m.updateGroupClient(req.GroupID, req.Name, req.DefaultWorkingDir, choice, req.AgentLabels, req.AgentPreview, req.ScopedNames, req.ShellChoices, req.ClaudeNaming)
 		if err != nil {
 			return nil, terminalGroupRPCError(err)
@@ -388,45 +480,75 @@ func registerTerminalGroupRPCs(m *Manager, r *sessionrpc.Router, meta *session.M
 		group = group.forClient(req.ScopedNames, req.ShellChoices)
 		return &terminalGroupMutationResp{Revision: snapshot.Revision, Group: &group}, nil
 	})
-	accessgate.RegisterTyped[terminalGroupDeleteReq, terminalGroupDeleteResp](r, TypeID_TERMINAL_GROUP_DELETE, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalGroupDeleteReq) (*terminalGroupDeleteResp, error) {
+	accessgate.RegisterTyped[terminalGroupDeleteReq, terminalGroupDeleteResp](r, TypeID_TERMINAL_GROUP_DELETE, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *terminalGroupDeleteReq) (*terminalGroupDeleteResp, error) {
 		if err := requireProcessLaunchPermission(meta); err != nil {
 			return nil, err
 		}
 		if req == nil {
 			return nil, &sessionrpc.Error{Code: 400, Message: "invalid payload"}
 		}
-		result, err := m.DeleteGroup(req.GroupID)
+		if req.ProjectID != "" && !m.projectScopeAllowed(ctx, meta, req.ProjectID, true) {
+			return nil, &sessionrpc.Error{Code: 404, Message: "project terminal scope not found"}
+		}
+		result, err := m.DeleteGroupForProject(req.GroupID, req.ProjectID)
 		if err != nil {
 			return nil, terminalGroupRPCError(err)
 		}
 		return &terminalGroupDeleteResp{Revision: result.Revision, FailedSessionIDs: result.FailedSessionIDs}, nil
 	})
-	accessgate.RegisterTyped[terminalSessionMoveReq, terminalSessionMoveResp](r, TypeID_TERMINAL_SESSION_MOVE, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalSessionMoveReq) (*terminalSessionMoveResp, error) {
+	accessgate.RegisterTyped[terminalSessionMoveReq, terminalSessionMoveResp](r, TypeID_TERMINAL_SESSION_MOVE, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *terminalSessionMoveReq) (*terminalSessionMoveResp, error) {
 		if err := requireProcessLaunchPermission(meta); err != nil {
 			return nil, err
 		}
 		if req == nil {
 			return nil, &sessionrpc.Error{Code: 400, Message: "invalid payload"}
 		}
-		revision, err := m.MoveSessionToGroup(req.SessionID, req.GroupID)
+		if req.ProjectID != "" && !m.projectScopeAllowed(ctx, meta, req.ProjectID, true) {
+			return nil, &sessionrpc.Error{Code: 404, Message: "project terminal scope not found"}
+		}
+		revision, err := m.MoveSessionToGroupForProject(req.SessionID, req.GroupID, req.ProjectID)
 		if err != nil {
 			return nil, terminalGroupRPCError(err)
 		}
 		return &terminalSessionMoveResp{Revision: revision, SessionID: strings.TrimSpace(req.SessionID), GroupID: strings.TrimSpace(req.GroupID)}, nil
 	})
-	accessgate.RegisterTyped[terminalGroupReorderReq, terminalGroupListResp](r, TypeID_TERMINAL_GROUP_REORDER, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalGroupReorderReq) (*terminalGroupListResp, error) {
+	accessgate.RegisterTyped[terminalGroupReorderReq, terminalGroupListResp](r, TypeID_TERMINAL_GROUP_REORDER, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *terminalGroupReorderReq) (*terminalGroupListResp, error) {
 		if err := requireProcessLaunchPermission(meta); err != nil {
 			return nil, err
 		}
 		if req == nil {
 			return nil, &sessionrpc.Error{Code: 400, Message: "invalid payload"}
 		}
-		snapshot, err := m.ReorderGroup(req.GroupID, req.BeforeGroupID)
+		if req.ProjectID != "" && !m.projectScopeAllowed(ctx, meta, req.ProjectID, true) {
+			return nil, &sessionrpc.Error{Code: 404, Message: "project terminal scope not found"}
+		}
+		if err := m.requireGroupProjectScope(req.GroupID, req.ProjectID); err != nil {
+			return nil, terminalGroupRPCError(err)
+		}
+		if req.BeforeGroupID != "" {
+			if err := m.requireGroupProjectScope(req.BeforeGroupID, req.ProjectID); err != nil {
+				return nil, terminalGroupRPCError(err)
+			}
+		}
+		snapshot, err := m.ReorderGroupForProject(req.GroupID, req.BeforeGroupID, req.ProjectID)
 		if err != nil {
 			return nil, terminalGroupRPCError(err)
 		}
-		return m.groupListResponse(snapshot, req.ScopedNames, req.ShellChoices), nil
+		return m.groupListResponse(m.filterSnapshotProject(snapshot, req.ProjectID), req.ScopedNames, req.ShellChoices), nil
 	})
+}
+
+func (m *Manager) filterSnapshotProject(snapshot GroupCatalogSnapshot, projectID string) GroupCatalogSnapshot {
+	projectID = strings.TrimSpace(projectID)
+	groups := make([]Group, 0, len(snapshot.Groups))
+	for _, group := range snapshot.Groups {
+		if group.ProjectID == projectID {
+			groups = append(groups, group)
+		}
+	}
+	snapshot.Groups = groups
+	snapshot.ProjectID = projectID
+	return snapshot
 }
 
 func terminalGroupRPCError(err error) error {
@@ -450,16 +572,17 @@ func terminalGroupRPCError(err error) error {
 }
 
 type terminalGroupListReq struct {
-	AgentChoices bool `json:"agent_choices,omitempty"`
-	ShellChoices bool `json:"shell_choices,omitempty"`
-	ScopedNames  bool `json:"scoped_names,omitempty"`
+	ProjectID    string `json:"project_id,omitempty"`
+	AgentChoices bool   `json:"agent_choices,omitempty"`
+	ShellChoices bool   `json:"shell_choices,omitempty"`
+	ScopedNames  bool   `json:"scoped_names,omitempty"`
 }
 
 func (m *Manager) groupListResponse(snapshot GroupCatalogSnapshot, scoped, aware bool) *terminalGroupListResp {
 	for index := range snapshot.Groups {
 		snapshot.Groups[index] = snapshot.Groups[index].forClient(scoped, aware)
 	}
-	resp := &terminalGroupListResp{Revision: snapshot.Revision, Groups: snapshot.Groups}
+	resp := &terminalGroupListResp{ProjectID: snapshot.ProjectID, Revision: snapshot.Revision, Groups: snapshot.Groups}
 	if aware {
 		resp.ShellInventory = m.shellInventory()
 	}
@@ -467,12 +590,14 @@ func (m *Manager) groupListResponse(snapshot GroupCatalogSnapshot, scoped, aware
 }
 
 type terminalGroupListResp struct {
+	ProjectID      string          `json:"project_id,omitempty"`
 	ShellInventory *shellInventory `json:"shell_inventory,omitempty"`
 	Revision       uint64          `json:"revision"`
 	Groups         []Group         `json:"groups"`
 }
 
 type terminalGroupCreateReq struct {
+	ProjectID         string `json:"project_id,omitempty"`
 	ShellChoices      bool   `json:"shell_choices,omitempty"`
 	Shell             string `json:"shell,omitempty"`
 	ClaudeNaming      bool   `json:"claude_naming,omitempty"`
@@ -485,6 +610,7 @@ type terminalGroupCreateReq struct {
 }
 
 type terminalGroupUpdateReq struct {
+	ProjectID         string  `json:"project_id,omitempty"`
 	ShellChoices      bool    `json:"shell_choices,omitempty"`
 	Shell             *string `json:"shell,omitempty"`
 	ClaudeNaming      *bool   `json:"claude_naming,omitempty"`
@@ -503,7 +629,8 @@ type terminalGroupMutationResp struct {
 }
 
 type terminalGroupDeleteReq struct {
-	GroupID string `json:"group_id"`
+	ProjectID string `json:"project_id,omitempty"`
+	GroupID   string `json:"group_id"`
 }
 
 type terminalGroupDeleteResp struct {
@@ -512,6 +639,7 @@ type terminalGroupDeleteResp struct {
 }
 
 type terminalSessionMoveReq struct {
+	ProjectID string `json:"project_id,omitempty"`
 	SessionID string `json:"session_id"`
 	GroupID   string `json:"group_id"`
 }
@@ -523,6 +651,7 @@ type terminalSessionMoveResp struct {
 }
 
 type terminalGroupReorderReq struct {
+	ProjectID     string `json:"project_id,omitempty"`
 	ShellChoices  bool   `json:"shell_choices,omitempty"`
 	ScopedNames   bool   `json:"scoped_names,omitempty"`
 	GroupID       string `json:"group_id"`

@@ -51,7 +51,10 @@ func (s *Schedules) advance(ctx context.Context, p schedule.Plan, now time.Time,
 	if json.Unmarshal(p.Payload, &b) != nil || p.ID != schedulePlanID(b.WorkflowID, b.TriggerID) {
 		return ErrInvalid
 	}
-	o := Owner{p.Owner.Subject, p.Owner.Environment}
+	o := Owner{User: p.Owner.Subject, Environment: p.Owner.Environment, Namespace: b.ProjectNamespace, ProjectID: b.ProjectID}
+	if !o.valid() || p.Owner != scheduleOwner(o) {
+		return ErrInvalid
+	}
 	pub, err := s.Store.Publication(ctx, o, b.WorkflowID, b.Version)
 	if err != nil {
 		return err
@@ -138,7 +141,7 @@ func (s *Schedules) advance(ctx context.Context, p schedule.Plan, now time.Time,
 		}
 		if errors.Is(err, ErrConflict) {
 			var count int
-			if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM runs WHERE owner_user=? AND owner_env=? AND request_id=?", o.User, o.Environment, c.ID).Scan(&count); err != nil {
+			if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM runs WHERE owner_user=? AND owner_env=? AND request_id=?", o.User, o.Environment, scopedRequestID(o, c.ID)).Scan(&count); err != nil {
 				return err
 			}
 			if count != 0 {

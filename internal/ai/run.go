@@ -507,6 +507,9 @@ func (r *run) beginExecutionAdmission(ctx context.Context) (context.Context, fun
 }
 
 func (r *run) admitFloretProviderRequest(ctx context.Context, _ flprovider.Request) (context.Context, func(), error) {
+	if err := r.checkDevelopment(ctx); err != nil {
+		return nil, nil, err
+	}
 	if err := r.authorizePluginFlower(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -2238,6 +2241,20 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "execute permission denied"}
 		}
 		return r.manageSubagentsForTool(ctx, toolID, cloneAnyMap(args))
+
+	case "project_inspect", "project_resources", "project_manage", "project_assign", "environment_projects", "project_prepare_delivery":
+		return r.executeProjectTool(ctx, toolID, toolName, args)
+	case "project_automation_create":
+		return r.createRoleAutomation(ctx, toolID, args)
+
+	case "worker_agent_delegate":
+		if meta == nil || !session.AllowsProcessLaunch(meta) {
+			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "Environment write and execute permissions are required to start a Worker Agent"}
+		}
+		return r.delegateProjectWorker(ctx, toolID, args)
+
+	case "worker_agent_manage", "worker_agent_report":
+		return r.manageProjectWorker(ctx, meta, toolID, toolName, args)
 
 	default:
 		return nil, fmt.Errorf("unknown tool: %s", toolName)

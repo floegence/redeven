@@ -53,6 +53,8 @@ import (
 	"github.com/floegence/redeven/internal/pluginmarket"
 	"github.com/floegence/redeven/internal/portforward"
 	pfregistry "github.com/floegence/redeven/internal/portforward/registry"
+	"github.com/floegence/redeven/internal/projectchannels"
+	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/redevpluginintegration"
 	"github.com/floegence/redeven/internal/remotedesktop"
 	"github.com/floegence/redeven/internal/session"
@@ -83,6 +85,8 @@ type Options struct {
 	AIServiceProvider    AIServiceProvider
 	BrowserRuntime       *ai.ComputerUseRuntime
 	DirectoryFavorites   *directoryfavorites.Store
+	Projects             *projects.Store
+	ProjectChannelsFile  string
 	WorkbenchLayout      *workbenchlayout.Service
 	Automation           *automation.Store
 	AutomationSchedules  *automation.Schedules
@@ -271,6 +275,8 @@ type Server struct {
 	aiProvider         AIServiceProvider
 	browserRuntime     *ai.ComputerUseRuntime
 	directoryFavorites *directoryfavorites.Store
+	projects           *projects.Store
+	projectChannels    *projectchannels.Gateway
 	layouts            *workbenchlayout.Service
 	pluginCreation     *plugincreation.Service
 	tessiven           *tessiven.Service
@@ -445,6 +451,10 @@ func New(opts Options) (*Server, error) {
 	if opts.ResolveSessionMeta == nil {
 		return nil, errors.New("missing ResolveSessionMeta")
 	}
+	channels, err := projectchannels.Load(opts.ProjectChannelsFile, opts.Projects)
+	if err != nil {
+		return nil, err
+	}
 	logger := opts.Logger
 	if logger == nil {
 		logger = slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
@@ -489,6 +499,8 @@ func New(opts Options) (*Server, error) {
 		aiProvider:            opts.AIServiceProvider,
 		browserRuntime:        opts.BrowserRuntime,
 		directoryFavorites:    opts.DirectoryFavorites,
+		projects:              opts.Projects,
+		projectChannels:       channels,
 		layouts:               opts.WorkbenchLayout,
 		automation:            opts.Automation,
 		automationSchedules:   opts.AutomationSchedules,
@@ -580,6 +592,18 @@ func (g *Server) Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if g.projectChannels != nil && g.aiProvider != nil {
+		g.projectChannels.ModelReady = func() bool {
+			state := g.aiReadinessSnapshot().State
+			return state == AIReadinessReady || state == AIReadinessDegraded
+		}
+		g.projectChannels.AnswerModel = g.projectAnswerModel
+		g.projectChannels.Develop = g.projectDevelopment
+	}
+	if err := g.projectChannels.Start(); err != nil {
+		_ = ln.Close()
+		return err
+	}
 	g.ln = ln
 	g.storageMu.Lock()
 	if g.storageInspector != nil {
@@ -632,6 +656,7 @@ func (g *Server) closeServer(expected *http.Server) error {
 	if expected != nil && g.srv != expected {
 		return nil
 	}
+	g.projectChannels.Close()
 	g.closePluginConnections()
 	if g.srv != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -1761,8 +1786,10 @@ func aiThreadActionHTTPStatus(err error) int {
 		return http.StatusServiceUnavailable
 	case errors.Is(err, ai.ErrSideCreationDisabled):
 		return http.StatusForbidden
-	case errors.Is(err, sql.ErrNoRows), errors.Is(err, pluginflower.ErrUnavailable):
+	case errors.Is(err, sql.ErrNoRows), errors.Is(err, pluginflower.ErrUnavailable), errors.Is(err, ai.ErrProjectThreadScope), errors.Is(err, projects.ErrMissing):
 		return http.StatusNotFound
+	case errors.Is(err, projects.ErrConflict), errors.Is(err, projects.ErrArchived):
+		return http.StatusConflict
 	case errors.Is(err, ai.ErrThreadWorkspaceUnavailable),
 		errors.Is(err, ai.ErrSideThreadsRequireConfirmation),
 		errors.Is(err, ai.ErrSideParentWorkspaceBusy),
@@ -3022,6 +3049,16 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	if g.handleDirectoryFavoritesAPI(w, r) {
 		return
+	}
+	if g.handleProjectsAPI(w, r) {
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/_redeven_proxy/api/ai/") {
+		var scoped bool
+		r, scoped = g.projectThreadScopeRequest(w, r)
+		if !scoped {
+			return
+		}
 	}
 	if r.URL.Path == preferenceLinkPath {
 		g.handlePreferenceLink(w, r)

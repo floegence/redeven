@@ -54,7 +54,8 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	permission := requiredPermissionRead
-	if r.Method != http.MethodGet && !(r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/files") || strings.HasSuffix(r.URL.Path, "/file") || strings.HasSuffix(r.URL.Path, "/file-content") || strings.HasSuffix(r.URL.Path, "/diff"))) {
+	writeRequest := r.Method != http.MethodGet && !(r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/files") || strings.HasSuffix(r.URL.Path, "/file") || strings.HasSuffix(r.URL.Path, "/file-content") || strings.HasSuffix(r.URL.Path, "/diff")))
+	if writeRequest {
 		permission = requiredPermissionFull
 	}
 	meta, ok := g.requirePermission(w, r, permission)
@@ -65,11 +66,12 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 		writeJSON(w, 503, apiResp{OK: false, Error: "Automation unavailable"})
 		return true
 	}
-	o, err := automation.OwnerFromSession(meta)
+	o, err := g.automationOwnerForRequest(r.Context(), meta, r.Header.Values(projectScopeHeader))
 	if err != nil {
-		writeAutomation(w, nil, err)
+		automationScopeHTTPError(w, err)
 		return true
 	}
+	r = r.WithContext(automationProjectContext(r.Context(), o))
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, automationAPI+"/"), "/")
 	if r.URL.RawQuery != "" {
 		query, parseErr := url.ParseQuery(r.URL.RawQuery)
@@ -83,6 +85,13 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 		}
 		if !valid {
 			writeAutomation(w, nil, automation.ErrInvalid)
+			return true
+		}
+	}
+	if o.ProjectID != "" && writeRequest && !archivedProjectAutomationWriteAllowed(r.Method, parts) {
+		personal := meta.PersonalOwner()
+		if err := g.projects.ProjectExists(r.Context(), personal, o.ProjectID, false); err != nil {
+			automationScopeHTTPError(w, err)
 			return true
 		}
 	}
@@ -107,6 +116,11 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 		}
 		v, e := svc.AutomationOptions(ctx, meta)
 		writeAutomation(w, v, e)
+		return true
+	}
+	if len(parts) == 1 && parts[0] == "role-workflows" && r.Method == http.MethodGet {
+		items, err := g.automation.ListRoleWorkflows(r.Context(), o)
+		writeAutomation(w, items, err)
 		return true
 	}
 	if len(parts) == 1 && parts[0] == "workflows" {
@@ -449,7 +463,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 						return true
 					}
 				}
-				authority, err := automation.PublicationAuthority(meta, g.configPath)
+				authority, err := automation.PublicationAuthorityForOwner(meta, g.configPath, o)
 				if err != nil {
 					writeAutomation(w, nil, err)
 					return true
@@ -506,6 +520,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					writeAutomation(w, nil, e)
 					return true
 				}
+				ctx = automationProjectContext(ctx, o)
 				result, e := svc.SendAutomationDesignerTurn(ctx, meta, id, body)
 				if e != nil {
 					writeAIUserTurnError(w, e)
@@ -746,4 +761,14 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 	}
 	writeAutomation(w, nil, automation.ErrNotFound)
 	return true
+}
+
+func archivedProjectAutomationWriteAllowed(method string, parts []string) bool {
+	if method != http.MethodPost || len(parts) != 3 {
+		return false
+	}
+	if parts[0] == "runs" && parts[2] == "cancel" {
+		return true
+	}
+	return parts[0] == "workflows" && (parts[2] == "schedule-pause" || parts[2] == "archive")
 }

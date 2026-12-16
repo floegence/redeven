@@ -29,7 +29,7 @@ it('preserves whole CSS pixel breadcrumb thresholds when labels and available sp
   const measures = breadcrumb.querySelectorAll<HTMLElement>('[aria-hidden="true"] > button');
   expect(measures.length).toBe(5);
   for (const measure of Array.from(measures).slice(0, -1)) measure.style.width = '40.6px';
-  const collapsed = () => !!breadcrumb.querySelector('button[title="Show hidden path segments"]');
+  const collapsed = () => !!breadcrumb.querySelector('[role="button"][aria-label="Show hidden path segments"]');
   breadcrumb.style.flex = '0 0 254px';
   await expect.poll(collapsed).toBe(true);
   breadcrumb.style.flex = '0 0 254.75px';

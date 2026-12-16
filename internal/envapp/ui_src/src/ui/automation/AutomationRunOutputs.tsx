@@ -21,6 +21,7 @@ function OutputRow(props: { name: string; fileName?: string; directory?: boolean
 
 /** The run's actual outputs directory, surfaced beside the execution graph. */
 export function AutomationRunOutputs(props: {
+  projectID?: string;
   run: Run; ready?: boolean; active?: boolean; t: (key: string) => string;
   onPreview?: (path: string) => void; onOpenDirectory?: (path: string) => void; onFiles: () => void;
 }) {
@@ -48,7 +49,7 @@ export function AutomationRunOutputs(props: {
     const load = async () => {
       if (pending) return; pending = true;
       try {
-        const [files, deliveries] = await Promise.allSettled([request<typeof entries>(`/runs/${id}/files`, { path: 'outputs' }, controller.signal), request<typeof presented>(`/runs/${id}/presentations`, undefined, controller.signal)]);
+        const [files, deliveries] = await Promise.allSettled([request<typeof entries>(`/runs/${id}/files`, { path: 'outputs' }, controller.signal, props.projectID), request<typeof presented>(`/runs/${id}/presentations`, undefined, controller.signal, props.projectID)]);
         if (controller.signal.aborted) return;
         if (files.status === 'fulfilled') setEntries(reconcile(files.value, {key:'path'}));
         if (deliveries.status === 'fulfilled') setPresented(reconcile(deliveries.value, {key:'path'}));

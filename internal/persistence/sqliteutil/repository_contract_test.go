@@ -23,6 +23,7 @@ func TestRedevenOwnedSQLiteOpeningsUseMigrationEngine(t *testing.T) {
 		"internal/environmentcenter/store.go":       {},
 		"internal/webbinding/store.go":              {},
 		"internal/directoryfavorites/store.go":      {},
+		"internal/projects/store.go":                {},
 		"internal/accessgate/store.go":              {},
 		"internal/ai/threadstore/store.go":          {},
 		"internal/codeapp/registry/registry.go":     {},

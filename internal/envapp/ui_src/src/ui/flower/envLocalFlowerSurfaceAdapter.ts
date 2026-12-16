@@ -30,6 +30,7 @@ import {
 async function fetchFlowerHTTP(input: string, init: RequestInit = {}): Promise<Response> {
   return fetchSessionHTTP(input, await prepareLocalApiRequestInit(init));
 }
+const fetchFlowerHTTPBase = fetchFlowerHTTP;
 async function fetchFlowerJSONResponse<T>(input: string, init: RequestInit) {
   return readApiJSONResponse<T>(await fetchFlowerHTTP(input, init));
 }
@@ -90,7 +91,9 @@ import {
   normalizeFlowerAttachmentStagingScope,
 } from '../../../../../flower_host_ui/src/flowerAttachmentStaging';
 type EnvLocalFlowerSurfaceAdapterOptions = Readonly<{
+  prepareInitialThread?: (requestID: string, modelID: string, permissionType?: FlowerPermissionType, directories?: readonly string[]) => Promise<string>;
   prepareTurnRoute?: (requestID: string, modelID?: string) => Promise<string>;
+  projectID?: string;
   envPublicID: string;
   downloadManager?: DownloadManager;
   signal?: AbortSignal;
@@ -161,8 +164,10 @@ function trim(value: unknown): string {
   return String(value ?? '').trim();
 }
 
-async function loadEnvComputerFrame(input: FlowerComputerFrameSource & Readonly<{ signal: AbortSignal }>): Promise<Blob> {
-  const response = await fetchFlowerHTTP(computerFramePath(input), { method: 'GET', signal: input.signal });
+async function loadEnvComputerFrame(input: FlowerComputerFrameSource & Readonly<{ signal: AbortSignal }>, projectID?: string): Promise<Blob> {
+  const headers = new Headers();
+  if (projectID) headers.set('X-Redeven-Project-ID', projectID);
+  const response = await fetchFlowerHTTPBase(computerFramePath(input), { method: 'GET', signal: input.signal, headers });
   if (!response.ok) throw new LocalApiError({ message: 'Computer frame is unavailable.', status: response.status });
   const body = await response.blob();
   if (!body.type.startsWith('image/')) throw new Error('Computer frame returned an unsupported media type.');
@@ -489,10 +494,21 @@ function visibleDirectory(directory: FlowerModelDirectory, exposeDesktop: boolea
 }
 
 export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfaceAdapterOptions): FlowerSurfaceAdapter {
+  const withProjectScope = (init: RequestInit = {}): RequestInit => {
+    if (!options.projectID) return init;
+    const headers = new Headers(init.headers);
+    headers.set('X-Redeven-Project-ID', options.projectID);
+    return { ...init, headers };
+  };
+  const fetchFlowerHTTP = (input: string, init: RequestInit = {}) => fetchFlowerHTTPBase(input, withProjectScope(init));
+  const fetchFlowerJSON = async <T,>(input: string, init: RequestInit): Promise<T> => (
+    await readApiJSONResponse<T>(await fetchFlowerHTTP(input, init))
+  ).data;
   const settingsJSON = async <T,>(path: string, init: RequestInit): Promise<T> => {
     options.signal?.throwIfAborted();
     if (options.isAvailable?.() === false || init.method !== 'GET' && options.canMutate === false) throw new DOMException('Settings authority is unavailable.', 'NotAllowedError');
-    const signal = init.signal && options.signal ? AbortSignal.any([init.signal, options.signal]) : init.signal ?? options.signal;
+    const initSignal = init.signal ?? undefined;
+    const signal = initSignal && options.signal ? AbortSignal.any([initSignal, options.signal]) : initSignal ?? options.signal;
     const result = await fetchFlowerJSON<T>(path, { ...init, signal });
     options.signal?.throwIfAborted();
     if (options.isAvailable?.() === false) throw new DOMException('Settings authority changed.', 'AbortError');
@@ -594,7 +610,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       sideAttachments: {loadAttachmentCapability: loadEnvAttachmentCapability, createAttachmentStagingScope: createEnvAttachmentStagingScope,
         loadMessageAttachment: ({url, signal}) => loadEnvMessageAttachment(url, signal), loadStagedAttachmentPreview: loadEnvStagedAttachmentPreview,
         uploadAttachment, releaseAttachmentStagingScope: releaseEnvAttachmentStagingScope},
-      connectSideStream: (path, signal) => readSessionEvents(path, {method: 'GET', signal}),
+      connectSideStream: (path, signal) => readSessionEvents(path, {...withProjectScope(), method: 'GET', signal: signal ?? undefined}),
       listThreads: input => fetchFlowerJSON('/_redeven_proxy/api/ai/threads?' + new URLSearchParams({ limit: String(input?.limit ?? 25), ...(input?.cursor ? { cursor: input.cursor } : {}) }), { method: 'GET', signal: input?.signal }),
       loadThread: (threadID, signal) => fetchFlowerJSON<unknown>(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}`, { method: 'GET', signal }),
       releaseHistory: async (threadID, input) => { await fetchFlowerJSON('/_redeven_proxy/api/ai/threads/' + encodeURIComponent(threadID) + '/history-release', { method: 'POST', body: JSON.stringify(input) }); },
@@ -618,7 +634,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
         // Workspace SSE owns observation for every thread. Selection and
         // recovery are client cache concerns; never send replay cursors.
         for await (const frame of readSessionEvents('/_redeven_proxy/api/ai/flower/stream', {
-          method: 'GET', signal: input.signal,
+          ...withProjectScope(), method: 'GET', signal: input.signal ?? undefined,
         })) {
           yield frame;
         }
@@ -891,7 +907,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     ),
     loadStagedAttachmentPreview: (attachment, scope, signal) => loadEnvStagedAttachmentPreview(attachment, scope, signal),
     previewStagedAttachment: previewEnvStagedAttachment,
-    loadComputerFrame: loadEnvComputerFrame,
+    loadComputerFrame: input => loadEnvComputerFrame(input, options.projectID),
     loadToolImage: async (input) => {
       const response = await fetchFlowerHTTP(toolImagePath(input), { method: 'GET', signal: input.signal });
       if (!response.ok) throw new Error('Image preview is unavailable.');
@@ -940,8 +956,15 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       options.signal?.throwIfAborted();
       if (options.canMutate === false) throw new DOMException('Flower access is read-only.', 'NotAllowedError');
       const stagingHeaders = stagingScope ? flowerAttachmentStagingHeaders(stagingScope) : undefined;
+      let targetThreadID = existingThreadID;
+      if (!targetThreadID && options.prepareInitialThread) {
+        const directories = contextAction?.context.flatMap(item => item.kind === 'file_path' && item.is_directory ? [item.path] : []);
+        targetThreadID = trim(await options.prepareInitialThread(clientRequestID, turnModelID, permissionType, directories));
+        if (!targetThreadID) throw new Error(copy.missingThreadID);
+        options.signal?.throwIfAborted();
+      }
       const requestBody = buildFlowerTurnHTTPBody({
-        launch: input,
+        launch: targetThreadID ? { ...input, thread_id: targetThreadID } : input,
         modelID: turnModelID,
         permissionType,
         contextAction,
@@ -952,8 +975,8 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       const route = options.prepareTurnRoute ? await options.prepareTurnRoute(clientRequestID, turnModelID) : undefined;
       try {
         response = await fetchFlowerJSON<FlowerTurnHTTPResponse>(
-          route ?? (existingThreadID
-            ? `/_redeven_proxy/api/ai/threads/${encodeURIComponent(existingThreadID)}/turns`
+          route ?? (targetThreadID
+            ? `/_redeven_proxy/api/ai/threads/${encodeURIComponent(targetThreadID)}/turns`
             : '/_redeven_proxy/api/ai/turns'),
           {
             method: 'POST',
@@ -970,7 +993,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
         }
         throw flowerTurnAdmissionError('unknown', error, 'Flower response was not received.');
       }
-      return normalizeFlowerTurnLaunchReceipt(response, { clientRequestID, existingThreadID });
+      return normalizeFlowerTurnLaunchReceipt(response, { clientRequestID, existingThreadID: targetThreadID });
     },
     manageGoal: async (input) => {
       try {

@@ -8,6 +8,7 @@ import { AutomationRunHistory } from "./AutomationRunHistory";
 
 /** Retained owner-scoped history, independent of the currently opened workflow. */
 export function AutomationRuns(props: {
+  projectID?: string;
   panelId: string; tabId: string;
   active: boolean; ready: boolean; locale: string; t: (key: string) => string;
   onOpen: (id: string, signal: AbortSignal) => Promise<void>;
@@ -53,7 +54,7 @@ export function AutomationRuns(props: {
       if (pending || document.hidden) return;
       pending = true; setLoading(true);
       try {
-        const page = await request<{ items: GlobalRunSummary[]; next_cursor?: string }>(`/runs${params.size ? `?${params}` : ""}`, undefined, controller.signal);
+        const page = await request<{ items: GlobalRunSummary[]; next_cursor?: string }>(`/runs${params.size ? `?${params}` : ""}`, undefined, controller.signal, props.projectID);
         if (controller.signal.aborted) return;
         batch(() => { setRows(reconcile(page.items, { key: "id" })); setNext(page.next_cursor ?? ""); setLoaded(true); setError(""); });
       } catch (error) {

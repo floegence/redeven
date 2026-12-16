@@ -42,7 +42,7 @@ func (s *Store) CreatePluginRequest(ctx context.Context, o Owner, raw json.RawMe
 	}
 
 	d := Definition{Title: work, Goal: instruction, WorkingDirectory: dir, MaxConcurrent: 1, TimeoutSeconds: 1800, Nodes: []Node{{ID: "analyze", Title: work, Kind: "agent", Instruction: instruction, Parameters: json.RawMessage(material), OutputSchema: json.RawMessage(`{"type":"object"}`)}}}
-	return s.create(ctx, o, key, d, &PluginWork{Binding: raw, WorkID: work, RequestID: request, PayloadHash: hash})
+	return s.create(ctx, o, key, d, &PluginWork{Binding: raw, WorkID: work, RequestID: request, PayloadHash: hash}, nil)
 }
 
 func (s *Store) PluginRequest(ctx context.Context, o Owner, raw json.RawMessage, work, request string) (Workflow, error) {

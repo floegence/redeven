@@ -112,13 +112,14 @@ function conflictedExecutionContext(
   };
 }
 
-export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady: boolean }>) {
+export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady: boolean; projectID?: string }>) {
   const protocol = useProtocol();
   const rpc = useRedevenRpc();
   const env = useEnvContext();
+  const catalogScope = () => `${String(env.env_id() ?? '').trim()}${props.projectID ? `:project:${props.projectID}` : ''}`;
   const catalogConnected = () => props.accessReady && protocol.status() === 'connected' && Boolean(protocol.session?.());
   const viewCatalog = createTerminalViewCatalog({
-    scope: () => String(env.env_id() ?? ''),
+    scope: catalogScope,
     connected: () => catalogConnected() && env.env.state === 'ready',
     enabled: () => canLaunchProcess(env.env()?.permissions),
     rpc: rpc.terminal,
@@ -761,7 +762,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     const scheduledLifecycleRevision = lifecycleRevision;
     const requestSequence = ++groupRefreshRequestSequence;
     const request = (async () => {
-      const snapshot = await terminalRpc.listGroups!();
+      const snapshot = await terminalRpc.listGroups!(props.projectID);
       if (providerDisposed
         || scheduledLifecycleRevision !== lifecycleRevision
         || requestSequence !== groupRefreshRequestSequence
@@ -799,6 +800,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     const coordinatorLifecycleRevision = lifecycleRevision;
     const next = createRedevenTerminalSessionsCoordinator({
       transport: createRedevenTerminalCatalogTransport(rpc, {
+        projectID: props.projectID,
         beginListSessions: () => ({
           requestSequence: ++nextSessionListRequestSequence,
           membershipRevision: sessionMembershipRevision,
@@ -929,7 +931,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
       if (isPermissionDeniedError(cause, 'process')) {
         disposeConnection(false);
         setStale(false);
-        markPermissionDenied(client, String(env.env_id() ?? '').trim(), env.env()?.permissions);
+        markPermissionDenied(client, catalogScope(), env.env()?.permissions);
         return;
       }
       if (!isPermissionDeniedError(cause, 'process')) {
@@ -1117,7 +1119,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     };
     setGroups((current) => [...current, pendingGroup]);
     try {
-      const result = await rpc.terminal.createGroup(request);
+      const result = await rpc.terminal.createGroup({ ...request, ...(props.projectID ? { projectId: props.projectID } : {}) });
       if (scheduledLifecycleRevision === lifecycleRevision) {
         setGroups((current) => current.filter((group) => group.id !== pendingId));
         if (result.revision >= groupRevision()) {
@@ -1149,7 +1151,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     const scheduledLifecycleRevision = lifecycleRevision;
     const operationSequence = beginGroupOperation(operationKey);
     try {
-      const result = await rpc.terminal.updateGroup(request);
+      const result = await rpc.terminal.updateGroup({ ...request, ...(props.projectID ? { projectId: props.projectID } : {}) });
       if (scheduledLifecycleRevision === lifecycleRevision && groupOperationIsCurrent(operationKey, operationSequence)) {
         if (result.revision >= groupRevision()) {
           setGroups((current) => current.map((group) => group.id === result.group.id ? result.group : group));
@@ -1184,7 +1186,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     const scheduledLifecycleRevision = lifecycleRevision;
     const operationSequence = beginGroupOperation(operationKey);
     try {
-      const result = await rpc.terminal.deleteGroup({ groupId });
+      const result = await rpc.terminal.deleteGroup({ groupId, ...(props.projectID ? { projectId: props.projectID } : {}) });
       if (scheduledLifecycleRevision === lifecycleRevision && groupOperationIsCurrent(operationKey, operationSequence)) {
         setGroupRevision((current) => Math.max(current, result.revision));
         void refreshGroupsAtLeast(result.revision).catch(() => undefined);
@@ -1235,7 +1237,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     const operationKey = 'group-order';
     const operationSequence = beginGroupOperation(operationKey);
     try {
-      const result = await rpc.terminal.reorderGroup({ groupId, beforeGroupId });
+      const result = await rpc.terminal.reorderGroup({ groupId, beforeGroupId, ...(props.projectID ? { projectId: props.projectID } : {}) });
       if (scheduledLifecycleRevision !== lifecycleRevision
         || !groupOperationIsCurrent(operationKey, operationSequence)) return;
       applyGroupSnapshot(result.groups, result.revision);
@@ -1269,7 +1271,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     markSessionGroupWrite(sessionId);
     publishProjectedSessions();
     try {
-      const result = await rpc.terminal.moveSession({ sessionId, groupId });
+      const result = await rpc.terminal.moveSession({ sessionId, groupId, ...(props.projectID ? { projectId: props.projectID } : {}) });
       if (scheduledLifecycleRevision !== lifecycleRevision) return;
       const currentOperation = groupOperationIsCurrent(operationKey, operationSequence);
       if (!currentOperation) return;
@@ -1324,7 +1326,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     setStale(false);
     markPermissionDenied(
       protocol.session?.(),
-      String(env.env_id() ?? '').trim(),
+      catalogScope(),
       env.env()?.permissions,
     );
   };
@@ -1374,7 +1376,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
   });
 
   createEffect(() => {
-    const envId = String(env.env_id() ?? '').trim();
+    const envId = catalogScope();
     const client = protocol.session?.();
     const connected = catalogConnected();
     const permissionReady = env.env.state === 'ready';

@@ -2,6 +2,7 @@ export type FlowerComposerReferenceKind = 'file' | 'directory';
 
 export type FlowerComposerReferenceCandidate = Readonly<{
   kind: FlowerComposerReferenceKind;
+  repository?: boolean;
   label: string;
   path: string;
   relativeParent: string;

@@ -35,6 +35,7 @@ type Group struct {
 	AgentPreview      bool   `json:"agent_preview,omitempty"`
 	ClaudeNaming      bool   `json:"claude_naming,omitempty"`
 	ID                string `json:"id"`
+	ProjectID         string `json:"project_id,omitempty"`
 	Name              string `json:"name"`
 	DefaultWorkingDir string `json:"default_working_dir"`
 	SortOrder         int    `json:"sort_order"`
@@ -62,6 +63,7 @@ func (group Group) forClient(scoped, choices bool) Group {
 }
 
 type GroupCatalogSnapshot struct {
+	ProjectID string  `json:"project_id,omitempty"`
 	Revision uint64  `json:"revision"`
 	Groups   []Group `json:"groups"`
 }
@@ -138,7 +140,11 @@ func readTerminalGroupsTx(tx *sql.Tx, version int) (map[string]Group, error) {
 	if version >= 8 {
 		shellColumns = "shell, scoped_alias"
 	}
-	rows, err := tx.Query(`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, agent_preview, legacy_name, ` + namingColumn + `, ` + shellColumns + ` FROM terminal_groups ORDER BY sort_order, lower(name), group_id`)
+	projectColumn := "''"
+	if version >= 10 {
+		projectColumn = "project_id"
+	}
+	rows, err := tx.Query(`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, agent_preview, legacy_name, ` + namingColumn + `, ` + shellColumns + `, ` + projectColumn + ` FROM terminal_groups ORDER BY sort_order, lower(name), group_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +152,7 @@ func readTerminalGroupsTx(tx *sql.Tx, version int) (map[string]Group, error) {
 	groups := make(map[string]Group)
 	for rows.Next() {
 		var group Group
-		if err := rows.Scan(&group.ID, &group.Name, &group.DefaultWorkingDir, &group.SortOrder, &group.CreatedAtMs, &group.UpdatedAtMs, &group.Launcher, &group.AgentLabels, &group.AgentPreview, &group.legacyName, &group.ClaudeNaming, &group.Shell, &group.scopedAlias); err != nil {
+		if err := rows.Scan(&group.ID, &group.Name, &group.DefaultWorkingDir, &group.SortOrder, &group.CreatedAtMs, &group.UpdatedAtMs, &group.Launcher, &group.AgentLabels, &group.AgentPreview, &group.legacyName, &group.ClaudeNaming, &group.Shell, &group.scopedAlias, &group.ProjectID); err != nil {
 			return nil, err
 		}
 		group.IsDefault = group.ID == DefaultTerminalGroupID
@@ -250,13 +256,15 @@ func (c *groupCatalog) assignNameLocked(group *Group, name string, scoped bool) 
 		if group.ID == existing.ID {
 			continue
 		}
-		if existing.Launcher == group.Launcher {
+		if existing.ProjectID == group.ProjectID && existing.Launcher == group.Launcher {
 			if existing.Shell == group.Shell && groupNameKey(existing.Name) == key {
 				return ErrTerminalGroupNameConflict
 			}
 			scopedUsed[groupNameKey(existing.forClient(true, false).Name)] = true
 		}
-		used[legacyGroupNameKey(existing.clientName(false))] = true
+		if existing.ProjectID == group.ProjectID {
+			used[legacyGroupNameKey(existing.clientName(false))] = true
+		}
 	}
 	compat := name
 	if group.Name == name && group.scopedAlias != "" {
@@ -284,6 +292,10 @@ func (c *groupCatalog) assignNameLocked(group *Group, name string, scoped bool) 
 }
 
 func (c *groupCatalog) create(name string, defaultWorkingDir string, launcher string, labels, preview, scoped bool, naming ...bool) (GroupCatalogSnapshot, Group, error) {
+	return c.createForProject("", name, defaultWorkingDir, launcher, labels, preview, scoped, naming...)
+}
+
+func (c *groupCatalog) createForProject(projectID, name string, defaultWorkingDir string, launcher string, labels, preview, scoped bool, naming ...bool) (GroupCatalogSnapshot, Group, error) {
 	if c == nil {
 		return GroupCatalogSnapshot{}, Group{}, errors.New("terminal group catalog is unavailable")
 	}
@@ -305,7 +317,7 @@ func (c *groupCatalog) create(name string, defaultWorkingDir string, launcher st
 		}
 	}
 	launcher, shell := splitGroupChoice(launcher)
-	group := Group{ID: groupID, DefaultWorkingDir: defaultWorkingDir, Launcher: launcher, Shell: shell, SortOrder: maxOrder + 1, CreatedAtMs: now, UpdatedAtMs: now}
+	group := Group{ID: groupID, ProjectID: strings.TrimSpace(projectID), DefaultWorkingDir: defaultWorkingDir, Launcher: launcher, Shell: shell, SortOrder: maxOrder + 1, CreatedAtMs: now, UpdatedAtMs: now}
 	if err := c.assignNameLocked(&group, name, scoped); err != nil {
 		return GroupCatalogSnapshot{}, Group{}, err
 	}
@@ -313,7 +325,7 @@ func (c *groupCatalog) create(name string, defaultWorkingDir string, launcher st
 	group.AgentPreview = preview && group.AgentLabels && launcher == "pi"
 	group.ClaudeNaming = len(naming) == 1 && naming[0] && group.AgentLabels && launcher == "claude"
 	if err := c.mutateLocked(func(tx *sql.Tx, revision uint64) error {
-		_, execErr := tx.Exec(`INSERT INTO terminal_groups(group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, agent_preview, legacy_name, claude_naming, shell, scoped_alias) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, group.ID, group.Name, group.DefaultWorkingDir, group.SortOrder, group.CreatedAtMs, group.UpdatedAtMs, group.Launcher, group.AgentLabels, group.AgentPreview, group.legacyName, group.ClaudeNaming, group.Shell, group.scopedAlias)
+		_, execErr := tx.Exec(`INSERT INTO terminal_groups(group_id, project_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, agent_preview, legacy_name, claude_naming, shell, scoped_alias) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, group.ID, group.ProjectID, group.Name, group.DefaultWorkingDir, group.SortOrder, group.CreatedAtMs, group.UpdatedAtMs, group.Launcher, group.AgentLabels, group.AgentPreview, group.legacyName, group.ClaudeNaming, group.Shell, group.scopedAlias)
 		return execErr
 	}); err != nil {
 		return GroupCatalogSnapshot{}, Group{}, err
@@ -382,6 +394,10 @@ func (c *groupCatalog) update(groupID string, name *string, defaultWorkingDir *s
 }
 
 func (c *groupCatalog) Reorder(groupID string, beforeGroupID string) (GroupCatalogSnapshot, error) {
+	return c.ReorderForProject(groupID, beforeGroupID, "")
+}
+
+func (c *groupCatalog) ReorderForProject(groupID string, beforeGroupID string, projectID string) (GroupCatalogSnapshot, error) {
 	if c == nil {
 		return GroupCatalogSnapshot{}, errors.New("terminal group catalog is unavailable")
 	}
@@ -390,17 +406,20 @@ func (c *groupCatalog) Reorder(groupID string, beforeGroupID string) (GroupCatal
 	if groupID == "" {
 		return GroupCatalogSnapshot{}, errors.New("group_id is required")
 	}
-	if groupID == DefaultTerminalGroupID || beforeGroupID == DefaultTerminalGroupID {
+	projectID = strings.TrimSpace(projectID)
+	if projectID == "" && (groupID == DefaultTerminalGroupID || beforeGroupID == DefaultTerminalGroupID) {
 		return GroupCatalogSnapshot{}, ErrDefaultTerminalGroupLocked
 	}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if _, ok := c.groups[groupID]; !ok {
+	group, ok := c.groups[groupID]
+	if !ok || group.ProjectID != projectID {
 		return GroupCatalogSnapshot{}, ErrTerminalGroupNotFound
 	}
 	if beforeGroupID != "" {
-		if _, ok := c.groups[beforeGroupID]; !ok {
+		before, ok := c.groups[beforeGroupID]
+		if !ok || before.ProjectID != projectID {
 			return GroupCatalogSnapshot{}, ErrTerminalGroupNotFound
 		}
 	}
@@ -408,7 +427,18 @@ func (c *groupCatalog) Reorder(groupID string, beforeGroupID string) (GroupCatal
 		return c.snapshotLocked(), nil
 	}
 
-	orderedGroups := c.snapshotLocked().Groups
+	orderedGroups := make([]Group, 0, len(c.groups))
+	for _, item := range c.groups {
+		if item.ProjectID == projectID {
+			orderedGroups = append(orderedGroups, item)
+		}
+	}
+	sort.Slice(orderedGroups, func(i, j int) bool {
+		if orderedGroups[i].SortOrder != orderedGroups[j].SortOrder {
+			return orderedGroups[i].SortOrder < orderedGroups[j].SortOrder
+		}
+		return orderedGroups[i].ID < orderedGroups[j].ID
+	})
 	orderedMovableIDs := make([]string, 0, len(orderedGroups)-1)
 	for _, group := range orderedGroups {
 		if !group.IsDefault {
@@ -462,7 +492,7 @@ func (c *groupCatalog) Reorder(groupID string, beforeGroupID string) (GroupCatal
 	if err := c.mutateLocked(func(tx *sql.Tx, revision uint64) error {
 		maxSortOrder := 0
 		for _, group := range c.groups {
-			if group.SortOrder > maxSortOrder {
+			if group.ProjectID == projectID && group.SortOrder > maxSortOrder {
 				maxSortOrder = group.SortOrder
 			}
 		}

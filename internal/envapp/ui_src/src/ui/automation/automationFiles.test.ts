@@ -11,10 +11,11 @@ it('retains run identity and relative path across failed downloads and retries',
   const destination = { label: 'report.txt', canReveal: false, canOpen: false };
   const write = vi.fn(async (_bytes: Uint8Array) => {});
   const manager = createDownloadManager({ sink: { kind: 'web_file_system', prepare: async () => ({ destination, write, complete: async () => destination, abort: async () => {} }) } });
-  const target = { runID: 'original', path: 'outputs/report.txt' };
+  const target = { runID: 'original', path: 'outputs/report.txt', projectID: 'first-project' };
   const id = downloadAutomationFile(manager, target);
   await vi.waitFor(() => expect(manager.getTask(id)?.status).toBe('failed'));
   target.runID = 'other';
+  target.projectID = 'other-project';
   const retried = manager.retry(id)!;
   await vi.waitFor(() => expect(manager.getTask(retried)?.status).toBe('completed'));
   expect(manager.getTask(retried)?.command.source).toMatchObject({ kind: 'automation_file', runID: 'original', path: 'outputs/report.txt' });
@@ -23,6 +24,7 @@ it('retains run identity and relative path across failed downloads and retries',
     ['/runs/original/file-content', { path: 'outputs/report.txt', offset: 0 }],
   ]);
   expect(write).toHaveBeenCalledOnce();
+  expect(request.mock.calls.map(call => call[3])).toEqual(['first-project', 'first-project']);
 });
 
 
@@ -31,13 +33,13 @@ it('opens canonical old links through the selected run and retains inline HTML m
   const current = { id: 'run-one', directory: '/state/apps/automation/runs/one', previous_directory: '/reports/one' } as Run;
   const fallback = { loadMessageFile: vi.fn(async () => new Blob(['external'])), openMessageFile: vi.fn(async () => {}) };
   const actions = { onPreview: vi.fn(), onOpenDirectory: vi.fn() };
-  const files = automationFileNavigation(() => current, fallback, actions);
+  const files = automationFileNavigation(() => current, fallback, actions, 'source-project');
   const retainedLoad = fallback.loadMessageFile, retainedOpen = fallback.openMessageFile;
   Object.assign(fallback, files);
   const signal = new AbortController().signal;
   const blob = await files.loadMessageFile!({ path: '/reports/one/outputs/report.html', signal });
   expect(blob.type).toBe('text/plain');
-  expect(request).toHaveBeenCalledWith('/runs/run-one/file-content', { path: 'outputs/report.html', offset: 0 }, signal);
+  expect(request).toHaveBeenCalledWith('/runs/run-one/file-content', { path: 'outputs/report.html', offset: 0 }, signal, 'source-project');
   await files.openMessageFile!({ path: '/reports/one/outputs/report.html', action: 'preview' });
   expect(actions.onPreview).toHaveBeenCalledWith('outputs/report.html');
   await files.openMessageFile!({ path: '/state/apps/automation/runs/one/outputs/report.html', action: 'reveal' });

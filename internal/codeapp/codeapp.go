@@ -35,6 +35,7 @@ import (
 	"github.com/floegence/redeven/internal/pluginmarket"
 	"github.com/floegence/redeven/internal/portforward"
 	pfregistry "github.com/floegence/redeven/internal/portforward/registry"
+	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/redevpluginintegration"
 	"github.com/floegence/redeven/internal/remotedesktop"
 	"github.com/floegence/redeven/internal/session"
@@ -122,6 +123,7 @@ type Service struct {
 	runner               *codeserver.Runner
 	runtime              *codeserver.RuntimeManager
 	directoryFavorites   *directoryfavorites.Store
+	projects             *projects.Store
 	layouts              *workbenchlayout.Service
 	automationStore      *automation.Store
 	automationController *automation.Controller
@@ -368,6 +370,59 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 			return cfg.LocalEnvironmentPublicID
 		},
 	}
+	projectStore, err := projects.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "projects"), "projects.sqlite"))
+	if err != nil {
+		return nil, err
+	}
+	if err := projectStore.RecoverWorkerObservation(ctx); err != nil {
+		_ = projectStore.Close()
+		return nil, err
+	}
+	if opts.Terminal != nil {
+		opts.Terminal.SetProjectScopeValidator(func(ctx context.Context, meta *session.Meta, projectID string, allowArchived bool) bool {
+			if meta == nil {
+				return false
+			}
+			return projectStore.ProjectExists(ctx, meta.PersonalOwner(), projectID, allowArchived) == nil
+		})
+		opts.Terminal.SetProjectWorkingDirectoryValidator(func(ctx context.Context, meta *session.Meta, projectID, workingDir string) bool {
+			if meta == nil {
+				return false
+			}
+			workspace, err := projectStore.Workspace(ctx, meta.PersonalOwner(), projectID)
+			if err != nil || workspace.Project.Archived {
+				return false
+			}
+			candidate, err := filepath.EvalSymlinks(workingDir)
+			if err != nil {
+				return false
+			}
+			for _, repository := range workspace.Repositories {
+				root, err := filepath.EvalSymlinks(repository.Path)
+				if err != nil {
+					continue
+				}
+				relative, err := filepath.Rel(root, candidate)
+				if err == nil && !filepath.IsAbs(relative) && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+					return true
+				}
+			}
+			return false
+		})
+	}
+	schedules.ProjectActive = func(ctx context.Context, owner automation.Owner) bool {
+		return owner.ProjectID != "" && projectStore.ProjectExists(ctx, session.PersonalDataOwner{
+			Namespace:   owner.Namespace,
+			Environment: owner.Environment,
+			User:        owner.User,
+		}, owner.ProjectID, false) == nil
+	}
+	projectStoreOwned := true
+	defer func() {
+		if projectStoreOwned {
+			_ = projectStore.Close()
+		}
+	}()
 
 	aiReady := newAIReadinessController(ctx, ai.Options{
 		WorkspaceRuntimeID: func() (string, error) {
@@ -402,6 +457,11 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		PluginCreation:        pluginCreation,
 		PluginFlower:          pluginFlower,
 		Automation:            automationStore, AutomationAuthorize: authorizeAutomation,
+		ProjectThreads: projectThreadDirectory{store: projectStore},
+		ProjectWorkers: projectStore,
+		ProjectResources: func(ctx context.Context) ([]ai.ProjectResource, error) {
+			return appserver.ProjectResourceCatalog(ctx, managedSvc, containerResourceSvc)
+		},
 		Tessiven: tessivenSvc, TessivenResources: tessivenResources,
 		Logger:                        logger,
 		StateRoot:                     stateRootAbs,
@@ -529,6 +589,8 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		AIServiceProvider:             aiReady,
 		BrowserRuntime:                browserRuntime,
 		DirectoryFavorites:            directoryFavorites,
+		Projects:                      projectStore,
+		ProjectChannelsFile:           os.Getenv("REDEVEN_PROJECT_CHANNELS_FILE"),
 		WorkbenchLayout:               workbenchLayoutSvc,
 		PluginCreation:                pluginCreation,
 		Automation:                    automationStore,
@@ -578,6 +640,8 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	desktopOwned = false
 	svc.appSrv = appSrv
 	svc.directoryFavorites = directoryFavorites
+	svc.projects = projectStore
+	projectStoreOwned = false
 	favoritesOwned = false
 	svc.layouts = workbenchLayoutSvc
 	svc.pluginDrafts = draftStore
@@ -659,6 +723,9 @@ func (s *Service) Close() error {
 	}
 	if s.directoryFavorites != nil {
 		_ = s.directoryFavorites.Close()
+	}
+	if s.projects != nil {
+		_ = s.projects.Close()
 	}
 	if s.terminalLayoutCleanup != nil {
 		s.terminalLayoutCleanup()

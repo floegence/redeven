@@ -1,6 +1,7 @@
 package sqliteutil
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -558,6 +559,27 @@ func readOnlyDSN(path string) string {
 	query.Set("mode", "ro")
 	u.RawQuery = query.Encode()
 	return u.String()
+}
+
+func VerifyExternalFile(ctx context.Context, path string) error {
+	info, err := os.Lstat(path)
+	if err != nil || !filepath.IsAbs(path) || !info.Mode().IsRegular() || info.Size() < 512 {
+		return os.ErrInvalid
+	}
+	db, err := sql.Open("sqlite", readOnlyDSN(path)+"&immutable=1&_pragma=trusted_schema(OFF)&_pragma=query_only(ON)")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	var valid bool
+	if err := db.QueryRowContext(ctx, `SELECT NOT EXISTS(SELECT 1 FROM sqlite_schema WHERE name='__redeven_db_meta')`).Scan(&valid); err != nil || !valid {
+		return os.ErrInvalid
+	}
+	actual, err := os.Lstat(path)
+	if err != nil || !os.SameFile(info, actual) {
+		return os.ErrInvalid
+	}
+	return nil
 }
 
 func createMetaTableTx(tx *sql.Tx) error {

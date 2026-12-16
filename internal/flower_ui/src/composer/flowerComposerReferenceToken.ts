@@ -14,6 +14,7 @@ export type FlowerComposerReferenceTokenInput = Readonly<{
   selectionStart: number;
   selectionEnd: number;
   isComposing?: boolean;
+  inlineCJK?: boolean;
 }>;
 
 export type FlowerComposerReferenceReplacement = Readonly<{
@@ -22,6 +23,7 @@ export type FlowerComposerReferenceReplacement = Readonly<{
 }>;
 
 const UNICODE_WHITESPACE = /\p{White_Space}/u;
+const CJK_BOUNDARY = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3001-\u3002\uff0c\uff1a\uff1b\uff01\uff1f]/u;
 
 function clampToCodePointBoundary(text: string, offset: number): number {
   let clamped = Math.max(0, Math.min(text.length, Math.trunc(offset)));
@@ -79,14 +81,16 @@ export function findFlowerComposerReferenceToken(
   ) return undefined;
 
   let start = cursor;
+  const inlineStart = () => input.inlineCJK && input.text[start] === '@' && CJK_BOUNDARY.test(codePointBefore(input.text, start) ?? '');
   while (start > 0 && !isWhitespace(codePointBefore(input.text, start))) {
+    if (inlineStart()) break;
     const previous = codePointBefore(input.text, start);
     if (!previous) break;
     start -= previous.length;
   }
 
   if (input.text[start] !== '@') return undefined;
-  if (start > 0 && !isWhitespace(codePointBefore(input.text, start))) return undefined;
+  if (start > 0 && !isWhitespace(codePointBefore(input.text, start)) && !inlineStart()) return undefined;
 
   let end = start + 1;
   while (end < input.text.length && !isWhitespace(codePointAt(input.text, end))) {

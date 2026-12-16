@@ -1662,6 +1662,37 @@ describe('Env local Flower surface adapter', () => {
     })).rejects.toThrow();
   });
 
+  it('creates a project thread only for its first turn and follows up on the selected thread', async () => {
+    const prepareInitialThread = vi.fn(async () => 'role-thread');
+    const adapter = createEnvLocalFlowerSurfaceAdapter({
+      envPublicID: 'env_a', envLabel: 'Demo Env', rpc: { ai: {} } as never,
+      projectID: 'project-a', prepareInitialThread,
+    });
+    const submissions: string[] = [];
+    const context = {
+      schema_version: 2, action_id: 'assistant.ask.flower', provider: 'flower',
+      target: { target_id: 'current', locality: 'auto' }, source: { surface: 'flower_composer' },
+      context: [
+        { kind: 'file_path', path: '/workspace/guide.md', is_directory: false },
+        { kind: 'file_path', path: '/workspace/studio', is_directory: true },
+      ],
+      presentation: { label: 'Ask Flower', priority: 100 },
+    };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      expect(url).toBe('/_redeven_proxy/api/ai/threads/role-thread/turns');
+      expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe('project-a');
+      const body = JSON.parse(String(init?.body));
+      expect(body).not.toHaveProperty('create');
+      expect(body.input.context_action).toEqual(body.client_request_id === 'initial' ? context : undefined);
+      submissions.push(body.client_request_id);
+      return jsonResponse(typedCommandResponse(body.client_request_id, 'role-thread', 'turn-' + body.client_request_id));
+    });
+    await adapter.launchTurn({client_request_id:'initial', prompt:'Open work', model_id:'beacon/sol', permission_type:'full_access', context_action:context});
+    await adapter.launchTurn({client_request_id:'followup', thread_id:'role-thread', prompt:'Review work'});
+    expect(prepareInitialThread.mock.calls).toEqual([['initial', 'beacon/sol', 'full_access', ['/workspace/studio']]]);
+    expect(submissions).toEqual(['initial','followup']);
+  });
+
   it('serializes a reference-only composer action in one create-and-admit request', async () => {
     const rawBodies: string[] = [];
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {

@@ -19,7 +19,8 @@ func (releasedTimerLedger) Transfer(tx *sql.Tx, initialize func() error, receive
 		Plan: func(p previous.Plan) error {
 			return receivePlan(schedule.Plan{
 				ID: p.ID, Owner: schedule.Owner(p.Owner), Revision: p.Revision, Enabled: p.Enabled,
-				Cadence: schedule.Cadence(p.Cadence), Overlap: p.Overlap, Missed: p.Missed,
+				Cadence: schedule.Cadence{Kind: p.Cadence.Kind, IntervalMS: p.Cadence.IntervalMS, Timezone: p.Cadence.Timezone, Hour: p.Cadence.Hour, Minute: p.Cadence.Minute},
+				Overlap: p.Overlap, Missed: p.Missed,
 				QueueLimit: p.QueueLimit, MaxConcurrent: p.MaxConcurrent, Payload: p.Payload, NextAt: p.NextAt,
 			})
 		},

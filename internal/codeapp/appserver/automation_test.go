@@ -18,7 +18,9 @@ import (
 	"github.com/floegence/redeven/internal/automation"
 	"github.com/floegence/redeven/internal/automation/schedule"
 	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/session"
+	"github.com/google/uuid"
 )
 
 func TestAutomationBlankWorkflowWireContract(t *testing.T) {
@@ -572,7 +574,8 @@ func TestAutomationDesignerTurnRoutePreservesOwnerAndAdmission(t *testing.T) {
 	defer svc.Close()
 	meta := session.Meta{EndpointID: "env", NamespacePublicID: "namespace", UserPublicID: "owner", CanRead: true, CanWrite: true, CanExecute: true}
 	owner, _ := automation.OwnerFromSession(&meta)
-	flow, err := store.Create(t.Context(), owner, "designer-route", automation.Definition{Format: automation.FlowFormat, Title: "Design", Goal: "Plan work", Model: "openai/test", WorkingDirectory: state, MaxConcurrent: 1, TimeoutSeconds: 60})
+	definition := automation.Definition{Format: automation.FlowFormat, Title: "Design", Goal: "Plan work", Model: "openai/test", WorkingDirectory: state, MaxConcurrent: 1, TimeoutSeconds: 60}
+	flow, err := store.Create(t.Context(), owner, "designer-route", definition)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -587,9 +590,13 @@ func TestAutomationDesignerTurnRoutePreservesOwnerAndAdmission(t *testing.T) {
 		}
 		return &value, true
 	}}
-	call := func(channel, body string, headers map[string]string) *httptest.ResponseRecorder {
+	call := func(channel, body string, headers map[string]string, workflowIDs ...string) *httptest.ResponseRecorder {
 		t.Helper()
-		request := httptest.NewRequest(http.MethodPost, automationAPI+"/workflows/"+flow.ID+"/designer-turns", strings.NewReader(body))
+		workflowID := flow.ID
+		if len(workflowIDs) > 0 {
+			workflowID = workflowIDs[0]
+		}
+		request := httptest.NewRequest(http.MethodPost, automationAPI+"/workflows/"+workflowID+"/designer-turns", strings.NewReader(body))
 		request.Header.Set("Origin", envOriginWithChannel(channel))
 		for key, value := range headers {
 			request.Header.Set(key, value)
@@ -631,6 +638,45 @@ func TestAutomationDesignerTurnRoutePreservesOwnerAndAdmission(t *testing.T) {
 	}
 	if response.Code != http.StatusAccepted || first.Data.ThreadID == "" || first.Data.TurnID != again.Data.TurnID {
 		t.Fatalf("retry admission: %d %s", response.Code, response.Body.String())
+	}
+	projectStore, err := projects.Open(filepath.Join(t.TempDir(), "projects.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer projectStore.Close()
+	personal := meta.PersonalOwner()
+	projectID, err := projectStore.Apply(t.Context(), personal, "", "create", "", projects.Change{Name: "Designer Project", RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherProjectID, err := projectStore.Apply(t.Context(), personal, "", "create", "", projects.Change{Name: "Other Project", RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	projectOwner := owner
+	projectOwner.ProjectID, projectOwner.Namespace = projectID, personal.Namespace
+	projectFlow, err := store.Create(t.Context(), projectOwner, "project-designer-route", definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.projects = projectStore
+	projectBody := `{"create":{"client_request_id":"project-first","model_id":"openai/test"},"input":{"text":"Plan project work"}}`
+	if got := call("owner", projectBody, map[string]string{projectScopeHeader: otherProjectID}, projectFlow.ID); got.Code != http.StatusNotFound {
+		t.Fatalf("cross-project designer access: %d %s", got.Code, got.Body.String())
+	}
+	projectResponse := call("owner", projectBody, map[string]string{projectScopeHeader: projectID}, projectFlow.ID)
+	if projectResponse.Code != http.StatusAccepted {
+		t.Fatalf("project designer admission: %d %s", projectResponse.Code, projectResponse.Body.String())
+	}
+	var projectAdmission struct {
+		Data ai.SendUserTurnResponse `json:"data"`
+	}
+	if err := json.Unmarshal(projectResponse.Body.Bytes(), &projectAdmission); err != nil {
+		t.Fatal(err)
+	}
+	boundOwner, binding, err := store.AnyThread(t.Context(), projectAdmission.Data.ThreadID)
+	if err != nil || boundOwner != projectOwner || binding.WorkflowID != projectFlow.ID {
+		t.Fatalf("project designer thread scope: owner=%+v binding=%+v error=%v", boundOwner, binding, err)
 	}
 }
 

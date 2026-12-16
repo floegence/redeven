@@ -30,7 +30,7 @@ func TestFlowerWorkProfileConformance(t *testing.T) {
 				}
 			}
 			for _, def := range builtInToolDefinitions() {
-				owned := def.Namespace == "builtin.tessiven" || def.Namespace == "builtin.automation" || def.Namespace == "builtin.app_author"
+				owned := def.Namespace == "builtin.tessiven" || def.Namespace == "builtin.automation" || def.Namespace == "builtin.app_author" || def.Namespace == "builtin.project_worker" || def.Namespace == "builtin.project" && def.Name != "environment_projects"
 				want := !owned || work != nil && profile.AllowsTool(def.Name)
 				if got := flowerWorkToolAllowed(work, def.Name); got != want {
 					t.Fatalf("tool %s=%t want=%t", def.Name, got, want)

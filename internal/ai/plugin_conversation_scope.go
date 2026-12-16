@@ -88,6 +88,10 @@ type flowerEventAudience struct {
 	pluginConversationScope
 	namespace             string
 	sideParent, sideChild string
+	projectID             string
+	projectNamespace      string
+	projectEnvironment    string
+	projectActor          string
 }
 
 func (s *Service) pluginEventAudience(threadID string) (flowerEventAudience, bool) {
@@ -100,6 +104,48 @@ func (s *Service) pluginEventAudience(threadID string) (flowerEventAudience, boo
 		audience.namespace = visibility.namespace
 		if visibility.sideParent != "" {
 			audience.sideParent, audience.sideChild = visibility.sideParent, threadID
+		}
+	}
+	if s.projectThreads != nil {
+		ids := []string{threadID}
+		if s.threadsDB != nil {
+			root, err := s.threadsDB.OwnerRoot(context.Background(), threadID)
+			if err == nil && root != threadID {
+				ids = append(ids, root)
+			} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return audience, false
+			}
+		}
+		assignments, err := s.projectThreads.ThreadAssignments(context.Background(), ids)
+		if err != nil {
+			return audience, false
+		}
+		for _, id := range ids {
+			if binding, found := assignments[id]; found {
+				audience.projectID = binding.ProjectID
+				audience.projectNamespace = binding.Namespace
+				audience.projectEnvironment = binding.Environment
+				audience.projectActor = binding.Actor
+				break
+			}
+		}
+		if audience.projectID == "" && s.automation != nil {
+			for _, id := range ids {
+				owner, _, err := s.automation.AnyThread(context.Background(), id)
+				if errors.Is(err, automation.ErrNotFound) {
+					continue
+				}
+				if err != nil {
+					return audience, false
+				}
+				if owner.ProjectID != "" {
+					audience.projectID = owner.ProjectID
+					audience.projectNamespace = owner.Namespace
+					audience.projectEnvironment = owner.Environment
+					audience.projectActor = owner.User
+					break
+				}
+			}
 		}
 	}
 	b, c, err := s.pluginThreadOwner(context.Background(), threadID)
@@ -118,6 +164,13 @@ func (subscriber *flowerLiveSubscriber) acceptsPluginAudience(audience flowerEve
 	if scoped || audience.sideParent != "" {
 		return scoped && audience.BindingID == "" && side.parent == audience.sideParent && side.child == audience.sideChild && side.matches(&subscriber.readMeta) && side.storageNamespace == audience.namespace
 	}
+	project, projectScoped := projectThreadScope(subscriber.observerContext)
+	if projectScoped {
+		return audience.projectID == project.ProjectID && audience.projectNamespace == project.Owner.Namespace && audience.projectEnvironment == project.Owner.Environment && audience.projectActor == project.Owner.User && subscriber.namespacePublicID == project.Owner.Namespace && subscriber.endpointID == project.Owner.Environment && subscriber.userPublicID == project.Owner.User
+	}
+	if audience.projectID != "" {
+		return false
+	}
 	scope, _ := pluginScope(subscriber.observerContext)
 	return subscriber.namespacePublicID == audience.namespace && scope.BindingID == audience.BindingID && scope.Owner == audience.Owner &&
 		(scope.ConversationID == "" || scope.ConversationID == audience.ConversationID) &&
@@ -125,6 +178,40 @@ func (subscriber *flowerLiveSubscriber) acceptsPluginAudience(audience flowerEve
 }
 
 func (s *Service) visibleThreadSettings(ctx context.Context, list []threadstore.ThreadSettings) ([]threadstore.ThreadSettings, error) {
+	if project, scoped := projectThreadScope(ctx); scoped {
+		if s.projectThreads == nil {
+			return nil, errors.New("project Flower ownership is unavailable")
+		}
+		ids := make([]string, 0, len(list))
+		for _, item := range list {
+			ids = append(ids, item.ThreadID)
+		}
+		assignments, err := s.projectThreads.ThreadAssignments(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		automationAssignments := map[string]automation.ThreadBinding{}
+		if s.automation != nil {
+			owner := automation.Owner{User: project.Owner.User, Environment: project.Owner.Environment, Namespace: project.Owner.Namespace, ProjectID: project.ProjectID}
+			automationAssignments, err = s.automation.ThreadAssignments(ctx, owner, ids)
+			if err != nil {
+				return nil, err
+			}
+		}
+		out := make([]threadstore.ThreadSettings, 0, len(list))
+		for _, item := range list {
+			binding, ok := assignments[item.ThreadID]
+			if ok && binding.ProjectID == project.ProjectID && binding.Namespace == project.Owner.Namespace && binding.Environment == project.Owner.Environment && binding.Actor == project.Owner.User {
+				out = append(out, item)
+				continue
+			}
+			if _, ok := automationAssignments[item.ThreadID]; !ok {
+				continue
+			}
+			out = append(out, item)
+		}
+		return out, nil
+	}
 	if _, scoped := pluginScope(ctx); !scoped {
 		return s.ordinaryThreadSettings(ctx, list)
 	}

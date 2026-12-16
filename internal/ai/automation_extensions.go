@@ -12,6 +12,23 @@ import (
 	"github.com/floegence/redeven/internal/storagecontract"
 )
 
+func automationOwnerForContext(ctx context.Context, meta *session.Meta) (automation.Owner, error) {
+	owner, err := automation.OwnerFromSession(meta)
+	if err != nil {
+		return automation.Owner{}, err
+	}
+	project, scoped := projectThreadScope(ctx)
+	if !scoped {
+		return owner, nil
+	}
+	if owner.User != project.Owner.User || owner.Environment != project.Owner.Environment || project.Owner.Namespace == "" {
+		return automation.Owner{}, automation.ErrNotFound
+	}
+	owner.ProjectID = project.ProjectID
+	owner.Namespace = project.Owner.Namespace
+	return owner, nil
+}
+
 // WorkflowExtensions opens only the extension managers. The chat runtime,
 // model configuration and tool authorization remain with the parent Service.
 func (s *Service) WorkflowExtensions(ctx context.Context, meta *session.Meta, workflow string) (*Service, error) {
@@ -19,7 +36,7 @@ func (s *Service) WorkflowExtensions(ctx context.Context, meta *session.Meta, wo
 }
 
 func (s *Service) workflowCatalog(ctx context.Context, meta *session.Meta, workflow string, manage bool) (*Service, error) {
-	owner, err := automation.OwnerFromSession(meta)
+	owner, err := automationOwnerForContext(ctx, meta)
 	if err != nil || s.automation == nil {
 		return nil, automation.ErrNotFound
 	}
@@ -75,31 +92,42 @@ func (s *Service) workflowCatalog(ctx context.Context, meta *session.Meta, workf
 
 func (s *Service) threadExtensionManagers(ctx context.Context, meta *session.Meta, thread, parent string) (*skillManager, *mcpManager, error) {
 	seen := map[string]bool{}
-	for s.automation != nil && thread != "" {
+	for thread != "" {
 		if seen[thread] {
 			return nil, nil, errors.New("cyclic thread ownership")
 		}
 		seen[thread] = true
-		owner, b, err := s.automation.AnyThread(ctx, thread)
-		if err == nil {
-			principal, err := automation.OwnerFromSession(meta)
-			if err != nil || principal != owner {
-				return nil, nil, automation.ErrUnauthorized
-			}
-			w, err := s.automation.Get(ctx, owner, b.WorkflowID)
+		if s.projectThreads != nil {
+			binding, found, err := s.projectThreads.Thread(ctx, meta.PersonalOwner(), thread)
 			if err != nil {
 				return nil, nil, err
 			}
-			if w.Plugin == nil {
-				ext, err := s.workflowCatalog(ctx, meta, w.ID, false)
+			if found {
+				return s.projectRoleExtensionManagers(binding)
+			}
+		}
+		if s.automation != nil {
+			owner, b, err := s.automation.AnyThread(ctx, thread)
+			if err == nil {
+				principal, err := automationOwnerForContext(ctx, meta)
+				if err != nil || principal != owner {
+					return nil, nil, automation.ErrUnauthorized
+				}
+				w, err := s.automation.Get(ctx, owner, b.WorkflowID)
 				if err != nil {
 					return nil, nil, err
 				}
-				return ext.skillManager, ext.mcpManager, nil
+				if w.Plugin == nil {
+					ext, err := s.workflowCatalog(ctx, meta, w.ID, false)
+					if err != nil {
+						return nil, nil, err
+					}
+					return ext.skillManager, ext.mcpManager, nil
+				}
+				break
+			} else if !errors.Is(err, automation.ErrNotFound) {
+				return nil, nil, err
 			}
-			break
-		} else if !errors.Is(err, automation.ErrNotFound) {
-			return nil, nil, err
 		}
 		if parent == "" {
 			break
@@ -113,6 +141,9 @@ func (s *Service) threadExtensionManagers(ctx context.Context, meta *session.Met
 			return nil, nil, automation.ErrNotFound
 		}
 		parent = settings.ParentThreadID
+	}
+	if _, scoped := projectThreadScope(ctx); scoped {
+		return nil, nil, ErrProjectThreadScope
 	}
 	return s.skillManager, s.mcpManager, nil
 }

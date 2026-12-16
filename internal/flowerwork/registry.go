@@ -25,12 +25,15 @@ type Binding struct {
 	Scope    string `json:"scope"`
 }
 type Profile struct {
-	ID             string         `json:"id"`
-	Guidance       string         `json:"guidance"`
-	ToolNames      []string       `json:"tool_names,omitempty"`
-	ToolPrefixes   []string       `json:"tool_prefixes"`
-	Skills         []string       `json:"skills"`
-	ResultContract ResultContract `json:"result_contract"`
+	ID              string           `json:"id"`
+	Guidance        string           `json:"guidance"`
+	ToolNames       []string         `json:"tool_names,omitempty"`
+	ToolPrefixes    []string         `json:"tool_prefixes"`
+	Skills          []string         `json:"skills"`
+	SkillIDs        []string         `json:"skill_ids,omitempty"`
+	PluginRevisions map[string]int64 `json:"plugin_revisions,omitempty"`
+	WorkerAgents    []string         `json:"worker_agents,omitempty"`
+	ResultContract  ResultContract   `json:"result_contract"`
 }
 type Context struct {
 	Key   string

@@ -97,6 +97,11 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		}
 	}
 	activeTools := permissionFilter.FilterTools(permissionType, available)
+	if permissionType != FlowerPermissionFullAccess {
+		activeTools = slices.DeleteFunc(activeTools, func(def ToolDef) bool {
+			return def.Name == "worker_agent_delegate" || def.Name == "worker_agent_manage" || def.Name == "project_automation_create" || def.Namespace == "builtin.project" && def.Mutating
+		})
+	}
 	activeTools = compactComputerToolSurface(activeTools, r.toolAllowlist, cfg.InitialProviderSurface, r.retainedComputerTools)
 	if cfg.InitialProviderSurface != nil {
 		for i := range activeTools {

@@ -19,7 +19,15 @@ type Publisher struct {
 
 func PublicationAuthority(meta *session.Meta, configPath string) (GrantAuthority, error) {
 	owner, err := OwnerFromSession(meta)
-	if err != nil || !meta.CanWrite || !meta.CanExecute || meta.RestoredPersonalOwner != nil || meta.NamespacePublicID == "" || meta.FloeApp == "" {
+	if err != nil {
+		return GrantAuthority{}, ErrUnauthorized
+	}
+	return PublicationAuthorityForOwner(meta, configPath, owner)
+}
+
+func PublicationAuthorityForOwner(meta *session.Meta, configPath string, owner Owner) (GrantAuthority, error) {
+	identity, err := OwnerFromSession(meta)
+	if err != nil || !owner.valid() || identity.User != owner.User || identity.Environment != owner.Environment || owner.ProjectID != "" && meta.PersonalOwner().Namespace != owner.Namespace || !meta.CanWrite || !meta.CanExecute || meta.RestoredPersonalOwner != nil || meta.NamespacePublicID == "" || meta.FloeApp == "" {
 		return GrantAuthority{}, ErrUnauthorized
 	}
 	authority := GrantAuthority{Namespace: meta.NamespacePublicID, App: meta.FloeApp, Read: true, Write: true, Execute: true}
@@ -71,6 +79,12 @@ func (publisher Publisher) Current(cfg *config.Config, owner Owner, authority Gr
 		return false
 	}
 	liveOwner, err := OwnerFromSession(meta)
+	if err == nil && owner.ProjectID != "" {
+		if meta.PersonalOwner().Namespace != owner.Namespace {
+			return false
+		}
+		liveOwner.Namespace, liveOwner.ProjectID = owner.Namespace, owner.ProjectID
+	}
 	_, current := cfg.SessionRuntimeID(meta)
 	return current && err == nil && liveOwner == owner && meta.CanWrite && meta.CanExecute && meta.UserPublicID == publisher.User && meta.EndpointID == publisher.Environment && meta.NamespacePublicID == authority.Namespace && meta.FloeApp == authority.App
 }

@@ -169,6 +169,10 @@ type ThreadView struct {
 	SummaryUnavailable    *ThreadSummaryUnavailable     `json:"summary_unavailable,omitempty"`
 	Cancellation          *flruntime.ThreadCancellation `json:"cancellation,omitempty"`
 	ThreadID              string                        `json:"thread_id"`
+	ProjectRoleID         string                        `json:"project_role_id,omitempty"`
+	ProjectWorkItemID     string                        `json:"work_item_id,omitempty"`
+	ProjectRoleName       string                        `json:"project_role_name,omitempty"`
+	ProjectRoleVersion    int64                         `json:"project_role_version,omitempty"`
 	Title                 string                        `json:"title"`
 	TitleStatus           string                        `json:"title_status"`
 	TitleGeneration       int64                         `json:"title_generation"`

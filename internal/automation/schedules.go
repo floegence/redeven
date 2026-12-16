@@ -13,8 +13,9 @@ import (
 // Schedules binds the workflow scheduler to immutable workflow publications.
 // The scheduler owns cadence and claims; this store remains the run authority.
 type Schedules struct {
-	Store     *Store
-	Authorize func(context.Context, Owner, Run) error
+	Store         *Store
+	Authorize     func(context.Context, Owner, Run) error
+	ProjectActive func(context.Context, Owner) bool
 }
 type ScheduleInput struct {
 	TriggerID  string           `json:"trigger_id,omitempty"`
@@ -32,9 +33,11 @@ type ScheduleView struct {
 	NextAt *time.Time `json:"next_at,omitempty"`
 }
 type schedulePayload struct {
-	TriggerID  string `json:"trigger_id,omitempty"`
-	WorkflowID string `json:"workflow_id"`
-	Version    int64  `json:"version"`
+	TriggerID        string `json:"trigger_id,omitempty"`
+	WorkflowID       string `json:"workflow_id"`
+	Version          int64  `json:"version"`
+	ProjectID        string `json:"project_id,omitempty"`
+	ProjectNamespace string `json:"project_namespace,omitempty"`
 }
 
 func schedulePlanID(id, trigger string) string {
@@ -120,10 +123,10 @@ func (s *Schedules) Save(ctx context.Context, o Owner, id string, input Schedule
 }
 
 func (s *Schedules) authorizePlan(ctx context.Context, o Owner, p Published) error {
-	if s.Authorize == nil {
+	if s.Authorize == nil || o.ProjectID != "" && (s.ProjectActive == nil || !s.ProjectActive(ctx, o)) {
 		return ErrUnauthorized
 	}
-	return s.Authorize(ctx, o, Run{WorkflowID: p.WorkflowID, DefinitionVersion: p.Version, Definition: p.Definition})
+	return s.Authorize(ctx, o, Run{WorkflowID: p.WorkflowID, DefinitionVersion: p.Version, Definition: p.Definition, ProjectID: p.ProjectID, ProjectNamespace: p.ProjectNamespace})
 }
 
 func (s *Schedules) savePlan(ctx context.Context, o Owner, p Published, t *Trigger, input ScheduleInput) (ScheduleView, error) {
@@ -139,7 +142,7 @@ func (s *Schedules) savePlan(ctx context.Context, o Owner, p Published, t *Trigg
 		maxConcurrent = t.Capacity
 	}
 	id := p.WorkflowID
-	raw, _ := json.Marshal(schedulePayload{WorkflowID: id, Version: input.Version, TriggerID: input.TriggerID})
+	raw, _ := json.Marshal(schedulePayload{WorkflowID: id, Version: input.Version, TriggerID: input.TriggerID, ProjectID: p.ProjectID, ProjectNamespace: p.ProjectNamespace})
 	plan, err := s.Store.Plans().Put(ctx, schedule.Plan{ID: schedulePlanID(id, input.TriggerID), Owner: scheduleOwner(o), Enabled: input.Enabled, Cadence: input.Cadence, Overlap: input.Overlap, Missed: input.Missed, QueueLimit: input.QueueLimit, MaxConcurrent: maxConcurrent, Payload: raw}, input.Revision, time.Now().UTC())
 	if err != nil {
 		return ScheduleView{}, scheduleError(err)
@@ -221,7 +224,7 @@ func (s *Store) RunForRequest(ctx context.Context, o Owner, request string) (Run
 	if !o.valid() || !identityPattern.MatchString(request) {
 		return Run{}, ErrNotFound
 	}
-	return s.Run(ctx, o, stableID("run_", o.User, o.Environment, request))
+	return s.Run(ctx, o, runIDForOwner(o, request))
 }
 
 func (s *Schedules) SetTrigger(ctx context.Context, o Owner, id, node string, version int64, enabled bool, expected ...int64) (Workflow, error) {

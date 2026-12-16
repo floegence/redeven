@@ -6,7 +6,7 @@ import { ENV_APP_FLOATING_LAYER } from '../../utils/envAppLayers';
 import { For, Show, Suspense, createMemo, createResource, createSignal, onCleanup, lazy, type JSX } from 'solid-js';
 import type { FloeShellThemeMode, ThemeType } from '@floegence/floe-webapp-core';
 import { SettingsDialog } from '../../../../../../settings_ui/src/SettingsDialog';
-import { flowerSettingsPage, settingsPanelOwner, settingsProviderFocus, settingsTargetSupported, type createSettingsSession } from '../../../../../../settings_ui/src/settingsSession';
+import { flowerSettingsPage, settingsExtensionTab, settingsPanelOwner, settingsProviderFocus, settingsTargetSupported, type createSettingsSession } from '../../../../../../settings_ui/src/settingsSession';
 import type { SettingsPanelRegistration } from '../../../../../../settings_ui/src/SettingsPanelHost';
 import { UIFirstKeepAlivePanel } from '../../primitives/UIFirstKeepAlivePanel';
 import { EnvSettingsPage } from '../EnvSettingsPage';
@@ -93,7 +93,7 @@ export function EnvSettingsDialog(props: {
     return <Show when={!adapter.error} fallback={<FlowerSettingsNotice message={copy().settings.read.failed} retryLabel={copy().settings.read.retry} onRetry={() => void reloadAdapter()} />}><Show when={adapter()} fallback={<p role="status">{copy().chat.loadingSettings}</p>}>{owner => kind === 'ai'
       ? <FlowerSettingsPanel page={flowerSettingsPage(target()?.section)} active={active()} adapter={owner()} copy={copy()} canEdit={ctx.canAdmin()} revision={env.settingsSeq()} onChanged={env.bumpSettingsSeq} providerFocusRequest={providerFocus()}
           personalDefaults={(snapshot, accept, reload) => <ConversationDefaultsSettings adapter={owner()} snapshot={snapshot()} copy={copy()} canEdit={canEditDefaults()} active={defaultsActive()} scope={scope()} generation={env.resourceCacheAccess?.().generation ?? 0} reload={reload} onSaved={saved => { accept(saved); env.bumpSettingsSeq(); }} />} />
-      : kind === 'extensions' ? <Show when={owner().extensions}>{extensions => <FlowerExtensionsSurface presentation="embedded" active={active()} adapter={extensions()} i18n={copy().extensions} />}</Show>
+      : kind === 'extensions' ? <Show when={owner().extensions}>{extensions => <FlowerExtensionsSurface presentation="embedded" initialSection={settingsExtensionTab(target())} active={active()} adapter={extensions()} i18n={copy().extensions} />}</Show>
       : <div class="redeven-settings-stack"><FlowerComputerUseSettings adapter={owner()} copy={copy()} canEdit={canEditBrowser()} active={active()} root={browserRoot()} revision={env.settingsSeq()} onChanged={env.bumpSettingsSeq} unavailable={i18n.t('settings.targetUnavailable')}>
           {panel('browser', () => <div class="redeven-settings-stack"><BrowserDisplaySettings /><FlowerComputerConnections embedded open={connectionsOpen()} threadID="" adapter={owner()} copy={copy().computer}
             onOpenFlower={() => { props.session.close(); env.openSurface('ai', { focus: true, openStrategy: 'focus_latest_or_create' }); }}

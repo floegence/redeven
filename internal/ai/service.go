@@ -31,6 +31,7 @@ import (
 	"github.com/floegence/redeven/internal/pathutil"
 	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/pluginflower"
+	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/runtimeservice"
 	"github.com/floegence/redeven/internal/sandbox"
 	"github.com/floegence/redeven/internal/session"
@@ -63,6 +64,9 @@ type Options struct {
 	ResolveExtensionSession       func(string) (*session.Meta, bool)
 	Automation                    *automation.Store
 	AutomationAuthorize           func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
+	ProjectThreads                ProjectThreadDirectory
+	ProjectWorkers                *projects.Store
+	ProjectResources              func(context.Context) ([]ProjectResource, error)
 	ChatGPT                       *chatgpt.Client
 	PlatformHTTPTransport         func() (http.RoundTripper, error)
 	PluginCreation                *plugincreation.Service
@@ -136,6 +140,8 @@ type Service struct {
 	globalRulesMu                 sync.Mutex
 	automation                    *automation.Store
 	automationAuthorize           func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
+	projectThreads                ProjectThreadDirectory
+	projectResources              func(context.Context) ([]ProjectResource, error)
 	resolveExtensionSession       func(string) (*session.Meta, bool)
 	openAIConnections             *openAIResponsesPool
 	deepSeekImageFiles            *deepSeekImageFileOwners
@@ -256,6 +262,7 @@ type Service struct {
 	skillManager       *skillManager
 	mcpManager         *mcpManager
 	terminalProcesses  *terminalProcessManager
+	workerAgents       *workerAgentManager
 
 	flowerReadStateCleaner    FlowerReadStateCleaner
 	maintenanceStopCh         chan struct{}
@@ -548,6 +555,8 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		canReadLocalFlowerHistory:     opts.CanReadLocalFlowerHistory,
 		canWriteSharedFlowerWorkspace: opts.CanWriteSharedFlowerWorkspace,
 		automation:                    opts.Automation, automationAuthorize: opts.AutomationAuthorize,
+		projectThreads:          opts.ProjectThreads,
+		projectResources:        opts.ProjectResources,
 		resolveExtensionSession: opts.ResolveExtensionSession,
 		platformHTTPTransport:   opts.PlatformHTTPTransport,
 		buildVersion:            strings.TrimSpace(opts.BuildVersion),
@@ -688,6 +697,11 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 	)
 	svc.terminalProcesses = newTerminalProcessManager()
 	svc.terminalProcesses.SetWorkloadAdmission(opts.WorkloadAdmission)
+	if opts.ProjectThreads != nil && opts.ProjectWorkers != nil && opts.temporaryParent == nil {
+		svc.workerAgents = newWorkerAgentManager(lifecycleCtx, opts.WorkloadAdmission)
+		svc.workerAgents.store = opts.ProjectWorkers
+		svc.workerAgents.logger = svc.log
+	}
 	if svc.skillManager != nil && opts.temporaryParent == nil {
 		svc.skillManager.Discover()
 	}
@@ -732,8 +746,10 @@ func (s *Service) closeService() error {
 	s.serviceClosing = true
 	responsesPool := s.openAIConnections
 	terminalProcesses := s.terminalProcesses
+	workerAgents := s.workerAgents
 	targetExecutor := s.targetToolExecutor
 	s.terminalProcesses = nil
+	s.workerAgents = nil
 	ts := s.threadsDB
 	closeFloret := s.closeFloret
 	s.closeFloret = nil
@@ -752,6 +768,16 @@ func (s *Service) closeService() error {
 	if s.suspendFloret != nil {
 		suspendErr = s.suspendFloret(context.Background())
 	}
+	waitTO := s.persistOpTO
+	if waitTO <= 0 {
+		waitTO = defaultPersistOpTimeout
+	}
+	var workerCloseErr error
+	if workerAgents != nil {
+		closeCtx, closeCancel := context.WithTimeout(context.Background(), waitTO)
+		workerCloseErr = workerAgents.Close(closeCtx)
+		closeCancel()
+	}
 	responsesPool.Close()
 	if lifecycleCancel != nil {
 		lifecycleCancel()
@@ -764,10 +790,6 @@ func (s *Service) closeService() error {
 	}
 	s.releaseAllAIWorkloadLeases()
 
-	waitTO := s.persistOpTO
-	if waitTO <= 0 {
-		waitTO = defaultPersistOpTimeout
-	}
 	var terminalCloseErr error
 	if terminalProcesses != nil {
 		closeCtx, closeCancel := context.WithTimeout(context.Background(), waitTO)
@@ -810,7 +832,7 @@ func (s *Service) closeService() error {
 		ext.mcpManager.oauth.Close()
 		pluginCloseErr = errors.Join(pluginCloseErr, ext.agentPlugins.Close())
 	}
-	return flowerGenerationCloseError(errors.Join(suspendErr, pluginCloseErr, terminalCloseErr, targetCloseErr, floretCloseErr, threadCloseErr, readCloseErr))
+	return flowerGenerationCloseError(errors.Join(suspendErr, pluginCloseErr, workerCloseErr, terminalCloseErr, targetCloseErr, floretCloseErr, threadCloseErr, readCloseErr))
 }
 
 func (s *Service) snapshotThreadStore() *threadstore.Store {
@@ -1775,6 +1797,9 @@ func (s *Service) prepareThreadEffect(ctx context.Context, meta *session.Meta, e
 		TargetResolver:     targetResolver, InteractionSafetyGate: interactionSafetyGate,
 		PublishComputerFrame: func(frame FlowerComputerFrame) { _ = s.PublishFlowerComputerFrame(metaRef, frame) },
 	})
+	if err := builder.limitProjectDelivery(ctx); err != nil {
+		return nil, err
+	}
 	if err := builder.bindAutomationWorkspace(ctx); err != nil {
 		return nil, err
 	}

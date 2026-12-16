@@ -35,7 +35,7 @@ func (s *Store) withPlans(ctx context.Context, o Owner, w Workflow) (Workflow, e
 		if json.Unmarshal(p.Payload, &b) != nil {
 			return w, ErrInvalid
 		}
-		if b.WorkflowID != w.ID {
+		if b.WorkflowID != w.ID || b.ProjectID != o.ProjectID || b.ProjectNamespace != o.Namespace {
 			continue
 		}
 		v, err := planView(p)
@@ -144,7 +144,7 @@ func migratePlans(tx *sql.Tx) error {
 					}
 					continue
 				}
-				p = schedule.Plan{Mode: t.Mode, ID: key, Revision: 1, Owner: scheduleOwner(o), Enabled: state.Enabled && !w.Archived, Overlap: t.Overlap, QueueLimit: t.QueueLimit, Missed: "latest", MaxConcurrent: t.Capacity, Payload: json.RawMessage(jsonText(schedulePayload{id, w.ID, state.Version}))}
+				p = schedule.Plan{Mode: t.Mode, ID: key, Revision: 1, Owner: scheduleOwner(o), Enabled: state.Enabled && !w.Archived, Overlap: t.Overlap, QueueLimit: t.QueueLimit, Missed: "latest", MaxConcurrent: t.Capacity, Payload: json.RawMessage(jsonText(schedulePayload{TriggerID: id, WorkflowID: w.ID, Version: state.Version, ProjectID: w.ProjectID, ProjectNamespace: w.ProjectNamespace}))}
 				if _, err = tx.Exec("INSERT INTO timer_plans VALUES(?,?,?,?)", key, p.Revision, jsonText(p.Owner), jsonText(p)); err != nil {
 					return err
 				}
@@ -186,7 +186,7 @@ func migratePlans(tx *sql.Tx) error {
 			return err
 		}
 		var pub Published
-		if json.Unmarshal([]byte(raw), &pub) != nil || p.Owner.Kind != "redeven.automation" {
+		if json.Unmarshal([]byte(raw), &pub) != nil || p.Owner.Kind != "redeven.automation" || pub.ProjectID != b.ProjectID || pub.ProjectNamespace != b.ProjectNamespace {
 			return ErrInvalid
 		}
 		if b.TriggerID != "" {
@@ -218,6 +218,10 @@ func reconcileImportedReceipt(tx *sql.Tx, c schedule.Claim) error {
 	if err != nil {
 		return err
 	}
+	owner := Owner{User: c.Owner.Subject, Environment: c.Owner.Environment, ProjectID: b.ProjectID, Namespace: b.ProjectNamespace}
+	if !owner.valid() || p.ProjectID != owner.ProjectID || p.ProjectNamespace != owner.Namespace {
+		return ErrInvalid
+	}
 	source := "schedule"
 	if b.TriggerID != "" {
 		t := triggerFor(p.Definition, b.TriggerID)
@@ -237,7 +241,7 @@ func reconcileImportedReceipt(tx *sql.Tx, c schedule.Claim) error {
 			return ErrConflict
 		}
 	}
-	r, err := decodeRow[Run](tx.QueryRow("SELECT body FROM runs WHERE owner_user=? AND owner_env=? AND request_id=?", c.Owner.Subject, c.Owner.Environment, c.ID))
+	r, err := decodeRow[Run](tx.QueryRow("SELECT body FROM runs WHERE owner_user=? AND owner_env=? AND request_id=?", owner.User, owner.Environment, scopedRequestID(owner, c.ID)))
 	if errors.Is(err, ErrNotFound) {
 		if c.Reference != "" {
 			return ErrConflict
@@ -247,7 +251,7 @@ func reconcileImportedReceipt(tx *sql.Tx, c schedule.Claim) error {
 	if err != nil {
 		return err
 	}
-	if r.ID != stableID("run_", c.Owner.Subject, c.Owner.Environment, c.ID) || r.WorkflowID != b.WorkflowID || r.DefinitionVersion != b.Version || r.Entry != b.TriggerID || r.TriggerID != c.ID || r.Purpose != "live" || r.ScheduledAt.UnixMilli() != c.ScheduledAt.UnixMilli() || c.Reference != "" && r.ID != c.Reference {
+	if !runInScope(r, owner) || r.ID != runIDForOwner(owner, c.ID) || r.WorkflowID != b.WorkflowID || r.DefinitionVersion != b.Version || r.Entry != b.TriggerID || r.TriggerID != c.ID || r.Purpose != "live" || r.ScheduledAt.UnixMilli() != c.ScheduledAt.UnixMilli() || c.Reference != "" && r.ID != c.Reference {
 		return ErrConflict
 	}
 	// Format 0 stored no trigger ID. Older acknowledged runs may omit

@@ -754,6 +754,10 @@ func (m *skillManager) listLocked(mode string) []SkillMeta {
 }
 
 func (m *skillManager) Activate(ctx context.Context, name string, mode string, implicit bool) (SkillActivation, bool, error) {
+	return m.activateSelected(ctx, name, mode, implicit, nil)
+}
+
+func (m *skillManager) activateSelected(ctx context.Context, name string, mode string, implicit bool, selected func(SkillMeta) bool) (SkillActivation, bool, error) {
 	if m == nil {
 		return SkillActivation{}, false, fmt.Errorf("nil skill manager")
 	}
@@ -771,7 +775,7 @@ func (m *skillManager) Activate(ctx context.Context, name string, mode string, i
 		return SkillActivation{}, false, fmt.Errorf("skill catalog source %q: %s", m.catalogErrors[0].Path, m.catalogErrors[0].Message)
 	}
 	meta, ok := m.resolveCandidateLocked(name, mode, implicit)
-	if !ok {
+	if !ok || (selected != nil && !selected(meta)) {
 		return SkillActivation{}, false, fmt.Errorf("unknown skill: %s", name)
 	}
 	current, body, err := m.skillContentLocked(meta)

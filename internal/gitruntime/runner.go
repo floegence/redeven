@@ -32,6 +32,8 @@ type CommandKind uint8
 const (
 	CommandRead CommandKind = iota
 	CommandMutation
+	commandCheckout
+	commandProjectCopy
 )
 
 type CommandResult struct {
@@ -273,6 +275,25 @@ func (r *Runtime) RunMutation(ctx context.Context, repoRoot string, env []string
 	return r.run(ctx, CommandMutation, repoRoot, env, nil, args...)
 }
 
+func (r *Runtime) CloneHTTPS(ctx context.Context, staging, remote string) error {
+	if !strings.HasPrefix(remote, "https://") {
+		return errors.New("HTTPS repository required")
+	}
+	options := []string{"-c", "core.hooksPath=" + os.DevNull, "-c", "http.followRedirects=false", "-c", "credential.helper=", "-c", "fetch.fsckObjects=true"}
+	if _, err := r.run(ctx, commandCheckout, staging, nil, nil, append(options, "clone", "--quiet", "--no-recurse-submodules", "--template=", "--", remote, "checkout")...); err != nil {
+		return err
+	}
+	checkout := filepath.Join(staging, "checkout")
+	if _, err := r.run(ctx, commandCheckout, checkout, nil, nil, "rev-parse", "--verify", "HEAD^{commit}"); err != nil {
+		return err
+	}
+	result, err := r.run(ctx, commandCheckout, checkout, nil, nil, "config", "--local", "--get", "remote.origin.url")
+	if err != nil || strings.TrimSpace(string(result.Stdout)) != remote {
+		return errors.New("checkout origin mismatch")
+	}
+	return nil
+}
+
 func (r *Runtime) RunCapture(ctx context.Context, repoRoot string, env []string, args ...string) (CommandResult, error) {
 	admission, err := r.AcquireCapture(ctx)
 	if err != nil {
@@ -299,7 +320,7 @@ func (r *Runtime) run(ctx context.Context, kind CommandKind, repoRoot string, en
 		return CommandResult{}, errors.New("git repository root must be absolute")
 	}
 	limiter := r.readProcesses
-	if kind == CommandMutation {
+	if kind != CommandRead {
 		limiter = r.mutationProcesses
 	}
 	release, err := limiter.acquire(ctx)
@@ -311,6 +332,21 @@ func (r *Runtime) run(ctx context.Context, kind CommandKind, repoRoot string, en
 	cmd, stdout, stderr, err := newGitProcess(repoRoot, env, args...)
 	if err != nil {
 		return CommandResult{}, err
+	}
+	if kind == commandCheckout || kind == commandProjectCopy {
+		clean := []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_ALLOW_PROTOCOL=https", "GIT_CEILING_DIRECTORIES=" + filepath.Dir(repoRoot)}
+		if kind == commandProjectCopy {
+			clean[2] = "GIT_ALLOW_PROTOCOL=file"
+			clean = append(clean, "GIT_NO_LAZY_FETCH=1", "GIT_NO_REPLACE_OBJECTS=1")
+		}
+		for _, entry := range cmd.Env {
+			key, _, _ := strings.Cut(entry, "=")
+			switch strings.ToUpper(key) {
+			case "PATH", "SYSTEMROOT", "TMPDIR", "TEMP", "TMP", "GIT_SSL_CAINFO", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTPS_PROXY", "NO_PROXY", "LC_ALL", "GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE":
+				clean = append(clean, entry)
+			}
+		}
+		cmd.Env = clean
 	}
 	if err := cmd.Start(); err != nil {
 		_ = stdout.Close()

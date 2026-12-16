@@ -871,12 +871,12 @@ describe('TerminalSessionCatalogProvider', () => {
     dispose();
   });
 
-  it('publishes a server-side process permission denial before the Env permission resource catches up', async () => {
+  it.each([undefined, 'project-a'])('publishes a server-side process permission denial before the Env permission resource catches up (%s)', async projectID => {
     rpcState.list.mockRejectedValueOnce(new Error('process permission denied'));
     let latest: any = null;
     const host = document.createElement('div');
     const dispose = render(() => (
-      <TerminalSessionCatalogProvider accessReady>
+      <TerminalSessionCatalogProvider accessReady projectID={projectID}>
         <Consumer onValue={(value) => { latest = value; }} />
       </TerminalSessionCatalogProvider>
     ), host);

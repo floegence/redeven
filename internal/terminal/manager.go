@@ -21,6 +21,7 @@ import (
 	"github.com/floegence/redeven/internal/logsafe"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/sessionrpc"
+	"github.com/google/uuid"
 )
 
 const (
@@ -84,6 +85,8 @@ type Manager struct {
 	lifecycleHooks                map[int]SessionLifecycleHook
 	nextLifecycleID               int
 	workloadAdmission             func() (func(), error)
+	projectWorkingDirectory       func(context.Context, *session.Meta, string, string) bool
+	projectScope                  func(context.Context, *session.Meta, string, bool) bool
 	workloadReleases              map[string]func()
 	sessionGroupIDs               map[string]string
 	deletingGroupIDs              map[string]struct{}
@@ -294,6 +297,48 @@ func (m *Manager) SetWorkloadAdmission(admit func() (func(), error)) {
 	m.mu.Unlock()
 }
 
+func (m *Manager) SetProjectWorkingDirectoryValidator(validator func(context.Context, *session.Meta, string, string) bool) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.projectWorkingDirectory = validator
+	m.mu.Unlock()
+}
+
+func (m *Manager) SetProjectScopeValidator(validator func(context.Context, *session.Meta, string, bool) bool) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.projectScope = validator
+	m.mu.Unlock()
+}
+
+func (m *Manager) projectScopeAllowed(ctx context.Context, meta *session.Meta, projectID string, allowArchived bool) bool {
+	projectID = strings.TrimSpace(projectID)
+	if projectID == "" {
+		return true
+	}
+	if uuid.Validate(projectID) != nil {
+		return false
+	}
+	m.mu.Lock()
+	validator := m.projectScope
+	m.mu.Unlock()
+	return validator != nil && validator(ctx, meta, projectID, allowArchived)
+}
+
+func (m *Manager) projectWorkingDirectoryAllowed(ctx context.Context, meta *session.Meta, projectID, workingDir string) bool {
+	if strings.TrimSpace(projectID) == "" {
+		return true
+	}
+	m.mu.Lock()
+	validator := m.projectWorkingDirectory
+	m.mu.Unlock()
+	return validator != nil && validator(ctx, meta, strings.TrimSpace(projectID), strings.TrimSpace(workingDir))
+}
+
 func (m *Manager) CreateSession(name string, workingDir string) (*SessionInfo, error) {
 	return m.CreateSessionInGroup("", name, workingDir)
 }
@@ -334,7 +379,7 @@ func (m *Manager) RegisterWithAccessGate(r *sessionrpc.Router, meta *session.Met
 	detachSink := m.AttachSink(meta, streamServer, gate)
 
 	// Create session
-	accessgate.RegisterTyped[terminalCreateReq, terminalCreateResp](r, TypeID_TERMINAL_SESSION_CREATE, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalCreateReq) (*terminalCreateResp, error) {
+	accessgate.RegisterTyped[terminalCreateReq, terminalCreateResp](r, TypeID_TERMINAL_SESSION_CREATE, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *terminalCreateReq) (*terminalCreateResp, error) {
 		if err := requireProcessLaunchPermission(meta); err != nil {
 			return nil, err
 		}
@@ -342,7 +387,7 @@ func (m *Manager) RegisterWithAccessGate(r *sessionrpc.Router, meta *session.Met
 			req = &terminalCreateReq{}
 		}
 
-		sess, err := m.createGroupTerminal(strings.TrimSpace(req.GroupID), strings.TrimSpace(req.Name), strings.TrimSpace(req.WorkingDir), req.UseGroupLauncher)
+		sess, err := m.createGroupTerminalForProject(ctx, meta, strings.TrimSpace(req.ProjectID), strings.TrimSpace(req.GroupID), strings.TrimSpace(req.Name), strings.TrimSpace(req.WorkingDir), req.UseGroupLauncher)
 		if err != nil {
 			return nil, err
 		}
@@ -354,16 +399,30 @@ func (m *Manager) RegisterWithAccessGate(r *sessionrpc.Router, meta *session.Met
 	})
 
 	// List sessions
-	accessgate.RegisterTyped[terminalListReq, terminalListResp](r, TypeID_TERMINAL_SESSION_LIST, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, _ *terminalListReq) (*terminalListResp, error) {
+	accessgate.RegisterTyped[terminalListReq, terminalListResp](r, TypeID_TERMINAL_SESSION_LIST, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *terminalListReq) (*terminalListResp, error) {
 		if err := requireProcessLaunchPermission(meta); err != nil {
 			return nil, err
 		}
 
+		projectID := ""
+		if req != nil {
+			projectID = strings.TrimSpace(req.ProjectID)
+		}
+		if projectID != "" && uuid.Validate(projectID) != nil {
+			return nil, &sessionrpc.Error{Code: 400, Message: "invalid project scope"}
+		}
+		if projectID != "" && !m.projectScopeAllowed(ctx, meta, projectID, true) {
+			return nil, &sessionrpc.Error{Code: 404, Message: "project terminal scope not found"}
+		}
 		sessions := m.visibleSessionInfos()
 		out := make([]*terminalSessionInfo, 0, len(sessions))
 		for _, s := range sessions {
 			groupID := m.sessionGroupID(s.ID)
 			if groupID == "" {
+				continue
+			}
+			group, ok := m.groupCatalog.Group(groupID)
+			if !ok || group.ProjectID != projectID {
 				continue
 			}
 			result := toWireSessionInfo(s, m.validatedLocalPathCapability(s), groupID)
@@ -524,7 +583,7 @@ func (m *Manager) RegisterWithAccessGate(r *sessionrpc.Router, meta *session.Met
 	})
 
 	// Delete session
-	accessgate.RegisterTyped[terminalDeleteReq, terminalDeleteResp](r, TypeID_TERMINAL_SESSION_DELETE, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalDeleteReq) (*terminalDeleteResp, error) {
+	accessgate.RegisterTyped[terminalDeleteReq, terminalDeleteResp](r, TypeID_TERMINAL_SESSION_DELETE, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *terminalDeleteReq) (*terminalDeleteResp, error) {
 		if err := requireProcessLaunchPermission(meta); err != nil {
 			return nil, err
 		}
@@ -534,6 +593,12 @@ func (m *Manager) RegisterWithAccessGate(r *sessionrpc.Router, meta *session.Met
 		sessionID := strings.TrimSpace(req.SessionID)
 		if sessionID == "" {
 			return nil, &sessionrpc.Error{Code: 400, Message: "session_id is required"}
+		}
+		if req.ProjectID != "" && !m.projectScopeAllowed(ctx, meta, req.ProjectID, true) {
+			return nil, &sessionrpc.Error{Code: 404, Message: "project terminal scope not found"}
+		}
+		if err := m.requireSessionProjectScope(sessionID, req.ProjectID); err != nil {
+			return nil, terminalGroupRPCError(err)
 		}
 		if err := m.DeleteSession(sessionID); err != nil {
 			if errors.Is(err, ErrSessionNotFound) {
@@ -976,6 +1041,10 @@ func (m *Manager) createSessionInGroup(groupID string, name string, workingDir s
 }
 
 func (m *Manager) createGroupTerminal(groupID, name, workingDir string, useGroupLauncher bool) (*termgo.Session, error) {
+	return m.createGroupTerminalForProject(context.Background(), nil, "", groupID, name, workingDir, useGroupLauncher)
+}
+
+func (m *Manager) createGroupTerminalForProject(ctx context.Context, meta *session.Meta, projectID, groupID, name, workingDir string, useGroupLauncher bool) (*termgo.Session, error) {
 	if m == nil {
 		return nil, &sessionrpc.Error{Code: 500, Message: "internal error"}
 	}
@@ -985,7 +1054,7 @@ func (m *Manager) createGroupTerminal(groupID, name, workingDir string, useGroup
 		groupID = DefaultTerminalGroupID
 	}
 	group, ok := m.groupCatalog.Group(groupID)
-	if !ok {
+	if !ok || group.ProjectID != strings.TrimSpace(projectID) {
 		return nil, &sessionrpc.Error{Code: 404, Message: "terminal group not found"}
 	}
 	m.mu.Lock()
@@ -996,6 +1065,16 @@ func (m *Manager) createGroupTerminal(groupID, name, workingDir string, useGroup
 	}
 	if workingDir == "" || useGroupLauncher {
 		workingDir = group.DefaultWorkingDir
+	}
+	if strings.TrimSpace(projectID) != "" {
+		resolvedWorkingDir, err := m.resolveWorkingDir(workingDir)
+		if err != nil {
+			return nil, terminalWorkingDirRPCError(err)
+		}
+		if !m.projectWorkingDirectoryAllowed(ctx, meta, projectID, resolvedWorkingDir) {
+			return nil, &sessionrpc.Error{Code: 403, Message: "working directory is outside the project repositories"}
+		}
+		workingDir = resolvedWorkingDir
 	}
 	launcher, shell := "", ""
 	if useGroupLauncher {
@@ -1035,18 +1114,7 @@ func (m *Manager) createTerminalSession(name string, workingDir string, launcher
 
 	workingDirAbs, err := m.resolveWorkingDir(workingDir)
 	if err != nil {
-		switch {
-		case errors.Is(err, filesystemscope.ErrPathOutsideScope):
-			return nil, &sessionrpc.Error{Code: 403, Message: "working_dir outside filesystem scope"}
-		case errors.Is(err, filesystemscope.ErrReadDenied):
-			return nil, &sessionrpc.Error{Code: 403, Message: "read permission denied"}
-		case os.IsNotExist(err):
-			return nil, &sessionrpc.Error{Code: 404, Message: "working_dir not found"}
-		case strings.Contains(err.Error(), "directory"):
-			return nil, &sessionrpc.Error{Code: 400, Message: "working_dir is not a directory"}
-		default:
-			return nil, &sessionrpc.Error{Code: 400, Message: "invalid working_dir"}
-		}
+		return nil, terminalWorkingDirRPCError(err)
 	}
 
 	m.mu.Lock()
@@ -1090,6 +1158,21 @@ func (m *Manager) createTerminalSession(name string, workingDir string, launcher
 	m.workloadReleases[sessionID] = release
 	m.mu.Unlock()
 	return sess, nil
+}
+
+func terminalWorkingDirRPCError(err error) *sessionrpc.Error {
+	switch {
+	case errors.Is(err, filesystemscope.ErrPathOutsideScope):
+		return &sessionrpc.Error{Code: 403, Message: "working_dir outside filesystem scope"}
+	case errors.Is(err, filesystemscope.ErrReadDenied):
+		return &sessionrpc.Error{Code: 403, Message: "read permission denied"}
+	case os.IsNotExist(err):
+		return &sessionrpc.Error{Code: 404, Message: "working_dir not found"}
+	case strings.Contains(err.Error(), "directory"):
+		return &sessionrpc.Error{Code: 400, Message: "working_dir is not a directory"}
+	default:
+		return &sessionrpc.Error{Code: 400, Message: "invalid working_dir"}
+	}
 }
 
 func (m *Manager) reconcileLocalPathCapability(sessionID string, workingDir string, context *termgo.TerminalExecutionContextInfo) *LocalPathCapabilityInfo {
@@ -1483,6 +1566,7 @@ func toWorkStateInfo(info termgo.TerminalWorkStateInfo) WorkStateInfo {
 }
 
 type terminalCreateReq struct {
+	ProjectID        string `json:"project_id,omitempty"`
 	UseGroupLauncher bool   `json:"use_group_launcher,omitempty"`
 	Name             string `json:"name,omitempty"`
 	WorkingDir       string `json:"working_dir,omitempty"`
@@ -1493,7 +1577,9 @@ type terminalCreateResp struct {
 	Session *terminalSessionInfo `json:"session"`
 }
 
-type terminalListReq struct{}
+type terminalListReq struct {
+	ProjectID string `json:"project_id,omitempty"`
+}
 
 type terminalListResp struct {
 	Sessions []*terminalSessionInfo `json:"sessions"`
@@ -1565,6 +1651,7 @@ type terminalSemanticClearResp struct {
 }
 
 type terminalDeleteReq struct {
+	ProjectID string `json:"project_id,omitempty"`
 	SessionID string `json:"session_id"`
 }
 

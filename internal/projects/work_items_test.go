@@ -1,0 +1,252 @@
+package projects
+
+import (
+	"crypto/sha256"
+	"errors"
+	"path/filepath"
+	"testing"
+
+	"github.com/floegence/redeven/internal/session"
+	"github.com/google/uuid"
+)
+
+func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(filepath.Join(t.TempDir(), "projects.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	owner := session.PersonalDataOwner{User: "owner", Environment: "local", Namespace: "test"}
+	apply := func(project, action string, change Change) string {
+		change.RequestID = uuid.NewString()
+		id, err := store.Apply(ctx, owner, project, action, "", change)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	project := apply("", "create", Change{Name: "Workspace"})
+	apply(project, "roles", Change{Name: "Developer", Soul: "Build", WorkerAgents: []string{"codex"}, Revision: 1})
+	for index, name := range []string{"A", "B"} {
+		apply(project, "repositories", Change{Name: name, Path: t.TempDir(), Revision: int64(index + 2)})
+	}
+	workspace, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := workspace.Roles[1].ID
+	bindTestThread(t, ctx, store, owner, project, workspace.Roles[0].ID, 1, "manager")
+	first, second := workspace.Repositories[0], workspace.Repositories[1]
+	item := func(thread string, repo Repository) string {
+		bindTestThread(t, ctx, store, owner, project, role, 1, thread)
+		id, err := store.OpenWorkItem(ctx, owner, project, role, thread, repo.ID, thread, "Pass repository tests")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	alpha := item("alpha", first)
+	bravo := item("bravo", second)
+	bindTestThread(t, WithWorkItemCreation(ctx, alpha), store, owner, project, role, 1, "new-alpha")
+	reserve := func(thread, item, id, previous string, repo Repository) error {
+		return store.ReserveWorker(ctx, owner, WorkerRun{ID: id, Predecessor: previous, WorkItemID: item, RepositoryID: repo.ID, RoleID: role, ProjectID: project, ThreadID: thread, WorkerID: "codex", Task: "Check"}, "turn-"+id, "run-"+id, "call-"+id, "fixture", repo.Path)
+	}
+	if reserve("alpha", bravo, "foreign-item", "", second) == nil || reserve("alpha", alpha, "foreign-repo", "", second) == nil {
+		t.Fatal("wrong scope launched")
+	}
+	if err := reserve("alpha", alpha, "first", "", first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Apply(ctx, owner, project, "roles", role, Change{Name: "Developer", Soul: "Build", Revision: 4, RequestID: uuid.NewString(), Disabled: new(true)}); !errors.Is(err, ErrConflict) {
+		t.Fatal("disabled active worker owner", err)
+	}
+	if err := store.SettleWorker(ctx, "first", "interrupted", "Partial edits"); err != nil {
+		t.Fatal(err)
+	}
+	if reserve("new-alpha", alpha, "unreviewed", "first", first) == nil || store.AcceptWorkItem(ctx, owner, project, role, "new-alpha", "first", "claimed success") == nil || store.AcknowledgeWorker(ctx, owner, project, role, "bravo", "first") == nil {
+		t.Fatal("unreceived, interrupted or sibling work admitted")
+	}
+	if err := store.AcknowledgeWorker(ctx, owner, project, role, "new-alpha", "first"); err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for _, thread := range []string{"alpha", "new-alpha"} {
+		go func() { <-start; results <- reserve(thread, alpha, "attempt-"+thread, "first", first) }()
+	}
+	close(start)
+	admitted, conflicts := 0, 0
+	for range 2 {
+		err := <-results
+		if err == nil {
+			admitted++
+		} else if errors.Is(err, ErrConflict) {
+			conflicts++
+		} else {
+			t.Fatal(err)
+		}
+	}
+	if admitted != 1 || conflicts != 1 {
+		t.Fatalf("admitted=%d conflicts=%d", admitted, conflicts)
+	}
+	if reserve("new-alpha", alpha, "fresh-key", "", first) == nil {
+		t.Fatal("fresh invocation bypassed item deduplication")
+	}
+	active, err := store.ActiveWorkers(ctx, owner, project)
+	if err != nil || len(active) != 1 {
+		t.Fatal(active, err)
+	}
+	latest := active[0].ID
+	if err := store.SettleWorker(ctx, latest, "completed", "test passed"); err != nil {
+		t.Fatal(err)
+	}
+	if store.AcknowledgeWorker(ctx, owner, project, role, "manager", latest) == nil || store.ManagerAccept(ctx, owner, project, "manager", alpha, latest, "unreceived") == nil {
+		t.Fatal("manager replaced role acknowledgment")
+	}
+	if store.AcceptWorkItem(ctx, owner, project, role, "alpha", latest, "claimed receipt") == nil {
+		t.Fatal("unreceived work accepted")
+	}
+	if err := store.AcknowledgeWorker(ctx, owner, project, role, "alpha", latest); err != nil {
+		t.Fatal(err)
+	}
+	if store.AcceptWorkItem(ctx, owner, project, role, "bravo", latest, "wrong item") == nil {
+		t.Fatal("wrong work item accepted")
+	}
+	if store.AcceptWorkItem(ctx, owner, project, role, "alpha", latest, "no output read") == nil || store.RecordWorkOutputRead(ctx, owner, project, role, "bravo", latest, 1) == nil {
+		t.Fatal("foreign or missing evidence accepted")
+	}
+	if err := store.RecordWorkOutputRead(ctx, owner, project, role, "alpha", latest, 1); err != nil {
+		t.Fatal(err)
+	}
+	if store.ManagerAccept(ctx, owner, project, "manager", bravo, latest, "other item") == nil || store.ManagerAccept(ctx, owner, project, "manager", alpha, "first", "outdated run") == nil {
+		t.Fatal("wrong manager acceptance target")
+	}
+	if err := reserve("bravo", bravo, "bravo-run", "", second); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SettleWorker(ctx, "bravo-run", "completed", "checked"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AcknowledgeWorker(ctx, owner, project, role, "bravo", "bravo-run"); err != nil {
+		t.Fatal(err)
+	}
+	if store.ManagerAccept(ctx, owner, project, "manager", bravo, "bravo-run", "not reviewed") == nil {
+		t.Fatal("skipped specialist review")
+	}
+	if err := store.RecordWorkOutputRead(ctx, owner, project, role, "bravo", "bravo-run", 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ManagerAccept(ctx, owner, project, "manager", bravo, "bravo-run", "Reviewed retained output"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AcceptWorkItem(ctx, owner, project, role, "new-alpha", latest, "Test passed in retained output"); err != nil {
+		t.Fatal(err)
+	}
+	if reserve("alpha", alpha, "after-acceptance", latest, first) == nil {
+		t.Fatal("accepted work relaunched")
+	}
+	req := uuid.NewString()
+	digest := sha256.Sum256([]byte(req))
+	if err := store.PrepareThread(WithWorkItemCreation(ctx, alpha), owner, project, role, 1, req, digest[:]); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.PrepareThread(WithWorkItemCreation(ctx, bravo), owner, project, role, 1, req, digest[:]); !errors.Is(err, ErrConflict) {
+		t.Fatal("changed work intent", err)
+	}
+	foreign := owner
+	bindTestThread(t, ctx, store, owner, project, role, 1, "planning")
+	if _, err := store.OpenWorkItem(ctx, owner, project, role, "planning", "", "Plan release", "Review scope"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AcceptWorkItem(ctx, owner, project, role, "planning", "", "Scope reviewed by role"); err != nil {
+		t.Fatal(err)
+	}
+	foreign.Environment = "other"
+	if _, err := store.RoleWorkItem(ctx, foreign, project, role, alpha); !errors.Is(err, ErrMissing) {
+		t.Fatal(err)
+	}
+	apply(project, "archive", Change{Revision: 4})
+	if _, err := store.OpenWorkItem(ctx, owner, project, role, "alpha", first.ID, "archive", "read"); err == nil {
+		t.Fatal("archived mutation")
+	}
+	if err := store.BindThread(ctx, owner, project, role, 1, req, "after-archive"); err == nil {
+		t.Fatal("archived continuation")
+	}
+}
+
+func TestProjectWorkItemMigrationRetainsLegacyRunInSourceOnly(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "projects.sqlite")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := session.PersonalDataOwner{Namespace: "space", Environment: "env", User: "actor"}
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{Name: "Existing", RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.Apply(ctx, owner, project, "roles", "", Change{Revision: 1, Name: "Developer", Soul: "Build", RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := ws.Roles[1].ID
+	for _, thread := range []string{"original", "unrelated"} {
+		bindTestThread(t, ctx, store, owner, project, role, 1, thread)
+	}
+	tx, err := store.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"project_assignment_reports", "project_work_children", "project_development_jobs", "project_development_grants", "project_reply_proofs", "project_answer_attempts", "project_answer_grants", "project_scope_renewals", "project_handoffs", "project_work_progress", "project_execution", "project_patch_receipts", "project_reply_grants", "project_delivery_evidence", "project_delivery_scopes", "project_channel_links", "project_channel_accounts", "project_extensions", "project_resource_guides", "project_connections", "project_sources", "project_cloud_resources", "project_channel_requests", "project_channel_routes", "project_deliveries", "project_assignments", "project_decisions", "project_team", "project_work_attempts", "project_work_intents", "project_work_threads", "project_work_items"} {
+		if _, err := tx.Exec("DROP TABLE " + table); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := tx.Exec(`DELETE FROM project_role_extensions WHERE role_id=?`, ws.Roles[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(`DELETE FROM project_role_versions WHERE id=?`, ws.Roles[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(`INSERT INTO project_worker_runs(id,project_id,role_id,thread_id,turn_id,run_id,call_id,worker_id,cli_version,cwd,task,status,started,ended,notice) VALUES('legacy',?,?,'original','turn','run','call','codex','old','/old','legacy task','completed',1,2,'legacy evidence')`, project, role); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(`PRAGMA user_version=5`); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyVersion(tx, 5); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	items, err := store.WorkItems(ctx, owner, project)
+	if err != nil || len(items) != 0 {
+		t.Fatal(items, err)
+	}
+	reports, err := store.WorkerInbox(ctx, owner, project, role, "original")
+	if err != nil || len(reports) != 1 || reports[0].Notice != "legacy evidence" || reports[0].WorkItemID != "" {
+		t.Fatal(reports, err)
+	}
+	reports, err = store.WorkerInbox(ctx, owner, project, role, "unrelated")
+	if err != nil || len(reports) != 0 {
+		t.Fatal(reports, err)
+	}
+	if err := store.AcknowledgeWorker(ctx, owner, project, role, "original", "legacy"); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -72,6 +72,14 @@ func (s *Service) ordinaryThreadSettings(ctx context.Context, list []threadstore
 		ids = append(ids, item.ThreadID)
 	}
 	managed := make(map[string]bool)
+	projectThreads := make(map[string]ProjectThreadBinding)
+	if s.projectThreads != nil {
+		var err error
+		projectThreads, err = s.projectThreads.ThreadAssignments(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if s.pluginFlower != nil {
 		var err error
 		managed, err = s.pluginFlower.ManagedThreadIDs(ctx, ids)
@@ -110,7 +118,7 @@ func (s *Service) ordinaryThreadSettings(ctx context.Context, list []threadstore
 				return nil, err
 			}
 		}
-		if !managed[item.ThreadID] && canvasID == "" {
+		if !managed[item.ThreadID] && canvasID == "" && projectThreads[item.ThreadID].ProjectID == "" {
 			out = append(out, item)
 		}
 	}

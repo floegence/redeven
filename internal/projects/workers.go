@@ -1,0 +1,247 @@
+package projects
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"github.com/floegence/redeven/internal/session"
+)
+
+const workerRunsSchema = `CREATE TABLE project_worker_runs (id TEXT PRIMARY KEY NOT NULL, project_id TEXT NOT NULL, role_id TEXT NOT NULL, thread_id TEXT NOT NULL, turn_id TEXT NOT NULL, run_id TEXT NOT NULL, call_id TEXT NOT NULL, worker_id TEXT NOT NULL, cli_version TEXT NOT NULL, cwd TEXT NOT NULL, task TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('accepted','running','completed','failed','cancelled','interrupted','unknown')), started INTEGER NOT NULL, ended INTEGER NOT NULL DEFAULT 0, notice TEXT NOT NULL DEFAULT '', ack_thread TEXT NOT NULL DEFAULT '', UNIQUE(thread_id,turn_id,call_id), FOREIGN KEY(project_id,thread_id) REFERENCES project_threads(project_id,thread_id))`
+const workerInboxIndex = `CREATE INDEX project_worker_inbox_idx ON project_worker_runs(project_id,role_id,ack_thread,ended,id)`
+
+func createWorkerRuns(tx *sql.Tx) error {
+	if _, err := tx.Exec(workerRunsSchema); err != nil {
+		return err
+	}
+	_, err := tx.Exec(workerInboxIndex)
+	return err
+}
+
+type WorkerProgress struct {
+	Phase string `json:"phase"`
+	Since int64  `json:"since_ms"`
+	Round int    `json:"round"`
+}
+
+func (store *Store) SetWorkerProgress(id, phase string, round int) {
+	if phase == "" {
+		store.workerProgress.Delete(id)
+		return
+	}
+	store.workerProgress.Store(id, &WorkerProgress{Phase: phase, Since: nowUnixMilli(), Round: round})
+}
+
+type WorkerRun struct {
+	Progress           *WorkerProgress `json:"progress,omitempty"`
+	DevelopmentRequest string          `json:"-"`
+	ReturnedDigest     string          `json:"-"`
+	WorkItemID         string          `json:"work_item_id,omitempty"`
+	Predecessor        string          `json:"previous_run_id,omitempty"`
+	Acknowledged       bool            `json:"acknowledged"`
+	RepositoryID       string          `json:"repository_id"`
+	ID                 string          `json:"work_id"`
+	ProjectID          string          `json:"project_id"`
+	RoleID             string          `json:"role_id"`
+	ThreadID           string          `json:"thread_id"`
+	WorkerID           string          `json:"worker_agent_id"`
+	Task               string          `json:"task"`
+	Status             string          `json:"status"`
+	Notice             string          `json:"notice,omitempty"`
+	Started            int64           `json:"started_at_ms"`
+}
+
+func (store *Store) WorkerRepositories(ctx context.Context, owner session.PersonalDataOwner, projectID string) ([]Repository, error) {
+	rows, err := store.db.QueryContext(ctx, `SELECT r.id,r.name,r.path FROM project_repositories r JOIN projects p ON p.id=r.project_id WHERE `+owned+` AND p.id=? AND p.archived=0 ORDER BY r.name,r.id`, owner.Namespace, owner.Environment, owner.User, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var repositories []Repository
+	for rows.Next() {
+		var repo Repository
+		if err := rows.Scan(&repo.ID, &repo.Name, &repo.Path); err != nil {
+			return nil, err
+		}
+		repositories = append(repositories, repo)
+	}
+	return repositories, rows.Err()
+}
+
+func (store *Store) ReserveWorker(ctx context.Context, owner session.PersonalDataOwner, w WorkerRun, turn, run, call, version, cwd string) error {
+	if !validOwner(owner) || w.ID == "" || turn == "" || run == "" || call == "" || version == "" || !validRepoPath(cwd) {
+		return ErrInvalid
+	}
+	tx, err := store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := roleEnabled(ctx, tx, w.ProjectID, w.RoleID); err != nil {
+		if err == ErrMissing {
+			return ErrConflict
+		}
+		return err
+	}
+	if w.DevelopmentRequest == "" {
+		var unattended bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM project_delivery_scopes WHERE item_id=? AND reason='unattended' AND NOT EXISTS(SELECT 1 FROM project_scope_renewals WHERE item_id=?))`, w.WorkItemID, w.WorkItemID).Scan(&unattended); err != nil {
+			return err
+		}
+		if unattended {
+			return ErrConflict
+		}
+	} else {
+		job, err := checkDevelopment(ctx, tx, owner, w.DevelopmentRequest, w.ThreadID)
+		if err != nil || w.Predecessor != "" || job.Project != w.ProjectID || job.Role != w.RoleID || job.Grant.Worker != w.WorkerID || job.Grant.Version != version || job.Grant.Repository != w.RepositoryID {
+			return ErrConflict
+		}
+	}
+	if err := checkExecution(ctx, tx, w.ProjectID, w.RoleID, w.WorkerID); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `INSERT INTO project_worker_runs(id,project_id,role_id,thread_id,turn_id,run_id,call_id,worker_id,cli_version,cwd,task,status,started) SELECT ?,p.id,t.role_id,t.thread_id,?,?,?,?,?,?,?,'accepted',? FROM projects p JOIN project_threads t ON t.project_id=p.id JOIN project_role_extensions e ON e.project_id=p.id AND e.role_id=t.role_id AND e.version=t.role_version WHERE `+owned+` AND p.id=? AND p.archived=0 AND t.role_id=? AND t.thread_id=? AND EXISTS(SELECT 1 FROM project_repositories WHERE project_id=p.id AND path=? AND id=?) AND EXISTS(SELECT 1 FROM json_each(e.worker_agents) WHERE value=?) AND EXISTS(SELECT 1 FROM json_each((SELECT worker_agents FROM project_role_extensions WHERE project_id=p.id AND role_id=t.role_id ORDER BY version DESC LIMIT 1)) WHERE value=?) ON CONFLICT DO NOTHING`, w.ID, turn, run, call, w.WorkerID, version, cwd, w.Task, time.Now().UnixMilli(), owner.Namespace, owner.Environment, owner.User, w.ProjectID, w.RoleID, w.ThreadID, cwd, w.RepositoryID, w.WorkerID, w.WorkerID)
+	if err := workerChanged(result, err); err != nil {
+		return err
+	}
+	var blocked bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM project_deliveries d WHERE d.item_id=? AND NOT EXISTS(SELECT 1 FROM json_each(d.workers) WHERE value=?))
+	 OR EXISTS(SELECT 1 FROM project_delivery_scopes WHERE item_id=? AND (worker<>? OR version<>? OR expires<=?))
+	 OR (NOT EXISTS(SELECT 1 FROM project_delivery_scopes WHERE item_id=?) AND EXISTS(SELECT 1 FROM project_worker_runs w WHERE w.id<>? AND w.cwd=? AND w.status IN ('accepted','running','unknown') AND NOT EXISTS(SELECT 1 FROM project_work_attempts a JOIN project_delivery_scopes s ON s.item_id=a.item_id WHERE a.run_id=w.id)))`, w.WorkItemID, w.WorkerID, w.WorkItemID, w.WorkerID, version, nowUnixMilli(), w.WorkItemID, w.ID, cwd).Scan(&blocked); err != nil {
+		return err
+	}
+	if blocked {
+		return ErrConflict
+	}
+	if w.Predecessor != "" {
+		var digest string
+		err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT CASE WHEN returned=0 THEN NULL ELSE digest END FROM project_handoffs WHERE run_id=?),''), EXISTS(SELECT 1 FROM project_handoffs WHERE run_id=? AND returned=0)`, w.Predecessor, w.Predecessor).Scan(&digest, &blocked)
+		if err != nil {
+			return err
+		}
+		if blocked || digest != w.ReturnedDigest {
+			return ErrConflict
+		}
+	}
+	if err := workerChanged(tx.ExecContext(ctx, `INSERT INTO project_work_attempts(run_id,item_id,predecessor) SELECT ?,i.id,? FROM project_work_items i JOIN project_work_threads t ON t.item_id=i.id WHERE i.project_id=? AND i.role_id=? AND i.id=? AND i.repository_id=? AND t.thread_id=? AND i.accepted_thread IS NULL AND NOT EXISTS(SELECT 1 FROM project_assignment_reports WHERE item_id=i.id) AND ?=COALESCE((SELECT run_id FROM project_work_attempts WHERE item_id=i.id ORDER BY rowid DESC LIMIT 1),'') AND (?='' OR EXISTS(SELECT 1 FROM project_worker_runs WHERE id=? AND ended>0 AND ack_thread!='' AND status!='unknown')) ON CONFLICT DO NOTHING`, w.ID, w.Predecessor, w.ProjectID, w.RoleID, w.WorkItemID, w.RepositoryID, w.ThreadID, w.Predecessor, w.Predecessor, w.Predecessor)); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func workerChanged(result sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err == nil && count != 1 {
+		return ErrConflict
+	}
+	return err
+}
+
+func (store *Store) WorkerStarted(ctx context.Context, id string) error {
+	return workerChanged(store.db.ExecContext(ctx, `UPDATE project_worker_runs SET status='running' WHERE id=? AND status='accepted'`, id))
+}
+
+func (store *Store) SettleWorker(ctx context.Context, id, status, notice string) error {
+	switch status {
+	case "failed", "interrupted", "completed", "unknown", "cancelled":
+	default:
+		return ErrInvalid
+	}
+	if notice == "" || len(notice) > 2048 {
+		return ErrInvalid
+	}
+	tx, err := store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	now := nowUnixMilli()
+	if err := workerChanged(tx.ExecContext(ctx, `UPDATE project_worker_runs SET status=?,notice=?,ended=CASE WHEN ended=0 THEN ? ELSE ended END WHERE id=? AND (ended=0 OR (status=? AND notice=?))`, status, notice, now, id, status, notice)); err != nil {
+		return err
+	}
+	if status != "completed" {
+		if _, err := tx.ExecContext(ctx, `UPDATE project_delivery_scopes SET expires=min(expires,?) WHERE reason='unattended' AND item_id=(SELECT item_id FROM project_work_attempts WHERE run_id=?) AND NOT EXISTS(SELECT 1 FROM project_scope_renewals renewed WHERE renewed.item_id=project_delivery_scopes.item_id)`, now, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (store *Store) RecoverWorkerObservation(ctx context.Context) error {
+	if _, err := store.db.ExecContext(ctx, `UPDATE project_development_jobs SET failed=1 WHERE failed=0 AND NOT EXISTS(SELECT 1 FROM project_channel_requests q JOIN project_work_items item ON item.id=q.item_id WHERE q.id=project_development_jobs.request AND item.accepted_thread IS NOT NULL)`); err != nil {
+		return err
+	}
+	if _, err := store.db.ExecContext(ctx, `UPDATE project_assignments SET status='unknown' WHERE status='running'`); err != nil {
+		return err
+	}
+	_, err := store.db.ExecContext(ctx, `UPDATE project_worker_runs SET status='unknown',ended=?,notice='Executor observation was lost. Process state, changes and partial output are unconfirmed. Inspect the repository; do not automatically retry.' WHERE ended=0`, time.Now().UnixMilli())
+	return err
+}
+
+func (store *Store) workerRows(ctx context.Context, owner session.PersonalDataOwner, projectID, condition string, args ...any) ([]WorkerRun, error) {
+	params := append([]any{owner.Namespace, owner.Environment, owner.User, projectID}, args...)
+	rows, err := store.db.QueryContext(ctx, `SELECT w.id,p.id,w.role_id,w.thread_id,w.worker_id,substr(w.task,1,200),w.status,w.notice,w.started,COALESCE(i.repository_id,r.id,''),COALESCE(a.item_id,''),COALESCE(a.predecessor,''),w.ack_thread!='' FROM projects p JOIN project_worker_runs w ON w.project_id=p.id LEFT JOIN project_work_attempts a ON a.run_id=w.id LEFT JOIN project_work_items i ON i.id=a.item_id LEFT JOIN project_repositories r ON r.project_id=p.id AND r.path=w.cwd WHERE `+owned+` AND p.id=? AND `+condition, params...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkerRun{}
+	for rows.Next() {
+		var item WorkerRun
+		if err := rows.Scan(&item.ID, &item.ProjectID, &item.RoleID, &item.ThreadID, &item.WorkerID, &item.Task, &item.Status, &item.Notice, &item.Started, &item.RepositoryID, &item.WorkItemID, &item.Predecessor, &item.Acknowledged); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func (store *Store) ActiveWorkers(ctx context.Context, owner session.PersonalDataOwner, projectID string) ([]WorkerRun, error) {
+	if err := store.ProjectExists(ctx, owner, projectID, true); err != nil {
+		return nil, err
+	}
+	rows, err := store.workerRows(ctx, owner, projectID, `w.ended=0 ORDER BY w.started DESC,w.id`)
+	for index := range rows {
+		if progress, ok := store.workerProgress.Load(rows[index].ID); ok && rows[index].Status == "running" {
+			value := *progress.(*WorkerProgress)
+			rows[index].Progress = &value
+		}
+	}
+	return rows, err
+}
+
+const workerVisible = `(a.item_id=(SELECT item_id FROM project_work_threads WHERE thread_id=?) OR (a.item_id IS NULL AND w.thread_id=?))`
+
+func (store *Store) WorkerInbox(ctx context.Context, owner session.PersonalDataOwner, projectID, roleID, thread string) ([]WorkerRun, error) {
+	return store.workerRows(ctx, owner, projectID, `w.role_id=? AND `+workerVisible+` AND w.ended>0 AND w.ack_thread='' ORDER BY w.ended,w.id LIMIT 4`, roleID, thread, thread)
+}
+
+func (store *Store) ThreadWorker(ctx context.Context, owner session.PersonalDataOwner, project, role, thread, id string) (WorkerRun, error) {
+	items, err := store.workerRows(ctx, owner, project, `w.id=? AND w.role_id=? AND `+workerVisible, id, role, thread, thread)
+	if err != nil {
+		return WorkerRun{}, err
+	}
+	if len(items) != 1 {
+		return WorkerRun{}, ErrMissing
+	}
+	return items[0], nil
+}
+
+func (store *Store) ProjectWorker(ctx context.Context, owner session.PersonalDataOwner, projectID, id string) (WorkerRun, error) {
+	items, err := store.workerRows(ctx, owner, projectID, `w.id=?`, id)
+	if err != nil {
+		return WorkerRun{}, err
+	}
+	if len(items) != 1 {
+		return WorkerRun{}, ErrMissing
+	}
+	return items[0], nil
+}
+
+func (store *Store) AcknowledgeWorker(ctx context.Context, owner session.PersonalDataOwner, projectID, roleID, threadID, id string) error {
+	return workerChanged(store.db.ExecContext(ctx, `UPDATE project_worker_runs AS w SET ack_thread=CASE WHEN ack_thread='' THEN ? ELSE ack_thread END WHERE id=? AND project_id=? AND role_id=? AND ended>0 AND EXISTS(SELECT 1 FROM projects p JOIN project_threads t ON t.project_id=p.id LEFT JOIN project_work_attempts a ON a.run_id=w.id WHERE `+owned+` AND p.id=? AND t.thread_id=? AND t.role_id=? AND `+workerVisible+`)`, threadID, id, projectID, roleID, owner.Namespace, owner.Environment, owner.User, projectID, threadID, roleID, threadID, threadID))
+}

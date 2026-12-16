@@ -55,7 +55,7 @@ func (r *run) bindAutomationWorkspace(ctx context.Context) error {
 	if err != nil || w == nil {
 		return err
 	}
-	principal, err := automation.OwnerFromSession(r.sessionMeta)
+	principal, err := automationOwnerForContext(ctx, r.sessionMeta)
 	if err != nil || owner != principal {
 		return automation.ErrUnauthorized
 	}

@@ -472,7 +472,8 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 
 	if s.threadsDB != nil {
 		plugin, _ := pluginScope(observerContext)
-		scope := sidebarPageScope{endpoint: endpointID, namespace: meta.NamespacePublicID, user: meta.UserPublicID, channel: meta.ChannelID, plugin: plugin, sharedLocal: sharedMeta != nil}
+		project, _ := projectThreadScope(observerContext)
+		scope := sidebarPageScope{endpoint: endpointID, namespace: meta.NamespacePublicID, user: meta.UserPublicID, channel: meta.ChannelID, plugin: plugin, project: project, sharedLocal: sharedMeta != nil}
 		var settings []threadstore.ThreadSettings
 		var next *sidebarPageSnapshot
 		var err error

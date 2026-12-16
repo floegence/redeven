@@ -54,7 +54,7 @@ func boundAutomationRun(ctx context.Context, store *automation.Store, meta *sess
 	if store == nil || thread == "" {
 		return automation.Run{}, false, nil
 	}
-	owner, err := automation.OwnerFromSession(meta)
+	owner, err := automationOwnerForContext(ctx, meta)
 	if err != nil {
 		return automation.Run{}, false, err
 	}
@@ -88,7 +88,7 @@ func openAutomationOutput(ctx context.Context, store *automation.Store, meta *se
 		failure.Cause = filesystemscope.ErrPathOutsideScope
 		return nil, "", true, failure
 	}
-	owner, err := automation.OwnerFromSession(meta)
+	owner, err := automationOwnerForContext(ctx, meta)
 	if err != nil {
 		return nil, "", true, err
 	}

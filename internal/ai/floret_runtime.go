@@ -103,6 +103,9 @@ func (r *run) prepareFloretHostedAgent(ctx context.Context, req RunRequest, prov
 	if webSearchCapability.Reason == "invalid_configuration" {
 		return nil, errors.New("invalid web search configuration")
 	}
+	if developmentRequest(r.sessionMeta) != "" {
+		webSearchCapability.Mode = providerWebSearchModeDisabled
+	}
 	r.webSearch = webSearchCapability
 	r.bindWebTools(providerCfg)
 	r.attachmentToolReadEnabled = req.ModelCapability.SupportsTools && r.host.openLiveAttachment != nil

@@ -201,11 +201,14 @@ func readRun(ctx context.Context, tx *sql.Tx, o Owner, id string, original recor
 	if err != nil {
 		return r, err
 	}
+	if !runInScope(r, o) {
+		return Run{}, ErrNotFound
+	}
 	p, err := decodeRow[Published](tx.QueryRowContext(ctx, "SELECT body FROM publications WHERE workflow_id=? AND version=?", r.WorkflowID, r.DefinitionVersion))
 	if err != nil {
 		return r, err
 	}
-	if p.Version != r.DefinitionVersion || p.WorkflowID != r.WorkflowID || r.ID != id {
+	if p.Version != r.DefinitionVersion || p.WorkflowID != r.WorkflowID || r.ID != id || p.ProjectID != o.ProjectID || p.ProjectNamespace != o.Namespace {
 		return r, ErrInvalid
 	}
 	r.Definition = p.Definition

@@ -61,6 +61,8 @@ export type EnvAIPageProps = Readonly<{
   fileNavigation?: Parameters<typeof createEnvLocalFlowerSurfaceAdapter>[0]['fileNavigation'];
   embeddedConversation?: FlowerEmbeddedConversation;
   prepareTurnRoute?: (requestID: string, modelID?: string) => Promise<string>;
+  prepareInitialThread?: Parameters<typeof createEnvLocalFlowerSurfaceAdapter>[0]['prepareInitialThread'];
+  projectID?: string;
   captureNewConversationContext?: () => FlowerPageContextSnapshot | undefined;
   presentation?: 'full' | 'companion';
   engaged?: boolean;
@@ -110,6 +112,8 @@ export function EnvAIPage(props: EnvAIPageProps) {
   const createAdapter = (signal: AbortSignal) => createEnvLocalFlowerSurfaceAdapter({
     signal,
     prepareTurnRoute: props.prepareTurnRoute,
+    prepareInitialThread: props.prepareInitialThread,
+    projectID: props.projectID,
     downloadManager,
     envPublicID: trim(env.env_id()),
     get envLabel() { return trim(env.env()?.name) || trim(env.env_id()) || i18n.t('flower.currentEnvironmentFallback'); },

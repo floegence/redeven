@@ -40,6 +40,11 @@ func (s *Service) SetWorkloadAdmission(admit WorkloadAdmission) {
 	s.workloadMu.Unlock()
 	s.mu.Lock()
 	terminalProcesses := s.terminalProcesses
+	if manager := s.workerAgents; manager != nil {
+		manager.mu.Lock()
+		manager.workloadAdmission = admit
+		manager.mu.Unlock()
+	}
 	s.mu.Unlock()
 	terminalProcesses.SetWorkloadAdmission(admit)
 }

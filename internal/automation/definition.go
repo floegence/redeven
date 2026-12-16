@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/floegence/redeven/internal/session"
+	"github.com/google/uuid"
 )
 
 var (
@@ -26,6 +27,8 @@ var identityPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
 type Owner struct {
 	User        string `json:"user"`
 	Environment string `json:"environment"`
+	Namespace   string `json:"namespace,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
 }
 
 func OwnerFromSession(meta *session.Meta) (Owner, error) {
@@ -40,7 +43,13 @@ func OwnerFromSession(meta *session.Meta) (Owner, error) {
 	return owner, nil
 }
 func (o Owner) valid() bool {
-	return o.User != "" && o.Environment != "" && len(o.User) <= 256 && len(o.Environment) <= 256
+	if o.User == "" || o.Environment == "" || len(o.User) > 256 || len(o.Environment) > 256 {
+		return false
+	}
+	if o.ProjectID == "" {
+		return o.Namespace == ""
+	}
+	return o.Namespace != "" && uuid.Validate(o.ProjectID) == nil
 }
 
 type Definition struct {
@@ -284,7 +293,15 @@ func (d Definition) check() error {
 	return nil
 }
 
+type RoleOrigin struct {
+	RoleID      string `json:"role_id"`
+	RoleVersion int64  `json:"role_version"`
+	ThreadID    string `json:"thread_id"`
+	WorkItemID  string `json:"work_item_id,omitempty"`
+}
+
 type Workflow struct {
+	RoleOrigin        *RoleOrigin             `json:"role_origin,omitempty"`
 	TriggerStates     map[string]TriggerState `json:"trigger_states,omitempty"`
 	Plugin            *PluginWork             `json:"plugin,omitempty"`
 	Archived          bool                    `json:"archived"`
@@ -294,14 +311,18 @@ type Workflow struct {
 	PublishedVersion  int64                   `json:"published_version"`
 	Definition        Definition              `json:"definition"`
 	DesignerThread    string                  `json:"designer_thread,omitempty"`
+	ProjectNamespace  string                  `json:"project_namespace,omitempty"`
+	ProjectID         string                  `json:"project_id,omitempty"`
 	CreatedAt         time.Time               `json:"created_at"`
 	UpdatedAt         time.Time               `json:"updated_at"`
 }
 type Published struct {
-	WorkflowID  string     `json:"workflow_id"`
-	Version     int64      `json:"version"`
-	Definition  Definition `json:"definition"`
-	PublishedAt time.Time  `json:"published_at"`
+	WorkflowID       string     `json:"workflow_id"`
+	Version          int64      `json:"version"`
+	Definition       Definition `json:"definition"`
+	PublishedAt      time.Time  `json:"published_at"`
+	ProjectID        string     `json:"project_id,omitempty"`
+	ProjectNamespace string     `json:"project_namespace,omitempty"`
 }
 
 // GrantAuthority contains only the explicit durable delegation minted by an

@@ -116,7 +116,7 @@ func TestVersionHistoryRestoreAndUndoPreservePublications(t *testing.T) {
 	if err != nil || len(tail.Items) != 3 || tail.Items[2].Version != 1 || tail.NextBefore != 0 {
 		t.Fatal(tail, err)
 	}
-	for _, owner := range []Owner{{"foreign", testOwner.Environment}, {testOwner.User, "foreign"}} {
+	for _, owner := range []Owner{{User: "foreign", Environment: testOwner.Environment}, {User: testOwner.User, Environment: "foreign"}} {
 		if _, err = s.Versions(ctx, owner, w.ID, 0); !errors.Is(err, ErrNotFound) {
 			t.Fatal("foreign history", err)
 		}

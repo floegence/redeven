@@ -3,7 +3,7 @@ type: UI Contract
 title: Absolute filesystem directory selection
 tags: [ui, filesystem, flower, spaces, workbench]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-12-14"
 ---
 # Summary
 
@@ -21,6 +21,8 @@ Each picker owns directory/entries/input/hidden switch/validity. Fence stale suc
 Translate Home/Root in place without replacing drafts/selection or reloading authority; Desktop/Env App share the adapter.
 
 ## Product presentations
+Project file and directory dialogs share the Files single-line breadcrumb layout. Keep the root and current directory visible and fit the nearest ancestors into the remaining width. The ellipsis opens a scrollable menu of omitted ancestors. Choosing an entry delegates its absolute path to the existing picker action. The editable path, favorites, validity and confirmation stay with Floe. The directory footer shows actions only. File pickers retain their selection summary.
+
 A failed Files navigation retains its last readable listing and one dismissible notice:selectable full path, copy, recovery actions. Without a readable listing use a bounded recovery card. Paths wrap/controls reflow inside scaled/narrow views. Link input to this notice by ID; syntax/cancellation retain own explanation. Editing clears stale invalid-input state, not unresolved navigation. Retry keeps focus/geometry through pending/repeated failure.
 
 Current clicks do not reload; pending duplicates share a request. Unverified cached destinations still verify/commit. Superseded reads release queue immediately and cannot alter content/persistence/recovery. Manual/hidden-path changes verify first.
@@ -41,6 +43,7 @@ The published picker owns navigation and request lifetime. A validated selection
 
 # Evidence
 
+- `redeven:internal/envapp/ui_src/src/ui/pages/ProjectFiles.browser.test.tsx` covers hidden ancestors, Escape, selection and confirmation at phone widths.
 - `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.localization.browser.test.tsx` - Tests.
 - `redeven:internal/envapp/ui_src/src/ui/widgets/FileBrowserWorkspace.tsx` - Source.
 

@@ -22,6 +22,7 @@ Isolate owner-managed Skills, MCP, plugins, packages and credentials under `apps
 ## Scheduling
 
 Format 2 requires authenticated full permission and schema-valid input for manual, schedule, event, call and completion triggers. No public webhook or browser bearer. Run reachable selected branches only. Preview the pinned interval, IANA daily or completion cadence without enabling. Enable against the publication, retain missed policy on resume and preserve next date and queue on repeat. Require explicit enablement for new versions.
+Weekly cadence uses ISO weekday (Monday 1), local hour and minute, and an IANA zone. Pick the first repeated minute or first valid minute after a gap on that date. Project plans retain namespace and Project ID; recheck active membership before admission.
 
 Commit occurrence, admission and next date together. Match occurrence ID to request, owner, publication, time, entry, source and reference. Historical missing sources require matching acknowledgment. Pause and atomic archive stop future admission while preserving history, admitted work and bounded FIFO. Retries rejoin last with original run ID. Start deadlines on admission. Apply the lowest active, effective and head capacity across versions. Unknown claims occupy slots. Completion capacity is one and failure normally pauses. Honor overlap, missed policy, count and stop time.
 
