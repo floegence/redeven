@@ -119,7 +119,14 @@ export function createFlowerScrollTailController(
   let smoothScroll: { startedAt: number; startTop: number } | undefined;
   const [followingLatest, setFollowingLatest] = createSignal(true);
   let userInterruptionRevision = 0;
-  let anchor: { title: HTMLElement; top: number; activated: boolean; resumeOnClose?: boolean; finished?: boolean; reading?: boolean; range?: 'content'; fallbacks?: { title: HTMLElement; top: number }[]; turnHeaderID?: string; bodyTarget?: { messageID: string; tag: string; index: number }; textOffset?: { messageID: string; offset: string } } | undefined;
+  type Inspection = { trigger: HTMLElement; closing: boolean; resume?: 'always' | 'at-end' };
+  let anchor: {
+    title: HTMLElement; top: number; activated: boolean; inspection?: Inspection;
+    finished?: boolean; reading?: boolean; range?: 'content';
+    fallbacks?: { title: HTMLElement; top: number }[]; turnHeaderID?: string;
+    bodyTarget?: { messageID: string; tag: string; index: number };
+    textOffset?: { messageID: string; offset: string };
+  } | undefined;
   type Gesture = {
     target: Element;
     pointerID?: number;
@@ -256,10 +263,10 @@ export function createFlowerScrollTailController(
     clearAnchor();
     return false;
   };
-  const captureReadingAnchor = () => {
+  const captureReadingAnchor = (inspection = anchor?.inspection) => {
     if (!node?.ownerDocument || followingLatest() || anchor && !anchor.reading) return;
-    const title = visibleReadingTarget();
-    if (title) anchor = readingAnchor(title);
+    const title = visibleReadingTarget() ?? inspection?.trigger;
+    if (title) anchor = { ...readingAnchor(title), inspection };
   };
   const startFollowing = () => {
     replyPosition = undefined;
@@ -442,7 +449,7 @@ export function createFlowerScrollTailController(
       smoothScroll = { startedAt: timestamp, startTop: scrollTop };
     }
     let nextTop = scrollTop + anchorDelta;
-    if (anchor?.range === 'content') {
+    if (anchor?.range === 'content' || anchor?.inspection?.closing) {
       const position = Math.min(Math.max(0, scrollHeight - viewportHeight), Math.max(0, nextTop));
       anchor.top += nextTop - position;
       nextTop = position;
@@ -516,7 +523,11 @@ export function createFlowerScrollTailController(
     if (notify) options.onLayout?.();
     // Reading anchors survive asynchronous Markdown, images and page decoration.
     // Only an active disclosure animation needs frame polling.
-    if (anchor?.finished) { anchor.finished = false; anchor.reading = true; }
+    if (anchor?.finished) {
+      anchor.finished = false;
+      anchor.reading = true;
+      if (anchor.inspection?.closing) anchor.inspection = undefined;
+    }
     if (gesture() || anchor && !anchor.reading || smoothScroll || growthScroll || pendingHistoryWheel && anchor?.reading && nextTop > 0) requestFrame();
   };
   const requestFrame = () => {
@@ -615,12 +626,14 @@ export function createFlowerScrollTailController(
       captureReadingAnchor();
       return;
     }
+    const inspection = anchor?.inspection;
+    if (inspection?.resume) inspection.resume = direction > 0 ? 'at-end' : undefined;
     clearAnchor();
     stopFollowing();
     // At the oldest loaded edge, wheel input may not produce a scroll event.
     // Keep that visible position protected while its pending page arrives.
     knownScrollTop = inputTop;
-    captureReadingAnchor();
+    captureReadingAnchor(inspection);
     options.onUserInteraction?.();
     userScroll = { top: inputTop, height: node.scrollHeight, viewportHeight: node.clientHeight, direction, moved: false };
     scrollIntentFrame = clearFrame(scrollIntentFrame);
@@ -669,24 +682,16 @@ export function createFlowerScrollTailController(
   const trackInteraction = scheduleLayout;
   const beginAnchor = (title: HTMLElement, activated: boolean) => {
     if (!node || !node.contains(title)) return;
+    const closing = activated && title.getAttribute('aria-expanded') === 'true';
     title = outerReadingTarget(title);
-    if (activated && anchor?.title === title) {
-      anchor.activated = true;
-    } else {
-      const resumeOnClose = (anchor?.title === title && anchor.resumeOnClose)
-        || (followingLatest() && options.liveContentGrowing?.());
-      anchor = { title, top: title.getBoundingClientRect().top, activated, resumeOnClose };
-    }
-    // A live disclosure temporarily holds its trigger. If the reader is
-    // already at the end, follow the closing animation's actual height.
-    if (activated && anchor.resumeOnClose && title.getAttribute('aria-expanded') === 'true' && distanceToLatest() <= 1
-      && (options.canFollowLatest?.() ?? true)) {
-      startFollowing();
-      scheduleLayout();
-      return;
-    }
+    const top = activated && anchor?.title === title && !anchor.reading ? anchor.top : title.getBoundingClientRect().top;
+    const resume = anchor?.inspection?.trigger === title ? anchor.inspection.resume
+      : followingLatest() && options.liveContentGrowing?.() ? 'always' : undefined;
+    const inspection: Inspection | undefined = closing || resume ? { trigger: title, closing, resume } : undefined;
+    anchor = { title, top, activated, inspection };
     stopFollowing();
     endUserScroll();
+    if (closing) setReadingTailSpace(0);
     options.onUserInteraction?.();
     trackInteraction();
   };
@@ -830,16 +835,25 @@ export function createFlowerScrollTailController(
   };
   const finishDisclosure = (title: HTMLElement) => {
     title = outerReadingTarget(title);
-    if (anchor?.title !== title || !anchor.activated) return;
-    if (anchor.resumeOnClose && title.getAttribute('aria-expanded') === 'false' && (options.canFollowLatest?.() ?? true)) {
-      scrollToBottom({ smooth: true });
-      return;
+    if (!anchor?.activated || (anchor.inspection?.trigger ?? anchor.title) !== title) return;
+    const inspection = anchor.inspection;
+    if (inspection?.closing && inspection.resume && (options.canFollowLatest?.() ?? true)) {
+      const atEnd = distanceToLatest() <= 1;
+      if (atEnd || inspection.resume === 'always') {
+        scrollToBottom({ smooth: !atEnd });
+        return;
+      }
     }
     anchor.finished = true;
     scheduleLayout();
   };
   const disclosure: DisclosureOwner = { activateDisclosure, finishDisclosure,
-    releaseDisclosure: title => { if (anchor && anchor.title === outerReadingTarget(title)) clearAnchor(); } };
+    releaseDisclosure: title => {
+      if (!anchor) return;
+      const target = outerReadingTarget(title);
+      if (anchor.title === target) clearAnchor();
+      else if (anchor.inspection?.trigger === target) anchor.inspection = undefined;
+    } };
   const handleDisclosure = (title: HTMLElement, action: keyof DisclosureOwner) => {
     if (!node?.contains(title)) return;
     // Each nested viewport holds its own row; its parent holds the viewport,
@@ -900,10 +914,10 @@ export function createFlowerScrollTailController(
     };
     const onBlur = () => { finishGesture(); clearHistoryWheel(); clearAnchor(); endUserScroll(); };
     const onSelectionChange = () => {
-      if (!options.smoothContentGrowth || (!followingLatest() && !anchor?.resumeOnClose)) return;
+      if (!options.smoothContentGrowth || (!followingLatest() && !anchor?.inspection?.resume)) return;
       const selection = document.getSelection();
       if (!hasSelectedRange(selection) || !node?.contains(selection.anchorNode) && !node?.contains(selection.focusNode)) return;
-      if (anchor) anchor.resumeOnClose = false;
+      if (anchor?.inspection) anchor.inspection.resume = undefined;
       clearHistoryWheel();
       stopFollowing();
       const current = gesture();

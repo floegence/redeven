@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn status and process disclosure
 tags: [ui, flower, turns, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -35,7 +35,9 @@ Latest follows new process pages only for the current turn/run. Paused readers r
 
 Keep status, time and counts on one line with tabular digits. Key fields by meaning. Apply the [shared heading reveal](flower-activity-interaction.md#thinking-and-motion) from the first changed digit or status character, preserving the preceding fields. Clock ticks update in place. Keep one readable label through wrapper and button changes and fast completion. Urgent states and direct interaction settle immediately.
 
-Manual inspection updates the control immediately. Expand from the displayed edge to the measured content over 180–360 ms. Reverse from the current presentation, not a cached endpoint. A late member page can change the target after opening; animate that handoff once. Ordinary streaming does not renew the deadline. During playback compensate for isolated missed frames with a bounded time allowance. The transcript owns the only scroll correction. Opening or closing a group must not move a stationary visible trigger more than 1 CSS px.
+Manual inspection updates the control immediately. Expand from the displayed edge to the measured content over 180–360 ms. Hold the starting geometry before the first active animation sample. Reverse from the current presentation, not a cached endpoint. A late member page can change the target after opening; animate that handoff once. Ordinary streaming does not renew the deadline. Compensate for isolated missed frames with a bounded time allowance.
+
+The transcript owns the only scroll correction. Hold a stationary visible trigger within 1 CSS px while real content permits. When the closing edge reaches the viewport, constrain the reading position to the shrinking scroll range on every frame. Never create trailing space to keep a collapsing trigger still. This also applies when input interrupts the animation. Preserve independent history prepend anchoring and [live follow intent](flower-streaming-stability.md#shared-conversation-presentation).
 
 ## Elapsed time
 
@@ -51,6 +53,6 @@ Disclosure and selection are client-local. Process, group and tool each fetch th
 
 # Evidence
 
-`FlowerSurface.readingSequence.browser.test.tsx` checks the transition at fixed animation times and during playback, including missed frames, early completion, reopening and delayed publication in main and private conversations.
+`FlowerSurface.readingSequence.browser.test.tsx` checks fixed animation samples, playback, missed frames, early completion, reopening and delayed publication. The tool disclosure scroll continuity suite checks mid-range and near-end contraction, interruption and subsequent output across the main, private and SubAgent readers.
 
 flower_current_projection_test.go verifies facts. FlowerSurface.turnProcess.browser.test.tsx covers pre-output/waits/reconnect/offscreen clock,320/390/1280px timing, real-tail/final visibility, folds/motion/growth/paging/focus/choices/continuations and header identity. Historical-copy checks retain one opening read, no idle traversal and complete explicit expansion. FlowerTurnHeader.tsx, flowerTurnClock.test.ts and FlowerTurnHeader.browser.test.tsx verify bounded geometry/subscriptions, the prior blank-text restart, one readable fast-completion node, cleanup and static history.

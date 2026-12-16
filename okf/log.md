@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-15: Specify [manual disclosure contraction](ui/flower-turn-process-disclosure.md#placement-and-motion) and when [live following](ui/flower-streaming-stability.md#shared-conversation-presentation) resumes after partial scrolling.
+
 - 2026-12-15: Cover [minimum access checks, file review, refusal handling and live sandbox qualification](ai/tool-permission-runtime.md#workspace-access).
 
 - 2026-12-15: Document the [fixed workspace sandbox and Auto approval](ai/tool-permission-runtime.md#workspace-access), individual grants, process transitions and schema 25.

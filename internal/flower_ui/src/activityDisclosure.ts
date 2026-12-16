@@ -267,7 +267,7 @@ export function createFlowerActivityDisclosureMotion(
       { height: `${start.height}px`, opacity: String(start.opacity), transform: start.transform },
       ...(fadeOffset ? [{ offset: fadeOffset, opacity: '0' }] : []),
       { height: `${target}px`, opacity: closing && !options.retainPreview?.() ? '0' : '1', transform: closing ? CLOSED_TRANSFORM : OPEN_TRANSFORM },
-    ], { duration, easing: closing ? options.closeEasing ?? CLOSE_EASING : OPEN_EASING }, closing ? options.closeMaxFrameMs : options.adaptive ? 1000 / 30 : undefined);
+    ], { duration, fill: 'backwards', easing: closing ? options.closeEasing ?? CLOSE_EASING : OPEN_EASING }, closing ? options.closeMaxFrameMs : options.adaptive ? 1000 / 30 : undefined);
     animation = owner;
     setHeight(`${target}px`);
     options.onLayoutFrame?.();

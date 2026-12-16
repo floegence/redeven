@@ -1,6 +1,6 @@
 import '../index.css';
 import './flower-feature.css';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createRoot, createSignal } from 'solid-js';
 import { createFlowerReadingSession } from '../../../../flower_ui/src/flowerReadingSession';
 import { createFlowerScrollTailController } from '../../../../flower_ui/src/flowerScrollTail';
@@ -134,7 +134,8 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
   } };
 }
 
-const livePanes = ['main', 'private', 'subagent', 'automation', 'automation-run', 'tessiven', 'plugin-creation'];
+const readingPanes = ['main', 'private', 'subagent'] as const;
+const livePanes = [...readingPanes, 'automation', 'automation-run', 'tessiven', 'plugin-creation'];
 
 it.each(livePanes)('keeps the common prefix clear and reveals the disclosure last in %s', async pane => {
   await page.viewport(1180, 900);
@@ -217,6 +218,7 @@ async function openStreamingTools(pane: string) {
     await userEvent.click(button);
     const body = document.getElementById(button.getAttribute('aria-controls')!)!;
     await expect.poll(() => body.dataset.motion, { timeout: 3000 }).toBe(state);
+    return body;
   };
   const wheel = async (deltaY: number) => {
     const input = commands as unknown as { wheelScrollRegion: (request: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> };
@@ -231,7 +233,15 @@ async function openStreamingTools(pane: string) {
     await publish([...next, note('newest', 17)]);
     await expect.poll(() => viewport.innerText).toContain('newest paragraph 9');
   };
-  return { viewport, atLatest, toggle, wheel, append, publish };
+  const appendAndFollow = async (nudge = false) => {
+    const top = viewport.scrollTop;
+    await append(nudge);
+    const distance = viewport.scrollHeight - viewport.clientHeight - top;
+    expect(distance).toBeGreaterThan(0);
+    await expect.poll(() => viewport.scrollTop - top).toBeGreaterThan(distance / 2);
+    await expect.poll(atLatest).toBe(true);
+  };
+  return { viewport, button, atLatest, toggle, wheel, append, appendAndFollow, publish };
 }
 
 it('follows continuous text and tool batches without input through publication', async () => {
@@ -248,49 +258,152 @@ it('follows continuous text and tool batches without input through publication',
   await expect.poll(atLatest, { timeout: 5000 }).toBe(true);
 });
 
-it.each(livePanes)('follows interleaved output after collapsing a live tool group at the bottom in %s', async pane => {
-  const { atLatest, toggle, wheel, append } = await openStreamingTools(pane);
-  await toggle('open');
-  await wheel(1000);
-  await expect.poll(atLatest).toBe(true);
-  await toggle('closed');
-  await expect.poll(atLatest).toBe(true);
-  await append();
-  await expect.poll(atLatest).toBe(true);
-});
-
-it('resumes following when a temporary inspection ends and a downward wheel overtakes the next reply', async () => {
-  const { atLatest, toggle, append } = await openStreamingTools('main');
-  await toggle('open');
-  expect(atLatest()).toBe(false);
-  await toggle('closed');
-  await expect.poll(atLatest).toBe(true);
-  await append(true);
-  await expect.poll(atLatest).toBe(true);
-});
-
-it.each(['reading', 'selection'])('keeps the reading position after tool inspection interrupted by %s', async mode => {
-  const { viewport, toggle, wheel, append } = await openStreamingTools('main');
-  await toggle('open');
-  if (mode === 'reading') await wheel(-60);
-  if (mode === 'selection') {
-    const paragraph = [...viewport.querySelectorAll('p')].at(-1)!;
-    const range = document.createRange();
-    range.selectNodeContents(paragraph);
-    document.getSelection()!.removeAllRanges();
-    document.getSelection()!.addRange(range);
-    expect(document.getSelection()?.toString()).toBe('Checking the next file.');
-    await paint();
-  }
-  try {
-    const top = viewport.scrollTop;
+describe('tool disclosure scroll continuity', () => {
+  it.each(livePanes)('follows interleaved output after collapsing a live tool group at the bottom in %s', async pane => {
+    const { atLatest, toggle, wheel, appendAndFollow } = await openStreamingTools(pane);
+    await toggle('open');
+    await wheel(1000);
+    await expect.poll(atLatest).toBe(true);
     await toggle('closed');
+    await expect.poll(atLatest).toBe(true);
+    await appendAndFollow();
+  });
+
+  it('settles a partial tool collapse immediately with reduced motion', async () => {
+    const media = commands as unknown as { emulateMediaPreferences(preference: { reducedMotion: 'reduce' | 'no-preference' }): Promise<void> };
+    await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+    try {
+      const { button, toggle, wheel, atLatest, appendAndFollow } = await openStreamingTools('main');
+      await toggle('open');
+      await wheel(160);
+      expect(atLatest()).toBe(false);
+      button.focus({ preventScroll: true });
+      await userEvent.keyboard('{Enter}');
+      await paint();
+      expect(document.activeElement).toBe(button);
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      expect(atLatest()).toBe(true);
+      await appendAndFollow();
+    } finally { await media.emulateMediaPreferences({ reducedMotion: 'no-preference' }); }
+  });
+
+  it('keeps the real range when an upward scroll interrupts closing a tool group', async () => {
+    const { viewport, button, toggle, wheel, append } = await openStreamingTools('main');
+    const body = await toggle('open');
+    const initial = viewport.scrollTop;
+    await wheel(200);
+    button.click();
+    const motion = body.getAnimations()[0];
+    motion.pause();
+    motion.currentTime = 40;
+    await wheel(-50);
+    expect(viewport.scrollTop - initial).toBeCloseTo(150, 0);
+    motion.play();
+    await expect.poll(() => body.dataset.motion).toBe('closed');
+    await paint();
+    expect(viewport.style.getPropertyValue('--flower-reading-tail-space')).toBe('');
     await append();
     await expect.poll(() => viewport.parentElement?.querySelector('[data-flower-scroll-to-latest]')).toBeTruthy();
-    expect(Math.abs(viewport.scrollTop - top)).toBeLessThanOrEqual(1);
-  } finally {
-    document.getSelection()?.removeAllRanges();
-  }
+    expect(viewport.scrollTop).toBe(initial);
+  });
+
+  it('holds the open tool height before the first active collapse frame', async () => {
+    const { viewport, button, toggle, wheel } = await openStreamingTools('main');
+    const body = await toggle('open');
+    await wheel(160);
+    const height = body.offsetHeight;
+    const top = viewport.scrollTop;
+    button.click();
+    const motion = body.getAnimations()[0];
+    motion.pause();
+    motion.currentTime = -0.05;
+    await paint();
+    expect(body.offsetHeight).toBe(height);
+    expect(viewport.scrollTop).toBe(top);
+    motion.finish();
+    await expect.poll(() => body.dataset.motion).toBe('closed');
+  });
+
+  it.each(readingPanes.flatMap(pane => ['halfway', 'near end'].map(position => ({ pane, position }))))(
+    'bounds a partially scrolled tool collapse to real content at $position in $pane', async ({ pane, position }) => {
+      const { viewport, atLatest, toggle, wheel, appendAndFollow } = await openStreamingTools(pane);
+      await toggle('open');
+      await paint();
+      const opened = viewport.scrollTop;
+      const remaining = viewport.scrollHeight - viewport.clientHeight - opened;
+      const delta = position === 'halfway' ? Math.round(remaining / 2) : remaining - 2;
+      await wheel(delta);
+      await paint();
+      const before = viewport.scrollTop;
+      expect(Math.abs(before - opened - delta)).toBeLessThanOrEqual(1);
+      expect(viewport.scrollHeight - viewport.clientHeight - before).toBeGreaterThan(1);
+      const samples: { top: number; bottom: number; space: number }[] = [];
+      let frame = requestAnimationFrame(function measure() {
+        const space = parseFloat(viewport.style.getPropertyValue('--flower-reading-tail-space')) || 0;
+        samples.push({ top: viewport.scrollTop, bottom: viewport.scrollHeight - viewport.clientHeight - space, space });
+        frame = requestAnimationFrame(measure);
+      });
+      try {
+        await toggle('closed');
+        await paint();
+      } finally { cancelAnimationFrame(frame); }
+      expect(Math.max(...samples.map(sample => sample.space))).toBe(0);
+      expect(Math.max(...samples.map(({ top, bottom }) => Math.abs(top - Math.min(before, bottom))))).toBeLessThanOrEqual(1);
+      expect(samples.some(({ top }) => top < before && top > viewport.scrollTop)).toBe(true);
+      expect(atLatest()).toBe(true);
+      await appendAndFollow();
+    },
+  );
+
+  it.each(['scroll up', 'new content'])('respects reading intent when closing after a partial scroll and %s', async mode => {
+    const { viewport, toggle, wheel, append } = await openStreamingTools('main');
+    const initial = viewport.scrollTop;
+    await toggle('open');
+    await wheel(160);
+    if (mode === 'scroll up') await wheel(-60);
+    else await append();
+    const before = viewport.scrollTop;
+    expect(before).toBeGreaterThan(initial);
+    await toggle('closed');
+    await paint();
+    if (mode === 'scroll up') await append();
+    await expect.poll(() => viewport.parentElement?.querySelector('[data-flower-scroll-to-latest]')).toBeTruthy();
+    expect(viewport.style.getPropertyValue('--flower-reading-tail-space')).toBe('');
+    expect(Math.abs(viewport.scrollTop - (mode === 'scroll up' ? initial : before))).toBeLessThanOrEqual(1);
+  });
+
+  it('resumes following when a temporary inspection ends and a downward wheel overtakes the next reply', async () => {
+    const { atLatest, toggle, appendAndFollow } = await openStreamingTools('main');
+    await toggle('open');
+    expect(atLatest()).toBe(false);
+    await toggle('closed');
+    await expect.poll(atLatest).toBe(true);
+    await appendAndFollow(true);
+  });
+
+  it.each(['reading', 'selection'])('keeps the reading position after tool inspection interrupted by %s', async mode => {
+    const { viewport, toggle, wheel, append } = await openStreamingTools('main');
+    await toggle('open');
+    if (mode === 'reading') await wheel(-60);
+    if (mode === 'selection') {
+      const paragraph = [...viewport.querySelectorAll('p')].at(-1)!;
+      const range = document.createRange();
+      range.selectNodeContents(paragraph);
+      document.getSelection()!.removeAllRanges();
+      document.getSelection()!.addRange(range);
+      expect(document.getSelection()?.toString()).toBe('Checking the next file.');
+      await paint();
+    }
+    try {
+      const top = viewport.scrollTop;
+      await toggle('closed');
+      await append();
+      await expect.poll(() => viewport.parentElement?.querySelector('[data-flower-scroll-to-latest]')).toBeTruthy();
+      expect(Math.abs(viewport.scrollTop - top)).toBeLessThanOrEqual(1);
+    } finally {
+      document.getSelection()?.removeAllRanges();
+    }
+  });
 });
 
 it.each(livePanes)(
@@ -363,8 +476,6 @@ it.each(['main', 'private', 'subagent'])('keeps each live tool sequence after in
   await expect.poll(() => [...body.querySelectorAll('[data-flower-activity-status="success"]')].map(node => node.closest('[data-flower-reading-node]')?.getAttribute('data-flower-reading-node')))
     .toEqual(calls.slice(2).map(call => JSON.stringify(['item', call.id])));
 });
-
-const readingPanes = ['main', 'private', 'subagent'] as const;
 
 it('opens a published child assignment and follows failures through a delayed nested sequence', async () => {
   await page.viewport(1200, 860);

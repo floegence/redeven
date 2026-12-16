@@ -94,6 +94,36 @@ function createController() {
 }
 
 describe('Flower scroll tail controller', () => {
+  it.each([false, true])('keeps a paused disclosure inside the shrinking content range (reduced motion: %s)', reduced => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, reducedMotionPreferred: () => reduced });
+    const metrics = createViewport(500);
+    metrics.setScrollTop(300);
+    const title = {
+      isConnected: true, getAttribute: () => 'true',
+      getBoundingClientRect: () => ({ top: 320 - metrics.scrollTop(), height: 24 }),
+    } as unknown as HTMLElement;
+    Object.assign(metrics.viewport, { contains: (element: unknown) => element === title });
+    controller.bind(metrics.viewport);
+    controller.stopFollowing();
+    controller.activateDisclosure(title);
+    for (const height of reduced ? [350] : [460, 400, 380, 350]) {
+      metrics.setScrollHeight(height);
+      const top = Math.min(300, height - metrics.viewport.clientHeight);
+      metrics.setScrollTop(top);
+      controller.flushLayout(false);
+      expect(metrics.scrollTop()).toBe(top);
+      expect(metrics.tailSpace()).toBe(0);
+    }
+    controller.finishDisclosure(title);
+    raf.flushAll();
+    metrics.setScrollHeight(600);
+    controller.flushLayout();
+    expect(metrics.scrollTop()).toBe(250);
+    expect(controller.followingLatest()).toBe(false);
+    controller.dispose();
+  });
+
   it('releases folded controls without measuring ancestors after navigation clears the anchor', () => {
     const { controller } = createController();
     const style = vi.fn(() => ({ overflowY: 'auto' }));
