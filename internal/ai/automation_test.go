@@ -291,6 +291,9 @@ func TestAutomationCanonicalExecutionPublishesResultAndSharedContext(t *testing.
 	if !strings.Contains(text, "Shared workflow context") || !strings.Contains(text, d.Goal) || !strings.Contains(text, "Result contract: node-result") || !strings.Contains(text, "A structured result is required") {
 		t.Fatal("shared brief missing at model boundary")
 	}
+	if !strings.Contains(text, "dependencies=true and kind=result") || !strings.Contains(text, "Confirmed results are shared automatically") {
+		t.Fatal("missing predecessor and contribution guidance at model boundary")
+	}
 	current, err := svc.threadRuntime.View(ctx, identity.ThreadID(run.Attempts[0].ThreadID))
 	if err != nil {
 		t.Fatal(err)

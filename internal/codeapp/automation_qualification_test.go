@@ -334,7 +334,6 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 	if err != nil || genericRun.Status != "completed" || !strings.Contains(string(output), "alpha") || !strings.Contains(string(output), "beta") {
 		t.Fatalf("generic outcome %s: %v", genericRun.Status, err)
 	}
-	checkClusterReads(t, genericRun, takeObservations())
 	if out := os.Getenv("REDEVEN_AUTOMATION_REPORT_DIR"); out != "" {
 		if err = os.MkdirAll(out, 0700); err != nil {
 			t.Fatal(err)
@@ -347,6 +346,7 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	checkClusterReads(t, genericRun, takeObservations())
 	// Revoke after planning: no new run or source read can be admitted.
 	plan, err := schedules.Save(ctx, owner, inspectionFlow.ID, automation.ScheduleInput{Revision: 2, Version: 1, Enabled: true, Cadence: schedule.Cadence{Kind: "interval", IntervalMS: 1000}, Overlap: "skip", Missed: "latest", QueueLimit: 1})
 	if err != nil {
