@@ -515,7 +515,7 @@
     },
     {
       "path": "internal/ai/mcp_manager.go",
-      "sha256": "eec45d87f658df9d11147092d0b22c7d54acdd4251ad73deda0820b1c4c09fc4",
+      "sha256": "03a4b462658521d5012b95d9ef68a947232a76a6c5f50c274de2309fda7bb255",
       "sink_kinds": [
         "file",
         "json_file"
@@ -527,6 +527,7 @@
         "administrator MCP configuration, write-only credentials, discovered tool schemas, and bounded presentation icons"
       ],
       "tables": [
+        "committed",
         "the"
       ],
       "codecs": [
@@ -535,11 +536,15 @@
       ],
       "dtos": [
         "a",
+        "args",
         "b",
-        "mcpStore{SchemaVersion: 2, Revision: revision, Servers: entries}",
+        "mcpStore{SchemaVersion: 5, Revision: revision, Servers: entries}",
         "result",
-        "struct {\n\tServer\tMCPServerInput\n\tTool\tmcpToolRecord\n}{server.MCPServerInput, tool}",
-        "tool.InputSchema"
+        "result.StructuredContent",
+        "struct {\n\tInstall, Digest, Component, Credential\tstring\n\tRevision\t\t\t\tint64\n\tTool\t\t\t\t\tmcpToolRecord\n}{server.pluginID, server.pluginDigest, server.componentKey, server.credentialRef, server.Revision, tool}",
+        "struct {\n\tServer\t\tMCPServerInput\n\tCredentialRef\tstring\t`json:\",omitempty\"`\n\tTool\t\tmcpToolRecord\n}{server.MCPServerInput, server.CredentialRef, tool}",
+        "tool.InputSchema",
+        "tool.OutputSchema"
       ],
       "review_note": "Persists MCP configuration and bounded discovery metadata only. Atomic v1-to-v2 migration preserves credentials, revisions, tool identity, and original bytes on failure. Icons are catalog presentation, never model or execution authority; Floret retains canonical thread lifecycle and effects."
     },
@@ -610,8 +615,36 @@
       "review_note": "Creates and removes the window-owned scratch directory. Conversation, event, draft and thread stores are in memory; tool effects outside this directory retain their normal authorization."
     },
     {
+      "path": "internal/ai/project_copy.go",
+      "sha256": "e86aa35c5c81f932cc29faf567e5078214762221b96be6ffd3854d66cfe56784",
+      "sink_kinds": [
+        "file"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven ai",
+      "authority": "user_effect",
+      "data_classes": [
+        "isolated Git copies, verification patches and separately confirmed application to the checkout"
+      ],
+      "review_note": "Scope: isolated Git copies, verification patches and separately confirmed application to the checkout. No canonical Flower history is written here."
+    },
+    {
+      "path": "internal/ai/project_handoff.go",
+      "sha256": "ae0bec75c2e686bd6113d0214a0a95ce0652ad5b2c164cd8ccc6d242196602eb",
+      "sink_kinds": [
+        "file"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven ai",
+      "authority": "user_effect",
+      "data_classes": [
+        "staged handoff edits and baseline patch reconstruction"
+      ],
+      "review_note": "Scope: staged handoff edits and baseline patch reconstruction. No canonical Flower history is written here."
+    },
+    {
       "path": "internal/ai/run.go",
-      "sha256": "c0b2e0c91046a362c1d6b95f65c9777e1e87a36bb2afa03c7432176ec140e3df",
+      "sha256": "b568fedf9962a5f7d4735b243c250024ec9ca8eace5d97746cc9821671a740d7",
       "sink_kinds": [
         "file",
         "json_file"
@@ -634,45 +667,24 @@
         "args",
         "block",
         "cursor",
-        "data",
+        "factsSnapshot",
         "forwardedArgs",
+        "item",
+        "map[string]any{\"type\": \"image_attachment\", \"index\": len(attachments) - 1, \"locator\": locator, \"width\": cfg.Width, \"height\": cfg.Height}",
         "msg",
-        "payload",
-        "rawPayload[\"safety\"]",
+        "read",
+        "receipt",
+        "snapshot",
+        "string(line)",
+        "threadquery.ContentRange{Source: req.OutputRef, StartByte: 1\u003c\u003c53 - 1, EndByte: 1\u003c\u003c53 - 1}",
         "v",
         "value"
       ],
       "review_note": "Invokes reviewed host coordination or transport sinks; admitted conversation state remains exclusively in Floret. MCP integration preserves this persistence boundary."
     },
     {
-      "path": "internal/ai/service.go",
-      "sha256": "15b76066618f54383ca584ebaca206ae02dd77930cb4f9b6ae7825b5057e6b7e",
-      "sink_kinds": [
-        "file",
-        "json_file"
-      ],
-      "review_status": "reviewed",
-      "owner": "redeven Flower",
-      "authority": "product_configuration",
-      "data_classes": [
-        "product state-directory initialization and configuration adapters"
-      ],
-      "tables": [
-        "a",
-        "config"
-      ],
-      "codecs": [
-        "encoding/json.Marshal"
-      ],
-      "dtos": [
-        "body",
-        "envelope"
-      ],
-      "review_note": "Initializes product state paths and routes configured resources through their owners. MCP adds only the configuration manager. JSON envelopes are runtime DTOs, not a canonical Floret lifecycle store."
-    },
-    {
       "path": "internal/ai/skill_manager.go",
-      "sha256": "e2f342bbb046be6a0b4e199c363c642c35ea881ab040b18435802fb664d3472a",
+      "sha256": "c67c33500ce5653574085c16a57d6b9d98974f4f042811ccbb336e09539c78d0",
       "sink_kinds": [
         "file",
         "json_file"
@@ -684,9 +696,11 @@
         "product-owned state"
       ],
       "codecs": [
+        "encoding/json.Marshal",
         "encoding/json.MarshalIndent"
       ],
       "dtos": [
+        "description",
         "payload"
       ],
       "review_note": "Reviewed durable product state; canonical Agent lifecycle data is excluded. MCP integration preserves this persistence boundary."
@@ -948,6 +962,24 @@
       "review_note": "Stores only Redeven-owned product settings, resources, audit, unadmitted commands, and coordination intent; Floret remains canonical after admission."
     },
     {
+      "path": "internal/ai/threadstore/project_threads.go",
+      "sha256": "23fb28ebdc126f892b07d06314024070bf79be116a0fc1317bd8c36dbfbed7d5",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven ai",
+      "authority": "product_coordination",
+      "data_classes": [
+        "existing endpoint and namespace root settings selected by project membership"
+      ],
+      "tables": [
+        "ai_thread_settings",
+        "expression:`SELECT ` + threadSelectColumnsSQL + ` FROM ai_thread_settings WHERE endpoint_id=? AND namespace_public_id=? AND parent_thread_id='' AND side_of_thread_id='' AND thread_id IN (` + strings.Join(placeholders, \",\") + \")\""
+      ],
+      "review_note": "Scope: existing endpoint and namespace root settings selected by project membership. No canonical Flower history is written here."
+    },
+    {
       "path": "internal/ai/threadstore/reviewed_schema.go",
       "sha256": "a9d96b0713bb4be9fbc0ea58a39f8597fbe847ba3bf96efc989cce522d633d38",
       "sink_kinds": [
@@ -1141,7 +1173,7 @@
         "expression:threadDeleteOperationSelectSQL + `\nWHERE status = ?\nORDER BY updated_at_unix_ms ASC, operation_id ASC\nLIMIT 1`",
         "expression:threadDeleteOperationSelectSQL + ` WHERE endpoint_id = ? AND thread_id = ?`",
         "expression:threadDeleteOperationSelectSQL + ` WHERE operation_id = ?`",
-        "expression:threadDeleteOperationSelectSQL + ` WHERE status = ? AND operation_id > ? ORDER BY operation_id ASC LIMIT ?`",
+        "expression:threadDeleteOperationSelectSQL + ` WHERE status = ? AND operation_id \u003e ? ORDER BY operation_id ASC LIMIT ?`",
         "expression:threadDeleteOperationSelectSQL + ` WHERE status = ? ORDER BY updated_at_unix_ms ASC, operation_id ASC LIMIT ?`",
         "expression:updateSQL"
       ],
@@ -1323,6 +1355,44 @@
       "review_note": "Stores or invokes host-owned upload resources only; Floret owns admitted message references."
     },
     {
+      "path": "internal/ai/worker_agent_process.go",
+      "sha256": "2b563bec0515d66f6cdbafa60ac564099fcd2a78f75b1fd06b6d0aeef2032419",
+      "sink_kinds": [
+        "file",
+        "json_file"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven ai",
+      "authority": "product_coordination",
+      "data_classes": [
+        "Worker scratch directory and bounded CLI observation exchange"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "history",
+        "observation",
+        "snapshot",
+        "workerAgentProcessSnapshot{ProjectID: request.ProjectID, RoleID: request.RoleID, RoleName: request.RoleName, ThreadID: request.ThreadID, WorkID: workID, WorkerID: request.WorkerID, Task: boundedWorkerTask(request.Task), Status: status, StartedAtMS: time.Now().UnixMilli(), EndedAtMS: time.Now().UnixMilli(), ExitCode: -1}"
+      ],
+      "review_note": "Scope: Worker scratch directory and bounded CLI observation exchange. No canonical Flower history is written here."
+    },
+    {
+      "path": "internal/ai/worker_opencode_output.go",
+      "sha256": "7a7479eb0f50f9ed888a0ae25289debdf79dfae5c35b2875d581965a3bb198b6",
+      "sink_kinds": [
+        "file"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven ai",
+      "authority": "upstream_adapter",
+      "data_classes": [
+        "OpenCode final response stream for the selected Worker"
+      ],
+      "review_note": "Scope: OpenCode final response stream for the selected Worker. No canonical Flower history is written here."
+    },
+    {
       "path": "internal/auditlog/store.go",
       "sha256": "53d661972827b2d746b1dfb5b6e06a8da7f73b8914e6221000d2cb2b1eca3a50",
       "sink_kinds": [
@@ -1339,13 +1409,262 @@
         "encoding/json.NewEncoder"
       ],
       "dtos": [
-        "&e"
+        "\u0026e"
       ],
       "review_note": "Reviewed durable product state; canonical Agent lifecycle data is excluded."
     },
     {
+      "path": "internal/automation/plans.go",
+      "sha256": "2ba53fe9506d28c4fdbc5e3d3a6095e336429d550e3c846abc2d2986a81aef5d",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven automation",
+      "authority": "product_coordination",
+      "data_classes": [
+        "workflow plan projection, timer import, claim reconciliation and archival"
+      ],
+      "tables": [
+        "expression:`SELECT count(*) FILTER(WHERE json_extract(body,'$.status')='queued'),count(*) FILTER(WHERE json_extract(body,'$.unresolved')=1) FROM runs WHERE ` + activeRunPredicate + ` AND workflow_id=? AND coalesce(json_extract(body,'$.entry'),'')=?`",
+        "expression:`UPDATE runs SET body=json_set(body,'$.cancel_requested',json('true'),'$.revision',json_extract(body,'$.revision')+1,'$.status',CASE WHEN json_extract(body,'$.status') IN ('queued','ready') THEN 'canceled' ELSE 'canceling' END) WHERE workflow_id=? AND ` + activeRunPredicate",
+        "grants",
+        "publications",
+        "runs",
+        "timer_plans",
+        "timer_receipts",
+        "workflows"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "v",
+        "value"
+      ],
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+    },
+    {
+      "path": "internal/automation/plugin_work.go",
+      "sha256": "2eda4f7bda46027eac4a454bedac13f9bd59b05e60b31dc84851c1420161ae6e",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven automation",
+      "authority": "product_coordination",
+      "data_classes": [
+        "installed app workflow bindings and project-aware dispatch"
+      ],
+      "tables": [
+        "expression:`SELECT count(*) FILTER(WHERE json_extract(body,'$.status')='queued'),count(*) FILTER(WHERE json_extract(body,'$.unresolved')=1) FROM runs WHERE ` + activeRunPredicate + ` AND workflow_id=? AND coalesce(json_extract(body,'$.entry'),'')=?`",
+        "publications",
+        "run_records",
+        "runs",
+        "timer_receipts",
+        "workflows"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "v",
+        "value"
+      ],
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+    },
+    {
+      "path": "internal/automation/records.go",
+      "sha256": "3a2219a59412e0a23d5ac7a6e81cf1d1a60482b4bafe05042bbb7f4130426fcd",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven automation",
+      "authority": "product_coordination",
+      "data_classes": [
+        "project-scoped automation runs, normalized execution records and historical effects"
+      ],
+      "tables": [
+        "grants",
+        "publications",
+        "run_records",
+        "runs",
+        "set",
+        "the"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "v"
+      ],
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+    },
+    {
+      "path": "internal/automation/schedule/occurrence.go",
+      "sha256": "69a18c43a14eb695b06d18b892b7e5c3fa2310a50fa13446fd2b45152ab3b165",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven automation",
+      "authority": "product_coordination",
+      "data_classes": [
+        "timer claims, deferred occurrences and references to admitted runs"
+      ],
+      "tables": [
+        "expression:`INSERT INTO timer_receipts(` + claimFields + `) VALUES(?,?,?,?,?,?,?,?,?)`",
+        "expression:`SELECT ` + claimFields + ` FROM timer_receipts ` + where",
+        "expression:`SELECT body,id,revision,owner FROM timer_plans ` + filter + ` ORDER BY id`",
+        "runs",
+        "timer_plans",
+        "timer_receipts"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "o",
+        "p"
+      ],
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+    },
+    {
+      "path": "internal/automation/schedules.go",
+      "sha256": "c4e18c9d804e818899b3189bb9da6e5276ba4a7ce6dc64711066629847bbf0ab",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven automation",
+      "authority": "product_coordination",
+      "data_classes": [
+        "workflow schedule snapshots and dispatch receipts"
+      ],
+      "tables": [
+        "publications",
+        "run_records",
+        "runs",
+        "timer_plans",
+        "timer_receipts"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "schedulePayload{WorkflowID: id, Version: input.Version, TriggerID: input.TriggerID, ProjectID: p.ProjectID, ProjectNamespace: p.ProjectNamespace}"
+      ],
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+    },
+    {
+      "path": "internal/automation/store.go",
+      "sha256": "84a93e7aa1eb1c683fb58cb09ca714525fa603d0830e5ccc99f921242c78973d",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven automation",
+      "authority": "product_coordination",
+      "data_classes": [
+        "scoped workflow definitions, publications, attempts and activity"
+      ],
+      "tables": [
+        "activity",
+        "closed_requests",
+        "expression:\"SELECT rowid FROM runs WHERE \" + where + \" AND id=?\"",
+        "expression:`SELECT count(*) FILTER(WHERE json_extract(body,'$.status')='queued'),count(*) FILTER(WHERE json_extract(body,'$.unresolved')=1) FROM runs WHERE ` + activeRunPredicate + ` AND workflow_id=? AND coalesce(json_extract(body,'$.entry'),'')=?`",
+        "expression:`SELECT wt.thread_id,wt.workflow_id,wt.run_id,wt.attempt_id FROM work_threads wt JOIN workflows w ON w.id=wt.workflow_id WHERE wt.owner_user=? AND wt.owner_env=? AND coalesce(json_extract(w.body,'$.project_id'),'')=? AND coalesce(json_extract(w.body,'$.project_namespace'),'')=? AND wt.thread_id IN (` + strings.Join(placeholders, \",\") + \")\"",
+        "expression:`UPDATE runs SET body=json_set(body,'$.cancel_requested',json('true'),'$.revision',json_extract(body,'$.revision')+1,'$.status',CASE WHEN json_extract(body,'$.status') IN ('queued','ready') THEN 'canceled' ELSE 'canceling' END) WHERE workflow_id=? AND ` + activeRunPredicate",
+        "expression:`WITH line AS (SELECT id,json_extract(body,'$.status') AS state,json_extract(body,'$.capacity') AS cap,json_extract(body,'$.queue_order') AS seq FROM runs WHERE ` + activeRunPredicate + ` AND workflow_id=? AND coalesce(json_extract(body,'$.entry'),'')=?) SELECT count(*) FILTER(WHERE state='queued'),count(*) FILTER(WHERE state!='queued'),coalesce(min(cap) FILTER(WHERE state!='queued' AND cap\u003e0),?),coalesce((SELECT id FROM line WHERE state='queued' ORDER BY seq LIMIT 1),'') FROM line`",
+        "expression:activeRunIndex",
+        "expression:activeRunsQuery",
+        "expression:editTable",
+        "expression:q",
+        "expression:q.sql",
+        "expression:query + \" ORDER BY rowid DESC LIMIT 51\"",
+        "expression:s",
+        "grants",
+        "grants_old",
+        "publications",
+        "retained",
+        "run_records",
+        "runs",
+        "set",
+        "sqlite_master",
+        "the",
+        "timer_plans",
+        "timer_receipts",
+        "work_threads",
+        "workflow_edits",
+        "workflows"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "entries",
+        "v",
+        "value"
+      ],
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+    },
+    {
+      "path": "internal/automation/timer.go",
+      "sha256": "1cda866bc9f33877d602f61333d8c76a30b2b1f1267de170de55feddb22b5379",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven automation",
+      "authority": "product_coordination",
+      "data_classes": [
+        "scheduler admission, due dates and occurrence receipts"
+      ],
+      "tables": [
+        "runs",
+        "timer_plans",
+        "timer_receipts"
+      ],
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+    },
+    {
+      "path": "internal/automation/triggers.go",
+      "sha256": "cf07f34b45409ad6571e448f327e7510697e347a04e981758613ee980efae328",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven automation",
+      "authority": "product_coordination",
+      "data_classes": [
+        "workflow trigger revisions, capacity, admission and queue decisions"
+      ],
+      "tables": [
+        "closed_requests",
+        "expression:`SELECT count(*) FILTER(WHERE json_extract(body,'$.status')='queued'),count(*) FILTER(WHERE json_extract(body,'$.unresolved')=1) FROM runs WHERE ` + activeRunPredicate + ` AND workflow_id=? AND coalesce(json_extract(body,'$.entry'),'')=?`",
+        "expression:`WITH line AS (SELECT id,json_extract(body,'$.status') AS state,json_extract(body,'$.capacity') AS cap,json_extract(body,'$.queue_order') AS seq FROM runs WHERE ` + activeRunPredicate + ` AND workflow_id=? AND coalesce(json_extract(body,'$.entry'),'')=?) SELECT count(*) FILTER(WHERE state='queued'),count(*) FILTER(WHERE state!='queued'),coalesce(min(cap) FILTER(WHERE state!='queued' AND cap\u003e0),?),coalesce((SELECT id FROM line WHERE state='queued' ORDER BY seq LIMIT 1),'') FROM line`",
+        "grants",
+        "line",
+        "publications",
+        "run_records",
+        "runs",
+        "set",
+        "timer_receipts",
+        "workflows"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "v",
+        "value"
+      ],
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+    },
+    {
       "path": "internal/codeapp/appserver/server.go",
-      "sha256": "af6bda5cd01aa95a59b6dd87e07955402a3651b8f1a48f2eed71773311123661",
+      "sha256": "1a9fe58ff0b2960f2687b86a91df5d2d1500813d16e0837fb3d0c4b2be9970fb",
       "sink_kinds": [
         "file",
         "json_file"
@@ -1360,20 +1679,32 @@
       "tables": [
         "configpath",
         "set",
-        "the"
+        "the",
+        "this"
       ],
       "codecs": [
         "encoding/json.Marshal",
         "encoding/json.NewEncoder"
       ],
       "dtos": [
-        "[]string{\"redeven-ui-cache-v1\", meta.EndpointID, meta.NamespacePublicID, meta.UserPublicID}",
+        "[]string{\"redeven-ui-cache-v2\", owner.Environment, owner.Namespace, owner.User}",
+        "[]string{owner.Namespace, owner.Environment, owner.User}",
+        "[]string{session.LocalEnvironmentNamespace, session.LocalEnvironmentEndpoint, localUserPublicID}",
+        "append(identity, client)",
+        "choice.Name",
         "ev",
         "event",
-        "map[string]any{\"base\": base, \"copy\": s.Presentation, \"icon\": s.Application.Icon, \"backend\": s.Backend, \"initial\": map[string]string{\"state\": s.State, \"end_reason\": s.EndReason, \"error_code\": s.ErrorCode}}",
+        "identity",
+        "map[string]any{\"base\": base, \"transport\": graphicalWindowTransport(r, forwardID, base), \"release\": hostApplicationsAPI + \"/sessions/\" + s.ID + \"/detach?grace_ms=30000\", \"copy\": s.Presentation, \"icon\": s.Application.Icon, \"backend\": s.Backend, \"initial\": map[string]string{\"state\": s.State, \"end_reason\": s.EndReason, \"error_code\": s.ErrorCode}}",
+        "map[string]any{\"transport\": graphicalWindowTransport(r, s.ForwardID, base), \"session\": s, \"base\": base + remotedesktop.ViewerPath}",
         "op",
         "payload",
+        "pins",
+        "preset",
+        "state",
         "status",
+        "stored",
+        "struct {\n\tProjectID\tstring\t`json:\"project_id\"`\n\tRoleID\t\tstring\t`json:\"role_id\"`\n\tRoleVersion\tint64\t`json:\"role_version\"`\n\tTitle\t\tstring\t`json:\"title\"`\n\tModelID\t\tstring\t`json:\"model_id\"`\n\tPermissionType\tstring\t`json:\"permission_type\"`\n\tRepositoryID\tstring\t`json:\"repository_id\"`\n\tWorkItemID\tstring\t`json:\"work_item_id,omitempty\"`\n}{projectID, role.ID, role.Version, input.Title, input.ModelID, input.PermissionType, input.RepositoryID, input.WorkItemID}",
         "v"
       ],
       "review_note": "The catalog generation check changes only request validation; this file writes response transport bytes and delegates explicit Web Service save commands without owning durable state. MCP integration preserves this persistence boundary."
@@ -1657,13 +1988,13 @@
         "encoding/json.NewEncoder"
       ],
       "dtos": [
-        "&e"
+        "\u0026e"
       ],
       "review_note": "Reviewed durable product state; canonical Agent lifecycle data is excluded."
     },
     {
       "path": "internal/envapp/ui_src/src/ui/EnvAppShell.tsx",
-      "sha256": "607b26a656c880a9ab97e61c2bf530c5f9eda93d9674a248734287044434296e",
+      "sha256": "7d11ebe54bcd910fd2edd58314b68c17fae22e7b5c8b49eceefc66b03649e257",
       "sink_kinds": [
         "web_storage"
       ],
@@ -1728,7 +2059,7 @@
     },
     {
       "path": "internal/envapp/ui_src/src/ui/widgets/TerminalPanel.tsx",
-      "sha256": "1d2ceef252170a7c02e61f67a805d3b9be5b59011042023f4ab10d096535d929",
+      "sha256": "f91373f95d1180a70278923e321675815cfc44a29b5ce8ecaab27fe00f39b1cc",
       "sink_kinds": [
         "web_storage"
       ],
@@ -1756,23 +2087,6 @@
         "authorized user filesystem effect"
       ],
       "review_note": "Invokes filesystem RPCs for explicit user file saves; it does not own admitted conversation state."
-    },
-    {
-      "path": "internal/flower_ui/src/FlowerSurface.tsx",
-      "sha256": "506448749774010c50a0a9d8bedd36ebc9275092c6cb12cf09cc60bc4040c5df",
-      "sink_kinds": [
-        "web_storage"
-      ],
-      "review_status": "reviewed",
-      "owner": "Flower UI",
-      "authority": "browser_ui_preference",
-      "data_classes": [
-        "browser UI preference"
-      ],
-      "keys": [
-        "expression:THREAD_RAIL_WIDTH_STORAGE_KEY"
-      ],
-      "review_note": "Flower stores only the local thread rail width preference; canonical messages and lifecycle state remain server-owned. MCP integration preserves this persistence boundary."
     },
     {
       "path": "internal/fs/entries.go",
@@ -1866,8 +2180,9 @@
     },
     {
       "path": "internal/persistence/sqliteutil/engine.go",
-      "sha256": "0878494843c13d180d90129bcd1ba90097534a91616c1aadbad2e367cf70a71d",
+      "sha256": "2c4f309c6a924f6e176bb78b3e6f99f3bb12a63a498b8bdfb579e1e2a82121e7",
       "sink_kinds": [
+        "file",
         "sqlite"
       ],
       "review_status": "reviewed",
@@ -1878,11 +2193,15 @@
       ],
       "tables": [
         "__redeven_db_meta",
+        "a",
         "expression:fmt.Sprintf(`PRAGMA user_version=%d;`, version)",
         "expression:stmt",
         "kind",
         "legacy",
+        "pragma_application_id",
+        "reader",
         "sqlite_master",
+        "sqlite_schema",
         "v",
         "version"
       ],
@@ -1962,6 +2281,862 @@
         "port_forwards"
       ],
       "review_note": "Reviewed durable product state; canonical Agent lifecycle data is excluded."
+    },
+    {
+      "path": "internal/projects/admission.go",
+      "sha256": "2df144a219ecdbab5ec422552b3eae7c90b7ff6c524458263f872da8fbd77a30",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_coordination",
+      "data_classes": [
+        "project and role Worker capacity and rate accounting"
+      ],
+      "tables": [
+        "expression:`SELECT archived FROM projects WHERE ` + owned + ` AND id=?`",
+        "project_execution",
+        "project_worker_runs"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/channel_answers.go",
+      "sha256": "20aa1ca4e30aa5723f19b9d59b344f1431be12942f55cbd9e2d8cb30563298db",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_coordination",
+      "data_classes": [
+        "document grants, passage choices, budget and outbound claims"
+      ],
+      "tables": [
+        "expression:`DELETE FROM project_answer_grants WHERE id=? AND route=? AND revision=? AND project_id IN (SELECT p.id FROM projects p WHERE ` + owned + ` AND p.id=?)`",
+        "expression:`INSERT INTO project_answer_grants SELECT r.id,?,p.id,r.revision,v.version,d.id,d.digest,?,?,?,?,?,(SELECT COALESCE(MAX(rowid),0) FROM project_channel_requests)` + answerRoute + `\n JOIN project_materials d ON d.project_id=p.id AND d.id=? AND d.digest=? AND d.kind='document'\n WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND m.disabled=0 AND r.id=? AND r.revision=? AND r.role_id=? AND l.account=? AND v.version=?\n ON CONFLICT(route) DO UPDATE SET id=excluded.id, revision=excluded.revision,role_version=excluded.role_version,document=excluded.document,digest=excluded.digest,model=excluded.model,profile=excluded.profile,automatic=excluded.automatic,issued=excluded.issued,expires=excluded.expires,after_row=excluded.after_row`",
+        "expression:`SELECT g.id,g.role_version,g.document,g.digest,g.model,g.profile,g.automatic,g.issued,g.expires,d.name,\n (SELECT COUNT(*) FROM project_answer_attempts WHERE project_id=p.id AND started\u003e?)` + answerRoute + `\n JOIN project_answer_grants g ON g.route=r.id AND g.project_id=p.id AND g.revision=r.revision AND g.role_version=v.version\n JOIN project_materials d ON d.project_id=p.id AND d.id=g.document AND d.digest=g.digest AND d.kind='document'\n WHERE ` + owned + ` AND p.id=? AND r.id=? AND p.archived=0 AND m.disabled=0 AND l.account IS NOT NULL AND g.issued\u003c=? AND g.expires\u003e?`",
+        "expression:`SELECT m.id,m.kind,m.name,m.address,m.digest,m.size FROM project_materials m JOIN projects p ON p.id=m.project_id WHERE ` + owned + ` AND p.id=? AND m.id=?`",
+        "expression:`SELECT v.id,v.name,v.version` + answerRoute + ` WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND m.disabled=0 AND r.id=? AND r.revision=? AND r.role_id=? AND l.account=?`",
+        "expression:schema[\"project_answer_attempts\"]",
+        "expression:schema[\"project_answer_grants\"]",
+        "expression:schema[\"project_reply_proofs\"]",
+        "project_answer_attempts",
+        "project_answer_grants",
+        "project_channel_links",
+        "project_channel_requests",
+        "project_channel_routes",
+        "project_materials",
+        "project_reply_proofs",
+        "project_role_versions",
+        "project_team",
+        "projects",
+        "set"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/channel_development.go",
+      "sha256": "078ed5c62cdc2a63ade60f48ff5b786c03dd1d950fb8e2cbe3e5960dea69160e",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_coordination",
+      "data_classes": [
+        "scoped development grants and external job reservations"
+      ],
+      "tables": [
+        "expression:`INSERT INTO project_development_grants SELECT ?,r.id,p.id,r.revision,l.account,m.role_id,v.version,repo.id,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(rowid),0) FROM project_channel_requests),0` + answerRoute + `\n JOIN project_repositories repo ON repo.project_id=p.id AND repo.id=?\n JOIN project_role_extensions ext ON ext.project_id=p.id AND ext.role_id=m.role_id AND ext.version=v.version\n LEFT JOIN project_execution policy ON policy.project_id=p.id\n WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND m.disabled=0 AND r.id=? AND r.revision=? AND r.role_id=? AND l.account=? AND v.version=?\n AND COALESCE(json_extract(policy.policy,'$.revision'),0)=? AND EXISTS(SELECT 1 FROM json_each(ext.worker_agents) WHERE value=?)`",
+        "expression:`SELECT g.id,g.project_id,g.role,g.role_version,g.repository,g.baseline,g.worker,g.version,g.policy,g.model,g.profile,q.body,job.deadline` + developmentRoute + `\n JOIN project_development_jobs job ON job.grant_id=g.id JOIN project_channel_requests q ON q.id=job.request AND q.route=g.route AND q.revision=g.revision\n LEFT JOIN project_deliveries d ON d.item_id=q.item_id\n WHERE ` + owned + developmentActive + ` AND job.failed=0 AND job.request=? AND job.deadline\u003e? AND q.reply='' AND EXISTS(SELECT 1 FROM json_each(l.plan,'$.Users') WHERE value=q.sender)\n AND ((?='' AND q.item_id IS NULL) OR d.origin=?)`",
+        "expression:`SELECT g.id,g.role_version,g.repository,repo.name,g.baseline,g.worker,g.version,g.policy,g.model,g.profile,g.issued,g.expires,\n (SELECT count(*) FROM project_development_jobs job JOIN project_development_grants prior ON prior.id=job.grant_id WHERE prior.project_id=p.id AND job.started\u003e?)` + developmentRoute + ` WHERE ` + owned + ` AND p.id=? AND r.id=?` + developmentActive",
+        "expression:`UPDATE project_development_grants SET revoked=? WHERE id=? AND revoked=0 AND route=? AND revision=? AND project_id IN (SELECT p.id FROM projects p WHERE ` + owned + ` AND p.id=?)`",
+        "expression:schema[\"project_development_grants\"]",
+        "expression:schema[\"project_development_jobs\"]",
+        "json_each",
+        "project_answer_attempts",
+        "project_channel_links",
+        "project_channel_requests",
+        "project_deliveries",
+        "project_development_grants",
+        "project_development_jobs",
+        "project_execution",
+        "project_repositories",
+        "project_role_extensions",
+        "project_work_attempts",
+        "project_work_items",
+        "project_worker_runs",
+        "projects"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/channel_links.go",
+      "sha256": "a802582f1259da9cc2efd7f773ab202cffe3a0aa299f40f3008b967381f964e1",
+      "sink_kinds": [
+        "file",
+        "json_file",
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_configuration",
+      "data_classes": [
+        "encrypted platform accounts, allowlists, polling position and link state"
+      ],
+      "tables": [
+        "expression:`SELECT EXISTS(SELECT 1 FROM project_channel_accounts WHERE id=? AND platform=? AND ` + owned + `)`",
+        "expression:`SELECT EXISTS(SELECT 1 FROM projects p JOIN project_team m ON m.project_id=p.id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND m.role_id=? AND m.disabled=0)`",
+        "expression:`SELECT id,platform,label,app FROM project_channel_accounts WHERE ` + owned + ` ORDER BY label,id`",
+        "expression:`SELECT p.namespace,p.environment,p.actor,p.id,r.id,r.revision,r.role_id,COALESCE(l.account,''),COALESCE(a.label,''),l.plan,l.cursor,l.checked,l.fault FROM project_channel_links l JOIN project_channel_routes r ON r.id=l.id JOIN projects p ON p.id=r.project_id LEFT JOIN project_channel_accounts a ON a.id=l.account WHERE p.archived=0` + filter + ` ORDER BY r.enabled_at DESC`",
+        "expression:`SELECT sealed FROM project_channel_accounts WHERE ` + owned + ` AND platform=? AND id=?`",
+        "expression:`UPDATE project_channel_routes SET revision=revision+1,role_id='' WHERE id=? AND project_id=? AND revision=? AND EXISTS(SELECT 1 FROM projects WHERE id=? AND archived=0 AND ` + owned + `)`",
+        "expression:schema[name]",
+        "project_channel_accounts",
+        "project_channel_links",
+        "project_channel_routes",
+        "project_connections",
+        "project_team",
+        "projects"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "[]any{owner, link.Platform, link.Source, strings.ToLower(link.Mention)}",
+        "[]string{\"project-connection-v1\", owner.Namespace, owner.Environment, owner.User, id, driver}",
+        "channelPolicy{link.ChannelPlan, link.Source, link.Users, link.Installation}"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/channels.go",
+      "sha256": "1fa7d0329bab2ba31fb3d51817941d5a96bdb20bae74ac64ecda1a39b31987d9",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_coordination",
+      "data_classes": [
+        "inbound platform requests, destination bindings and reply receipts"
+      ],
+      "tables": [
+        "expression:`DELETE FROM project_reply_grants WHERE route=? AND revision=? AND expires=? AND EXISTS(SELECT 1 FROM projects p JOIN project_channel_routes r ON r.project_id=p.id WHERE ` + owned + ` AND p.id=? AND r.id=? AND r.revision=?)`",
+        "expression:`INSERT INTO project_channel_routes(id,project_id,role_id,revision,enabled_at)\n\t SELECT ?,p.id,?,1,? FROM projects p WHERE ` + owned + ` AND p.id=? AND p.archived=0\n\t AND (?='' OR EXISTS(SELECT 1 FROM project_team WHERE project_id=p.id AND role_id=? AND disabled=0))\n\t AND ?=COALESCE((SELECT revision FROM project_channel_routes WHERE id=? AND project_id=p.id),0)\n\t ON CONFLICT(id) DO UPDATE SET role_id=excluded.role_id,revision=revision+1,enabled_at=excluded.enabled_at WHERE project_id=excluded.project_id AND role_id\u003c\u003eexcluded.role_id`",
+        "expression:`INSERT INTO project_reply_grants SELECT r.id,r.revision,(SELECT MAX(version) FROM project_role_versions WHERE project_id=p.id AND id=m.role_id),?,?,(SELECT COALESCE(MAX(rowid),0) FROM project_channel_requests) FROM projects p JOIN project_channel_routes r ON r.project_id=p.id JOIN project_channel_links l ON l.id=r.id JOIN project_team m ON m.project_id=p.id AND m.role_id=r.role_id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND r.id=? AND r.revision=? AND r.role_id=? AND l.account=? AND m.disabled=0 ON CONFLICT(route) DO UPDATE SET revision=excluded.revision,role_version=excluded.role_version,issued=excluded.issued,expires=excluded.expires,after_row=excluded.after_row WHERE project_reply_grants.expires\u003c=? OR project_reply_grants.revision\u003c\u003eexcluded.revision OR project_reply_grants.role_version\u003c\u003eexcluded.role_version`",
+        "expression:`INSERT INTO project_reply_proofs(request,digest,started) SELECT q.id,?,?` + answerRoute + ` JOIN project_channel_requests q ON q.route=r.id AND q.revision=r.revision\n\t WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND m.disabled=0 AND r.id=? AND r.revision=? AND l.account=? AND q.id=? AND q.reply='unknown'`",
+        "expression:`SELECT COALESCE(MAX(g.expires),0) FROM project_reply_grants g JOIN project_channel_routes r ON r.id=g.route AND r.revision=g.revision JOIN projects p ON p.id=r.project_id JOIN project_team m ON m.project_id=p.id AND m.role_id=r.role_id WHERE ` + owned + ` AND p.id=? AND r.id=? AND p.archived=0 AND m.disabled=0 AND g.expires\u003e? AND g.role_version=(SELECT MAX(version) FROM project_role_versions WHERE project_id=p.id AND id=m.role_id)`",
+        "expression:`SELECT EXISTS(SELECT 1 FROM project_channel_requests q JOIN project_channel_routes r ON r.id=q.route AND r.revision=q.revision JOIN projects p ON p.id=r.project_id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND r.role_id=? AND q.id=? AND q.item_id IS NULL AND q.reply='')`",
+        "expression:`SELECT EXISTS(SELECT 1` + answerRoute + ` JOIN project_channel_requests q ON q.route=r.id AND q.revision=r.revision JOIN project_reply_proofs proof ON proof.request=q.id\n\t WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND m.disabled=0 AND r.id=? AND r.revision=? AND l.account=? AND q.id=? AND q.reply='unknown'\n\t AND proof.digest=? AND proof.comment IS NULL AND proof.started BETWEEN ? AND ? AND q.message\u003c\u003e?)`",
+        "expression:`SELECT g.id,g.role_version,g.document,g.digest,g.model,g.profile,g.automatic,g.issued,g.expires,d.name,\n (SELECT COUNT(*) FROM project_answer_attempts WHERE project_id=p.id AND started\u003e?)` + answerRoute + `\n JOIN project_answer_grants g ON g.route=r.id AND g.project_id=p.id AND g.revision=r.revision AND g.role_version=v.version\n JOIN project_materials d ON d.project_id=p.id AND d.id=g.document AND d.digest=g.digest AND d.kind='document'\n WHERE ` + owned + ` AND p.id=? AND r.id=? AND p.archived=0 AND m.disabled=0 AND l.account IS NOT NULL AND g.issued\u003c=? AND g.expires\u003e?`",
+        "expression:`SELECT g.id,g.role_version,g.repository,repo.name,g.baseline,g.worker,g.version,g.policy,g.model,g.profile,g.issued,g.expires,\n (SELECT count(*) FROM project_development_jobs job JOIN project_development_grants prior ON prior.id=job.grant_id WHERE prior.project_id=p.id AND job.started\u003e?)` + developmentRoute + ` WHERE ` + owned + ` AND p.id=? AND r.id=?` + developmentActive",
+        "expression:`SELECT r.role_id,r.revision,q.id,q.message,q.sender,q.address,q.body,q.created,COALESCE(q.item_id,''),q.reply,\n\t CASE WHEN a.request IS NULL THEN '' WHEN a.outbound=1 THEN 'outbound' WHEN a.grant_id\u003c\u003e? THEN 'review' WHEN a.choice\u003e0 THEN 'draft' WHEN a.choice=-1 AND a.started\u003e? THEN 'running' ELSE 'review' END,\n\t MAX(0,COALESCE(a.choice,0)),COALESCE(a.digest,''),COALESCE(a.model,''),EXISTS(SELECT 1 FROM project_reply_proofs proof WHERE proof.request=q.id AND q.reply='unknown'),\n CASE WHEN job.request IS NULL AND q.item_id IS NULL AND q.reply='' AND q.body GLOB '/develop *' AND EXISTS(SELECT 1 FROM project_development_grants pending WHERE pending.id=? AND pending.issued\u003cq.created AND pending.after_row\u003cq.rowid) THEN 'queued'\n WHEN job.request IS NULL THEN '' WHEN job.failed=1 OR job.deadline\u003c=? OR job.grant_id\u003c\u003e? THEN 'review' WHEN q.item_id IS NULL THEN 'starting' ELSE 'bound' END\n FROM projects p JOIN project_channel_routes r ON r.project_id=p.id LEFT JOIN project_channel_requests q ON q.route=r.id AND q.revision=r.revision\n\t LEFT JOIN project_answer_attempts a ON a.request=q.id LEFT JOIN project_development_jobs job ON job.request=q.id\n\t WHERE ` + owned + ` AND p.id=? AND r.id=? ORDER BY q.created DESC`",
+        "expression:`UPDATE project_channel_requests AS q SET reply='dismissed' WHERE id=? AND item_id IS NULL AND reply='' AND EXISTS(SELECT 1 FROM project_channel_routes r JOIN projects p ON p.id=r.project_id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND r.id=? AND q.route=r.id AND r.revision=q.revision)`",
+        "expression:`UPDATE project_channel_requests AS q SET reply='unknown' WHERE q.id=? AND q.reply='' AND EXISTS(\n\t SELECT 1 FROM project_channel_routes r JOIN projects p ON p.id=r.project_id JOIN project_team m ON m.project_id=p.id AND m.role_id=r.role_id\n\t WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND m.disabled=0 AND r.id=? AND r.id=q.route AND r.revision=q.revision\n\t AND (?=0 OR EXISTS(SELECT 1 FROM project_reply_grants g WHERE g.route=r.id AND g.revision=r.revision AND g.expires=? AND g.expires\u003e? AND q.created\u003eg.issued AND q.rowid\u003eg.after_row AND g.role_version=(SELECT MAX(version) FROM project_role_versions WHERE project_id=p.id AND id=m.role_id)))\n\t AND ((? AND q.item_id IS NULL) OR (NOT ? AND EXISTS(SELECT 1 FROM project_work_items i WHERE i.project_id=p.id AND i.role_id=m.role_id AND i.id=q.item_id AND i.accepted_thread IS NOT NULL AND i.accepted_run IS NOT NULL AND i.evidence\u003c\u003e'')))) RETURNING id,message,address,sender`",
+        "expression:schemaV9[table]",
+        "project_answer_attempts",
+        "project_channel_links",
+        "project_channel_requests",
+        "project_channel_routes",
+        "project_development_grants",
+        "project_development_jobs",
+        "project_reply_grants",
+        "project_reply_proofs",
+        "project_role_versions",
+        "project_team",
+        "project_work_items",
+        "projects",
+        "set"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/clone.go",
+      "sha256": "70759c4c597c917c4c59e83585e4c54620917570e50fd28faf250a55eef3bcba",
+      "sink_kinds": [
+        "file",
+        "json_file",
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "user_effect",
+      "data_classes": [
+        "requested Git checkout and project binding receipt"
+      ],
+      "tables": [
+        "expression:`SELECT ` + fields + ` FROM projects WHERE ` + owned + ` AND id=?`",
+        "expression:`SELECT digest FROM project_receipts WHERE ` + owned + ` AND request=?`",
+        "expression:`SELECT digest,project_id FROM project_receipts WHERE ` + owned + ` AND request=?`",
+        "json_each",
+        "or",
+        "project_answer_grants",
+        "project_app_bindings",
+        "project_channel_routes",
+        "project_cloud_resources",
+        "project_connections",
+        "project_development_grants",
+        "project_execution",
+        "project_extensions",
+        "project_materials",
+        "project_receipts",
+        "project_reply_grants",
+        "project_repositories",
+        "project_resource_bindings",
+        "project_resource_guides",
+        "project_role_extensions",
+        "project_role_versions",
+        "project_sources",
+        "project_team",
+        "project_worker_runs",
+        "projects",
+        "set"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "change.AgentPlugins",
+        "change.MCPConnections",
+        "change.Skills",
+        "change.WorkerAgents",
+        "current.AgentPlugins",
+        "current.MCPConnections",
+        "current.Skills",
+        "identity",
+        "policy"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/connections.go",
+      "sha256": "2a24bd2bbf8af8b0ebe5121e01ad8167d74fc24ae1bd7764d3fa392640aa3f49",
+      "sink_kinds": [
+        "file",
+        "json_file",
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_configuration",
+      "data_classes": [
+        "sealed connection credentials, verification facts and cross-project references"
+      ],
+      "tables": [
+        "expression:`DELETE FROM project_cloud_resources WHERE id=? AND ` + owned + ` AND NOT EXISTS(SELECT 1 FROM project_resource_bindings WHERE resource_owner='cloud' AND resource_id=?)`",
+        "expression:`SELECT archived FROM projects WHERE ` + owned + ` AND id=?`",
+        "expression:`SELECT digest FROM project_receipts WHERE ` + owned + ` AND request=?`",
+        "expression:`SELECT driver,target,sealed FROM project_connections JOIN project_cloud_resources USING(id) JOIN project_resource_bindings ON resource_id=id AND resource_owner='cloud' WHERE project_id=? AND id=? AND ` + owned",
+        "expression:`SELECT revision FROM projects WHERE id=? AND ` + owned + ` AND archived=0`",
+        "expression:`UPDATE projects SET revision=revision+1,updated=? WHERE id=? AND ` + owned + ` AND revision=? AND archived=0`",
+        "expression:schema[\"project_connections\"]",
+        "project_channel_accounts",
+        "project_cloud_resources",
+        "project_connections",
+        "project_receipts",
+        "project_resource_bindings",
+        "projects"
+      ],
+      "codecs": [
+        "encoding/json.Marshal",
+        "encoding/json.NewEncoder"
+      ],
+      "dtos": [
+        "[]any{\"project-connection\", project, input}",
+        "[]string{\"project-connection-v1\", owner.Namespace, owner.Environment, owner.User, id, driver}",
+        "config"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/deliveries.go",
+      "sha256": "d5d98231e05d05c1ec0ffecad4811a60a0a4b9158929cc5503b3ce67bf892140",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_coordination",
+      "data_classes": [
+        "development brief, allowed Worker choices and admission"
+      ],
+      "tables": [
+        "expression:`INSERT INTO project_work_items(id,project_id,role_id,repository_id,goal,criteria,created) SELECT ?,p.id,t.role_id,?,?,?,? FROM projects p JOIN project_threads t ON t.project_id=p.id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND t.role_id=? AND t.thread_id=? AND (?='' OR EXISTS(SELECT 1 FROM project_repositories WHERE project_id=p.id AND id=?)) AND NOT EXISTS(SELECT 1 FROM project_work_threads WHERE thread_id=t.thread_id) AND NOT EXISTS(SELECT 1 FROM project_worker_runs WHERE thread_id=t.thread_id)`",
+        "expression:`SELECT g.id,g.project_id,g.role,g.role_version,g.repository,g.baseline,g.worker,g.version,g.policy,g.model,g.profile,q.body,job.deadline` + developmentRoute + `\n JOIN project_development_jobs job ON job.grant_id=g.id JOIN project_channel_requests q ON q.id=job.request AND q.route=g.route AND q.revision=g.revision\n LEFT JOIN project_deliveries d ON d.item_id=q.item_id\n WHERE ` + owned + developmentActive + ` AND job.failed=0 AND job.request=? AND job.deadline\u003e? AND q.reply='' AND EXISTS(SELECT 1 FROM json_each(l.plan,'$.Users') WHERE value=q.sender)\n AND ((?='' AND q.item_id IS NULL) OR d.origin=?)`",
+        "expression:`UPDATE project_deliveries SET admission=? WHERE origin=? AND admission=? AND EXISTS(SELECT 1 FROM project_work_items i JOIN projects p ON p.id=i.project_id JOIN project_team m ON m.project_id=p.id AND m.role_id=i.role_id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND m.disabled=0 AND i.id=project_deliveries.item_id)`",
+        "expression:itemSelect + ` AND i.id=(SELECT item_id FROM project_deliveries WHERE origin=?)`",
+        "expression:schema[\"project_deliveries\"]",
+        "project_channel_requests",
+        "project_channel_routes",
+        "project_deliveries",
+        "project_delivery_scopes",
+        "project_role_extensions",
+        "project_role_versions",
+        "project_team",
+        "project_thread_intents",
+        "project_threads",
+        "project_work_items",
+        "project_work_threads",
+        "projects"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "delivery.Workers"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/delivery_scope.go",
+      "sha256": "76b6647bf5d5029efd69088ab95516b239e48a088a983155cd96e41aeeae70a6",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_coordination",
+      "data_classes": [
+        "checkout and Worker scope, independent verification evidence and patch application receipts"
+      ],
+      "tables": [
+        "expression:`INSERT INTO project_patch_receipts SELECT e.run_id,'unknown',? FROM project_work_items i JOIN projects p ON p.id=i.project_id JOIN project_delivery_scopes s ON s.item_id=i.id JOIN project_delivery_evidence e ON e.run_id=i.accepted_run JOIN project_repositories r ON r.id=i.repository_id AND r.project_id=p.id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND i.id=? AND i.accepted_thread IS NOT NULL AND e.run_id=? AND e.digest=? AND e.exit_code=0 AND s.baseline=? AND r.id=? AND r.path=? ON CONFLICT DO NOTHING`",
+        "expression:`SELECT e.run_id,e.patch,e.digest,e.command,e.output,e.exit_code,COALESCE(receipt.status,''),COALESCE(h.edit_id,''),COALESCE(h.patch,''),COALESCE(h.digest,'') FROM project_work_items i JOIN projects p ON p.id=i.project_id JOIN project_delivery_evidence e ON e.run_id=(SELECT run_id FROM project_work_attempts WHERE item_id=i.id ORDER BY rowid DESC LIMIT 1) LEFT JOIN project_patch_receipts receipt ON receipt.run_id=e.run_id LEFT JOIN project_handoffs h ON h.run_id=e.run_id WHERE ` + owned + ` AND p.id=? AND i.id=?`",
+        "expression:schema[name]",
+        "project_channel_requests",
+        "project_deliveries",
+        "project_delivery_evidence",
+        "project_delivery_scopes",
+        "project_handoffs",
+        "project_patch_receipts",
+        "project_repositories",
+        "project_threads",
+        "project_work_attempts",
+        "project_work_items",
+        "project_work_threads",
+        "project_worker_runs",
+        "projects"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/execution.go",
+      "sha256": "d3f998ab73a28c5c84f5a885ae653dfb9ff741f7f3da8cbf6e94c9ed74fd9915",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_configuration",
+      "data_classes": [
+        "project Worker preferences and versioned execution limits"
+      ],
+      "tables": [
+        "expression:`SELECT archived FROM projects WHERE ` + owned + ` AND id=?`",
+        "expression:schema[table]",
+        "json_each",
+        "project_execution",
+        "project_patch_receipts",
+        "project_reply_grants",
+        "project_role_extensions",
+        "project_team",
+        "project_work_progress",
+        "project_worker_runs",
+        "set"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "policy"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/extensions.go",
+      "sha256": "aaf44cae2a70475039b65c1723f9f975d4ce6643e3b6a64fe87f3daab3d20ad4",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_configuration",
+      "data_classes": [
+        "project skill, MCP, plugin and resource guide selections"
+      ],
+      "tables": [
+        "expression:schema[name]",
+        "project_cloud_resources",
+        "project_connections",
+        "project_extensions",
+        "project_resource_bindings",
+        "project_resource_guides",
+        "projects",
+        "set"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "current.AgentPlugins",
+        "current.MCPConnections",
+        "current.Skills"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/handoff.go",
+      "sha256": "e8afc774724ad652b4b3af30292e3f137f859a58359d83d792a6e4a3a61825bb",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_coordination",
+      "data_classes": [
+        "owner edit claims, returned patches and renewal receipts"
+      ],
+      "tables": [
+        "expression:`DELETE FROM project_handoffs` + scope + `)`",
+        "expression:`INSERT INTO project_handoffs(run_id,edit_id,started)\n\t SELECT w.id,?,? FROM projects p JOIN project_work_items i ON i.project_id=p.id JOIN project_delivery_scopes s ON s.item_id=i.id\n\t JOIN project_worker_runs w ON w.id=(SELECT run_id FROM project_work_attempts WHERE item_id=i.id ORDER BY rowid DESC LIMIT 1)\n\t JOIN project_delivery_evidence e ON e.run_id=w.id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND i.id=? AND i.accepted_thread IS NULL\n\t AND w.id=? AND w.ended\u003e0 AND w.status IN ('interrupted','cancelled','failed') AND e.digest=? AND e.patch!='' ON CONFLICT DO NOTHING`",
+        "expression:`UPDATE project_handoffs SET returned=?,generation=?,patch=?,digest=?` + scope + ` AND p.archived=0)`",
+        "expression:itemSelect + ` AND i.id=? AND p.archived=0`",
+        "expression:schema[\"project_handoffs\"]",
+        "expression:schema[\"project_scope_renewals\"]",
+        "json_each",
+        "project_delivery_evidence",
+        "project_delivery_scopes",
+        "project_execution",
+        "project_handoffs",
+        "project_role_extensions",
+        "project_scope_renewals",
+        "project_team",
+        "project_work_attempts",
+        "project_work_items",
+        "project_worker_runs",
+        "projects"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/material_upload.go",
+      "sha256": "678911ebb3f156b4ec91edc82beeb409c4f5c98bb5cff8f0a6ff2d9774b4cde3",
+      "sink_kinds": [
+        "file",
+        "json_file",
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_resource",
+      "data_classes": [
+        "owner material staging, upload integrity and final registration"
+      ],
+      "tables": [
+        "expression:`SELECT ` + fields + ` FROM projects WHERE ` + owned + ` AND id=?`",
+        "expression:`SELECT archived FROM projects WHERE ` + owned + ` AND id=?`",
+        "expression:`SELECT digest,project_id FROM project_receipts WHERE ` + owned + ` AND request=?`",
+        "json_each",
+        "or",
+        "project_answer_grants",
+        "project_app_bindings",
+        "project_channel_routes",
+        "project_cloud_resources",
+        "project_connections",
+        "project_development_grants",
+        "project_execution",
+        "project_extensions",
+        "project_materials",
+        "project_receipts",
+        "project_reply_grants",
+        "project_repositories",
+        "project_resource_bindings",
+        "project_resource_guides",
+        "project_role_extensions",
+        "project_role_versions",
+        "project_sources",
+        "project_team",
+        "project_worker_runs",
+        "projects",
+        "set"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "change.AgentPlugins",
+        "change.MCPConnections",
+        "change.Skills",
+        "change.WorkerAgents",
+        "current.AgentPlugins",
+        "current.MCPConnections",
+        "current.Skills",
+        "identity",
+        "policy"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/materials.go",
+      "sha256": "e4f8bba136d113f586effc6becd253a6a1510ea9c6737b8e91fc476adf7a8e2a",
+      "sink_kinds": [
+        "file",
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_resource",
+      "data_classes": [
+        "project document and file content under the material owner"
+      ],
+      "tables": [
+        "expression:`SELECT EXISTS(SELECT 1 FROM project_materials m JOIN projects p ON p.id=m.project_id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND m.id=? AND m.digest=?)`",
+        "expression:`SELECT archived FROM projects WHERE ` + owned + ` AND id=?`",
+        "expression:`SELECT m.id,m.kind,m.name,m.address,m.digest,m.size FROM project_materials m JOIN projects p ON p.id=m.project_id WHERE ` + owned + ` AND p.id=? AND m.id=?`",
+        "project_materials",
+        "project_sources",
+        "projects"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/sources.go",
+      "sha256": "ccfe80a76f6119ad62275570cb233d497f369770181bfc600f6e8dd14da9023f",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_resource",
+      "data_classes": [
+        "material references and shared infrastructure inventory"
+      ],
+      "tables": [
+        "expression:schema[table]",
+        "or",
+        "project_cloud_resources",
+        "project_connections",
+        "project_materials",
+        "project_resource_bindings",
+        "project_resource_guides",
+        "project_sources",
+        "set"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/store.go",
+      "sha256": "0ed7114053236a034fdb29f8c0f1c41f01eb75005772707493d1e3e5c5f00c18",
+      "sink_kinds": [
+        "file",
+        "json_file",
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_resource",
+      "data_classes": [
+        "project schema, owner-scoped roles, repositories, assets, bindings and mutation receipts"
+      ],
+      "tables": [
+        "__redeven_db_meta",
+        "expression:`SELECT ` + fields + ` FROM projects WHERE ` + owned + ` AND id=?`",
+        "expression:`SELECT ` + fields + ` FROM projects WHERE ` + owned + ` ORDER BY archived,updated DESC,id`",
+        "expression:`SELECT archived FROM projects WHERE ` + owned + ` AND id=?`",
+        "expression:`SELECT b.plugin_instance_id,b.added_at FROM projects p JOIN project_app_bindings b ON b.project_id=p.id WHERE ` + owned + ` AND p.id=? ORDER BY b.added_at,b.plugin_instance_id`",
+        "expression:`SELECT digest,project_id FROM project_receipts WHERE ` + owned + ` AND request=?`",
+        "expression:`SELECT p.` + strings.ReplaceAll(fields, \",\", \",p.\") + ` FROM projects p JOIN project_app_bindings b ON b.project_id=p.id WHERE p.namespace=? AND p.environment=? AND p.actor=? AND b.plugin_instance_id=? ORDER BY p.archived,p.updated DESC,p.id`",
+        "expression:`SELECT p.` + strings.ReplaceAll(fields, \",\", \",p.\") + ` FROM projects p JOIN project_resource_bindings b ON b.project_id=p.id WHERE p.namespace=? AND p.environment=? AND p.actor=? AND b.resource_owner=? AND b.resource_id=? ORDER BY p.archived,p.updated DESC,p.id`",
+        "expression:appBindingsSchema",
+        "expression:resourceBindingsSchema",
+        "expression:resourceProjectIndexSchema",
+        "expression:roleExtensionsSchema",
+        "expression:schemaV9[table]",
+        "expression:schema[\"project_answer_attempts\"]",
+        "expression:schema[\"project_answer_grants\"]",
+        "expression:schema[\"project_assignment_reports\"]",
+        "expression:schema[\"project_children_by_parent\"]",
+        "expression:schema[\"project_connections\"]",
+        "expression:schema[\"project_deliveries\"]",
+        "expression:schema[\"project_development_grants\"]",
+        "expression:schema[\"project_development_jobs\"]",
+        "expression:schema[\"project_handoffs\"]",
+        "expression:schema[\"project_reply_proofs\"]",
+        "expression:schema[\"project_scope_renewals\"]",
+        "expression:schema[\"project_work_children\"]",
+        "expression:schema[name]",
+        "expression:schema[table]",
+        "expression:teamSchema[name]",
+        "expression:workItemSchema[name]",
+        "expression:workerInboxIndex",
+        "expression:workerRunsSchema",
+        "json_each",
+        "or",
+        "project_answer_grants",
+        "project_app_bindings",
+        "project_channel_routes",
+        "project_cloud_resources",
+        "project_connections",
+        "project_development_grants",
+        "project_execution",
+        "project_extensions",
+        "project_materials",
+        "project_receipts",
+        "project_reply_grants",
+        "project_repositories",
+        "project_resource_bindings",
+        "project_resource_guides",
+        "project_role_extensions",
+        "project_role_versions",
+        "project_sources",
+        "project_team",
+        "project_thread_intents",
+        "project_threads",
+        "project_worker_runs",
+        "projects",
+        "set",
+        "sqlite_master"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "change.AgentPlugins",
+        "change.MCPConnections",
+        "change.Skills",
+        "change.WorkerAgents",
+        "current.AgentPlugins",
+        "current.MCPConnections",
+        "current.Skills",
+        "identity",
+        "policy"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/team.go",
+      "sha256": "9b93d95a21dddb4cff9ed5bf59dd1ca1e0206c7bf3bc78d85237c137817f26fa",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_coordination",
+      "data_classes": [
+        "role membership, assignments, decision notes and dependency references"
+      ],
+      "tables": [
+        "expression:`INSERT INTO project_decisions(project_id,request,thread_id,note,created) SELECT p.id,?,t.thread_id,?,? FROM projects p JOIN project_threads t ON t.project_id=p.id JOIN project_team m ON m.project_id=p.id AND m.role_id=t.role_id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND m.manager=1 AND t.thread_id=? ON CONFLICT(project_id,request) DO UPDATE SET note=excluded.note WHERE thread_id=excluded.thread_id AND note=excluded.note`",
+        "expression:`INSERT INTO project_work_items(id,project_id,role_id,repository_id,goal,criteria,created) SELECT ?,p.id,t.role_id,?,?,?,? FROM projects p JOIN project_threads t ON t.project_id=p.id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND t.role_id=? AND t.thread_id=? AND (?='' OR EXISTS(SELECT 1 FROM project_repositories WHERE project_id=p.id AND id=?)) AND NOT EXISTS(SELECT 1 FROM project_work_threads WHERE thread_id=t.thread_id) AND NOT EXISTS(SELECT 1 FROM project_worker_runs WHERE thread_id=t.thread_id)`",
+        "expression:`SELECT d.thread_id,d.note,d.created FROM project_decisions d JOIN projects p ON p.id=d.project_id WHERE ` + owned + ` AND p.id=? ORDER BY d.created DESC,d.rowid DESC LIMIT ? OFFSET ?`",
+        "expression:`UPDATE project_work_items AS i SET accepted_run=NULLIF(?,''),accepted_thread=?,evidence=? WHERE id=? AND project_id=? AND accepted_thread IS NULL AND EXISTS(SELECT 1 FROM projects p JOIN project_threads t ON t.project_id=p.id JOIN project_team m ON m.project_id=p.id AND m.role_id=t.role_id WHERE ` + owned + ` AND p.id=i.project_id AND p.archived=0 AND t.thread_id=? AND m.manager=1) AND (?\u003c\u003e'' OR EXISTS(SELECT 1 FROM project_assignment_reports WHERE item_id=i.id) OR NOT EXISTS(SELECT 1 FROM project_assignments WHERE item_id=i.id AND (status\u003c\u003e'completed' OR trim(summary)='')))` + acceptLatestAttempt",
+        "expression:`UPDATE project_work_items AS i SET goal=?,criteria=? WHERE project_id=? AND id=? AND accepted_thread IS NULL AND NOT EXISTS(SELECT 1 FROM project_work_attempts WHERE item_id=i.id) AND NOT EXISTS(SELECT 1 FROM project_assignments WHERE item_id=i.id) AND NOT EXISTS(SELECT 1 FROM project_work_children WHERE parent=i.id) AND NOT EXISTS(SELECT 1 FROM project_deliveries WHERE item_id=i.id) AND EXISTS(SELECT 1 FROM projects p JOIN project_threads t ON t.project_id=p.id JOIN project_team m ON m.project_id=p.id AND m.role_id=t.role_id WHERE ` + owned + ` AND p.id=i.project_id AND p.revision=? AND p.archived=0 AND t.thread_id=? AND m.manager=1)`",
+        "expression:teamSchema[name]",
+        "project_assignment_reports",
+        "project_assignments",
+        "project_decisions",
+        "project_deliveries",
+        "project_role_extensions",
+        "project_role_versions",
+        "project_team",
+        "project_thread_intents",
+        "project_threads",
+        "project_work_attempts",
+        "project_work_children",
+        "project_work_items",
+        "project_work_progress",
+        "project_work_threads",
+        "projects",
+        "set"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "assignment.Dependencies"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/threads.go",
+      "sha256": "fb5a60269a19a27960360ff738dce5806cb3af2809f8af9dcc54b14352e402a1",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_coordination",
+      "data_classes": [
+        "project-to-role conversation membership and creation intents"
+      ],
+      "tables": [
+        "expression:`INSERT INTO project_thread_intents(namespace,environment,actor,request,digest,project_id,role_id,role_version,created) SELECT ?,?,?,?,?,p.id,v.id,v.version,? FROM projects p JOIN project_role_versions v ON v.project_id=p.id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND v.id=? AND v.version=?`",
+        "expression:`INSERT INTO project_work_items(id,project_id,role_id,repository_id,goal,criteria,created) SELECT ?,p.id,t.role_id,?,?,?,? FROM projects p JOIN project_threads t ON t.project_id=p.id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND t.role_id=? AND t.thread_id=? AND (?='' OR EXISTS(SELECT 1 FROM project_repositories WHERE project_id=p.id AND id=?)) AND NOT EXISTS(SELECT 1 FROM project_work_threads WHERE thread_id=t.thread_id) AND NOT EXISTS(SELECT 1 FROM project_worker_runs WHERE thread_id=t.thread_id)`",
+        "expression:`SELECT 1 FROM project_repositories r JOIN projects p ON p.id=r.project_id WHERE ` + owned + ` AND p.id=? AND r.path=?`",
+        "expression:`SELECT COALESCE((SELECT item_id FROM project_work_intents WHERE ` + owned + ` AND request=?),'')`",
+        "expression:`SELECT ` + fields + ` FROM projects WHERE ` + owned + ` AND id=?`",
+        "expression:`SELECT archived FROM projects WHERE ` + owned + ` AND id=?`",
+        "expression:`SELECT digest,project_id,role_id,role_version FROM project_thread_intents WHERE ` + owned + ` AND request=?`",
+        "expression:`SELECT g.id,g.project_id,g.role,g.role_version,g.repository,g.baseline,g.worker,g.version,g.policy,g.model,g.profile,q.body,job.deadline` + developmentRoute + `\n JOIN project_development_jobs job ON job.grant_id=g.id JOIN project_channel_requests q ON q.id=job.request AND q.route=g.route AND q.revision=g.revision\n LEFT JOIN project_deliveries d ON d.item_id=q.item_id\n WHERE ` + owned + developmentActive + ` AND job.failed=0 AND job.request=? AND job.deadline\u003e? AND q.reply='' AND EXISTS(SELECT 1 FROM json_each(l.plan,'$.Users') WHERE value=q.sender)\n AND ((?='' AND q.item_id IS NULL) OR d.origin=?)`",
+        "expression:`SELECT item_id FROM project_work_intents WHERE ` + owned + ` AND request=?`",
+        "expression:`SELECT project_id,role_id,role_version,thread_id FROM project_thread_intents WHERE ` + owned + ` AND request=?`",
+        "expression:`SELECT v.id,v.name,v.soul,v.version,e.skills,e.mcp_connections,e.agent_plugins,e.worker_agents,t.manager,t.disabled,t.avatar FROM projects p JOIN project_role_versions v ON v.project_id=p.id JOIN project_role_extensions e ON e.project_id=v.project_id AND e.role_id=v.id AND e.version=v.version JOIN project_team t ON t.project_id=p.id AND t.role_id=v.id WHERE ` + owned + ` AND p.id=? AND v.id=? AND v.version=?`",
+        "expression:`UPDATE project_thread_intents SET thread_id=COALESCE(thread_id,?) WHERE ` + owned + ` AND request=?`",
+        "expression:query",
+        "expression:threadSelect + `pt.thread_id IN (` + strings.Join(placeholders, \",\") + \")\"",
+        "expression:threadSelect + owned + ` AND pt.project_id=? ORDER BY pt.created DESC,pt.thread_id`",
+        "expression:threadSelect + owned + ` AND pt.thread_id=?`",
+        "project_assignments",
+        "project_channel_requests",
+        "project_channel_routes",
+        "project_deliveries",
+        "project_delivery_scopes",
+        "project_extensions",
+        "project_repositories",
+        "project_role_extensions",
+        "project_role_versions",
+        "project_team",
+        "project_thread_intents",
+        "project_threads",
+        "project_work_attempts",
+        "project_work_children",
+        "project_work_intents",
+        "project_work_items",
+        "project_work_progress",
+        "project_work_threads",
+        "projects",
+        "set"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "assignment.Dependencies",
+        "cursor",
+        "delivery.Workers"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/work_groups.go",
+      "sha256": "8aa821d0d6ffb29f7a7f9b44166252bae0f0b4907ff821b90406bae7a4df2937",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_coordination",
+      "data_classes": [
+        "parent and child work links and specialist reports"
+      ],
+      "tables": [
+        "expression:`INSERT INTO project_assignment_reports(item_id,thread_id,summary,created)\n SELECT i.id,b.thread_id,?,? FROM project_work_threads b JOIN project_work_items i ON i.id=b.item_id\n JOIN project_assignments a ON a.item_id=i.id JOIN projects p ON p.id=i.project_id\n JOIN project_team member ON member.project_id=p.id AND member.role_id=i.role_id\n WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND member.disabled=0 AND member.manager=0\n AND i.role_id=? AND b.thread_id=? AND i.accepted_thread IS NULL AND a.status NOT IN ('pending','running')\n AND (a.status \u003c\u003e 'completed' OR trim(a.summary)='')\n AND NOT EXISTS(SELECT 1 FROM project_work_attempts WHERE item_id=i.id)\n ON CONFLICT(item_id) DO UPDATE SET summary=excluded.summary WHERE thread_id=excluded.thread_id AND summary=excluded.summary`",
+        "expression:schema[\"project_assignment_reports\"]",
+        "expression:schema[\"project_children_by_parent\"]",
+        "expression:schema[\"project_work_children\"]",
+        "project_assignment_reports",
+        "project_assignments",
+        "project_deliveries",
+        "project_team",
+        "project_threads",
+        "project_work_attempts",
+        "project_work_children",
+        "project_work_items",
+        "project_work_threads",
+        "projects",
+        "set"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/work_items.go",
+      "sha256": "42c90cfe443ef1ff21742cc30750a5f86822ebe66bf563e7b38ec1fc725d6f7c",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_coordination",
+      "data_classes": [
+        "role work goals, review evidence and work-to-conversation bindings"
+      ],
+      "tables": [
+        "expression:`INSERT INTO project_work_items(id,project_id,role_id,repository_id,goal,criteria,created) SELECT ?,p.id,t.role_id,?,?,?,? FROM projects p JOIN project_threads t ON t.project_id=p.id WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND t.role_id=? AND t.thread_id=? AND (?='' OR EXISTS(SELECT 1 FROM project_repositories WHERE project_id=p.id AND id=?)) AND NOT EXISTS(SELECT 1 FROM project_work_threads WHERE thread_id=t.thread_id) AND NOT EXISTS(SELECT 1 FROM project_worker_runs WHERE thread_id=t.thread_id)`",
+        "expression:`SELECT archived FROM projects WHERE ` + owned + ` AND id=?`",
+        "expression:`UPDATE project_work_attempts AS a SET reviewed_seq=MAX(reviewed_seq,?) WHERE run_id=? AND EXISTS(SELECT 1 FROM project_work_threads b JOIN project_work_items i ON i.id=b.item_id JOIN projects p ON p.id=i.project_id WHERE ` + owned + ` AND p.id=? AND i.role_id=? AND b.thread_id=? AND b.item_id=a.item_id)`",
+        "expression:`UPDATE project_work_items AS i SET accepted_run=NULLIF(?,''),accepted_thread=?,evidence=? WHERE accepted_thread IS NULL AND project_id=? AND role_id=? AND EXISTS(SELECT 1 FROM projects p JOIN project_team m ON m.project_id=p.id AND m.role_id=i.role_id WHERE ` + owned + ` AND p.id=i.project_id AND p.archived=0 AND m.disabled=0) AND id=(SELECT item_id FROM project_work_threads WHERE thread_id=?) AND (?\u003c\u003e'' OR NOT EXISTS(SELECT 1 FROM project_assignments WHERE item_id=i.id))` + acceptLatestAttempt",
+        "expression:itemSelect + ` AND i.id=? AND p.archived=0`",
+        "expression:itemSelect + ` AND i.id=?`",
+        "expression:itemSelect + ` AND i.role_id=? AND i.id=(SELECT item_id FROM project_work_threads WHERE thread_id=?)`",
+        "expression:itemSelect + ` AND i.role_id=? AND i.id=?`",
+        "expression:itemSelect + ` ORDER BY i.accepted_thread IS NOT NULL,i.created DESC,i.id`",
+        "expression:workItemSchema[name]",
+        "project_assignment_reports",
+        "project_assignments",
+        "project_deliveries",
+        "project_delivery_evidence",
+        "project_delivery_scopes",
+        "project_handoffs",
+        "project_repositories",
+        "project_team",
+        "project_threads",
+        "project_work_attempts",
+        "project_work_intents",
+        "project_work_items",
+        "project_work_progress",
+        "project_work_threads",
+        "project_worker_runs",
+        "projects",
+        "set",
+        "string"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+    },
+    {
+      "path": "internal/projects/workers.go",
+      "sha256": "ec79b8ccecefcce84226504601e5cf7b1be27546948402ee5fa353c8fc8a9980",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven projects",
+      "authority": "product_coordination",
+      "data_classes": [
+        "external CLI assignment records, attempts, receipt and acceptance references"
+      ],
+      "tables": [
+        "expression:`INSERT INTO project_worker_runs(id,project_id,role_id,thread_id,turn_id,run_id,call_id,worker_id,cli_version,cwd,task,status,started) SELECT ?,p.id,t.role_id,t.thread_id,?,?,?,?,?,?,?,'accepted',? FROM projects p JOIN project_threads t ON t.project_id=p.id JOIN project_role_extensions e ON e.project_id=p.id AND e.role_id=t.role_id AND e.version=t.role_version WHERE ` + owned + ` AND p.id=? AND p.archived=0 AND t.role_id=? AND t.thread_id=? AND EXISTS(SELECT 1 FROM project_repositories WHERE project_id=p.id AND path=? AND id=?) AND EXISTS(SELECT 1 FROM json_each(e.worker_agents) WHERE value=?) AND EXISTS(SELECT 1 FROM json_each((SELECT worker_agents FROM project_role_extensions WHERE project_id=p.id AND role_id=t.role_id ORDER BY version DESC LIMIT 1)) WHERE value=?) ON CONFLICT DO NOTHING`",
+        "expression:`SELECT archived FROM projects WHERE ` + owned + ` AND id=?`",
+        "expression:`SELECT g.id,g.project_id,g.role,g.role_version,g.repository,g.baseline,g.worker,g.version,g.policy,g.model,g.profile,q.body,job.deadline` + developmentRoute + `\n JOIN project_development_jobs job ON job.grant_id=g.id JOIN project_channel_requests q ON q.id=job.request AND q.route=g.route AND q.revision=g.revision\n LEFT JOIN project_deliveries d ON d.item_id=q.item_id\n WHERE ` + owned + developmentActive + ` AND job.failed=0 AND job.request=? AND job.deadline\u003e? AND q.reply='' AND EXISTS(SELECT 1 FROM json_each(l.plan,'$.Users') WHERE value=q.sender)\n AND ((?='' AND q.item_id IS NULL) OR d.origin=?)`",
+        "expression:`SELECT r.id,r.name,r.path FROM project_repositories r JOIN projects p ON p.id=r.project_id WHERE ` + owned + ` AND p.id=? AND p.archived=0 ORDER BY r.name,r.id`",
+        "expression:`SELECT w.id,p.id,w.role_id,w.thread_id,w.worker_id,substr(w.task,1,200),w.status,w.notice,w.started,COALESCE(i.repository_id,r.id,''),COALESCE(a.item_id,''),COALESCE(a.predecessor,''),w.ack_thread!='' FROM projects p JOIN project_worker_runs w ON w.project_id=p.id LEFT JOIN project_work_attempts a ON a.run_id=w.id LEFT JOIN project_work_items i ON i.id=a.item_id LEFT JOIN project_repositories r ON r.project_id=p.id AND r.path=w.cwd WHERE ` + owned + ` AND p.id=? AND ` + condition",
+        "expression:`UPDATE project_worker_runs AS w SET ack_thread=CASE WHEN ack_thread='' THEN ? ELSE ack_thread END WHERE id=? AND project_id=? AND role_id=? AND ended\u003e0 AND EXISTS(SELECT 1 FROM projects p JOIN project_threads t ON t.project_id=p.id LEFT JOIN project_work_attempts a ON a.run_id=w.id WHERE ` + owned + ` AND p.id=? AND t.thread_id=? AND t.role_id=? AND ` + workerVisible + `)`",
+        "expression:workerInboxIndex",
+        "expression:workerRunsSchema",
+        "json_each",
+        "project_assignment_reports",
+        "project_assignments",
+        "project_channel_requests",
+        "project_deliveries",
+        "project_delivery_scopes",
+        "project_development_jobs",
+        "project_execution",
+        "project_handoffs",
+        "project_repositories",
+        "project_role_extensions",
+        "project_scope_renewals",
+        "project_team",
+        "project_threads",
+        "project_work_attempts",
+        "project_work_items",
+        "project_work_threads",
+        "project_worker_runs",
+        "projects"
+      ],
+      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/runtimegateway/envprofiles/store.go",
@@ -2056,6 +3231,127 @@
         "sf"
       ],
       "review_note": "Reviewed durable product state; canonical Agent lifecycle data is excluded."
+    },
+    {
+      "path": "internal/settings_ui/src/settingsSession.ts",
+      "sha256": "ddae9c9f8ad1837b2840ae466b1ebab587e99751ce677eefefeeece00f35f33a",
+      "sink_kinds": [
+        "web_storage"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven settings_ui",
+      "authority": "browser_ui_preference",
+      "data_classes": [
+        "tab-local settings open marker"
+      ],
+      "keys": [
+        "expression:id"
+      ],
+      "review_note": "Scope: tab-local settings open marker. No canonical Flower history is written here."
+    },
+    {
+      "path": "internal/terminal/group_catalog.go",
+      "sha256": "6c5d83c28b4c20b98ae82df780b68e829cabf140e23d4bb496a332eaa97ad809",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven terminal",
+      "authority": "product_resource",
+      "data_classes": [
+        "terminal group metadata, ordering and project membership"
+      ],
+      "tables": [
+        "expression:`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, ` + projectColumn + ` FROM terminal_groups`",
+        "expression:`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, agent_preview, legacy_name, ` + namingColumn + `, ` + shellColumns + `, ` + projectColumn + ` FROM terminal_groups ORDER BY sort_order, lower(name), group_id`",
+        "terminal_group_catalog",
+        "terminal_groups"
+      ],
+      "review_note": "Scope: terminal group metadata, ordering and project membership. No canonical Flower history is written here."
+    },
+    {
+      "path": "internal/terminal/group_catalog_schema.go",
+      "sha256": "93543dbf4c4f9589b05466426e3356bad205d853b0c83262f583f7ff8ee3a7bb",
+      "sink_kinds": [
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven terminal",
+      "authority": "product_resource",
+      "data_classes": [
+        "terminal catalog schema lineage and scoped uniqueness"
+      ],
+      "tables": [
+        "expression:`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, ` + projectColumn + ` FROM terminal_groups`",
+        "expression:`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, agent_preview, legacy_name, ` + namingColumn + `, ` + shellColumns + `, ` + projectColumn + ` FROM terminal_groups ORDER BY sort_order, lower(name), group_id`",
+        "terminal_group_catalog",
+        "terminal_groups"
+      ],
+      "review_note": "Scope: terminal catalog schema lineage and scoped uniqueness. No canonical Flower history is written here."
+    },
+    {
+      "path": "internal/terminal/groups.go",
+      "sha256": "f8dd62df219e4453e9959ec9983a6c28ffb79806fb0a2cdbdcca097f684c4d6b",
+      "sink_kinds": [
+        "file",
+        "json_file",
+        "sqlite"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven terminal",
+      "authority": "product_resource",
+      "data_classes": [
+        "scoped terminal group operations and layout changes"
+      ],
+      "tables": [
+        "expression:`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, ` + projectColumn + ` FROM terminal_groups`",
+        "expression:`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, agent_preview, legacy_name, ` + namingColumn + `, ` + shellColumns + `, ` + projectColumn + ` FROM terminal_groups ORDER BY sort_order, lower(name), group_id`",
+        "is",
+        "terminal_group_catalog",
+        "terminal_groups"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "payload",
+        "value"
+      ],
+      "review_note": "Scope: scoped terminal group operations and layout changes. No canonical Flower history is written here."
+    },
+    {
+      "path": "internal/terminal/manager.go",
+      "sha256": "43cfb906f13514b7733cfa7c106662bf3c60f4b31584792ee6dfcf259c2365cc",
+      "sink_kinds": [
+        "file",
+        "json_file"
+      ],
+      "review_status": "reviewed",
+      "owner": "redeven terminal",
+      "authority": "product_resource",
+      "data_classes": [
+        "terminal session ownership, transport frames and lifecycle events"
+      ],
+      "tables": [
+        "is",
+        "notification",
+        "the",
+        "to"
+      ],
+      "codecs": [
+        "encoding/json.Marshal"
+      ],
+      "dtos": [
+        "append(entries, entry)",
+        "chunk",
+        "current.payload",
+        "dir",
+        "inline",
+        "map[string][]string{\"plugin\": {plugin}}",
+        "payload",
+        "value"
+      ],
+      "review_note": "Scope: terminal session ownership, transport frames and lifecycle events. No canonical Flower history is written here."
     },
     {
       "path": "internal/threadreadstate/schema.go",
