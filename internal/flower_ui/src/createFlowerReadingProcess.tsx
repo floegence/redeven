@@ -72,10 +72,24 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
   const placement = createMemo(() => {
     session.revision();
     const process = activeProcess(), rows = rootRows(), owner = session.current();
-    const rest = unsettledEntries().filter(entry => entry.type !== 'message' || entry.message.role !== 'assistant'
-      || !liveText().has(JSON.stringify([entry.message.turn_id, entry.message.run_id, entry.message.id])));
-    const owned: Extract<FlowerTimelineEntry, { type: 'message' }>[] = [];
-    if (!owner || !process || owner.document.hasMore(process.key, 'after')) return { owned, rest };
+    type Message = Extract<FlowerTimelineEntry, { type: 'message' }>;
+    const owned: Message[] = [];
+    let pendingAnswers: Map<string, Message[]> | undefined;
+    const rest = unsettledEntries().filter(entry => {
+      if (entry.type !== 'message') return true;
+      const message = entry.message;
+      if (message.role === 'assistant') return !liveText().has(JSON.stringify([message.turn_id, message.run_id, message.id]));
+      if (!owner || message.thread_id !== owner.threadID || message.status !== 'sending' || !message.turn_id
+        || !entry.blocks.some(block => block.type === 'input_response')) return true;
+      const parent = rows?.find(node => node.key.kind === 'process' && node.turn_id === message.turn_id);
+      if (!parent) return thread()?.current_execution?.turn_id === message.turn_id;
+      pendingAnswers ??= new Map();
+      const answers = pendingAnswers.get(parent.key.id) ?? [];
+      answers.push(entry);
+      pendingAnswers.set(parent.key.id, answers);
+      return false;
+    });
+    if (!owner || !process || owner.document.hasMore(process.key, 'after')) return { owned, rest, pendingAnswers };
     const afterProcess = rows!.slice(rows!.indexOf(process) + 1);
     const publishedText = new Set([...afterProcess, ...owner.document.rows(process.key)].filter(node => node.item).map(node => node.key.id));
     const remaining = rest.filter(entry => entry.type !== 'message' || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id
@@ -86,7 +100,7 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
       if (entry.blocks.some(block => block.type === 'activity' || block.type === 'tool_preview' || block.type === 'content' && block.block_type === 'thinking')) through = index;
     }
     for (const entry of remaining.slice(0, through + 1)) if (entry.type === 'message') owned.push(entry);
-    return { owned, rest: remaining.slice(through + 1) };
+    return { owned, rest: remaining.slice(through + 1), pendingAnswers };
   });
   const projection = createMemo(() => {
     session.revision();
@@ -107,6 +121,7 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
     return readingCallTotals(row, calls, draftCalls());
   };
   const remainingTail = createMemo(() => placement().rest);
+  const pendingAnswers = createMemo(() => placement().pendingAnswers);
   const hasDraftWork = createMemo(() => {
     const process = activeProcess();
     if (!process) return false;
@@ -129,6 +144,7 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
     const renderHeading = (heading: Accessor<ReadingHeading>) => <Switch><Match when={heading().argument}>{render.preview}</Match><Match when={heading().tool}>{render.tool}</Match></Switch>;
     return {
       get processOwner() { return activeProcess(); },
+      get pendingAnswers() { return pendingAnswers(); },
       get activeRows() { return projection()?.rows; },
       renderHeading,
       get observedHeadings() { return observedHeadings(); },

@@ -1,4 +1,5 @@
 import '../../index.css';
+import '../flower-feature.css';
 import { FloeProvider } from '@floegence/floe-webapp-core';
 import { render } from 'solid-js/web';
 import { expect, it, onTestFinished, vi } from 'vitest';
@@ -7,6 +8,9 @@ import { I18nProvider } from '../i18n';
 import { EnvContext, type EnvContextValue } from './EnvContext';
 import EnvProjectsPage from './EnvProjectsPage';
 import { adapter, liveBootstrap, thread } from '../FlowerSurface.media.test-support';
+import { liveStream, publishedTranscript } from '../FlowerSurface.publishedTranscript.testFixture';
+import type { ReadingNode } from '../../../../../flower_ui/src/flowerReadingDocument';
+import type { FlowerRuntimeInteraction } from '../../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { withModelDirectoryFixture } from '../../../../../flower_ui/testing/modelDirectoryFixture';
 import type { FlowerSurfaceAdapter } from '../../../../../flower_ui/src';
 import { bindSessionHTTP } from '../services/sessionHTTP';
@@ -36,10 +40,11 @@ function example(chinese: boolean) {
     {id:'request',role:'user',turn_id:'review',status:'complete',created_at_ms:1,content:work.role_id === 'role-1' ? followup : question},
     {id:'reply',role:'assistant',turn_id:'review',status:'complete',created_at_ms:2,content:work.role_id === 'role-1' ? progress : answer},
   ] }));
+  const conversation: Partial<FlowerSurfaceAdapter> = {};
   const launches: Parameters<FlowerSurfaceAdapter['launchTurn']>[0][] = [];
   const preparations: Record<string,unknown>[] = [];
   const deliveries: Record<string,unknown>[] = [];
-  return {project,roles,works,task,summaries,question,followup,launches,preparations,deliveries,unavailable:false,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:''};
+  return {project,roles,works,task,summaries,question,followup,conversation,launches,preparations,deliveries,unavailable:false,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:''};
 }
 
 let fixture: ReturnType<typeof example>;
@@ -60,6 +65,7 @@ function flowerAdapter(options: Parameters<typeof createEnvLocalFlowerSurfaceAda
     },
     loadThread: async id => liveBootstrap(summaries.find(row => row.thread_id === id)!,1),
     connectLiveStream: async function* ({signal}) { yield {schema_version:3,kind:'ready',baseline_complete:true,summaries}; if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort',() => resolve(),{once:true})); },
+    ...fixture.conversation,
   };
 }
 
@@ -312,6 +318,114 @@ async function capture(host: HTMLElement) {
   await Promise.all(host.getAnimations({subtree:true}).filter(animation => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))).map(animation => animation.finished.catch(() => undefined)));
   await page.screenshot({element:host});
 }
+
+it.each([1680, 390])('keeps role progress aligned and the answer before the final reply at %ipx', async width => {
+  await page.viewport(width, 820);
+  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+  localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
+  fixture = example(true);
+  const seed = fixture.summaries[0];
+  const answer = '只使用核心库';
+  const at = '2026-12-01T12:00:00Z';
+  const execution = { turn_id: 'review', run_id: 'review-run' };
+  const base = { ...execution, created_at: at, revision: 1 };
+  const asked: FlowerRuntimeInteraction = { ...execution, kind: 'input', id: 'choose', resolved: false,
+    input: { summary: '', questions: [{ id: 'scope', kind: 'select_or_write', prompt: '哪些仓库可以定义共享接口？',
+      choices: [{ choice_id: 'core', label: answer, value: answer }] }] } };
+  const result = '共享接口将放在核心库中，移动端只需引用它。';
+  const process: ReadingNode = { ...base, key: { kind: 'process', id: execution.turn_id }, tool_count: 4 };
+  const tool: ReadingNode = { ...base, key: { kind: 'item', id: 'survey' }, tool: { name: 'terminal_exec', status: 'success' } };
+  let version = 1;
+  const history = () => {
+    const waiting = version === 2;
+    const done = version === 4;
+    const roots: ReadingNode[] = [{ ...base, key: { kind: 'item', id: 'request' }, item: { kind: 'user', canonical_ordinal: 1, text: fixture.question } }, process];
+    const children = [tool];
+    if (version >= 2) children.push({ ...base, key: { kind: 'item', id: 'interaction:choose' }, item: { kind: 'interaction', canonical_ordinal: 3,
+      interaction: waiting ? asked : { ...asked, resolved: true, resolution: { accepted: true, input: { scope: answer } } } } });
+    if (done) roots.push({ ...base, key: { kind: 'item', id: 'final' }, item: { kind: 'assistant', final: true, canonical_ordinal: 4, text: result } });
+    return publishedTranscript(seed, roots, 0, { leaf: 'leaf-' + version,
+      current: { ...execution, view_version: version, activity: done ? 'idle' : 'active', attention: { input_count: Number(waiting) },
+        interactions: waiting ? [asked] : [], ...(done ? { last_outcome: 'completed' } : { run_progress: { phase: 'tool_execution' } }) },
+      turns: { review: { run_id: execution.run_id, started_at: at, elapsed_ms: 1000, waiting_ms: 0, work_duration_ms: 1000,
+        ...(done ? { ended_at: '2026-12-01T12:00:01Z', outcome: 'completed' } : {}) } }, children: new Map([['review', children]]) });
+  };
+  const snapshot = async () => (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(3000))).current;
+  const stream = liveStream(await snapshot());
+  const releaseHistory = vi.fn<NonNullable<FlowerSurfaceAdapter['releaseHistory']>>(async () => {});
+  let connections = 0;
+  let readingRevision: number | undefined;
+  const publish = async (next: number) => {
+    version = next;
+    const current = await snapshot();
+    stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: readingRevision });
+  };
+  const submitInput = vi.fn(async () => {
+    version = 3;
+    return { thread_id: seed.thread_id, consumed_prompt_id: asked.id, current: await snapshot() };
+  });
+  fixture.conversation = {
+    submitInput,
+    releaseHistory,
+    loadHistory: (id, request, signal) => {
+      if (request.observer_id) readingRevision = request.reading_revision;
+      return history().loadHistory(id, request, signal);
+    },
+    reading: { ...history().reading, page: (...args) => history().reading.page(...args) },
+    async *connectLiveStream(input) {
+      connections++;
+      yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'project-observer', summaries: [seed] };
+      yield* stream.connect(input);
+    },
+  };
+  const host = mount();
+  const working = '.flower-model-status-indicator';
+  await expect.poll(() => host.querySelector(working)).not.toBeNull();
+  await capture(host);
+  const indicator = host.querySelector(working)!.getBoundingClientRect();
+  const composer = host.querySelector('.pr-composer .flower-composer')!.getBoundingClientRect();
+  expect(Math.abs(indicator.left - composer.left)).toBeLessThanOrEqual(1);
+  expect(indicator.bottom).toBeLessThanOrEqual(composer.top);
+  await publish(2);
+  const choice = page.getByText(answer, { exact: true });
+  await expect.element(choice).toBeVisible();
+  await expect.poll(() => host.querySelector(working)).toBeNull();
+  const toggle = () => host.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+  await expect.poll(() => toggle().ariaExpanded).toBe('true');
+  await page.elementLocator(toggle()).click();
+  await expect.poll(() => toggle().ariaExpanded).toBe('false');
+  await capture(host);
+  await choice.click();
+  await page.elementLocator(host.querySelector<HTMLButtonElement>('.flower-composer-continue')!).click();
+  await expect.poll(() => submitInput.mock.calls.length).toBe(1);
+  await expect.poll(() => host.querySelector('[data-flower-input-response] dd')?.textContent).toBe(answer);
+  await expect.poll(() => host.querySelector(working)).not.toBeNull();
+  expect(host.querySelector('.flower-input-request-choice')).toBeNull();
+  await publish(4);
+  await expect.element(page.getByText(result)).toBeVisible();
+  await capture(host);
+  expect(host.querySelector(working)).toBeNull();
+  expect(host.querySelector('.flower-input-request-choice')).toBeNull();
+  const final = host.querySelector('[data-flower-message-id="final"]')!;
+  const answers = host.querySelectorAll<HTMLElement>('[data-flower-input-response]');
+  expect(answers).toHaveLength(1);
+  await expect.element(page.elementLocator(answers[0])).toBeVisible();
+  expect(answers[0].compareDocumentPosition(final) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(answers[0].getBoundingClientRect().bottom).toBeLessThanOrEqual(final.getBoundingClientRect().top);
+  await page.elementLocator(toggle()).click();
+  await expect.poll(() => toggle().ariaExpanded).toBe('true');
+  await expect.poll(() => host.querySelector('[data-flower-input-response]')?.closest('[data-flower-message-status]')?.getAttribute('data-flower-message-status')).toBe('complete');
+  expect(host.querySelectorAll('[data-flower-input-response]')).toHaveLength(1);
+  expect(submitInput).toHaveBeenCalledTimes(1);
+  const revision = readingRevision!;
+  releaseHistory.mockClear();
+  await page.elementLocator(host.querySelector<HTMLButtonElement>('.pr-compose-action')!).click();
+  await expect.poll(() => host.querySelector('[data-flower-input-response]')).toBeNull();
+  expect(connections).toBe(1);
+  expect(releaseHistory).toHaveBeenCalledExactlyOnceWith(seed.thread_id, { observer_id: 'project-observer', reading_revision: revision + 1, subagent: false });
+  await publish(4);
+  await expect.element(page.getByText(result)).not.toBeInTheDocument();
+});
 
 it.each([1280,390,320])('takes a newly created project straight to an editable first request at %ipx', async width => {
   await page.viewport(width,width === 320 ? 568 : 820);

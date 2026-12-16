@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower timeline ordering
 tags: [ui, flower, timeline, ordering]
 lifecycle: contract
-reviewed_at: "2026-12-07"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -23,7 +23,7 @@ A submitted message shows a small spinner until a receipt or canonical admission
 
 Floret owns turn/run IDs, ordinals, queue membership and terminal state. Clients preserve monotonic ViewVersion.
 
-On follow-up submission show one answer in the selected transcript, keyed by thread and interaction ID. Secret answers display only their redaction marker. Reconcile lost receipts by reading. Keep the preview across acknowledgement until the published bubble renders, including inside an older open process. At equal membership revision compare the public interaction or deferred details digest before reusing the row.
+On follow-up submission show one answer in the selected transcript, keyed by thread and interaction ID. Secret answers display only their redaction marker. Reconcile lost receipts by reading. Place the preview immediately after its turn's published process and before the final reply, even when folded. Keep it across acknowledgement until the published bubble renders, including inside an older open process. At equal membership revision compare the public interaction or deferred details digest before reusing the row.
 
 # Evidence
 

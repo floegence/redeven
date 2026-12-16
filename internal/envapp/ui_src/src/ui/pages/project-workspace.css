@@ -347,6 +347,7 @@
 .pr-manager-welcome button:not(:disabled):is(:hover,:focus-visible) { background: var(--floe-state-hover); }
 .pr-manager-welcome button:disabled { color: var(--pr-quiet); cursor: default; }
 .pr-composer { flex: none; width: min(100%, 56rem); align-self: center; padding: 6px clamp(12px,2cqi,24px) 16px; }
+.pr-composer .flower-model-status-lane:empty { display: none; }
 .pr-review,.pr-evidence { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; font-size: var(--floe-type-body); line-height: 1.55; overflow-wrap: anywhere; }
 .pr-review { max-height: min(44dvh,24rem); overflow: auto; margin: 0 auto 8px; padding: 14px 16px 0; border: 1px solid var(--pr-edge); border-radius: var(--floe-radius-group,14px); background: var(--card); }
 .pr-composer:has(.pr-review) .flower-chat-bottom-dock { padding-inline: 0; }

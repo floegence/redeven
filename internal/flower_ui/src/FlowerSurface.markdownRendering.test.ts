@@ -106,7 +106,7 @@ describe('FlowerSurface markdown rendering boundary', () => {
     const headerIndex = src.indexOf('class="flower-chat-header ');
     const headerRowIndex = src.indexOf('flower-chat-header-row');
     const dockIndex = src.indexOf('flower-chat-bottom-dock-track', src.indexOf('const composerPanel ='));
-    const statusLaneIndex = src.indexOf('<Show when={!props.embeddedConversation}>{progressLane()}</Show>', dockIndex);
+    const statusLaneIndex = src.indexOf('<Show when={!progressInConversation()}>{progressLane()}</Show>', dockIndex);
     const composerAnchorIndex = src.indexOf('flower-composer-anchor', statusLaneIndex);
     const composerIndex = src.indexOf('flower-composer p-3');
     const composerActionsIndex = src.indexOf('flower-composer-actions');
@@ -198,14 +198,17 @@ describe('FlowerSurface markdown rendering boundary', () => {
     const latest = shared('FlowerScrollToLatest.tsx');
     const region = src.indexOf('class="flower-transcript-region"');
     expect(region).toBeGreaterThan(0);
-    expect(src.slice(region, src.indexOf('{composerPanel()}', region))).toContain('<FlowerScrollToLatest');
+    const progress = src.indexOf('<Show when={progressInConversation()}>', region);
+    expect(progress).toBeGreaterThan(region);
+    expect(src.slice(region, progress)).toContain('<FlowerScrollToLatest');
     expect(src).toContain('const transcriptScroll = createFlowerTranscriptScroll');
     expect(src).toContain('const subagentDetailScroll = createFlowerTranscriptScroll');
     expect(shared('FlowerSideConversations.tsx')).toContain('createFlowerTranscriptScroll(');
     expect(shared('SubagentDetailWindow.tsx')).toContain('<FlowerScrollToLatest');
     expect(latest).toContain('aria-label={props.label}');
     expect(latest).toContain('title={props.label}');
-    expect(shared('flowerReadingSession.ts')).toContain('if (stillRequested()) scroll.scrollToBottom({ smooth });');
+    expect(src).toContain('await session.latest({ smooth },');
+    expect(shared('flowerReadingSession.ts')).toContain('if (stillRequested()) scroll.scrollToBottom(motion);');
     expect(scrollTail).toContain('FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS');
     expect(scrollTail).not.toContain('captureWasNearBottom');
   });

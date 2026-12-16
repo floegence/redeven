@@ -234,6 +234,7 @@ function ProjectFlowerConversation(props: {
   });
   const embedded: FlowerEmbeddedConversation = {
     controlledThread: true,
+    progressPlacement: 'composer',
     get fullAccessScope() {
       return props.item?.execution_scope ? {label:i18n.t('projectReview.itemOnly'),description:i18n.t('projectReview.scope')} : undefined;
     },

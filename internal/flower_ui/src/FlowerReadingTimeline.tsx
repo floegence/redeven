@@ -26,6 +26,7 @@ type Props = Readonly<{
   renderHeading?: (heading: Accessor<ReadingHeading>) => JSX.Element;
   observedHeadings?: ReadonlyMap<string, ReadingHeading>;
   processOwner?: ReadingNode;
+  pendingAnswers?: ReadonlyMap<string, NonNullable<ReadingDisplayNode['drafts']>>;
   renderDraft?: (entry: Accessor<NonNullable<ReadingDisplayNode['drafts']>[number]>) => JSX.Element;
   activeRows?: readonly ReadingDisplayNode[];
   mixedDraft?: boolean;
@@ -372,7 +373,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         change: summaryKey, enabled: statsEnabled, expanded, arriving: Boolean((arrival || mounted && !sequence) && execution()),
       });
       const lines = createMemo(() => direct() || emptyProcess() ? 0 : 1);
-      return <div ref={props.trackRow} hidden={emptyProcess()} data-flower-reading-node={id} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
+      const group = <div ref={props.trackRow} hidden={emptyProcess()} data-flower-reading-node={id} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
         <For each={sequence && expanded() && !props.folding ? (row().parts ?? [row()]).filter(part => part.key.kind === 'sequence').map(part => part.key.id) : []}>{partID => {
           const key = { kind: 'sequence' as const, id: partID };
           createEffect(() => { if (!failed()) untrack(() => void props.document.loadMembers(props.parent, key).catch(() => setFailed(true))); });
@@ -420,6 +421,10 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
             turn()!.outcome === 'failed' ? props.copy.runErrorTitle : props.copy.turnProcess.interrupted)}</Show>
         }>{notice => notice().render()}</Show>
       </div>;
+      if (sequence) return group;
+      return <>{group}<For each={props.pendingAnswers?.get(key.id)}>{entry =>
+        <div data-flower-reading-draft={entry.message.id}>{props.renderDraft?.(() => entry)}</div>}
+      </For></>;
 
       function renderMembers() {
         return <>

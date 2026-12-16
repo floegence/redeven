@@ -13,6 +13,8 @@ Acknowledge navigation before transcript work. One loader owns select/reselect/r
 
 ## Selection and navigation
 
+Starting a new conversation releases the previous thread's reading interest at a higher revision. Keep the workspace stream and settings active. Only adapters without a release operation need a fresh observer.
+
 Before commit paint rail feedback over two animation callbacks and a task. Allow two extra compositor frames over visible transcripts. Hidden documents skip frames. Commit only latest explicit selection. While connected pre-read authorized tail for same thread, selection, observer epoch and reading revision. Reauthorize warm hits and cancel superseded work.
 
 Open Latest. Reveal positioned verified latest reply before earlier bodies. Without readable tail prepare visible bodies. Flush cached effects, check `content-visibility:auto` and renew bounded interest. One cancellable 200 ms feedback deadline spans reads/layout. Show ready/error immediately with frame, composer and local body retry. Position initially, via ResizeObserver prepaint and rAF/visibility on reveal. Wheel, touch, scrollbar and keyboard [reading intent](flower-streaming-stability.md#shared-conversation-presentation) pause follow. A clipped gesture without earlier history or a scroll event alone cannot pause it. Sort newest creation then ascending ID. [Body queue and retry](flower-live-timeline.md#bodies-and-transport)

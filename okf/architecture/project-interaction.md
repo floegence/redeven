@@ -17,6 +17,8 @@ Select the first Project (active first, then latest update). Show setup only aft
 
 Start with the manager's general chat or a fresh composer. Restore a matching role, item, draft or conversation on return. Separate the manager from specialists. Use full-row selection, create beside search and disclosure only for parents. Load work before prompts. A description cannot replace or submit input. Each of repository, material and services expands in place, one at a time. Show linked counts; services cover infrastructure, extensions, Apps and channels. Model setup never blocks organizing assets.
 
+Align the selected conversation's progress with its composer. A pending question replaces running feedback. Resume progress on confirmed execution and keep the [answer before the final reply](../ui/flower-timeline-ordering.md). The shell's attention count covers multiple conversations.
+
 No repository selector or dispatch form. Offer local roots before files in the [reference menu](../ui/flower-composer-references.md). One removable reference on first submission pins a validated root. Never select by order or retarget a follow-up. Items offer only their bound checkout. Show the actual directory in the header. New conversation restores the role or item draft, not an old thread or checkout. History never sends. Reconcile late results by ID without stealing pointer input or focus.
 
 ## First delivery

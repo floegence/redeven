@@ -13506,7 +13506,7 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-turn-timeline { --flower-sequence-row-height: 2rem; }
 .flower-transcript-flow { display: flex; min-width: 0; flex-direction: column; gap: var(--flower-transcript-row-gap); }
 .flower-transcript-flow > .flower-turn-timeline:empty { display: none; }
-.flower-reading-timeline > [data-flower-reading-node] + [data-flower-reading-node],
+.flower-reading-timeline > :is([data-flower-reading-node], [data-flower-reading-draft]) + :is([data-flower-reading-node], [data-flower-reading-draft]),
 .flower-reading-process-body > :is([data-flower-reading-node], [data-flower-reading-draft]) { margin-block-start: var(--flower-transcript-row-gap); }
 .flower-reading-timeline > [data-flower-reading-node] { display: flow-root; }
 .flower-reading-timeline > [data-flower-reading-node][hidden] { display: none; }

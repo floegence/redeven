@@ -40,6 +40,13 @@ async function checkManagerReference() {
   let prepared = 0;
   let reviewed = false;
   const clarification = 'What outcome do you want for the first release?';
+  const followupPrompt = 'Choose the release channel for the studio.';
+  const channelQuestion = 'Which release channel should I use?';
+  const channelAnswer = 'Studio beta 17';
+  const confirmation = 'The release channel is confirmed.';
+  const finishTurn = Promise.withResolvers();
+  let channelRequests = 0;
+  let receivedChannel = false;
   const docs = path.join(root,'home','docs');
   const seen = [];
   const coordination = { calls:[], reports:[], tools:[], items:{} };
@@ -85,6 +92,17 @@ async function checkManagerReference() {
       }
       response.end('data: [DONE]\n\n');
     };
+    if (!isTitle && messages.includes(followupPrompt)) {
+      channelRequests++;
+      if (channelRequests === 1) return emitTool('user_ask', {
+        reason_code:'missing_external_input',required_from_user:['Choose a release channel.'],evidence_refs:['message:latest'],
+        questions:[{id:'channel',header:'Release channel',question:channelQuestion,response_mode:'write',is_secret:false,
+          write_label:'Channel',write_placeholder:'Type the channel'}],
+      });
+      receivedChannel = messages.includes(channelAnswer);
+      await finishTurn.promise;
+      reply = confirmation;
+    }
     if (!isTitle && (messages.includes(release) || messages.includes(approve) || team.some(person => messages.includes(person.profile)))) {
       const tools = payload.tools?.map(tool => (tool.function ?? tool).name) ?? [];
       const decoded = messages.replace(/\\+"/g,'"').replaceAll('\n',' ');
@@ -220,6 +238,44 @@ async function checkManagerReference() {
     await page.screenshot({path:path.join(reports,'manager-history.png')});
     assert.equal(seen.length,2);
     result.checks.push('Switching between both conversations restores only their own messages and repository without resubmission');
+    await composer.fill(followupPrompt);
+    await expect(project().locator('[data-flower-primary-action="send"]')).toBeEnabled();
+    await composer.press('Enter');
+    const decision = project().locator('.flower-decision-surface');
+    const working = project().locator('.flower-model-status-indicator');
+    const summary = project().locator('.flower-turn-summary-button').last();
+    await expect(decision).toContainText(channelQuestion,{timeout:15000});
+    await expect(working).toHaveCount(0);
+    await expect(summary).toBeVisible();
+    if (await summary.getAttribute('aria-expanded') === 'true') await summary.click();
+    await expect(summary).toHaveAttribute('aria-expanded','false');
+    await decision.getByRole('textbox').fill(channelAnswer);
+    await page.screenshot({path:path.join(reports,'manager-question.png')});
+    await decision.locator('.flower-input-request-submit').click();
+    await expect.poll(() => receivedChannel,{timeout:15000}).toBe(true);
+    await expect(decision).toHaveCount(0);
+    await expect(working).toBeVisible();
+    const indicatorBounds = await working.boundingBox();
+    const composerBounds = await project().locator('.pr-composer .flower-composer').boundingBox();
+    assert.ok(Math.abs(indicatorBounds.x - composerBounds.x) <= 1);
+    assert.ok(indicatorBounds.y + indicatorBounds.height <= composerBounds.y);
+    await page.screenshot({path:path.join(reports,'manager-progress.png')});
+    finishTurn.resolve();
+    const response = project().locator('[data-flower-input-response]');
+    const final = project().getByText(confirmation,{exact:true});
+    await expect(final).toBeVisible({timeout:15000});
+    await expect(working).toHaveCount(0);
+    await expect(summary).toHaveAttribute('aria-expanded','false');
+    await expect(response).toHaveCount(1);
+    await expect(response.locator('dd')).toHaveText(channelAnswer);
+    const answerBounds = await response.boundingBox();
+    assert.ok(answerBounds.y + answerBounds.height <= (await final.boundingBox()).y);
+    await page.screenshot({path:path.join(reports,'manager-confirmed.png')});
+    await summary.click();
+    await expect(project().locator('[data-flower-message-status="complete"] [data-flower-input-response]')).toHaveCount(1);
+    await expect(response).toHaveCount(1);
+    assert.equal(channelRequests,2);
+    result.checks.push('Role question replaces progress, the submitted answer resumes one aligned turn and stays before the final reply with the process folded or expanded');
     await button(project().locator('.pr-conversation__head'),'New conversation').click();
     await expect(project().locator('.pr-kickoff')).toBeVisible();
     await composer.fill(development);
@@ -290,6 +346,7 @@ async function checkManagerReference() {
     assert.deepEqual(coordination.calls,['open','Planner','Editor','work','verify-Planner','verify-Editor','verify-release']);
     result.checks.push('Two distinct specialist roles, independent reports, exact parent and child navigation, review in a new manager conversation and explicit combined acceptance');
   } finally {
+    finishTurn.resolve();
     await new Promise(resolve => provider.close(resolve));
   }
 }

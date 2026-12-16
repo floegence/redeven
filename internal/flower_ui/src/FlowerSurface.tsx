@@ -645,6 +645,7 @@ export type FlowerSurfaceNotification = Readonly<{
 /** Two placements over the same Flower conversation, drafts and live runtime. */
 export type FlowerEmbeddedConversation = Readonly<{
   scope: string;
+  progressPlacement?: 'conversation' | 'composer';
   fullAccessScope?: Readonly<{ label: string; description: string }>;
   allowFork?: boolean;
   tessivenCanvasID?: string;
@@ -5487,7 +5488,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     mainHistoryLoading.finish();
     setHistoryBusy(false);
     setHistoryError('');
-    beginThreadDetailDisplayCycle(threadID);
+    if (threadID) beginThreadDetailDisplayCycle(threadID);
   };
   // Sending and explicit Latest share one reading-window transition. Merely
   // enabling scroll follow cannot advance an installed historical interest.
@@ -7062,8 +7063,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (selectedThreadID()) return;
     untrack(() => {
       if (!historyReadingThreadID || !computerObserverID() || !props.adapter.loadHistory) return;
-      historyReadingThreadID = ''; historyReadingInput = {}; historyReadingRevision++;
-      liveTransport.restart();
+      resetHistoryReading('');
+      if (!props.adapter.releaseHistory) liveTransport.restart();
     });
   });
 
@@ -11863,6 +11864,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const key = previewKey(threadID, messageID);
     const block = submittedInputResponseBlock(request, answers);
     const message: FlowerChatMessage = { id: messageID, thread_id: threadID, role: 'user', status: 'sending',
+      turn_id: props.adapter.reading ? request.message_id : undefined,
       created_at_ms: Date.now(), content: inputResponseVisibleText(block), blocks: [block] };
     const interruption = transcriptScroll.userInterruptionRevision();
     sendMotion.begin(messageID);
@@ -16416,6 +16418,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </Show>
   );
 
+  const progressInConversation = () => Boolean(props.embeddedConversation && props.embeddedConversation.progressPlacement !== 'composer');
   const progressLane = (conversation = false) => (
     <div class={cn('flower-model-status-lane', conversation && 'flower-model-status-lane--conversation')} data-flower-goal-visible={showGoalControl() ? '' : undefined}>
       <Show when={selectedThreadStopPending()} fallback={
@@ -16881,7 +16884,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const composerPanel = () => (
         <div class="flower-chat-bottom-dock" data-flower-action-layout={bottomActionMode()}>
           <div class="flower-chat-bottom-dock-track">
-            <Show when={!props.embeddedConversation}>{progressLane()}</Show>
+            <Show when={!progressInConversation()}>{progressLane()}</Show>
             <div class="flower-composer-anchor">
               <Show when={bottomActionMode() !== 'approval'}>
                 {pathPickerMenu.render()}
@@ -17332,7 +17335,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           blocked={transcriptScroll.latestPointerBlocked()} onPointerDown={transcriptScroll.onPointerDown}
           onKeyDown={transcriptScroll.onKeyDown} activate={() => void returnToLatest()} />
         </div>
-        <Show when={props.embeddedConversation}>{progressLane(true)}</Show>
+        <Show when={progressInConversation()}>{progressLane(true)}</Show>
         <Show when={!props.embeddedConversation}>{composerPanel()}</Show>
       </div>
     </div>
