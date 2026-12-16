@@ -21,11 +21,13 @@ An omitted model field preserves the stored choice. An explicit empty model ID r
 
 ## Message suggestions
 
-Personal `composer_predictions` defaults to true, including before the first preference write. A visible ordinary root Turn can trigger one additional billable request to the current model on completion. Disabling suggestions in Flower settings persists across restarts and unrelated preference changes. An empty, editable composer waits 300 ms. An existing draft, attachments, references, menu, active Goal, queue or pending interaction suppresses it. Historical opens never initiate sampling. Typing, composition, navigation and settings changes invalidate late results.
+Personal `composer_predictions` defaults on and persists across restarts. It controls automatic requests only, once per visible ordinary root reply after 300 ms with an empty editor. Opening history never triggers one. The sparkle button or Cmd/Ctrl+/ in the editor requests a message or an insertion at the caret, even in history. It takes over matching automatic work. Requesting another suggestion may incur another charge.
 
-`POST /_redeven_proxy/api/ai/threads/{thread}/composer-prediction` requires full session access, the expected TurnID, RunID and settings revision. The service verifies the owner preference and current execution around a [read-only Floret sample](../ai/model-request-reuse.md#composer-predictions), with an eight-second deadline and up to 256 output tokens. The latest 256 attempt identities are held in memory. The response echoes both IDs and carries one plain line or null. Suggestions never enter history or drafts automatically. Tab or a tap inserts editable text, Escape dismisses it, and Send remains explicit.
+`POST /_redeven_proxy/api/ai/threads/{thread}/composer-prediction` requires full access. Verify the completed TurnID, RunID and settings revision around a [read-only sample](../ai/model-request-reuse.md#composer-predictions) (8 s, 256 output tokens). Only `trigger: manual` with a fresh `request_id` may share multiline draft text split into `before_cursor` and `after_cursor`. Remember 256 recent identities per trigger. Return source IDs, manual request ID and one line (≤160 characters, ≤50,000 total) or null.
 
-Attachments in completed history use the same access checks and model-specific rendering as ordinary turns. The sampler reads stored tool images and authorized uploads without reopening workspace files or running tools. Models without native support receive the usual attachment manifests. If resolution fails, the service stops before sending a partial history to the model.
+Selections, composition, commands, staged attachments, references, menus, active Goals, pending interactions and queued work suppress requests. Edits, caret movement, navigation and settings changes invalidate results. Tab or a tap inserts editable text. Escape cancels or dismisses. Enter sends only actual input.
+
+History uses ordinary authorized media rendering, including stored tool images and upload manifests for text models. Resolution failures stop sampling before dispatch.
 
 ## Selection events
 Patch only the chosen field. Existing-thread edits must succeed before saving memory; memory failure cannot roll back confirmed thread state. Explicit Default differs from absent memory; Default/budget and Off/budget semantics remain.

@@ -23,7 +23,7 @@ identity without sending those values in plaintext. Disabled reuse suppresses th
 
 ## Composer predictions
 
-[Composer predictions](../ui/flower-conversation-preferences.md) use a separately authorized gateway. Floret checks the completed source, model route and canonical history against the latest request. A match reuses its system prompt, reasoning, ordered declarations and prompt namespace. The prediction instruction follows the source answer. A changed model, missing checkpoint or ephemeral overlay uses isolated sampling without declarations.
+[Composer predictions](../ui/flower-conversation-preferences.md) use a separately authorized gateway. Floret checks the completed source, model route and canonical history against the latest request. A match reuses its system prompt, reasoning, ordered declarations and prompt namespace. Only the transient instruction after the source answer carries an optional draft. Neither draft nor prediction enters history. A changed model, missing checkpoint or ephemeral overlay uses isolated sampling without declarations.
 
 Local OpenAI Responses transports send `tool_choice: "none"` with retained definitions. Only the OpenAI API-key protocol can retain an enabled native search declaration on a sample. Generic compatible routes omit hosted tools. Other transports that cannot disable execution receive no definitions. Floret rejects tool output. Only locally validated Responses history may restore native items. Sampling never sends a remote continuation ID or changes the next ordinary request's state.
 
