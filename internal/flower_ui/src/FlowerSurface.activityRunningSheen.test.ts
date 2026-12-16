@@ -239,8 +239,8 @@ describe('Flower activity status presentation', () => {
     expect(detailWindowRule).not.toContain('0 18px 46px');
     expect(detailActiveRule).toContain('border-color: var(--flower-subagent-window-border-active)');
     expect(detailActiveRule).not.toContain('box-shadow:');
-    expect(detailAvatarRule).toContain('width: 1.875rem');
-    expect(detailAvatarRule).toContain('height: 1.875rem');
+    expect(detailAvatarRule).toContain('width: 1.5rem');
+    expect(detailAvatarRule).toContain('height: 1.5rem');
     expect(runningStatusRule).toContain('color: var(--foreground)');
     expect(detailScrollRule).toContain('position: absolute');
     expect(css).not.toContain('.flower-subagent-detail-bottom-dock');

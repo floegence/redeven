@@ -56,6 +56,19 @@ describe('Subagent identity and reading surfaces', () => {
       const picker = get('.flower-subagent-picker');
       const original = get('.flower-subagent-original');
       const maximize = get('[data-floe-floating-window-control="maximize"]');
+      const checkHeader = (compact = false) => {
+        const bar = get('[data-floe-floating-window-titlebar]').getBoundingClientRect();
+        expect(bar.height).toBeLessThanOrEqual(compact ? 70 : 40);
+        for (const selector of [
+          '.flower-subagent-identity', '.flower-subagent-detail-overview',
+          '[data-floe-floating-window-control="maximize"]', '[data-floe-floating-window-control="close"]',
+        ]) {
+          const control = get(selector).getBoundingClientRect();
+          expect(control.height).toBeGreaterThanOrEqual(24);
+          expect(control.top).toBeGreaterThanOrEqual(bar.top);
+          expect(control.bottom).toBeLessThanOrEqual(bar.bottom);
+        }
+      };
       const checkSelection = () => {
         const selected = get('.flower-subagent-switch[aria-pressed="true"]');
         const other = get('.flower-subagent-switch[aria-pressed="false"]');
@@ -84,6 +97,12 @@ describe('Subagent identity and reading surfaces', () => {
       expect(panel.textContent).not.toContain(prompt.trim());
       expect(get('.flower-subagent-report').getBoundingClientRect().bottom).toBeLessThan(panel.getBoundingClientRect().bottom);
       await screenshot('focus');
+      checkHeader();
+      const taskTitle = get('.flower-subagent-assignment h3 span:last-child').getBoundingClientRect();
+      const reportTitle = get('.flower-subagent-report h3 span:last-child').getBoundingClientRect();
+      expect(taskTitle.left).toBeCloseTo(reportTitle.left, 0);
+      expect(taskTitle.left).toBeCloseTo(get('.flower-subagent-brief').getBoundingClientRect().left, 0);
+      expect(reportTitle.left).toBeCloseTo(get('.flower-chat-md-block p').getBoundingClientRect().left, 0);
       const failures = get('.flower-turn-summary .flower-failure-shortcut');
       expect(failures.textContent).toContain('1 failed');
       await userEvent.click(failures);
@@ -118,12 +137,14 @@ describe('Subagent identity and reading surfaces', () => {
         await waitFor(() => get('.flower-subagent-original-viewport').dataset.state === 'closed');
         expect(get('.flower-subagent-original-viewport').getAnimations()).toHaveLength(0);
         await screenshot('maximized');
+        checkHeader();
         checkSelection();
       } finally { await media.emulateMediaPreferences({ reducedMotion: 'no-preference' }); }
       await page.viewport(360, 760);
       await waitFor(() => getComputedStyle(picker).display !== 'none');
       expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
       await screenshot('compact');
+      checkHeader(true);
       await page.viewport(1320, 920);
       await waitFor(() => getComputedStyle(directory).position === 'static');
       await userEvent.click(maximize);
