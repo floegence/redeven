@@ -141,7 +141,6 @@ import { flowerMessageDate } from './flowerTimestamp';
 import { FlowerToday } from './FlowerMessageTime';
 import { FlowerUserMessageActions } from './chat/FlowerUserMessageActions';
 import { FlowerUserMessageBody } from './chat/FlowerUserMessageBody';
-import { SubagentTask, SubagentReportHeading } from './SubagentReading';
 import { hasVisibleFlowerText } from './authoredText';
 import { FlowerChatContextChips } from './chat/FlowerChatContextChips';
 import { FlowerChatContextPreview, type FlowerContextSnapshotPreviewProps } from './chat/FlowerChatContextPreview';
@@ -8645,14 +8644,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     get connectionEpoch() { return liveSyncState().connectionEpoch; },
     get timeoutMessage() { return subagentsCopy().events.readTimeout; },
   });
-  const projectSelectedTimeline = createFlowerTimelineProjection();
-  const selectedTimelineDocument = createMemo<{ threadID: string; thread: FlowerThreadSnapshot | null | undefined; entries: readonly FlowerTimelineEntry[] }>(previous => {
-    const thread = selectedThread();
-    if (!parentEventReading.initialReady() && previous && previous.threadID === thread?.thread_id) return previous;
-    const entries = projectSelectedTimeline(thread, parentEventReading.events());
-    return previous?.thread === thread && previous.entries === entries ? previous : { threadID: thread?.thread_id ?? '', thread, entries };
-  });
-  const selectedTimelineEntries = createMemo(() => selectedTimelineDocument().entries);
+  function createTimelineEntries(
+    source: Accessor<FlowerThreadSnapshot | null | undefined>,
+    events: ReturnType<typeof createParentEventReading>,
+  ) {
+    const project = createFlowerTimelineProjection();
+    const timeline = createMemo<{ threadID: string; entries: readonly FlowerTimelineEntry[] }>(previous => {
+      const thread = source();
+      if (!events.initialReady() && previous && previous.threadID === thread?.thread_id) return previous;
+      const entries = project(thread, events.events());
+      return previous?.entries === entries ? previous : { threadID: thread?.thread_id ?? '', entries };
+    });
+    return createMemo(() => timeline().entries);
+  }
+  const selectedTimelineEntries = createTimelineEntries(selectedThread, parentEventReading);
   const [computerDialog, setComputerDialog] = createSignal<'settings' | 'connection' | 'installation' | 'desktop_setup' | null>(null);
   const [settingsComputerThreadID, setSettingsComputerThreadID] = createSignal('');
   const [computerSettingsAdapter, setComputerSettingsAdapter] = createSignal<FlowerSurfaceAdapter>();
@@ -9135,15 +9140,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return itemStatus;
   });
 
-  const visibleTimelineEntries = createMemo((previous: readonly FlowerTimelineEntry[] = []): readonly FlowerTimelineEntry[] => {
-    const selected = selectedTimelineEntries().filter(entry => entry.type !== 'queued_turn');
-    const edit = currentMessageEdit();
+  function transcriptTail(entries: readonly FlowerTimelineEntry[], edit?: ReturnType<typeof currentMessageEdit>) {
+    const selected = entries.filter(entry => entry.type !== 'queued_turn');
     // A live replacement may precede its HTTP receipt. Keep only the local editor
     // until explicit submission settles; never install its old row in ThreadCache.
     if (edit && !selected.some(entry => entry.key === edit.row.key)) {
       selected.splice(Math.min(edit.rowIndex, selected.length), 0, edit.row);
     }
-    const canonical = props.adapter.reading ? selected.filter(belongsInReadingTail) : selected;
+    return props.adapter.reading ? selected.filter(belongsInReadingTail) : selected;
+  }
+  const visibleTimelineEntries = createMemo((previous: readonly FlowerTimelineEntry[] = []): readonly FlowerTimelineEntry[] => {
+    const canonical = transcriptTail(selectedTimelineEntries(), currentMessageEdit());
     const outbox = composerPreviews();
     for (const preview of Object.values(inputPreviews)) {
       if (preview?.entry.message.thread_id === selectedThreadID() && !canonical.some(row => row.key === preview.entry.key)) canonical.push(preview.entry);
@@ -14450,21 +14457,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const selectedFinalItems = createFlowerFinalAnswerActionSubscriptions(selectedThread);
   const childFinalItems = createFlowerFinalAnswerActionSubscriptions(subagentDetailThread);
-  const childReportStarts = createFlowerFinalAnswerActionSubscriptions(subagentDetailThread, 'first');
-  // A bounded tail may start with a follow-up. Only the beginning of the
-  // authorized child history identifies its original assignment.
-  const childAssignmentID = createMemo(() => {
-    childReading.revision();
-    const owner = childReading.current();
-    if (owner) {
-      if (owner.document.hasMore(readingRoot, 'before')) return;
-      return owner.document.rows(readingRoot).find(node => node.item?.kind === 'user')?.key.id;
-    }
-    const thread = subagentDetailThread();
-    if (props.adapter.reading || thread?.history_window?.has_before) return;
-    return thread?.messages.find(message => message.role === 'user' && !message.steering
-      && !message.blocks?.some(block => block.type === 'input-response'))?.id;
-  });
   const messageEntry = (
     entry: Accessor<Extract<FlowerTimelineEntry, { type: 'message' }>>,
     viewportScope: FlowerScrollTailController,
@@ -14474,19 +14466,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const message = createMemo(() => entry().message);
     const [formattedUser, setFormattedUser] = createSignal(false);
     const reading = useReadingMessageOwner();
-    const assignment = () => viewportScope === subagentDetailScroll && message().id === childAssignmentID()
-      && !message().steering;
-    const assignmentKey = () => detailDisclosureKey(thread()?.thread_id ?? '', 'assignment', message().id);
-    const startsReport = () => {
-      if (viewportScope !== subagentDetailScroll) return false;
-      const current = message();
-      if (reading) {
-        if (!reading.node.item?.final) return false;
-        const answer = reading.document.finalResponseItems(reading.parent, current.turn_id ?? '', current.run_id ?? '');
-        return answer?.items[0] === reading.node;
-      }
-      return childReportStarts(thread()?.thread_id, current.turn_id, current.run_id, current.id)();
-    };
     const activeCursor = createMemo(() => (
       message().role === 'assistant' && message().active_cursor === true && livePresentationConfirmed()
       && (viewportScope === transcriptScroll ? selectedThreadLiveStatus() : subagentDetailActiveStatus()) === 'running'
@@ -14641,9 +14620,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             when={message().role === 'user'}
             fallback={
               <div class="flower-message-block-stack flower-message-block-stack-assistant">
-                <Show when={startsReport()}>
-                  <SubagentReportHeading label={subagentsCopy().detailReport} timestamp={message().created_at_ms} />
-                </Show>
                 <For each={blockKeys()}>
                   {(blockKey) => {
                     const block = createMemo(() => blocksByKey().get(blockKey) ?? null);
@@ -14669,9 +14645,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           >
             <Show when={viewportScope === transcriptScroll && thread()?.thread_id === currentMessageEdit()?.threadID
               && message().id === currentMessageEdit()?.target.item_id} fallback={(
-            <SubagentTask enabled={assignment()} copy={subagentsCopy()} originalLabel={copy().chat.viewOriginal}
-              description={subagentDetailMeta()} preview={message().content} timestamp={message().created_at_ms} scroll={viewportScope}
-              expanded={expandedDetails[assignmentKey()] === true} onExpandedChange={expanded => setExpandedDetails(assignmentKey(), expanded)}>
             <div class="flower-message-block-stack flower-message-block-stack-user">
               <FlowerUserMessageBody
                 blocks={blocks()}
@@ -14738,7 +14711,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 </div>
               }</Show>
             </div>
-            </SubagentTask>
             )}>{rootMessageEdit.editor()}</Show>
           </Show>
         </div>
@@ -14890,11 +14862,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const media = child ? subagentThreadMedia : selectedThreadMedia;
     const events = child ? subagentParentEventReading : parentEventReading;
     const visible = readPresentationVisible;
-    const liveEntries = createMemo(() => {
-      if (!child) return visibleTimelineEntries();
-      const entries = subagentDetailTimelineEntries();
-      return props.adapter.reading ? entries.filter(belongsInReadingTail) : entries;
-    });
+    const liveEntries = child ? subagentDetailTimelineEntries : visibleTimelineEntries;
     const gaps = child ? childHistoryGaps : mainHistoryGaps;
     const windowed = () => !props.adapter.reading && Boolean(props.adapter.loadHistory);
     const process = createFlowerReadingProcess(session, thread, liveEntries);
@@ -15224,15 +15192,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </div>
   </Show>;
 
-  const projectSubagentTimeline = createFlowerTimelineProjection();
-  const subagentTimelineDocument = createMemo<{ threadID: string; thread: FlowerThreadSnapshot | null | undefined; entries: readonly FlowerTimelineEntry[] }>(previous => {
-    const thread = subagentDetailThread();
-    if (!subagentParentEventReading.initialReady() && previous && previous.threadID === thread?.thread_id) return previous;
-    const next = projectSubagentTimeline(thread, subagentParentEventReading.events()).filter(entry => entry.type !== 'queued_turn');
-    const entries = previous && next.length === previous.entries.length && next.every((entry, index) => entry === previous.entries[index]) ? previous.entries : next;
-    return previous?.thread === thread && previous.entries === entries ? previous : { threadID: thread?.thread_id ?? '', thread, entries };
+  const childTimelineEntries = createTimelineEntries(subagentDetailThread, subagentParentEventReading);
+  const subagentDetailTimelineEntries = createMemo((previous: readonly FlowerTimelineEntry[] = []): readonly FlowerTimelineEntry[] => {
+    const entries = transcriptTail(childTimelineEntries());
+    return entries.length === previous.length && entries.every((entry, index) => entry === previous[index]) ? previous : entries;
   });
-  const subagentDetailTimelineEntries = createMemo(() => subagentTimelineDocument().entries);
   const mainHistoryGaps = createFlowerHistoryGapSubscriptions(visibleTimelineEntries, () => mainReadingGaps().thread === selectedThreadID() ? mainReadingGaps().gaps : []);
   const childHistoryGaps = createFlowerHistoryGapSubscriptions(subagentDetailTimelineEntries, () => childReadingGaps().thread === activeSubagentID() ? childReadingGaps().gaps : []);
   const subagentDetailWindowTitle = createMemo(() => activeSubagentTitle());

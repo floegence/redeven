@@ -1120,13 +1120,9 @@ function createLocalizedFlowerSubagentsCopy(i18n: FlowerSurfaceTranslator): Flow
       interrupted: t(i18n, k('events.interrupted')),
     },
     detailTimelineLabel: t(i18n, k('detailTimelineLabel')),
-    detailTask: t(i18n, k('detailTask')),
-    detailCollapse: t(i18n, k('detailCollapse')),
-    detailReport: t(i18n, k('detailReport')),
     detailClose: t(i18n, k('detailClose')),
     detailMaximize: t(i18n, k('detailMaximize')),
     detailRestore: t(i18n, k('detailRestore')),
-    detailFailures: t(i18n, k('detailFailures')),
     detailRetry: t(i18n, k('detailRetry')),
     input: {
       queueTitle: t(i18n, k('input.queueTitle')),

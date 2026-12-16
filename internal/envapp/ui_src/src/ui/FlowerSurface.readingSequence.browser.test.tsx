@@ -477,10 +477,10 @@ it.each(['main', 'private', 'subagent'])('keeps each live tool sequence after in
     .toEqual(calls.slice(2).map(call => JSON.stringify(['item', call.id])));
 });
 
-it('opens a published child assignment and follows failures through a delayed nested sequence', async () => {
+it.each(['main', 'subagent'])('shows published messages and discloses a delayed nested failure in %s', async pane => {
   await page.viewport(1200, 860);
   const children = new Map<string, ReadingNode[]>([['turn', []]]);
-  const { root, show, seed, hold, read } = await openTurn(children, () => process, false, [], undefined, 'subagent');
+  const { root, show, seed, hold, read, turnButton, buttons } = await openTurn(children, () => process, false, [], undefined, pane);
   const question: ReadingNode = { ...process, key: { kind: 'item', id: 'original' },
     item: { kind: 'user', text: 'Read the public contract.', canonical_ordinal: 1 } };
   const answer: ReadingNode = { ...process, key: { kind: 'item', id: 'answer' },
@@ -492,17 +492,20 @@ it('opens a published child assignment and follows failures through a delayed ne
   await show(publishedTranscript(seed, [question, { ...process, revision: 2, tool_count: 2, failure_count: 1 }, answer], 0, {
     children, leaf: 'settled', turns: { turn }, current: { view_version: 2, activity: 'idle', turn_id: 'turn', run_id: 'run', last_outcome: 'completed', items: [] },
   }));
-  await expect.poll(() => root.querySelector('.flower-subagent-report')?.textContent).toContain('Subagent report');
-  expect(root.innerText).not.toContain(question.item!.text);
-  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-subagent-original')!);
-  await expect.poll(() => root.innerText).toContain(question.item!.text);
+  await expect.poll(() => root.innerText).toContain(answer.item!.text);
+  expect(root.innerText).toContain(question.item!.text);
+  expect(root.querySelector('.flower-message-copy-button-user')).toBeTruthy();
+  expect(turnButton().querySelector('[data-flower-stat="failed"]')?.textContent).toContain('1 failed');
+  if (turnButton().getAttribute('aria-expanded') === 'false') await userEvent.click(turnButton());
+  await expect.poll(() => root.innerText).toContain('Checking the adapter.');
+  await expect.poll(() => buttons().length).toBe(1);
   const pending = hold('sequence');
-  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-turn-summary .flower-failure-shortcut')!);
+  await userEvent.click(buttons()[0]);
   await expect.poll(() => read.mock.calls.some(([, req]) => req.parent.id === 'checks')).toBe(true);
   await paint();
   pending.resolve();
-  await expect.poll(() => document.activeElement?.closest('.flower-activity-inline-row-error')).toBeTruthy();
-  expect(root.querySelectorAll('.flower-subagent-report')).toHaveLength(1);
+  await expect.poll(() => root.querySelector('.flower-activity-inline-row-error')?.checkVisibility()).toBe(true);
+  expect(root.querySelectorAll('[data-flower-message-id="answer"]')).toHaveLength(1);
 });
 
 it('keeps the reply visible when an earlier page lands between removal and publication', async () => {

@@ -3,6 +3,7 @@ import './flower-feature.css';
 
 import { commands, page, userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import type { FlowerLiveStreamEnvelope, FlowerSubagentDetail } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { adapter, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
@@ -23,7 +24,7 @@ describe('Subagent identity and reading surfaces', () => {
         task_description: ['Add an optional video replay adapter that limits the number of frames in model history.', 'Review the handling of uploaded images.', 'Compare sample timestamps.'][index],
       }));
       const parent = thread({ thread_id: 'parent', subagents: children, messages: [] });
-      const prompt = 'Keep the original transcript intact. '.repeat(100);
+      const prompt = 'Build an **optional replay adapter** for the video history. Keep every frame from the latest batch and preserve the original timestamps.';
       const base = subagentDetail({ summary: children[0] });
       const done = { ...base, current: { ...base.current, activity: 'idle' as const, last_outcome: 'completed' as const,
         turns: [{ turn_id: 'child-turn-1', run_id: 'child-run-1', started_at: new Date(start).toISOString(), ended_at: new Date(now).toISOString(),
@@ -43,18 +44,24 @@ describe('Subagent identity and reading surfaces', () => {
         const detail = subagentDetail({ summary: children.find(child => child.thread_id === id)! });
         return { ...detail, current: { ...detail.current, run_progress: { phase: 'streaming' as const }, items: detail.current.items!.filter(item => item.kind !== 'tool') } };
       });
-      const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [parent], loadThread: async () => liveBootstrap(parent), loadSubagentDetail: load },
+      const current = { ...done.current, thread_id: parent.thread_id };
+      const snapshot = applyFlowerRuntimeCurrentView(parent, current);
+      const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [snapshot],
+        loadThread: async () => ({ thread: snapshot, current }), loadSubagentDetail: load },
         { focusThreadRequest: { request_id: 'reader', thread_id: 'parent' } });
       runtime.style.height = '860px';
       await openThreadStatus(runtime);
       await waitFor(() => Boolean(runtime.querySelector('[data-flower-subagent-row][data-flower-subagent-status="completed"]')));
       runtime.querySelector<HTMLButtonElement>('[data-flower-subagent-row][data-flower-subagent-status="completed"]')!.click();
-      await waitFor(() => Boolean(document.querySelector('.flower-subagent-report')));
+      const answer = '[data-flower-message-id="child-turn-1"]';
+      const question = '[data-flower-message-id="child-user-follow-up"]';
+      const main = runtime.querySelector<HTMLElement>('.flower-transcript-stack')!;
+      await waitFor(() => Boolean(document.querySelector('.flower-subagent-detail-transcript ' + answer)));
       const panel = document.querySelector<HTMLElement>('.flower-subagent-detail-window')!;
       const get = (selector: string) => panel.querySelector<HTMLButtonElement>(selector)!;
       const directory = get('.flower-subagent-switcher');
       const picker = get('.flower-subagent-picker');
-      const original = get('.flower-subagent-original');
+      const original = get(question);
       const maximize = get('[data-floe-floating-window-control="maximize"]');
       const checkHeader = (compact = false) => {
         const bar = get('[data-floe-floating-window-titlebar]').getBoundingClientRect();
@@ -82,36 +89,42 @@ describe('Subagent identity and reading surfaces', () => {
       const screenshot = async (name: string) => {
         const transcript = get('.flower-subagent-detail-transcript');
         await waitFor(() => !transcript.hasAttribute('data-flower-tail-preparing')
-          && get('.flower-subagent-report')?.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+          && get(answer)?.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
         await Promise.all(panel.getAnimations({ subtree: true }).filter(item => item.effect?.getTiming().iterations !== Infinity).map(item => item.finished.catch(() => {})));
         expect(transcript.scrollWidth).toBeLessThanOrEqual(transcript.clientWidth + 1);
         if (name !== 'picker') {
           const bounds = transcript.getBoundingClientRect();
-          const report = get('.flower-subagent-report').getBoundingClientRect();
+          const report = get(answer).getBoundingClientRect();
           expect(report.top).toBeGreaterThanOrEqual(bounds.top);
           expect(report.bottom).toBeLessThanOrEqual(bounds.bottom);
         }
         await page.screenshot({ element: panel, path: '__screenshots__/subagent-appearance/' + name + '-' + theme + '.png' });
       };
       await waitFor(() => panel.dataset.floatingPresence === 'open');
-      expect(panel.textContent).not.toContain(prompt.trim());
-      expect(get('.flower-subagent-report').getBoundingClientRect().bottom).toBeLessThan(panel.getBoundingClientRect().bottom);
+      const summary = '.flower-turn-summary-button';
+      const sequence = '.flower-tool-sequence-toggle';
+      const transcript = (root: HTMLElement) => [question, summary, answer].map(selector => root.querySelector<HTMLElement>(selector)!.innerText);
+      expect(transcript(main)[0]).toContain(prompt);
+      expect(transcript(panel)).toEqual(transcript(main));
+      expect(get(answer + ' .flower-message-copy-button-assistant')).toBeEnabled();
+      expect(get(summary).getAttribute('aria-expanded')).toBe('false');
+      expect(get(question + ' .flower-message-copy-button-user')).toBeEnabled();
       await screenshot('focus');
       checkHeader();
-      const taskTitle = get('.flower-subagent-assignment h3 span:last-child').getBoundingClientRect();
-      const reportTitle = get('.flower-subagent-report h3 span:last-child').getBoundingClientRect();
-      expect(taskTitle.left).toBeCloseTo(reportTitle.left, 0);
-      expect(taskTitle.left).toBeCloseTo(get('.flower-subagent-brief').getBoundingClientRect().left, 0);
-      expect(reportTitle.left).toBeCloseTo(get('.flower-chat-md-block p').getBoundingClientRect().left, 0);
-      const failures = get('.flower-turn-summary .flower-failure-shortcut');
-      expect(failures.textContent).toContain('1 failed');
-      await userEvent.click(failures);
-      await waitFor(() => Boolean(document.activeElement?.closest('.flower-activity-inline-row-error')));
+      const format = get(question + ' button[aria-pressed]');
+      await userEvent.click(format);
+      await waitFor(() => get(question + ' strong')?.textContent === 'optional replay adapter');
+      expect(main.querySelector(question + ' strong')).toBeNull();
+      await userEvent.click(format);
+      await userEvent.click(get(summary));
+      await waitFor(() => Boolean(get(sequence)?.checkVisibility()));
+      expect(get(sequence).getAttribute('aria-expanded')).toBe('false');
+      expect(get(sequence).querySelector('[data-flower-stat="failed"]')?.textContent).toContain('1 failed');
+      await userEvent.click(get(sequence));
+      await waitFor(() => Boolean(get('.flower-activity-inline-row-error')?.checkVisibility()));
+      expect(main.querySelector(summary)?.getAttribute('aria-expanded')).toBe('false');
       await screenshot('failed-call');
-      await userEvent.click(get('.flower-turn-summary-button'));
-      await userEvent.click(original);
-      await waitFor(() => get('.flower-subagent-original-viewport').dataset.state === 'open');
-      expect(panel.textContent).toContain(prompt.trim());
+      await userEvent.click(get(summary));
       await userEvent.click(picker);
       await screenshot('picker');
       checkSelection();
@@ -121,21 +134,18 @@ describe('Subagent identity and reading surfaces', () => {
       expect(document.activeElement).toBe(picker);
       await userEvent.click(maximize);
       await waitFor(() => getComputedStyle(directory).position === 'static');
-      expect(get('.flower-subagent-original')).toBe(original);
+      expect(get(question)).toBe(original);
       expect(getComputedStyle(picker).display).toBe('none');
       await userEvent.click(get('[data-flower-subagent-switch="reader-1"]'));
-      await waitFor(() => get('.flower-subagent-brief')?.textContent === children[1].task_description);
-      expect(get('.flower-subagent-original').getAttribute('aria-expanded')).toBe('false');
+      await waitFor(() => get(question)?.innerText.includes('Review the API boundary.'));
+      expect(panel.innerText).not.toContain(prompt);
       await userEvent.click(get('[data-flower-subagent-switch="reader-0"]'));
-      await waitFor(() => get('.flower-subagent-original')?.getAttribute('aria-expanded') === 'true'
-        && !get('.flower-subagent-original').closest('[inert]') && !!get('.flower-subagent-report'));
+      await waitFor(() => get(question)?.innerText.includes(prompt) && !get(question).closest('[inert]') && !!get(answer));
       const media = commands as unknown as { emulateMediaPreferences: (options: { reducedMotion: string }) => Promise<void> };
       await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
       try {
-        get('.flower-subagent-original').scrollIntoView({ block: 'nearest' });
-        await userEvent.click(get('.flower-subagent-original'));
-        await waitFor(() => get('.flower-subagent-original-viewport').dataset.state === 'closed');
-        expect(get('.flower-subagent-original-viewport').getAnimations()).toHaveLength(0);
+        expect(getComputedStyle(directory).transitionDuration).toBe('0s');
+        expect(transcript(panel)).toEqual(transcript(main));
         await screenshot('maximized');
         checkHeader();
         checkSelection();
@@ -202,7 +212,7 @@ describe('Subagent identity and reading surfaces', () => {
       expect(identity.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 100 100');
       await page.screenshot({ element: card, path: `__screenshots__/subagent-appearance/list-${theme}.png` });
       first.click();
-      await waitFor(() => Boolean(document.querySelector('.flower-subagent-detail-window[data-floating-presence="open"] .flower-subagent-detail-transcript:not([data-flower-tail-preparing]) .flower-subagent-brief')));
+      await waitFor(() => Boolean(document.querySelector('.flower-subagent-detail-window[data-floating-presence="open"] .flower-subagent-detail-transcript:not([data-flower-tail-preparing]) .flower-message-bubble-user')));
       const windowSurface = document.querySelector<HTMLElement>('.flower-subagent-detail-window')!;
       const avatar = windowSurface.querySelector<HTMLElement>('[data-flower-subagent-avatar]')!;
       expect(avatar.dataset.flowerSubagentAvatar).toBe(identity.dataset.flowerSubagentAvatar);

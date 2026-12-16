@@ -76,15 +76,12 @@ export function createFlowerSequenceSubscriptions(projection: Accessor<FlowerToo
   return createFlowerKeyedSubscriptions<FlowerToolSequenceMember>(() => projection().members);
 }
 
-export function createFlowerFinalAnswerActionSubscriptions(
-  thread: Accessor<Pick<FlowerThreadSnapshot, 'thread_id' | 'turns'> | null | undefined>,
-  boundary: 'first' | 'last' = 'last',
-) {
+export function createFlowerFinalAnswerActionSubscriptions(thread: Accessor<Pick<FlowerThreadSnapshot, 'thread_id' | 'turns'> | null | undefined>) {
   const subscribe = createFlowerKeyedSubscriptions(() => {
     const current = thread();
     const items = new Map<string, true>();
     for (const turn of readPresentationValue(current?.turns ?? [])) if (turn.final_boundary_complete) {
-      const id = boundary === 'first' ? turn.final_item_ids[0] : turn.final_item_ids.at(-1);
+      const id = turn.final_item_ids.at(-1);
       if (id) items.set(JSON.stringify([current!.thread_id, turn.turn_id, turn.run_id, id]), true);
     }
     return items;

@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-16: Use the main conversation timeline for [SubAgent detail](ui/flower-subagent-detail.md#detail-window), including tool groups and final answer actions.
+
 - 2026-12-16: Stabilize [Flower message suggestions](ui/flower-conversation-preferences.md#message-suggestions) for reasoning models and keep failure notices outside composer layout.
 
 - 2026-12-15: Consolidate [automation](architecture/automation-workflows.md) scheduling, recovery and evidence contracts. See [run inspection](architecture/automation-run-inspection.md) for retained results and delivery access.

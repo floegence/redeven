@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower child task navigation and detail window
 tags: [ai, flower, subagent_manage, ui]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -29,7 +29,7 @@ The detail window's open state and selected child are independent per parent thr
 
 Keep the portrait, task name, status and elapsed time in the Floe window title bar. With multiple tasks the title opens the authorized directory. Maximizing with at least 48rem of window width places that same directory beside the reader. Narrow and restored windows keep the picker. Switching layouts preserves the transcript and disclosure choices. Arrow keys, Home and End move among available rows. Escape dismisses the picker and returns focus to the title. Distinguish the selected row by its fill and label weight, independently of keyboard focus.
 
-Only the first user message at the beginning of child history can fold into a task brief. Retain the original message, references and actions on expansion. Keep follow-ups, input responses and steering in order. A confirmed final boundary introduces the report once per answer. Completed work emphasizes call counts. The failure action uses normal process and sequence disclosures to reach the failed call. Respect reduced motion during disclosure and task switching.
+Render the child through the main conversation's [shared timeline](flower-streaming-stability.md#shared-conversation-presentation) for both published history and live output. Use the same message bodies, Markdown, attachments, [turn disclosures](flower-turn-process-disclosure.md), tool groups, failure counts and final answer actions. Show the original request in place. Keep task descriptions in the title tooltip. The window owns layout and navigation. Scope reads, scroll position, disclosure choices and permitted actions to the current thread. Respect reduced motion during disclosure and task switching.
 
 # Boundaries
 
@@ -37,8 +37,8 @@ Embedded hosts provide a separate task menu anchored to their action control. It
 
 # Evidence
 
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentAppearance.browser.test.tsx` - Reading layouts, task switching, motion and theme coverage.
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx` - Published tasks and deferred nested tool calls.
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentDisclosure.browser.test.tsx` - Tests.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentAppearance.browser.test.tsx` - Main and child transcript parity, task switching, motion and themes.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx` - Published main and child messages and deferred nested failures.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentDisclosure.browser.test.tsx` - Task navigation and header metadata.
 - `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentHeader.browser.test.tsx` - Direct task navigation.
 - `redeven:internal/flower_ui/src/icons/FlowerSubagentIcon.tsx` - Generic subagent identity.

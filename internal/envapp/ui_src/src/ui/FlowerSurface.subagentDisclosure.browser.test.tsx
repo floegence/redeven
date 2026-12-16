@@ -494,7 +494,8 @@ describe('Subagent inline capsules', () => {
       expect(switcher.contains(document.activeElement)).toBe(true);
       const header = window.querySelector<HTMLElement>('[data-floe-floating-window-titlebar]')!;
       expect(header.textContent).not.toContain(targets[0]!.task_description);
-      expect(window.querySelector('.flower-subagent-brief')?.textContent).toBe(targets[0]!.task_description);
+      expect(header.querySelector('.flower-subagent-identity')?.getAttribute('title')).toContain(targets[0]!.task_description);
+      expect(window.querySelector('.flower-message-bubble-user')?.textContent).toContain('Review the API boundary.');
       expect(header.querySelector('[data-flower-subagent-avatar]')).not.toBeNull();
       expect(window.querySelector('.flower-subagent-detail-description')).toBeNull();
       const overview = window.querySelector<HTMLElement>('.flower-subagent-detail-overview')!;
@@ -505,7 +506,7 @@ describe('Subagent inline capsules', () => {
       await waitFor(() => second.getAttribute('aria-pressed') === 'true');
       expect(document.activeElement).toBe(picker);
       expect(picker.getAttribute('aria-expanded')).toBe('false');
-      await waitFor(() => window.querySelector('.flower-subagent-brief')?.textContent === targets[1]!.task_description);
+      await waitFor(() => Boolean(header.querySelector('.flower-subagent-identity')?.getAttribute('title')?.includes(targets[1]!.task_description)));
       expect(loadDetail).toHaveBeenLastCalledWith(parentID, 'capsule-child-1', { reading_tail: true }, expect.any(AbortSignal));
       expect(document.querySelectorAll('[data-flower-subagent-detail="open"]')).toHaveLength(1);
       expect(document.querySelector('.flower-subagent-detail-window')).toBe(window);

@@ -8,7 +8,6 @@ import type { FlowerSubagentsCopy } from './copy';
 import { FlowerScrollToLatest } from './FlowerScrollToLatest';
 import { SubagentAvatar } from './SubagentAvatar';
 import { FlowerHistoryLoading } from './FlowerHistoryLoading';
-import { FlowerSubagentReading } from './FlowerFoldStats';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
 import type { FlowerSubagentPanelStatus } from './flowerSubagentProjection';
 
@@ -202,9 +201,7 @@ export function SubagentDetailWindow(props: SubagentDetailWindowProps): JSX.Elem
                     when={props.hasTimeline}
                     fallback={<div class="flower-subagent-detail-empty">{props.copy.emptyDescription}</div>}
                   >
-                    <FlowerSubagentReading.Provider value={() => props.copy}>
-                      {props.renderTimeline()}
-                    </FlowerSubagentReading.Provider>
+                    {props.renderTimeline()}
                   </Show>
                   {props.inputControls}
                 </div>

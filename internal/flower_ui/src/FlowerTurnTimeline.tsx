@@ -349,15 +349,6 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   const subscribeGroupedEntry = createFlowerMembershipSubscriptions(() => sequences().groupedEntries);
   const [previewSlots, setPreviewSlot] = createStore<Record<string, HTMLSpanElement | undefined>>({});
   const demandedGroups = new Map<string, FlowerToolSequence>();
-  // A completed child process made entirely of one sequence already has
-  // a disclosure. Let that control open the calls in a single step.
-  const directSequence = (group: FlowerToolSequence) => {
-    if (props.scope !== 'subagent' || !group.countsComplete) return false;
-    const turn = processes().rows.get(group.entryKeys[0]);
-    return turn?.turn?.outcome === 'completed' && turn.disclosure !== 'none' && turn.countsComplete
-      && turn.toolCallCount === group.toolCount && turn.processKeys.length === group.entryKeys.length
-      && turn.processKeys.every((key, index) => key === group.entryKeys[index]);
-  };
   const sequenceContext = {
     scroll: props.scroll,
     live: () => liveArrival() && !props.reducedMotion() && !props.scroll.isPreparing(),
@@ -377,8 +368,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     ...sequenceLayout,
     subscribeProcess,
     subscribe: createFlowerSequenceSubscriptions(sequences),
-    directSequence,
-    expanded: (group: FlowerToolSequence) => directSequence(group) || props.choices.manuallyExpanded(sequenceIdentity(group.key)),
+    expanded: (group: FlowerToolSequence) => props.choices.manuallyExpanded(sequenceIdentity(group.key)),
     toggle: (group: FlowerToolSequence, button: HTMLButtonElement) => {
       props.onDisclosure?.();
       if (group.entryKeys.some(key => nodes.get(key)?.contains(document.activeElement))) button.focus({ preventScroll: true });
@@ -401,9 +391,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     prepareArrival: () => props.scroll.prepareArrival(),
     isVisible: key => {
       const member = sequences().members.get(key);
-      // A completed child can flatten its only sequence into the turn. That
-      // changes disclosure ownership without making past calls live arrivals.
-      return !member || member.active || props.choices.manuallyExpanded(sequenceIdentity(member.group.key));
+      return !member || member.active || sequenceContext.expanded(member.group);
     },
   });
   let inspected = new Set<string>();
