@@ -23,7 +23,7 @@ export function AgentPluginOfficialGallery(props: {
         <div class="flower-plugin-official-copy">
           <div class="flower-plugin-official-title">
             <h3>{item.id}</h3>
-            <span>Floegence · {item.version}</span>
+            <span>{t('plugins.officialDetail', { detail: item.version })}</span>
             <Show when={installed}><span role="status"><SettingsPill tone={item.enabled ? 'success' : 'default'}>{t(status)}</SettingsPill></span></Show>
           </div>
           <p>{pluginDescription(item.id, item.description, true, t)}</p>

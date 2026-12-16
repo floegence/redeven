@@ -179,7 +179,7 @@ export function AgentPluginsPanel() {
       <Show when={formError()}><p role="alert" class="flower-extension-error">{formError()}</p></Show>
       <Show when={preparing() && !pollFailed()}><p role="status" class="mb-3 text-muted-foreground">{t('plugins.preparing')}</p></Show>
       <Show when={operation()?.package} fallback={<fieldset class="flower-extension-form" disabled={!!busy() || preparing()}>
-        <Show when={source().type !== 'builtin'} fallback={<p>Floegence · {source().path}</p>}>
+        <Show when={source().type !== 'builtin'} fallback={<p>{t('plugins.officialDetail', { detail: source().path ?? '' })}</p>}>
         <label><span>{t('plugins.source')}</span><Select value={source().type} options={[{ value: 'github', label: 'GitHub' }, { value: 'local', label: t('plugins.local') }]} onChange={value => setSource(value === 'local' ? { type: 'local', directory: '' } : { type: 'github', repository: '', path: '.' })} /></label>
         <Show when={source().type === 'github'} fallback={<label><span>{t('plugins.directory')}</span><Input value={source().directory ?? ''} onInput={event => field('directory', event.currentTarget.value)} /></label>}>
           <label><span>{t('plugins.repository')}</span><Input placeholder="owner/repository" value={source().repository ?? ''} onInput={event => field('repository', event.currentTarget.value)} /></label><label><span>{t('plugins.ref')}</span><Input value={source().ref ?? ''} onInput={event => field('ref', event.currentTarget.value)} /></label><label><span>{t('plugins.path')}</span><Input value={source().path ?? '.'} onInput={event => field('path', event.currentTarget.value)} /></label>
