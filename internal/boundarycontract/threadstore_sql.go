@@ -839,6 +839,7 @@ func reviewedDynamicThreadstoreQuery(query ThreadstoreQueryContract) string {
 		"threadstore.df3ccbde3304ed95": "reviewed ai_thread_settings exact read; format argument is the package-constant reviewed column projection",
 		"threadstore.fa59a5e9f6bba496": "reviewed product cleanup transaction; SQL is selected from a closed package-local table deletion list",
 		"threadstore.f9f015abc34fd5b2": "reviewed migration-only ai_thread_settings exact read; format argument is the package-constant reviewed column projection",
+		"threadstore.af8126f17d28e1d9": "reviewed project root settings; constant projection scoped by endpoint and namespace, at most 200 bound thread ID placeholders",
 		"threadstore.2c98775a07b4d6a1": "reviewed ai_thread_settings recovery page; optional predicate uses exact endpoint/thread keyset fields",
 	}
 	return reviews[query.ID]
@@ -871,6 +872,12 @@ func applyReviewedDynamicInventory(query *ThreadstoreQueryContract) {
 		write  []string
 	}
 	inventories := map[string]inventory{
+		"threadstore.af8126f17d28e1d9": {
+			[]string{"ai_thread_settings"},
+			[]string{"endpoint_id", "namespace_public_id", "parent_thread_id", "side_of_thread_id", "thread_id"},
+			[]string{"thread_id", "parent_thread_id", "endpoint_id", "namespace_public_id", "model_id", "reasoning_selection_json", "permission_type", "working_dir", "workspace_ready", "working_dir_bound", "pinned_at_unix_ms", "pin_rank", "settings_created_at_unix_ms", "settings_updated_at_unix_ms", "interaction_at_unix_ms", "side_of_thread_id", "side_user_public_id"},
+			nil,
+		},
 		"threadstore.c3fc9aee52affcb7": {
 			[]string{"ai_thread_settings", "root_edits"}, []string{"endpoint_id", "namespace_public_id", "parent_thread_id", "pin_rank", "thread_id", "seq", "rank", "activity", "thread", "endpoint", "namespace"},
 			[]string{"thread_id", "pin_rank", "interaction_at_unix_ms", "settings_created_at_unix_ms", "parent_thread_id", "endpoint_id", "namespace_public_id", "seq", "thread", "endpoint", "namespace", "rank", "activity"}, nil,

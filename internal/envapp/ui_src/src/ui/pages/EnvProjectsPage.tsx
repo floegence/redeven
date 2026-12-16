@@ -400,7 +400,7 @@ export default function EnvProjectsPage() {
   const appInventory = () => env.projectAppInventory?.() ?? { state: 'error' as const, items: [] };
   const availableApps = createMemo(() => {
     const bound = new Set(workspace()?.apps.map(item => item.plugin_instance_id) ?? []);
-    return appInventory().items.filter(item => !bound.has(item.pluginInstanceID));
+    return appInventory().items.filter(item => !bound.has(item.appInstanceID));
   });
   const selectedRoleThread = createMemo<ProjectThread | undefined>(() => {
     if (newRoleConversation()) return undefined;
@@ -756,7 +756,7 @@ export default function EnvProjectsPage() {
   }
 
   async function openProjectApp(instanceID: string) {
-    const target = appInventory().items.find(item => item.pluginInstanceID === instanceID)?.launchTarget;
+    const target = appInventory().items.find(item => item.appInstanceID === instanceID)?.launchTarget;
     if (!target || !env.openProjectApp || openingApp()) return;
     const generation = projectGeneration;
     setOpeningApp(instanceID);
@@ -1098,7 +1098,7 @@ export default function EnvProjectsPage() {
                   void mutate('apps', { plugin_instance_id: instanceID }).then(saved => { if (saved) setAppToAdd(''); });
                 }}>
                   <div class="min-w-0 flex-1"><ProjectSelect ariaLabel={i18n.t('projectApps.chooseApp')} placeholder={i18n.t('projectApps.chooseApp')} value={appToAdd()} onChange={setAppToAdd}
-                    options={availableApps().map(item => ({ value: item.pluginInstanceID, label: item.displayName }))} /></div>
+                    options={availableApps().map(item => ({ value: item.appInstanceID, label: item.displayName }))} /></div>
                   <Button size="sm" type="submit" disabled={!appToAdd() || saving()}><Plus class="mr-1 h-3.5 w-3.5" />{i18n.t('projectApps.addApp')}</Button>
                 </form>
               </Show>
@@ -1106,7 +1106,7 @@ export default function EnvProjectsPage() {
               <Show when={appInventory().state === 'loading'}><p role="status" class="mb-3 text-muted-foreground">{i18n.t('common.status.loading')}</p></Show>
               <For each={detail().apps} fallback={<p class="py-3 text-muted-foreground">{i18n.t('projectApps.noApps')}</p>}>
                 {binding => {
-                  const app = () => appInventory().items.find(item => item.pluginInstanceID === binding.plugin_instance_id);
+                  const app = () => appInventory().items.find(item => item.appInstanceID === binding.plugin_instance_id);
                   return <div class="pr-asset">
                     <ActivityBarPluginsIcon size={18} />
                     <div><strong>{app()?.displayName ?? binding.plugin_instance_id}</strong><Show when={!app()?.launchTarget}><small>{i18n.t('projectApps.appUnavailable')}</small></Show></div>

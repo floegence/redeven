@@ -47,7 +47,7 @@ const [terminalError, setTerminalError] = createSignal('');
 const createTerminalGroup = vi.fn(async (_request: { defaultWorkingDir: string }) => {});
 
 const projectID = 'project-a';
-const appTarget = { pluginID: 'example.app', pluginInstanceID: 'installed-app-1', surfaceID: 'main', expectedManagementRevision: 4 };
+const appTarget = { appID: 'example.app', appInstanceID: 'installed-app-1', surfaceID: 'main', expectedManagementRevision: 4 };
 const roleArchitect = { id: 'role-architect', name: 'Architect', soul: 'Review system boundaries.', version: 2 };
 const roleDeveloper = { id: 'role-developer', name: 'Developer', soul: 'Implement approved changes.', version: 1 };
 const manager = { id: 'manager', name: 'Project Manager', soul: 'Coordinate the project.', version: 1, manager: true, worker_agents: ['codex','pi'] };
@@ -246,7 +246,7 @@ function mount(width = 1280, writable = () => true) {
     env: () => ({ permissions: { can_read: true, can_write: writable(), can_execute: true } }),
     resourceCacheAccess: () => ({ phase: phase(), generation: 1, authenticatedScope: 'owner/environment' }),
     flowerDraftCoordinator: drafts,
-    projectAppInventory: () => ({ state: appInventoryFailed() ? 'error' : 'ready', items: [{ pluginInstanceID: 'installed-app-1', displayName: 'Metrics', launchTarget: appTarget }] }),
+    projectAppInventory: () => ({ state: appInventoryFailed() ? 'error' : 'ready', items: [{ appInstanceID: 'installed-app-1', displayName: 'Metrics', launchTarget: appTarget }] }),
     refreshProjectApps,
     openProjectApp,
     openFileBrowserAtPath,

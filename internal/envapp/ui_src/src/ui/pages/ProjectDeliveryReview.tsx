@@ -294,7 +294,7 @@ export function ProjectEvidence(props: { project: string; item: WorkItem; writab
       <Show when={result()} fallback={<Show when={failed()} fallback={<span role="status">{i18n.t('common.status.loading')}</span>}><p role="alert">{i18n.t('projects.workFailed')} <Button size="sm" variant="ghost" onClick={() => retry(value => value + 1)}>{i18n.t('common.actions.retry')}</Button></p></Show>}>
         {data => <Show when={!file()}><Show when={!data().returned_sha256} fallback={<><p role="status">{handoff().returned}</p><ProjectPatch patch={data().returned_patch ?? ''}/><code>SHA-256 · {data().returned_sha256}</code></>}><strong>{i18n.t('projectReview.check')} · {data().exit_code < 0 ? i18n.t('projectReview.incomplete') : i18n.t('projectReview.exit',{code:data().exit_code})}</strong>
           <Show when={data().command}><pre>{`${data().command}\n${data().output}`}</pre></Show>
-          <Show when={data().patch} keyed>{patch => <><ProjectPatch patch={patch} /><code>{`SHA-256 · ${data().digest}`}</code></>}</Show>
+          <Show when={data().patch} keyed>{patch => <><ProjectPatch patch={patch} /><code>SHA-256 · {data().digest}</code></>}</Show>
         </Show></Show>}
       </Show>
     </div>

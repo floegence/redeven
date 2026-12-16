@@ -48,6 +48,11 @@ const VISIBLE_ATTRIBUTES = new Set([
 ]);
 
 const EXCEPTIONS: readonly Exception[] = [
+  { file: 'src/ui/pages/ProjectChannels.tsx', kind: 'text', text: '/develop', reason: 'Literal managed-channel development command.' },
+  { file: 'src/ui/pages/ProjectDevelopmentPanel.tsx', kind: 'text', text: '/develop', reason: 'Exact command users send after authorizing a channel.' },
+  { file: 'src/ui/pages/ProjectDeliveryReview.tsx', kind: 'text', text: 'Flower ·', reason: 'Product name paired with the approved model ID.' },
+  { file: 'src/ui/pages/ProjectDeliveryReview.tsx', kind: 'text', text: 'SHA-256 ·', reason: 'Digest algorithm for patches and returned changes.' },
+  { file: '../../flower_ui/src/settings/FlowerNetworkSettings.tsx', kind: 'text', text: '· example.com:443', reason: 'Reserved example host and literal HTTPS port for a network destination.' },
   { file: 'src/ui/automation/AutomationTaskResult.tsx', kind: 'text', text: 'JSON Schema', reason: 'Standard schema language name for the editable document.' },
   { file: 'src/ui/automation/AutomationTaskResult.tsx', kind: 'aria-label', text: 'JSON Schema', reason: 'Standard schema language name for the editable document.' },
   { file: 'src/ui/widgets/TerminalThemeStudio.tsx', kind: 'text', text: 'zsh', reason: 'Literal shell or Git transcript in the terminal color preview.' },

@@ -115,7 +115,6 @@ export const enUS = defineDictionary({
     repositoryContext: 'Repository', noRepositoryContext: 'No repository', newConversation: 'New conversation', chooseRoleWork: 'Roles and work', loadingWork: 'Loading project work...', workFailed: 'Could not load project work.', loadMoreWork: 'Load more work',
     statusWaiting: 'Waiting for input', statusRunning: 'Working', statusUnknown: 'Status unavailable', showArchived: 'Show archived', hideArchived: 'Hide archived', noRepositories: 'No repositories or directories yet.',
   },
-  profileLink: { title: 'Linked preferences', detail: 'Link this sign-in to Desktop to share directory favorites and navigation preferences. Unlink to return to the original preferences.', request: 'Pair with Desktop', code: 'Pairing code', linked: 'Using Desktop preferences', unlink: 'Unlink', review: 'Review sign-in', approve: 'Share preferences', expires: 'Enter this code on Desktop before {time}.', failed: 'Could not update the link. Check the code and refresh.' },
   terminalLayoutLimit: 'Terminal layout limit reached. Use an existing pane.',
   terminalPlacement: { unavailable: 'Terminal unavailable', move: 'Move to terminal window', detach: 'Remove from view', find: 'Find an existing terminal', remove: 'Remove {title}?', end: 'End sessions and remove', consequence: 'Sessions that will end: {count}' },
   flowerIsland: { unreadResults: 'Unread results', viewAll: 'View all conversations', all: 'All', active: 'In progress', waiting: 'Needs input', resume: 'Continue conversation' },

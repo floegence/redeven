@@ -15,7 +15,7 @@ import type { FilePreviewOpenOptions } from '../widgets/FilePreviewContext';
 import type { FlowerCanonicalReferenceNavigationTarget } from '../flower/linkedContextNavigation';
 import type { FlowerWorkingDirectoryNavigation } from '../flower/workingDirectoryNavigation';
 import type { AIReadinessController } from '../flower/aiReadiness';
-import type { PluginSurfaceLaunchTarget } from '../plugins/pluginTypes';
+import type { AppSurfaceLaunchTarget } from '../apps/appTypes';
 import type {
   EnvFileBrowserSurfacePayload,
   EnvOpenSurfaceOptions,
@@ -144,10 +144,10 @@ export type EnvContextValue = {
   openFlowerConversation: (threadID: string) => void;
   projectAppInventory?: () => {
     state: 'loading' | 'ready' | 'error';
-    items: readonly { pluginInstanceID: string; displayName: string; launchTarget?: PluginSurfaceLaunchTarget }[];
+    items: readonly { appInstanceID: string; displayName: string; launchTarget?: AppSurfaceLaunchTarget }[];
   };
   refreshProjectApps?: () => Promise<boolean>;
-  openProjectApp?: (target: PluginSurfaceLaunchTarget) => Promise<void>;
+  openProjectApp?: (target: AppSurfaceLaunchTarget) => Promise<void>;
   activatePluginSurface?: (source: HTMLElement) => void;
   revealHostApplication?: (applicationID: string) => void;
   revealHostApplicationRequest?: () => RevealHostApplicationRequest | null;

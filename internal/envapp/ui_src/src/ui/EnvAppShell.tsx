@@ -127,7 +127,6 @@ import { buildAppPanelModel, projectAppAvailability } from './apps/appInventoryP
 import { presentApp } from './apps/appPresentation';
 import { createAppInventoryRefresh } from './apps/appInventoryRefresh';
 import { appInstalledSettingsResource } from './apps/appSettingsTarget';
-import { AppPanel } from './apps/AppPanel';
 import { NavigationMorePanel, type NavigationMoreEntry } from './NavigationMorePanel';
 import { PinIcon } from './icons/PinIcon';
 import { ACTIVITY_BUILTINS, orderBarItems, setBarOrder, setBarPinned, type NavigationPlacement, type NavigationPlacements, type ActivityBuiltin } from './services/navigationPlacement';
@@ -354,6 +353,7 @@ const MobileShellTools = lazy(() => import('./MobileShellTools').then(module => 
 // IMPORTANT: Plugin management loads only after its independent drawer is first
 // opened. Keep Suspense inside the retained drawer so loading cannot suspend
 // the work surface or replace the modal placement owner.
+const AppPanel = lazy(() => import('./apps/AppPanel').then(module => ({ default: module.AppPanel })));
 const AppCenterView = lazy(() => import('./apps/AppCenterView').then(module => ({ default: module.AppCenterView })));
 const AppCreationPage = lazy(() => import('./apps/AppCreationPage').then(module => ({ default: module.AppCreationPage })));
 const ActivityAppSurfacePage = lazy(() => import('./apps/ActivityAppSurfacePage').then(module => ({ default: module.ActivityAppSurfacePage })));
@@ -6162,8 +6162,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           const failed = !!pluginInventoryError() && !pluginInventorySessionState.loading;
           return {
             state: failed ? 'error' : !projection || pluginInventoryError() ? 'loading' : 'ready',
-            items: (projection?.items ?? []).flatMap(item => item.pluginInstanceID ? [{
-              pluginInstanceID: item.pluginInstanceID,
+            items: (projection?.items ?? []).flatMap(item => item.appInstanceID ? [{
+              appInstanceID: item.appInstanceID,
               displayName: item.displayName,
               launchTarget: item.defaultLaunchTarget,
             }] : []),

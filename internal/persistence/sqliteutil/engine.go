@@ -572,7 +572,7 @@ func VerifyExternalFile(ctx context.Context, path string) error {
 	}
 	defer db.Close()
 	var valid bool
-	if err := db.QueryRowContext(ctx, `SELECT NOT EXISTS(SELECT 1 FROM sqlite_schema WHERE name='__redeven_db_meta')`).Scan(&valid); err != nil || !valid {
+	if err := db.QueryRowContext(ctx, `SELECT NOT EXISTS(SELECT 1 FROM sqlite_master WHERE name=?)`, metaTableName).Scan(&valid); err != nil || !valid {
 		return os.ErrInvalid
 	}
 	actual, err := os.Lstat(path)
