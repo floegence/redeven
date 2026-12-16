@@ -148,8 +148,37 @@ func withFloretRequestAdmission(admit func(context.Context, flprovider.Request) 
 }
 
 func (p *floretProviderAdapter) Stream(ctx context.Context, req flprovider.Request) (<-chan flprovider.Event, error) {
+	return p.stream(ctx, req, false)
+}
+
+// Only local Responses transports with a wire-level prohibition can retain
+// declarations. Never delegate this decision to a remote executor.
+func (p *floretProviderAdapter) restrictReadOnlyTools(req *flprovider.Request, sample bool) bool {
+	wire, local := p.base.(*openAIProvider)
+	responses := local && p.stateCompatibilityRoute() == "openai-responses" && wire.providerType != "kimi_code" && p.googleInteractions == nil
+	if !responses || !wire.allowReadOnlyHostedTools(sample) || sample && p.webSearch != providerWebSearchModeOpenAIResponsesBuiltin {
+		req.HostedTools = nil
+	}
+	if !responses || sample && wire.chatGPT {
+		req.Tools = nil
+	}
+	return responses
+}
+
+func (p *floretProviderAdapter) stream(ctx context.Context, req flprovider.Request, sample bool) (<-chan flprovider.Event, error) {
 	if p == nil || p.base == nil {
 		return nil, errors.New("nil floret provider adapter")
+	}
+	if sample {
+		if req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation || req.PreviousState != nil && (!req.ReusePolicy.ProviderStateAllowed || req.PreviousState.ReusePolicy != flprovider.StateReuseCanonicalHistory) {
+			return nil, errors.New("thread sample only permits verified local history")
+		}
+		if !p.restrictReadOnlyTools(&req, true) {
+			req.PreviousState = nil
+			policy := *req.ReusePolicy
+			policy.ProviderStateAllowed = false
+			req.ReusePolicy = &policy
+		}
 	}
 	if p.googleInteractions != nil {
 		prepared, err := p.Prepare(ctx, req)
@@ -170,7 +199,8 @@ func (p *floretProviderAdapter) Stream(ctx context.Context, req flprovider.Reque
 		close(out)
 		return out, nil
 	}
-	return p.streamPreparedTurn(ctx, req, false, func(ctx context.Context, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
+	turnReq.threadSample = sample
+	return p.streamPreparedTurn(ctx, req, sample, func(ctx context.Context, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
 		return p.base.StreamTurn(ctx, turnReq, onEvent)
 	}), nil
 }
@@ -213,15 +243,7 @@ func (p *floretProviderAdapter) prepare(ctx context.Context, req flprovider.Requ
 	if compaction {
 		policy := *req.ReusePolicy
 		req.ReusePolicy = &policy
-		wire, local := p.base.(*openAIProvider)
-		responses := local && p.stateCompatibilityRoute() == "openai-responses" && wire.providerType != "kimi_code" && p.googleInteractions == nil
-		if !responses || !wire.officialOpenAI || wire.chatGPT {
-			req.HostedTools = nil
-		}
-		if !responses {
-			req.Tools = nil
-		}
-		if !responses && p.providerType != DesktopModelSourceProviderType {
+		if !p.restrictReadOnlyTools(&req, false) && p.providerType != DesktopModelSourceProviderType {
 			req.PreviousState = nil
 		}
 		if req.PreviousState == nil {
@@ -475,7 +497,7 @@ func estimateGatewayInput(providerType string, req ModelGatewayRequest) (flprovi
 	return flprovider.EstimateRenderedRequest(flprovider.RenderedRequest{Provider: providerType, Model: req.Model, Format: flprovider.RequestFormatJSON, Payload: payload, Attribution: renderedContextAttribution(flprovider.RequestFormatJSON, payload, req, providerToolContract{})})
 }
 
-func (p *floretProviderAdapter) streamPreparedTurn(ctx context.Context, providerReq flprovider.Request, compaction bool, execute func(context.Context, func(StreamEvent)) (ModelGatewayResult, error)) <-chan flprovider.Event {
+func (p *floretProviderAdapter) streamPreparedTurn(ctx context.Context, providerReq flprovider.Request, readOnly bool, execute func(context.Context, func(StreamEvent)) (ModelGatewayResult, error)) <-chan flprovider.Event {
 	out := make(chan flprovider.Event, 32)
 	go func() {
 		defer close(out)
@@ -564,7 +586,7 @@ func (p *floretProviderAdapter) streamPreparedTurn(ctx context.Context, provider
 				sendFloretProviderEvent(ctx, out, flprovider.Event{Type: flprovider.EventError, Err: err, Reason: err.Error()})
 				return
 			}
-			if !compaction && p.onToolDecision != nil && len(providerReq.Tools) > 0 && requestContext.Err() == nil {
+			if !readOnly && p.onToolDecision != nil && len(providerReq.Tools) > 0 && requestContext.Err() == nil {
 				p.onToolDecision(providerReq.Messages)
 			}
 			sendFloretProviderEvent(ctx, out, flprovider.Event{Type: flprovider.EventToolCalls, ToolCalls: toolCalls})
@@ -580,8 +602,8 @@ func (p *floretProviderAdapter) streamPreparedTurn(ctx context.Context, provider
 		if usage.Available {
 			sendFloretProviderEvent(ctx, out, flprovider.Event{Type: flprovider.EventUsage, Usage: usage})
 		}
-		if compaction {
-			// A writer response cannot become the continuation of a business turn.
+		if readOnly {
+			// An auxiliary response cannot become the continuation of a business turn.
 			result.ResponseID, result.ProviderState = "", nil
 		}
 		responseState, err := flowerProviderStateToFloret(result.ProviderState)

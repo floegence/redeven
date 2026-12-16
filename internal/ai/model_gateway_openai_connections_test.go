@@ -470,8 +470,11 @@ func TestOpenAIPromptCacheKeyHTTPRequests(t *testing.T) {
 			req.Protocol = protocol
 			req.Model = "gpt-4o"
 			var keys []string
-			for i := 0; i < 5; i++ {
-				p.officialOpenAI = i != 4
+			for i := 0; i < 6; i++ {
+				p.officialOpenAI = i < 4
+				if i == 5 {
+					p.providerType = "openai_compatible"
+				}
 				if i == 2 {
 					req.ReusePolicy.PromptCacheNamespace = "another-namespace"
 				}
@@ -493,7 +496,7 @@ func TestOpenAIPromptCacheKeyHTTPRequests(t *testing.T) {
 				if got.path != wantPath || result.Text != "ok" {
 					t.Fatalf("request %d: path=%q result=%q", i, got.path, result.Text)
 				}
-				if i >= 3 {
+				if i == 3 || i == 5 || i == 4 && protocol != "openai-responses" {
 					if got.key != nil {
 						t.Fatalf("request %d unexpectedly enabled cache: %q", i, *got.key)
 					}

@@ -178,12 +178,9 @@ func (r *run) prepareFloretHostedAgent(ctx context.Context, req RunRequest, prov
 		"turn_id":    strings.TrimSpace(r.turnID),
 		"message_id": strings.TrimSpace(r.messageID),
 	}, Host: initialSurface.HostContext}
-	gatewayIdentity, err := redevenFloretGatewayIdentity(providerCfg.ID, providerType, providerCfg.BaseURL, capability.WireModelName, flProvider.stateCompatibilityRoute(), providerCfg.EffectiveAuthMethod(), providerCfg.AccountID)
+	gatewayIdentity, err := flProvider.resolvedIdentity(providerCfg)
 	if err != nil {
 		return nil, r.failRun("Failed to initialize Floret model identity", err)
-	}
-	if policy := flProvider.Capabilities().ReasoningHistory; policy != "" {
-		gatewayIdentity.StateCompatibilityKey += ":reasoning_history=" + string(policy)
 	}
 	var frozenAttachments map[string]frozenFloretAttachment
 	if req.Retry == nil && req.TurnKind == "" {
@@ -262,6 +259,17 @@ func redevenFloretAgentConfig(systemPrompt string, contextPolicy flconfig.Contex
 		Context:      contextPolicy,
 		Reasoning:    reasoning,
 	}
+}
+
+func (p *floretProviderAdapter) resolvedIdentity(cfg config.AIProvider) (flprovider.Identity, error) {
+	id, err := redevenFloretGatewayIdentity(cfg.ID, p.providerType, cfg.BaseURL, p.modelName, p.stateCompatibilityRoute(), cfg.EffectiveAuthMethod(), cfg.AccountID)
+	if err != nil {
+		return flprovider.Identity{}, err
+	}
+	if policy := p.Capabilities().ReasoningHistory; policy != "" {
+		id.StateCompatibilityKey += ":reasoning_history=" + string(policy)
+	}
+	return id, nil
 }
 
 func redevenFloretGatewayIdentity(providerID string, providerType string, baseURL string, modelName string, route string, authIdentity ...string) (flprovider.Identity, error) {

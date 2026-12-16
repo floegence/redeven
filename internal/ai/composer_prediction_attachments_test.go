@@ -53,10 +53,11 @@ func TestComposerPredictionHistoricalAttachments(t *testing.T) {
 			var calls atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				var request struct {
-					Input    json.RawMessage
-					Model    string
-					Tools    []json.RawMessage
-					Previous string `json:"previous_response_id"`
+					Input      json.RawMessage
+					Model      string
+					Tools      []json.RawMessage
+					ToolChoice string `json:"tool_choice"`
+					Previous   string `json:"previous_response_id"`
 				}
 				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 					t.Error(err)
@@ -74,9 +75,12 @@ func TestComposerPredictionHistoricalAttachments(t *testing.T) {
 					}
 					writeOpenAIResponsesSSE(w, r, request.Model, "resp_source", "The chart is ready.")
 				case 3:
-					if len(request.Tools) != 0 || request.Previous != "" || !strings.Contains(input, "The chart is ready.") ||
+					if tc.textOnly && len(request.Tools) != 0 || !tc.textOnly && (len(request.Tools) == 0 || request.ToolChoice != "none") {
+						t.Error("expected disabled declarations only for a matching vision model")
+					}
+					if request.Previous != "" || !strings.Contains(input, "The chart is ready.") ||
 						!strings.Contains(input, "read-source") || strings.Contains(input, "image://") || strings.Contains(input, floretUploadResourcePrefix) {
-						t.Error("prediction must retain the tool exchange without tools, continuation or internal references")
+						t.Error("prediction must retain the tool exchange without continuation or internal references")
 					}
 					if tc.textOnly {
 						if request.Model != "text-only" || strings.Contains(input, "data:image/") || strings.Count(input, "content_included: false") != 2 ||

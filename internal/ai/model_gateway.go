@@ -127,6 +127,12 @@ func (p *openAIProvider) StreamTurn(ctx context.Context, req ModelGatewayRequest
 	return prepared.StreamTurn(ctx, onEvent)
 }
 
+// A provider configured for the OpenAI Responses protocol must honor
+// tool_choice=none. Generic compatible endpoints do not make this guarantee.
+func (p *openAIProvider) allowReadOnlyHostedTools(sample bool) bool {
+	return !p.chatGPT && (p.officialOpenAI || sample && p.providerType == "openai")
+}
+
 func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayRequest) (preparedModelGatewayTurn, error) {
 	preparedImages, imageErr := prepareModelGatewayImages(ctx, req)
 	if imageErr != nil {
@@ -137,15 +143,18 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 	if p == nil {
 		return nil, errors.New("nil provider")
 	}
-	if req.Compaction {
+	if req.threadSample && req.PreviousState != nil && req.PreviousState.ReusePolicy != flprovider.StateReuseCanonicalHistory {
+		return nil, errors.New("thread sample requires canonical history")
+	}
+	if req.Compaction || req.threadSample {
 		if req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation {
-			return nil, errors.New("compaction cannot continue a provider response")
+			return nil, errors.New("read-only requests cannot continue a provider response")
 		}
 		chat := req.Protocol == "openai-chat-completions" || (req.Protocol == "" && p.forceChat)
 		if chat || p.googleInteractions != nil || p.chatGPT || p.providerType == "kimi_code" {
 			req.Tools = nil
 			req.WebSearchMode = providerWebSearchModeDisabled
-		} else if !p.officialOpenAI {
+		} else if !p.allowReadOnlyHostedTools(req.threadSample) {
 			req.WebSearchMode = providerWebSearchModeDisabled
 		}
 	}
@@ -206,7 +215,7 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 		Model:           oshared.ResponsesModel(strings.TrimSpace(req.Model)),
 		MaxOutputTokens: openai.Int(modelGatewayDefaultMaxOutputTokens),
 	}
-	if policy := req.ReusePolicy; policy != nil && policy.PromptCacheEnabled && p.officialOpenAI {
+	if policy := req.ReusePolicy; policy != nil && policy.PromptCacheEnabled && (p.officialOpenAI || p.providerType == "openai" && !p.chatGPT) {
 		params.PromptCacheKey = openai.String(openAIPromptCacheKey(policy.PromptCacheNamespace, p.transportIdentity))
 	}
 	applyResponsesParallelToolCalls(&params, p.parallelTools)
@@ -264,7 +273,7 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 	decorateResponsesParams(&params, req.WebSearchMode, &tools)
 	if len(tools) > 0 {
 		params.Tools = tools
-		if req.Compaction && !p.chatGPT && p.providerType != "kimi_code" {
+		if (req.Compaction || req.threadSample) && !p.chatGPT && p.providerType != "kimi_code" {
 			params.ToolChoice.OfToolChoiceMode = param.NewOpt(oresponses.ToolChoiceOptionsNone)
 		}
 	}
@@ -762,7 +771,7 @@ func (p *openAIProvider) streamResponsesTurn(ctx context.Context, aliases provid
 	}
 	emitProviderEvent(onEvent, StreamEvent{Type: StreamEventUsage, Usage: partialUsageFromTurnUsage(result.Usage)})
 	emitProviderEvent(onEvent, StreamEvent{Type: StreamEventFinishReason, FinishHint: result.FinishReason})
-	if !native.Request.Compaction && native.History != nil && (completed.Status == "completed" || completed.Status == "incomplete") && (native.Request.ReusePolicy == nil || native.Request.ReusePolicy.ProviderStateAllowed) {
+	if !native.Request.Compaction && !native.Request.threadSample && native.History != nil && (completed.Status == "completed" || completed.Status == "incomplete") && (native.Request.ReusePolicy == nil || native.Request.ReusePolicy.ProviderStateAllowed) {
 		var stateErr error
 		result.ProviderState, stateErr = p.responsesState(native.History, result, completed, aliases)
 		if stateErr != nil {

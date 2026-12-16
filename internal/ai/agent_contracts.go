@@ -97,6 +97,8 @@ type ModeFlags struct {
 }
 
 type ModelGatewayRequest struct {
+	// Local read-only preparation only. Remote executors receive no sample tools.
+	threadSample         bool
 	Compaction           bool                           `json:"compaction,omitempty"`
 	CompactionConsumed   []Message                      `json:"compaction_consumed,omitempty"`
 	CompactionFragmented []Message                      `json:"compaction_fragmented,omitempty"`

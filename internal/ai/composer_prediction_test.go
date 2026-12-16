@@ -17,7 +17,9 @@ import (
 	"testing"
 	"time"
 
+	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	fltools "github.com/floegence/floret/v7/tools"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/settings"
 )
@@ -188,6 +190,17 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 			defer cancel()
 			var attempts atomic.Int32
+			type envelope struct {
+				Input        []json.RawMessage
+				Instructions string
+				ToolChoice   string `json:"tool_choice"`
+				CacheKey     string `json:"prompt_cache_key"`
+				Reasoning    json.RawMessage
+				Tools        []json.RawMessage
+				Previous     string `json:"previous_response_id"`
+				Model        string
+			}
+			source := make(chan envelope, 1)
 			started := make(chan struct{})
 			resume := make(chan struct{})
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -195,23 +208,29 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 					http.NotFound(w, r)
 					return
 				}
-				var request struct {
-					Input    json.RawMessage   `json:"input"`
-					Tools    []json.RawMessage `json:"tools"`
-					Previous string            `json:"previous_response_id"`
-					Model    string            `json:"model"`
-				}
+				var request envelope
 				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 					t.Error(err)
 					return
 				}
 				switch attempts.Add(1) {
 				case 1:
+					source <- request
 					writeOpenAIResponsesSSE(w, r, request.Model, "resp_source", "We reopen on Monday.")
 				case 2:
-					history := string(request.Input)
-					if request.Model != "gpt-5-mini" || request.Previous != "" || len(request.Tools) != 0 || !strings.Contains(history, "We reopen on Monday.") || !strings.Contains(history, "Draft a notice") {
-						t.Error("sample must use the configured model and canonical text without tools or provider state")
+					first := <-source
+					if first.CacheKey == "" || request.CacheKey != first.CacheKey || strings.Contains(first.CacheKey, "thread-") || request.Previous != "" || request.Model != "gpt-5-mini" {
+						t.Error("wrong routing hint, continuation or model")
+					}
+					if first.Instructions == "" || request.Instructions != first.Instructions || !reflect.DeepEqual(first.Reasoning, request.Reasoning) {
+						t.Error("system prompt or reasoning changed")
+					}
+					if len(first.Tools) == 0 || !reflect.DeepEqual(first.Tools, request.Tools) || request.ToolChoice != "none" {
+						t.Error("expected identical inert declarations")
+					}
+					n := len(first.Input)
+					if n == 0 || len(request.Input) != n+2 || !reflect.DeepEqual(first.Input, request.Input[:n]) || !strings.Contains(string(request.Input[n]), "We reopen on Monday.") || !strings.Contains(string(request.Input[n]), "msg_test") || !strings.Contains(string(request.Input[n+1]), "Predict what the user") {
+						t.Error("expected native reply followed by the transient prediction instruction")
 					}
 					close(started)
 					select {
@@ -281,5 +300,41 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 				t.Fatal("expected a single auxiliary request")
 			}
 		})
+	}
+}
+
+func TestComposerPredictionTransportIsolation(t *testing.T) {
+	ctx := t.Context()
+	base := &recordingPreparedGateway{}
+	adapter := newFloretProviderAdapter(base, "openai", "fixture", ProviderControls{}, TurnBudgets{}, providerWebSearchModeOpenAIResponsesBuiltin)
+	g := &predictionGateway{floretProviderAdapter: adapter}
+	req := flprovider.Request{Messages: []flprovider.Message{{Role: flprovider.RoleUser, Text: "predict"}}, Tools: []fltools.ToolDefinition{{Name: "inspect"}}, HostedTools: []flprovider.HostedToolDefinition{{Name: "web_search", Type: "web_search"}}, ReusePolicy: &flprovider.RequestReusePolicy{ProviderStateAllowed: true}, PreviousState: &flprovider.State{Kind: "native", ID: "fixture"}}
+	if _, err := g.StreamThreadSample(ctx, req); err == nil {
+		t.Fatal("accepted opaque continuation")
+	}
+	req.PreviousState.ReusePolicy = flprovider.StateReuseCanonicalHistory
+	req.ReusePolicy.PreferContinuation = true
+	if _, err := g.StreamThreadSample(ctx, req); err == nil {
+		t.Fatal("accepted server continuation")
+	}
+	req.ReusePolicy.PreferContinuation = false
+	events, err := g.StreamThreadSample(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for event := range events {
+		if event.Err != nil {
+			t.Fatal(event.Err)
+		}
+	}
+	if len(base.requests) != 1 {
+		t.Fatalf("requests=%d", len(base.requests))
+	}
+	got := base.requests[0]
+	if got.PreviousState != nil || got.ReusePolicy.ProviderStateAllowed || len(got.Tools) > 0 || got.WebSearchMode != providerWebSearchModeDisabled {
+		t.Fatal("remote executor received state or tools")
+	}
+	if !req.ReusePolicy.ProviderStateAllowed || len(req.Tools) != 1 || len(req.HostedTools) != 1 {
+		t.Fatal("mutated caller input")
 	}
 }
