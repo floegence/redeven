@@ -380,7 +380,7 @@ function builtPluginInstalledPlugin() {
   return {
     plugin_instance_id: builtPluginInstanceID,
     publisher_id: builtPluginRelease.publisher_id,
-    plugin_id: builtPluginRelease.app_id,
+    app_id: builtPluginRelease.app_id,
     version: builtPluginRelease.version,
     active_fingerprint: builtPluginPackageHashes.package_sha256,
     package_hash: builtPluginPackageHashes.package_sha256,
@@ -912,7 +912,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     }
 
     const collapsedBox = await companion.boundingBox();
-    if (!collapsedBox || collapsedBox.width < 180 || collapsedBox.width > 280 || collapsedBox.height !== 26) {
+    if (!collapsedBox || collapsedBox.width < 180 || collapsedBox.width > 280 || collapsedBox.height !== 24) {
       throw new Error(`built Flower collapsed companion has invalid geometry: ${JSON.stringify(collapsedBox)}`);
     }
     const shellGeometry = await page.evaluate(() => {
@@ -1315,11 +1315,13 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     await page.locator('.tessiven').waitFor({ state: 'visible' });
     await companion.locator('.flower-island-trigger').waitFor();
     const tessivenPlacement = await product.evaluate(element => ({
-      editorBoxes: element.querySelector('.flower-composer textarea').getClientRects().length,
+      // The full-page host retains layout behind other Activity pages.
+      retained: !!element.closest('[data-activity-flower-full-page-host]'),
+      inactive: element.inert && element.getAttribute('aria-hidden') === 'true' && element.dataset.presentation === 'collapsed',
       sameSurface: globalThis.__redevenBuiltFlowerIdentity.surface === element.querySelector('#redeven-flower-surface'),
       sameComposer: globalThis.__redevenBuiltFlowerIdentity.composer === element.querySelector('.flower-composer textarea'),
     }));
-    if (tessivenPlacement.editorBoxes !== 0 || !tessivenPlacement.sameSurface || !tessivenPlacement.sameComposer
+    if (!tessivenPlacement.retained || !tessivenPlacement.inactive || !tessivenPlacement.sameSurface || !tessivenPlacement.sameComposer
       || await composer.inputValue() !== draftBeforeTessiven) {
       throw new Error(`Tessiven must retain the global draft behind the collapsed island: ${JSON.stringify(tessivenPlacement)}`);
     }
@@ -1352,7 +1354,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
           sameComposer: globalThis.__redevenBuiltFlowerIdentity.composer === globalThis.document.querySelector('.flower-composer textarea'),
           count: globalThis.document.querySelectorAll('.flower-composer textarea').length };
       });
-      if (geometry.headerHeight > 41 || geometry.entryHeight !== 26 || geometry.entryWidth !== collapsedBox.width
+      if (geometry.headerHeight > 41 || geometry.entryHeight !== collapsedBox.height || geometry.entryWidth !== collapsedBox.width
         || !geometry.centered || !geometry.inside || !geometry.aligned || geometry.footerAnchor
         || !geometry.sameComposer || geometry.count !== 1) {
         throw new Error(`built Activity Terminal must retain its editor and header anchor: ${JSON.stringify(geometry)}`);
@@ -1500,7 +1502,12 @@ async function verifyBuiltMobileFlowerVisibility(browser, tls) {
         await assertRetainedDraft();
         await page.setViewportSize({ width: 1280, height: 800 });
         await page.locator('[data-floe-shell-slot="top-bar"]').waitFor({ state: 'visible' });
-        await page.locator('#redeven-activity-flower-companion').waitFor({ state: 'visible' });
+        const companion = page.locator('#redeven-activity-flower-companion');
+        await companion.locator('.flower-island-trigger').waitFor({ state: 'visible' });
+        await composer.waitFor({ state: 'hidden' });
+        await assertRetainedDraft();
+        await companion.locator('.flower-island-trigger').click();
+        await companion.locator('[data-island-resume]').click();
         await composer.waitFor({ state: 'visible' });
         await assertRetainedDraft();
         await page.setViewportSize({ width: 393, height: 852 });
@@ -1597,7 +1604,7 @@ async function verifyBuiltPluginInstallRouting(browser, tls) {
       throw new Error(`built direct artifact spend count = ${server.artifactSpendRequests().length}, expected 1`);
     }
 
-    await page.getByRole('button', { name: 'Plugins', exact: true }).click();
+    await page.getByRole('button', { name: 'Apps', exact: true }).press('ArrowDown');
     const pluginCenterAction = page.locator('[data-app-center-market-action]');
     try {
       await pluginCenterAction.waitFor({ state: 'visible', timeout: 10_000 });
@@ -1653,7 +1660,7 @@ async function verifyBuiltPluginInstallRouting(browser, tls) {
     const installDialog = page.locator('[role="dialog"]').filter({ has: installReview });
     await installDialog.locator('[data-app-download-preview]').waitFor();
     assert.ok(!pluginRequests.some((request) => request.path.endsWith('/external-packages/inspect')));
-    await installDialog.getByRole('button', { name: 'Install plugin', exact: true }).click();
+    await installDialog.getByRole('button', { name: 'Install app', exact: true }).click();
     await installDialog.getByText('Fixture Plugin was installed.', { exact: true }).waitFor({
       state: 'visible',
       timeout: 10_000,
