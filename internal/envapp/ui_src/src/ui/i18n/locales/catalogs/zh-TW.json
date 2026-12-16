@@ -6797,6 +6797,7 @@
       "connectionTitle": "連線瀏覽器",
       "connectionHint": "連線至瀏覽器後，目前的任務會自動繼續。",
       "noFrame": "尚無畫面",
+      "frameBusy": "正在操作，等待畫面更新",
       "frameConnecting": "連線中…",
       "frameLoading": "載入中…",
       "frameDisconnected": "畫面連線已中斷",

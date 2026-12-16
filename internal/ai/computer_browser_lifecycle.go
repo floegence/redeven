@@ -75,9 +75,7 @@ func (r *ComputerUseRuntime) browserSourceGenerationEvent(generation string, eve
 		target.Ready, target.State = false, "connection_required"
 		_ = r.registry.Update(target)
 	}
-	if sampler := r.liveFrames[event.Target]; sampler != nil {
-		sampler.cancel()
-	}
+	r.stopTargetViewersLocked(event.Target, true)
 	if control := r.controls[event.Target]; control != nil {
 		control.mu.Lock()
 		if control.browser != nil {

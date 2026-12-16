@@ -6797,6 +6797,7 @@
       "connectionTitle": "连接浏览器",
       "connectionHint": "连接浏览器后，当前任务会自动继续。",
       "noFrame": "暂无画面",
+      "frameBusy": "操作进行中，等待画面更新",
       "frameConnecting": "连接中…",
       "frameLoading": "加载中…",
       "frameDisconnected": "画面连接已中断",

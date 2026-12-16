@@ -846,7 +846,11 @@ export type FlowerQueuedTurnAttachment = Readonly<{
 
 export type FlowerThreadSummary = Omit<FlowerThreadSnapshot, 'read_status'> & { readonly read_status?: FlowerThreadReadStatus };
 
+// A live presentation hint scoped by the enclosing canonical current.
+export type FlowerComputerView = Readonly<{ target_id: string; kind?: string; label?: string; blocked?: boolean }>;
+
 export type FlowerThreadSnapshot = Readonly<{
+  computer_view?: FlowerComputerView;
   persistent_side_threads?: 'create' | 'existing_only';
   side_context_only?: boolean;
   interaction_at_ms?: number;
@@ -1188,6 +1192,7 @@ export type FlowerParentEventPage = Readonly<{ leaf_id?: string; thread_id: stri
 export type FlowerParentEventQuery = Readonly<{ leaf_id?: string; after_ordinal?: number; before_ordinal?: number; action: 'list' | 'read'; event_id?: string; first_event_id?: string; last_event_id?: string; after_event_id?: string; before_event_id?: string; latest?: boolean; limit?: number }>;
 
 export type FlowerRuntimeCurrentView = Readonly<{
+  computer_view?: FlowerComputerView;
   window?: FlowerHistoryWindow;
   goal?: FlowerGoal;
   parent_events?: FlowerParentEventPage;
@@ -1247,7 +1252,7 @@ export type FlowerRuntimeUpdate = Readonly<{
   run_id?: string;
   base_version: number;
   view_version: number;
-  facts: Pick<FlowerRuntimeCurrentView, 'activity' | 'attention' | 'turn_kind' | 'can_resume' | 'last_outcome' | 'cancellation' | 'run_progress' | 'sampled_at_ms' | 'error' | 'run_error_code' | 'run_error_detail'> & { queue_count: number };
+  facts: Pick<FlowerRuntimeCurrentView, 'computer_view' | 'activity' | 'attention' | 'turn_kind' | 'can_resume' | 'last_outcome' | 'cancellation' | 'run_progress' | 'sampled_at_ms' | 'error' | 'run_error_code' | 'run_error_detail'> & { queue_count: number };
   items?: readonly Readonly<{
     kind: 'add' | 'replace' | 'remove' | 'append' | 'body';
     body?: FlowerItemBody;
@@ -1292,6 +1297,7 @@ export type FlowerLiveStreamEnvelope = Readonly<{
   timeline_decorations?: readonly FlowerTimelineDecoration[];
   read_status?: FlowerThreadReadStatus;
   computer_frame?: Readonly<{
+    busy?: boolean;
     session_id: string;
     target_id: string;
     viewer_revision: number;
@@ -1961,7 +1967,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   computerFrameRate?: Readonly<{ read: () => number; write: (fps: number) => void; subscribe?: (listener: (fps: number) => void) => () => void }>;
   inputComputerControl?: (input: FlowerComputerUserInput) => Promise<void>;
   setComputerViewer?: (input: Readonly<{
-    observer_id: string; revision: number; thread_id?: string; target_id?: string; resource_ref?: string;
+    observer_id: string; revision: number; thread_id?: string; turn_id?: string; run_id?: string; target_id?: string; resource_ref?: string;
     interaction_id?: string; fps?: number;
   }>) => Promise<void>;
   computerManagement?: FlowerComputerManagement;

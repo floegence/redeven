@@ -1,0 +1,222 @@
+/* global document, window, MutationObserver */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import http from 'node:http';
+import path from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from 'playwright';
+import { observeDesktopComputerFrames, decodedLiveFramesForTarget } from './desktopComputerLiveEvidence.mjs';
+import { dragViewerHandle } from './computerViewerInteraction.mjs';
+import { createComputerTask, openComputerStage } from './computerTaskQualification.mjs';
+
+// Connect only to a freshly built, task-owned dev Desktop. No mock IPC, media,
+// runtime or browser. All model responses and the target website are local.
+const cdp = process.env.REDEVEN_DESKTOP_CDP;
+const output = process.env.REDEVEN_COMPUTER_EVIDENCE_DIR;
+const archive = process.env.REDEVEN_COMPUTER_BROWSER_ARCHIVE;
+assert(cdp && /^http:\/\/127\.0\.0\.1:\d+$/u.test(cdp) && output && path.isAbsolute(output) && archive && path.isAbsolute(archive));
+assert.equal(process.env.REDEVEN_COMPUTER_ISOLATED_DESKTOP, '1');
+await mkdir(output, { recursive: true });
+const root = fileURLToPath(new URL('../../../../', import.meta.url));
+const browser = await chromium.connectOverCDP(cdp);
+const page = browser.contexts()[0].pages().find(p => p.url() === pathToFileURL(path.join(root, 'desktop/dist/welcome/index.html')).href);
+assert(page, 'Expected this checkout Desktop');
+const request = (method, route, body) => page.evaluate(async ({method, route, body}) => {
+  const result = await window.redevenDesktopSettings.requestRuntimeFlower({ method, path: '/_redeven_proxy/api/ai/' + route, ...(body && { body }) });
+  if (!result.ok) throw new Error(route + ' failed: ' + result.error?.code);
+  return result.data;
+}, { method, route, body });
+const report = { calls: 0, verifiedReads: 0, effects: 0, errors: [], pageLoads: 0 };
+const task = Promise.withResolvers(), finish = Promise.withResolvers();
+const extended = process.env.REDEVEN_COMPUTER_VIEWER_INTERACTIONS === '1';
+const closing = Promise.withResolvers(), reopening = Promise.withResolvers();
+let step = 'setup';
+const listen = async server => {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  return 'http://127.0.0.1:' + server.address().port;
+};
+const site = http.createServer((req, res) => {
+  if (req.url === '/applied') report.effects++;
+  if (req.url !== '/') { res.writeHead(204); res.end(); return; }
+  report.pageLoads++;
+  res.setHeader('Content-Type', 'text/html');
+  res.end('<!doctype html><title>Project board</title><style>body{background:#eff7f4;color:#174b49;padding:7%;font:28px system-ui}button{font:inherit}</style><h1>Project board</h1><button onclick="this.disabled=true;fetch(\'/applied\');setTimeout(()=>document.querySelector(\'h1\').textContent=\'Saved\',1300)">Save</button>');
+});
+const url = await listen(site);
+function findCandidate(value) {
+  if (typeof value === 'string') { try { return findCandidate(JSON.parse(value)); } catch { return; } }
+  if (!value || typeof value !== 'object') return;
+  if (value.kind === 'browser.managed' && value.new_tab && value.state === 'ready') return value.candidate_ref;
+  for (const entry of Object.values(value)) { const ref = findCandidate(entry); if (ref) return ref; }
+}
+const provider = http.createServer(async (req, res) => {
+  try {
+    let raw = ''; for await (const chunk of req) raw += chunk;
+    const body = JSON.parse(raw);
+    const send = event => res.write('data: ' + JSON.stringify(event) + '\n\n');
+    res.setHeader('Content-Type', 'text/event-stream');
+    const n = body.tools?.length ? ++report.calls : 0;
+    if (n) {
+      const last = body.input.findLast(item => item.type === 'function_call_output');
+      if (last) {
+        const text = typeof last.output === 'string' ? last.output : JSON.stringify(last.output);
+        if (text.includes('viewer-check-')) report.verifiedReads++;
+        if (text.includes('"status":"error"') || text.includes('ERROR:')) throw new Error(text.slice(0, 420));
+      }
+      if (n <= 4 || n % 10 === 0) console.log('Provider step', n, last?.call_id);
+    }
+    if (n && n <= 71) {
+      if (n === 4) await task.promise;
+      if (extended && n === 43) await closing.promise;
+      if (extended && n === 56) await reopening.promise;
+      const name = n === 1 ? 'computer_list_targets' : n === 2 ? 'computer_select_target' : 'computer_exec';
+      assert(body.tools.some(tool => tool.name === name), 'Missing ' + name + ': ' + body.tools.map(t => t.name).filter(s => /computer|browser/iu.test(s)));
+      const args = n === 1 ? { browser_source: 'managed', description: 'List browser profiles' }
+        : n === 2 ? { candidate_ref: findCandidate(body.input), description: 'Open the test workspace' }
+        : { description: 'Inspect the project board ' + (n - 2), code:
+          (n === 3 ? 'await browser.navigate(' + JSON.stringify(url) + ');' : '') +
+          (n === 8 ? "await ui.getByRole('button',{name:'Save',exact:true}).click();await ui.getByRole('heading',{name:'Saved',exact:true}).requireState({timeout_ms:5000});" : '') +
+          "const state=await ui.snapshot({limit:20,emit:false,on_invalidated:'return'});if(!state.nodes?.some(node=>node.name===" + JSON.stringify(n >= 8 ? 'Saved' : 'Project board') + ")) throw new Error('unexpected board');log('viewer-check-" + n + "');" };
+      if (n === 2) assert(args.candidate_ref, 'Missing installed managed candidate');
+      const item = { type: 'function_call', id: 'fc_view_' + n, call_id: 'view-' + n, name, arguments: JSON.stringify(args) };
+      send({ type: 'response.output_item.added', output_index: 0, item });
+      send({ type: 'response.output_item.done', output_index: 0, item });
+      send({ type: 'response.completed', response: { id: 'resp_view_' + n, status: 'completed', output: [item] } });
+    } else {
+      if (n) await finish.promise;
+      send({ type: 'response.output_text.delta', delta: 'Project board saved.' });
+      send({ type: 'response.completed', response: { id: 'resp_view_done', status: 'completed', usage: { input_tokens: 300, output_tokens: 15 } } });
+    }
+    res.end('data: [DONE]\n\n');
+  } catch (error) { report.errors.push(String(error)); console.error(error); res.end(); }
+});
+const endpoint = await listen(provider);
+const wait = async (test, label, ms = 45000) => {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    assert.deepEqual(report.errors, []);
+    if (await test()) return;
+    await delay(100);
+  }
+  throw new Error('Timed out at ' + label);
+};
+let id;
+try {
+  await page.evaluate(() => window.redevenDesktopLanguage.setPreference('en-US'));
+  await page.waitForFunction(() => document.documentElement.lang === 'en-US');
+  await page.setViewportSize({ width: 1350, height: 920 });
+  await request('PUT', 'provider_bundle', {
+    model_profile: { current_model_id: 'fixture/gpt-5-mini', providers: [{ id: 'fixture', name: 'Local fixture', type: 'openai', base_url: endpoint + '/v1', models: [{ model_name: 'gpt-5-mini', input_modalities: ['text', 'image'], context_window: 400000, max_output_tokens: 8192 }] }] },
+    provider_api_key_patches: [{ provider_id: 'fixture', api_key: 'fixture-only' }], web_search_provider_key_patches: [],
+  });
+  await request('PUT', 'default_permission', { permission_type: 'full_access' });
+  await request('PUT', 'computer_use', { enabled: true });
+  step = 'managed browser';
+  const route = 'computer/managed/browser';
+  let status = await request('PUT', route, { enabled: true });
+  if (status.state !== 'installed') {
+    const bytes = await readFile(archive);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), status.package.sha256);
+    status = await request('POST', route, { action: 'start', source: 'upload', package_id: status.package.id });
+    const operation_id = status.operation_id;
+    for (let offset = 0; offset < bytes.length; offset += 262144) {
+      await request('POST', route, { action: 'chunk', operation_id, offset, data: bytes.subarray(offset, offset + 262144).toString('base64') });
+    }
+    await request('POST', route, { action: 'complete', operation_id });
+    await wait(async () => {
+      status = await request('GET', route);
+      assert.notEqual(status.state, 'failed', status.error);
+      return status.state === 'installed';
+    }, 'install', 90000);
+  }
+  report.package = status.package.id;
+  console.log('Managed browser ready', status.state);
+  const profiles = await request('GET', 'computer/managed/profiles');
+  if (!profiles.length && !profiles.profiles?.length) await request('POST', 'computer/managed/profiles', { name: 'Viewer fixture' });
+  step = 'submit';
+  await page.evaluate(() => window.redevenDesktopStateStorage.setItem('flower.computer-viewer.fps', '3'));
+  await page.reload();
+  await page.waitForLoadState('domcontentloaded');
+  if (!await page.locator('.flower-surface').count()) await page.getByRole('button', { name: /^Flower(?: \+)?$/u }).click();
+  await page.evaluate(observeDesktopComputerFrames);
+  id = await createComputerTask({ page, request: (method, route, body) => request(method, route.split('/api/ai/')[1], body), origin: url });
+  report.thread = id;
+  const composer = page.locator('.flower-surface textarea').first();
+  await composer.fill('Open ' + url + ' in a new managed browser tab. Save once and verify the updated project board.');
+  await composer.press('Enter');
+  step = 'first frame';
+  await wait(() => report.calls >= 4, 'target selection and navigation');
+  const start = Date.now();
+  await openComputerStage(page);
+  const viewer = page.locator('.flower-computer-stage');
+  await page.waitForFunction(() => document.querySelector('.flower-computer-stage img')?.naturalWidth > 0);
+  report.firstFrameMs = Date.now() - start;
+  await page.waitForFunction(() => document.querySelector('.flower-computer-stage')?.textContent.includes('Project board'));
+  const initial = await viewer.boundingBox();
+  await dragViewerHandle(page, viewer.locator('[data-floe-floating-window-titlebar="true"]'), 72, 40);
+  const moved = await viewer.boundingBox();
+  assert(Math.abs(moved.x - initial.x) > 30);
+  await viewer.evaluate(node => {
+    const img = node.querySelector('img');
+    const changes = { removals: 0, empty: 0, newImages: 0 };
+    const observer = new MutationObserver(records => {
+      for (const change of records) for (const removed of change.removedNodes) if (removed === node || removed.contains(node)) changes.removals++;
+      if (!node.isConnected || !node.querySelector('img[src]')) changes.empty++;
+      if (node.querySelector('img') !== img) changes.newImages++;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.stopViewerProbe = () => { observer.disconnect(); return changes; };
+  });
+  step = 'live actions';
+  task.resolve();
+  if (extended) {
+    await wait(() => report.calls >= 43, 'before FPS change', 140000);
+    await viewer.locator('.flower-computer-frame-rate [role="combobox"]').click();
+    await page.getByRole('option', { name: '10 FPS', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('.flower-computer-frame-rate select')?.value === '10');
+    await delay(750);
+  } else await wait(() => report.calls >= 72, '69 executions', 240000);
+  report.changes = await page.evaluate(() => window.stopViewerProbe());
+  assert.deepEqual(report.changes, { removals: 0, empty: 0, newImages: 0 });
+  const final = await viewer.boundingBox();
+  assert(Math.abs(final.x - moved.x) <= 1 && Math.abs(final.y - moved.y) <= 1);
+  if (extended) {
+    await viewer.locator('[data-floe-floating-window-control="close"]').click();
+    await viewer.waitFor({ state: 'detached' });
+    closing.resolve();
+    await wait(() => report.calls >= 56, 'actions after explicit close', 60000);
+    assert.equal(await viewer.count(), 0);
+    await openComputerStage(page);
+    await page.waitForFunction(() => document.querySelector('.flower-computer-stage img')?.naturalWidth > 0);
+    reopening.resolve();
+    await wait(() => report.calls >= 72, 'actions after restore', 60000);
+    report.changedFPS = 10;
+    report.hiddenThroughCalls = 13;
+  }
+  assert.equal(report.effects, 1);
+  assert.equal(report.pageLoads, 1);
+  assert.equal(report.verifiedReads, 69);
+  await page.screenshot({ path: path.join(output, 'stable-viewer.png') });
+  const evidence = await page.evaluate(() => window.__stopComputerLiveEvidence());
+  await writeFile(path.join(output, 'live.json'), JSON.stringify(evidence));
+  const target = await viewer.locator('[data-computer-target]').getAttribute('data-computer-target');
+  report.decoded = decodedLiveFramesForTarget(evidence, target).length;
+  report.revisions = [...new Set(evidence.frames.map(f => f.revision))];
+  assert(report.decoded > 1 && report.revisions.length === (extended ? 3 : 1) && !evidence.frames.some(f => f.error));
+  finish.resolve();
+  await viewer.waitFor({ state: 'detached' });
+  report.passed = true;
+} catch (error) {
+  report.failure = { step, reason: String(error) };
+  await page.screenshot({ path: path.join(output, 'failure.png') }).catch(() => {});
+  throw error;
+} finally {
+  task.resolve(); closing.resolve(); reopening.resolve(); finish.resolve();
+  if (id) await request('DELETE', 'threads/' + id + '?force=true').catch(() => { report.cleanupPending = true; });
+  await browser.close();
+  for (const server of [site, provider]) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+  await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
+  console.log(report);
+}

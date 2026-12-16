@@ -133,6 +133,7 @@ type flowerPublicRestoredInput struct {
 	Input flowerPublicInput `json:"input"`
 }
 type flowerPublicFacts struct {
+	ComputerView   *computerView                 `json:"computer_view,omitempty"`
 	CanResume      bool                          `json:"can_resume,omitempty"`
 	Activity       flruntime.ThreadActivity      `json:"activity"`
 	Attention      flruntime.AttentionSummary    `json:"attention"`
@@ -311,6 +312,7 @@ func projectFlowerCurrent(current flruntime.ThreadView, sampledAt time.Time, evi
 		return flowerPublicCurrent{}, err
 	}
 	out := flowerPublicCurrent{flowerPublicFacts: projectFlowerFacts(flruntime.ThreadRuntimeFacts{Activity: current.Activity, Attention: current.Attention, TurnKind: current.TurnKind, LastOutcome: current.LastOutcome, Failure: current.Failure, Cancellation: current.Cancellation, RunProgress: current.RunProgress, QueueCount: len(current.Queue)}, current.ThreadID.String(), current.TurnID.String(), current.RunID.String(), sampledAt), Goal: current.Goal, ParentEvents: current.ParentEvents, ToolCallPreviews: current.ToolCallPreviews, Turns: current.Turns, ThreadID: current.ThreadID, ViewVersion: current.ViewVersion, TurnID: current.TurnID, RunID: current.RunID, Queue: projectFlowerQueue(current.Queue, current.ThreadID.String()), RestoredInputs: projectFlowerRestored(current.RestoredInputs)}
+	out.ComputerView = source.view
 	if current.Items != nil {
 		out.Items = make([]flowerPublicItem, len(current.Items))
 		for i, value := range current.Items {
@@ -372,6 +374,9 @@ func flowerUpdateJSONAt(update flruntime.ThreadUpdate, sampledAt time.Time, evid
 		return nil, errors.New("Flower update evidence requires the same thread and a current runtime version")
 	}
 	out := flowerPublicUpdate{ThreadID: update.ThreadID, TurnID: update.TurnID, RunID: update.RunID, BaseVersion: update.BaseVersion, ViewVersion: update.ViewVersion, Facts: projectFlowerFacts(update.Facts, update.ThreadID.String(), update.TurnID.String(), update.RunID.String(), sampledAt), ItemOrder: update.ItemOrder, Goal: update.Goal, ParentEvents: update.ParentEvents, Turns: update.Turns, ToolCallPreviews: update.ToolCallPreviews}
+	if evidence != nil {
+		out.Facts.ComputerView = evidence.view
+	}
 	out.ReadingLeaf = update.ReadingLeaf
 	out.ReadingChanged = update.ReadingChanged
 	for _, change := range update.Items {

@@ -195,14 +195,20 @@ func (r *ComputerUseRuntime) ResolveTargetForThread(ctx context.Context, threadI
 // effect. Storage failure must not discard the result of an already executed
 // action or invite its replay. A failed effect retains the selected target.
 func (r *ComputerUseRuntime) BindThreadTarget(ctx context.Context, threadID, targetID string) error {
+	_, err := r.bindComputerTarget(ctx, threadID, targetID)
+	return err
+}
+
+func (r *ComputerUseRuntime) bindComputerTarget(ctx context.Context, threadID, targetID string) (TargetDescriptor, error) {
 	bindings := r.computerStore(ctx)
 	if bindings == nil {
-		return errors.New("computer target binding store is unavailable")
+		return TargetDescriptor{}, errors.New("computer target binding store is unavailable")
 	}
-	if _, err := r.registry.ResolveTarget(ctx, targetID); err != nil {
-		return err
+	target, err := r.registry.ResolveTarget(ctx, targetID)
+	if err != nil {
+		return TargetDescriptor{}, err
 	}
-	return bindings.SetComputerTarget(ctx, threadID, targetID)
+	return target, bindings.SetComputerTarget(ctx, threadID, targetID)
 }
 
 // prepareInitialManagedTarget is shared by ordinary tool preparation and explicit
@@ -345,12 +351,13 @@ func (r *ComputerUseRuntime) ExecuteTargetTool(ctx context.Context, call TargetT
 			unlock()
 			return TargetToolResult{}, err
 		}
-		if err := r.BindThreadTarget(ctx, call.ThreadID, call.TargetID); err != nil {
+		target, err := r.bindComputerTarget(ctx, call.ThreadID, call.TargetID)
+		if err != nil {
 			unlock()
 			return TargetToolResult{}, err
 		}
 		control.mu.Lock()
-		control.threadID, control.turnID, control.runID = call.ThreadID, call.TurnID, call.RunID
+		control.bindView(call, target)
 		control.mu.Unlock()
 		call.bindSelection = false
 	}
@@ -609,6 +616,9 @@ func (r *ComputerUseRuntime) executeComputerToolLocked(ctx context.Context, call
 		control.pause = nil
 		control.recheckInteractionID = ""
 		control.mu.Unlock()
+	}
+	if !call.liveFrame && !call.userInput && err == nil && result.Safety != nil && result.Safety.SafeToSendToModel && result.Safety.Level == "routine" && payload["observation_invalidated"] != true && payload["needs_observation"] != true && payload["target_changed"] != true {
+		control.observeTitle(call, payload)
 	}
 	return result, err
 }

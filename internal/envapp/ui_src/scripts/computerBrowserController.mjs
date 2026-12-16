@@ -283,6 +283,17 @@ export class BrowserComputerController {
       safe_to_capture: false, safe_to_send_to_model: false, ...(page.requiredOrigin ? { required_origin: page.requiredOrigin } : {}) }, dispatched());
     if (page.operationCancelled) return { error: 'TARGET_OBSERVATION_UNAVAILABLE',
       result: { action_executed: dispatched(), needs_observation: true, observation_stage: 'semantic_read' } };
+    // Failed viewport validation discards the sample. Check the same
+    // observation's privacy latch before returning the failure, without
+    // beginning another observation or dispatching a second capture.
+    if (error.observationReason === 'viewport_unstable' && !request.user_control) {
+      try {
+        const safety = await this.readObservation(() => page.safety(), 'safety_scan');
+        if (safety.level === 'takeover') return this.pause(safety, dispatched());
+      } catch (failure) {
+        if (failure.observationReason !== 'viewport_unstable') return this.operationFailure(failure, request, initialEffects);
+      }
+    }
     if (error.message === 'TARGET_OBSERVATION_UNAVAILABLE') return {
       error: 'TARGET_OBSERVATION_UNAVAILABLE',
       result: { action_executed: dispatched(), needs_observation: true, observation_stage: error.observationStage, ...(error.protocolDiagnostic ? {diagnostic:error.protocolDiagnostic} : {}), ...(['viewport_unstable','reference_not_retained'].includes(error.observationReason) ? {reason:error.observationReason} : {}) },
@@ -296,7 +307,7 @@ export class BrowserComputerController {
     if (error instanceof BrowserNavigationError) return { error: error.message, result: error.result };
     if (error.message === 'AMBIGUOUS_DOWNLOAD') return { error: error.message, result: { action_executed: false, downloads: error.downloads } };
     if (error.message === 'ELEMENT_NOT_ACTIONABLE') return { error: error.message,
-      result: { action_executed: false, needs_observation: affected(), preparation_executed: page.preparationCount > (this.effectStart?.preparations ?? page.preparationCount), ...(error.actionability ? {actionability:error.actionability} : {}) } };
+      result: { action_executed: false, needs_observation: affected() || Boolean(error.actionability?.failed_checks?.includes('receives')), preparation_executed: page.preparationCount > (this.effectStart?.preparations ?? page.preparationCount), ...(error.actionability ? {actionability:error.actionability} : {}) } };
     return { error: rejections.has(error.message) ? error.message : affected() ? 'EFFECT_OUTCOME_UNKNOWN' : 'TARGET_ACTION_FAILED',
       result: { action_executed: dispatched(), needs_observation: affected() || error.message === 'STALE_REFERENCE', ...(error.permissionReason === 'extension_file_access' ? { permission_reason: 'extension_file_access', ...(args.url ? { required_navigation_url: redactedNavigationURL(args.url) } : {}) } : {}) } };
   }

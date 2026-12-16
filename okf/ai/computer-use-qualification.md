@@ -3,7 +3,7 @@ type: Acceptance Contract
 title: Computer use product qualification
 tags: [ai, computer-use, desktop, testing]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -15,14 +15,16 @@ Qualify Computer through built renderer/Runtime/decoder/target adapter with defa
 Retain canonical results, fixture events/frames/hashes, cleanup and initial model/assertion/product failures; never repeat until green. Native/provider/foreground acceptance stays outside ordinary/exact-main gates. Real Service/UI checks one counted effect with encoding loss/invalid optional result. Both adapters retain pre-input cancel/revoke and terminal unknown acknowledgement.
 
 ## DeepSeek
+Run GOWORK=off REDEVEN_COMPUTER_RELIABILITY_E2E=1 go test ./internal/ai -run '^TestComputerReliabilityDeepSeek$' -count=1 -v -timeout=22m with absolute config, evidence and installation paths per [fixture](../../internal/ai/computer_reliability_qualification_test.go). Use production Service, published Floret, configured deepseek-flash and catalog Chromium. Default one repetition, max five, browser concurrency ≤3. Serialize native tests. Set absolute REDEVEN_COMPUTER_NATIVE_TEST_HOST beside signed Desktop Access. Build published Swift, stage via stage_desktop_access.mjs and grant the staged app. Bare builds lack grants. Disposable protocol fixtures need none. Protect config, secrets and thread hashes.
 
-Run `GOWORK=off go test ./internal/ai -run '^TestComputerReliabilityDeepSeek$' -count=1 -v -timeout=22m`. Enable `REDEVEN_COMPUTER_RELIABILITY_E2E=1`, supplying absolute config, evidence and browser installation paths per the [qualification fixture](../../internal/ai/computer_reliability_qualification_test.go). Use production Service, published Floret, configured deepseek-flash and catalog Chromium. Default one repetition, max five; browser-only parallelism ≤3. Serialize native checks with absolute `REDEVEN_COMPUTER_NATIVE_TEST_HOST` pointing to staged relay beside signed Desktop Access. Build published Swift, stage with `stage_desktop_access.mjs` and explicitly grant that app. A bare build has no grant; disposable protocol fixture needs none. Preserve config, secrets and thread hashes.
-
-Read canonical results via ThreadToolResultReader: distinguish predispatch rejection, `data.script_error`, and confirmed prefix before later failure. Fixture events, not prose, prove exact values, complete totals, one input/export and matching saved bytes. Cover stale refs with zero pointer input, frame isolation, batched transitions, role variation, dynamic/shadow content, >2,800 nodes, same-name downloads and account separation. Caught failed unique lookup cannot resume input. Malformed/typed failures retain safe method, reason and prefix without invented codes. Public page reads and successful model runs prove neither remote weights nor arbitrary-app reliability.
+ThreadToolResultReader distinguishes predispatch rejection, data.script_error and confirmed prefixes. Verify exact values, totals, single input/export and bytes via fixture events. Cover stale refs without pointer input, frame/account isolation, batches, varying roles, dynamic/shadow content, >2,800 nodes and same-name downloads. Caught unique lookup failures still block input. Retain safe method, reason and prefix without guessed codes. Success cannot qualify remote weights or arbitrary apps.
 
 ## Browser/native
+Check CDP/AX with zoom and DPR for preparation versus one wheel event or zero on rejection. Verify exact multichunk QuickJS → Runtime → Chromium downloads. [Native checks](../../internal/ai/computer_native_qualification_test.go) require zero/one/multiple/minimized windows, independent Swift input/focus/image evidence and interrupted AppKit drags at 0/1/500/5000ms. Verify balanced down/up and endpoint. Pause on focus change. External input invalidates restoration. Resume explicitly. Browser timing cannot certify native input.
 
-Use actual CDP/AX, zoom and DPR to distinguish scroll preparation from one delivered wheel, or zero on rejected hit. Verify maintained QuickJS → Runtime → Chromium batch/download with exact multichunk bytes. [Native qualification](../../internal/ai/computer_native_qualification_test.go) checks zero/one/multiple/minimized windows, independent Swift input/focus/image evidence and AppKit drag durations 0/1/500/5000ms including interruption. Require one balanced down/up and measured endpoint; focus changes pause, external input invalidates restoration. Resume only by explicit new action. Browser fixtures cannot certify native timing.
+## Viewer continuity
+
+Run [viewer acceptance](../../internal/envapp/ui_src/scripts/checkDesktopComputerViewer.mjs) on an isolated dev Desktop with the declared CDP, evidence and catalog archive inputs. Check one save across 69 verified results, decoded frames, drag position, window continuity and terminal closure. REDEVEN_COMPUTER_VIEWER_INTERACTIONS=1 checks rate changes and hiding for 13 calls before restore. Record viewer requests and cleanup.
 
 ## Carriers
 Built Desktop uses isolated exact provider config, no identity override; observe preload stream. Linux Webtop may passively copy CDP. Missing decoded frame fails its scope; name unqualified native/platform/connected-Chrome lanes. checkDesktopSystemBrowser.mjs uses real Runtime/extension/Native Messaging and deterministic provider, canonical help before target, continuation after connection. Existing media/takeover owns previews. Clean owned threads/servers/process trees/ports. Late decode/expired interaction/queue/selection/close remain separate deterministic checks.

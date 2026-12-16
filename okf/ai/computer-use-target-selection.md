@@ -3,65 +3,35 @@ type: AI Tool Contract
 title: Computer target selection across threads
 tags: [ai, computer-use, targets, permissions]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
-ComputerUseRuntime owns discovery/selection through Flower's computer tools. Stale/disconnected/occupied targets fail explicitly while retaining previous selection. Set application to a name or bundle ID for bounded installed-app discovery, including apps not running.
+ComputerUseRuntime owns discovery and selection. Stale, disconnected or occupied targets fail without changing selection. Keep the saved target distinct from current observation and authority. A successful launch may precede a failed read and still counts as a delivered action.
 
 # Contract
 
 ## Discovery and selection
-`computer_list_targets` lists browser profiles/pages and application windows without a preselected target. Explicit system/personal-browser tasks use `system`, which excludes managed and native window candidates and never starts a managed profile.
+computer_list_targets lists profiles, pages and windows without launch or selection. Application name or bundle ID includes installed apps. System browser tasks use system, excluding managed profiles and native windows.
 
-Discovery never launches. Selecting an application
-candidate opens/restores that exact catalog entry; one accessible window is
-selected, while zero or multiple windows return launch facts and window candidates. App and foreground grants, current target ownership and private pause boundaries
-are checked before launch. Launch uncertainty never authorizes automatic replay.
-
-A changed title/URL requires fresh discovery rather than a silent substitute.
+Recheck title/URL, app and foreground grants, control and private pauses before opening the exact catalog candidate. Rediscover changes. Select one accessible window or report launch and candidates for zero or many. Never replay uncertain launches.
 
 ## Default work and explicit switching
-For `current`, the Runtime reads the thread's `computer_target_id`. An existing selection must still resolve to that exact resource.
-
-Environment settings never bind or replace the current target. Their access controls manage grants independently of Flower's target selection.
+current resolves the thread's exact computer_target_id. A lost page needs authorized selection. Settings manage grants independently.
 
 ## Persistence and fork
-The migrated product store remains the only selection store. The binding belongs
-to the thread, persists across turns and restart, and is not copied to a fork.
-Script context_reset clears the thread/turn/target JavaScript namespace without
-clearing this binding or granting readiness.
-
-A lost task page fails until an authorized candidate is selected. Deleting product settings removes the selection and grants; a later bind never recreates a deleted thread.
+Only the migrated product store retains selection across turns and restart. Forks start unbound. context_reset clears only the thread/turn/target namespace. Deleting settings removes selection and grants. Binding cannot recreate deleted threads.
 
 ## Binding contract and observation identity
-Selection returns version 3 with exact backend availability and the shared core
-script guide and one bounded initial observation through the normal runtime gate.
-Observation failure retains selected:true and needs_observation; private pauses
-retain selection without leaking content. Confirmed app opening remains
-action_executed:true. Confirmed new-tab creation remains action_executed:true
-even if a later selection step fails, with created_target:{target_id,target_kind}
-from the confirming extension, managed or CDP owner. This opaque identity does
-not imply selected/observed state or grant authority; it exposes no endpoint.
-No tab is recreated or closed automatically. An unconfirmed creation is reported as an
-unknown effect, never as an unexecuted action. Startup error types survive the
-model-facing result. ui.help discloses read, visual and download details on demand.
-The earlier verbose capability fields are superseded by this model-facing guide;
-there are no product consumers of those fields. It is not a new registry or authorization source. Native adapters reject
-browser-only query, attribute and image-coordinate operations before dispatch.
+Version 3 returns backend availability, the shared core script guide replacing verbose capabilities, and one bounded gated observation. ui.help adds read, visual and download details. Failed observation keeps selected:true and needs_observation. Private pauses suppress content.
 
-discovery_name is the discovery label. target_name comes from this call's
-observed title, or the stable target ID if no title was observed;
-observation_status distinguishes current observation from no new observation.
-A failed or zero-operation script must not present an old about:blank label as a
-current page. Flower activity shows localized validation/preparation/confirmed or
-unknown-effect guidance from returned facts. These facts do not create retry authority.
+Confirmed app opening or tab creation retains action_executed:true through selection failure. The extension, CDP or managed owner returns opaque created_target:{target_id,target_kind} without endpoint, selection, observation or authority. Unconfirmed creation remains unknown. No automatic recreation or closure. Preserve typed startup failures.
+
+discovery_name labels discovery. target_name uses this call's observed title or target ID. observation_status distinguishes fresh reads. Never present old about:blank on failed or empty scripts. Localize validation, preparation, confirmed and unknown effects without granting retry.
 
 # Boundaries
 
-Task access contains exact allowed origins, application identities and temporary foreground permission. The script cannot submit its own grant fields.
-
-Persisted preference or grants alone cannot prove readiness, foreground safety or platform qualification.
+Scripts cannot grant origins, apps or temporary foreground permission. Grants and preferences prove no readiness, safety or qualification. Native rejects browser-only query, attribute and image coordinates before dispatch.
 
 # Evidence
 

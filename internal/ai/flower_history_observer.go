@@ -327,6 +327,13 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 				envelope.SubagentUpdate, envelope.SubagentCurrent = envelope.Update, envelope.Current
 				envelope.Update, envelope.Current = nil, nil
 			}
+			if parentID == "" && settings.EndpointID == metaCopy.EndpointID {
+				owner := flruntime.ThreadView{ThreadID: update.ThreadID, TurnID: update.TurnID, RunID: update.RunID, Activity: update.Facts.Activity, ViewVersion: update.ViewVersion}
+				if envelope.Current != nil {
+					owner = *envelope.Current
+				}
+				evidence = s.withComputerView(evidence, owner)
+			}
 			envelope.updateEvidence = evidence
 			batch := newFlowerLiveEncodedBatch(envelope)
 			if batch.err != nil {

@@ -1870,6 +1870,7 @@
       "connectionTitle": "Browser verbinden",
       "connectionHint": "Verbinden Sie den Browser, um diese Aufgabe automatisch fortzusetzen.",
       "noFrame": "Noch kein Bild",
+      "frameBusy": "Aktion läuft · Warten auf das nächste Bild",
       "frameConnecting": "Verbinden…",
       "frameLoading": "Laden…",
       "frameDisconnected": "Verbindung zur Ansicht unterbrochen",

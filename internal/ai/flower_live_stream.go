@@ -110,6 +110,7 @@ type FlowerLiveStreamEnvelope struct {
 }
 
 type FlowerComputerFrame struct {
+	Busy           bool   `json:"busy,omitempty"`
 	AssistanceKind string `json:"assistance_kind,omitempty"`
 	ViewerRevision uint64 `json:"viewer_revision"`
 	InteractionID  string `json:"interaction_id,omitempty"`
@@ -883,7 +884,11 @@ func newFlowerLiveEncodedBatch(envelope FlowerLiveStreamEnvelope) *flowerLiveEnc
 			batch.baseVersion, batch.version = update.BaseVersion, update.ViewVersion
 			if flowerLiveGrowthOnlyUpdate(update) {
 				change := update.Items[0]
-				facts, _ := json.Marshal(projectFlowerFacts(update.Facts, update.ThreadID.String(), update.TurnID.String(), update.RunID.String(), sampledAt))
+				projection := projectFlowerFacts(update.Facts, update.ThreadID.String(), update.TurnID.String(), update.RunID.String(), sampledAt)
+				if envelope.updateEvidence != nil {
+					projection.ComputerView = envelope.updateEvidence.view
+				}
+				facts, _ := json.Marshal(projection)
 				append := &flowerLiveAppend{readingLeaf: update.ReadingLeaf, turnID: update.TurnID, runID: update.RunID, itemID: change.ItemID, body: change.Body, facts: facts}
 				if change.Append != nil {
 					append.offset, append.text = change.Append.OffsetBytes, change.Append.Text
@@ -898,7 +903,10 @@ func newFlowerLiveEncodedBatch(envelope FlowerLiveStreamEnvelope) *flowerLiveEnc
 					requestCopy.EstimatedOutputTokens, requestCopy.LastProgressAt = 0, nil
 					progressCopy.Request, stableFacts.RunProgress = &requestCopy, &progressCopy
 				}
-				nativeFacts, _ := json.Marshal(stableFacts)
+				nativeFacts, _ := json.Marshal(struct {
+					Facts flruntime.ThreadRuntimeFacts
+					View  *computerView
+				}{stableFacts, projection.ComputerView})
 				append.factsKey = sha256.Sum256(nativeFacts)
 				batch.append = append
 			}
@@ -1273,12 +1281,14 @@ func (s *FlowerLiveStreamSubscription) resolveFlowerLiveRefresh(ctx context.Cont
 	if err != nil {
 		return errors.Join(ErrFlowerLiveSync, err)
 	}
+	owned := !marker.route.subagent
 	if meta := s.subscriber.sharedHistoryMeta; meta != nil {
 		settings, err := s.service.historySettingsForRead(s.subscriber.observerContext, meta, marker.route.threadID)
 		if err != nil || settings == nil {
 			return ErrFlowerLiveSync
 		}
 		if settings.EndpointID != meta.EndpointID {
+			owned = false
 			limitSharedHistoryView(&current)
 		}
 	}
@@ -1289,6 +1299,9 @@ func (s *FlowerLiveStreamSubscription) resolveFlowerLiveRefresh(ctx context.Cont
 		envelope.Current = &current
 	}
 	envelope.updateEvidence = &FlowerComputerEvidence{ThreadView: current}
+	if owned {
+		envelope.updateEvidence = s.service.withComputerView(envelope.updateEvidence, current)
+	}
 	batch := newFlowerLiveEncodedBatch(envelope)
 	s.service.mu.Lock()
 	defer s.service.mu.Unlock()

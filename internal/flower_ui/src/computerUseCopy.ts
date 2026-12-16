@@ -174,6 +174,7 @@ export const computerUseEnUS = {
   connectionTitle: "Connect your browser",
   connectionHint: "Connect your browser to continue this task automatically.",
   noFrame: "No image yet",
+  frameBusy: "Action in progress · waiting for the next frame",
   frameConnecting: "Connecting…",
   frameLoading: "Loading…",
   frameDisconnected: "View connection interrupted",

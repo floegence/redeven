@@ -161,9 +161,7 @@ func (r *ComputerUseRuntime) rebuildBrowser(operation *browserRecovery) {
 		}
 		retired[id] = true
 		executors = append(executors, executor.(interface{ Close() error }))
-		if sampler := r.liveFrames[id]; sampler != nil {
-			sampler.cancel()
-		}
+		r.stopTargetViewersLocked(id, true)
 		if control := r.controls[id]; control != nil {
 			control.mu.Lock()
 			if control.browser != nil {

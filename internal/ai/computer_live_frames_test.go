@@ -409,3 +409,184 @@ func TestComputerPublicViewersCanReadIdenticalSamplesWithoutStarvingEachOther(t 
 		t.Fatal("both public viewers must continue")
 	}
 }
+
+func TestComputerViewerStartsWhileActionOwnsGate(t *testing.T) {
+	executor := newLiveFrameExecutor(t)
+	runtime := NewComputerUseRuntime(NewTargetRegistry(), map[string]TargetToolExecutor{"target": executor}, t.TempDir())
+	defer runtime.Close()
+	_, release, err := runtime.acquireComputerControl(t.Context(), TargetToolCall{ThreadID: "thread", TurnID: "turn", RunID: "run", TargetID: "target", ToolName: "computer_exec"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	frames := make(chan FlowerComputerFrame, 2)
+	stop, err := runtime.startComputerLiveFrames(ctx, computerLiveRequest{ComputerViewerRequest: ComputerViewerRequest{ThreadID: "thread", TargetID: "target", ObserverID: "viewer", Revision: 1, FPS: 30}}, func(f FlowerComputerFrame) { frames <- f })
+	release()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	select {
+	case f := <-frames:
+		if f.ErrorCode != "" || f.ResourceRef == "" {
+			t.Fatalf("unexpected frame: %+v", f)
+		}
+	case <-ctx.Done():
+		t.Fatal("no frame after gate became available")
+	}
+}
+
+func TestComputerViewerOwnershipAndBackpressure(t *testing.T) {
+	executor := newLiveFrameExecutor(t)
+	runtime := NewComputerUseRuntime(NewTargetRegistry(), map[string]TargetToolExecutor{"target": executor}, t.TempDir())
+	defer runtime.Close()
+	control := runtime.controlForTarget("target")
+	call := TargetToolCall{ThreadID: "thread", TurnID: "turn", RunID: "run", TargetID: "target"}
+	control.bindView(call, TargetDescriptor{ID: "target", Kind: "browser.connected", DisplayName: "Chrome — about:blank"})
+	service := &Service{targetToolExecutor: runtime}
+	if owner := service.activeComputerView("thread", "turn", "run"); owner == nil || owner.Label != "Chrome" || owner.Blocked {
+		t.Fatal(owner)
+	}
+	control.observeTitle(call, map[string]any{"title": "Fixture title", "observation": map[string]any{}})
+	if owner := service.activeComputerView("thread", "turn", "run"); owner == nil || owner.Label != "Fixture title" {
+		t.Fatal(owner)
+	}
+	if service.activeComputerView("thread", "turn", "next") != nil || service.activeComputerView("thread", "other", "run") != nil || service.activeComputerView("peer", "turn", "run") != nil {
+		t.Fatal("viewer crossed execution boundary")
+	}
+	request := ComputerViewerRequest{ThreadID: "thread", TurnID: "turn", RunID: "run", TargetID: "target", ObserverID: "first", Revision: 1, FPS: 3}
+	stale := request
+	stale.RunID = "old"
+	if stop, err := runtime.startComputerLiveFrames(t.Context(), computerLiveRequest{ComputerViewerRequest: stale}, func(FlowerComputerFrame) {}); err == nil {
+		stop()
+		t.Fatal("stale observer")
+	}
+	frames := make(chan FlowerComputerFrame, 10)
+	read := func() FlowerComputerFrame {
+		t.Helper()
+		select {
+		case frame := <-frames:
+			return frame
+		case <-time.After(3 * time.Second):
+			t.Fatal("missing frame")
+			return FlowerComputerFrame{}
+		}
+	}
+	for _, id := range []string{"first", "second"} {
+		req := request
+		req.ObserverID = id
+		stop, err := runtime.startComputerLiveFrames(t.Context(), computerLiveRequest{ComputerViewerRequest: req}, func(frame FlowerComputerFrame) { frames <- frame })
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stop()
+		if frame := read(); frame.SessionID != id || frame.Sequence != 1 || frame.ResourceRef == "" {
+			t.Fatal(frame)
+		}
+	}
+	changed := request
+	changed.Revision++
+	changed.FPS = 30
+	if !runtime.updateComputerFrameRate(request, changed) || runtime.updateComputerFrameRate(request, changed) {
+		t.Fatal("revision not enforced")
+	}
+	if frame := read(); frame.ViewerRevision != 2 || frame.Sequence != 2 || frame.SessionID != "first" {
+		t.Fatal(frame)
+	}
+	time.Sleep(110 * time.Millisecond)
+	if executor.calls.Load() != 3 {
+		t.Fatal("unread frames must suppress captures")
+	}
+	runtime.mu.RLock()
+	runtime.stopTargetViewersLocked("target", true)
+	runtime.mu.RUnlock()
+	failed := map[string]bool{}
+	for range 2 {
+		f := read()
+		if f.ErrorCode != "computer_view_disconnected" {
+			t.Fatal(f)
+		}
+		failed[f.SessionID] = true
+	}
+	if len(failed) != 2 {
+		t.Fatal("target disconnect missed an observer")
+	}
+	control.mu.Lock()
+	control.pauseForUser()
+	control.mu.Unlock()
+	if owner := service.activeComputerView("thread", "turn", "run"); owner == nil || owner.Label != "" || !owner.Blocked {
+		t.Fatal("pause leaked label")
+	}
+	runtime.releaseComputerControl("thread", "run")
+	if service.activeComputerView("thread", "turn", "run") != nil {
+		t.Fatal("terminal owner retained")
+	}
+}
+
+func TestComputerBusyViewerDoesNotDispatch(t *testing.T) {
+	executor := newLiveFrameExecutor(t)
+	runtime := NewComputerUseRuntime(NewTargetRegistry(), map[string]TargetToolExecutor{"target": executor}, t.TempDir())
+	defer runtime.Close()
+	_, release, err := runtime.acquireComputerControl(t.Context(), TargetToolCall{ThreadID: "thread", TurnID: "turn", RunID: "run", TargetID: "target"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	frames := make(chan FlowerComputerFrame, 4)
+	stop, err := runtime.startComputerLiveFrames(t.Context(), computerLiveRequest{ComputerViewerRequest: ComputerViewerRequest{ThreadID: "thread", TurnID: "turn", RunID: "run", TargetID: "target", ObserverID: "viewer", Revision: 1, FPS: 5}}, func(frame FlowerComputerFrame) { frames <- frame })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	select {
+	case frame := <-frames:
+		if !frame.Busy || frame.ErrorCode != "" || frame.ResourceRef != "" || executor.calls.Load() != 0 {
+			t.Fatal(frame)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("no busy signal")
+	}
+}
+
+func TestComputerViewerSkipsOnlyConfirmedInvalidation(t *testing.T) {
+	executor := newLiveFrameExecutor(t)
+	count := atomic.Int32{}
+	adapter := scriptTestExecutor{fn: func(ctx context.Context, c TargetToolCall) (TargetToolResult, error) {
+		if count.Add(1) == 1 {
+			return computerObservationFailure(c, map[string]any{"observation_invalidated": true, "observation_stage": "safety_scan", "reason": "document_changed", "action_executed": false}, "fixture")
+		}
+		return executor.ExecuteTargetTool(ctx, c)
+	}}
+	runtime := NewComputerUseRuntime(NewTargetRegistry(), map[string]TargetToolExecutor{"target": adapter}, t.TempDir())
+	defer runtime.Close()
+	acquireLiveFrameTestTarget(t, runtime, "thread")
+	frames := make(chan FlowerComputerFrame, 4)
+	stop, err := runtime.startComputerLiveFrames(t.Context(), computerLiveRequest{ComputerViewerRequest: ComputerViewerRequest{ThreadID: "thread", TargetID: "target", ObserverID: "viewer", Revision: 1, FPS: 10}}, func(frame FlowerComputerFrame) { frames <- frame })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	select {
+	case f := <-frames:
+		if f.ResourceRef == "" || f.ErrorCode != "" || count.Load() != 2 {
+			t.Fatal(f)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("no sample after invalidation")
+	}
+	facts := map[string]any{"observation_invalidated": true, "action_executed": false, "observation_stage": "capture", "reason": "unknown"}
+	result := TargetToolResult{Result: facts}
+	if computerSampleInvalidated(result, nil) {
+		t.Fatal("unclassified observation failure was suppressed")
+	}
+	facts["reason"] = "candidate_changed"
+	if !computerSampleInvalidated(result, nil) {
+		t.Fatal("typed candidate invalidation was not recognized")
+	}
+	for _, code := range []string{"TARGET_NOT_ALLOWED", "TARGET_PERMISSION_REQUIRED", "TARGET_CONNECTION_REQUIRED"} {
+		if computerSampleInvalidated(result, computerTargetFailure(TargetToolCall{}, code)) {
+			t.Fatal(code)
+		}
+	}
+}

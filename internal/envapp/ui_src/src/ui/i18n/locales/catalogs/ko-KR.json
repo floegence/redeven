@@ -6797,6 +6797,7 @@
       "connectionTitle": "브라우저 연결",
       "connectionHint": "브라우저에 연결하면 이 작업이 자동으로 계속됩니다.",
       "noFrame": "아직 화면 없음",
+      "frameBusy": "작업 중 · 다음 화면 대기 중",
       "frameConnecting": "연결 중…",
       "frameLoading": "불러오는 중…",
       "frameDisconnected": "화면 연결이 끊어졌습니다",

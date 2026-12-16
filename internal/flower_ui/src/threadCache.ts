@@ -306,6 +306,7 @@ function summaryOnly(thread: FlowerThreadSnapshot): FlowerThreadSnapshot {
   const summary = { ...thread, messages: [] };
   delete summary.history_window;
   delete summary.current_execution;
+  delete summary.computer_view;
   delete summary.turn_clock;
   delete summary.turns;
   delete summary.queued_turns;

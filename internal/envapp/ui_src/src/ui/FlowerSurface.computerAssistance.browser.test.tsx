@@ -148,10 +148,11 @@ it('does not redirect another conversation when delayed repair acceptance arrive
   await waitFor(() => !s.surface.querySelector('[data-flower-transport-delivery="pending"]'));
   // The sidebar selects immediately. The retained transcript changes after the new detail loads.
   await waitFor(() => s.surface.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === 'other-conversation');
+  expect(s.loadThread.mock.calls.some(([id]) => id === 'repair-conversation')).toBe(false);
   expect(s.submitInput).not.toHaveBeenCalled();
 });
 
-it('accepts canonical repair confirmation before a lost HTTP receipt without sending twice', async () => {
+it.each([true, false])('accepts canonical repair confirmation before a lost HTTP receipt without sending twice (summary first %s)', async summaryFirst => {
   const s = await setup('desktop_setup');
   const pending = deferred<{ client_request_id: string; thread_id: string }>();
   s.launchTurn.mockImplementation(() => pending.promise);
@@ -159,10 +160,12 @@ it('accepts canonical repair confirmation before a lost HTTP receipt without sen
   const request = s.launchTurn.mock.calls[0][0];
   const repaired = thread({ thread_id: 'repair-conversation', messages: [{ id: `user:${request.client_request_id}`,
     turn_id: 'repair-turn', role: 'user', content: request.prompt, status: 'complete', created_at_ms: 10 }] });
-  // Runtime rows are admitted only after the workspace owns the new conversation.
-  s.publish({ schema_version: 3, kind: 'summary.batch', summaries: [{ ...repaired, messages: [] }] });
-  await waitFor(() => !!s.surface.querySelector('[data-thread-id="repair-conversation"]'));
-  expect(s.surface.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id')).toBe('assistance-fixture');
+  // Only the matching local submission can supply settings before publication.
+  if (summaryFirst) {
+    s.publish({ schema_version: 3, kind: 'summary.batch', summaries: [{ ...repaired, messages: [] }] });
+    await waitFor(() => !!s.surface.querySelector('[data-thread-id="repair-conversation"]'));
+    expect(s.surface.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id')).toBe('assistance-fixture');
+  }
   s.publish({ schema_version: 3, kind: 'thread.batch', thread_id: repaired.thread_id, current: runtimeCurrentView(repaired, 1) });
   await waitFor(() => s.surface.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === repaired.thread_id);
   pending.reject(flowerTurnAdmissionError('unknown', new Error('Receipt lost')));

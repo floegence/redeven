@@ -6797,15 +6797,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (envelope.thread_id !== selectedThreadID() || !frame || frame.session_id !== computerObserverID()
         || frame.target_id !== selectedComputerStage()?.targetID || !computerViewerKey()
         || frame.viewer_revision !== activeComputerViewerRevision()) return;
-      if (frame.error_code) { batch(() => { setComputerViewerAssistance(frame.error_code === 'computer_control_required' ? frame.assistance_kind || 'inspection' : undefined); setComputerLiveFrame(undefined); setComputerViewFailed(true); }); return; }
+      if (frame.error_code) { batch(() => { setComputerViewRevoked(frame.error_code === 'computer_view_disconnected'); setComputerViewerAssistance(frame.error_code === 'computer_control_required' ? frame.assistance_kind || 'inspection' : undefined); setComputerLiveFrame(undefined); setComputerViewFailed(true); }); return; }
       const previous = computerLiveFrame()?.computer_frame;
-      if (previous?.session_id === frame.session_id && previous.sequence >= frame.sequence) return;
+      if (previous?.session_id === frame.session_id && previous.viewer_revision === frame.viewer_revision && previous.sequence >= frame.sequence) return;
+      computerLastFrameAt = Date.now();
+      setComputerViewBusy(Boolean(frame.busy));
+      if (frame.busy) { setReceivedComputerFPS(0); return; }
       pictureLayouts().observeFrame(envelope.thread_id, frame);
       setComputerLiveFrame(envelope);
-      computerLastFrameAt = Date.now();
-      computerRateFrames++;
-      const elapsed = Date.now() - computerRateWindow;
-      if (elapsed >= 1000) { setReceivedComputerFPS(Math.round(computerRateFrames * 10000 / elapsed) / 10); computerRateWindow = Date.now(); computerRateFrames = 0; }
       return;
     }
     if (envelope.workspace_review && envelope.thread_id) {
@@ -8671,14 +8670,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         created_at_ms: source.created_at_ms, updated_at_ms: source.updated_at_ms, captured_at_ms: Date.now() } }],
       presentation: { label: copy().computer.desktopInstallWithFlower, priority: 100 },
     } : undefined;
+    // A live confirmation can precede both the launch receipt and the new thread summary.
+    const permission = composerPermissionType();
+    const model = selectedComposerModelID();
+    const directory = selectedThreadID() ? selectedThread()?.project_dir ?? '' : displayedWorkingDirectory();
+    const reasoning = serializeFlowerReasoningSelection(composerLaunchReasoningSelection());
     const input: FlowerTurnLaunchInput = {
       client_request_id: requestID,
       prompt: desktopRepairPrompt(copy().computer.desktopFlowerPrompt, copy().computer.desktopFlowerObservation, environment),
       ...(contextAction ? { context_action: contextAction } : {}),
-      model_id: selectedComposerModelID(),
-      permission_type: composerPermissionType(),
-      working_dir: selectedThreadID() ? selectedThread()?.project_dir ?? '' : displayedWorkingDirectory(),
-      ...(serializeFlowerReasoningSelection(composerLaunchReasoningSelection()) ? { reasoning_selection: serializeFlowerReasoningSelection(composerLaunchReasoningSelection()) } : {}),
+      model_id: model,
+      permission_type: permission,
+      working_dir: directory,
+      ...(reasoning ? { reasoning_selection: reasoning } : {}),
       decision: capturedDecision,
     };
     const adapter = props.adapter;
@@ -8690,6 +8694,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     } });
     setTransportOutbox(outbox => outbox.put({
       desktopRepair: true, presentation: 'queue', preparation: 'pending', requestId: requestID, threadId: threadID,
+      ...(permission ? { provisionalThreadSettings: { model_id: model, permission_type: permission, working_dir: directory,
+        ...(reasoning ? { reasoning_selection: reasoning } : {}) } } : {}),
       input, attachmentLabels: [], createdAtMs: Date.now(), delivery: 'pending',
     }));
   };
@@ -8723,6 +8729,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [computerResponseSubmitting, setComputerResponseSubmitting] = createSignal(false);
   const [computerResponseCommitting, setComputerResponseCommitting] = createSignal(false);
   const [computerResponseError, setComputerResponseError] = createSignal('');
+  const [computerViewBusy, setComputerViewBusy] = createSignal(false);
+  const [computerViewRevoked, setComputerViewRevoked] = createSignal(false);
   const [computerViewFailed, setComputerViewFailed] = createSignal(false);
   const [computerViewerAssistance, setComputerViewerAssistance] = createSignal<string>();
   const [computerViewerRetry, setComputerViewerRetry] = createSignal(0);
@@ -8833,12 +8841,25 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         ...(detail.frame ? { frame: detail.frame } : {}), status: item.status });
     }
     const pending = selectedInputRequest();
-    if (isComputerInput(pending)) {
-      const execution = selectedThread()?.current_execution;
-      const control = candidates.find(candidate => candidate.turnID === execution?.turn_id && candidate.item.tool_id === pending?.computer_assistance?.tool_call_id);
-      if (control) return control;
+    const thread = selectedThread(), execution = thread?.current_execution;
+    const owner = thread?.computer_view;
+    const assistance = isComputerInput(pending) ? pending?.computer_assistance : undefined;
+    const targetID = assistance?.target_id || owner?.target_id;
+    if (execution && targetID && execution.run_id === thread?.active_run_id) {
+      // The timeline contributes optional detail only. ReadingTail removes
+      // committed tools while the target and the observer remain unchanged.
+      const matches = candidates.filter(candidate => candidate.turnID === execution.turn_id
+        && candidate.runID === execution.run_id && candidate.targetID === targetID);
+      const detail = assistance ? matches.find(candidate => candidate.item?.tool_id === assistance.tool_call_id) : matches[0];
+      const view = owner?.target_id === targetID ? owner : undefined;
+      return { ...detail, targetID, turnID: execution.turn_id, runID: execution.run_id, kind: view?.kind,
+        blocked: view?.blocked, target: view?.blocked ? '' : view?.label || detail?.target?.replace(/(?: — )?about:blank$/u, '') || '',
+        action: detail?.action || copy().chat.computerStageTitle,
+        frame: assistance || view?.blocked ? undefined : matches.find(candidate => candidate.frame)?.frame };
     }
-    const execution = selectedThread()?.current_execution;
+    // A live reading window can contain an unadmitted target preview. Only
+    // the owning runtime may open that target for passive observation.
+    if (props.adapter.reading && thread?.history_window && thread.active_run_id) return null;
     const active = candidates.find(candidate => candidate.turnID === execution?.turn_id
       && candidate.runID === execution?.run_id && Boolean(candidate.targetID));
     if (active && (execution?.status === 'running' || execution?.status === 'waiting_user' || execution?.status === 'waiting_approval')) return { ...active, frame: active.frame ?? candidates.find(candidate => candidate.frame && candidate.runID === active.runID && candidate.targetID === active.targetID)?.frame };
@@ -8861,14 +8882,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (isDesktopSetupInput(selectedInputRequest())) return computerAssistance(undefined, copy().computer, { kind: 'desktop_setup' });
     if (isBrowserInstallInput(selectedInputRequest())) return computerAssistance(undefined, copy().computer, { kind: 'installation' });
     if (isBrowserConnectionInput(selectedInputRequest())) return computerAssistance(undefined, copy().computer, { kind: 'connection' });
-    return computerAssistance(selectedComputerStage()?.item, copy().computer, undefined, selectedThread()?.permission_type === 'full_access');
+    const item = selectedComputerStage()?.item;
+    const kind = selectedInputRequest()?.computer_assistance?.kind;
+    return computerAssistance(item, copy().computer, !item && kind ? { kind } : undefined, selectedThread()?.permission_type === 'full_access');
   });
   const selectedComputerAssistanceInstruction = createMemo(() => computerResourceStatus()?.state === 'unavailable'
     ? copy().chat.computerControlNotReady
     : selectedComputerAssistance().instruction);
   const requestedComputerAccess = createMemo<FlowerRequestedComputerAccess>(() => selectedComputerAssistance().requested);
   const computerExecutionMode = () => {
-    const mode = selectedComputerStage()?.item.chips?.find(chip => chip.kind === 'execution_mode')?.value;
+    const mode = selectedComputerStage()?.item?.chips?.find(chip => chip.kind === 'execution_mode')?.value;
     return mode === 'foreground' ? copy().computer.usingDesktop : mode === 'background' ? copy().computer.background : '';
   };
   const computerStageSessionState = createMemo<FlowerComputerStageSessionState>(() => {
@@ -8913,7 +8936,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     previousComputerThread = thread; previousComputerLive = live;
   });
-  const computerViewScope = createMemo(() => JSON.stringify([selectedThreadID(), selectedThread()?.active_run_id, selectedComputerStage()?.targetID]));
+  const computerViewScope = createMemo(() => JSON.stringify([selectedThreadID(), selectedComputerStage()?.turnID, selectedComputerStage()?.runID, selectedComputerStage()?.targetID]));
   createEffect(() => {
     if (!computerUseEnabled() || headerIsland()) {
       setComputerDialog(null);
@@ -8925,31 +8948,37 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     computerViewScope();
     // A failed preview pauses this execution only. A later run still waits for
     // its own observation before starting a fresh sampler.
-    setComputerViewFailed(false); setComputerViewerAssistance(undefined);
+    setComputerViewFailed(false); setComputerViewerAssistance(undefined); setComputerViewRevoked(false);
   });
   const computerViewerKey = createMemo(() => {
     const stage = selectedComputerStage();
     if (!computerCurrentVerified() || computerStageHistorical() || computerControlDisconnected() || computerResourceStatus()?.state === 'unavailable' || !computerStageOpen() || !documentVisible() || !computerObserverID() || !stage?.targetID || computerResponseCommitting() || computerViewFailed()) return '';
     const interaction = privateControlRequested() && isComputerInput(selectedInputRequest()) ? selectedInputRequest()?.prompt_id : '';
-    if (!interaction && (!stage.runID || stage.runID !== selectedThread()?.active_run_id || selectedThread()?.status !== 'running')) return '';
-    return JSON.stringify([computerObserverID(), selectedThreadID(), stage.targetID, interaction || '', viewerFPS(), computerViewerRetry()]);
+    if (!interaction && (stage.blocked || isComputerInput(selectedInputRequest()) || !stage.runID || stage.runID !== selectedThread()?.active_run_id || selectedThread()?.status !== 'running')) return '';
+    return JSON.stringify([computerObserverID(), selectedThreadID(), stage.turnID, stage.runID, stage.targetID, interaction || '', interaction ? viewerFPS() : 0, computerViewerRetry()]);
   });
   createEffect(() => {
     const key = computerViewerKey();
-    setComputerLiveFrame(undefined); setComputerControlReady(false);
+    setComputerLiveFrame(undefined); setComputerControlReady(false); setComputerViewBusy(false);
     setReceivedComputerFPS(0); computerRateWindow = Date.now(); computerLastFrameAt = computerRateWindow; computerRateFrames = 0;
     const update = props.adapter.setComputerViewer;
     if (!key || !update) return;
-    const [observer_id, thread_id, target_id, interaction_id, fps] = JSON.parse(key) as [string,string,string,string,number,number];
-    const revision = ++computerViewerRevision;
-    setActiveComputerViewerRevision(revision);
+    const [observer_id, thread_id, turn_id, run_id, target_id, interaction_id, privateFPS] = JSON.parse(key) as [string,string,string,string,string,string,number,number];
+    setComputerViewRevoked(false);
     const resource_ref = interaction_id ? undefined : untrack(() => selectedComputerStage()?.frame);
     let disposed = false;
     const watchdog = setInterval(() => {
       if (Date.now() - computerLastFrameAt > 10000) { setReceivedComputerFPS(0); setComputerViewFailed(true); }
     }, 1000);
-    void update({ observer_id, revision, thread_id, target_id, resource_ref, ...(interaction_id ? { interaction_id } : {}), fps })
-      .catch(() => { if (!disposed) setComputerViewFailed(true); });
+    // Public rate changes update the existing observer in place. Private
+    // changes still retire input and pixels at the previous revision.
+    createEffect(() => {
+      const fps = privateFPS || viewerFPS();
+      const revision = ++computerViewerRevision;
+      setActiveComputerViewerRevision(revision);
+      void update({ observer_id, revision, thread_id, turn_id, run_id, target_id, resource_ref, ...(interaction_id ? { interaction_id } : {}), fps })
+        .catch(() => { if (!disposed && revision === activeComputerViewerRevision()) setComputerViewFailed(true); });
+    });
     onCleanup(() => {
       disposed = true; clearInterval(watchdog);
       computerInputGeneration++; queuedComputerText = undefined;
@@ -8960,7 +8989,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const stage = selectedComputerStage();
     if (!stage?.targetID || computerViewFailed() || computerControlDisconnected()) return;
     const thread_id = selectedThreadID(), target_id = stage.targetID;
-    const live = computerLiveFrame()?.computer_frame;
+    const sample = computerLiveFrame();
+    const live = sample?.thread_id === thread_id && sample.computer_frame?.target_id === target_id
+      && sample.computer_frame.session_id === computerObserverID() && sample.computer_frame.viewer_revision === activeComputerViewerRevision()
+      ? sample.computer_frame : undefined;
     if (privateControlRequested() && isComputerInput(selectedInputRequest())) {
       if (live?.interaction_id && live.interaction_id === selectedInputRequest()?.prompt_id && live.frame_id) return { thread_id, target_id, private_frame: {
         observer_id: live.session_id, viewer_revision: live.viewer_revision, interaction_id: live.interaction_id, frame_id: live.frame_id,
@@ -17802,20 +17834,29 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <FlowerComputerStage
               snapshot={stage()}
               revealLabel={copy().computer.reveal}
-              onReveal={props.adapter.canMutate !== false && props.adapter.computerManagement?.revealTarget && stage().item.chips?.some(chip => chip.kind === 'browser_source' && chip.value === 'browser.connected') ? () => {
+              onReveal={props.adapter.canMutate !== false && props.adapter.computerManagement?.revealTarget && (stage().kind === 'browser.connected' || stage().item?.chips?.some(chip => chip.kind === 'browser_source' && chip.value === 'browser.connected')) ? () => {
                 void props.adapter.computerManagement!.revealTarget!(selectedThreadID(), stage().targetID!).catch(() => notifyComposerError(copy().computer.revealFailed));
               } : undefined}
               historical={computerStageHistorical()}
               frame={computerStageFrame()}
-              retainLiveFrame={!computerViewerKey()}
+              retainLiveFrame={!computerViewerKey() || Boolean(selectedThread()?.computer_view)}
+              clearFrame={computerViewRevoked() || computerControlDisconnected() || (privateControlRequested() && computerViewFailed())}
               loading={Boolean(computerViewerKey()) && !computerViewFailed()}
-              blocked={Boolean((computerViewerAssistance() || isComputerInput(selectedInputRequest())) && !privateControlRequested())}
-              emptyMessage={computerViewerAssistance() && !privateControlRequested() ? computerAssistance(undefined, copy().computer, { kind: computerViewerAssistance()! }).title : computerViewFailed() ? copy().computer.frameDisconnected : computerViewerKey() ? copy().computer.frameConnecting : copy().computer.noFrame}
-              staleLabel={!computerViewerKey() && !privateControlRequested() ? copy().computer.frameStale : undefined}
+              blocked={Boolean((stage().blocked || computerViewerAssistance() || isComputerInput(selectedInputRequest())) && !privateControlRequested())}
+              emptyMessage={computerViewerAssistance() && !privateControlRequested() ? computerAssistance(undefined, copy().computer, { kind: computerViewerAssistance()! }).title : computerViewFailed() ? copy().computer.frameDisconnected : computerViewBusy() ? copy().computer.frameBusy : computerViewerKey() ? copy().computer.frameConnecting : copy().computer.noFrame}
+              staleLabel={computerViewBusy() ? copy().computer.frameBusy : !computerViewerKey() && !privateControlRequested() ? copy().computer.frameStale : undefined}
               privateInteractionID={privateControlRequested() ? selectedInputRequest()?.prompt_id : undefined}
               frameRate={viewerFPS()} receivedFrameRate={receivedComputerFPS()} onFrameRateChange={changeComputerFrameRate}
               onFrameReady={(frame) => {
                 const privateFrame = frame.private_frame;
+                if ((frame.private_frame ? frame.private_frame.viewer_revision : frame.viewer_revision) === activeComputerViewerRevision()) {
+                  computerRateFrames++;
+                  const elapsed = Date.now() - computerRateWindow;
+                  if (elapsed >= 1000) {
+                    setReceivedComputerFPS(Math.round(computerRateFrames * 10000 / elapsed) / 10);
+                    computerRateWindow = Date.now(); computerRateFrames = 0;
+                  }
+                }
                 if (computerStageOpen() && privateControlRequested() && !computerControlDisconnected() && !computerViewFailed()
                   && privateFrame?.observer_id === computerObserverID() && privateFrame?.viewer_revision === activeComputerViewerRevision()
                   && privateFrame?.interaction_id === selectedInputRequest()?.prompt_id) setComputerControlReady(true);
@@ -17844,7 +17885,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 zoomIn: copy().chat.computerStageZoomIn,
                 zoomOut: copy().chat.computerStageZoomOut,
                 restore: copy().chat.computerStageRestore,
-                state: copy().chat.computerStageStatus,
+                state: selectedThread()?.run_progress?.phase === 'waiting_response'
+                  ? { ...copy().chat.computerStageStatus, running: copy().chat.modelStatus.waitingResponse }
+                  : copy().chat.computerStageStatus,
                 move: copy().chat.computerStageMove,
                 noFrame: copy().computer.noFrame,
                 loading: copy().computer.frameLoading,

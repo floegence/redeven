@@ -328,6 +328,9 @@ func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta
 	if err != nil {
 		return nil, err
 	}
+	if !shared && !input.CommittedOnly && window.computerEvidence == nil {
+		evidence = s.withComputerView(evidence, current)
+	}
 	var thread ThreadView
 	if input.ReadingTail && !shared {
 		thread, err = s.threadViewFromRuntimeCurrent(ctx, settings, current, window.Summary)

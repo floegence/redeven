@@ -104,6 +104,9 @@ func (s *Service) openFlowerReading(ctx, lifetime context.Context, meta *session
 		window.hasStopCandidate, summary.QueueCount = false, 0
 	} else {
 		window.computerEvidence, err = s.flowerHistoryComputerEvidence(ctx, scope, view, window)
+		if parent == "" && !request.CommittedOnly {
+			window.computerEvidence = s.withComputerView(window.computerEvidence, view)
+		}
 		if err != nil {
 			return empty, nil, nil, err
 		}

@@ -24,7 +24,7 @@ export function observeDesktopComputerFrames() {
       if (envelope.kind !== 'computer.frame' || frames.length >= 2000) continue;
       const frame = envelope.computer_frame;
       frames.push({ target: frame.target_id, thread: envelope.thread_id, sequence: frame.sequence, sha256: frame.sha256,
-        revision: frame.viewer_revision, error: frame.error_code, at: Date.now() });
+        revision: frame.viewer_revision, ...(frame.busy ? { busy: true } : {}), error: frame.error_code, at: Date.now() });
     }
   };
   // Browser qualification feeds CDP's passive copy of the existing HTTP

@@ -3,7 +3,7 @@ type: Execution Contract
 title: Computer script execution and semantic observations
 tags: [ai, computer-use, scripts, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -22,6 +22,8 @@ Host failure seals even caught,retires namespace/promises,preserves effects. Par
 ## Explicit invalidation/output
 
 Readonly snapshot/observe/screenshot/locator (including pre-resolution) may on_invalidated:return only typed no-effect document change:invalidated/document_changed/stage/needs_observation,no content/preparation/input/takeover/cancel/revoked authority. Default throws,consumes budget,no completed_actions;model chooses next read,no auto retry/reset.
+
+executed_action_indices records zero-based action_executed=true deliveries. Verify outcomes by observation. Partial browser query/table reads retain validated next_cursor. The model decides whether to page, wait or reobserve. No implicit replay.
 
 Invocation read_outcomes<=50 indexes/actions/status/source/invalidation even emit:false,no locals/content/recovery. Successful totals/returned_count/truncated survive later faults;snapshot adds source loss/loaded-tree/root/limit before filtering. completed_reads indicates kind/scope,not image/current authority. Privacy removes content. Activity keeps zero-based failure/reset. Confirmed input followed by typed missing/ambiguous/unsupported read is retained action/unreadable content with actual failed-read kind;unknown/guest/input errors never neutralized.
 

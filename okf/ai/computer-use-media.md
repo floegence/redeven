@@ -3,7 +3,7 @@ type: Media Contract
 title: Computer use media and visual requests
 tags: [ai, computer-use, media, attachments]
 lifecycle: contract
-reviewed_at: "2026-10-29"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -12,48 +12,16 @@ lifetimes; tool success does not prove delivery. Each controller holds one model
 
 # Contract
 
-- Missing, changed or unauthorized bytes fail explicitly. No unrestricted URL fallback.
-- [Image reads](image-read-and-retention.md) share immutable Computer storage;
-  computer:// identities and retention stay intact.
-- Safe results include target, location, summary and safety. Semantic/script
-  operations include images only when requested.
-- All authorized model images use published Floret PrepareModelImage: JPEG quality
-  85 and a 2560-pixel longest side, without upscaling. Uploads, image_read/crops,
-  browser/native screenshots, MCP images, summaries and historical replay share
-  this policy. Alpha remains PNG; EXIF orientation is applied and ICC retained.
-  An animation stays byte-identical when it fits; oversized animation fails
-  explicitly without flattening frames. An unchanged smaller original may be kept.
-- Canonical original bytes, hashes, locators and visible history never change.
-  Model notices report source/model dimensions and bytes; fine text can be read
-  through an original-backed crop. Preparation never fetches arbitrary URLs.
-- Preparation precedes estimation/freezing. Transport retries reuse exact bytes;
-  Desktop RPC carries validated derived metadata to prevent lossy recompression.
-  The run's provider adapter retains at most one bounded representation. Every
-  attachment occurrence still resolves independently; only freshly read bytes
-  with the same digest and MIME type reuse the conversion. Encoding revisions
-  invalidate provider state. No durable derivative cache exists.
-- Flower caps JSON/base64 at 32 MiB independently of tokens: product policy,
-  not a provider limit. Remote DTOs share the cap; services own final rendering.
-- Media dimension/count/byte failures retain typed actual/limit/stage through
-  Desktop RPC and canonical failure projection. Published Floret v7.94.0 recovers
-  aggregate count/total-byte failures through safe historical compaction even
-  with low token usage. Individual invalid/dimension failures remain terminal;
-  neither class aliases token overflow. UI provides numeric
-  diagnostics and input/model guidance without unchanged Retry or secret payloads.
+[Image reads](image-read-and-retention.md) share immutable computer:// storage and retention. Reject changed, missing or unauthorized bytes. Never fetch arbitrary URLs. Safe results include target, location, summary and safety. Semantic/script images require explicit requests.
+
+Floret PrepareModelImage covers uploads, reads, crops, browser/native screenshots, MCP, summaries and replay. Use JPEG 85, longest side ≤2560px without enlargement, PNG for alpha, EXIF orientation and ICC. Smaller originals may remain unchanged. Preserve fitting animations byte-for-byte and reject oversized ones. Keep original bytes, hashes, locators and visible history. Report both dimensions and sizes. Crop originals for detail.
+
+Prepare before estimation and freezing. Retry exact bytes. Desktop RPC validates metadata to prevent recompression. Resolve each occurrence afresh. Reuse one bounded conversion per run adapter for matching digest and MIME only. Encoding revisions invalidate provider state. Never persist derivatives.
+
+Flower and remote DTOs cap JSON/base64 at 32 MiB independently of provider and tokens. Services render finals. Preserve actual, limit and stage for media errors through RPC and canonical projection. Since Floret v7.94.0 aggregate count or byte failures permit history compaction even at low token use. Invalid individual media and dimension failures are terminal. Distinguish token overflow. Show numbers and input/model guidance without secrets or unchanged Retry.
 
 ## Screenshot coordinates
-A model screenshot returns frame_geometry with its computer:// identity, original
-image dimensions and model_image dimensions. Browser geometry also carries CSS
-visual viewport scale/offset. Screenshot handles use model_pixels plus frame and
-document_id; explicit browser image_pixels retains original pixel semantics.
-Default browser CSS and native window coordinates keep their existing units.
-Native window screenshots support model_pixels with a transient window anchor.
-Full-page/cropped arbitrary images do not establish an input mapping.
-
-Input and takeover invalidate the anchor. Known-change
-checks cannot eliminate arbitrary dynamic layout races; semantic locators remain
-preferable for moving controls. The final attachment supplies after_frame when
-several screenshots were taken.
+frame_geometry binds computer://, original and model_image dimensions plus browser CSS visual viewport scale/offset. Handles use model_pixels with frame and document_id or a transient native window anchor. Browser image_pixels means original units. Default CSS and native window units stay unchanged. Arbitrary crops and full pages confer no mapping. Input and takeover invalidate anchors. Prefer semantic locators for moving controls. Last attachment supplies after_frame.
 
 # Boundaries
 

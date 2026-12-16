@@ -380,9 +380,7 @@ func (r *ComputerUseRuntime) retireExtensionBinding(client *computerExtensionCli
 			}
 			delete(r.controls, id)
 			r.registry.remove(id)
-			if sampler := r.liveFrames[id]; sampler != nil {
-				sampler.cancel()
-			}
+			r.stopTargetViewersLocked(id, true)
 		}
 	}
 	r.mu.Unlock()

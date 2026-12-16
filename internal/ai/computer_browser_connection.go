@@ -193,9 +193,7 @@ func (r *ComputerUseRuntime) disconnectBrowser(ctx context.Context, targetID str
 	executor := r.executors[targetID]
 	delete(r.executors, targetID)
 	r.registry.remove(targetID)
-	if sampler := r.liveFrames[targetID]; sampler != nil {
-		sampler.cancel()
-	}
+	r.stopTargetViewersLocked(targetID, true)
 	r.mu.Unlock()
 	r.releaseScripts(func(key computerScriptKey) bool { return key.target == targetID })
 	if closer, ok := executor.(interface{ Close() error }); ok {

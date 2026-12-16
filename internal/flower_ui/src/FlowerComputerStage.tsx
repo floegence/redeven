@@ -8,14 +8,16 @@ import { Button, FloatingWindow, Select, SurfaceFloatingPanel } from '@floegence
 import type { FlowerActivityItem, FlowerComputerInputCommand, FlowerComputerFrameSource, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
 
 export type FlowerComputerStageSnapshot = Readonly<{
-  item: FlowerActivityItem;
+  item?: FlowerActivityItem;
+  blocked?: boolean;
+  kind?: string;
   runID?: string;
   turnID?: string;
   targetID?: string;
   target: string;
   action: string;
   frame?: string;
-  status: FlowerActivityItem['status'];
+  status?: FlowerActivityItem['status'];
 }>;
 
 export type FlowerComputerStageCopy = Readonly<{
@@ -43,6 +45,7 @@ export type FlowerComputerStageProps = Readonly<{
   snapshot: FlowerComputerStageSnapshot;
   frame?: FlowerComputerFrameSource;
   loading?: boolean;
+  clearFrame?: boolean;
   blocked?: boolean;
   emptyMessage?: string;
   staleLabel?: string;
@@ -152,7 +155,8 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
   });
   createEffect(() => {
     retry();
-    const thread = threadID(), target = targetID(), run = props.snapshot.runID ?? '', privacy = props.blocked ? 'blocked' : props.privateInteractionID ?? '';
+    const thread = threadID(), target = targetID(), run = JSON.stringify([props.snapshot.turnID, props.snapshot.runID]);
+    const privacy = !props.open || props.blocked || props.clearFrame ? 'blocked' : props.privateInteractionID ?? '';
     if (thread !== currentThread || target !== currentTarget || run !== currentRun || privacy !== currentPrivacy) {
       currentThread = thread; currentTarget = target; currentRun = run; currentPrivacy = privacy; lastOfferedFrame = '';
       currentFrame = undefined;
@@ -161,8 +165,7 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
       if (currentURL) URL.revokeObjectURL(currentURL);
       currentURL = '';
     }
-    if (props.blocked) { setFailed(false); return; }
-    if (!props.open) { currentFrame = undefined; lastOfferedFrame = ''; frameGeneration++; pendingFrame = undefined; controller?.abort(); return; }
+    if (!props.open || props.blocked || props.clearFrame) return;
     const frame = props.frame;
     if (!frame || !props.loadFrame) { frameGeneration++; pendingFrame = undefined; controller?.abort(); return; }
     // Retired live references cannot be loaded again, but their decoded public
@@ -206,7 +209,7 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
         headerActions={<div class="flower-computer-header-actions">
           <Show when={props.onReveal}><button type="button" title={props.revealLabel} aria-label={props.revealLabel} onClick={() => props.onReveal?.()}><MonitorPointer class="h-4 w-4" /></button></Show>
           <Show when={props.sessionState !== 'historical'}><span class="flower-computer-state" data-session-state={props.sessionState}>{props.copy.state[props.sessionState]}</span></Show>
-          <Show when={!props.historical}><label class="flower-computer-frame-rate" title={`${props.copy.frameRateHint}\n${props.copy.receivedFrameRate.replace('{fps}', String(props.receivedFrameRate ?? 0))}`}>
+          <Show when={!props.historical && props.onFrameRateChange}><label class="flower-computer-frame-rate" title={`${props.copy.frameRateHint}\n${props.copy.receivedFrameRate.replace('{fps}', String(props.receivedFrameRate ?? 0))}`}>
             <span class="sr-only">{props.copy.frameRate}</span>
             <span onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
               <span id={frameRateHintID} class="sr-only">{props.copy.frameRateHint} {props.copy.receivedFrameRate.replace('{fps}', String(props.receivedFrameRate ?? 0))}</span>

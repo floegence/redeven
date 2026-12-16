@@ -587,7 +587,7 @@ func (r *ComputerUseRuntime) selectPreparedComputerTarget(ctx context.Context, c
 	}
 	if call.RunID != "" {
 		control.mu.Lock()
-		control.threadID, control.turnID, control.runID = call.ThreadID, call.TurnID, call.RunID
+		control.bindView(call, target)
 		control.mu.Unlock()
 	}
 	r.releasePreviousComputerTarget(call)

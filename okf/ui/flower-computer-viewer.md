@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Flower computer viewer presentation
 tags: [ui, flower, computer-use, media]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -11,9 +11,11 @@ Floe owns Stage geometry/launcher; Flower projects canonical status and decoded 
 
 # Contract
 
-The Stage uses the published Floe `FloatingWindow` for its title bar, drag, resize, maximize, and close controls. Screenshots use the entire content box with proportional, centered fit; non-live notices never share or reduce the image's horizontal space.
+Floe FloatingWindow supplies drag, resize, maximize and close. Center and fit the screenshot proportionally across the full width, with notices outside.
 
-Later actions cannot reopen an explicitly hidden viewer.
+Match live computer_view to thread, turn, run and target. ReadingTail eviction and model waits preserve geometry, visibility and decoded public pixels. Timeline details are optional. Private control follows the pending interaction. Hidden stays hidden until reopened. Completion closes once. History shows retained captures only.
+
+Measure decoded FPS separately from requested FPS. Busy signals keep the viewer alive. Only interrupted public frames in scope may stay visible as stale. Discard pixels and late decodes on close, scope change, takeover, revocation or private disconnect.
 
 # Boundaries
 

@@ -59,11 +59,69 @@ function fixture(initial: FlowerRuntimeCurrentView) {
   };
 }
 
+// Standalone running rows are a static progress preview. Inspect live details
+// in an expanded sequence, as users do from the activity disclosure.
+async function inspectToolSequence(surface: HTMLElement) {
+  await waitFor(() => Boolean(surface.querySelector('.flower-tool-sequence-toggle')));
+  const toggle = surface.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
+  if (toggle.getAttribute('aria-expanded') === 'false') toggle.click();
+  await settle();
+}
+
 async function openStage(surface: HTMLElement) {
   await waitFor(() => Boolean(surface.querySelector('.flower-computer-entry')));
   surface.querySelector<HTMLButtonElement>('.flower-computer-entry')!.click();
   await waitFor(() => document.querySelector<HTMLImageElement>('.flower-computer-stage img')?.naturalWidth === 1);
 }
+
+it('keeps the open viewer and decoded frame when ReadingTail removes committed tools', async () => {
+  await page.viewport(1280, 900);
+  const owner = { target_id: 'browser-main', label: 'Project board', kind: 'browser.connected' };
+  const initial = { ...current(), computer_view: owner };
+  const f = fixture(initial);
+  await openStage(f.surface);
+  const stage = document.querySelector('.flower-computer-stage')!;
+  const image = stage.querySelector('img');
+  const publish = (version: number, target = owner) => f.update({ ...initial, view_version: version, computer_view: target,
+    run_progress: { phase: 'waiting_response' }, items: [] });
+  publish(2);
+  await settle();
+  expect(document.querySelector('.flower-computer-stage')).toBe(stage);
+  expect(stage.querySelector('img')).toBe(image);
+  expect(stage.textContent).toContain(owner.label);
+  const first = f.setComputerViewer.mock.calls[0][0];
+  expect(first).toMatchObject({ turn_id: 'computer-turn', run_id: 'computer-run' });
+  f.emit({ schema_version: 3, kind: 'computer.frame', thread_id: threadID, computer_frame: {
+    session_id: first.observer_id, viewer_revision: first.revision, target_id: owner.target_id, busy: true, sequence: 1, mime_type: 'image/png',
+  } });
+  await waitFor(() => Boolean(stage.querySelector('.flower-computer-frame-notice')));
+  expect(stage.querySelector('img')).toBe(image);
+  expect(f.loadComputerFrame).toHaveBeenCalledTimes(1);
+  f.update({ ...initial, view_version: 3 });
+  await settle();
+  expect(f.setComputerViewer).toHaveBeenCalledTimes(1);
+  const rate = document.querySelector<HTMLSelectElement>('.flower-computer-frame-rate select')!;
+  rate.value = '10'; rate.dispatchEvent(new Event('change', { bubbles: true }));
+  await waitFor(() => f.setComputerViewer.mock.calls.length === 2);
+  expect(f.setComputerViewer.mock.calls[1][0]).toMatchObject({ fps: 10, thread_id: threadID, target_id: owner.target_id });
+  expect(stage.querySelector('img')).toBe(image);
+  f.emit({ schema_version: 3, kind: 'computer.frame', thread_id: threadID, computer_frame: {
+    session_id: first.observer_id, viewer_revision: first.revision, target_id: owner.target_id, error_code: 'computer_view_disconnected', sequence: 2, mime_type: 'image/png',
+  } });
+  await settle();
+  expect(stage.querySelector('img')).toBe(image);
+  publish(4, { ...owner, target_id: 'other-tab', label: 'Other tab' });
+  await waitFor(() => Boolean(stage.querySelector('[data-computer-target="other-tab"]')));
+  expect(stage.querySelector('img')).toBeNull();
+  expect(document.querySelector('.flower-computer-stage')).toBe(stage);
+  document.querySelector<HTMLButtonElement>('[data-floe-floating-window-control="close"]')!.click();
+  await waitFor(() => document.querySelector('.flower-computer-stage') === null);
+  const count = f.setComputerViewer.mock.calls.length;
+  publish(5);
+  await settle();
+  expect(document.querySelector('.flower-computer-stage')).toBeNull();
+  expect(f.setComputerViewer).toHaveBeenCalledTimes(count);
+});
 
 it.each(['browser_navigate', 'computer_exec'])('shows one animated task label for %s and stops it on settlement', async (toolName) => {
   const running = current();
@@ -152,7 +210,7 @@ it('preserves script intent, disclosure, selection and copy through a live failu
   const code = '  const page = await ui.observe();\nlog("Search field found");\n' + '// Inspect the search field before clicking.\n'.repeat(38);
   const scriptView = (failed: boolean): FlowerRuntimeCurrentView => ({
     ...current(failed ? 'completed' : undefined), view_version: failed ? 2 : 1,
-    items: [{ id: 'script', kind: 'tool', ordinal: 1, turn_id: 'computer-turn', run_id: 'computer-run', activity: {
+    items: [current().items![0], { id: 'script', kind: 'tool', ordinal: 2, turn_id: 'computer-turn', run_id: 'computer-run', activity: {
       item_id: 'script', tool_id: 'script', tool_name: 'computer_exec', status: failed ? 'error' : 'running',
       presentation: { label: 'Locate the search field and verify the page', renderer: 'structured', target_refs: [
         { kind: 'computer_target', label: 'Managed browser', resource_ref: 'browser-main' },
@@ -163,6 +221,7 @@ it('preserves script intent, disclosure, selection and copy through a live failu
     } }],
   });
   const f = fixture(scriptView(false));
+  await inspectToolSequence(f.surface);
   await waitFor(() => Boolean(f.surface.querySelector('[data-flower-activity-item-id="script"]')));
   const row = f.surface.querySelector<HTMLElement>('[data-flower-activity-item-id="script"]')!;
   const trigger = row.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!;
@@ -283,6 +342,7 @@ it('requires explicit recovery and a newly decoded private frame after the works
   };
   offerFrame();
   await waitFor(() => Boolean(document.querySelector('.flower-computer-stage textarea')));
+  const revoke = vi.spyOn(URL, 'revokeObjectURL');
   const before = document.querySelector<HTMLImageElement>('.flower-computer-stage img')!.src;
   const oldViewer = f.setComputerViewer.mock.calls.at(-1)![0];
   let finishOldFrame: (value: Blob) => void = () => undefined;
@@ -299,14 +359,16 @@ it('requires explicit recovery and a newly decoded private frame after the works
   f.disconnect();
   await waitFor(() => document.querySelector('.flower-computer-stage textarea') === null);
   await waitFor(() => f.connections() === 2);
-  expect(document.querySelector<HTMLImageElement>('.flower-computer-stage img')?.src).toBe(before);
+  expect(document.querySelector('.flower-computer-stage img')).toBeNull();
+  expect(revoke).toHaveBeenCalledWith(before);
+  revoke.mockRestore();
   expect(document.querySelector('.flower-computer-stage .flower-computer-state')?.getAttribute('data-session-state')).toBe('disconnected');
   expect(f.setComputerViewer.mock.calls.filter(([v]) => v.interaction_id)).toHaveLength(1);
   finishOldFrame(png()); finishInput();
   await settle();
   expect(f.submitInput).not.toHaveBeenCalled();
   expect(document.querySelector('.flower-computer-stage textarea')).toBeNull();
-  expect(document.querySelector<HTMLImageElement>('.flower-computer-stage img')?.src).toBe(before);
+  expect(document.querySelector('.flower-computer-stage img')).toBeNull();
   const loads = f.loadComputerFrame.mock.calls.length;
   f.emit({ schema_version: 3, kind: 'computer.frame', thread_id: threadID, computer_frame: { session_id: oldViewer.observer_id, viewer_revision: oldViewer.revision, target_id: 'browser-main', interaction_id: 'tool-input:takeover', frame_id: 'stale', sequence: 3, mime_type: 'image/png' } });
   await settle();
@@ -444,6 +506,7 @@ it('shows concrete candidates and page content without repeated confirmation det
       ],
     }),
   ] });
+  await inspectToolSequence(f.surface);
   await waitFor(() => f.surface.querySelectorAll('[data-flower-activity-item-id]').length === 4);
   const row = (id: string) => f.surface.querySelector<HTMLElement>('[data-flower-activity-item-id="' + id + '"]')!;
   expect(row('discover').querySelector('.flower-activity-inline-title')?.textContent).toBe('ComputerUse: Find a browser for the weather preview');
@@ -487,8 +550,8 @@ it('shows concrete candidates and page content without repeated confirmation det
 });
 
 it('retains keyboard focus when a confirmed empty observation no longer has details', async () => {
-  const makeCurrent = (done: boolean): FlowerRuntimeCurrentView => ({ ...current(done ? 'completed' : undefined), view_version: done ? 2 : 1, items: [{
-    id: 'empty', kind: 'tool', ordinal: 1, turn_id: 'computer-turn', run_id: 'computer-run', activity: {
+  const makeCurrent = (done: boolean): FlowerRuntimeCurrentView => ({ ...current(done ? 'completed' : undefined), view_version: done ? 2 : 1, items: [current().items![0], {
+    id: 'empty', kind: 'tool', ordinal: 2, turn_id: 'computer-turn', run_id: 'computer-run', activity: {
       item_id: 'empty', tool_id: 'empty', tool_name: 'computer_observe', status: done ? 'success' : 'running',
       presentation: { label: 'Inspect Chrome', renderer: 'structured', payload: done ? { rows_provided: true, rows: [] } : {},
         chips: [{ kind: 'browser_source', label: 'Browser', value: 'browser.connected' }],
@@ -497,12 +560,14 @@ it('retains keyboard focus when a confirmed empty observation no longer has deta
     },
   }] });
   const f = fixture(makeCurrent(false));
-  await waitFor(() => Boolean(f.surface.querySelector('[data-flower-disclosure-trigger]')));
-  const trigger = f.surface.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!;
+  await inspectToolSequence(f.surface);
+  const selector = '[data-flower-activity-item-id="empty"] [data-flower-disclosure-trigger]';
+  await waitFor(() => Boolean(f.surface.querySelector(selector)));
+  const trigger = f.surface.querySelector<HTMLButtonElement>(selector)!;
   trigger.focus();
   expect(document.activeElement).toBe(trigger);
   f.update(makeCurrent(true));
-  await waitFor(() => f.surface.querySelector('[data-flower-disclosure-trigger]') === null);
+  await waitFor(() => f.surface.querySelector(selector) === null);
   const settled = f.surface.querySelector<HTMLElement>('[data-flower-activity-item-id="empty"] .flower-activity-inline-button-static')!;
   expect(document.activeElement).toBe(settled);
   expect(settled.tabIndex).toBe(-1);

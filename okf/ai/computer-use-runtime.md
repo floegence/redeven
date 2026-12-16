@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: Computer and browser use runtime
 tags: [ai, computer-use, browser-use, targets]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -11,28 +11,18 @@ ComputerUseRuntime owns targets, resources, control and script processes; Floret
 
 # Contract
 
+## Live observation
+
+Control owns transient display facts for its thread, turn and run. Public admission checks ownership and thread access without waiting for input. Samples reauthorize and try the gate once. Private access requires a pending interaction. Loss, switch or release stops all target samplers.
+
+Unread frames block capture. Busy input or confirmed read invalidation skips a sample with rate-limited status. Unknown errors stop viewing. Public FPS revisions reuse the sampler. Log counts, skips, invalidations and first-frame and peak capture latency only.
+
 ## Execution
-`computer_observe` reads bounded semantic information, with an optional image.
-Inside `computer_exec`, `await ui.observe({emit:false})` returns a local object with
-`observation.nodes`; script reads receive the full observation. The `full:true`
-option controls the emitted snapshot instead of the default diff.
+computer_observe reads bounded semantics and optional images. In computer_exec, await ui.observe({emit:false}) returns full observation.nodes locally. full:true emits a snapshot instead of a diff. See [results](floret-redeven-adapter-and-projection.md) and [media](computer-use-media.md).
 
-See the [adapter result contract](floret-redeven-adapter-and-projection.md).
+Each invocation uses its authorization snapshot. Opaque origins grant nothing. Selection identifies the target without reconfirming authorized work.
 
-## Platform adapters
-The [browser contract](computer-use-browser.md) covers managed profiles, explicit CDP tabs and same-device Chrome extension bindings.
-
-See [Computer media](computer-use-media.md).
-
-## Task access
-Each computer invocation receives the permission snapshot established at its tool authorization boundary. Opaque origins never become origin grants.
-
-Target selection chooses where work runs; it is not another confirmation of an already authorized action.
-
-## Packaging and compatibility
-Browser execution JSONL and Native Messaging use protocol 6 for Runtime-owned pause control, explicit page selection, reveal, popup progress and confirmed progress on observation failure.
-
-Native window capture continues to respect Desktop-window exclusion and never substitutes an unrestricted display capture after failure.
+[Browser](computer-use-browser.md) JSONL and Native Messaging protocol 6 cover managed profiles, CDP and local Chrome, Runtime pauses, explicit page selection, reveal, popups and confirmed progress on failed observation. Native capture excludes Desktop windows and never expands to the display on failure.
 
 # Boundaries
 

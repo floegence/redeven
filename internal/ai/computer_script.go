@@ -223,6 +223,7 @@ func (r *ComputerUseRuntime) executeComputerScript(ctx context.Context, call Tar
 	currentObservation := false
 	var completedReads []any
 	var readOutcomes []any
+	var executedActionIndices []int
 	var invalidationFacts map[string]any
 	var invalidatedWait map[string]any
 	var observationFailureStage string
@@ -317,6 +318,9 @@ func (r *ComputerUseRuntime) executeComputerScript(ctx context.Context, call Tar
 			}
 			if len(completedReads) > 0 && pause == nil {
 				payload["completed_reads"] = completedReads
+			}
+			if len(executedActionIndices) > 0 && pause == nil {
+				payload["executed_action_indices"] = executedActionIndices
 			}
 			if len(readOutcomes) > 0 && pause == nil {
 				payload["read_outcomes"] = readOutcomes
@@ -535,6 +539,7 @@ func (r *ComputerUseRuntime) executeComputerScript(ctx context.Context, call Tar
 				}
 				if payload["action_executed"] == true {
 					actionExecuted = true
+					executedActionIndices = append(executedActionIndices, operations-1)
 					needsObservation = true
 					currentObservation = false
 					lastObservation = nil

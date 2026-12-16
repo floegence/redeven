@@ -13,6 +13,7 @@ import (
 // actions and handback so screenshots cannot race a different thread's input.
 type computerTargetControl struct {
 	gate                 chan struct{}
+	view                 computerView
 	mu                   sync.Mutex
 	threadID             string
 	turnID               string
@@ -197,9 +198,11 @@ func (r *ComputerUseRuntime) continueComputerControl(threadID, turnID, runID str
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	for _, control := range r.controls {
+	for id, control := range r.controls {
 		control.mu.Lock()
-		if control.threadID == threadID && control.turnID == turnID {
+		if control.threadID == threadID && control.turnID == turnID && control.runID != runID {
+			r.stopTargetViewersLocked(id, false)
+			control.view.Label = ""
 			control.runID = runID
 		}
 		control.mu.Unlock()
@@ -234,12 +237,9 @@ func (r *ComputerUseRuntime) releaseComputerControl(threadID, runID string) {
 		if control.threadID == threadID && control.runID == runID {
 			// Retire observation with its resource owner. Normal completion must
 			// not race the next capture into a spurious viewer failure.
-			for _, sampler := range r.liveFrames {
-				if sampler.request.ThreadID == threadID && sampler.request.TargetID == targetID {
-					sampler.cancel()
-				}
-			}
+			r.stopTargetViewersLocked(targetID, false)
 			control.threadID, control.turnID, control.runID, control.pause = "", "", "", nil
+			control.view = computerView{}
 			control.recheckInteractionID = ""
 			control.navigationURL = ""
 			released = true
@@ -266,17 +266,16 @@ func (r *ComputerUseRuntime) releasePreviousComputerTarget(call TargetToolCall) 
 	}
 	r.releaseScripts(func(key computerScriptKey) bool { return key.thread == call.ThreadID && key.target != call.TargetID })
 	r.mu.RLock()
-	controls := make([]*computerTargetControl, 0, len(r.controls))
+	defer r.mu.RUnlock()
 	for id, control := range r.controls {
-		if id != call.TargetID {
-			controls = append(controls, control)
+		if id == call.TargetID {
+			continue
 		}
-	}
-	r.mu.RUnlock()
-	for _, control := range controls {
 		control.mu.Lock()
 		if control.threadID == call.ThreadID && control.runID == call.RunID && control.pause == nil {
+			r.stopTargetViewersLocked(id, false)
 			control.threadID, control.turnID, control.runID = "", "", ""
+			control.view = computerView{}
 			control.navigationURL = ""
 		}
 		control.mu.Unlock()

@@ -3,14 +3,123 @@ package ai
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
+	"unicode"
+
+	flruntime "github.com/floegence/floret/v7/runtime"
 
 	"github.com/floegence/redeven/internal/session"
 )
 
+// computerView is a presentation fact on the admitted target, scoped by the
+// enclosing thread/turn/run. It carries neither media nor execution authority.
+type computerView struct {
+	TargetID string `json:"target_id"`
+	Label    string `json:"label,omitempty"`
+	Kind     string `json:"kind,omitempty"`
+	Blocked  bool   `json:"blocked,omitempty"`
+}
+
+func viewerLabel(label string) string {
+	label = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(label), " — about:blank"))
+	if label == "about:blank" {
+		return ""
+	}
+	var out strings.Builder
+	for _, c := range label {
+		if out.Len() >= 256 {
+			break
+		}
+		if !unicode.IsControl(c) {
+			out.WriteRune(c)
+		}
+	}
+	return out.String()
+}
+
+// Caller holds control.mu. A new owner never inherits a page title.
+func (control *computerTargetControl) bindView(call TargetToolCall, target TargetDescriptor) {
+	if control.threadID != call.ThreadID || control.turnID != call.TurnID || control.runID != call.RunID || control.view.TargetID != target.ID {
+		control.view = computerView{TargetID: target.ID, Kind: target.Kind, Label: viewerLabel(target.DisplayName)}
+	}
+	control.threadID, control.turnID, control.runID = call.ThreadID, call.TurnID, call.RunID
+}
+
+func (control *computerTargetControl) observeTitle(call TargetToolCall, payload map[string]any) {
+	title, _ := payload["title"].(string)
+	if title == "" {
+		observation, _ := payload["observation"].(map[string]any)
+		title, _ = observation["title"].(string)
+	}
+	title = viewerLabel(title)
+	if title == "" {
+		return
+	}
+	control.mu.Lock()
+	defer control.mu.Unlock()
+	if control.threadID == call.ThreadID && control.turnID == call.TurnID && control.runID == call.RunID && control.view.TargetID == call.TargetID && strings.HasPrefix(control.view.Kind, "browser.") && control.pause == nil {
+		control.view.Label = title
+	}
+}
+
+// Only the current control owner may supply live presentation, even between
+// tool calls when ReadingTail intentionally has no activity rows.
+func (s *Service) activeComputerView(thread, turn, run string) *computerView {
+	s.mu.Lock()
+	r, ok := s.targetToolExecutor.(*ComputerUseRuntime)
+	s.mu.Unlock()
+	if !ok || thread == "" || turn == "" || run == "" {
+		return nil
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.closed {
+		return nil
+	}
+	var found *computerView
+	for id, control := range r.controls {
+		control.mu.Lock()
+		match := control.threadID == thread && control.turnID == turn && control.runID == run && control.view.TargetID == id
+		view := control.view
+		view.Blocked = control.pause != nil || control.browser != nil || r.executors[id] == nil
+		control.mu.Unlock()
+		if !match {
+			continue
+		}
+		if found != nil {
+			return nil
+		}
+		if view.Blocked {
+			view.Label = ""
+		}
+		found = &view
+	}
+	return found
+}
+
+func (s *Service) withComputerView(evidence *FlowerComputerEvidence, current flruntime.ThreadView) *FlowerComputerEvidence {
+	var view *computerView
+	if current.Activity == flruntime.ThreadActivityActive {
+		view = s.activeComputerView(current.ThreadID.String(), current.TurnID.String(), current.RunID.String())
+	}
+	if view == nil && (evidence == nil || evidence.view == nil) {
+		return evidence
+	}
+	// Never modify a cached window's evidence when preparing a later update.
+	result := FlowerComputerEvidence{ThreadView: current}
+	if evidence != nil {
+		result = *evidence
+	}
+	result.view = view
+	return &result
+}
+
 // ComputerViewerRequest selects ephemeral media on an existing workspace
 // observer. A blank ThreadID closes viewing; it never cancels a model turn.
 type ComputerViewerRequest struct {
+	TurnID        string `json:"turn_id,omitempty"`
+	RunID         string `json:"run_id,omitempty"`
 	FPS           int    `json:"fps,omitempty"`
 	InteractionID string `json:"interaction_id,omitempty"`
 	ObserverID    string `json:"observer_id"`
@@ -32,8 +141,19 @@ func (s *Service) SetComputerViewer(ctx context.Context, meta *session.Meta, req
 		if err != nil {
 			return err
 		}
-		if call.TargetID != request.TargetID || request.ResourceRef != "" {
+		if call.TargetID != request.TargetID || request.ResourceRef != "" || (request.TurnID != "" && request.TurnID != call.TurnID) || (request.RunID != "" && request.RunID != call.RunID) {
 			return errors.New("invalid private viewer target")
+		}
+	} else if request.ThreadID != "" && (request.TurnID != "" || request.RunID != "") {
+		// The admitted owner is independent of the current history page. Never
+		// authorize a sampler from a client-supplied frame reference or target ID.
+		settings, err := s.threadSettingsForRead(ctx, meta, request.ThreadID)
+		if err != nil || settings == nil || settings.EndpointID != meta.EndpointID {
+			return errors.New("computer observation thread is unavailable")
+		}
+		view := s.activeComputerView(request.ThreadID, request.TurnID, request.RunID)
+		if view == nil || view.Blocked || view.TargetID != request.TargetID {
+			return errors.New("computer viewer owner changed")
 		}
 	} else if request.ThreadID != "" {
 		// A user may watch only a target already observed by this thread. Merely
@@ -104,6 +224,7 @@ func (s *Service) setComputerViewer(ctx context.Context, meta *session.Meta, req
 		s.mu.Unlock()
 		return errors.New("computer viewer command expired")
 	}
+	previous := subscriber.viewerRequest
 	subscriber.viewerRevision = request.Revision
 	subscriber.viewerRequest = request
 	select {
@@ -111,6 +232,13 @@ func (s *Service) setComputerViewer(ctx context.Context, meta *session.Meta, req
 	default:
 	}
 	oldStop := subscriber.viewerStop
+	if runtime, ok := s.targetToolExecutor.(*ComputerUseRuntime); ok && oldStop != nil && request.ThreadID != "" {
+		s.mu.Unlock()
+		if runtime.updateComputerFrameRate(previous, request) {
+			return nil
+		}
+		s.mu.Lock()
+	}
 	if subscriber.viewerCancel != nil {
 		subscriber.viewerCancel()
 	}
@@ -162,7 +290,7 @@ func (s *Service) setComputerViewer(ctx context.Context, meta *session.Meta, req
 		batch := newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamComputerFrame, ThreadID: request.ThreadID, ComputerFrame: &frame})
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if subscriber.closed || liveCtx.Err() != nil {
+		if subscriber.closed || liveCtx.Err() != nil || subscriber.viewerRequest.Revision != frame.ViewerRevision {
 			return
 		}
 		if frame.ErrorCode != "" {

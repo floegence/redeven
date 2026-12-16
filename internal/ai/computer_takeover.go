@@ -76,6 +76,7 @@ type computerInputEvidence struct {
 }
 
 type FlowerComputerEvidence struct {
+	view *computerView
 	flruntime.ThreadView
 	latest map[computerTurnTarget]uint64
 }

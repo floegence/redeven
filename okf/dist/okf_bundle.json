@@ -2823,7 +2823,7 @@
               "chrome",
               "profiles"
             ],
-            "summary": "ComputerUseRuntime owns connection, authorization and control for managed Chromium, explicit CDP and Chrome extension through one restricted executor. Explicit Browser and desktop connection/tab creation selects the conversation target. Approval Required binds current target/URL; temporary URL authority never becomes saved origin permission.",
+            "summary": "ComputerUseRuntime controls managed Chromium, explicit CDP and Chrome extension through one restricted executor. Explicit connection/tab creation selects the conversation target. Approval Required binds target and URL without saving origin permission.",
             "section_count": 3
           },
           {
@@ -2837,7 +2837,7 @@
               "computer-use",
               "desktop"
             ],
-            "summary": "ComputerUseRuntime owns explicit macOS-window or private Linux Xvfb/D-Bus execution. Discovery reuses HostApplicationCatalog; selection/launch use current permissions and synchronized bounded readiness. Published native adapters deliver events while product authorization, cancellation, privacy and target identity remain authoritative.",
+            "summary": "ComputerUseRuntime owns explicit macOS windows and private Linux Xvfb/D-Bus. HostApplicationCatalog supplies discovery. Check permission and bounded readiness on launch and selection. Published adapters deliver events under host control of identity, cancellation and privacy.",
             "section_count": 3
           },
           {
@@ -2851,7 +2851,7 @@
               "permissions",
               "targets"
             ],
-            "summary": "ComputerUseRuntime owns discovery/selection through Flower's computer tools. Stale/disconnected/occupied targets fail explicitly while retaining previous selection. Set application to a name or bundle ID for bounded installed-app discovery, including apps not running.",
+            "summary": "ComputerUseRuntime owns discovery and selection. Stale, disconnected or occupied targets fail without changing selection. Keep the saved target distinct from current observation and authority. A successful launch may precede a failed read and still counts as a delivered action.",
             "section_count": 3
           },
           {
@@ -5554,6 +5554,12 @@
           "title": "Computer source detail and continuation reads"
         },
         {
+          "label": "Managed browsers and authorized Chrome tabs",
+          "path": "ai/computer-use-browser.md",
+          "concept_id": "ai.computer-use-browser",
+          "title": "Managed browsers and authorized Chrome tabs"
+        },
+        {
           "label": "Computer script execution and semantic observations",
           "path": "ai/computer-use-scripts.md",
           "concept_id": "ai.computer-use-scripts",
@@ -5656,7 +5662,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-26",
+        "reviewed_at": "2026-12-15",
         "tags": [
           "ai",
           "browser-use",
@@ -5666,15 +5672,15 @@
         "title": "Managed browsers and authorized Chrome tabs",
         "type": "Browser Integration Contract"
       },
-      "body_length": 6975,
-      "summary": "ComputerUseRuntime owns connection, authorization and control for managed Chromium, explicit CDP and Chrome extension through one restricted executor. Explicit Browser and desktop connection/tab creation selects the conversation target. Approval Required binds current target/URL; temporary URL authority never becomes saved origin permission.",
+      "body_length": 5999,
+      "summary": "ComputerUseRuntime controls managed Chromium, explicit CDP and Chrome extension through one restricted executor. Explicit connection/tab creation selects the conversation target. Approval Required binds target and URL without saving origin permission.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Settings and observation add no tool or opening path.\n\n## Managed profiles\nBoth carriers use /_redeven_proxy/api/browser/installation. Default profiles create page one on demand; later selected-page loss fails explicitly.\n\nPublished FloeBrowser launches one sandboxed Chromium group per profile; Node attaches to loopback CDP. Keep profile-local basic credential storage/mock keychain, never personal keychains. Inventory never launches Chrome. Explicit Start reuses owner without creating or selecting a page.\n\nStage before publishing; commit selection before observation. Only the owning helper generation may undo failed selection with its private operation and initial document. Keep changed documents, downloads, popups and uncertain handoffs. Report confirmed creation ID, failure stage and cleanup separately; `closed` requires complete native directory absence. No new close rights for legacy helpers, restored pages, extension or external CDP. Run completion releases control, not pages.\n\nAtomic profile receipts hold invocation digest/nonce, generation, native ID and state, never URLs/titles. Keep ≤128 settled records; 32 unresolved block creation. Incomplete after restart means unknown, not close. Show available physical page/download counts. Explicit retention settles unresolved records without native input. Stop rechecks downloads/control. Page rollback cannot kill process groups.\n\nExplicit Stop confirms page closure, retaining sign-ins/downloads. Reject Stop during action/task/private-control/viewer ownership. Retire authority before releasing gates; queued work cannot restart/replace pages. Runtime owns running/idle/stopped/failed state.\n\nOne worker probes each minute. Release after ten minutes without pages, unfinished downloads or target owners. Retained pages count. Passive reads do not reset idle time; failed probes prove nothing.\n\nShutdown stops maintenance then closes owned groups (bounded graceful/TERM/KILL, helper-independent). Report failures; retain receipts on shutdown/disable/recovery. Lock profiles for owner lifetime. Atomic cleanup-only receipts bind PID/birth, executable, profile and owner PID/birth. Reclaim verified obsolete owners on Start; never kill by name. Limits: spawn before receipt, uncatchable kill without restart. Helper launch is fixture-only.\n\n## Input and observation\n\nCheck visible, enabled, stable geometry and actual hit including ancestor/embedding overlays. Fixed text point must lie in exact source quad and hit containing element across frames/Shadow DOM. No substitute point/control. Blocked input reports `action_executed:false`; preparation that changed viewport needs fresh observation. Waits sample rendered CSS; titles prove no identity.\n\nFence same-document capture before and after; allow ≤1s read-only settle within budget, else `capture/viewport_unstable` without pixels. Cancel, document change and privacy latch win. Frame replacement revokes subtree, root replacement/cancel/handback all refs. Image/snapshot revisions are page-wide; recheck ref document after DOM/AX reads.\n\nLocator keys need focusable element; AX roots use `ui.key('PageDown')`. Confirmed focus rejection is `ELEMENT_NOT_ACTIONABLE`, `focus/not_focusable`, with no key dispatch or connection retirement. Unknown focus/ACK/release stays uncertain. Preserve safe stage/reason, completed prefix and observation demand. Convert scrolled viewport coordinates into owning CDP document and check each OOPIF embedding. If hit-test protocol unavailable report `TARGET_OBSERVATION_UNAVAILABLE` at `hit_test`, never guessed coverage. Capture includes non-overlay scrollbars and immutable actual-size transform. Verify scoped scroll center hit.\n\n## Downloads\nCapture browser.downloadCursor() before input; sequential waitForDownload({after:cursor}) or exact known ID follows. Bounded page-local memory excludes old files; multiple arrivals are ambiguous. No replay/latest-file inference/durable ledger. Published SourceDownload alone writes identity; raw CDP cannot duplicate it. Same names remain distinct; AMBIGUOUS_DOWNLOAD includes bounded exact candidates.\n\nreadDownload(id,{offset,limit}) returns bounded base64/continuation; sequential chunks share a short-lived stream retired on cancel/idle/disposal. saveDownload(id) copies \u003c=256MiB into task scratch with run authorization/partial cleanup and per-chunk offset/count/identity/total validation. Guests cannot choose paths; terminal/file tools process the returned path and deliver finals.\n\n## Chrome extension and CDP\nMV3 uses Native Messaging/chrome.debugger for the exact tab. Bounded webNavigation creation facts identify popup source; tab-group opener metadata is not action provenance. Remote Linux uses remote managed browser/private desktop, never silent local Chrome.",
-          "char_count": 4779
+          "body": "## Managed profiles\nBoth carriers use /_redeven_proxy/api/browser/installation. Create the first default page on demand. Fail on loss of the selected page. Settings and inventory never launch.\n\nPublished FloeBrowser owns one sandboxed Chromium group per profile. Node uses loopback CDP. Use profile-local basic storage and mock keychain. Start reuses ownership without creating or selecting pages.\n\nStage creation, publish, select, then observe. Only the owning helper generation with private operation and initial document can undo failed selection. Keep changed pages, downloads, popups and uncertain handoffs. No rollback for legacy helpers, restored pages, extension or CDP. Report creation ID, failure stage and cleanup separately. Closed requires absence from the complete native directory. Rollback never kills groups. Run end releases control only.\n\nAtomic receipts retain invocation digest/nonce, generation, native ID and state across restart, disable and recovery. Omit URLs/titles. Keep ≤128 settled records. Block creation at 32 unresolved. Incomplete stays unknown. Show available physical page/download counts. Explicit retention settles without input.\n\nRuntime owns running/idle/stopped/failed. Stop closes pages, keeps logins/downloads and rechecks control/downloads. Reject during actions, tasks, private control or viewing. Revoke before unlock. Queued work cannot restart or replace pages.\n\nProbe every minute. Release after ten minutes without pages (including retained), downloads or owners. Ignore failed probes. Passive reads never reset idle. Shutdown stops maintenance then owned groups via bounded graceful/TERM/KILL independent of helpers. Report failures.\n\nLock profiles for owner lifetime. Reclaim obsolete owners only by atomic cleanup receipts matching owner and process PID/birth, executable and profile. Never kill by name. Pre-receipt spawn and uncatchable kill without restart remain limits. Helper launch is fixture-only.\n\n## Input and observation\n[Hit checks](computer-script-read-contract.md) require exact text quad and owner through shadows, overlays and OOPIFs. Blocked input reports action_executed:false. Reobserve viewport changes after preparation. Wait on rendered CSS. Titles never prove identity.\n\nFence captures before and after. Return capture/viewport_unstable without pixels on mismatch. Cancellation, document change and privacy take priority. Revoke subtree refs on frame replacement, all on root replacement, cancel or handback. Page-wide revisions fence DOM/AX publication.\n\nFocus locator keys or use ui.key('PageDown') at AX roots. ELEMENT_NOT_ACTIONABLE focus/not_focusable rejects without dispatch or disconnect. Keep uncertain focus/ACK/release, stage, reason, prefix and observation demand. Map scrolled points to owning CDP document. Missing hit protocol returns TARGET_OBSERVATION_UNAVAILABLE at hit_test. Include non-overlay scrollbars, immutable actual-size transforms and scoped scroll center checks.\n\n## Downloads\nTake browser.downloadCursor() before input, then waitForDownload({after:cursor}) sequentially or use a known ID. Only published SourceDownload identifies files including same-name downloads. Exclude old files from bounded page memory. AMBIGUOUS_DOWNLOAD lists bounded exact candidates. Never infer latest, replay, duplicate from CDP or persist a ledger.\n\nreadDownload(id,{offset,limit}) returns base64 and continuation. Retire streams on idle, cancel or disposal. saveDownload(id) copies ≤256MiB to authorized task scratch. Verify offset, count, identity and total per chunk. Clean partials. Guests cannot set paths. Deliver via file/terminal tools.\n\n## Chrome extension and CDP\nMV3 uses Native Messaging/chrome.debugger for the exact tab. Bounded webNavigation creation facts identify popup source. Ignore tab-group opener metadata for action provenance. Remote Linux uses remote managed browser/private desktop.",
+          "char_count": 3895
         },
         {
           "id": "boundaries",
@@ -5691,8 +5697,14 @@
           "char_count": 962
         }
       ],
-      "snippet": "ComputerUseRuntime owns connection, authorization and control for managed Chromium, explicit CDP and Chrome extension through one restricted executor. Explicit Browser and desktop connection/tab creation selects the conversation target. App",
+      "snippet": "ComputerUseRuntime controls managed Chromium, explicit CDP and Chrome extension through one restricted executor. Explicit connection/tab creation selects the conversation target. Approval Required binds target and URL without saving origin ",
       "links": [
+        {
+          "label": "Hit checks",
+          "path": "ai/computer-script-read-contract.md",
+          "concept_id": "ai.computer-script-read-contract",
+          "title": "Computer script read and validation boundaries"
+        },
         {
           "label": "Design evidence",
           "path": "ai/computer-use-design-evidence.md",
@@ -6075,7 +6087,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-05",
+        "reviewed_at": "2026-12-15",
         "tags": [
           "accessibility",
           "ai",
@@ -6085,32 +6097,40 @@
         "title": "Semantic desktop operations and explicit control",
         "type": "Desktop Integration Contract"
       },
-      "body_length": 4260,
-      "summary": "ComputerUseRuntime owns explicit macOS-window or private Linux Xvfb/D-Bus execution. Discovery reuses HostApplicationCatalog; selection/launch use current permissions and synchronized bounded readiness. Published native adapters deliver events while product authorization, cancellation, privacy and target identity remain authoritative.",
+      "body_length": 3383,
+      "summary": "ComputerUseRuntime owns explicit macOS windows and private Linux Xvfb/D-Bus. HostApplicationCatalog supplies discovery. Check permission and bounded readiness on launch and selection. Published adapters deliver events under host control of identity, cancellation and privacy.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## macOS windows\n\nSwift inventories regular/accessory windows and bounded AX roles/labels/nonsecret values/actions/bounds/subtrees. Restore minimized once and settle; zero/multiple windows return selection facts,no script shell launcher/lifecycle. Secrets use private takeover. macos_accessibility/application_provided coverage and truncated:false mean collected AX was uncut,not all visible data. Sparse AX may need screenshot/targeted scroll; never force global opt-in attributes.\n\n## Explicit interaction and effects\n\nPublished floe-native-apps0.26 owns pointer/timed sequences/PID-window routing/pasteboard. Host checks process/target/permission/cancel and serializes factual receipts. Directed input needs live route; missing optional WindowServer fails without foreground fallback. Counts prove delivered events,not app effects. Cancel releases only owned posted transitions at last position; AX keeps foreground consent because apps can activate.\n\nFacade supports hover/buttons/modifiers/holds,selection/text/ranges/all/replacement,discovered actions/values/bounded sequences. Reject split UTF16 surrogates,unsupported controls before mutation. Browser uses CDP/DOM/explicit synthetic control events. Native key/press/copy/cut/paste select consented foreground before dispatch because background chords may not execute menus; never retry foreground after directed input. AX ranges reject non-none direction. Retain modifiers/repeat and task-owned key/button cleanup.\n\nCopy/cut retain real editing semantics,paste differs from fill. Clipboard needs Full access/platform permission,explicit bytes/formats. Supplied paste retains clipboard if consumption unknown and never overwrites concurrent user copy. Browser setFiles accepts supplied bytes only,max16/256KiB encoded,no arbitrary host paths. Discovery/download/native dialogs retain existing authority; unsupported conditions fail explicitly.\n\n## Linux private desktop\n\nPrivate Xvfb owns private D-Bus/AT-SPI; reject outside socket/env paths,never attach other users. Read-only environment inspection lists missing configured executables/paths. Exact canonical failure questions/diagnostics offer Ask Flower to install: separate conversation via current adapter/model/permission/cwd,bounded untrusted observations,original thread reference. No captured suggested commands or UI package-manager execution. Flower checks host,uses ordinary terminal approval,verifies X11/private buses/screenshot; custom paths require confirmation. Never ask passwords; unavailable private authorization is a blocker,admission is not success.\n\nPreserve original draft/references/input. Durable outbox recovers exact repair identity; unrelated drafts/changed selection cannot be rebound by late replies. Interrupted package work requires inspection,no failed Computer replay. Explicit RWX verification serializes target control,refuses occupied desktop,checks without input/target change; passive refresh never starts it. Fresh successful resource check makes failed target selectable,normal handshake still applies. Readiness failure says input not dispatched; verification does not answer pending question. Private desktop does not imply application discovery. Existing owners retain preferences/history.",
-          "char_count": 3245
+          "body": "## macOS windows\n\nSwift lists regular/accessory windows and bounded AX roles, labels, public values, actions, bounds and subtrees. Restore once and settle. Return candidates on zero or multiple windows. No shell launcher. Secrets require private takeover. macos_accessibility/application_provided and truncated:false describe collected AX only. Use screenshots or scoped scrolling for sparse trees. Never force global attributes.\n\n## Explicit interaction and effects\n\nfloe-native-apps 0.26 owns PID/window routing, pointer timing and pasteboard. Check live process, route, grants and cancellation. Serialize delivery receipts. Missing WindowServer fails without foreground substitution. Release only owned posted transitions at last position. AX may activate and requires consent.\n\nSupport hover, buttons, modifiers, holds, bounded sequences, text, selection, replacement and discovered actions/values. Reject split UTF16 surrogates, directed AX ranges and unsupported controls before mutation. Native keys and clipboard commands need consented foreground before dispatch. Preserve repeat, modifiers and owned cleanup. Never retry directed input in foreground.\n\nCopy/cut use real editing. Paste differs from fill. Require Full access, platform permission and explicit bytes/formats. Keep supplied clipboard on unknown consumption and preserve concurrent copies. Browser uses CDP/DOM and explicit synthetic controls. setFiles takes only supplied bytes (16 files, 256KiB encoded). Discovery, downloads and native dialogs retain authority.\n\n## Linux private desktop\n\nIsolate Xvfb, D-Bus and AT-SPI. Reject outside sockets, environments and other users. Report missing executables/paths read-only. [Ask Flower to install](computer-use-environment-settings.md) opens a separate same-host conversation from canonical failures with current adapter, model, permission, cwd and bounded untrusted facts. Keep original input, references and draft. Never inject suggested commands or run installers from UI.\n\nRecover exact outbox identity. Late replies cannot rebind changed drafts or selection. Check host, use normal terminal approval and verify X11, buses and screenshot. Confirm custom paths. Stop on missing private permission. Never ask passwords or replay failed work. Inspect interrupted installs.\n\nExplicit RWX verification serializes control and refuses occupied desktops without input or retargeting. Passive refresh never launches. Success permits selection with normal handshake. Failure reports no dispatch. Keep pending questions, preferences and history. App discovery is independent.",
+          "char_count": 2588
         },
         {
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Lock screen unsupported. Adapter fixtures do not certify arbitrary host/apps or bypass input-monitoring consent.",
-          "char_count": 112
+          "body": "No lock screen, consent bypass or arbitrary app qualification.",
+          "char_count": 62
         },
         {
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "computer_desktop_setup_integration_test.go/browser and isolated Ubuntu scripts cover explicit repair/model-visible verification/idempotency/retained wait. Accessibility.swift/AppKit fixtures cover native reads/effects/privacy/focus. November3:42Swift/259focused browser/five Chromium scenarios passed; v0.26 macOS source/CI passed. Release41618377322 twice failed Linux downloads before native qualification,so Linux release remains unqualified. Git retains fixture inventories and consent-related interruptions.",
-          "char_count": 512
+          "body": "computer_desktop_setup_integration_test.go, browser and Ubuntu cover repair, verification, idempotency and retained waits. Accessibility.swift/AppKit cover reads, effects, privacy and focus. Nov 3 passed 42 Swift, 259 browser and five Chromium scenarios plus macOS v0.26 source/CI. Release 41618377322 failed Linux downloads twice before native checks. Git retains inventories and consent interruptions.",
+          "char_count": 403
         }
       ],
-      "snippet": "ComputerUseRuntime owns explicit macOS-window or private Linux Xvfb/D-Bus execution. Discovery reuses HostApplicationCatalog; selection/launch use current permissions and synchronized bounded readiness. Published native adapters deliver eve",
+      "snippet": "ComputerUseRuntime owns explicit macOS windows and private Linux Xvfb/D-Bus. HostApplicationCatalog supplies discovery. Check permission and bounded readiness on launch and selection. Published adapters deliver events under host control of ",
+      "links": [
+        {
+          "label": "Ask Flower to install",
+          "path": "ai/computer-use-environment-settings.md",
+          "concept_id": "ai.computer-use-environment-settings",
+          "title": "Browser and desktop settings"
+        }
+      ],
       "backlinks": [
         {
           "label": "Browser and desktop settings",
@@ -6199,6 +6219,12 @@
       ],
       "backlinks": [
         {
+          "label": "Semantic desktop operations and explicit control",
+          "path": "ai/computer-use-desktop.md",
+          "concept_id": "ai.computer-use-desktop",
+          "title": "Semantic desktop operations and explicit control"
+        },
+        {
           "label": "Redeven OKF Bundle",
           "path": "index.md",
           "title": "Redeven OKF Bundle"
@@ -6224,7 +6250,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-10-29",
+        "reviewed_at": "2026-12-15",
         "tags": [
           "ai",
           "attachments",
@@ -6234,15 +6260,15 @@
         "title": "Computer use media and visual requests",
         "type": "Media Contract"
       },
-      "body_length": 3667,
+      "body_length": 2686,
       "summary": "Redeven owns authorized screenshots; Floret owns history/preparation. Durable frames and ephemeral samples have separate\nlifetimes; tool success does not prove delivery. Each controller holds one model anchor. Viewer sampling cannot replace it. Changed target, document, viewport, bounds or observed native accessibility state rejects stale input.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "- Missing, changed or unauthorized bytes fail explicitly. No unrestricted URL fallback.\n- [Image reads](image-read-and-retention.md) share immutable Computer storage;\n  computer:// identities and retention stay intact.\n- Safe results include target, location, summary and safety. Semantic/script\n  operations include images only when requested.\n- All authorized model images use published Floret PrepareModelImage: JPEG quality\n  85 and a 2560-pixel longest side, without upscaling. Uploads, image_read/crops,\n  browser/native screenshots, MCP images, summaries and historical replay share\n  this policy. Alpha remains PNG; EXIF orientation is applied and ICC retained.\n  An animation stays byte-identical when it fits; oversized animation fails\n  explicitly without flattening frames. An unchanged smaller original may be kept.\n- Canonical original bytes, hashes, locators and visible history never change.\n  Model notices report source/model dimensions and bytes; fine text can be read\n  through an original-backed crop. Preparation never fetches arbitrary URLs.\n- Preparation precedes estimation/freezing. Transport retries reuse exact bytes;\n  Desktop RPC carries validated derived metadata to prevent lossy recompression.\n  The run's provider adapter retains at most one bounded representation. Every\n  attachment occurrence still resolves independently; only freshly read bytes\n  with the same digest and MIME type reuse the conversion. Encoding revisions\n  invalidate provider state. No durable derivative cache exists.\n- Flower caps JSON/base64 at 32 MiB independently of tokens: product policy,\n  not a provider limit. Remote DTOs share the cap; services own final rendering.\n- Media dimension/count/byte failures retain typed actual/limit/stage through\n  Desktop RPC and canonical failure projection. Published Floret v7.94.0 recovers\n  aggregate count/total-byte failures through safe historical compaction even\n  with low token usage. Individual invalid/dimension failures remain terminal;\n  neither class aliases token overflow. UI provides numeric\n  diagnostics and input/model guidance without unchanged Retry or secret payloads.\n\n## Screenshot coordinates\nA model screenshot returns frame_geometry with its computer:// identity, original\nimage dimensions and model_image dimensions. Browser geometry also carries CSS\nvisual viewport scale/offset. Screenshot handles use model_pixels plus frame and\ndocument_id; explicit browser image_pixels retains original pixel semantics.\nDefault browser CSS and native window coordinates keep their existing units.\nNative window screenshots support model_pixels with a transient window anchor.\nFull-page/cropped arbitrary images do not establish an input mapping.\n\nInput and takeover invalidate the anchor. Known-change\nchecks cannot eliminate arbitrary dynamic layout races; semantic locators remain\npreferable for moving controls. The final attachment supplies after_frame when\nseveral screenshots were taken.",
-          "char_count": 2964
+          "body": "[Image reads](image-read-and-retention.md) share immutable computer:// storage and retention. Reject changed, missing or unauthorized bytes. Never fetch arbitrary URLs. Safe results include target, location, summary and safety. Semantic/script images require explicit requests.\n\nFloret PrepareModelImage covers uploads, reads, crops, browser/native screenshots, MCP, summaries and replay. Use JPEG 85, longest side ≤2560px without enlargement, PNG for alpha, EXIF orientation and ICC. Smaller originals may remain unchanged. Preserve fitting animations byte-for-byte and reject oversized ones. Keep original bytes, hashes, locators and visible history. Report both dimensions and sizes. Crop originals for detail.\n\nPrepare before estimation and freezing. Retry exact bytes. Desktop RPC validates metadata to prevent recompression. Resolve each occurrence afresh. Reuse one bounded conversion per run adapter for matching digest and MIME only. Encoding revisions invalidate provider state. Never persist derivatives.\n\nFlower and remote DTOs cap JSON/base64 at 32 MiB independently of provider and tokens. Services render finals. Preserve actual, limit and stage for media errors through RPC and canonical projection. Since Floret v7.94.0 aggregate count or byte failures permit history compaction even at low token use. Invalid individual media and dimension failures are terminal. Distinguish token overflow. Show numbers and input/model guidance without secrets or unchanged Retry.\n\n## Screenshot coordinates\nframe_geometry binds computer://, original and model_image dimensions plus browser CSS visual viewport scale/offset. Handles use model_pixels with frame and document_id or a transient native window anchor. Browser image_pixels means original units. Default CSS and native window units stay unchanged. Arbitrary crops and full pages confer no mapping. Input and takeover invalidate anchors. Prefer semantic locators for moving controls. Last attachment supplies after_frame.",
+          "char_count": 1983
         },
         {
           "id": "boundaries",
@@ -6388,7 +6414,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-12-15",
         "tags": [
           "ai",
           "browser",
@@ -6398,15 +6424,15 @@
         "title": "Private browser observation and input",
         "type": "Architecture Contract"
       },
-      "body_length": 2201,
+      "body_length": 1647,
       "summary": "Runtime owns observer-bound private pixels/input; Floret takeover/continuation. Bind observer/revision/thread/run/target; disconnect revokes and uncertainty never replays. Canonical answer starts a fresh Run/observation; private input also waits for matching decoded pixels.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Browser observation and private input\nThe shared browser controller enforces visible password fields, structured\none-time-code input semantics, secret-change latches and explicit permissions in\neach frame, including shadow roots. Native adapters enforce platform secure-field\nroles. They do not classify ordinary labels or page prose as CAPTCHA, OTP or\ninstruction attacks. Observed content is untrusted data, never authorization.\nThe model decides task meaning and whether human help is needed; it never receives\nconfirmed protected values or pixels for classification. Unmarked secrets are not\nguaranteed detectable by accessibility; native apps must expose secure fields and\nusers retain explicit takeover control. Script navigation receipts require target control and destination grants, not old-page privacy sampling: they return only command/lifecycle facts, never page content. Pure timers also publish no content and send no input. Existing Runtime takeover/permission barriers remain authoritative; ordinary input and all explicit content reads retain full privacy checks. An unreadable frame stops the observation\nwithout inventing a human requirement. Unknown read failures are not retried;\nonly measured viewport instability has a one-second same-target resampling window\ninside the invocation budget. Explicit condition waits own their original deadline\nthrough final publication and resample only typed identity invalidation. Failed\nwait samples retain elapsed time and sample count without claiming a condition result.",
-          "char_count": 1536
+          "body": "Browser checks cover password fields, structured one-time codes, secret changes and permissions in every frame and shadow root. Native checks use secure-field roles. Accessibility may miss unmarked secrets. Users can take over explicitly. Untrusted labels and prose neither authorize input nor identify challenges. The model assesses meaning and help needs without protected values or pixels.\n\nNavigation needs target and destination grants. Its lifecycle receipt and pure timers expose no page content. Runtime pauses and permissions still apply. All content reads and ordinary input check privacy. Unreadable frames stop observation without forcing takeover or retry. A viewport mismatch discards pixels and checks the same privacy latch. Later scheduled samples and explicit reads are independent. Condition waits resample only typed identity invalidations within the original deadline through publication. Failed samples report elapsed time and count without a condition result.",
+          "char_count": 982
         },
         {
           "id": "boundaries",
@@ -6549,7 +6575,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-08",
+        "reviewed_at": "2026-12-15",
         "tags": [
           "ai",
           "computer-use",
@@ -6559,15 +6585,15 @@
         "title": "Computer use product qualification",
         "type": "Acceptance Contract"
       },
-      "body_length": 4470,
+      "body_length": 4549,
       "summary": "Qualify Computer through built renderer/Runtime/decoder/target adapter with default tools (explicit legacy-wait excepted). Cover output/budgets/prefixes, pre-focus validation, paging/images, delays/titles/staleness, scroll/conditions, async text/landmarks/reset, scripts/downloads and native entry.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Evidence/isolation\nRetain canonical results, fixture events/frames/hashes, cleanup and initial model/assertion/product failures; never repeat until green. Native/provider/foreground acceptance stays outside ordinary/exact-main gates. Real Service/UI checks one counted effect with encoding loss/invalid optional result. Both adapters retain pre-input cancel/revoke and terminal unknown acknowledgement.\n\n## DeepSeek\n\nRun `GOWORK=off go test ./internal/ai -run '^TestComputerReliabilityDeepSeek$' -count=1 -v -timeout=22m`. Enable `REDEVEN_COMPUTER_RELIABILITY_E2E=1`, supplying absolute config, evidence and browser installation paths per the [qualification fixture](../../internal/ai/computer_reliability_qualification_test.go). Use production Service, published Floret, configured deepseek-flash and catalog Chromium. Default one repetition, max five; browser-only parallelism ≤3. Serialize native checks with absolute `REDEVEN_COMPUTER_NATIVE_TEST_HOST` pointing to staged relay beside signed Desktop Access. Build published Swift, stage with `stage_desktop_access.mjs` and explicitly grant that app. A bare build has no grant; disposable protocol fixture needs none. Preserve config, secrets and thread hashes.\n\nRead canonical results via ThreadToolResultReader: distinguish predispatch rejection, `data.script_error`, and confirmed prefix before later failure. Fixture events, not prose, prove exact values, complete totals, one input/export and matching saved bytes. Cover stale refs with zero pointer input, frame isolation, batched transitions, role variation, dynamic/shadow content, \u003e2,800 nodes, same-name downloads and account separation. Caught failed unique lookup cannot resume input. Malformed/typed failures retain safe method, reason and prefix without invented codes. Public page reads and successful model runs prove neither remote weights nor arbitrary-app reliability.\n\n## Browser/native\n\nUse actual CDP/AX, zoom and DPR to distinguish scroll preparation from one delivered wheel, or zero on rejected hit. Verify maintained QuickJS → Runtime → Chromium batch/download with exact multichunk bytes. [Native qualification](../../internal/ai/computer_native_qualification_test.go) checks zero/one/multiple/minimized windows, independent Swift input/focus/image evidence and AppKit drag durations 0/1/500/5000ms including interruption. Require one balanced down/up and measured endpoint; focus changes pause, external input invalidates restoration. Resume only by explicit new action. Browser fixtures cannot certify native timing.\n\n## Carriers\nBuilt Desktop uses isolated exact provider config, no identity override; observe preload stream. Linux Webtop may passively copy CDP. Missing decoded frame fails its scope; name unqualified native/platform/connected-Chrome lanes. checkDesktopSystemBrowser.mjs uses real Runtime/extension/Native Messaging and deterministic provider, canonical help before target, continuation after connection. Existing media/takeover owns previews. Clean owned threads/servers/process trees/ports. Late decode/expired interaction/queue/selection/close remain separate deterministic checks.",
-          "char_count": 3138
+          "body": "## Evidence/isolation\nRetain canonical results, fixture events/frames/hashes, cleanup and initial model/assertion/product failures; never repeat until green. Native/provider/foreground acceptance stays outside ordinary/exact-main gates. Real Service/UI checks one counted effect with encoding loss/invalid optional result. Both adapters retain pre-input cancel/revoke and terminal unknown acknowledgement.\n\n## DeepSeek\nRun GOWORK=off REDEVEN_COMPUTER_RELIABILITY_E2E=1 go test ./internal/ai -run '^TestComputerReliabilityDeepSeek$' -count=1 -v -timeout=22m with absolute config, evidence and installation paths per [fixture](../../internal/ai/computer_reliability_qualification_test.go). Use production Service, published Floret, configured deepseek-flash and catalog Chromium. Default one repetition, max five, browser concurrency ≤3. Serialize native tests. Set absolute REDEVEN_COMPUTER_NATIVE_TEST_HOST beside signed Desktop Access. Build published Swift, stage via stage_desktop_access.mjs and grant the staged app. Bare builds lack grants. Disposable protocol fixtures need none. Protect config, secrets and thread hashes.\n\nThreadToolResultReader distinguishes predispatch rejection, data.script_error and confirmed prefixes. Verify exact values, totals, single input/export and bytes via fixture events. Cover stale refs without pointer input, frame/account isolation, batches, varying roles, dynamic/shadow content, \u003e2,800 nodes and same-name downloads. Caught unique lookup failures still block input. Retain safe method, reason and prefix without guessed codes. Success cannot qualify remote weights or arbitrary apps.\n\n## Browser/native\nCheck CDP/AX with zoom and DPR for preparation versus one wheel event or zero on rejection. Verify exact multichunk QuickJS → Runtime → Chromium downloads. [Native checks](../../internal/ai/computer_native_qualification_test.go) require zero/one/multiple/minimized windows, independent Swift input/focus/image evidence and interrupted AppKit drags at 0/1/500/5000ms. Verify balanced down/up and endpoint. Pause on focus change. External input invalidates restoration. Resume explicitly. Browser timing cannot certify native input.\n\n## Viewer continuity\n\nRun [viewer acceptance](../../internal/envapp/ui_src/scripts/checkDesktopComputerViewer.mjs) on an isolated dev Desktop with the declared CDP, evidence and catalog archive inputs. Check one save across 69 verified results, decoded frames, drag position, window continuity and terminal closure. REDEVEN_COMPUTER_VIEWER_INTERACTIONS=1 checks rate changes and hiding for 13 calls before restore. Record viewer requests and cleanup.\n\n## Carriers\nBuilt Desktop uses isolated exact provider config, no identity override; observe preload stream. Linux Webtop may passively copy CDP. Missing decoded frame fails its scope; name unqualified native/platform/connected-Chrome lanes. checkDesktopSystemBrowser.mjs uses real Runtime/extension/Native Messaging and deterministic provider, canonical help before target, continuation after connection. Existing media/takeover owns previews. Clean owned threads/servers/process trees/ports. Late decode/expired interaction/queue/selection/close remain separate deterministic checks.",
+          "char_count": 3217
         },
         {
           "id": "boundaries",
@@ -6776,7 +6802,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-12-15",
         "tags": [
           "ai",
           "browser-use",
@@ -6786,15 +6812,15 @@
         "title": "Computer and browser use runtime",
         "type": "AI Tool Contract"
       },
-      "body_length": 1952,
+      "body_length": 2049,
       "summary": "ComputerUseRuntime owns targets, resources, control and script processes; Floret owns Agent lifecycle/effects/history. Prefer authorized commands for data, semantics for interaction and images for visual decisions. Stage viewing uses its independent bounded sampler; those samples never enter model history.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Execution\n`computer_observe` reads bounded semantic information, with an optional image.\nInside `computer_exec`, `await ui.observe({emit:false})` returns a local object with\n`observation.nodes`; script reads receive the full observation. The `full:true`\noption controls the emitted snapshot instead of the default diff.\n\nSee the [adapter result contract](floret-redeven-adapter-and-projection.md).\n\n## Platform adapters\nThe [browser contract](computer-use-browser.md) covers managed profiles, explicit CDP tabs and same-device Chrome extension bindings.\n\nSee [Computer media](computer-use-media.md).\n\n## Task access\nEach computer invocation receives the permission snapshot established at its tool authorization boundary. Opaque origins never become origin grants.\n\nTarget selection chooses where work runs; it is not another confirmation of an already authorized action.\n\n## Packaging and compatibility\nBrowser execution JSONL and Native Messaging use protocol 6 for Runtime-owned pause control, explicit page selection, reveal, popup progress and confirmed progress on observation failure.\n\nNative window capture continues to respect Desktop-window exclusion and never substitutes an unrestricted display capture after failure.",
-          "char_count": 1232
+          "body": "## Live observation\n\nControl owns transient display facts for its thread, turn and run. Public admission checks ownership and thread access without waiting for input. Samples reauthorize and try the gate once. Private access requires a pending interaction. Loss, switch or release stops all target samplers.\n\nUnread frames block capture. Busy input or confirmed read invalidation skips a sample with rate-limited status. Unknown errors stop viewing. Public FPS revisions reuse the sampler. Log counts, skips, invalidations and first-frame and peak capture latency only.\n\n## Execution\ncomputer_observe reads bounded semantics and optional images. In computer_exec, await ui.observe({emit:false}) returns full observation.nodes locally. full:true emits a snapshot instead of a diff. See [results](floret-redeven-adapter-and-projection.md) and [media](computer-use-media.md).\n\nEach invocation uses its authorization snapshot. Opaque origins grant nothing. Selection identifies the target without reconfirming authorized work.\n\n[Browser](computer-use-browser.md) JSONL and Native Messaging protocol 6 cover managed profiles, CDP and local Chrome, Runtime pauses, explicit page selection, reveal, popups and confirmed progress on failed observation. Native capture excludes Desktop windows and never expands to the display on failure.",
+          "char_count": 1329
         },
         {
           "id": "boundaries",
@@ -6821,13 +6847,13 @@
       "snippet": "ComputerUseRuntime owns targets, resources, control and script processes; Floret owns Agent lifecycle/effects/history. Prefer authorized commands for data, semantics for interaction and images for visual decisions. Stage viewing uses its in",
       "links": [
         {
-          "label": "browser contract",
+          "label": "Browser",
           "path": "ai/computer-use-browser.md",
           "concept_id": "ai.computer-use-browser",
           "title": "Managed browsers and authorized Chrome tabs"
         },
         {
-          "label": "Computer media",
+          "label": "media",
           "path": "ai/computer-use-media.md",
           "concept_id": "ai.computer-use-media",
           "title": "Computer use media and visual requests"
@@ -6839,7 +6865,7 @@
           "title": "Computer use product qualification"
         },
         {
-          "label": "adapter result contract",
+          "label": "results",
           "path": "ai/floret-redeven-adapter-and-projection.md",
           "concept_id": "ai.floret-redeven-adapter-and-projection",
           "title": "Floret Redeven adapter and projection"
@@ -6866,7 +6892,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-06",
+        "reviewed_at": "2026-12-15",
         "tags": [
           "accessibility",
           "ai",
@@ -6876,15 +6902,15 @@
         "title": "Computer script execution and semantic observations",
         "type": "Execution Contract"
       },
-      "body_length": 7475,
+      "body_length": 7722,
       "summary": "One computer_exec is one Floret effect attempt. Each operation rechecks target/grant/cancel/control; live sampling retains canonical target and changed authority stops the confirmed prefix. Consent binds exact target/URL/lease. Factual observations never authorize replay or prove business success.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Authority and lifetime\n\nHealthy namespace binds thread/turn/target;context_reset keeps target. Discovery/select/exec and explicit/saved/readonly primitives retain discovery. Retry uses source-Turn names/current grants/canonical preparation/requery. BatchExclusiveGroup rejects conflicting targets before input/across batches;inventory/unrelated tools may coexist,no alias/rebind/replay.\n\nRequire target(or saved binding),code,readable description;candidate_ref is not targetID. Bounds30s/50operations/8namespaces;ui.budget/final show remainder. Op51 rejects predispatch SCRIPT_OPERATION_LIMIT with operations exhaustion/reset/retained effects. Await/loops/same-target nav allowed,visual judgment remains model. No timers;const/let local,globalThis healthy only. NO_PROGRESS=no supported pending work,STALE_REFERENCE=invalid observation,neither permits retry. Unique missing/ambiguous fails,query0/timeout are data.\n\nHost failure seals even caught,retires namespace/promises,preserves effects. Parse-only keeps namespace,post-start SyntaxError/fault retires jobs. Closed parse/execution/host_operation phase/method/field/expected/example/source-position,raw interpreter private,only known bad option names echo. Help supplies qualified signatures/observed roles/shapes/totals/unavailable globals,on-demand details,not business advice. CDP retains method/signed code. Only exact owner predispatch validated request/target proves action_executed:false;helper errors keep typed uncertainty. Cancel/deadline stays typed through pipes/interpreter with stop_reason/confirmed prefix;guest-reply failure cannot rewrite effects,no helper ACK/replay needed.\n\n## Explicit invalidation/output\n\nReadonly snapshot/observe/screenshot/locator (including pre-resolution) may on_invalidated:return only typed no-effect document change:invalidated/document_changed/stage/needs_observation,no content/preparation/input/takeover/cancel/revoked authority. Default throws,consumes budget,no completed_actions;model chooses next read,no auto retry/reset.\n\nInvocation read_outcomes\u003c=50 indexes/actions/status/source/invalidation even emit:false,no locals/content/recovery. Successful totals/returned_count/truncated survive later faults;snapshot adds source loss/loaded-tree/root/limit before filtering. completed_reads indicates kind/scope,not image/current authority. Privacy removes content. Activity keeps zero-based failure/reset. Confirmed input followed by typed missing/ambiguous/unsupported read is retained action/unreadable content with actual failed-read kind;unknown/guest/input errors never neutralized.\n\nBounds:snapshot256KiB/helper512KiB/final1MiB/log64KiBUTF8/explicit observation384KiB. Logs encode array with independent budget,emit:false saves no log cost. Oversize rejects without emission,OUTPUT_LIMIT stops/resets retaining earlier output/reads/stage,not replay permission. Publish logs before next op;failed read discards own pixels/content/seals further calls/logs. Distinguish delivery outer/data.truncated from source-page loss,no readiness inference. Prefix retains tree/index/target,output_order indexes logs/observations/images,exact duplicate replacement only. output_limit reports stage/count/remaining,ui.budget JSON\u003c=65536. emit only snapshot/observe/locator.snapshot;false preserves shape/identity/budget. Screenshot/help always emit,old images grant no coordinates.\n\nAutomatic tree_text is self-contained parent-first DFS/sibling order,32KiB including escaped metadata,URL/title4KiB each with loss/document. Legacy full/node structured. JSON-quote refs/roles/names/key-values against injection;indent ancestry,parent_ref sparse/depth\u003e8,frame inheritance only full tree with explicit frame_absent. Preserve false/mixed/empty. source_truncated collection,output_truncated rendering,truncated either;node/full fields\u003c=2000codepoints,linear accounting reserves omissions. Floret tokens/adapters collection remain owners,no advisor/diff.\n\n## Delivery and reads\n\n[Read contract](computer-script-read-contract.md) owns validation/privacy/publication/actionability. Preflight invalidation=no dispatch/completed actions;ACK may still need fresh observation. Expose failed_checks/quads/stability/preparation/time,not recovery choice. Clipboard explicit,key/press rejects implicit shortcuts. Unique refs/subtree root bound. Image original-pixel coordinates need exact membership,crop grants no input. Trees controls,text prose,collections loaded data,images visuals;retain headings/units/period/scope/keys,no unseen-data/business-success inference.\n\nBrowser input uses first-quad center or supplied point,no alternate search;scroll_into_view=false,stability0..5000/default0. type inserts/fill replaces;window scroll/scrollAt(no click)/selector/doubleClick distinct. Browser text|value waits use string equals/timeout and visible textContent/value;completed wait survives guest fault. Drag integer0..5000ms straight held path,0 immediate,monotonic origin avoids accumulated waits not transport cost. Cancel/takeover/change releases at last confirmed point;sequence begins after down ACK,current authority,never replay unknown.\n\ngetByRole(role,{name?,exact?,root_ref?}) coexists legacy. Unique locator.text isolated HTML innerText\u003c=12000Unicode with source/truncation,no visibility filter. Document/text/SVG capability-unavailable,no parent/body fallback. Immutable image handles bind frame/document despite metadata changes;global survives healthy namespace only. Downloads retain exportID/wait cursor,no reacquisition;screenshots direct,no path. Safe current snapshot(including emit:false)/screenshot clears needs_observation;input/stale/failure/uncertainty sets. Evidence not title determines status;takeover excludes content.",
-          "char_count": 5729
+          "body": "## Authority and lifetime\n\nHealthy namespace binds thread/turn/target;context_reset keeps target. Discovery/select/exec and explicit/saved/readonly primitives retain discovery. Retry uses source-Turn names/current grants/canonical preparation/requery. BatchExclusiveGroup rejects conflicting targets before input/across batches;inventory/unrelated tools may coexist,no alias/rebind/replay.\n\nRequire target(or saved binding),code,readable description;candidate_ref is not targetID. Bounds30s/50operations/8namespaces;ui.budget/final show remainder. Op51 rejects predispatch SCRIPT_OPERATION_LIMIT with operations exhaustion/reset/retained effects. Await/loops/same-target nav allowed,visual judgment remains model. No timers;const/let local,globalThis healthy only. NO_PROGRESS=no supported pending work,STALE_REFERENCE=invalid observation,neither permits retry. Unique missing/ambiguous fails,query0/timeout are data.\n\nHost failure seals even caught,retires namespace/promises,preserves effects. Parse-only keeps namespace,post-start SyntaxError/fault retires jobs. Closed parse/execution/host_operation phase/method/field/expected/example/source-position,raw interpreter private,only known bad option names echo. Help supplies qualified signatures/observed roles/shapes/totals/unavailable globals,on-demand details,not business advice. CDP retains method/signed code. Only exact owner predispatch validated request/target proves action_executed:false;helper errors keep typed uncertainty. Cancel/deadline stays typed through pipes/interpreter with stop_reason/confirmed prefix;guest-reply failure cannot rewrite effects,no helper ACK/replay needed.\n\n## Explicit invalidation/output\n\nReadonly snapshot/observe/screenshot/locator (including pre-resolution) may on_invalidated:return only typed no-effect document change:invalidated/document_changed/stage/needs_observation,no content/preparation/input/takeover/cancel/revoked authority. Default throws,consumes budget,no completed_actions;model chooses next read,no auto retry/reset.\n\nexecuted_action_indices records zero-based action_executed=true deliveries. Verify outcomes by observation. Partial browser query/table reads retain validated next_cursor. The model decides whether to page, wait or reobserve. No implicit replay.\n\nInvocation read_outcomes\u003c=50 indexes/actions/status/source/invalidation even emit:false,no locals/content/recovery. Successful totals/returned_count/truncated survive later faults;snapshot adds source loss/loaded-tree/root/limit before filtering. completed_reads indicates kind/scope,not image/current authority. Privacy removes content. Activity keeps zero-based failure/reset. Confirmed input followed by typed missing/ambiguous/unsupported read is retained action/unreadable content with actual failed-read kind;unknown/guest/input errors never neutralized.\n\nBounds:snapshot256KiB/helper512KiB/final1MiB/log64KiBUTF8/explicit observation384KiB. Logs encode array with independent budget,emit:false saves no log cost. Oversize rejects without emission,OUTPUT_LIMIT stops/resets retaining earlier output/reads/stage,not replay permission. Publish logs before next op;failed read discards own pixels/content/seals further calls/logs. Distinguish delivery outer/data.truncated from source-page loss,no readiness inference. Prefix retains tree/index/target,output_order indexes logs/observations/images,exact duplicate replacement only. output_limit reports stage/count/remaining,ui.budget JSON\u003c=65536. emit only snapshot/observe/locator.snapshot;false preserves shape/identity/budget. Screenshot/help always emit,old images grant no coordinates.\n\nAutomatic tree_text is self-contained parent-first DFS/sibling order,32KiB including escaped metadata,URL/title4KiB each with loss/document. Legacy full/node structured. JSON-quote refs/roles/names/key-values against injection;indent ancestry,parent_ref sparse/depth\u003e8,frame inheritance only full tree with explicit frame_absent. Preserve false/mixed/empty. source_truncated collection,output_truncated rendering,truncated either;node/full fields\u003c=2000codepoints,linear accounting reserves omissions. Floret tokens/adapters collection remain owners,no advisor/diff.\n\n## Delivery and reads\n\n[Read contract](computer-script-read-contract.md) owns validation/privacy/publication/actionability. Preflight invalidation=no dispatch/completed actions;ACK may still need fresh observation. Expose failed_checks/quads/stability/preparation/time,not recovery choice. Clipboard explicit,key/press rejects implicit shortcuts. Unique refs/subtree root bound. Image original-pixel coordinates need exact membership,crop grants no input. Trees controls,text prose,collections loaded data,images visuals;retain headings/units/period/scope/keys,no unseen-data/business-success inference.\n\nBrowser input uses first-quad center or supplied point,no alternate search;scroll_into_view=false,stability0..5000/default0. type inserts/fill replaces;window scroll/scrollAt(no click)/selector/doubleClick distinct. Browser text|value waits use string equals/timeout and visible textContent/value;completed wait survives guest fault. Drag integer0..5000ms straight held path,0 immediate,monotonic origin avoids accumulated waits not transport cost. Cancel/takeover/change releases at last confirmed point;sequence begins after down ACK,current authority,never replay unknown.\n\ngetByRole(role,{name?,exact?,root_ref?}) coexists legacy. Unique locator.text isolated HTML innerText\u003c=12000Unicode with source/truncation,no visibility filter. Document/text/SVG capability-unavailable,no parent/body fallback. Immutable image handles bind frame/document despite metadata changes;global survives healthy namespace only. Downloads retain exportID/wait cursor,no reacquisition;screenshots direct,no path. Safe current snapshot(including emit:false)/screenshot clears needs_observation;input/stale/failure/uncertainty sets. Evidence not title determines status;takeover excludes content.",
+          "char_count": 5976
         },
         {
           "id": "boundaries",
@@ -7093,7 +7119,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-06",
+        "reviewed_at": "2026-12-15",
         "tags": [
           "ai",
           "computer-use",
@@ -7103,22 +7129,22 @@
         "title": "Computer target selection across threads",
         "type": "AI Tool Contract"
       },
-      "body_length": 4053,
-      "summary": "ComputerUseRuntime owns discovery/selection through Flower's computer tools. Stale/disconnected/occupied targets fail explicitly while retaining previous selection. Set application to a name or bundle ID for bounded installed-app discovery, including apps not running.",
+      "body_length": 2719,
+      "summary": "ComputerUseRuntime owns discovery and selection. Stale, disconnected or occupied targets fail without changing selection. Keep the saved target distinct from current observation and authority. A successful launch may precede a failed read and still counts as a delivered action.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Discovery and selection\n`computer_list_targets` lists browser profiles/pages and application windows without a preselected target. Explicit system/personal-browser tasks use `system`, which excludes managed and native window candidates and never starts a managed profile.\n\nDiscovery never launches. Selecting an application\ncandidate opens/restores that exact catalog entry; one accessible window is\nselected, while zero or multiple windows return launch facts and window candidates. App and foreground grants, current target ownership and private pause boundaries\nare checked before launch. Launch uncertainty never authorizes automatic replay.\n\nA changed title/URL requires fresh discovery rather than a silent substitute.\n\n## Default work and explicit switching\nFor `current`, the Runtime reads the thread's `computer_target_id`. An existing selection must still resolve to that exact resource.\n\nEnvironment settings never bind or replace the current target. Their access controls manage grants independently of Flower's target selection.\n\n## Persistence and fork\nThe migrated product store remains the only selection store. The binding belongs\nto the thread, persists across turns and restart, and is not copied to a fork.\nScript context_reset clears the thread/turn/target JavaScript namespace without\nclearing this binding or granting readiness.\n\nA lost task page fails until an authorized candidate is selected. Deleting product settings removes the selection and grants; a later bind never recreates a deleted thread.\n\n## Binding contract and observation identity\nSelection returns version 3 with exact backend availability and the shared core\nscript guide and one bounded initial observation through the normal runtime gate.\nObservation failure retains selected:true and needs_observation; private pauses\nretain selection without leaking content. Confirmed app opening remains\naction_executed:true. Confirmed new-tab creation remains action_executed:true\neven if a later selection step fails, with created_target:{target_id,target_kind}\nfrom the confirming extension, managed or CDP owner. This opaque identity does\nnot imply selected/observed state or grant authority; it exposes no endpoint.\nNo tab is recreated or closed automatically. An unconfirmed creation is reported as an\nunknown effect, never as an unexecuted action. Startup error types survive the\nmodel-facing result. ui.help discloses read, visual and download details on demand.\nThe earlier verbose capability fields are superseded by this model-facing guide;\nthere are no product consumers of those fields. It is not a new registry or authorization source. Native adapters reject\nbrowser-only query, attribute and image-coordinate operations before dispatch.\n\ndiscovery_name is the discovery label. target_name comes from this call's\nobserved title, or the stable target ID if no title was observed;\nobservation_status distinguishes current observation from no new observation.\nA failed or zero-operation script must not present an old about:blank label as a\ncurrent page. Flower activity shows localized validation/preparation/confirmed or\nunknown-effect guidance from returned facts. These facts do not create retry authority.",
-          "char_count": 3206
+          "body": "## Discovery and selection\ncomputer_list_targets lists profiles, pages and windows without launch or selection. Application name or bundle ID includes installed apps. System browser tasks use system, excluding managed profiles and native windows.\n\nRecheck title/URL, app and foreground grants, control and private pauses before opening the exact catalog candidate. Rediscover changes. Select one accessible window or report launch and candidates for zero or many. Never replay uncertain launches.\n\n## Default work and explicit switching\ncurrent resolves the thread's exact computer_target_id. A lost page needs authorized selection. Settings manage grants independently.\n\n## Persistence and fork\nOnly the migrated product store retains selection across turns and restart. Forks start unbound. context_reset clears only the thread/turn/target namespace. Deleting settings removes selection and grants. Binding cannot recreate deleted threads.\n\n## Binding contract and observation identity\nVersion 3 returns backend availability, the shared core script guide replacing verbose capabilities, and one bounded gated observation. ui.help adds read, visual and download details. Failed observation keeps selected:true and needs_observation. Private pauses suppress content.\n\nConfirmed app opening or tab creation retains action_executed:true through selection failure. The extension, CDP or managed owner returns opaque created_target:{target_id,target_kind} without endpoint, selection, observation or authority. Unconfirmed creation remains unknown. No automatic recreation or closure. Preserve typed startup failures.\n\ndiscovery_name labels discovery. target_name uses this call's observed title or target ID. observation_status distinguishes fresh reads. Never present old about:blank on failed or empty scripts. Localize validation, preparation, confirmed and unknown effects without granting retry.",
+          "char_count": 1897
         },
         {
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Task access contains exact allowed origins, application identities and temporary foreground permission. The script cannot submit its own grant fields.\n\nPersisted preference or grants alone cannot prove readiness, foreground safety or platform qualification.",
-          "char_count": 257
+          "body": "Scripts cannot grant origins, apps or temporary foreground permission. Grants and preferences prove no readiness, safety or qualification. Native rejects browser-only query, attribute and image coordinates before dispatch.",
+          "char_count": 222
         },
         {
           "id": "evidence",
@@ -7145,7 +7171,7 @@
           "description": "Source."
         }
       ],
-      "snippet": "ComputerUseRuntime owns discovery/selection through Flower's computer tools. Stale/disconnected/occupied targets fail explicitly while retaining previous selection. Set application to a name or bundle ID for bounded installed-app discovery,",
+      "snippet": "ComputerUseRuntime owns discovery and selection. Stale, disconnected or occupied targets fail without changing selection. Keep the saved target distinct from current observation and authority. A successful launch may precede a failed read a",
       "backlinks": [
         {
           "label": "Redeven OKF Bundle",
@@ -22618,7 +22644,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-12-15",
         "tags": [
           "computer-use",
           "flower",
@@ -22628,15 +22654,15 @@
         "title": "Flower computer viewer presentation",
         "type": "Architecture Contract"
       },
-      "body_length": 1030,
+      "body_length": 1456,
       "summary": "Floe owns Stage geometry/launcher; Flower projects canonical status and decoded media. Viewing, moving, closing or restoring grants no target/execution authority. Interrupted/private frames retain recovery and cannot borrow unrelated images. The media contract remains the sole authorization/sampling owner.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "The Stage uses the published Floe `FloatingWindow` for its title bar, drag, resize, maximize, and close controls. Screenshots use the entire content box with proportional, centered fit; non-live notices never share or reduce the image's horizontal space.\n\nLater actions cannot reopen an explicitly hidden viewer.",
-          "char_count": 312
+          "body": "Floe FloatingWindow supplies drag, resize, maximize and close. Center and fit the screenshot proportionally across the full width, with notices outside.\n\nMatch live computer_view to thread, turn, run and target. ReadingTail eviction and model waits preserve geometry, visibility and decoded public pixels. Timeline details are optional. Private control follows the pending interaction. Hidden stays hidden until reopened. Completion closes once. History shows retained captures only.\n\nMeasure decoded FPS separately from requested FPS. Busy signals keep the viewer alive. Only interrupted public frames in scope may stay visible as stale. Discard pixels and late decodes on close, scope change, takeover, revocation or private disconnect.",
+          "char_count": 738
         },
         {
           "id": "boundaries",
@@ -26980,5 +27006,5 @@
       ]
     }
   ],
-  "source_sha256": "9dd57384bb1af23acd10480e7515c51d2b2d0edca768745a77fd3782020dc14b"
+  "source_sha256": "dc06123984bfaee190a85be98ab78ebbe1aa87d785d9cda8f5b29b1e643c056e"
 }

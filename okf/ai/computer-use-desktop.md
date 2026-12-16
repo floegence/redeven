@@ -3,36 +3,38 @@ type: Desktop Integration Contract
 title: Semantic desktop operations and explicit control
 tags: [ai, computer-use, accessibility, desktop]
 lifecycle: contract
-reviewed_at: "2026-11-05"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
-ComputerUseRuntime owns explicit macOS-window or private Linux Xvfb/D-Bus execution. Discovery reuses HostApplicationCatalog; selection/launch use current permissions and synchronized bounded readiness. Published native adapters deliver events while product authorization, cancellation, privacy and target identity remain authoritative.
+ComputerUseRuntime owns explicit macOS windows and private Linux Xvfb/D-Bus. HostApplicationCatalog supplies discovery. Check permission and bounded readiness on launch and selection. Published adapters deliver events under host control of identity, cancellation and privacy.
 
 # Contract
 
 ## macOS windows
 
-Swift inventories regular/accessory windows and bounded AX roles/labels/nonsecret values/actions/bounds/subtrees. Restore minimized once and settle; zero/multiple windows return selection facts,no script shell launcher/lifecycle. Secrets use private takeover. macos_accessibility/application_provided coverage and truncated:false mean collected AX was uncut,not all visible data. Sparse AX may need screenshot/targeted scroll; never force global opt-in attributes.
+Swift lists regular/accessory windows and bounded AX roles, labels, public values, actions, bounds and subtrees. Restore once and settle. Return candidates on zero or multiple windows. No shell launcher. Secrets require private takeover. macos_accessibility/application_provided and truncated:false describe collected AX only. Use screenshots or scoped scrolling for sparse trees. Never force global attributes.
 
 ## Explicit interaction and effects
 
-Published floe-native-apps0.26 owns pointer/timed sequences/PID-window routing/pasteboard. Host checks process/target/permission/cancel and serializes factual receipts. Directed input needs live route; missing optional WindowServer fails without foreground fallback. Counts prove delivered events,not app effects. Cancel releases only owned posted transitions at last position; AX keeps foreground consent because apps can activate.
+floe-native-apps 0.26 owns PID/window routing, pointer timing and pasteboard. Check live process, route, grants and cancellation. Serialize delivery receipts. Missing WindowServer fails without foreground substitution. Release only owned posted transitions at last position. AX may activate and requires consent.
 
-Facade supports hover/buttons/modifiers/holds,selection/text/ranges/all/replacement,discovered actions/values/bounded sequences. Reject split UTF16 surrogates,unsupported controls before mutation. Browser uses CDP/DOM/explicit synthetic control events. Native key/press/copy/cut/paste select consented foreground before dispatch because background chords may not execute menus; never retry foreground after directed input. AX ranges reject non-none direction. Retain modifiers/repeat and task-owned key/button cleanup.
+Support hover, buttons, modifiers, holds, bounded sequences, text, selection, replacement and discovered actions/values. Reject split UTF16 surrogates, directed AX ranges and unsupported controls before mutation. Native keys and clipboard commands need consented foreground before dispatch. Preserve repeat, modifiers and owned cleanup. Never retry directed input in foreground.
 
-Copy/cut retain real editing semantics,paste differs from fill. Clipboard needs Full access/platform permission,explicit bytes/formats. Supplied paste retains clipboard if consumption unknown and never overwrites concurrent user copy. Browser setFiles accepts supplied bytes only,max16/256KiB encoded,no arbitrary host paths. Discovery/download/native dialogs retain existing authority; unsupported conditions fail explicitly.
+Copy/cut use real editing. Paste differs from fill. Require Full access, platform permission and explicit bytes/formats. Keep supplied clipboard on unknown consumption and preserve concurrent copies. Browser uses CDP/DOM and explicit synthetic controls. setFiles takes only supplied bytes (16 files, 256KiB encoded). Discovery, downloads and native dialogs retain authority.
 
 ## Linux private desktop
 
-Private Xvfb owns private D-Bus/AT-SPI; reject outside socket/env paths,never attach other users. Read-only environment inspection lists missing configured executables/paths. Exact canonical failure questions/diagnostics offer Ask Flower to install: separate conversation via current adapter/model/permission/cwd,bounded untrusted observations,original thread reference. No captured suggested commands or UI package-manager execution. Flower checks host,uses ordinary terminal approval,verifies X11/private buses/screenshot; custom paths require confirmation. Never ask passwords; unavailable private authorization is a blocker,admission is not success.
+Isolate Xvfb, D-Bus and AT-SPI. Reject outside sockets, environments and other users. Report missing executables/paths read-only. [Ask Flower to install](computer-use-environment-settings.md) opens a separate same-host conversation from canonical failures with current adapter, model, permission, cwd and bounded untrusted facts. Keep original input, references and draft. Never inject suggested commands or run installers from UI.
 
-Preserve original draft/references/input. Durable outbox recovers exact repair identity; unrelated drafts/changed selection cannot be rebound by late replies. Interrupted package work requires inspection,no failed Computer replay. Explicit RWX verification serializes target control,refuses occupied desktop,checks without input/target change; passive refresh never starts it. Fresh successful resource check makes failed target selectable,normal handshake still applies. Readiness failure says input not dispatched; verification does not answer pending question. Private desktop does not imply application discovery. Existing owners retain preferences/history.
+Recover exact outbox identity. Late replies cannot rebind changed drafts or selection. Check host, use normal terminal approval and verify X11, buses and screenshot. Confirm custom paths. Stop on missing private permission. Never ask passwords or replay failed work. Inspect interrupted installs.
+
+Explicit RWX verification serializes control and refuses occupied desktops without input or retargeting. Passive refresh never launches. Success permits selection with normal handshake. Failure reports no dispatch. Keep pending questions, preferences and history. App discovery is independent.
 
 # Boundaries
 
-Lock screen unsupported. Adapter fixtures do not certify arbitrary host/apps or bypass input-monitoring consent.
+No lock screen, consent bypass or arbitrary app qualification.
 
 # Evidence
 
-computer_desktop_setup_integration_test.go/browser and isolated Ubuntu scripts cover explicit repair/model-visible verification/idempotency/retained wait. Accessibility.swift/AppKit fixtures cover native reads/effects/privacy/focus. November3:42Swift/259focused browser/five Chromium scenarios passed; v0.26 macOS source/CI passed. Release41618377322 twice failed Linux downloads before native qualification,so Linux release remains unqualified. Git retains fixture inventories and consent-related interruptions.
+computer_desktop_setup_integration_test.go, browser and Ubuntu cover repair, verification, idempotency and retained waits. Accessibility.swift/AppKit cover reads, effects, privacy and focus. Nov 3 passed 42 Swift, 259 browser and five Chromium scenarios plus macOS v0.26 source/CI. Release 41618377322 failed Linux downloads twice before native checks. Git retains inventories and consent interruptions.

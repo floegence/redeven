@@ -6797,6 +6797,7 @@
       "connectionTitle": "ブラウザーに接続",
       "connectionHint": "ブラウザーに接続すると、このタスクが自動的に再開します。",
       "noFrame": "画像はまだありません",
+      "frameBusy": "操作中 · 画面の更新を待っています",
       "frameConnecting": "接続中…",
       "frameLoading": "読み込み中…",
       "frameDisconnected": "画面の接続が中断されました",

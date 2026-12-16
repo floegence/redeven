@@ -461,6 +461,7 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
     && typeof rawFrame.mime_type === 'string' && Number.isSafeInteger(rawFrame.viewer_revision)
     ? {
       session_id: rawFrame.session_id,
+      ...(rawFrame.busy === true ? { busy: true } : {}),
       target_id: rawFrame.target_id,
       viewer_revision: Number(rawFrame.viewer_revision),
       ...(typeof rawFrame.resource_ref === 'string' ? { resource_ref: rawFrame.resource_ref } : {}),

@@ -818,3 +818,47 @@ func TestComputerScriptResetRetainsThreadSelectionAndIsolatesNamespaces(t *testi
 		runtime.releaseComputerControl(other.ThreadID, other.RunID)
 	}
 }
+
+func TestComputerScriptDeliveryAndInvalidatedReadReachModel(t *testing.T) {
+	calls := 0
+	rt, call := scriptRuntimeFixture(t, func(_ context.Context, c TargetToolCall) (TargetToolResult, error) {
+		calls++
+		if calls == 1 {
+			return TargetToolResult{Result: map[string]any{"action_executed": true}}, nil
+		}
+		if calls == 2 {
+			return computerObservationFailure(c, map[string]any{"action_executed": false, "observation_invalidated": true, "reason": "document_changed", "observation_stage": "semantic_read"}, "fixture")
+		}
+		return TargetToolResult{Result: map[string]any{"observation": semanticTestTree()}, Safety: &InteractionSafetyDecision{Level: "routine", SafeToSendToModel: true, SafeToCapture: true}}, nil
+	})
+	result, err := executeTestScript(t.Context(), rt, call, "await ui.click(1,2);const read=await ui.snapshot({emit:false,on_invalidated:'return'});if(read.status==='invalidated')await ui.snapshot({emit:false});")
+	if err != nil || calls != 3 {
+		t.Fatalf("calls=%d result=%v error=%v", calls, result.Result, err)
+	}
+	encoded, err := encodeModelToolResult(ToolResult{ToolID: call.ToolCallID, ToolName: call.ToolName, Data: result.Result, Status: toolResultStatusSuccess})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fact := range []string{`"executed_action_indices":[0]`, `"status":"invalidated"`, `"status":"completed"`, `"context_reset":false`} {
+		if !strings.Contains(string(encoded.text), fact) {
+			t.Fatalf("missing %s in %s", fact, encoded.text)
+		}
+	}
+}
+
+func TestComputerScriptBoundedPaginationReceipt(t *testing.T) {
+	cursor := strings.Repeat("a", 64) + ":1"
+	for _, action := range []string{"query", "table"} {
+		for _, next := range []string{cursor, "arbitrary page content"} {
+			out := computerReadOutcome(map[string]any{"action": action}, 2, "completed", map[string]any{"total": 2, "truncated": true, "next_cursor": next, "items": []any{1}, "rows": []any{1}})
+			if out["returned_count"] != 1 || out["truncated"] != true || (out["next_cursor"] == cursor) != (next == cursor) || next != cursor && out["next_cursor"] != nil {
+				t.Fatal(out)
+			}
+		}
+	}
+	for _, term := range []string{"setTimeout", "requireState", "1..1000", "1..200", "next_cursor", "on_invalidated", "Verify each"} {
+		if !strings.Contains(computerScriptDocumentation, term) {
+			t.Error(term)
+		}
+	}
+}

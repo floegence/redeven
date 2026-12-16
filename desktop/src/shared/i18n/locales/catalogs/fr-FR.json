@@ -1870,6 +1870,7 @@
       "connectionTitle": "Connecter le navigateur",
       "connectionHint": "Connectez le navigateur pour reprendre automatiquement cette tâche.",
       "noFrame": "Aucune image",
+      "frameBusy": "Action en cours · En attente de la prochaine image",
       "frameConnecting": "Connexion…",
       "frameLoading": "Chargement…",
       "frameDisconnected": "Connexion à la vue interrompue",

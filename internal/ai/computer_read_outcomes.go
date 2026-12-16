@@ -3,8 +3,13 @@ package ai
 import (
 	"encoding/json"
 	"math"
+	"regexp"
 	"slices"
 )
+
+// Browser collection pages use the hash of the exact query and content,
+// followed by the next zero-based offset. Never echo arbitrary helper text.
+var computerCollectionCursor = regexp.MustCompile(`^[0-9a-f]{64}:[0-9]{1,10}$`)
 
 // Invocation-local receipts contain only read identity and outcome, never page
 // content or instructions for recovery. The existing operation limit bounds them.
@@ -65,6 +70,9 @@ func computerReadOutcome(operation map[string]any, index int, status string, fac
 			}
 			if truncated, ok := collection["truncated"].(bool); ok {
 				out["truncated"] = truncated
+				if cursor, ok := collection["next_cursor"].(string); ok && truncated && (key == "items" || key == "rows") && computerCollectionCursor.MatchString(cursor) {
+					out["next_cursor"] = cursor
+				}
 			}
 		}
 	}

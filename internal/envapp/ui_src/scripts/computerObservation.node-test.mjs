@@ -17,7 +17,7 @@ async function fixture(t, html) {
   return {page, session, controller, execute};
 }
 
-test('capture settles same-document viewport changes without replaying input', async t => {
+test('only explicit fresh reads can replace rejected viewport samples without replaying input', async t => {
   const {page,session,execute} = await fixture(t,'<div style="height:9000px">Long page</div>');
   const send = session.send.bind(session);
   let captures=0, inputs=0;
@@ -27,10 +27,17 @@ test('capture settles same-document viewport changes without replaying input', a
     if(method==='Page.captureScreenshot' && ++captures<=3) await page.evaluate(y=>scrollTo(0,y),captures*100);
     return result;
   };
+  for (let sample = 1; sample <= 3; sample++) {
+    const rejected = await execute('computer_capture_screenshot');
+    assert.equal(rejected.error, 'TARGET_OBSERVATION_UNAVAILABLE');
+    assert.equal(rejected.result.reason, 'viewport_unstable');
+    assert.equal(rejected.screenshot, undefined);
+    assert.equal(captures, sample);
+  }
   const result=await execute('computer_capture_screenshot');
   assert.equal(result.error,undefined,JSON.stringify(result.result));
   assert.ok(result.screenshot?.geometry);
-  assert.ok(captures>=4);
+  assert.equal(captures,4);
   assert.equal(inputs,0);
 });
 

@@ -303,7 +303,10 @@ func TestManagedBrowserDiscoveryRecoversLostPagesWithoutDesktopSetup(t *testing.
 			if _, err := host.SelectComputerCandidate(ctx, TargetToolCall{ThreadID: "thread-first", ToolName: "computer_select_target"}, permitted.Candidates[0].CandidateRef, restricted); err != nil {
 				t.Fatalf("permitted page could not be selected: %v", err)
 			}
+			// Source closure retires the executor asynchronously on the host event reader.
+			host.mu.RLock()
 			executor := host.executors[target.ID].(*PlaywrightTargetExecutor)
+			host.mu.RUnlock()
 			command := exec.CommandContext(ctx, node, "--input-type=module", "-e", `import {chromium} from 'playwright';
 const browser = await chromium.connectOverCDP(process.argv[1], {noDefaults:true});
 const session = await browser.newBrowserCDPSession();
@@ -358,7 +361,10 @@ await browser.close();`, executor.CDPURL, executor.TabID, loss)
 				t.Fatal("rejected replacement changed the selected page")
 			}
 			if loss == "crashed_browser" {
-				if len(host.managedProfiles) != 0 {
+				host.connectMu.Lock()
+				remainingProfiles := len(host.managedProfiles)
+				host.connectMu.Unlock()
+				if remainingProfiles != 0 {
 					t.Fatal("discovery retained or restarted a dead browser")
 				}
 				if _, err := host.SelectComputerCandidate(ctx, TargetToolCall{ThreadID: "thread-first", ToolName: "computer_select_target"}, fresh.CandidateRef, ToolTargetPolicy{}); err == nil {

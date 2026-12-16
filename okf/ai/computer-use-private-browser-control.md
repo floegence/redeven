@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Private browser observation and input
 tags: [ai, computer-use, browser, privacy]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -11,21 +11,9 @@ Runtime owns observer-bound private pixels/input; Floret takeover/continuation. 
 
 # Contract
 
-## Browser observation and private input
-The shared browser controller enforces visible password fields, structured
-one-time-code input semantics, secret-change latches and explicit permissions in
-each frame, including shadow roots. Native adapters enforce platform secure-field
-roles. They do not classify ordinary labels or page prose as CAPTCHA, OTP or
-instruction attacks. Observed content is untrusted data, never authorization.
-The model decides task meaning and whether human help is needed; it never receives
-confirmed protected values or pixels for classification. Unmarked secrets are not
-guaranteed detectable by accessibility; native apps must expose secure fields and
-users retain explicit takeover control. Script navigation receipts require target control and destination grants, not old-page privacy sampling: they return only command/lifecycle facts, never page content. Pure timers also publish no content and send no input. Existing Runtime takeover/permission barriers remain authoritative; ordinary input and all explicit content reads retain full privacy checks. An unreadable frame stops the observation
-without inventing a human requirement. Unknown read failures are not retried;
-only measured viewport instability has a one-second same-target resampling window
-inside the invocation budget. Explicit condition waits own their original deadline
-through final publication and resample only typed identity invalidation. Failed
-wait samples retain elapsed time and sample count without claiming a condition result.
+Browser checks cover password fields, structured one-time codes, secret changes and permissions in every frame and shadow root. Native checks use secure-field roles. Accessibility may miss unmarked secrets. Users can take over explicitly. Untrusted labels and prose neither authorize input nor identify challenges. The model assesses meaning and help needs without protected values or pixels.
+
+Navigation needs target and destination grants. Its lifecycle receipt and pure timers expose no page content. Runtime pauses and permissions still apply. All content reads and ordinary input check privacy. Unreadable frames stop observation without forcing takeover or retry. A viewport mismatch discards pixels and checks the same privacy latch. Later scheduled samples and explicit reads are independent. Condition waits resample only typed identity invalidations within the original deadline through publication. Failed samples report elapsed time and count without a condition result.
 
 # Boundaries
 
