@@ -1,7 +1,7 @@
 import { COMPUTER_FRAME_RATES } from './computerViewer';
 import type { Component } from 'solid-js';
 import { Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack } from 'solid-js';
-import { AlertTriangle, Clock, MonitorPointer, Refresh } from '@floegence/floe-webapp-core/icons';
+import { ActualSize, AlertTriangle, Clock, ExternalLink, MonitorPointer, Refresh, Scan } from '@floegence/floe-webapp-core/icons';
 
 import { Button, FloatingWindow, Select, SurfaceFloatingPanel } from '@floegence/floe-webapp-core/ui';
 
@@ -206,14 +206,25 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
       }} title={props.snapshot.target ? `${props.copy.title} · ${props.snapshot.target}` : props.copy.title} draggable resizable defaultSize={{ width: 600, height: 425 }} minSize={{ width: 280, height: 200 }}
         boundary={props.boundary} compactBelow={560} viewportInsets={{ top: 12, right: 12, bottom: 12, left: 12 }}
         labels={{ close: props.copy.close, maximize: props.copy.maximize, restore: props.copy.restoreSize }}
+        titleContent={<div class="flower-computer-heading">
+          <div class="flower-computer-title" aria-hidden="true" title={props.snapshot.target || props.copy.title}>
+            <MonitorPointer size={17} />
+            <Show when={props.snapshot.target}><span class="flower-computer-category">{props.copy.title}</span></Show>
+            <span class="flower-computer-target">{props.snapshot.target || props.copy.title}</span>
+          </div>
+          <Show when={props.sessionState !== 'historical'}>
+            <span class="flower-computer-state" data-session-state={props.sessionState} title={props.copy.state[props.sessionState]}>
+              <span>{props.copy.state[props.sessionState]}</span>
+            </span>
+          </Show>
+        </div>}
         headerActions={<div class="flower-computer-header-actions">
-          <Show when={props.onReveal}><button type="button" title={props.revealLabel} aria-label={props.revealLabel} onClick={() => props.onReveal?.()}><MonitorPointer class="h-4 w-4" /></button></Show>
-          <Show when={props.sessionState !== 'historical'}><span class="flower-computer-state" data-session-state={props.sessionState}>{props.copy.state[props.sessionState]}</span></Show>
+          <Show when={props.onReveal}><button type="button" title={props.revealLabel} aria-label={props.revealLabel} onClick={() => props.onReveal?.()}><ExternalLink size={15} aria-hidden="true" /></button></Show>
           <Show when={!props.historical && props.onFrameRateChange}><label class="flower-computer-frame-rate" title={`${props.copy.frameRateHint}\n${props.copy.receivedFrameRate.replace('{fps}', String(props.receivedFrameRate ?? 0))}`}>
             <span class="sr-only">{props.copy.frameRate}</span>
             <span onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
               <span id={frameRateHintID} class="sr-only">{props.copy.frameRateHint} {props.copy.receivedFrameRate.replace('{fps}', String(props.receivedFrameRate ?? 0))}</span>
-              <Select ariaLabel={props.copy.frameRate} ariaDescribedBy={frameRateHintID} class="h-7 text-[11px]" value={String(props.frameRate ?? 3)}
+              <Select ariaLabel={props.copy.frameRate} ariaDescribedBy={frameRateHintID} popupClass="flower-computer-rate-menu" value={String(props.frameRate ?? 3)}
                 options={COMPUTER_FRAME_RATES.map(fps => ({ value: String(fps), label: `${fps} FPS` }))}
                 onChange={value => props.onFrameRateChange?.(Number(value))} />
             </span>
@@ -226,8 +237,12 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
               <Clock size={13} aria-hidden="true" /><span>{props.staleLabel}</span>
             </span></Show>
             <Show when={!props.onInput}><div class="flower-computer-zoom-options">
-              <button type="button" class="flower-computer-zoom" aria-pressed={!actualSize()} onClick={() => setActualSize(false)}>{props.copy.zoomOut}</button>
-              <button type="button" class="flower-computer-zoom" aria-pressed={actualSize()} onClick={() => setActualSize(true)}>{props.copy.zoomIn}</button>
+              <button type="button" class="flower-computer-zoom" aria-label={props.copy.zoomOut} title={props.copy.zoomOut} aria-pressed={!actualSize()} onClick={() => setActualSize(false)}>
+                <Scan size={14} aria-hidden="true" /><span>{props.copy.zoomOut}</span>
+              </button>
+              <button type="button" class="flower-computer-zoom" aria-label={props.copy.zoomIn} title={props.copy.zoomIn} aria-pressed={actualSize()} onClick={() => setActualSize(true)}>
+                <ActualSize size={14} aria-hidden="true" /><span>{props.copy.zoomIn}</span>
+              </button>
             </div></Show>
           </div>
         : undefined}

@@ -6,6 +6,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { FloeConfigProvider, LayoutProvider } from '@floegence/floe-webapp-core';
+import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { FlowerComputerStage, type FlowerComputerStageSessionState } from '../../../../flower_ui/src/FlowerComputerStage';
 
 // No navigation harness: these checks use the published window, panel and icons.
@@ -100,6 +101,7 @@ it.each([false, true])('centers quiet loading dots and replaces them with assist
     expect(stage.querySelector('.flower-computer-header-actions button')).toBeNull();
     expect(retry.textContent).toContain('重试');
     expect(getComputedStyle(retry).cursor).toBe('pointer');
+    if (!projected) await page.screenshot({ element: stage, path: '__screenshots__/computer-interrupted.png' });
     retry.focus(); await userEvent.keyboard('{Enter}');
     await waitFor(() => stage.querySelector<HTMLImageElement>('img')?.naturalWidth === 1);
     expect(stage.querySelector('.flower-computer-stage-no-frame')).toBeNull();
@@ -107,24 +109,118 @@ it.each([false, true])('centers quiet loading dots and replaces them with assist
   } finally { dispose(); host.remove(); document.documentElement.classList.remove('dark'); }
 });
 
+async function browserFrame(portrait: boolean) {
+  const canvas = document.createElement('canvas'); canvas.width = portrait ? 720 : 1280; canvas.height = portrait ? 1280 : 720;
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = '#f3f4f6'; context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = '#ffffff'; context.fillRect(24, 24, canvas.width - 48, canvas.height - 48);
+  context.save(); context.scale(canvas.width / 1280, canvas.width / 1280);
+  context.fillStyle = '#25334a'; context.font = '500 40px sans-serif'; context.fillText('Quarterly overview', 64, 100);
+  context.fillStyle = '#64748b'; context.font = '24px sans-serif'; context.fillText('A captured browser view', 64, 148);
+  for (let index = 0; index < 8; index++) {
+    context.fillStyle = index === 7 ? '#315b83' : '#b9cfdf';
+    context.fillRect(64 + index * 145, 520 - index * 35, 100, 110 + index * 35);
+  }
+  context.restore();
+  context.strokeStyle = '#25334a'; context.lineWidth = 8; context.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+  const blob = await new Promise<Blob>(resolve => canvas.toBlob(value => resolve(value!)));
+  return { blob, width: canvas.width };
+}
+
+it('keeps live viewer controls legible, stable and reachable across themes and widths', async () => {
+  await page.viewport(720, 540);
+  const host = document.createElement('div'); document.body.append(host);
+  const { blob, width: naturalWidth } = await browserFrame(false);
+  const [boundary, setBoundary] = createSignal<HTMLElement>();
+  const [width, setWidth] = createSignal(720);
+  const [state, setState] = createSignal<FlowerComputerStageSessionState>('running');
+  const [notice, setNotice] = createSignal<string>();
+  const [fps, setFPS] = createSignal(3);
+  const reveal = vi.fn();
+  const dispose = render(() => <FloeConfigProvider><LayoutProvider>
+    <div ref={setBoundary} style={{ position: 'relative', width: `${width()}px`, height: '540px', background: 'var(--background)' }}>
+      <FlowerComputerStage threadID="live-viewer" boundary={boundary()} open sessionState={state()} staleLabel={notice()}
+        frame={{ thread_id: 'live-viewer', target_id: 'browser-main', resource_ref: `computer://browser-main/${'a'.repeat(64)}`, sha256: 'a'.repeat(64) }} loadFrame={async () => blob}
+        snapshot={{ targetID: 'browser-main', target: 'Chrome', action: 'Quarterly overview' }}
+        copy={{ frameRate: '帧率', frameRateHint: 'Preview rate', receivedFrameRate: 'Receiving {fps} FPS', title: '电脑', close: '关闭', maximize: '最大化', restoreSize: '还原', zoomIn: '实际大小', zoomOut: '适应窗口', restore: 'Restore viewer', move: 'Move viewer', noFrame: '暂无截图', loading: '加载中…', retry: '重试', resumeControl: '重新连接', state: { ...states, running: '电脑任务执行中', paused: '查看已暂停' } }}
+        frameRate={fps()} onFrameRateChange={setFPS} onReveal={reveal} revealLabel="显示目标" onRetry={() => setState('running')}
+        onClose={() => {}} onRestore={() => {}} />
+    </div>
+  </LayoutProvider></FloeConfigProvider>, host);
+  try {
+    await waitFor(() => document.querySelector<HTMLImageElement>('.flower-computer-stage img')?.naturalWidth === naturalWidth);
+    const stage = document.querySelector<HTMLElement>('.flower-computer-stage')!;
+    const header = stage.querySelector<HTMLElement>('[data-floe-floating-window-titlebar]')!;
+    const footer = stage.querySelector<HTMLElement>('[data-floe-floating-window-footer]')!;
+    const image = stage.querySelector('img')!;
+    const height = image.clientHeight;
+    setNotice('操作进行中，等待画面更新');
+    expect(image.clientHeight).toBe(height);
+    const context = document.createElement('canvas').getContext('2d')!;
+    const luminance = (color: string) => {
+      context.fillStyle = color; context.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map(v => v / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const root = document.documentElement;
+    const originalTheme = root.dataset.floeShellTheme, originalStyle = root.getAttribute('style'), originalClass = root.className;
+    try {
+      for (const preset of builtInShellThemePresets) {
+        root.removeAttribute('style');
+        root.classList.toggle('dark', preset.mode === 'dark'); root.classList.toggle('light', preset.mode !== 'dark');
+        root.dataset.floeShellTheme = preset.name;
+        for (const [name, value] of Object.entries(preset.semanticTokens ?? {})) if (value) root.style.setProperty(name, value);
+        if (preset.name === 'classic-light' || preset.name === 'classic-dark') {
+          await page.screenshot({ element: boundary()!, path: `__screenshots__/computer-live-${preset.mode}.png` });
+        }
+        for (const [bar, selector] of [[header, '.flower-computer-state'], [footer, '.flower-computer-frame-notice']] as const) {
+          const background = luminance(getComputedStyle(bar).backgroundColor);
+          const ink = luminance(getComputedStyle(bar.querySelector(selector)!).color);
+          if (!preset.name.startsWith('hc-')) expect(background, preset.name).toBeLessThan(0.12);
+          expect((Math.max(ink, background) + 0.05) / (Math.min(ink, background) + 0.05), preset.name + selector).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    } finally {
+      root.className = originalClass;
+      if (originalTheme === undefined) delete root.dataset.floeShellTheme;
+      else root.dataset.floeShellTheme = originalTheme;
+      if (originalStyle === null) root.removeAttribute('style');
+      else root.setAttribute('style', originalStyle);
+    }
+    const rate = header.querySelector<HTMLElement>('[role="combobox"]')!;
+    rate.focus(); await userEvent.keyboard('{Enter}');
+    await waitFor(() => Boolean(document.querySelector('.flower-computer-rate-menu [aria-selected="true"] svg')));
+    const selected = document.querySelector<HTMLElement>('.flower-computer-rate-menu [aria-selected="true"]')!;
+    expect(luminance(getComputedStyle(selected.querySelector('svg')!).color)).toBeGreaterThan(0.4);
+    await page.screenshot({ element: stage, path: '__screenshots__/computer-rate-menu.png' });
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => fps() === 5);
+    setWidth(304);
+    await waitFor(() => stage.clientWidth <= 280);
+    setState('paused');
+    setNotice('最后拍摄的画面 · 非实时');
+    await page.screenshot({ element: stage, path: '__screenshots__/computer-live-compact.png' });
+    for (const bar of [header, footer]) {
+      expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth);
+      for (const control of bar.querySelectorAll('button, [role="combobox"]')) {
+        const rect = control.getBoundingClientRect();
+        expect(control.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))).toBe(true);
+      }
+    }
+    await userEvent.click(page.getByRole('button', { name: '显示目标' }));
+    expect(reveal).toHaveBeenCalledOnce();
+    await userEvent.click(page.getByRole('button', { name: '重试' }));
+    expect(state()).toBe('running');
+    await userEvent.click(page.getByRole('button', { name: '实际大小' }));
+    expect(image.clientWidth).toBe(naturalWidth);
+  } finally { dispose(); host.remove(); }
+});
+
 for (const [projected, portrait] of [[false, false], [true, false], [false, true], [true, true]]) {
   it(`fits the screenshot to the entire content area with a non-live notice (projected=${projected}, portrait=${portrait})`, async () => {
     await page.viewport(1200, 900);
     const host = document.createElement('div'); document.body.append(host);
-    const canvas = document.createElement('canvas'); canvas.width = portrait ? 720 : 1280; canvas.height = portrait ? 1280 : 720;
-    const context = canvas.getContext('2d')!;
-    context.fillStyle = '#f3f4f6'; context.fillRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = '#ffffff'; context.fillRect(24, 24, canvas.width - 48, canvas.height - 48);
-    context.save(); context.scale(canvas.width / 1280, canvas.width / 1280);
-    context.fillStyle = '#25334a'; context.font = '500 40px sans-serif'; context.fillText('Quarterly overview', 64, 100);
-    context.fillStyle = '#64748b'; context.font = '24px sans-serif'; context.fillText('A captured browser view', 64, 148);
-    for (let index = 0; index < 8; index++) {
-      context.fillStyle = index === 7 ? '#315b83' : '#b9cfdf';
-      context.fillRect(64 + index * 145, 520 - index * 35, 100, 110 + index * 35);
-    }
-    context.restore();
-    context.strokeStyle = '#25334a'; context.lineWidth = 8; context.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
-    const blob = await new Promise<Blob>(resolve => canvas.toBlob(value => resolve(value!)));
+    const { blob, width: naturalWidth } = await browserFrame(portrait);
     const [boundary, setBoundary] = createSignal<HTMLElement>();
     const [width, setWidth] = createSignal(1000);
     const staleLabel = '最后拍摄的画面 · 非实时';
@@ -139,7 +235,7 @@ for (const [projected, portrait] of [[false, false], [true, false], [false, true
       </div>
     </LayoutProvider></FloeConfigProvider>, host);
     try {
-      await waitFor(() => document.querySelector<HTMLImageElement>('.flower-computer-stage img')?.naturalWidth === canvas.width);
+      await waitFor(() => document.querySelector<HTMLImageElement>('.flower-computer-stage img')?.naturalWidth === naturalWidth);
       const stage = document.querySelector<HTMLElement>('.flower-computer-stage')!;
       const content = stage.querySelector<HTMLElement>('[data-floe-floating-window-content]')!;
       const image = stage.querySelector<HTMLImageElement>('img')!;
