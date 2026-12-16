@@ -31,6 +31,9 @@ export function createFlowerComposerPrediction(read: () => Source | undefined) {
   const [preview, setPreview] = createSignal('');
   const [pending, setPending] = createSignal(false);
   const [notice, setNotice] = createSignal<'empty' | 'failed'>();
+  // WebKit and Chromium can group an insertion with the user's preceding typing.
+  // Keep only the last accepted edit until another edit or a change of execution.
+  let insertion: { source: Source; after: string; undone: boolean } | undefined;
   let running: Source | undefined;
   let request: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -83,6 +86,8 @@ export function createFlowerComposerPrediction(read: () => Source | undefined) {
   };
   createEffect(() => {
     const next = source();
+    if (insertion && (!next?.complete || !sameExecution(insertion.source, next)
+      || next.text !== (insertion.undone ? insertion.source.text : insertion.after))) insertion = undefined;
     const previous = running;
     running = next?.complete ? undefined : next;
     onCleanup(dismiss);
@@ -94,6 +99,33 @@ export function createFlowerComposerPrediction(read: () => Source | undefined) {
     const next = source();
     return !!next?.complete && next.text === editor.value && next.caret === editor.selectionStart && next.caret === editor.selectionEnd;
   };
+  const insert = (editor: HTMLTextAreaElement, text: string) => {
+    const current = source();
+    if (!current || !matches(editor)) return;
+    insertion = undefined;
+    const { caret, text: before } = current;
+    // Prefer a native edit so the browser owns undo/redo and selection.
+    try { editor.ownerDocument.execCommand('insertText', false, text); } catch { /* Check the resulting value below. */ }
+    if (editor.value === before) editor.setRangeText(text, caret, caret, 'end');
+    if (before) insertion = { source: current, after: editor.value, undone: false };
+  };
+  const onInput = (event: InputEvent & { currentTarget: HTMLTextAreaElement }) => {
+    const edit = insertion;
+    if (!edit) return;
+    if (event.inputType !== (edit.undone ? 'historyRedo' : 'historyUndo')) {
+      insertion = undefined;
+      return;
+    }
+    edit.undone = !edit.undone;
+    const editor = event.currentTarget;
+    const expected = edit.undone ? edit.source.text : edit.after;
+    if (editor.value === expected) return;
+    // A grouped undo also removed draft characters. Correct the native result
+    // before it reaches the shared draft or any parsing of composer commands.
+    editor.value = expected;
+    const caret = edit.source.caret + (edit.undone ? 0 : edit.after.length - edit.source.text.length);
+    editor.setSelectionRange(caret, caret);
+  };
   const trigger = (editor: HTMLTextAreaElement) => {
     const next = source();
     if (!next || !matches(editor)) return;
@@ -102,5 +134,5 @@ export function createFlowerComposerPrediction(read: () => Source | undefined) {
     // Adopt a matching automatic call instead of paying for it twice.
     else setPending(true);
   };
-  return { preview, pending, notice, dismiss, matches, trigger, available: () => !!source()?.complete };
+  return { preview, pending, notice, dismiss, matches, insert, onInput, trigger, available: () => !!source()?.complete };
 }

@@ -189,7 +189,28 @@ it.each([1280, 390])('shows a ghost completion without changing the draft and su
   await expect.poll(() => editor.value).toBe('Translate into Spanish');
   expect(document.execCommand('undo')).toBe(true);
   await expect.poll(() => editor.value).toBe('Translate');
+  expect(document.execCommand('redo')).toBe(true);
+  await expect.poll(() => editor.value).toBe('Translate into Spanish');
   expect(launch).not.toHaveBeenCalled();
+});
+
+it('keeps continuous typing separate from an accepted suggestion through undo and redo', async () => {
+  const { editor, host, launch } = await conversation({ history: true, predict: manualReply });
+  await userEvent.click(editor);
+  await userEvent.keyboard('Translate');
+  shortcut(editor);
+  await expect.poll(() => host.querySelector(preview)).toBeTruthy();
+  await userEvent.keyboard('{Tab}');
+  expect(editor.value).toBe('Translate into Spanish');
+  expect(document.execCommand('undo')).toBe(true);
+  expect(editor.value).toBe('Translate');
+  expect(document.execCommand('redo')).toBe(true);
+  expect(editor.value).toBe('Translate into Spanish');
+  expect(document.execCommand('undo')).toBe(true);
+  await userEvent.keyboard('!');
+  expect(editor.value).toBe('Translate!');
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => vi.mocked(launch).mock.calls[0]?.[0].prompt).toBe('Translate!');
 });
 
 it('inserts at a multiline caret without rewriting either side of an emoji', async () => {

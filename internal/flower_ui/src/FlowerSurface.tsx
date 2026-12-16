@@ -10643,6 +10643,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     requestCompanionForEditing();
+    composerPrediction.onInput(event);
     const value = event.currentTarget.value;
     if (!goalCommand() && /^\/goal\s/.test(value)) {
       updateComposerText('');
@@ -11086,11 +11087,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!composerPrediction.matches(editor)) return;
     composerHistory.reset();
     editor.focus({ preventScroll: true });
-    const before = editor.value;
-    const caret = editor.selectionStart;
-    // Native insertion preserves the user's undo stack in supporting webviews.
-    try { editor.ownerDocument.execCommand('insertText', false, text); } catch { /* Check the resulting value below. */ }
-    if (editor.value === before) editor.setRangeText(text, caret, caret, 'end');
+    composerPrediction.insert(editor, text);
     if (composerTextValue() !== editor.value) updateComposerText(editor.value);
     syncComposerSelection(editor);
     composerAutosizeController?.schedule();
