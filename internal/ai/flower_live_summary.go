@@ -73,5 +73,5 @@ func (s *Service) handleCanonicalThreadSummaryFailure(endpointID, threadID strin
 			"error", logsafe.Error(err),
 		)
 	}
-	s.fenceFlowerLiveEndpoint(endpointID)
+	s.refreshFlowerFacts(endpointID)
 }

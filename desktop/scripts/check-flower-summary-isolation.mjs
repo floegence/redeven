@@ -33,7 +33,7 @@ app.enableSandbox(); app.whenReady().then(() => new BrowserWindow({width:1280,he
     if (page.isClosed()) return;
     await page.screenshot({ path: path.join(output, 'failure.png') });
     const state = await page.evaluate(() => ({ requests: window.navigationFixture?.requests, streams: window.navigationFixture?.streams,
-      readings: window.navigationFixture?.historyRequests, controls: Array.from(document.querySelectorAll('[data-flower-composer-control]'), control => control.className) }));
+      sideReads: window.navigationFixture?.sideReads, readings: window.navigationFixture?.historyRequests, controls: Array.from(document.querySelectorAll('[data-flower-composer-control]'), control => control.className) }));
     await writeFile(path.join(output, 'failure.json'), JSON.stringify({ state, errors }, null, 2));
   }, { phase: 'release' });
   await page.addInitScript(snapshot => { window.navigationSnapshot = { ...snapshot, navigation_revision: 1 }; }, snapshot);
@@ -71,18 +71,56 @@ app.enableSandbox(); app.whenReady().then(() => new BrowserWindow({width:1280,he
   assert.equal(before.mutations.length, 1);
   await page.evaluate(() => {
     window.syncInterruptions = [];
-    const watch = new MutationObserver(() => {
-      const notice = document.querySelector('.flower-thread-sync-error, [data-flower-sync-state="reconnecting"], [data-flower-sync-state="failed"]');
-      if (notice) window.syncInterruptions.push(notice.textContent);
+    const selector = '.flower-thread-sync-error, [data-flower-sync-state="reconnecting"], [data-flower-sync-state="failed"], [data-restored="true"]';
+    const watch = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of [record.target, ...record.addedNodes]) {
+          if (node instanceof Element && (node.matches(selector) || node.querySelector(selector))) window.syncInterruptions.push(node.className);
+        }
+      }
     });
-    watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-flower-sync-state'] });
+    watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-flower-sync-state', 'data-restored'] });
     window.stopWatchingSync = () => watch.disconnect();
     window.navigationFixture.invalidateReading();
   });
   await page.waitForFunction(count => window.navigationFixture.historyRequests.filter(request => request.observer_id).length >= count + 3, before.observers.length);
   await page.evaluate(() => window.navigationFixture.publishRecoveredReply());
   await waitForReply('Live after local recovery.');
+  const newSide = page.locator('.flower-status-side-actions .flower-header-icon-button').filter({ visible: true });
+  if (!await newSide.count()) await page.locator('.flower-thread-status-toggle').filter({ visible: true }).click();
+  await newSide.click();
+  const sideComposer = page.locator('.flower-side-compose textarea');
+  await sideComposer.fill('Independent child question');
+  await page.locator('.flower-side-compose-actions button').last().click();
+  const sidePanel = page.locator('.flower-side-conversation');
+  await sidePanel.getByText('Side reply in progress.', { exact: true }).waitFor();
+  await sideComposer.fill('Keep the child draft');
+  await page.evaluate(() => {
+    const fixture = window.navigationFixture;
+    fixture.refreshFacts();
+    fixture.invalidateSide();
+    fixture.publishRecoveredReply();
+  });
+  await waitForReply('Live after local recovery. Live after local recovery.');
+  await page.waitForFunction(() => window.navigationFixture.sideReads.length >= 4);
+  await page.evaluate(() => window.navigationFixture.completeSide());
+  await sidePanel.getByText('Final side response.', { exact: true }).waitFor();
+  await page.evaluate(() => { for (let index = 0; index < 6; index++) window.navigationFixture.refreshFacts(); });
+  await sideComposer.press('End');
+  await sideComposer.pressSequentially(' too');
+  await page.waitForTimeout(1200);
+  assert.equal(await sideComposer.inputValue(), 'Keep the child draft too');
+  await sidePanel.getByText('Final side response.', { exact: true }).waitFor();
+  const side = await page.evaluate(() => ({ streams: window.navigationFixture.sideStreams, reads: window.navigationFixture.sideReads,
+    starts: window.navigationFixture.sideStarts, cancellations: window.navigationFixture.cancellations }));
+  assert.equal(side.streams, 1);
+  assert.equal(side.starts.length, 1);
+  assert.ok(side.starts[0]);
+  assert.equal(side.cancellations, 0);
+  assert.deepEqual(side.reads.map(read => [read.observer_id, read.reading_revision]), [1, 2, 3, 4, 5].map(revision => ['side-1', revision]));
   assert.deepEqual(await page.evaluate(() => { window.stopWatchingSync(); return window.syncInterruptions; }), []);
+  await page.screenshot({ path: path.join(output, 'parent-child.png') });
+  await page.locator('.flower-side-close').click();
   assert.equal(await composer.inputValue(), draft);
   assert.equal(await composer.isEditable(), true);
   assert.equal(await page.locator('.flower-thread-sync-error, [data-flower-sync-state="reconnecting"]').count(), 0);
@@ -102,12 +140,14 @@ app.enableSandbox(); app.whenReady().then(() => new BrowserWindow({width:1280,he
   const after = await counters();
   assert.equal(after.streams, 2);
   assert.deepEqual(after.turns, before.turns);
+  assert.deepEqual(await page.evaluate(() => window.navigationFixture.sideStarts), side.starts);
   assert.deepEqual(after.mutations, before.mutations);
   assert.deepEqual(errors, []);
   await page.screenshot({ path: path.join(output, 'reconnected.png') });
   await session.closeElectron(application);
   await session.writeEvidence(path.join(output, 'summary-isolation.json'), { status: 'passed', platform: process.platform, streams: after.streams,
     observers: [...new Set(after.observers)], explicitSubmissions: before.turns.length, additionalMutations: after.mutations.length - before.mutations.length,
+    sideStreams: side.streams, sideStarts: side.starts.length, sideReads: side.reads.length, interruptions: 0, sideDraftPreserved: true,
     peerReadOnly: true, draftPreserved: true, failedLocalReads: 2, localRecoveryStreams: repaired.streams,
     receivedLiveReplyAfterRepair: true, editableAfterReconnect: true });
 });

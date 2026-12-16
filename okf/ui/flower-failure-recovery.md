@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower failure recovery
 tags: [ai, flower, recovery, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -31,7 +31,11 @@ One workspace owner reconnects on transport loss, 408/429/5xx, unscoped failures
 
 Slow handshake permits authorized HTTP pages and one independent selected-window read. Fence on navigation, disposal, terminal denial or Ready. Restore interest on reconnect. Admission overrides late errors. Retain unknown commands for explicit recovery.
 
+Rebind a failed shared facts subscription internally. Refresh authorized summary pages and read receipts on existing observers without a second Ready or baseline boundary. Preserve reading queues and isolate side observers to their child. Retry transient refresh failures with bounded backoff. Fail closed on denied access.
+
 Floret rebuilds from canonical records independently of Flowersec/workspace health, retiring only affected root/child interest and payloads. Reauthorize reads. Signal `history_invalidated` for installed revisions and `503 flower_history_rebuilding` for pending reads. Permit cold readers one concurrent `reading_tail` with `committed_only`, excluding observer, revision, draft and live watermark. Prioritize live reads and discard late tails.
+
+On side conversation invalidation reread that child on the same observer. Advance the reading revision for each attempt, ignore superseded frames and preserve the draft. Never repeat the start or send command.
 
 Invalidate workspace observer only on authorized current-revision `409 flower_history_observer_unavailable`. One loader orders revisions, cancellation and retries for observations/snapshots. Warm selections may take one bounded snapshot on reconnect or 400/404/405 stream rejection, excluding denied, locked or incompatible streams. Keep window/content on failure. Retry rereads detail. Resync restores observation. Neither replays. Clear failure on validated convergence even without changes. Only admitted root observation clears retained snapshot-only status, independently of navigation, Ready or children.
 

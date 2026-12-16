@@ -46,6 +46,8 @@ func (s *Service) startFlowerRuntimeViewPump() error {
 	s.mu.Unlock()
 	go func() {
 		defer s.serviceWorkers.Done()
+		dispatch := newFlowerFactsDispatch(s)
+		defer dispatch.close()
 		recoveries := make(chan context.Context, 1)
 		recoveryDone := make(chan struct{})
 		go func() {
@@ -73,20 +75,14 @@ func (s *Service) startFlowerRuntimeViewPump() error {
 		for {
 			update, nextErr := subscription.Next(s.lifecycleCtx)
 			if nextErr == nil {
-				s.handleFlowerRuntimeUpdate(update)
+				s.reconcileFlowerRuntimeFacts(update)
+				dispatch.submit(update)
 				continue
 			}
 			subscription.Close()
 			if s.lifecycleCtx.Err() != nil {
 				return
 			}
-			s.mu.Lock()
-			s.flowerRuntimeUpdatesUnavailable = true
-			for _, subscriber := range s.flowerLiveSubscribers {
-				subscriber.closeErr = ErrFlowerLiveSync
-				closeFlowerLiveSubscriberLocked(s, subscriber, flowerLiveSubscriberCloseRuntime)
-			}
-			s.mu.Unlock()
 			if stopRecovery != nil {
 				stopRecovery()
 				stopRecovery = nil
@@ -98,13 +94,11 @@ func (s *Service) startFlowerRuntimeViewPump() error {
 			if s.log != nil {
 				s.log.Warn("ai: re-establish Floret thread updates", "overflow", errors.Is(nextErr, flruntime.ErrThreadUpdateOverflow), "invalidated", errors.Is(nextErr, flruntime.ErrThreadUpdateInvalidated))
 			}
-			// Subscription failure invalidates the workspace connection. Rebinding
-			// owns only the service subscription; LiveTransport owns browser recovery.
 			for delay := 100 * time.Millisecond; ; delay = min(2*delay, 10*time.Second) {
 				subscription, err = source.SubscribeFacts(s.lifecycleCtx)
 				if err == nil {
 					s.mu.Lock()
-					s.flowerRuntimeUpdatesUnavailable = false
+					dispatch.resetLocked()
 					s.mu.Unlock()
 					if s.log != nil {
 						s.log.Info("ai: rebound Floret thread updates")
@@ -284,7 +278,6 @@ func (s *Service) handleFlowerRuntimeUpdate(update flruntime.ThreadUpdate) {
 	if threadID == "" {
 		return
 	}
-	s.reconcileFlowerRuntimeFacts(update)
 	if s.threadsDB == nil {
 		return
 	}
@@ -295,6 +288,7 @@ func (s *Service) handleFlowerRuntimeUpdate(update flruntime.ThreadUpdate) {
 		if s.log != nil && !errors.Is(err, context.Canceled) {
 			s.log.Warn("ai: resolve Flower runtime update owner", "thread_id", logsafe.Text(threadID, 256), "error", err)
 		}
+		s.refreshFlowerFacts("")
 		return
 	}
 	s.broadcastFlowerRuntimeUpdate(endpointID, parentID, update)
@@ -314,6 +308,7 @@ func (s *Service) handleFlowerRuntimeUpdate(update flruntime.ThreadUpdate) {
 }
 
 type flowerWorkspaceStreamStatus struct {
+	observed     bool
 	turn         identity.TurnID
 	run          identity.RunID
 	kind         flruntime.TurnKind
@@ -335,44 +330,46 @@ func flowerStreamingWorkspaceStatus(update flruntime.ThreadUpdate) (flowerWorksp
 		return flowerWorkspaceStreamStatus{}, false
 	}
 	status := flowerWorkspaceStreamStatus{turn: update.TurnID, run: update.RunID, kind: facts.TurnKind, attention: facts.Attention, queued: facts.QueueCount}
-	if progress := facts.RunProgress; progress != nil {
-		if progress.Phase != flruntime.ThreadRunPhaseStreaming || progress.Retry != nil {
-			return flowerWorkspaceStreamStatus{}, false
-		}
-		status.phase = progress.Phase
-		if progress.Transport != nil {
-			status.hasTransport = true
-			status.transport = *progress.Transport
-		}
-		if progress.Request != nil {
-			status.request, status.attempt, status.epoch = progress.Request.LogicalRequestID, progress.Request.AttemptID, progress.Request.AttemptEpoch
-			status.requestStart = progress.Request.StartedAt
-			if progress.Request.FirstOutputAt != nil {
-				status.firstOutput = *progress.Request.FirstOutputAt
-			}
-		}
+	progress := facts.RunProgress
+	if progress == nil || progress.Phase != flruntime.ThreadRunPhaseStreaming || progress.Retry != nil || progress.Compaction != nil || progress.Request == nil || update.TurnID == "" || update.RunID == "" {
+		return flowerWorkspaceStreamStatus{}, false
+	}
+	status.phase = progress.Phase
+	if progress.Transport != nil {
+		status.hasTransport = true
+		status.transport = *progress.Transport
+	}
+	request := progress.Request
+	status.request, status.attempt, status.epoch = request.LogicalRequestID, request.AttemptID, request.AttemptEpoch
+	status.requestStart = request.StartedAt
+	if request.FirstOutputAt != nil {
+		status.firstOutput = *request.FirstOutputAt
 	}
 	return status, true
 }
 
-func (subscriber *flowerLiveSubscriber) coalescesWorkspaceFacts(parentID string, threadID identity.ThreadID) bool {
-	return parentID != "" || (subscriber.history.threadID == threadID.String() && subscriber.history.subscription != nil && subscriber.history.revision != 0 && subscriber.history.pending == nil)
+func (subscriber *flowerLiveSubscriber) workspaceStatus(threadID identity.ThreadID, status flowerWorkspaceStreamStatus) flowerWorkspaceStreamStatus {
+	status.observed = subscriber.history.threadID == threadID.String() && subscriber.history.subscription != nil && subscriber.history.revision != 0 && subscriber.history.pending == nil
+	return status
 }
 
 func (s *Service) needsFlowerWorkspaceFacts(endpointID, parentID string, threadID identity.ThreadID, status flowerWorkspaceStreamStatus, streaming bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !streaming && s.flowerLiveSubscribersByEndpoint[endpointID] > 0 {
-		return true
-	}
+	visibility := s.flowerRuntimeVisibilityByThread[threadID.String()]
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if !subscriber.closed && (subscriber.endpointID == endpointID || endpointID == session.LocalEnvironmentEndpoint && parentID == "" && subscriber.sharedHistoryMeta != nil) {
-			if !streaming {
-				return true
+		if subscriber.closed {
+			continue
+		}
+		if side, scoped := sideSessionFromContext(subscriber.observerContext); scoped {
+			if side.child != threadID.String() || side.storageEndpoint != endpointID {
+				continue
 			}
-			if previous, ok := subscriber.workspaceFacts[threadID]; !ok || previous != status || !subscriber.coalescesWorkspaceFacts(parentID, threadID) {
-				return true
-			}
+		} else if visibility.sideParent != "" || subscriber.endpointID != endpointID && !(endpointID == session.LocalEnvironmentEndpoint && parentID == "" && subscriber.sharedHistoryMeta != nil) {
+			continue
+		}
+		if previous, ok := subscriber.workspaceFacts[threadID]; !streaming || !ok || previous != subscriber.workspaceStatus(threadID, status) {
+			return true
 		}
 	}
 	return false
@@ -385,6 +382,7 @@ func (s *Service) broadcastFlowerRuntimeUpdate(endpointID, parentID string, upda
 	}
 	audience, ok := s.pluginEventAudience(update.ThreadID.String())
 	if !ok {
+		s.refreshFlowerFacts(endpointID)
 		return
 	}
 	sharedRoot := parentID == "" && s.sharedHistoryEvent(endpointID, update.ThreadID.String(), audience)
@@ -400,7 +398,8 @@ func (s *Service) broadcastFlowerRuntimeUpdate(endpointID, parentID string, upda
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
 		if subscriber.receivesThreadEvent(endpointID, audience, sharedRoot) {
-			if streaming && subscriber.coalescesWorkspaceFacts(parentID, update.ThreadID) {
+			if streaming {
+				status := subscriber.workspaceStatus(update.ThreadID, status)
 				if previous, ok := subscriber.workspaceFacts[update.ThreadID]; ok && previous == status {
 					continue
 				}
@@ -428,12 +427,7 @@ func (s *Service) scheduleFlowerSubagentsPatch(endpointID, parentID string) {
 		return
 	}
 	if _, exists := s.flowerSubagentRefreshPending[parentID]; !exists && len(s.flowerSubagentRefreshPending) >= 64 {
-		for _, subscriber := range s.flowerLiveSubscribers {
-			if subscriber.endpointID == endpointID {
-				subscriber.closeErr = ErrFlowerLiveSync
-				closeFlowerLiveSubscriberLocked(s, subscriber, flowerLiveSubscriberCloseSummaryRefresh)
-			}
-		}
+		s.refreshFlowerFactsLocked(endpointID)
 		return
 	}
 	s.flowerSubagentRefreshPending[parentID] = endpointID

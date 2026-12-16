@@ -230,7 +230,6 @@ type Service struct {
 	flowerLiveSubscriberSeq         uint64
 	flowerLiveSubscribersByEndpoint map[string]int
 	flowerLiveSubscribers           map[uint64]*flowerLiveSubscriber
-	flowerRuntimeUpdatesUnavailable bool
 	flowerRuntimePumpRunning        bool
 	flowerSubagentRefreshPending    map[string]string
 	flowerChildPublishMu            sync.Mutex

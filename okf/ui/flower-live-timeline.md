@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower incremental live state
 tags: [ui, flower, live, threads]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -17,7 +17,7 @@ On browser connection change refresh pending Computer controls for open root, ch
 
 Register before freezing ordered roots. Ready admits transport. Paint ≤25 summaries/page then send shared read status per authorized thread. `baseline_complete` closes membership, `viewer_baseline_complete` closes receipts even on empty Ready/page. Defer body-free workspace/account/Computer updates through baseline. Accepted detail bypasses sidebar preparation. One worker coalesces 64 dirty parents. Invalidate broken observation retaining pins. Drain cancellation without Next. HTTP retains partial pages of 25. Desktop cancels history/item POSTs. Post-baseline coalesce shared reads except command confirmation. [Adapter](../ai/floret-redeven-adapter-and-projection.md)
 
-Send first authorized active child status and lifecycle changes. Direct parents receive `child_change` with ID, scoped summary (null on removal) and published direct-child count. Coalesce per parent/child in publication order. Reconcile concurrent changes with 24-row directory pages. Maintain workspace handoff. Suppress duplicate root progress only after window text/tokens. Publish attention, attempts, cancellation and settlement. Reconnect resets status/baseline.
+Send first authorized active child status and lifecycle changes. Direct parents receive `child_change` with ID, scoped summary (null on removal) and published direct-child count. Coalesce per parent/child in publication order. Reconcile concurrent changes with 24-row directory pages. Maintain workspace handoff. Publish first streaming status and changes in observation, attention, queue, attempt, cancellation and settlement. Reading interests own text and token growth. Drain Floret facts independently of project and audience lookups. A bounded worker coalesces contiguous streaming progress per execution. Reauthorize publications and [refresh summaries in place](flower-failure-recovery.md) after overflow.
 
 Send/Latest install bounded tails. Match observer, epoch, root/child slot and reading revision for baselines/deltas. Merge other authorized metadata. Retain prior interest until correlated HTTP/stream confirmation, then drain new revision. Same-leaf handoff uses indexed ownership and archived body/order/file targets. Reuse duplicate receipt documents. Compare membership/coverage at equal versions. Only current observation confirms commands. [Send feedback](flower-turn-launcher.md#immediate-send-feedback)
 

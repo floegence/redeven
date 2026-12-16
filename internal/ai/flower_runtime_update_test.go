@@ -325,13 +325,10 @@ func TestFlowerRuntimePumpRebindsAndReconcilesMissedCleanupWithoutViews(t *testi
 	}
 	deadline := time.Now().Add(time.Second)
 	for {
-		service.mu.Lock()
-		unavailable := service.flowerRuntimeUpdatesUnavailable
-		service.mu.Unlock()
 		source.mu.Lock()
 		count, views := len(source.subscriptions), source.views
 		source.mu.Unlock()
-		if count >= 2 && !unavailable {
+		if count >= 2 {
 			if views != 0 {
 				t.Fatalf("cleanup recovery requested %d full views", views)
 			}
@@ -342,8 +339,10 @@ func TestFlowerRuntimePumpRebindsAndReconcilesMissedCleanupWithoutViews(t *testi
 		}
 		time.Sleep(time.Millisecond)
 	}
-	if frame, err := sub.Next(t.Context()); frame != nil || !errors.Is(err, ErrFlowerLiveSync) {
-		t.Fatalf("old stream remains usable: frame=%v error=%v", frame, err)
+	frame := nextFlowerLiveStreamFrame(t, sub)
+	var refreshed FlowerLiveStreamEnvelope
+	if err := json.Unmarshal(frame.Data, &refreshed); err != nil || refreshed.Kind != FlowerLiveStreamSummaryBatch || refreshed.ObserverID != sub.subscriber.observerID || len(refreshed.Summaries) != 1 || refreshed.Summaries[0].ThreadID != thread.ThreadID {
+		t.Fatalf("no authoritative refresh on original observer: %v %s", err, frame.Data)
 	}
 	reconnected, err := service.SubscribeFlowerLiveStream(t.Context(), testSendTurnMeta(), FlowerLiveStreamRequest{})
 	if err != nil {

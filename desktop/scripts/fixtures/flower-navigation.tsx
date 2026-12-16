@@ -6,6 +6,7 @@ import type { DesktopWelcomeSnapshot } from '../../src/shared/desktopLauncherIPC
 import type { RuntimeFlowerStreamEvent } from '../../src/shared/runtimeFlowerIPC';
 import type { FlowerGoal, FlowerGoalInput, FlowerHistoryRequest, FlowerRuntimeCurrentView } from '../../../internal/flower_ui/src/contracts/flowerSurfaceContracts';
 import { flowerLiveWireFixture } from '../../../internal/flower_ui/src/test/flowerLiveWireFixture';
+import { sideFirstMessageKey } from '../../../internal/flower_ui/src/sideConversation';
 import { mediaReadingView } from './flower-media-reading.mjs';
 import '../../src/welcome/index.css';
 import { INTERFACE_DENSITY_MARKDOWN } from '../../../internal/envapp/ui_src/src/ui/FlowerSurface.interfaceDensity.fixture';
@@ -18,6 +19,12 @@ declare global {
       turnRequests: unknown[];
       uploads: RuntimeFlowerAttachmentPrepareRequest[];
       streams: number;
+      sideStreams: number;
+      sideReads: FlowerHistoryRequest[];
+      sideStarts: string[];
+      refreshFacts: () => void;
+      invalidateSide: () => void;
+      completeSide: () => void;
       cancellations: number;
       prematureRequests: number;
       goalReads: number;
@@ -46,7 +53,18 @@ declare global {
 
 let snapshot = window.navigationSnapshot;
 let receive: ((value: DesktopWelcomeSnapshot) => void) | undefined;
-let receiveStream: ((event: RuntimeFlowerStreamEvent) => void) | undefined;
+const streamListeners = new Set<(event: RuntimeFlowerStreamEvent) => void>();
+const receiveStream = (event: RuntimeFlowerStreamEvent) => { for (const listener of streamListeners) listener(event); };
+let sideStreamID = '';
+let sideReadFailures = 0;
+let sideView: FlowerRuntimeCurrentView;
+const sideID = 'side-reading';
+const sideSummary = () => ({ ...thread, thread_id: sideID, title: 'Side conversation', persistent_side_threads: undefined, run_status: sideView.activity === 'active' ? 'running' : 'success',
+  turn_id: 'child-turn', run_id: 'child-run', active_run_id: sideView.activity === 'active' ? 'child-run' : '', run_progress: undefined });
+function emitStream(stream: string, message: object) {
+  for (const frame of flowerLiveWireFixture({ schema_version: 3, ...message }, crypto.randomUUID()))
+    receiveStream({ stream_id: stream, kind: 'chunk', chunk: new TextEncoder().encode('data: ' + frame.data + '\n\n') });
+}
 let receiveStreamID = '';
 let aiReady = false;
 const goalMode = new URLSearchParams(location.search).has('goal');
@@ -70,6 +88,24 @@ const unavailable = () => ({ ok: false as const, error: { code: 'AI_SERVICE_UNAV
 const fixture = window.navigationFixture = {
   turnRequests: [] as unknown[], uploads: [] as RuntimeFlowerAttachmentPrepareRequest[],
   requests: [] as string[], streams: 0, cancellations: 0, prematureRequests: 0, dispose: () => {},
+  sideStreams: 0, sideReads: [] as FlowerHistoryRequest[], sideStarts: [] as string[],
+  refreshFacts() {
+    emitStream(receiveStreamID, { kind: 'summary.batch', observer_id: readingInterest.observer_id, summaries: [peerSummary(), thread] });
+    emitStream(sideStreamID, { kind: 'summary.batch', observer_id: fixture.sideReads.at(-1)?.observer_id, summaries: [sideSummary()] });
+  },
+  invalidateSide() {
+    sideReadFailures = 2;
+    const notice = { kind: 'thread.batch', thread_id: sideID, reading_revision: fixture.sideReads.at(-1)?.reading_revision, history_invalidated: { thread_id: sideID } };
+    emitStream(sideStreamID, notice);
+    emitStream(sideStreamID, notice);
+  },
+  completeSide() {
+    sideView = { ...sideView, view_version: 2, activity: 'idle', last_outcome: 'completed', run_progress: undefined,
+      items: sideView.items?.map(row => row.kind === 'assistant' ? { ...row, text: 'Final side response.', live: false } : row) };
+    emitStream(sideStreamID, { kind: 'thread.batch', thread_id: sideID, reading_revision: fixture.sideReads.at(-1)?.reading_revision,
+      update: { thread_id: sideID, turn_id: 'child-turn', run_id: 'child-run', base_version: 1, view_version: 2,
+        reading_changed: true, reading_leaf: 'media-2', facts: { activity: 'idle', last_outcome: 'completed', queue_count: 0 } } });
+  },
   historyRequests: [] as FlowerHistoryRequest[],
   growSentReply() {
     current = { ...current, view_version: current.view_version + 1,
@@ -155,6 +191,7 @@ const fixture = window.navigationFixture = {
   },
 };
 const thread = {
+  ...(summaryIsolation ? { persistent_side_threads: 'create' } : {}),
   thread_id: 'navigation-thread', title: 'Keep this conversation', title_status: 'ready', title_generation: 1,
   model_id: 'fixture/gpt-4.1', run_status: 'idle', working_dir: '/workspace', goal: goalMode ? goal : undefined,
   created_at_unix_ms: 1, updated_at_unix_ms: 2, last_message_at_unix_ms: 2,
@@ -240,6 +277,23 @@ const settings: DesktopWelcomeRuntime['settings'] = {
       return { ok: true, data: { revision: modelPreference ? 1 : 0, model_id: modelPreference, reasoning_by_model: {} } };
     }
     if (route === 'ai/threads') return { ok: true, data: { threads: [thread] } };
+    const sidePath = 'ai/threads/navigation-thread/side';
+    if (summaryIsolation && route === sidePath) return { ok: true, data: { threads: sideView ? [sideSummary()] : [] } };
+    if (summaryIsolation && route === sidePath + '/start') {
+      const input = request.body as { client_request_id: string; question: string };
+      fixture.sideStarts.push(input.client_request_id);
+      const key = await sideFirstMessageKey(input.client_request_id);
+      sideView = { thread_id: sideID, turn_id: 'child-turn', run_id: 'child-run', view_version: 1, activity: 'active', run_progress: { phase: 'streaming' }, queue: [], interactions: [],
+        items: [{ id: 'user:' + key, ordinal: 1, kind: 'user', turn_id: 'child-turn', run_id: 'child-run', text: input.question },
+          { id: 'child-answer', ordinal: 2, kind: 'assistant', turn_id: 'child-turn', run_id: 'child-run', text: 'Side reply in progress.', live: true }] };
+      return { ok: true, data: { parent_id: thread.thread_id, child_id: sideID, first_turn_ack: { client_request_id: input.client_request_id, kind: 'start', turn_id: 'child-turn', run_id: 'child-run' } } };
+    }
+    if (summaryIsolation && route === sidePath + '/' + sideID + '/history') {
+      fixture.sideReads.push(request.body as FlowerHistoryRequest);
+      if (sideReadFailures > 0) { sideReadFailures--; return unavailableReading(); }
+      return { ok: true, data: { thread: sideSummary(), ...publishedReading(sideView) } };
+    }
+    if (summaryIsolation && route === sidePath + '/' + sideID + '/read') return { ok: true, data: { read_status: thread.read_status } };
     if (route === 'ai/storage-generation') return { ok: true, data: { storage_generation: 'a'.repeat(32) } };
     if (summaryIsolation && route === 'ai/threads/peer-thread/history' && invalidPeerSummary) return unavailableReading();
     if (summaryIsolation && route === 'ai/threads/peer-thread/history') return { ok: true, data: {
@@ -343,6 +397,12 @@ const settings: DesktopWelcomeRuntime['settings'] = {
   async cancelRuntimeFlowerAttachment() { return { ok: true, cancelled: true }; },
   subscribeRuntimeFlowerAttachmentProgress() { return () => {}; },
   async startRuntimeFlowerStream(request) {
+    if (summaryIsolation && request.path.includes('/side/' + sideID + '/stream')) {
+      sideStreamID = request.stream_id;
+      fixture.sideStreams++;
+      queueMicrotask(() => emitStream(request.stream_id, { kind: 'ready', observer_id: 'side-' + fixture.sideStreams, baseline_complete: true, summaries: [sideSummary()] }));
+      return { ok: true, status: 200, content_type: 'text/event-stream' };
+    }
     fixture.streams++;
     receiveStreamID = request.stream_id;
     if (!aiReady) { fixture.prematureRequests++; return unavailable(); }
@@ -350,7 +410,7 @@ const settings: DesktopWelcomeRuntime['settings'] = {
     return { ok: true, status: 200, content_type: 'text/event-stream' };
   },
   cancelRuntimeFlowerStream() { fixture.cancellations++; },
-  subscribeRuntimeFlowerStream(listener) { receiveStream = listener; return () => { receiveStream = undefined; }; },
+  subscribeRuntimeFlowerStream(listener) { streamListeners.add(listener); return () => { streamListeners.delete(listener); }; },
 };
 
 document.documentElement.style.setProperty('--redeven-desktop-titlebar-height', '40px');

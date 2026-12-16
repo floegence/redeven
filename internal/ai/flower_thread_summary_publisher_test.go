@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"errors"
-	"io"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -57,7 +56,7 @@ func TestFlowerThreadSummaryPublisherCoalescesDirtyThreadRequests(t *testing.T) 
 	}
 }
 
-func TestFlowerThreadSummaryPublisherFailureFencesLiveObservers(t *testing.T) {
+func TestFlowerThreadSummaryPublisherFailureRefreshesLiveObservers(t *testing.T) {
 	svc := newFlowerLiveMemoryTestService()
 	meta := flowerLiveMemoryTestMeta("env_summary_failure")
 	subscription, err := svc.SubscribeFlowerLiveStream(t.Context(), &meta, FlowerLiveStreamRequest{})
@@ -78,7 +77,7 @@ func TestFlowerThreadSummaryPublisherFailureFencesLiveObservers(t *testing.T) {
 			if endpointID != meta.EndpointID || threadID != "thread_summary_failure" || publishErr == nil {
 				t.Errorf("failure=(%q, %q, %v)", endpointID, threadID, publishErr)
 			}
-			svc.fenceFlowerLiveEndpoint(endpointID)
+			svc.handleCanonicalThreadSummaryFailure(endpointID, threadID, publishErr)
 			close(failureHandled)
 		},
 	)
@@ -90,9 +89,7 @@ func TestFlowerThreadSummaryPublisherFailureFencesLiveObservers(t *testing.T) {
 		t.Fatal("canonical summary failure was not handled")
 	}
 
-	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-	defer cancel()
-	if frame, nextErr := subscription.Next(ctx); !errors.Is(nextErr, io.EOF) || frame != nil {
-		t.Fatalf("fenced observer frame=%#v error=%v, want EOF", frame, nextErr)
+	if page := nextFlowerLiveStreamFrame(t, subscription); page.Kind != FlowerLiveStreamSummaryBatch {
+		t.Fatalf("missing refresh: %v", page.Kind)
 	}
 }

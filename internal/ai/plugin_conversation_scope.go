@@ -95,9 +95,11 @@ type flowerEventAudience struct {
 }
 
 func (s *Service) pluginEventAudience(threadID string) (flowerEventAudience, bool) {
+	ctx, cancel := context.WithTimeout(ctxOrBackground(s.lifecycleCtx), s.persistTimeout())
+	defer cancel()
 	var audience flowerEventAudience
 	if s.threadsDB != nil {
-		_, _, visibility, err := s.flowerRuntimeRoute(context.Background(), threadID)
+		_, _, visibility, err := s.flowerRuntimeRoute(ctx, threadID)
 		if err != nil || visibility.namespace == "" {
 			return audience, false
 		}
@@ -109,14 +111,14 @@ func (s *Service) pluginEventAudience(threadID string) (flowerEventAudience, boo
 	if s.projectThreads != nil {
 		ids := []string{threadID}
 		if s.threadsDB != nil {
-			root, err := s.threadsDB.OwnerRoot(context.Background(), threadID)
+			root, err := s.threadsDB.OwnerRoot(ctx, threadID)
 			if err == nil && root != threadID {
 				ids = append(ids, root)
 			} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return audience, false
 			}
 		}
-		assignments, err := s.projectThreads.ThreadAssignments(context.Background(), ids)
+		assignments, err := s.projectThreads.ThreadAssignments(ctx, ids)
 		if err != nil {
 			return audience, false
 		}
@@ -131,7 +133,7 @@ func (s *Service) pluginEventAudience(threadID string) (flowerEventAudience, boo
 		}
 		if audience.projectID == "" && s.automation != nil {
 			for _, id := range ids {
-				owner, _, err := s.automation.AnyThread(context.Background(), id)
+				owner, _, err := s.automation.AnyThread(ctx, id)
 				if errors.Is(err, automation.ErrNotFound) {
 					continue
 				}
@@ -148,7 +150,7 @@ func (s *Service) pluginEventAudience(threadID string) (flowerEventAudience, boo
 			}
 		}
 	}
-	b, c, err := s.pluginThreadOwner(context.Background(), threadID)
+	b, c, err := s.pluginThreadOwner(ctx, threadID)
 	if errors.Is(err, pluginflower.ErrUnavailable) {
 		return audience, true
 	}

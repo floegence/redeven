@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"strings"
 	"sync"
@@ -1028,7 +1027,7 @@ func TestFlowerWorkspaceSummaryFrameContainsSnapshotNotProjectionEvent(t *testin
 	}
 }
 
-func TestFlowerLiveSummaryFailureReconnectsToCanonicalBaseline(t *testing.T) {
+func TestFlowerLiveSummaryFailureRefreshesOnSameObserver(t *testing.T) {
 	ctx := context.Background()
 	svc := newSendTurnTestService(t)
 	meta := &session.Meta{
@@ -1048,35 +1047,19 @@ func TestFlowerLiveSummaryFailureReconnectsToCanonicalBaseline(t *testing.T) {
 		t.Fatalf("ready kind=%q", ready.Kind)
 	}
 
+	defer subscription.Close()
+	assertFlowerViewerReadBaseline(t, subscription, thread.ThreadID)
 	svc.handleCanonicalThreadSummaryFailure(meta.EndpointID, thread.ThreadID, errors.New("summary read failed"))
-	nextCtx, cancelNext := context.WithTimeout(ctx, time.Second)
-	defer cancelNext()
-	if frame, nextErr := subscription.Next(nextCtx); !errors.Is(nextErr, io.EOF) || frame != nil {
-		t.Fatalf("fenced subscription frame=%#v error=%v, want EOF", frame, nextErr)
-	}
-
-	reconnected, err := svc.SubscribeFlowerLiveStream(ctx, meta, FlowerLiveStreamRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reconnected.Close()
-	ready := nextFlowerLiveStreamFrame(t, reconnected)
+	page := nextFlowerLiveStreamFrame(t, subscription)
 	var envelope FlowerLiveStreamEnvelope
-	if err := json.Unmarshal(ready.Data, &envelope); err != nil {
-		t.Fatal(err)
-	}
-	if ready.Kind != FlowerLiveStreamReady {
-		t.Fatal("missing immediate ready")
-	}
-	page := nextFlowerLiveStreamFrame(t, reconnected)
 	if err := json.Unmarshal(page.Data, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	if page.Kind != FlowerLiveStreamSummaryBatch || len(envelope.Summaries) != 1 {
-		t.Fatalf("reconnected baseline=%s", ready.Data)
+	if page.Kind != FlowerLiveStreamSummaryBatch || len(envelope.Summaries) != 1 || envelope.ObserverID != subscription.subscriber.observerID || envelope.BaselineComplete != nil {
+		t.Fatalf("unexpected refresh=%s", page.Data)
 	}
 	if got := envelope.Summaries[0]; got.ThreadID != thread.ThreadID || got.Title != "Canonical reconnect title" || got.TitleStatus != string(flruntime.ThreadTitleStatusReady) {
-		t.Fatalf("reconnected canonical summary=%#v", got)
+		t.Fatalf("refreshed canonical summary=%#v", got)
 	}
 }
 

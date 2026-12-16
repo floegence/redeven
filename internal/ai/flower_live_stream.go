@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -329,6 +330,8 @@ type flowerLiveSubscriber struct {
 	mediaBytes           int
 	initializing         bool
 	baselineReading      bool
+	factsRefreshPending  bool
+	refreshingFacts      bool
 	initial              []*flowerLiveEncodedBatch
 	covered              map[flowerLiveRoute]uint64
 	pressureLoggedAt     time.Time
@@ -434,10 +437,6 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 		sharedWrite = s.writesSharedWorkspace(ctx, meta) && s.writesSharedWorkspace(ctx, live)
 	}
 	s.mu.Lock()
-	if s.flowerRuntimeUpdatesUnavailable {
-		s.mu.Unlock()
-		return nil, ErrFlowerLiveSync
-	}
 	if s.flowerLiveSubscribersByEndpoint == nil {
 		s.flowerLiveSubscribersByEndpoint = make(map[string]int)
 	}
@@ -475,9 +474,7 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	s.mu.Unlock()
 
 	if s.threadsDB != nil {
-		plugin, _ := pluginScope(observerContext)
-		project, _ := projectThreadScope(observerContext)
-		scope := sidebarPageScope{endpoint: endpointID, namespace: meta.NamespacePublicID, user: meta.UserPublicID, channel: meta.ChannelID, plugin: plugin, project: project, sharedLocal: sharedMeta != nil}
+		scope := subscriber.sidebarScope()
 		var settings []threadstore.ThreadSettings
 		var next *sidebarPageSnapshot
 		var err error
@@ -537,6 +534,12 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	return subscription, nil
 }
 
+func (subscriber *flowerLiveSubscriber) sidebarScope() sidebarPageScope {
+	plugin, _ := pluginScope(subscriber.observerContext)
+	project, _ := projectThreadScope(subscriber.observerContext)
+	return sidebarPageScope{endpoint: subscriber.endpointID, namespace: subscriber.namespacePublicID, user: subscriber.userPublicID, channel: subscriber.channelID, plugin: plugin, project: project, sharedLocal: subscriber.sharedHistoryMeta != nil}
+}
+
 // Each page is read only after the previous page drains. Concurrent events stay
 // behind the baseline, preserving the subscription-before-snapshot boundary
 // without retaining or waiting for every historical summary before ready.
@@ -565,6 +568,14 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 	count := min(len(subscriber.baselineThreadIDs), flowerLiveBaselinePageLimit)
 	ids := append([]string(nil), subscriber.baselineThreadIDs[:count]...)
 	next := subscriber.baselineNext
+	refresh := subscriber.refreshingFacts
+	if refresh && next == nil {
+		if side, scoped := sideSessionFromContext(ctx); scoped {
+			ids = []string{side.child}
+		} else {
+			next = &sidebarPageSnapshot{scope: subscriber.sidebarScope()}
+		}
+	}
 	complete := next == nil
 	s.mu.Unlock()
 	if s.threadsDB != nil {
@@ -594,7 +605,7 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 		if err != nil {
 			return err
 		}
-		if count == 0 && next != nil {
+		if len(ids) == 0 && next != nil {
 			settings, next, err = s.sidebarSettingsPage(ctx, *next, flowerLiveBaselinePageLimit)
 			if err != nil {
 				return err
@@ -608,8 +619,12 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 		summaries = page.Threads
 	}
 	readState := s.ThreadReadState()
+	var boundary *bool
+	if !refresh {
+		boundary = &complete
+	}
 	batches := []*flowerLiveEncodedBatch{newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{
-		SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamSummaryBatch, Summaries: summaries, ObserverID: subscriber.observerID, BaselineComplete: &complete, ViewerBaselineComplete: complete && (len(summaries) == 0 || readState == nil),
+		SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamSummaryBatch, Summaries: summaries, ObserverID: subscriber.observerID, BaselineComplete: boundary, ViewerBaselineComplete: !refresh && complete && (len(summaries) == 0 || readState == nil),
 	})}
 	if readState != nil {
 		records, err := readFlowerCatalogRecords(ctx, readState, summaries)
@@ -619,7 +634,7 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 		for index, summary := range summaries {
 			seen := records[summary.ThreadID].LastSeenActivityRevision
 			status := FlowerReadStatus(summary.FlowerActivity.ActivityRevision, seen)
-			batches = append(batches, newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamViewerReadState, ThreadID: summary.ThreadID, ReadStatus: &status, ViewerBaselineComplete: complete && index == len(summaries)-1}))
+			batches = append(batches, newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamViewerReadState, ThreadID: summary.ThreadID, ReadStatus: &status, ViewerBaselineComplete: !refresh && complete && index == len(summaries)-1}))
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -648,6 +663,7 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 	subscriber.baselineThreadIDs = nil
 	subscriber.baselineNext = next
 	if complete {
+		subscriber.refreshingFacts = false
 		finalizeFlowerLiveSubscriberInitializationLocked(s, subscriber)
 	}
 	return nil
@@ -1476,20 +1492,17 @@ func closeFlowerLiveSubscriberLocked(service *Service, subscriber *flowerLiveSub
 	wakeFlowerLiveSubscriberLocked(subscriber)
 }
 
-func (service *Service) fenceFlowerLiveEndpoint(endpointID string) {
-	if service == nil {
-		return
-	}
-	endpointID = strings.TrimSpace(endpointID)
-	if endpointID == "" {
-		return
-	}
+func (service *Service) refreshFlowerFacts(endpointID string) {
 	service.mu.Lock()
 	defer service.mu.Unlock()
+	service.refreshFlowerFactsLocked(endpointID)
+}
+
+func (service *Service) refreshFlowerFactsLocked(endpointID string) {
 	for _, subscriber := range service.flowerLiveSubscribers {
 		side, scoped := sideSessionFromContext(subscriber.observerContext)
-		if subscriber.endpointID == endpointID || endpointID == session.LocalEnvironmentEndpoint && subscriber.sharedHistoryMeta != nil || scoped && side.storageEndpoint == endpointID {
-			closeFlowerLiveSubscriberLocked(service, subscriber, flowerLiveSubscriberCloseSummaryRefresh)
+		if endpointID == "" || subscriber.endpointID == endpointID || endpointID == session.LocalEnvironmentEndpoint && subscriber.sharedHistoryMeta != nil || scoped && side.storageEndpoint == endpointID {
+			subscriber.requestFactsRefreshLocked(service)
 		}
 	}
 }
@@ -1550,13 +1563,18 @@ func (s *FlowerLiveStreamSubscription) Next(ctx context.Context) (*FlowerLiveStr
 			return nil, io.EOF
 		}
 		if subscriber.active == nil {
+			if subscriber.factsRefreshPending && !subscriber.initializing && !subscriber.baselineReading && len(subscriber.initial) == 0 {
+				subscriber.factsRefreshPending = false
+				subscriber.refreshingFacts = true
+				subscriber.initializing = true
+			}
 			// Lifecycle work always wins over optional lossy media.
 			if len(subscriber.initial) > 0 {
 				subscriber.active = subscriber.initial[0]
 				subscriber.initial[0] = nil
 				subscriber.initial = subscriber.initial[1:]
 				subscriber.activeAccounted = true
-			} else if subscriber.initializing && (len(subscriber.baselineThreadIDs) > 0 || subscriber.baselineNext != nil) {
+			} else if subscriber.initializing && (subscriber.refreshingFacts || len(subscriber.baselineThreadIDs) > 0 || subscriber.baselineNext != nil) {
 				// Detail baselines are delivered over their request. Their matching live
 				// updates must not wait for unrelated sidebar histories to finish.
 				for index, candidate := range subscriber.queue {
@@ -1698,7 +1716,21 @@ func (s *Service) flowerLiveSubscriberCount(endpointID string) int {
 // prior page drains. Closing the observer cancels storage and releases its slot.
 func (s *FlowerLiveStreamSubscription) readBaselinePage() {
 	defer s.service.serviceWorkers.Done()
-	err := s.loadBaselinePage(s.subscriber.observerContext)
+	var err error
+	for delay := 100 * time.Millisecond; ; delay = min(delay*2, 5*time.Second) {
+		err = s.loadBaselinePage(s.subscriber.observerContext)
+		s.service.mu.Lock()
+		retry := s.subscriber.refreshingFacts && !s.subscriber.closed && err != nil && !errors.Is(err, errReadPermissionDenied) && !errors.Is(err, ErrFlowerLiveSync) && !errors.Is(err, sql.ErrNoRows) && !errors.Is(err, context.Canceled)
+		s.service.mu.Unlock()
+		if !retry {
+			break
+		}
+		select {
+		case <-s.subscriber.observerContext.Done():
+			return
+		case <-time.After(delay):
+		}
+	}
 	s.service.mu.Lock()
 	defer s.service.mu.Unlock()
 	subscriber := s.subscriber

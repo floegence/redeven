@@ -2,6 +2,7 @@ import { batch } from 'solid-js';
 import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentView, FlowerThreadSnapshot, FlowerThreadView } from './contracts/flowerSurfaceContracts';
 import type { ReadingPage } from './flowerReadingDocument';
 import { createFlowerPresentationQueue } from './flowerPresentationQueue';
+import { historyTransportRead, recoverHistoryRead } from './historyReadRecovery';
 import { createLiveTransport } from './liveTransport';
 import { applyFlowerRuntimeCurrentView } from './runtimeCurrentView';
 import type { SideConversationAdapter } from './sideConversation';
@@ -38,9 +39,18 @@ export function observeSideConversation(api: SideConversationAdapter, parent: st
     if (detail && page) { opening = page; openingActivityRevision = thread.read_status.snapshot.activity_revision; }
     show(!detail, result.reading);
   });
-  const read = async (target: ThreadObservation) => {
+  const read = async (initial: ThreadObservation) => {
     const signal = attempt;
-    const view = await api.open(parent, child, {reading_tail:true,observer_id:target.observerID,reading_revision:target.revision},signal);
+    let target = initial;
+    const view = await recoverHistoryRead(retry => {
+      if (retry) {
+        target = {...target, revision: target.revision + 1};
+        observer = target;
+      }
+      return historyTransportRead(() => api.open(parent, child, {
+        reading_tail: true, observer_id: target.observerID, reading_revision: target.revision,
+      }, signal), signal);
+    }, signal);
     if (signal.aborted || observer !== target) return;
     if (view.thread.thread_id !== child || view.current.thread_id !== child) throw Object.assign(new Error('Invalid side conversation identity.'), {status: 409});
     receive(view.thread, view.current, true);
@@ -56,8 +66,13 @@ export function observeSideConversation(api: SideConversationAdapter, parent: st
     if (!observer || observer.epoch !== epoch) return;
     if (frame.kind === 'summary.batch') { cache = cache.replaceSummaries(frame.summaries ?? []); show(); return; }
     if (frame.kind === 'viewer.read_state' && frame.read_status) { cache = cache.applyReadStatus(child, frame.read_status); show(); return; }
-    if (frame.history_invalidated?.thread_id === child) throw new Error('Side history observation was invalidated.');
-    if (frame.facts_only || frame.reading_revision !== observer.revision || frame.thread_id !== child) return;
+    if (frame.facts_only || frame.reading_revision !== observer.revision) return;
+    if (frame.history_invalidated) {
+      observer = {...observer, revision: observer.revision + 1};
+      requested = observer;
+      return;
+    }
+    if (frame.thread_id !== child) return;
     if (frame.current) {
       const next = frame.window ? {...frame.current, window:frame.window} : frame.current;
       if (cache.matchesObservedBaseline(next, observer)) return;
@@ -94,8 +109,9 @@ export function observeSideConversation(api: SideConversationAdapter, parent: st
       // Reject foreign frames before they can be coalesced with local growth.
       if (frame.thread_id && frame.thread_id !== child || frame.current && frame.current.thread_id !== child
         || frame.update && frame.update.thread_id !== child || frame.summaries?.some(row => row.thread_id !== child)
+        || frame.history_invalidated && (frame.history_invalidated.thread_id !== child || frame.history_invalidated.parent_thread_id)
         || frame.subagent_current || frame.subagent_update) throw Object.assign(new Error('Unexpected side conversation observation.'), {status: 409});
-      const barrier = frame.kind === 'ready' || Boolean(frame.update?.reading_changed);
+      const barrier = frame.kind === 'ready' || Boolean(frame.update?.reading_changed || frame.history_invalidated);
       const capacity = frames.receive(frame, epoch, barrier);
       if (!barrier) return capacity;
       // Install an exact observation before consuming frames for its revision.

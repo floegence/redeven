@@ -121,8 +121,12 @@ func TestFlowerObservedRootDeliversChangedWorkspaceStatus(t *testing.T) {
 		if got := drain(reader); got != expected {
 			t.Fatalf("observed root version %d: got %d workspace notifications, want %d", version, got, expected)
 		}
-		if got := drain(background); got != 1 {
-			t.Fatalf("background root version %d: got %d workspace notifications, want one", version, got)
+		wantBackground := 0
+		if version == 1 || version >= 3 && version <= 5 {
+			wantBackground = 1
+		}
+		if got := drain(background); got != wantBackground {
+			t.Fatalf("background root version %d: got %d workspace notifications, want %d", version, got, wantBackground)
 		}
 	}
 	check(1, 1)
