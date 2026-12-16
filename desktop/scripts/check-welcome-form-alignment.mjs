@@ -132,6 +132,14 @@ try {
     const originalPicker = await picker.elementHandle();
     const advanced = dialog.getByRole('button', { name: i18n.t('sshSettings.advanced'), exact: true });
     const submit = dialog.getByRole('button', { name: i18n.t('connectionDialog.addEnvironment'), exact: true });
+    await page.evaluate(() => {
+      const launcher = window.redevenDesktopLauncher;
+      const load = launcher.getSSHConfigHosts;
+      launcher.getSSHConfigHosts = async () => {
+        launcher.getSSHConfigHosts = load;
+        throw new Error('Fixture SSH configuration unavailable');
+      };
+    });
     for (const kind of ['sshHost', 'sshContainer']) {
       await dialog.getByRole('radio', { name: i18n.t(`connectionDialog.${kind}`), exact: true }).click();
       const input = page.locator(kind === 'sshHost' ? '#ssh-settings-ssh_destination' : '#environment-ssh-destination');
@@ -144,6 +152,11 @@ try {
       assert.equal(await dialog.getByRole('switch').count(), 0, name);
       if (kind === 'sshHost') {
         await input.fill('manual-target');
+        assert.equal(await input.getAttribute('aria-expanded'), 'false', 'A failed alias lookup must not intercept manual input');
+        await dialog.locator('.ssh-destination-combobox [data-floe-status-indicator] button').click();
+        await page.locator('[data-floe-status-details]').getByRole('button', { name: i18n.t('common.retry'), exact: true }).click();
+        await page.waitForFunction(() => document.activeElement?.id === 'ssh-settings-ssh_destination');
+        assert.equal(await input.inputValue(), 'manual-target');
         assert.equal(await input.getAttribute('aria-expanded'), 'false', 'Free text must leave the next field accessible');
         await dialog.locator('#ssh-settings-auth_mode').click();
         await page.getByRole('option', { name: i18n.t('sshSettings.password'), exact: true }).click();

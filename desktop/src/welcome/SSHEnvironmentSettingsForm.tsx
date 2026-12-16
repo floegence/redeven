@@ -304,7 +304,7 @@ export function SSHSettingsFields(props: SSHSettingsFieldsProps) {
           loading={props.sshConfigHostsLoading}
           loadError={props.sshConfigHostsLoadError}
           autofocus={false}
-          focusOnDialogOpen={creating}
+          creating={creating}
           {...inputA11y('ssh_destination', !creating)}
           onInput={(value) => props.updateField('ssh_destination', value)}
           onSelectHost={(host) => {

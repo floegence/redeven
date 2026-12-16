@@ -13352,7 +13352,7 @@ function ConnectionTargetFields(props: ConnectionDialogProps) {
                   loading={props.sshConfigHostsLoading}
                   loadError={props.sshConfigHostsLoadError}
                   autofocus={false}
-                  focusOnDialogOpen={creating}
+                  creating={creating}
                   aria-invalid={props.fieldErrors.ssh_destination ? true : undefined}
                   aria-describedby={props.fieldErrors.ssh_destination ? 'environment-ssh-error' : undefined}
                   class={props.fieldErrors.ssh_destination && 'border-destructive ring-1 ring-destructive/20'}

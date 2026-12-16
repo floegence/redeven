@@ -1,4 +1,4 @@
-import { FeedbackIndicator, Button, Input, Tag } from '@floegence/floe-webapp-core/ui';
+import { FeedbackIndicator, type FeedbackIndicatorEntry, Button, Input, Tag } from '@floegence/floe-webapp-core/ui';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
 import { AlertCircle, Refresh } from '@floegence/floe-webapp-core/icons';
@@ -25,7 +25,7 @@ export type SSHDestinationComboboxProps = Readonly<{
   loading: boolean;
   loadError: boolean;
   autofocus: boolean;
-  focusOnDialogOpen?: boolean;
+  creating?: boolean;
   class?: string;
   'aria-invalid'?: true;
   'aria-describedby'?: string;
@@ -43,8 +43,17 @@ export function SSHDestinationCombobox(props: SSHDestinationComboboxProps) {
   let optionsRef: HTMLDivElement | undefined;
 
   const filteredHosts = createMemo(() => filterAndRankSSHConfigHosts(props.hosts, props.value));
-  const menuVisible = () => open() && (filteredHosts().length > 0 || props.loadError || !props.focusOnDialogOpen);
-  const showFeedback = () => props.hosts.length > 0 && props.loadError && !props.loading;
+  const menuVisible = () => open() && (!props.creating || filteredHosts().length > 0);
+  // Keep retry available without an empty popup intercepting manual entry.
+  const feedback = createMemo<FeedbackIndicatorEntry[]>(() => {
+    if (!props.loadError || props.loading || (!props.creating && !props.hosts.length)) return [];
+    return [{
+      id: 'ssh-config',
+      severity: 'error',
+      summary: props.i18n.t('connectionDialog.sshConfigLoadFailed'),
+      actions: <Button size="sm" variant="outline" onClick={props.onRetry}>{props.i18n.t('common.retry')}</Button>,
+    }];
+  });
   const showEmptyState = createMemo(() => (
     !props.loading && (!props.loadError || props.hosts.length > 0)
   ));
@@ -132,7 +141,7 @@ export function SSHDestinationCombobox(props: SSHDestinationComboboxProps) {
           props.onInput(event.currentTarget.value);
           openMenu();
         }}
-        onFocus={() => { if (!props.focusOnDialogOpen) openMenu(); }}
+        onFocus={() => { if (!props.creating) openMenu(); }}
         onClick={openMenu}
         onKeyDown={(event) => {
           if (event.isComposing) return;
@@ -168,8 +177,8 @@ export function SSHDestinationCombobox(props: SSHDestinationComboboxProps) {
         class={cn('w-full', props.class)}
         spellcheck={false}
         autofocus={props.autofocus}
-        data-floe-autofocus={props.focusOnDialogOpen || undefined}
-        aria-required={props.focusOnDialogOpen || undefined}
+        data-floe-autofocus={props.creating || undefined}
+        aria-required={props.creating || undefined}
         role="combobox"
         aria-expanded={menuVisible() ? 'true' : 'false'}
         aria-controls={optionsID()}
@@ -180,7 +189,13 @@ export function SSHDestinationCombobox(props: SSHDestinationComboboxProps) {
         aria-busy={props.loading ? 'true' : 'false'}
       />
       <div class="pointer-events-none absolute inset-y-0 right-0.5 flex items-center">
-        <FeedbackIndicator class={showFeedback() ? 'pointer-events-auto' : undefined} label={props.i18n.t('connectionDialog.sshConfigLoadFailed')} closeLabel={props.i18n.t('common.close')} restoreFocus={() => rootRef?.querySelector('input') ?? undefined} entries={showFeedback() ? [{ id: 'ssh-config', severity: 'error', summary: props.i18n.t('connectionDialog.sshConfigLoadFailed'), actions: <Button size="sm" variant="outline" onClick={props.onRetry}>{props.i18n.t('common.retry')}</Button> }] : []} />
+        <FeedbackIndicator
+          class={feedback().length ? 'pointer-events-auto' : undefined}
+          label={props.i18n.t('connectionDialog.sshConfigLoadFailed')}
+          closeLabel={props.i18n.t('common.close')}
+          restoreFocus={() => rootRef?.querySelector('input') ?? undefined}
+          entries={feedback()}
+        />
         <Show when={props.loading}>
           <span class="pointer-events-none absolute inset-0 grid place-items-center text-muted-foreground" role="status">
             <WelcomeActivity />
