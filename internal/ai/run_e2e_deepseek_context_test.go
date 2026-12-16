@@ -27,7 +27,8 @@ import (
 
 type deepSeekContextObservation struct {
 	SurfaceHash             string
-	SummarySurfaceHash      string
+	SampleSurfaceHash       string
+	ToolChoiceHash          string
 	NativeOutputHashes      []string `json:"native_output_hashes,omitempty"`
 	ToolCount               int
 	ToolChoiceNone          bool
@@ -42,6 +43,9 @@ type deepSeekContextObservation struct {
 	ReportedModel           string   `json:"reported_model,omitempty"`
 	ReasoningTokens         int64
 	ElapsedMS               int64
+	FirstTextMS             int64
+	TextBytes               int
+	StartedMS               int64
 	TransportError          string
 	HTTPStatus              int
 	MaxOutputTokens         int
@@ -151,24 +155,21 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 	if decoder.Decode(&surface) != nil {
 		return nil
 	}
-	for _, key := range []string{"input", "messages", "max_output_tokens", "max_tokens", "max_completion_tokens", "stream"} {
+	for _, key := range []string{"input", "messages", "max_output_tokens", "max_tokens", "max_completion_tokens"} {
 		delete(surface, key)
 	}
 	normalized, _ := json.Marshal(surface)
 	observation.SurfaceHash = sha256Hex(normalized)
 	observation.ToolCount = len(envelope.Tools)
 	observation.ToolChoiceNone = surface["tool_choice"] == "none"
-	// The writer uses an independent reasoning effort. All declarations,
-	// search includes, cache routing and other input settings remain protected.
-	delete(surface, "tool_choice")
-	if reasoning, ok := surface["reasoning"].(map[string]any); ok {
-		delete(reasoning, "effort")
-		if len(reasoning) == 0 {
-			delete(surface, "reasoning")
-		}
+	if choice, present := surface["tool_choice"]; present {
+		encoded, _ := json.Marshal(choice)
+		observation.ToolChoiceHash = sha256Hex(encoded)
 	}
+	// Composer prediction alone has a separate tool selection contract.
+	delete(surface, "tool_choice")
 	normalized, _ = json.Marshal(surface)
-	observation.SummarySurfaceHash = sha256Hex(normalized)
+	observation.SampleSurfaceHash = sha256Hex(normalized)
 	toolNamesByCallID := make(map[string]string)
 	toolResultCallIDs := make([]string, 0, 2)
 	for messageIndex, message := range envelope.Messages {

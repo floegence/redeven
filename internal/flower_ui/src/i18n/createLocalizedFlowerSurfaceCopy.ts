@@ -570,6 +570,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
         contextBudgetInvalid: t(i18n, k('chat.runErrorContextBudgetInvalid')),
         contextFixedOverhead: t(i18n, k('chat.runErrorContextFixedOverhead')),
         contextCompactionLimit: t(i18n, k('chat.runErrorContextCompactionLimit')),
+        compactionHostedToolsConflict: t(i18n, k('chat.runErrorCompactionHostedToolsConflict')),
 
         providerAuthFailed: t(i18n, k('chat.runErrorProviderAuthFailed')),
         providerMissingKey: t(i18n, k('chat.runErrorProviderMissingKey')),

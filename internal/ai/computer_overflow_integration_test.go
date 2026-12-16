@@ -50,7 +50,8 @@ func testComputerDeepSeekImageOverflow(t *testing.T, longHistory bool) {
 				}
 			}
 		}
-		if body.Choice == "none" && len(body.Tools) < 20 {
+		summary := len(body.Input) > 0 && strings.Contains(string(body.Input[len(body.Input)-1]["content"]), "You are a context compaction writer.")
+		if summary && (len(body.Tools) < 20 || body.Choice != "auto") {
 			t.Error("summary dropped production tool declarations")
 		}
 		if len(body.Tools) > 0 && images > 3 {
@@ -61,7 +62,7 @@ func testComputerDeepSeekImageOverflow(t *testing.T, longHistory bool) {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		flusher := w.(http.Flusher)
-		if body.Choice == "auto" && calls.Load() < 8 {
+		if !summary && body.Choice == "auto" && calls.Load() < 8 {
 			if len(body.Tools) < 20 {
 				t.Error("qualification did not use the production registry")
 			}
@@ -79,7 +80,7 @@ func testComputerDeepSeekImageOverflow(t *testing.T, longHistory bool) {
 			return
 		}
 		text := "Visual task progress retained."
-		if body.Choice == "none" {
+		if summary {
 			text = "# Context Compaction Summary\nschema: floret.compaction.summary.v1\n## Completed Work\n" + text
 		}
 		writeDeepSeekIntegrationNaturalResponse(w, flusher, "done", text)

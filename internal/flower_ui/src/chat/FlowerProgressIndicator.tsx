@@ -105,7 +105,7 @@ export const FlowerProgressIndicator: Component<FlowerProgressIndicatorProps> = 
     const labels = props.compactionCopy;
     if (!progress || !labels) return [];
     return [
-      progress.batch ? labels.batch(progress.batch) : '',
+      progress.batch && progress.batch > 1 ? labels.batch(progress.batch) : '',
       progress.first_text_ms ? labels.summaryFirstText(Math.ceil(progress.first_text_ms / 100) / 10) : '',
       progress.retries ? [labels.summaryRetries(progress.retries), retryReason(labels, progress.retry_reason)].filter(Boolean).join(' · ') : '',
     ].filter(Boolean);

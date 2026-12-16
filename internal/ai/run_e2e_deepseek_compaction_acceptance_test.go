@@ -84,12 +84,20 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 				recorder.markers = append(recorder.markers, prefixNewPermit)
 			}
 			longSummary := scenario == "long_native_summary"
+			sized := longSummary && os.Getenv("REDEVEN_FLOWER_PREFIX_SIZED") == "1"
+			minimum := int64(longSummaryMinimumInput)
+			chunkRepeats := 113
+			if sized && selected.Type == "openai" {
+				minimum = 160_000
+				chunkRepeats = 100
+			}
 			measureRecall := prefixLane && (longSummary || scenario == "automatic_configured_window") && os.Getenv("REDEVEN_FLOWER_PREFIX_RECALL") == "1"
 			if measureRecall {
 				recorder.markers = append(recorder.markers, prefixRecallValues...)
 			}
 			localSurface := prefixLane && (sharedGenerations || strings.HasPrefix(scenario, "manual_") && scenario != "manual_configured_surface")
-			if localSurface {
+			localTools := prefixLane && scenario != "hosted_conflict"
+			if localTools {
 				enabled := false
 				effective.WebSearchEnabled = &enabled
 			}
@@ -140,8 +148,8 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 				}
 			}
 			if prefixLane {
-				report["local_tools_only_fixture"] = localSurface
-				report["configuration_fingerprint"] = sha256Hex([]byte(fmt.Sprintf("%s/%s/%s/%d/%d/%v/%v", config.ModelCatalogIdentity(selected, key), selected.Type, effective.EffectiveWireModelName(), effective.EffectiveInputWindowTokens(), effective.MaxOutputTokens, localSurface, report["shared_reasoning"])))
+				report["local_tools_only_fixture"] = localTools
+				report["configuration_fingerprint"] = sha256Hex([]byte(fmt.Sprintf("%s/%s/%s/%d/%d/%v/%v", config.ModelCatalogIdentity(selected, key), selected.Type, effective.EffectiveWireModelName(), effective.EffectiveInputWindowTokens(), effective.MaxOutputTokens, localTools, report["shared_reasoning"])))
 			}
 			defer func() {
 				records := recorder.snapshot()
@@ -253,7 +261,12 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 				}
 				ballast := deepSeekQualificationBallast(round)
 				if longSummary {
-					ballast = prefixLongInput(round, 46, prefixDisposablePrompt)
+					// Leave one full small turn for the uncompressed tail on both routes.
+					repeats := 46
+					if sized && previous.InputTokens < minimum+8_000 {
+						repeats = chunkRepeats
+					}
+					ballast = prefixLongInput(round, repeats, prefixDisposablePrompt)
 				}
 				detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, fmt.Sprintf("pressure-%02d", round), ballast, turn)
 				if scenario == "automatic_explicit_output" && lastDeepSeekMain(t, recorder).MaxOutputTokens != 76000 {
@@ -265,7 +278,11 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 					before = previous
 					break
 				}
-				if longSummary && usage.InputTokens >= longSummaryMinimumInput+48_000 {
+				ready := usage.InputTokens >= longSummaryMinimumInput+48_000
+				if sized {
+					ready = previous.InputTokens >= minimum+8_000
+				}
+				if longSummary && ready {
 					detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "long-history-tail", RunInput{Text: "The synthetic recall test does not require work or tools. Discard disposable IDs in a future summary, but preserve all durable facts. Now reply exactly ACK without starting a goal."})
 					break
 				}
@@ -275,6 +292,44 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			}
 			if !automatic {
 				before = lastDeepSeekMain(t, recorder)
+				if scenario == "hosted_conflict" {
+					if before.NativeSearchTools == 0 {
+						t.Fatal("expected native search in the configured ordinary request")
+					}
+					count, items := len(recorder.snapshot()), len(detail.Current.Items)
+					view, err := svc.CompactThreadContext(ctx, meta, threadID, CompactThreadContextRequest{StorageGeneration: svc.storageGeneration, ClientRequestID: "hosted-conflict"})
+					if err != nil {
+						t.Fatal(err)
+					}
+					failed := waitForDeepSeekAskUserDetail(t, ctx, svc, meta, threadID, func(d *FlowerThreadDetail) bool {
+						return d.Current.TurnID == view.TurnID && d.Current.Activity == flruntime.ThreadActivityIdle && d.Current.LastOutcome != nil
+					})
+					if len(recorder.snapshot()) != count || len(failed.Current.Items) != items || failed.Current.Failure == nil {
+						t.Fatal("hosted conflict dispatched a request, lost history or failed to surface")
+					}
+					code, _ := projectFloretTurnFailure(failed.Current.Failure, "")
+					if code != "compaction_hosted_tools_conflict" {
+						t.Fatalf("hosted conflict projection %q, failure %v", code, failed.Current.Failure)
+					}
+					report["blocked_code"], report["blocked_requests"], report["retained_items"] = code, len(recorder.snapshot())-count, items
+					enabled := false
+					effective.WebSearchEnabled = &enabled
+					provider.Models = []config.AIProviderModel{effective}
+					next := *cfg
+					next.Providers = []config.AIProvider{provider}
+					if err := svc.UpdateConfig(&next, func() error { return nil }); err != nil {
+						t.Fatal(err)
+					}
+					recovered := compactQualificationThread(t, ctx, svc, meta, threadID, "hosted-retry")
+					requests := recorder.snapshot()[count:]
+					if len(requests) != 1 || requests[0].Kind != "summary" || requests[0].NativeSearchTools != 0 || len(recovered.Current.Items) != items {
+						t.Fatal("retry failed to preserve the original items and new authority")
+					}
+					recall := sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "hosted-recall", RunInput{Text: "Give our exact durable marker and rollout port. No tools."})
+					assertOllamaContextRecall(t, recall, marker)
+					report["recovered"] = true
+					return
+				}
 				if scenario == "summary_faults" {
 					checkPrefixFaults(t, ctx, svc, meta, threadID, recorder)
 					if err := svc.SetThreadPermissionType(ctx, meta, threadID, config.AIPermissionReadonly); err != nil {
@@ -292,7 +347,7 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 						t.Fatal("permission change did not install exactly one authorized summary")
 					}
 					for _, request := range recorder.snapshot()[count:] {
-						if request.Kind != "summary" || !summaryToolsDisabled(request) || request.HasPreviousResponseID {
+						if request.Kind != "summary" || !summaryHasNoHostedTools(request) || request.HasPreviousResponseID {
 							t.Fatal("changed permissions reused the old execution surface")
 						}
 						if canonicalWriterAvailable() && (request.ToolCount == 0 || !containsString(request.DefinitionToolNames, "file_read") || containsString(request.DefinitionToolNames, "file_write") || containsString(request.DefinitionToolNames, "terminal_exec")) {
@@ -315,7 +370,9 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 					t.Fatal("manual acceptance must stay below the automatic threshold")
 				}
 				requestCount, itemCount := len(recorder.snapshot()), len(detail.Current.Items)
+				started := time.Now()
 				detail = compactQualificationThread(t, ctx, svc, meta, threadID, "manual-compact")
+				report["manual_elapsed_ms"] = time.Since(started).Milliseconds()
 				if len(detail.Current.Items) != itemCount || detail.Current.TurnKind != flruntime.TurnKindContextCompaction {
 					t.Fatal("manual compaction added conversation items or lost its type")
 				}
@@ -369,7 +426,7 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 				visual := false
 				for _, r := range installed {
 					if r.Kind == "summary" {
-						if canonicalWriterAvailable() && (r.ToolsHash != before.ToolsHash || r.SystemHash != before.SystemHash || !r.ToolChoiceNone) {
+						if canonicalWriterAvailable() && (r.ToolsHash != before.ToolsHash || r.SystemHash != before.SystemHash || r.SurfaceHash != before.SurfaceHash || !summaryHasNoHostedTools(r)) {
 							t.Fatalf("split request %d changed the authorized tool or system prefix or allowed tools", r.Index)
 						}
 						if r.Injected == "batch" {
@@ -395,6 +452,7 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "independent-recall", RunInput{Text: question})
 			if measureRecall {
 				got := qualifiedAssistantText(detail)
+				report["recall_lines"] = strings.Split(strings.TrimSpace(got), "\n")
 				missing := []int{}
 				for i, want := range recorder.markers {
 					if !strings.Contains(got, want) {
@@ -431,10 +489,20 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			}
 			report["before_input_tokens"], report["after_input_tokens"] = before.InputTokens, after.InputTokens
 			report["compactions"] = detail.Thread.ContextCompactions
+			if measureRecall {
+				sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "cache-recovery", RunInput{Text: "Reply exactly ACK. No tools."})
+			}
 			if longSummary {
 				window := int64(effective.EffectiveInputWindowTokens())
 				assertPrefixSamples(t, recorder.snapshot(), window, false)
-				assertLongNativeSummary(t, installed, window, longSummaryMinimumInput, report)
+				assertLongNativeSummary(t, installed, window, minimum, report)
+				if sized {
+					for _, r := range installed {
+						if r.Kind == "summary" && r.InputTokens > minimum+40_000 {
+							t.Errorf("benchmark exceeded target input range: %d", r.InputTokens)
+						}
+					}
+				}
 				assertQualificationContextAttribution(t, detail)
 				return
 			}

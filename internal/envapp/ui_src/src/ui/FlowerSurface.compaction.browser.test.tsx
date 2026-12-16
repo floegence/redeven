@@ -228,6 +228,21 @@ function compactionView(snapshot: FlowerThreadSnapshot) {
   const value = liveBootstrap(snapshot);
   return { ...value, context_compactions: snapshot.context_compactions, timeline_decorations: snapshot.timeline_decorations, current: { ...value.current, view_version: snapshot.status === 'success' ? 100 : 0, turn_kind: 'context_compaction' as const, turn_id: 'compact-turn', run_id: 'compact-run' } };
 }
+it('offers model settings and exactly one manual retry for hosted search conflicts', async () => {
+  const snapshot = { ...failedCompaction('failed'),
+    error: { code: 'compaction_hosted_tools_conflict', message: 'Hosted tool conflict' } };
+  const compact = vi.fn(async () => accepted());
+  const surface = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [snapshot],
+    loadThread: async () => compactionView(snapshot), compactThreadContext: compact }, { focusThreadRequest: focus });
+  await waitFor(() => Boolean(surface.querySelector('.flower-compaction-divider-retry')), 10000);
+  expect(surface.textContent).toContain('Turn off hosted search');
+  expect((page.getByRole('button', { name: 'Configure current model' }).element() as HTMLButtonElement).disabled).toBe(false);
+  expect(compact).not.toHaveBeenCalled();
+  const retry = page.getByRole('button', { name: 'Retry compression' }).element() as HTMLButtonElement;
+  retry.click();
+  await waitFor(() => compact.mock.calls.length === 1);
+});
+
 it.each(['failed', 'cancelled'] as const)('preflights %s compaction once and keeps retry beside its status', async status => {
   const snapshot = failedCompaction(status);
   const refresh = deferred<ReturnType<typeof compactionView>>();

@@ -71,7 +71,7 @@ func TestDesktopModelSourceOverflowDoesNotDisconnectOtherRequests(t *testing.T) 
 
 func TestDesktopModelSourceRejectsIncompatibleFramesWithoutWaiting(t *testing.T) {
 	for _, peer := range []string{"runtime", "executor"} {
-		for _, version := range []string{"", "redeven-desktop-model-source-rpc-v1", "redeven-desktop-model-source-rpc-v2", "redeven-desktop-model-source-rpc-v3", "redeven-desktop-model-source-rpc-v4", "redeven-desktop-model-source-rpc-v5", "redeven-desktop-model-source-rpc-v6", "redeven-desktop-model-source-rpc-v7"} {
+		for _, version := range []string{"", "redeven-desktop-model-source-rpc-v1", "redeven-desktop-model-source-rpc-v2", "redeven-desktop-model-source-rpc-v3", "redeven-desktop-model-source-rpc-v4", "redeven-desktop-model-source-rpc-v5", "redeven-desktop-model-source-rpc-v6", "redeven-desktop-model-source-rpc-v7", "redeven-desktop-model-source-rpc-v8"} {
 			t.Run(peer+"/"+version, func(t *testing.T) {
 				served := make(chan error, 1)
 				ready := make(chan struct{})

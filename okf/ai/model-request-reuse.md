@@ -7,7 +7,7 @@ reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Floret controls reuse of canonical state. Redeven runs one prepared request with one Responses consumer. Neither adapters nor supplemental context can enable extra reuse. Desktop model-source RPC v8 carries the effective policy introduced with RPC v4 and Runtime/Desktop epoch 68.
+Floret controls reuse of canonical state. Redeven runs one prepared request with one Responses consumer. Neither adapters nor supplemental context can enable extra reuse. Desktop model-source RPC v9 carries the effective policy introduced with RPC v4 and Runtime/Desktop epoch 68.
 
 # Contract
 

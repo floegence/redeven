@@ -310,6 +310,7 @@ it('keeps every lifecycle detail short without claiming unsuccessful token savin
   expect(compactionDividerDetail(compaction({ tokens_before: 128400, tokens_after_estimate: 24600 }), copy)).toBe('');
   const error = 'tool history message 2 has unmatched result "call_00_Qt94NlrrbYFkmB4OBGuS4234"';
   expect(compactionDividerDetail(compaction({ status: 'failed', error }), copy)).toBe(error);
+  expect(compactionDividerDetail(compaction({ status: 'failed', error: 'compaction_hosted_tools_conflict' }), copy)).toBe(copy.chat.runErrors.compactionHostedToolsConflict);
 });
 
 describe('independent request byte capacity', () => {

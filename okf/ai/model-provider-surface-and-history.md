@@ -13,7 +13,7 @@ Floret owns provider history/rendering lineage; host supplies models/prompts/pol
 
 ## Tool argument ownership
 
-Floret validates and corrects schemas. Desktop Model Source RPC v8 retains malformed or non-object nonempty args_json. Reject older peers before streaming. Check hosted support, retain authorized definitions/native input and disable execution for [compaction](model-context-usage-and-compaction.md#foreground-summary). Object adapters retain args. Reject dual authority. Missing ID/args or incomplete stream fails transport. Keep canonical rejection/paired feedback without host repair or Activity. Only valid calls reach authorization/questions/execution. Preserve effects for explicit Retry on exhaustion. Share [names](tool-permission-runtime.md) across wire/execution/history without aliases or prompt rewrites.
+Floret validates and corrects schemas. Desktop Model Source RPC v9 retains malformed or non-object nonempty args_json. Reject older peers before streaming. Check hosted support, retain authorized definitions/native input and check hosted execution isolation for [compaction](model-context-usage-and-compaction.md#foreground-summary). Object adapters retain args. Reject dual authority. Missing ID/args or incomplete stream fails transport. Keep canonical rejection/paired feedback without host repair or Activity. Only valid calls reach authorization/questions/execution. Preserve effects for explicit Retry on exhaustion. Share [names](tool-permission-runtime.md) across wire/execution/history without aliases or prompt rewrites.
 
 ## Responses
 

@@ -133,7 +133,33 @@ func (p *openAIProvider) allowThreadSampleHostedTools() bool {
 	return !p.chatGPT && (p.officialOpenAI || p.providerType == "openai")
 }
 
+// OpenAI's prompt caching guide explicitly permits disabling tools without
+// removing definitions on Responses. Compatible gateways have their own templates.
+func (p *openAIProvider) canDisableSummaryTools(req ModelGatewayRequest) bool {
+	if p == nil || !p.officialOpenAI || p.providerType != "openai" || p.chatGPT || p.googleInteractions != nil {
+		return false
+	}
+	if req.Protocol != "openai-responses" && (req.Protocol != "" || p.forceChat) {
+		return false
+	}
+	model, ok := config.AIModelCatalogEntry("openai", req.Model)
+	return ok && model.Status != "needs_configuration" && model.Status != "unsupported" && (model.SupportsTools == nil || *model.SupportsTools)
+}
+
+func validateSummaryTools(gateway ModelGateway, req ModelGatewayRequest) error {
+	if !req.Compaction || req.WebSearchMode == "" || req.WebSearchMode == providerWebSearchModeDisabled {
+		return nil
+	}
+	if p, ok := gateway.(*openAIProvider); ok && req.WebSearchMode == providerWebSearchModeOpenAIResponsesBuiltin && p.canDisableSummaryTools(req) {
+		return nil
+	}
+	return flprovider.ErrCompactionHostedToolsConflict
+}
+
 func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayRequest) (preparedModelGatewayTurn, error) {
+	if err := validateSummaryTools(p, req); err != nil {
+		return nil, err
+	}
 	preparedImages, imageErr := prepareModelGatewayImages(ctx, req)
 	if imageErr != nil {
 		return nil, imageErr
@@ -291,7 +317,7 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 	decorateResponsesParams(&params, req.WebSearchMode, &tools)
 	if len(tools) > 0 {
 		params.Tools = tools
-		if req.Compaction || req.threadSample {
+		if req.threadSample || req.Compaction && p.canDisableSummaryTools(req) {
 			params.ToolChoice.OfToolChoiceMode = param.NewOpt(oresponses.ToolChoiceOptionsNone)
 		}
 	}
@@ -882,9 +908,6 @@ func (p *openAIProvider) prepareChatTurn(ctx context.Context, req ModelGatewayRe
 	decorateChatCompletionParams(&params, req.WebSearchMode, &tools)
 	if len(tools) > 0 {
 		params.Tools = tools
-		if req.Compaction {
-			params.ToolChoice.OfAuto = openai.String("none")
-		}
 	}
 
 	model := req.Model
@@ -1079,6 +1102,9 @@ func (p *moonshotProvider) StreamTurn(ctx context.Context, req ModelGatewayReque
 }
 
 func (p *moonshotProvider) prepareTurn(ctx context.Context, req ModelGatewayRequest) (preparedModelGatewayTurn, error) {
+	if err := validateSummaryTools(p, req); err != nil {
+		return nil, err
+	}
 	preparedImages, imageErr := prepareModelGatewayImages(ctx, req)
 	if imageErr != nil {
 		return nil, imageErr
@@ -1145,9 +1171,6 @@ func (p *moonshotProvider) prepareTurn(ctx context.Context, req ModelGatewayRequ
 	decorateChatCompletionParams(&params, req.WebSearchMode, &tools)
 	if len(tools) > 0 {
 		params.Tools = tools
-		if req.Compaction {
-			params.ToolChoice.OfAuto = openai.String("none")
-		}
 	}
 
 	return newPreparedModelWire("moonshot", req.Model, flprovider.RequestFormatOpenAIChat, params, req, aliases, func(ctx context.Context, attempt ModelGatewayRequest, payload []byte, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
@@ -1416,9 +1439,6 @@ func (p *moonshotProvider) Turn(ctx context.Context, req ModelGatewayRequest) (M
 	decorateChatCompletionParams(&params, req.WebSearchMode, &tools)
 	if len(tools) > 0 {
 		params.Tools = tools
-		if req.Compaction {
-			params.ToolChoice.OfAuto = openai.String("none")
-		}
 	}
 
 	var httpResponse *http.Response

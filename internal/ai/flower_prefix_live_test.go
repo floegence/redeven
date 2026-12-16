@@ -93,6 +93,9 @@ func TestFlowerPrefixLive(t *testing.T) {
 			}
 			dir := filepath.Join(os.Getenv("REDEVEN_FLOWER_COMPACTION_REPORT_DIR"), route.name)
 			scenarios := []string{"automatic_shared_generations", "automatic_window_generations", "long_native_summary", "small_history", "manual_configured_surface", "manual_1", "manual_2", "manual_3", "automatic_configured_window", "automatic_explicit_output", "summary_faults", "multibatch_media", "lineage_boundaries"}
+			if route.name == "magpie" {
+				scenarios = append(scenarios, "hosted_conflict")
+			}
 			if os.Getenv("REDEVEN_FLOWER_PREFIX_CONSTRUCTION") == "baseline" {
 				scenarios = []string{"manual_1", "manual_2", "manual_3"}
 			}
@@ -160,7 +163,7 @@ func checkPrefixLineage(t *testing.T, ctx context.Context, svc *Service, meta *s
 	detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, thread, "lineage-recall", RunInput{Text: "What durable marker and rollout port were agreed? Return only those exact values. No tools."})
 	assertOllamaContextRecall(t, detail, marker)
 	for _, request := range recorder.snapshot()[count:] {
-		if request.OverlayPresent || request.HasPreviousResponseID || (request.Kind == "summary" && !summaryToolsDisabled(request)) {
+		if request.OverlayPresent || request.HasPreviousResponseID || (request.Kind == "summary" && !summaryHasNoHostedTools(request)) {
 			t.Fatal("incompatible state escaped the isolated lineage")
 		}
 	}
@@ -264,6 +267,10 @@ func observePrefixEndpoint(t *testing.T, endpoint, model string, recorder *deepS
 			}
 		}
 	})
+	// Replay the last ordinary, local-only request after qualification. This
+	// measures hot reuse without priming the cache before the real summary.
+	var hot *http.Request
+	var captured bool
 	http.DefaultTransport = transportDeadlineRoundTripper(func(req *http.Request) (*http.Response, error) {
 		active, wantModel := target, model
 		recorder.mu.Lock()
@@ -320,6 +327,13 @@ func observePrefixEndpoint(t *testing.T, endpoint, model string, recorder *deepS
 			return nil, errors.New("qualification token budget exhausted")
 		}
 		recorder.mu.Lock()
+		if os.Getenv("REDEVEN_FLOWER_PREFIX_RECALL") == "1" && !captured && (strings.HasSuffix(t.Name(), "/long_native_summary") || strings.HasSuffix(t.Name(), "/automatic_configured_window")) {
+			if obs.Kind == "main" && obs.NativeSearchTools == 0 {
+				hot = req.Clone(context.Background())
+				hot.Body = io.NopCloser(bytes.NewReader(body))
+			}
+			captured = obs.Kind == "summary"
+		}
 		mode := recorder.fault
 		mainFault := mode == "reject_main"
 		inject := mainFault && obs.Kind == "main" || mode != "" && !mainFault && obs.Kind == "summary" && (mode != "batch" || len(body) > 155000)
@@ -331,8 +345,8 @@ func observePrefixEndpoint(t *testing.T, endpoint, model string, recorder *deepS
 			}
 		}
 		recorder.mu.Unlock()
-		if obs.Kind == "summary" && canonicalWriterAvailable() && !summaryToolsDisabled(*obs) {
-			return nil, errors.New("blocked executable tools in a summary before dispatch")
+		if obs.Kind == "summary" && canonicalWriterAvailable() && !summaryHasNoHostedTools(*obs) {
+			return nil, errors.New("blocked hosted tools in a summary before dispatch")
 		}
 		if obs.Kind == "summary" && bytes.Contains(body, []byte(prefixSecret)) {
 			return nil, errors.New("blocked synthetic overlay in summary")
@@ -353,18 +367,57 @@ func observePrefixEndpoint(t *testing.T, endpoint, model string, recorder *deepS
 			return nil, err
 		}
 		var names, reasons []string
+		var firstText int64
+		var textBytes int
 		resp.Body = &prefixStreamReader{ReadCloser: resp.Body, line: func(line []byte) {
+			var delta struct{ Type, Delta string }
+			if json.Unmarshal(bytes.TrimSpace(bytes.TrimPrefix(line, []byte("data:"))), &delta) == nil && delta.Type == "response.output_text.delta" && delta.Delta != "" {
+				if textBytes == 0 {
+					firstText = time.Since(started).Milliseconds()
+				}
+				textBytes += len(delta.Delta)
+			}
 			recorder.recordUsage(obs.Index, line)
 			observeDeepSeekResponseLine(line, &names, &reasons)
 		}, finish: func() {
 			recorder.recordResponse(obs.Index, names, reasons)
 			recorder.mu.Lock()
+			recorder.observations[obs.Index].StartedMS = started.UnixMilli()
+			recorder.observations[obs.Index].FirstTextMS = firstText
+			recorder.observations[obs.Index].TextBytes = textBytes
 			recorder.observations[obs.Index].ElapsedMS = time.Since(started).Milliseconds()
 			recorder.mu.Unlock()
 		}}
 		return resp, nil
 	})
-	t.Cleanup(func() { http.DefaultTransport = prior })
+	t.Cleanup(func() {
+		http.DefaultTransport = prior
+		recorder.mu.Lock()
+		probe := hot
+		ready := captured && probe != nil
+		recorder.mu.Unlock()
+		if !ready {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		response, err := prior.RoundTrip(probe.WithContext(ctx))
+		if err != nil {
+			t.Fatal("hot control request failed")
+		}
+		defer response.Body.Close()
+		control := &deepSeekContextRecorder{observations: make([]deepSeekContextObservation, 1)}
+		reader := &prefixStreamReader{ReadCloser: response.Body, line: func(line []byte) { control.recordUsage(0, line) }}
+		if _, err := io.Copy(io.Discard, reader); err != nil {
+			t.Fatal(err)
+		}
+		u := control.snapshot()[0]
+		if response.StatusCode != 200 || u.InputTokens <= 0 || u.NativeCacheRead == nil {
+			t.Fatal("missing hot control usage")
+		}
+		parts := strings.Split(t.Name(), "/")
+		saveCompactionQualificationJSON(t, filepath.Join(os.Getenv("REDEVEN_FLOWER_COMPACTION_REPORT_DIR"), parts[len(parts)-2], parts[len(parts)-1], "hot.json"), map[string]any{"input": u.InputTokens, "cached": *u.NativeCacheRead})
+	})
 }
 
 func switchPrefixService(opts Options, source *config.Config, selected config.AIProvider, recorder *deepSeekContextRecorder) (*Service, error) {
@@ -473,8 +526,8 @@ func canonicalWriterAvailable() bool {
 	return ok
 }
 
-func summaryToolsDisabled(request deepSeekContextObservation) bool {
-	return request.ToolCount == 0 || request.ToolChoiceNone
+func summaryHasNoHostedTools(request deepSeekContextObservation) bool {
+	return request.NativeSearchTools == 0
 }
 
 type prefixSample struct {
@@ -487,10 +540,6 @@ type prefixSample struct {
 }
 
 func prefixDifference(previous, summary deepSeekContextObservation) string {
-	return comparePrefix(previous, summary, false)
-}
-
-func comparePrefix(previous, summary deepSeekContextObservation, historyOnly bool) string {
 	switch {
 	case previous.Kind != "main" || previous.Injected != "" || previous.HTTPStatus != 200 || previous.InputTokens <= 0 || previous.OutputTokens <= 0 || !slices.Equal(previous.ResponseFinishReasons, []string{"stop"}) && !slices.Equal(previous.ResponseFinishReasons, []string{"tool_calls"}):
 		return "unconfirmed_business"
@@ -506,11 +555,11 @@ func comparePrefix(previous, summary deepSeekContextObservation, historyOnly boo
 		return "tools"
 	case previous.SystemHash != summary.SystemHash:
 		return "system"
-	case !historyOnly && !bytes.Equal(previous.Reasoning, summary.Reasoning):
+	case !bytes.Equal(previous.Reasoning, summary.Reasoning):
 		return "reasoning"
-	case historyOnly && (!summaryToolsDisabled(summary) || previous.SummarySurfaceHash == "" || previous.SummarySurfaceHash != summary.SummarySurfaceHash):
-		return "unsafe_or_changed_surface"
-	case !historyOnly && (previous.SurfaceHash == "" || previous.SurfaceHash != summary.SurfaceHash):
+	case previous.ToolChoiceHash != summary.ToolChoiceHash:
+		return "tool_choice"
+	case previous.SurfaceHash == "" || previous.SurfaceHash != summary.SurfaceHash:
 		return "request_surface"
 	case !summary.PrefixInstructionLast || len(summary.MessageHashes) <= 1:
 		return "writer_instruction"
@@ -540,11 +589,11 @@ func prefixSamples(records []deepSeekContextObservation) []prefixSample {
 		case "summary":
 			if record.Injected == "" {
 				difference := prefixDifference(last, record)
-				protected := comparePrefix(last, record, true)
+				// Keep the historical report keys with the same strict comparison.
 				samples = append(samples, prefixSample{
 					Business: last.Index, Summary: record.Index, Difference: difference,
-					Shared: difference == "", HistoryShared: protected == "",
-					ProtectedDifference: protected,
+					Shared: difference == "", HistoryShared: difference == "",
+					ProtectedDifference: difference,
 				})
 			}
 		}
@@ -553,9 +602,6 @@ func prefixSamples(records []deepSeekContextObservation) []prefixSample {
 }
 
 func (sample prefixSample) matchesWriter() bool {
-	if canonicalWriterAvailable() {
-		return sample.HistoryShared
-	}
 	return sample.Shared
 }
 
@@ -593,7 +639,7 @@ func assertPrefixSamples(t *testing.T, records []deepSeekContextObservation, win
 	for _, sample := range samples {
 		request := records[sample.Summary]
 		if canonicalWriterAvailable() {
-			if !request.PrefixInstructionLast || !summaryToolsDisabled(request) {
+			if !request.PrefixInstructionLast || !summaryHasNoHostedTools(request) {
 				t.Fatalf("summary lacks a final directive or permits execution: %+v", sample)
 			}
 		} else if !sample.Shared && (request.PrefixInstructionLast || request.ToolCount > 0) {

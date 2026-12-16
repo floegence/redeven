@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +22,30 @@ import (
 	flstorage "github.com/floegence/floret/v7/storage"
 	fltools "github.com/floegence/floret/v7/tools"
 )
+
+func TestCompactionToolChoiceRequiresOfficialResponses(t *testing.T) {
+	const official = "https://api.openai.com/v1"
+	const model = "gpt-6.3-astra"
+	for _, tc := range []struct {
+		endpoint, provider, protocol, model string
+		chatGPT, allow                      bool
+	}{
+		{official, "openai", "openai-responses", model, false, true},
+		{official, "openai", "openai-responses", "unknown", false, false},
+		{official, "openai", "openai-responses", model, true, false},
+		{official, "openai", "openai-chat", model, false, false},
+		{official, "openai_compatible", "openai-responses", model, false, false},
+		{"https://api.openai.com.example.org/v1", "openai", "openai-responses", model, false, false},
+		{"https://api.openai.com/v1/proxy", "openai", "openai-responses", model, false, false},
+		{"http://api.openai.com/v1", "openai", "openai-responses", model, false, false},
+	} {
+		p := &openAIProvider{providerType: tc.provider, officialOpenAI: isOfficialOpenAIEndpoint(tc.provider, tc.endpoint), chatGPT: tc.chatGPT}
+		q := ModelGatewayRequest{Compaction: true, Model: tc.model, Protocol: tc.protocol, WebSearchMode: providerWebSearchModeOpenAIResponsesBuiltin}
+		if p.canDisableSummaryTools(q) != tc.allow || errors.Is(validateSummaryTools(p, q), flprovider.ErrCompactionHostedToolsConflict) == tc.allow {
+			t.Errorf("unexpected summary policy for %+v", tc)
+		}
+	}
+}
 
 func TestCompactionResponsesNativeWire(t *testing.T) {
 	bodies := make(chan frozenWireFields, 8)
@@ -50,7 +75,7 @@ func TestCompactionResponsesNativeWire(t *testing.T) {
 		return Message{Role: role, Content: []ContentPart{{Type: "text", Text: content}}}
 	}
 	q := ModelGatewayRequest{
-		Model: "bps/gpt-6.3-astra", Protocol: "openai-responses",
+		Model: "gpt-6.3-astra", Protocol: "openai-responses",
 		WebSearchMode: providerWebSearchModeOpenAIResponsesBuiltin,
 		Messages:      []Message{msg("system", "fixture-system"), msg("user", "fixture-user")},
 		Tools:         []ToolDef{{Name: "inspect", Description: "observe", InputSchema: []byte(`{"type":"object","properties":{}}`)}},
@@ -99,7 +124,19 @@ func TestCompactionResponsesNativeWire(t *testing.T) {
 	q.Messages = append(q.Messages, msg("user", "task-summary"))
 	q.Budgets.MaxOutputToken = 20000
 	q.Compaction = true
-	for _, official := range []bool{true, false} {
+	for _, official := range []bool{false, true} {
+		if !official {
+			if _, err := p.prepareTurn(t.Context(), q); !errors.Is(err, flprovider.ErrCompactionHostedToolsConflict) {
+				t.Fatalf("expected pre-dispatch hosted conflict, got %v", err)
+			}
+			local := q
+			local.WebSearchMode = providerWebSearchModeDisabled
+			wire := fields(prepare(local))
+			if wire["tool_choice"] != nil || bytes.Contains(wire["tools"], []byte("web_search")) || !bytes.Contains(wire["input"], []byte("search-receipt-123")) {
+				t.Fatal("disabled search changed native receipts or exposed a hosted tool")
+			}
+			continue
+		}
 		p.officialOpenAI = official
 		proto := prepare(q)
 		if _, ok := proto.MeasurementSuffix(w.InputMeasurementPrefix()); ok {
@@ -151,7 +188,7 @@ func TestCompactionAdapterPreservesToolsDisablesExecutionAndFreezesReplay(t *tes
 			t.Fatal(err)
 		}
 		base.(*openAIProvider).officialOpenAI = official
-		adapter := newFloretProviderAdapter(base, "openai", "test", ProviderControls{}, TurnBudgets{}, providerWebSearchModeOpenAIResponsesBuiltin)
+		adapter := newFloretProviderAdapter(base, "openai", "gpt-6.2-sol", ProviderControls{}, TurnBudgets{}, providerWebSearchModeOpenAIResponsesBuiltin)
 		req := flprovider.Request{
 			RunID: "compact", PromptScopeID: "scope", MaxOutputTokens: 2000,
 			Messages: []flprovider.Message{
@@ -163,6 +200,12 @@ func TestCompactionAdapterPreservesToolsDisablesExecutionAndFreezesReplay(t *tes
 			Tools:       []fltools.ToolDefinition{{Name: "inspect", InputSchema: map[string]any{"type": "object", "properties": map[string]any{}}}},
 		}
 		prepared, err := adapter.PrepareCompaction(t.Context(), req, nil, nil)
+		if !official {
+			if !errors.Is(err, flprovider.ErrCompactionHostedToolsConflict) {
+				t.Fatalf("expected hosted conflict, got %v", err)
+			}
+			continue
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -237,6 +280,11 @@ func runHostedCompaction(t *testing.T, interrupt bool) {
 	var sent atomic.Int32
 	bodies := make(chan frozenWireFields, 8)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/responses/input_tokens") {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"object":"response.input_tokens","input_tokens":2500}`)
+			return
+		}
 		var wire frozenWireFields
 		if err := json.NewDecoder(r.Body).Decode(&wire); err != nil {
 			t.Error(err)
@@ -278,7 +326,8 @@ func runHostedCompaction(t *testing.T, interrupt bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const model = "bps/gpt-6.3-astra"
+	base.(*openAIProvider).officialOpenAI = true
+	const model = "gpt-6.3-astra"
 	gw := newFloretProviderAdapter(base, "openai", model, ProviderControls{}, TurnBudgets{}, providerWebSearchModeOpenAIResponsesBuiltin)
 	gw.identity = flprovider.Identity{Provider: "openai", Model: model, StateCompatibilityKey: "test:hosted"}
 	tool := fltools.Define[struct{}](fltools.Definition{
@@ -401,6 +450,16 @@ func TestDesktopCompactionPreservesNativeInput(t *testing.T) {
 				base += "/v1beta"
 			}
 			gw := desktopContinuationGateway(t, tc.provider, tc.model, base, false)
+			if tc.provider == "openai" {
+				// The executor resolves the actual target, even when the caller requests Responses.
+				_, err := gw.base.(modelGatewayRequestPreparer).prepareTurn(t.Context(), ModelGatewayRequest{
+					Model: gw.modelName, Compaction: true, Protocol: "openai-responses",
+					ReusePolicy: &flprovider.RequestReusePolicy{}, WebSearchMode: providerWebSearchModeOpenAIResponsesBuiltin,
+				})
+				if !errors.Is(err, flprovider.ErrCompactionHostedToolsConflict) || len(bodies) != 0 {
+					t.Fatalf("missing pre-dispatch conflict across Desktop RPC: %v, requests=%d", err, len(bodies))
+				}
+			}
 			user := func(text string) flprovider.Message { return flprovider.Message{Role: flprovider.RoleUser, Text: text} }
 			req := flprovider.Request{RunID: "compact", PromptScopeID: "scope", MaxOutputTokens: 2048, ReusePolicy: &flprovider.RequestReusePolicy{ProviderStateAllowed: true}, Messages: []flprovider.Message{user("original")}, Tools: []fltools.ToolDefinition{{Name: "inspect", Description: "inspect the target", InputSchema: fltools.StrictObject(map[string]any{}, []string{})}}}
 			send := func(summary bool, consumed []flprovider.Message) frozenWireFields {
@@ -448,9 +507,8 @@ func TestDesktopCompactionPreservesNativeInput(t *testing.T) {
 				t.Fatal("missing native ordinary input")
 			}
 			for i, q := range []frozenWireFields{first, later} {
-				disabled := string(q["tool_choice"]) == `"none"` || bytes.Contains(q["generation_config"], []byte(`"tool_choice":"none"`))
-				if !disabled || len(q["tools"]) == 0 || !bytes.Equal(normal["tools"], q["tools"]) || q["previous_response_id"] != nil {
-					t.Fatal("RPC changed declarations or enabled execution")
+				if !bytes.Equal(normal["tool_choice"], q["tool_choice"]) || !bytes.Equal(normal["generation_config"], q["generation_config"]) || !bytes.Equal(normal["reasoning"], q["reasoning"]) || len(q["tools"]) == 0 || !bytes.Equal(normal["tools"], q["tools"]) || q["previous_response_id"] != nil {
+					t.Fatal("RPC changed the effective prefix")
 				}
 				var got []json.RawMessage
 				if err := json.Unmarshal(q["input"], &got); err != nil || len(got) != len(expected) || !reflect.DeepEqual(got[i:len(got)-1], expected[i:len(expected)-1]) || !bytes.Contains(got[len(got)-1], []byte("summary directive")) {
@@ -500,7 +558,7 @@ func TestCompactionChatPreservesToolCatalogAndHistory(t *testing.T) {
 			q.Compaction = true
 			q.Messages = append(q.Messages, Message{Role: "user", Content: []ContentPart{{Type: "text", Text: "summary"}}})
 			summary := prepare(q)
-			if !bytes.Contains(ordinary["tools"], []byte("inspect")) || !bytes.Equal(ordinary["tools"], summary["tools"]) || string(ordinary["tool_choice"]) == `"none"` || string(summary["tool_choice"]) != `"none"` {
+			if !bytes.Contains(ordinary["tools"], []byte("inspect")) || !bytes.Equal(ordinary["tools"], summary["tools"]) || string(ordinary["tool_choice"]) == `"none"` || !bytes.Equal(ordinary["tool_choice"], summary["tool_choice"]) {
 				t.Fatal("tool definitions or execution policy changed")
 			}
 			head := bytes.TrimSuffix(ordinary["messages"], []byte("]"))

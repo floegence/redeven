@@ -2,6 +2,7 @@
 
 ## 2026-12-16
 
+- Preserve [effective summary prefixes](ai/model-context-usage-and-compaction.md#foreground-summary) with Floret v7.168.0 and Desktop RPC v9. Expose hosted search conflicts before dispatch.
 - Open [Extensions](ui/flower-extensions.md) on Plugins and group searchable Skills and MCP servers by scope and transport.
 - Pin [cli-agents 1.1.0](ai/flower-agent-plugins.md#distribution) for OpenCode and document [offline previews and responsive extension lists](ui/flower-extensions.md).
 - Remove the duplicate [Apps launcher](ui/plugin-center-interaction.md) tooltip.

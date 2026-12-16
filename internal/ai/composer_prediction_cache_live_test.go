@@ -140,7 +140,7 @@ func TestLiveComposerPredictionCache(t *testing.T) {
 					if err != nil {
 						t.Fatal(safePromptQualificationError(err))
 					}
-					if sample.HasPreviousResponseID || main.SummarySurfaceHash != sample.SummarySurfaceHash || len(sample.ResponseToolNames) != 0 || !shared || main.SystemHash != sample.SystemHash || main.ToolCount == 0 || main.ToolsHash != sample.ToolsHash || !sample.ToolChoiceNone || !bytes.Equal(main.Reasoning, sample.Reasoning) || tc.image != sample.HasImageInput {
+					if sample.HasPreviousResponseID || main.SampleSurfaceHash != sample.SampleSurfaceHash || len(sample.ResponseToolNames) != 0 || !shared || main.SystemHash != sample.SystemHash || main.ToolCount == 0 || main.ToolsHash != sample.ToolsHash || !sample.ToolChoiceNone || !bytes.Equal(main.Reasoning, sample.Reasoning) || tc.image != sample.HasImageInput {
 						t.Error("sample did not preserve the read-only source prefix")
 					}
 					if pred.RequestID != req.RequestID {

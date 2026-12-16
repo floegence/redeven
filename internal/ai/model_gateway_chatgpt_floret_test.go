@@ -51,8 +51,8 @@ func testChatGPTFloretToolHistoryRestartAndCompaction(t *testing.T, stalledAttem
 		}
 		if bytes.Contains(body["input"], []byte("You are a context compaction writer.")) {
 			summaries.Add(1)
-			if !bytes.Contains(ordinaryTools, []byte(`"type":"namespace"`)) || !bytes.Equal(ordinaryTools, body["tools"]) || string(body["tool_choice"]) != `"none"` {
-				t.Error("compaction lost ChatGPT namespaces or allowed tool execution")
+			if !bytes.Contains(ordinaryTools, []byte(`"type":"namespace"`)) || !bytes.Equal(ordinaryTools, body["tools"]) || body["tool_choice"] != nil {
+				t.Error("compaction changed ChatGPT namespaces or tool choice")
 			}
 		}
 		logicalStep := n

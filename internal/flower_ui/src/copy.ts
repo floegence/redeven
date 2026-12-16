@@ -812,6 +812,7 @@ export type FlowerSurfaceCopy = Readonly<{
       contextBudgetInvalid: string;
       contextFixedOverhead: string;
       contextCompactionLimit: string;
+      compactionHostedToolsConflict: string;
       repeatedToolCalls: string;
       noProgress: string;
       duplicateToolCallID: string;
@@ -1385,6 +1386,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       contextBudgetInvalid: "The request's context and output settings are incompatible. Check the model's context window, output limit, reasoning settings and provider output-control support, then retry. For Ollama, set num_ctx in the Modelfile and reload the model.",
       contextFixedOverhead: "The system instructions and tool definitions exceed the model's available context. Increase the serving context window or choose a model with more context, then retry. Compressing chat history cannot resolve this.",
       contextCompactionLimit: "The conversation still exceeds the model's context limit after compression. Shorten the input or choose a model with more context, then retry.",
+      compactionHostedToolsConflict: "Hosted search prevents this model from keeping its cache prefix and disabling tools during compression. Turn off hosted search or choose a compatible model, then retry. Your conversation is preserved.",
       providerAuthFailed: 'The selected AI provider rejected the saved credentials. Open Settings and update the Local AI Profile key.',
       providerMissingKey: 'The selected AI provider is missing an API key. Open Settings and complete the Local AI Profile.',
       providerRateLimited: 'The selected AI provider is rate limiting this request. Try again later or choose another model.',

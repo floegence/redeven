@@ -384,6 +384,9 @@ func providerRequestFailure(err error, response *http.Response, providerType str
 // Transport classification is shared with the Engine; protocol facts remain in
 // responseRetryAdvice. Original prose is separate from the safe summary.
 func providerTransportFailure(err error, providerType string) error {
+	if errors.Is(err, flprovider.ErrCompactionHostedToolsConflict) {
+		return flprovider.WithRetryAdvice(flprovider.ErrCompactionHostedToolsConflict, flprovider.RetryAdvice{Category: flprovider.RetryPermanent})
+	}
 	if err == nil {
 		return nil
 	}

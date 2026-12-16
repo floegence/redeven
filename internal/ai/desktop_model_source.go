@@ -35,7 +35,7 @@ import (
 
 const (
 	DesktopModelSourceProviderType      = "desktop_model_source"
-	DesktopModelSourceProtocolVersion   = "redeven-desktop-model-source-rpc-v8"
+	DesktopModelSourceProtocolVersion   = "redeven-desktop-model-source-rpc-v9"
 	DesktopModelSourceDefaultSource     = "desktop_local_environment"
 	desktopModelSourceModelIDPrefix     = "desktop:model_"
 	defaultDesktopModelSourceRPCTimeout = 30 * time.Second
@@ -183,6 +183,9 @@ type DesktopModelSourceRPCError struct {
 func (e *DesktopModelSourceRPCError) Unwrap() error {
 	if e == nil {
 		return nil
+	}
+	if e.Code == runErrorCodeHostedToolsConflict {
+		return flprovider.ErrCompactionHostedToolsConflict
 	}
 	if c := e.Capacity; c != nil {
 		if c.Kind == "image_count" {
@@ -1782,6 +1785,8 @@ func (e *desktopModelSourceExecutor) handleRequest(ctx context.Context, frame De
 			var httpError *flprovider.ProviderHTTPError
 			var reprepare *flprovider.RequestPreparationError
 			switch {
+			case errors.Is(err, flprovider.ErrCompactionHostedToolsConflict):
+				failure.Code = runErrorCodeHostedToolsConflict
 			case errors.As(err, &media) && (media.Kind == "count" || media.Kind == "total_bytes"):
 				kind, actual, limit := media.RequestCapacityLimit()
 				if kind != "" {
@@ -2093,13 +2098,16 @@ func (e *desktopModelSourceExecutor) resolveTurn(ctx context.Context, req ModelG
 		}
 		// The server selects the ordinary transport and validates the hosted
 		// declaration against its own current model profile. Local schemas are
-		// historical input, with execution disabled by the protocol adapter.
+		// historical input. Floret rejects local tool events during summaries.
 		req.Protocol = ""
 		if req.WebSearchMode != "" && req.WebSearchMode != providerWebSearchModeDisabled {
 			allowed := resolveProviderWebSearchCapability(entry.ProviderCfg, entry.ModelName)
 			if !allowed.HostedTool() || allowed.Mode != req.WebSearchMode {
 				return nil, req, providerType, errors.New("summary search declaration is unavailable for the selected Desktop model")
 			}
+		}
+		if err := validateSummaryTools(adapter, req); err != nil {
+			return nil, req, providerType, err
 		}
 	}
 	return adapter, req, providerType, nil

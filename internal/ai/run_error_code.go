@@ -40,6 +40,7 @@ const (
 	runErrorCodeModelContextUnavailable     = "model_context_unavailable"
 	runErrorCodeContextBudgetInvalid        = "context_budget_invalid"
 	runErrorCodeContextFixedOverhead        = "context_fixed_overhead"
+	runErrorCodeHostedToolsConflict         = "compaction_hosted_tools_conflict"
 	runErrorCodeContextCompactionLimit      = "context_compaction_limit"
 	runErrorCodeFloretEngineFailed          = "floret_engine_failed"
 	runErrorCodeFloretContextPrefixDrift    = "floret_context_prefix_drift"
@@ -106,6 +107,8 @@ func userFacingRunError(code string, fallback string) string {
 		return "The output allowance leaves no room for input. Increase the model's configured context window or lower its output limit, then retry. For Ollama, set num_ctx in the Modelfile and reload the model."
 	case runErrorCodeContextFixedOverhead:
 		return "The system instructions and tool definitions exceed the model's available context. Increase the serving context window or choose a model with more context, then retry. Compressing chat history cannot resolve this."
+	case runErrorCodeHostedToolsConflict:
+		return "Disable hosted search or choose a compatible model, then retry compression. Your conversation has been preserved."
 	case runErrorCodeContextCompactionLimit:
 		return "The conversation still exceeds the model's context limit after compression. Shorten the input or choose a model with more context, then retry."
 	case runErrorCodeRepeatedTools:
@@ -290,6 +293,9 @@ func projectFloretTurnFailure(failure *flruntime.ThreadTurnFailure, fallbackCode
 		return fallbackCode, userFacingRunError(fallbackCode, "")
 	}
 	message := strings.TrimSpace(failure.Message)
+	if message == runErrorCodeHostedToolsConflict {
+		return message, userFacingRunError(message, "")
+	}
 	if code := floretFailureReasonCode(failure); code != "" {
 		return code, userFacingRunError(code, "")
 	}

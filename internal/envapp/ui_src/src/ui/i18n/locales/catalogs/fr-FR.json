@@ -6071,6 +6071,7 @@
       "runErrorContextBudgetInvalid": "Les paramètres de contexte et de sortie de cette requête sont incompatibles. Vérifiez la fenêtre de contexte, la limite de sortie, le raisonnement et le contrôle de sortie du fournisseur, puis réessayez. Pour Ollama, définissez num_ctx dans le Modelfile et rechargez le modèle.",
       "runErrorContextFixedOverhead": "Les instructions système et les définitions des outils dépassent le contexte disponible du modèle. Augmentez la fenêtre de contexte du serveur ou choisissez un modèle offrant davantage de contexte, puis réessayez. Compresser l’historique de discussion ne résoudra pas ce problème.",
       "runErrorContextCompactionLimit": "La conversation dépasse encore la limite de contexte du modèle après compression. Raccourcissez l’entrée ou choisissez un modèle offrant davantage de contexte, puis réessayez.",
+      "runErrorCompactionHostedToolsConflict": "Avec la recherche hébergée, ce modèle ne peut pas à la fois réutiliser le cache et désactiver les outils pendant la compression. Désactivez cette recherche ou choisissez un modèle compatible, puis réessayez. La conversation est conservée.",
       "preparingSend": "Préparation du message",
       "sendFailed": "Échec de l’envoi",
       "threadWorkspaceUnavailable": "Le dossier de travail de la conversation est indisponible. Votre message n’a pas été envoyé. Restaurez le dossier, puis réessayez.",

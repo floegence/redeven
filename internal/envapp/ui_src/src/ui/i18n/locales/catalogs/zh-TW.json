@@ -6071,6 +6071,7 @@
       "runErrorContextBudgetInvalid": "此請求的上下文與輸出設定不相容。請檢查模型視窗、輸出上限、推理設定及服務商的輸出控制能力，然後重試。Ollama 請在 Modelfile 中設定 num_ctx 並重新載入模型。",
       "runErrorContextFixedOverhead": "系統指令與工具定義已超出模型可用的上下文容量。請增加伺服器端的上下文視窗大小，或選擇上下文容量更大的模型後重試。壓縮聊天記錄無法解決此問題。",
       "runErrorContextCompactionLimit": "壓縮後，對話仍超出模型的上下文上限。請縮短輸入內容，或選擇上下文容量更大的模型後重試。",
+      "runErrorCompactionHostedToolsConflict": "目前的模型已啟用代管搜尋，壓縮時無法同時沿用快取並停用工具。請關閉代管搜尋或改用相容的模型後重試。原始對話已保留。",
       "preparingSend": "正在準備訊息",
       "sendFailed": "傳送失敗",
       "threadWorkspaceUnavailable": "對話工作目錄無法使用，訊息尚未送出。請還原該目錄後重試。",

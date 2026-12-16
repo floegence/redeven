@@ -44,6 +44,7 @@ func TestFlowerPrefixWireEvidence(t *testing.T) {
 		{"unconfirmed_summary", func(previous, next *deepSeekContextObservation) { next.ResponseFinishReasons = []string{"length"} }},
 		{"provider_state", func(previous, next *deepSeekContextObservation) { next.HasPreviousResponseID = true }},
 		{"hosted_search", func(previous, next *deepSeekContextObservation) { previous.NativeSearchTools = 1 }},
+		{"tool_choice", func(previous, next *deepSeekContextObservation) { next.ToolChoiceHash = "explicit_auto" }},
 		{"reasoning", func(previous, next *deepSeekContextObservation) { next.Reasoning = nil }},
 		{"request_surface", func(previous, next *deepSeekContextObservation) { next.SurfaceHash = "changed-policy" }},
 		{"writer_instruction", func(previous, next *deepSeekContextObservation) { next.PrefixInstructionLast = false }},
@@ -77,27 +78,26 @@ func TestFlowerPrefixRejectsToolDefinitionDrift(t *testing.T) {
 			rec.HTTPStatus, rec.InputTokens, rec.OutputTokens = 200, 150, 10
 			rec.ResponseFinishReasons = []string{"stop"}
 		}
-		if !writer.PrefixInstructionLast || comparePrefix(*main, *writer, true) != "tools" {
+		if !writer.PrefixInstructionLast || prefixDifference(*main, *writer) != "tools" {
 			t.Fatal("tool order, strictness or schema change escaped the prefix check")
 		}
 	}
 }
 
-func TestFlowerPrefixSeparatesToolPolicyFromHistoryAndCacheEvidence(t *testing.T) {
+func TestFlowerPrefixRejectsExecutionAndReasoningDrift(t *testing.T) {
 	const main = `{"model":"fixture","tools":[{"type":"web_search"}],"tool_choice":"auto","input":[{"role":"user","content":"seed"}]}`
 	const summary = `{"model":"fixture",%s"input":[{"role":"user","content":"seed"},{"role":"user","content":"You are a context compaction writer.\nSummarize only the preceding conversation"}]}`
 	for _, tc := range []struct {
 		name, policy string
-		ordered      bool
 	}{
-		{"disable", `"tools":[{"type":"web_search"}],"tool_choice":"none",`, true},
-		{"remove", "", false},
-		{"replace", `"tools":[{"type":"function","name":"other"}],"tool_choice":"none",`, false},
-		{"short_reasoning", `"tools":[{"type":"web_search"}],"tool_choice":"none","reasoning":{"effort":"low"},`, true},
-		{"executable", `"tools":[{"type":"web_search"}],`, false},
-		{"unrecognized_tool", `"tools":[{"type":"unknown"}],`, false},
-		{"foreign_cache", `"prompt_cache_key":"different",`, false},
-		{"continuation", `"previous_response_id":"old",`, false},
+		{"disable", `"tools":[{"type":"web_search"}],"tool_choice":"none",`},
+		{"remove", ""},
+		{"replace", `"tools":[{"type":"function","name":"other"}],"tool_choice":"none",`},
+		{"short_reasoning", `"tools":[{"type":"web_search"}],"tool_choice":"auto","reasoning":{"effort":"low"},`},
+		{"executable", `"tools":[{"type":"web_search"}],`},
+		{"unrecognized_tool", `"tools":[{"type":"unknown"}],`},
+		{"foreign_cache", `"prompt_cache_key":"different",`},
+		{"continuation", `"previous_response_id":"old",`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := &deepSeekContextRecorder{}
@@ -108,11 +108,11 @@ func TestFlowerPrefixSeparatesToolPolicyFromHistoryAndCacheEvidence(t *testing.T
 				rec.ResponseFinishReasons = []string{"stop"}
 			}
 			samples := prefixSamples([]deepSeekContextObservation{*ordinary, *writer})
-			if len(samples) != 1 || samples[0].Shared || samples[0].HistoryShared != tc.ordered || writer.NativeCacheRead != nil {
+			if len(samples) != 1 || samples[0].Shared || samples[0].HistoryShared || writer.NativeCacheRead != nil {
 				t.Fatalf("wrong wire evidence: %+v", samples)
 			}
 			writer.MessageHashes[0] = "changed"
-			if comparePrefix(*ordinary, *writer, true) == "" {
+			if prefixDifference(*ordinary, *writer) == "" {
 				t.Fatal("accepted changed historical input")
 			}
 		})

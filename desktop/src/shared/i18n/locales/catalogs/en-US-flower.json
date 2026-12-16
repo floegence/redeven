@@ -734,6 +734,7 @@
     "runErrorContextBudgetInvalid": "The request's context and output settings are incompatible. Check the model's context window, output limit, reasoning settings and provider output-control support, then retry. For Ollama, set num_ctx in the Modelfile and reload the model.",
     "runErrorContextFixedOverhead": "The system instructions and tool definitions exceed the model's available context. Increase the serving context window or choose a model with more context, then retry. Compressing chat history cannot resolve this.",
     "runErrorContextCompactionLimit": "The conversation still exceeds the model's context limit after compression. Shorten the input or choose a model with more context, then retry.",
+    "runErrorCompactionHostedToolsConflict": "Hosted search prevents this model from keeping its cache prefix and disabling tools during compression. Turn off hosted search or choose a compatible model, then retry. Your conversation is preserved.",
     "preparingSend": "Preparing message",
     "threadWorkspaceUnavailable": "The conversation working folder is unavailable. Your message was not submitted. Restore the folder, then retry.",
     "pluginWorkspaceUnavailable": "The app project folder is unavailable. Your message was not submitted. Restore the workspace, then retry.",

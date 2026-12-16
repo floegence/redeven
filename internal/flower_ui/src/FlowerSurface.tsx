@@ -3488,6 +3488,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         return copy().chat.runErrors.contextBudgetInvalid;
       case 'context_fixed_overhead':
         return copy().chat.runErrors.contextFixedOverhead;
+      case 'compaction_hosted_tools_conflict':
+        return copy().chat.runErrors.compactionHostedToolsConflict;
       case 'context_compaction_limit':
         return copy().chat.runErrors.contextCompactionLimit;
       case 'floret_repeated_tool_calls': return copy().chat.runErrors.repeatedToolCalls;
@@ -10177,7 +10179,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const runErrorNotice = (error: FlowerThreadSnapshot['error'], targetThread: Accessor<FlowerThreadSnapshot | null | undefined>) => {
     const code = trimString(error?.code);
     const correctionFailure = code === 'floret_tool_argument_correction_exhausted';
-    const contextFailure = code === 'context_budget_invalid' || code === 'context_fixed_overhead' || code === 'context_compaction_limit';
+    const hostedConflict = code === 'compaction_hosted_tools_conflict';
+    const contextFailure = hostedConflict || code === 'context_budget_invalid' || code === 'context_fixed_overhead' || code === 'context_compaction_limit';
     const settingsAtFailure = savedAt();
     const capacitySettingsChanged = () => savedAt() !== settingsAtFailure;
     const retryPending = () => retryingThreads().has(trimString(targetThread()?.thread_id));
@@ -10282,7 +10285,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <>
         <Button size="sm" variant="ghost" disabled={inspectBlocked()} onClick={() => void inspectAndContinue()}>{copy().chat.inspectAndContinue}</Button>
       </>
-    ) : correctionFailure ? (
+    ) : correctionFailure || hostedConflict ? (
       <>
         {retryAction()}
         <Button size="sm" variant="ghost" disabled={configureBlocked()} onClick={() => void configureThreadProvider(targetThread())}>{copy().chat.runErrorActions.configureCurrentModel}</Button>
@@ -10312,11 +10315,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const label = () => continuationFailure() ? copy().chat.runContinuationErrorTitle
       : stoppedUnknown() ? copy().chat.stopOutcomeUnknownTitle
       : code === 'floret_effect_outcome_unknown' ? copy().chat.toolActivity.effectUncertain
+      : hostedConflict ? copy().chat.runErrors.compactionHostedToolsConflict
       : contextFailure ? copy().chat.runContextErrorTitle
       : serviceFailure ? copy().chat.modelServiceUnavailable
       : !historyStage && code === 'provider_stream_interrupted' ? copy().chat.turnProcess.interrupted
       : copy().chat.runErrorTitle;
-    const message = createMemo(() => stoppedUnknown() ? copy().chat.stopOutcomeUnknownDescription : presentRunError(error));
+    const message = createMemo(() => hostedConflict ? '' : stoppedUnknown() ? copy().chat.stopOutcomeUnknownDescription : presentRunError(error));
     const execution = () => code === 'floret_effect_outcome_unknown' && props.adapter.loadTurnError && targetThread()?.current_execution;
     return <FlowerReplyOutcome current class={`flower-error-card flower-run-error${continuationFailure() ? ' flower-continuation-error' : ''}`}
       label={label()} detailsLabel={execution() ? copy().chat.viewExecutionResult : copy().chat.runErrorDetails} closeLabel={copy().computer.close} action={<>{recovery()}

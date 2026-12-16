@@ -318,7 +318,11 @@ func TestUseSkillReadsBodyAgainAfterRealCompaction(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		flusher := w.(http.Flusher)
-		if tools, _ := body["tools"].([]any); len(tools) == 0 {
+		input, _ := body["input"].([]any)
+		if len(input) > 0 && strings.Contains(fmt.Sprint(input[len(input)-1]), "You are a context compaction writer.") {
+			if tools, _ := body["tools"].([]any); len(tools) == 0 || body["tool_choice"] != nil {
+				t.Error("summary changed the local tool surface")
+			}
 			writeAskUserIntegrationTextResponse(w, flusher, "resp_summary", "The skill was read. Filler turns were acknowledged. Read the skill again when needed.")
 			return
 		}
@@ -345,6 +349,14 @@ func TestUseSkillReadsBodyAgainAfterRealCompaction(t *testing.T) {
 	t.Cleanup(func() { _ = svc.Close() })
 	svc.skillManager.userHome = root
 	meta := testSendTurnMeta()
+	enabled := false
+	cfg := &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{
+		ID: "openai", Type: "openai", BaseURL: server.URL + "/v1",
+		Models: []config.AIProviderModel{{ModelName: "gpt-5-mini", WebSearchEnabled: &enabled}},
+	}}}
+	if err := svc.UpdateConfig(cfg, func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
 	thread, err := svc.CreateThread(t.Context(), meta, "Skill compaction", "openai/gpt-5-mini", string(FlowerPermissionFullAccess), root)
 	if err != nil {
 		t.Fatal(err)

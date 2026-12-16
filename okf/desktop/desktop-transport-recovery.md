@@ -22,7 +22,7 @@ Publish immutable snapshots with monotonic `generation`/`revision`, phase (`wait
 ## Model-source sessions
 - Every `DesktopSessionContextSnapshot` carries `target_route`: Local publishes declared `local_host`/`remote_desktop`; SSH, Gateway and External Local UI publish `remote_desktop`.
 - Compaction is a Runtime thread action. Desktop and Env App share canonical timeline/read-state updates rather than inventing transcript messages.
-- One Responses transport manager survives control reconnects. Idempotent `ai.thread.transport.release` frees memory only. Floret owns canonical deletion. Require exact `redeven-desktop-model-source-rpc-v8` frames.
+- One Responses transport manager survives control reconnects. Idempotent `ai.thread.transport.release` frees memory only. Floret owns canonical deletion. Require exact `redeven-desktop-model-source-rpc-v9` frames.
 
 # Boundaries
 

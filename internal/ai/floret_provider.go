@@ -210,7 +210,7 @@ func (p *floretProviderAdapter) Prepare(ctx context.Context, req flprovider.Requ
 }
 
 // PrepareCompaction preserves native history and tool definitions for replay.
-// Each protocol disables execution when freezing the final wire request.
+// Floret blocks local dispatch. The executing gateway must isolate hosted tools.
 func (p *floretProviderAdapter) PrepareCompaction(ctx context.Context, req flprovider.Request, consumed, fragmented []flprovider.Message) (flprovider.PreparedRequest, error) {
 	if len(req.Messages) == 0 || req.Messages[len(req.Messages)-1].Role != flprovider.RoleUser || req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation {
 		return nil, errors.New("invalid compaction input or continuation policy")
@@ -238,8 +238,17 @@ func (p *floretProviderAdapter) prepare(ctx context.Context, req flprovider.Requ
 		return nil, err
 	}
 	// Keep the ordinary declarations, aliases, and native state together.
-	// The protocol owner disables execution when freezing the final payload.
+	// Hosted tools require an explicit protocol guarantee before image preparation.
 	original := req
+	if compaction && len(req.HostedTools) > 0 && p.providerType != DesktopModelSourceProviderType {
+		mode, err := p.requestWebSearchMode(req.HostedTools)
+		if err != nil {
+			return nil, err
+		}
+		if err := validateSummaryTools(p.base, ModelGatewayRequest{Compaction: true, Model: p.modelName, WebSearchMode: mode, Protocol: config.AIProviderProtocol(p.providerType, mode)}); err != nil {
+			return nil, err
+		}
+	}
 	if compaction && req.PreviousState == nil {
 		policy := *req.ReusePolicy
 		policy.ProviderStateAllowed = false
@@ -277,6 +286,9 @@ func (p *floretProviderAdapter) prepare(ctx context.Context, req flprovider.Requ
 				estimate: transport.TokenEstimate(), fingerprint: transport.RenderedPayloadFingerprint(),
 			}, nil
 		}
+	}
+	if compaction {
+		return nil, errors.New("compaction requires a gateway with frozen request preparation")
 	}
 	payload, err := json.Marshal(turnReq)
 	if err != nil {

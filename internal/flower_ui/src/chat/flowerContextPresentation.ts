@@ -278,6 +278,7 @@ function compactionLifecycleDetail(compaction: CompactionDisplayFacts, copy: Flo
     : capacity?.source === 'provider' ? labels.providerBytes : '';
   if (compaction.status === 'compacted') return cause;
   const error = trimString(compaction.error);
+  if (error === 'compaction_hosted_tools_conflict') return copy.chat.runErrors.compactionHostedToolsConflict;
   if (error) return [cause, error].filter(Boolean).join(' · ');
   switch (compaction.status) {
     case 'compacting':

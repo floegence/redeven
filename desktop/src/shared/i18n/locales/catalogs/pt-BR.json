@@ -1003,6 +1003,7 @@
       "runErrorContextBudgetInvalid": "As configurações de contexto e saída desta solicitação são incompatíveis. Verifique a janela de contexto, o limite de saída, o raciocínio e o controle de saída do provedor e tente novamente. No Ollama, defina num_ctx no Modelfile e recarregue o modelo.",
       "runErrorContextFixedOverhead": "As instruções do sistema e as definições das ferramentas excedem o contexto disponível do modelo. Aumente a janela de contexto do servidor ou escolha um modelo com mais contexto e tente novamente. Compactar o histórico da conversa não resolve esse problema.",
       "runErrorContextCompactionLimit": "A conversa ainda excede o limite de contexto do modelo após a compactação. Encurte a entrada ou escolha um modelo com mais contexto e tente novamente.",
+      "runErrorCompactionHostedToolsConflict": "Com a pesquisa hospedada ativa, este modelo não consegue reutilizar o cache e desativar as ferramentas ao mesmo tempo durante a compactação. Desative a pesquisa hospedada ou escolha um modelo compatível e tente novamente. A conversa foi preservada.",
       "preparingSend": "Preparando mensagem",
       "threadWorkspaceUnavailable": "A pasta de trabalho da conversa está indisponível. Sua mensagem não foi enviada. Restaure a pasta e tente novamente.",
       "pluginWorkspaceUnavailable": "A pasta do projeto do app está indisponível. Sua mensagem não foi enviada. Restaure o espaço de trabalho e tente novamente.",
