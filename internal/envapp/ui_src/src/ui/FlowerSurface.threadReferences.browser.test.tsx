@@ -73,11 +73,14 @@ describe('Flower thread references', () => {
     await waitFor(() => Boolean(surface.querySelector('textarea:not(:disabled)')) && surface.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === 'thread-1' && surface.querySelector('[data-flower-selected-thread-loading]')?.getAttribute('data-flower-selected-thread-loading') === 'false');
     const editor = surface.querySelector<HTMLTextAreaElement>('textarea')!;
     await userEvent.fill(editor, 'Retained draft 中文');
-    for (const mode of ['more', 'right', 'keyboard'] as const) await userEvent.click(await reference(surface, 'thread-2', mode));
+    for (const mode of ['more', 'right', 'keyboard'] as const) {
+      await userEvent.click(await reference(surface, 'thread-2', mode));
+      // The composer takes focus on the frame after the menu closes.
+      await expect.poll(() => document.activeElement).toBe(editor);
+    }
     expect(surface.querySelectorAll('[data-reference-kind="thread"]')).toHaveLength(1);
     expect(surface.querySelector('[data-thread-id="thread-1"]')?.getAttribute('data-flower-thread-active')).toBe('true');
     expect(editor.value).toBe('Retained draft 中文');
-    expect(document.activeElement).toBe(editor);
     await userEvent.click(await reference(surface, 'thread-1'));
     expect(surface.querySelectorAll('[data-reference-kind="thread"]')).toHaveLength(2);
     const removals = surface.querySelectorAll<HTMLButtonElement>('[data-reference-kind="thread"] .flower-composer-reference-chip-remove');

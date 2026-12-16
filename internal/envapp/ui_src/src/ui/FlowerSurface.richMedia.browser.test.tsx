@@ -899,6 +899,13 @@ describe('Flower inline media', () => {
     expect(expansion.getAttribute('aria-label')).toBe('Collapse preview');
     expect(expansion.querySelector('svg')!.innerHTML).not.toBe(expandIcon);
     expect(media.querySelector('iframe')).toBe(frame);
+    // Expanding a tall canvas moves its toolbar as the transcript follows the tail.
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    expansion.scrollIntoView({ block: 'center' });
+    await waitFor(() => {
+      const box = expansion.getBoundingClientRect();
+      return expansion.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    });
     await userEvent.click(expansion);
     expect(expansion.getAttribute('aria-expanded')).toBe('false');
     const more = media.querySelector<HTMLElement>('[aria-label="More actions"]')!;

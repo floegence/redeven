@@ -178,6 +178,9 @@ describe('consecutive tools in the shared Flower surface', () => {
     root.style.width = `${width}px`;
     const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
     const distance = () => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+    // Let ResizeObserver publish the new width before measuring live arrivals.
+    // A width change intentionally snaps the transcript to its new tail.
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
     await expect.poll(() => viewport.scrollTop > 100 && Math.abs(distance()) <= 1).toBe(true);
     const marker = viewport.querySelector<HTMLElement>('[data-flower-message-id="marker"] p:last-of-type')!;
     const initialTop = marker.getBoundingClientRect().top;

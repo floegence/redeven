@@ -83,7 +83,11 @@ describe('Activity disclosure interaction', () => {
       }))];
       live.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'terminal-activity', current: currentFor(items, index + 2) });
       await waitFor(() => Boolean(rowFor(runtime, items.at(-1)!.item_id)));
-      await waitFor(() => distance() <= 1);
+      // A 30-row burst travels about 2,000 px with frame-paced scrolling.
+      // Check prompt movement separately from settling at the last pixel.
+      const remaining = distance();
+      await waitFor(() => distance() <= 1 || distance() < remaining);
+      await waitFor(() => Math.abs(distance()) <= 1, 2000);
       expect(runtime.querySelector('.flower-scroll-to-latest-button')).toBeNull();
       if (index === 0) {
         expect(gap()).toBeGreaterThan(200);

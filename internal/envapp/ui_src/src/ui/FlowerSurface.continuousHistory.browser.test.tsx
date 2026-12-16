@@ -779,11 +779,24 @@ describe('continuous history navigation', () => {
     held.resolve();
     await waitFor(() => surface.querySelectorAll('[data-flower-row-message-id]').length === items.length, 5000);
     await new Promise(resolve => setTimeout(resolve, 300));
-    expect(toggle.textContent).toContain('100');
-    toggle.click();
-    expect(surface.querySelectorAll('.flower-tool-sequence-toggle')).toHaveLength(expectedGroups);
-    expect(surface.querySelector('.flower-tool-sequence-toggle')).toBe(toggle);
-    expect(toggle.textContent).toBe('100 tool calls');
+    if (child) {
+      // Once the only sequence is complete the child turn owns the disclosure.
+      const turn = surface.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+      expect(toggle.isConnected).toBe(false);
+      expect(surface.querySelector('.flower-tool-sequence-toggle')).toBeNull();
+      expect(turn.getAttribute('aria-expanded')).toBe('true');
+      expect(turn.querySelector('[data-flower-stat="calls"]')?.textContent).toBe('100 tool calls');
+      turn.click();
+      expect(surface.querySelector('.flower-turn-summary-button')).toBe(turn);
+      expect(turn.getAttribute('aria-expanded')).toBe('false');
+      expect(turn.querySelector('[data-flower-stat="calls"]')?.textContent).toBe('100 tool calls');
+    } else {
+      expect(toggle.textContent).toContain('100');
+      toggle.click();
+      expect(surface.querySelectorAll('.flower-tool-sequence-toggle')).toHaveLength(expectedGroups);
+      expect(surface.querySelector('.flower-tool-sequence-toggle')).toBe(toggle);
+      expect(toggle.textContent).toBe('100 tool calls');
+    }
     expect(pages).toHaveBeenCalledTimes(5);
     expect(bodies).not.toHaveBeenCalled();
   });
@@ -1182,7 +1195,14 @@ describe('continuous history navigation', () => {
       await new Promise(resolve => setTimeout(resolve, 150));
       expect(history.mock.calls.length - before).toBe(1);
     }
-    expect(surface.querySelector('[data-flower-message-id="earliest-user"]')?.textContent).toContain('The original request');
+    const request = surface.querySelector<HTMLElement>('[data-flower-message-id="earliest-user"]')!;
+    if (child) {
+      const original = request.querySelector<HTMLButtonElement>('.flower-subagent-original')!;
+      expect(original.getAttribute('aria-expanded')).toBe('false');
+      original.click();
+      await waitFor(() => original.getAttribute('aria-expanded') === 'true' && request.querySelector('.flower-subagent-original-viewport')?.getAttribute('data-state') === 'open');
+    }
+    expect(request.textContent).toContain('The original request');
     expect(viewport.clientWidth).toBe(viewportWidth);
     if (streaming) await waitFor(() => Boolean(surface.querySelector('[data-flower-message-id="live-tail"]')?.textContent?.includes('continues through navigation')));
     const calls = history.mock.calls.length;

@@ -401,7 +401,9 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     prepareArrival: () => props.scroll.prepareArrival(),
     isVisible: key => {
       const member = sequences().members.get(key);
-      return !member || member.active || sequenceContext.expanded(member.group);
+      // A completed child can flatten its only sequence into the turn. That
+      // changes disclosure ownership without making past calls live arrivals.
+      return !member || member.active || props.choices.manuallyExpanded(sequenceIdentity(member.group.key));
     },
   });
   let inspected = new Set<string>();
