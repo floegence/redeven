@@ -7,15 +7,15 @@ reviewed_at: "2026-10-22"
 ---
 # Summary
 
-Shared builder owns Runtime/Gateway terminal linkage: Linux runs on glibc/musl without host loader; Darwin requires matching Apple build. Every shipped Redeven Runtime enables terminal-go's `floeterm_native` build tag with cgo. Cross builds select the explicit `<arch>-linux-gnu` or `<arch>-unknown-linux-gnu` compiler pair; preflight fails before source copying or asset generation when the compiler or static libraries are missing.
+The shared Runtime/Gateway builder links Linux binaries for glibc and musl without a host loader. Darwin requires the matching Apple builder. Every shipped Runtime uses cgo and terminal-go's `floeterm_native` tag. Redistributors preserve matching source and kit access.
 
 # Contract
 
-Redistributors must retain equivalent access to the matching source and kit.
+Select explicit `<arch>-linux-gnu` or `<arch>-unknown-linux-gnu` cross compilers. Verify compilers and static libraries before copying sources or generating assets.
 
 # Boundaries
 
-Missing native build tools fail preflight. A missing kit blocks publication; a Darwin artifact still requires the matching Apple builder.
+Missing tools fail preflight. Missing kit blocks publication.
 
 # Evidence
 

@@ -7,32 +7,24 @@ reviewed_at: "2026-11-01"
 ---
 # Summary
 
-Published artifactcache owns verification, locking and eviction. Desktop supplies its private directory, seven-day idle retention and 2 GB budget plus document-local transfers/UI. Unknown catalogs fail and cleanup cannot negate successful preparation.
+Published artifactcache verifies, locks and evicts Desktop components in a private directory with a seven-day idle limit and 2 GB budget. Documents own transfers and UI. Reject unknown catalogs. Report cleanup failures separately from successful preparation.
 
 # Contract
 
 ## Acquisition and retention
-Desktop delegates to its bundled Runtime's `host-application-package` command. Different architectures can reuse identical common files; all others must match their pinned catalog entry.
-
-Other component consumers do not inherit this product's eviction policy.
+Bundled Runtime `host-application-package` reuses identical common files across architectures. Match others to pinned entries.
 
 ## Temporary transfer ownership
-The initiating Desktop document owns its subprocess and temporary ZIP.
-
-The [preparation contract](../architecture/host-applications.md#preparation) owns those boundaries and pending application opening.
+The initiating document owns subprocess and temporary ZIP. [Preparation](../architecture/host-applications.md#preparation) governs pending opens.
 
 ## Honest progress and recovery
-The delivery choice explains that Desktop reuses its cache and downloads only missing components.
-
-After explicit preparation, waiting and checking have unknown cache/download totals and no percentage.
-
-Closing a reserved app window still retires its launch intention.
+Explain cache reuse and missing-only downloads. During waiting/checking omit unknown totals and percentages. Closing a reserved window retires its launch.
 
 # Boundaries
 
-This policy applies only to Desktop graphical component archives. Temporary ZIPs are transfer resources and are not included in the persistent archive capacity.
+Limit eviction to Desktop graphical archives. Exclude temporary transfer ZIPs from capacity.
 
 # Evidence
 
-- [Runtime adapter](../../cmd/redeven/host_application_package.go): fixed retention policy, released SDK calls and independent maintenance diagnostics.
-- [Desktop regression tests](../../desktop/src/main/hostApplicationComponents.test.ts): cancellation, cache preservation and temporary-file boundaries.
+- [Runtime adapter](../../cmd/redeven/host_application_package.go) covers retention and SDK diagnostics.
+- [Desktop tests](../../desktop/src/main/hostApplicationComponents.test.ts) cover cancellation, cache and temporary files.

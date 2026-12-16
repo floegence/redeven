@@ -13,23 +13,19 @@ Both carriers share Browser and desktop settings. Runtime capabilities, thread g
 
 ## Overview and navigation
 
-Computer use defaults on when `computer_use_enabled` is absent. On means discover/setup, not install/consent. Off leaves switch and historical evidence only; omit built-in desktop/browser tools and instructions, reject new operations and cancel/drain active work and capture before confirming. Plugin grants cannot override disablement. Re-enable preserves config/grants but never repeats work.
+`computer_use_enabled` defaults on for discovery/setup. Off hides controls, tools and instructions but retains the switch, history, config and grants. Reject new operations and cancel/drain work and capture before confirmation. Plugins cannot override this setting. Re-enabling never repeats work.
 
-Both carriers place Browser and desktop (`browser`) between [Flower permissions](../ui/flower-setup-and-settings.md#settings-composition) and Extensions. Only Browser and desktop has the Environment switch. Keep it reachable without loading controls or probing disabled devices. Host Applications & Desktop belongs to Runtime Environment and installed plugin configuration to Plugins. Resources are independent of per-thread grants/model readiness.
+Place `browser` between [Flower permissions](../ui/flower-setup-and-settings.md#settings-composition) and Extensions. Expose the Environment switch here alone without probing disabled devices. Runtime Environment owns Host Applications & Desktop, Plugins owns installed plugin settings. Load candidates only in application grants.
 
-Show actual Runtime hostname/platform and accessible rows for built-in Chromium, connected browsers and desktop/apps. Refresh Environment only; retain last observed profiles while pending. No manual conversation target picker or advanced endpoint discovery here; candidates load only in application-grant settings. Use bundled pinned browser/OS marks, generic for unknown, and localized status/diagnostics. Opening/enabling never downloads.
-
-Extension setup opens the real browser Extensions page and reveals the prepared directory. Developer mode and drag happen in the browser, not a simulated switch/drop target. Opening either proves no install; only handshake confirms connection.
+Show Runtime hostname/platform, accessible Chromium, browser and desktop/app rows with localized diagnostics and pinned browser/OS marks (generic if unknown). Retain profiles during Environment refresh. Opening/enabling downloads nothing. Open real Extensions and reveal the prepared directory for developer mode and drag. Require handshake to confirm connection.
 
 ## Runtime observation and recovery
 
-`GET computer/environment` reports hostname/platform, managed-browser and desktop capabilities, and live Chrome status. It grants nothing. For missing Linux components, explicit **Ask Flower to install** starts a separate same-Runtime repair thread with original-task reference via durable Send. Neither refresh nor verification submits original input. [Linux private desktop](computer-use-desktop.md#linux-private-desktop) distinguishes admission, installation and verification.
+`GET computer/environment` reports managed browser, desktop and live Chrome facts without grants. For missing Linux components, **Ask Flower to install** uses durable Send in a separate same-Runtime thread referencing the original. Keep admission, installation and verification distinct per [Linux private desktop](computer-use-desktop.md#linux-private-desktop). Never submit original input on refresh or verification.
 
 # Boundaries
 
-The global Settings category embeds the existing browser controller. Contextual links retain exact thread/environment identity; unavailable targets never substitute another Runtime. Browser installation transfers capture admitted environment/incarnation transport independently of panel lifetime; reopening observes the same operation. Chrome guide steps survive category changes without preparing twice.
-
-Inspection never selects a page, grants authority, starts a task or installs components. A lost selection stays unavailable until it is recovered or explicitly replaced; the settings dialog does not own Floret lifecycle.
+Global Settings embeds the browser controller. Pin contextual links to thread/Environment and transfers to admitted Environment/incarnation transport across panel closure. Resume observation and Chrome guidance without duplicate preparation. Inspection cannot select, install or run tasks. Recover or explicitly replace lost targets. Floret owns lifecycle.
 
 # Evidence
 

@@ -7,18 +7,16 @@ reviewed_at: "2026-11-01"
 ---
 # Summary
 
-`redeven run` startup is modeled as a lifecycle event stream. Human terminal output and public machine events are renderers over the same state snapshot, while a separate private Desktop report carries machine-only attach data and stable failure codes needed to open or recover the local Env App safely.
+`redeven run` renders terminal output and public events from one lifecycle snapshot. A separate one-shot private Desktop report carries attach data and stable recovery codes for opening the local Env App. Original errors appear only in technical details. Never scrape terminal output.
 
 # Contract
 
 ## Mechanism
-The run command parses `--mode`, `--local-ui-bind`, `--startup-report-file`, and `--presentation`. Ready and attached reports require `local_ui_bridge_url` plus a canonical 256-bit `local_ui_bridge_token`, validate both before atomic write, and retain public `local_ui_url(s)` separately for display and external access.
-
-The original error remains available only as technical detail.
+Parse `--mode`, `--local-ui-bind`, `--startup-report-file` and `--presentation`. For ready/attached, validate `local_ui_bridge_url` and canonical 256-bit `local_ui_bridge_token` before atomic write. Keep public `local_ui_url(s)` separate.
 
 # Boundaries
 
-Desktop readiness must come from the machine presentation and startup-report contract, not from scraping rich terminal output. The Desktop startup envelope is a one-shot process handoff, not a public automation format or a reason to reintroduce command-line secret flags.
+Desktop uses machine readiness and the private report. Exclude public automation and command-line secret flags.
 
 # Evidence
 

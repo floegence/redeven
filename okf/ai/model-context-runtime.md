@@ -8,32 +8,28 @@ reviewed_at: "2026-11-01"
 ---
 # Summary
 
-Redeven persists model/reasoning preferences, credentials and source selection. Token input/output limits remain separate and configuration merges preserve unrelated settings. The comparison logs are /tmp/redeven-budget-desktop-failures-focused.log and /tmp/redeven-budget-desktop-main-baseline.log.
+Redeven owns model and reasoning preferences, credentials, gateway selection and one-shot `/compact` input mapping. Merge settings without overwriting unrelated choices. Floret owns provider-visible context, compaction identity and results, and opaque continuation.
 
 # Contract
 
 ## Request output budgets
-Redeven passes model output capability as Floret ModelMaxOutputTokens, and only an explicit per-request limit as MaxOutputTokens. It never maps capability to a fixed output reservation.
+Pass capability as Floret `ModelMaxOutputTokens`, distinct from input limits, output reservation and explicit request `MaxOutputTokens`.
 
 ## Mechanism
-Model reasoning capability, stream fields, history replay, and immutable thread settings are governed by [model reasoning capabilities and transport](model-reasoning-runtime.md#runtime-capability).
-
-Unsupported transports reject non-empty state before HTTP.
-
-Hosted-turn diagnostics record the selected wire mode, and Floret lifecycle audit events carry batch index, batch size, event type, and observation time so operators can distinguish model serialization, provider single-call output, approval wait, dispatch, and completion without feeding diagnostics back into scheduling.
+[Reasoning](model-reasoning-runtime.md#runtime-capability) governs capabilities, streams, replay and frozen settings. Reject unsupported state before HTTP. Diagnose serialization, single-call output, approval, dispatch and completion by wire mode and Floret event type, time, batch index and size.
 
 ## Prompt and repository rule sources
-[Flower prompt and rule sources](flower-prompt-and-rule-sources.md) owns task, interaction, recovery, complete rule reading, and runtime-context admission policy.
+Follow [Flower policy](flower-prompt-and-rule-sources.md) for tasks, interaction, recovery, complete rule reads and context admission.
 
 ## Related provider history
-Provider-visible history, render lineage, and unavailable-tool continuity are owned by [Model provider surface and history](model-provider-surface-and-history.md).
+See [native history](model-provider-surface-and-history.md) for rendering lineage and unavailable tools.
 
 ## Related context usage
-Usage accounting, context pressure, compaction, token budgets, and capacity failures are owned by [Model context usage and compaction](model-context-usage-and-compaction.md#usage-and-recovery).
+See [usage and compaction](model-context-usage-and-compaction.md#usage-and-recovery) for budgets, pressure and capacity failures.
 
 # Boundaries
 
-Redeven owns model preferences, credentials, gateway selection, and the one-shot `/compact` input mapping. Floret owns provider-visible context, canonical compaction identity and result, and opaque continuation. Live context events and UI usage projections are observations, not durable lifecycle or provider-state authority.
+Diagnostics and live projections confer no scheduling, lifecycle or provider-state authority.
 
 # Evidence
 

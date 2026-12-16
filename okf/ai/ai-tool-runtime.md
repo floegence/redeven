@@ -12,22 +12,16 @@ Redeven supplies typed product tools, policies, effects and presentation; Floret
 # Contract
 
 ## Runtime
-Floret renders reference display content and snapshots into canonical model history for execution and compaction, preserving order across follow-ups.
+Floret orders reference displays and snapshots across follow-ups, execution and compaction.
 
 ## Interactions
-Resolve commits before publication; pending interaction/active projection publish atomically and waiting clears run_progress. Persistence failure stays unresolved; rejection/cancellation is row-local, never global failure.
+Bind each interaction to a thread and tool call or input request. Commit resolution before publishing pending interaction and active projection atomically. Waiting clears `run_progress`. Persistence errors stay unresolved. Keep rejection/cancellation row-local.
 
-Each interaction has one stable identity and belongs to one thread and tool call or input request.
-
-Canonical effect intent is written before an irreversible operation.
-
-Redeven handlers return the typed terminal current view without waiting for provider continuation, receipt observation, authority release, or a legacy local handler.
+Record intent before irreversible effects. Return typed terminal state immediately, independently of provider continuation, observation or lease release.
 
 # Boundaries
 
-Redeven must consume published Floret releases and must not persist a second copy of Floret-owned conversation, tool, approval, todo, context, projection, or provider state. Tool and execution provenance must come from explicit contracts and results rather than inference.
-
-Floret owns canonical interaction identity, atomic answer settlement, effect-attempt state, cancellation, and unknown-outcome termination. Browser interaction state is presentation only and cannot authorize, settle, or replay an effect.
+Use published Floret for canonical identity, atomic settlement, attempts, cancellation and unknown outcomes. Never mirror its stores or infer provenance. Browser presentation cannot authorize, settle or replay effects.
 
 # Evidence
 

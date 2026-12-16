@@ -7,15 +7,15 @@ reviewed_at: "2026-11-29"
 ---
 # Summary
 
-Both carriers project one readiness owner and typed Stop/Retry, retaining drafts/navigation. Close failure needs restart; contradictory facts are nonretryable. Activity, Workbench and Settings share readiness. After Runtime readiness, retain Flower loading until the first authoritative list page or selected detail is applied. Confirmed empty lists admit; empty partial-ready envelopes do not. Remaining pages load progressively. Embedded conversations wait only for their own detail.
+Activity, Workbench and Settings project one readiness owner across carriers. Keep Flower loading past Runtime readiness until applying the first authoritative list page or selected detail. Confirmed empty admits. Empty partial-ready waits. Page progressively. Embedded chats need only their detail.
 
 # Contract
 
-Before admission hide stale content, composer and suggestions. Start the first readiness read when the current protocol session confirms access. Replacing or relocking the session cancels its reads and discards late results. Slow authorized reads stay loading until response or cancellation. A failed request offers a read-only status check. Access failures show session guidance. Only a validated Runtime snapshot can authorize a preparation retry or report a storage failure.
+Hide stale content, composer and suggestions until admission. Read readiness on protocol access confirmation. Session replacement/relock cancels and fences reads. Wait through slow responses. Offer read-only status after failure or session guidance for denied access. Only validated Runtime state authorizes preparation retry or storage errors. Close failure requires restart. Contradictory facts disable retry.
 
-Collapsed companion shows preparation/failure or initial list/detail loading in one status control. On desktop the [header island](../ui/flower-activity-companion.md#desktop-header-island) remains in the titlebar even in Terminal. Click/keyboard opens details, never automatic retry, Stop or expansion. Keep close and explicit recovery accessible.
+One collapsed status shows preparation, failure or initial loading. Keep desktop [island](../ui/flower-activity-companion.md#desktop-header-island) in titlebar including Terminal. Click/keys reveal details. Never auto-expand, retry or Stop. Keep close and typed recovery accessible.
 
-After admission retain transcript, drafts, navigation and selection on refresh/reconnect. [Message continuity](../ui/flower-live-timeline.md) owns live growth; body locators never restart initial loading. Historical preparation preserves operational generation; thread-local failure leaves New chat/navigation available. Only oldest snapshot stores may wait for identity scan before admission. Unconfirmed, failed or revoked permissions block writes; show progress totals only when known.
+Retain transcript, drafts, navigation and selection through refresh/reconnect. [Live growth](../ui/flower-live-timeline.md) and body reads never restart admission. Historical preparation preserves generation. Local failures leave New chat/navigation usable. Only oldest snapshots may await identity scan. Require confirmed permissions for writes. Show only known totals.
 
 # Boundaries
 
@@ -23,6 +23,6 @@ Readiness is process-local availability, never Agent lifecycle. [Generation owne
 
 # Evidence
 
-- [Companion readiness browser tests](../../internal/envapp/ui_src/src/ui/FlowerSurface.companionReadiness.browser.test.tsx) cover real companion geometry across both startup boundaries, explicit recovery, keyboard operation, localization, reduced motion and forced colors.
+- [Companion tests](../../internal/envapp/ui_src/src/ui/FlowerSurface.companionReadiness.browser.test.tsx) cover both boundaries, geometry, recovery, keyboard, locales, reduced motion and forced colors.
 
 - `redeven:desktop/src/welcome/flower/DesktopFlowerRuntimeBoundary.client.test.tsx:1` - Tests.

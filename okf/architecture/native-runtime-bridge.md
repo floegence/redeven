@@ -11,17 +11,13 @@ native-bridge --state-root attaches only to existing Runtime via owner socket. S
 
 # Contract
 
-The command resolves the normal local environment layout, connects to its `0600` Unix management socket, and requests the native protocol upgrade.
-
-The native protocol uses the same bounded stdio HTTP/2 transport implementation as Desktop placement, with a distinct handler and identity.
-
-Fifteen idle seconds starts a PING; a missing acknowledgement after ten seconds closes the transport.
+Use the standard Environment layout and `0600` Unix management socket upgrade. Share Desktop’s bounded stdio HTTP/2 implementation with distinct handler and identity. PING after 15 idle seconds. Close after 10 more without ACK.
 
 # Boundaries
 
-The dedicated loopback application endpoint checks exact authority and the native token, rejects Desktop token headers, and exposes only health, runtime/environment metadata, access status/unlock/logout, and direct artifact issuance/spending. The access gate and configured read/write/execute caps remain authoritative.
+Dedicated loopback checks exact authority and native token, rejecting Desktop headers. Limit routes to health, Runtime/Environment metadata, access status/unlock/logout and direct artifact issue/spend under current gate and read/write/execute caps.
 
-Native channel tokens, artifacts, grants, and PSKs are transient and must not enter persistent client projections or logs.
+Keep tokens, artifacts, grants and PSKs transient and out of logs.
 
 # Evidence
 

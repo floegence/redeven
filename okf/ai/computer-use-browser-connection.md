@@ -11,21 +11,13 @@ Desktop and Env App share browser connection guidance over ComputerUseRuntime an
 
 # Contract
 
-The browser connection guide opens from canonical conversation assistance.
+Open guidance from canonical assistance. Update unpacked extensions from the current visible folder with the same key, preserving profiles.
 
-Updating an unpacked extension loads the current visible folder with the same extension key; it does not require clearing browser profiles.
-
-Native target_closed,
-canceled_by_user, replaced_with_devtools and debugger_detached remain bounded
-facts; unknown reasons become source_disconnected. They identify no actor and
-prove neither delivery nor non-execution. Mutating exchange loss remains an
-unknown effect; confirmed responses remain confirmed. Retirement matches
-client/tab/binding, so a late event cannot poison a replacement or another tab. The same facts survive script failure and model text/structured encoding without
-raw transport text, automatic reconnect, input replay or a second lifecycle store.
+Retain `target_closed`, `canceled_by_user`, `replaced_with_devtools` and `debugger_detached` through script failures and both model encodings. Map unknown reasons to `source_disconnected`. Match retirement by client/tab/binding. Never infer actor or delivery. Keep confirmations and mark lost mutations unknown. No raw transport text, auto-reconnect, replay or extra store.
 
 # Boundaries
 
-Installation and connection never grant website access or authorize a tab. Uncertain tool effects, private pixels and explicit Stop keep their existing boundaries.
+Connection grants no site or tab authority. Preserve private pixels, Stop and unknown effects.
 
 # Evidence
 

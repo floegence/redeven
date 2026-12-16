@@ -11,19 +11,19 @@ Host Applications separates connection, setup and feature management. Access set
 
 # Contract
 
-Daily connection shows display picker only for multiple displays, control/view-only and one Connect action. Retain host identity, omit completed setup. Access settings manages independent features per [feature access](host-applications.md#feature-access). Offer setup for unconfigured, complete missing prerequisites, pause enabled or resume paused. Confirm pause, preserve preferences; no reset/removal. Local app launch needs neither grant. Explain missing screen/input grants by purpose; view-only needs no input grant. Refresh changes no intent, viewer or failure. Disabling approval reuse affects future confirmation, not OS grants.
+Daily view shows host, multi-display picker if needed, control/view-only and Connect. In [access settings](host-applications.md#feature-access), offer setup, missing prerequisites, confirmed pause retaining preferences or resume. Exclude reset/removal. Explain screen and input grants. View-only needs no input. Refresh preserves intent, viewer and errors. Disabling reuse changes future confirmation only.
 
-Keep SSH challenge, preparation, progress and opening in one dialog. [SSH deployment](remote-desktop-ssh-deployment.md) owns credentials/admin scope. Opening changes no OS permission. Dismissal clears credentials/auto-open and releases pending viewers but retains one operation/subscription; reopening restores progress/challenge/outcome. Completed setup still needs Connect. Explicit Cancel rolls back; navigation, disposal or Desktop close cancels owned work. Challenges keep original deadlines.
+One [SSH deployment](remote-desktop-ssh-deployment.md) dialog spans challenge through opening without changing OS grants. Dismiss clears credentials and auto-open, releases pending viewers and retains one operation/subscription. Reopen restores progress, challenge with original deadline or result. Require Connect after setup. Cancel rolls back. Navigation, disposal and Desktop close cancel owned work.
 
-Show observed stages only. Forward media substate only in `preparing_media`, retaining prior byte reports. Determinate requires measured counts/total; validation/unpack use one indeterminate cue. Never imply completion after interruption. Keep active step visible in bounded scroll region, footer reachable and focus stable. Use labeled native selectors, one atomic announcement and real progressbar semantics; decorative artwork conveys no authority. Respect reduced motion/forced colors.
+Show observed stages. Show media only in `preparing_media`, retaining prior bytes. Require measured count and total for percentages. One indeterminate cue for validation/unpack. Interruptions stay incomplete. Keep step visible, scroll bounded, footer reachable and focus stable. Use labeled native selectors, atomic announcement and progressbar semantics. Honor reduced motion/forced colors. Artwork grants nothing.
 
 # Boundaries
 
-Desktop retains origin-only target validation and environment-scoped admission. Adapters cannot bypass either.
+Desktop validates origin-only targets and Environment admission for every adapter.
 
 # Evidence
 
-- `HostAccess.browser.test.tsx`: management, local launch, grants, lifecycle, narrow locales and artwork.
-- `RemoteDesktopPanel.browser.test.tsx`: selectors, focus, authorization and localized/forced-color layouts.
-- `src/styles/remoteDesktopLauncher.browser.test.tsx`: connection/setup views, focus, dismissal continuity, explicit connection, credential clearing, challenges, cancellation and late-viewer release.
-- `RemoteDesktopIcon.tsx`, `WorkbenchSoftIcons.tsx` and `navigationIcons.browser.test.tsx`: monitor/pointer navigation, themed Dock tile, actual-size silhouettes and high contrast.
+- `HostAccess.browser.test.tsx` covers management, launch, grants, lifecycle, narrow locales and art.
+- `RemoteDesktopPanel.browser.test.tsx` covers selectors, focus, access, locales and forced colors.
+- `src/styles/remoteDesktopLauncher.browser.test.tsx` covers connection, setup, focus, dismissal, credentials, challenges, cancellation and late viewer release.
+- `RemoteDesktopIcon.tsx`, `WorkbenchSoftIcons.tsx`, `navigationIcons.browser.test.tsx` cover monitor/pointer, themed Dock, actual size and contrast.

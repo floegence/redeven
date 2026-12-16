@@ -7,40 +7,27 @@ reviewed_at: "2026-12-09"
 ---
 # Summary
 
-One capability catalog and canonicalizer define reasoning controls for saved threads and immutable turns. [Preferences](../ui/flower-conversation-preferences.md) own explicit full-model-identity choices and budgets. Sending/automatic normalization cannot save them; preference failure reports separately without rolling back confirmed thread settings or changing retry snapshots.
+One catalog and canonicalizer govern saved threads and immutable turns. [Preferences](../ui/flower-conversation-preferences.md) store explicit choices and budgets by full model identity. Only explicit edits save. Report failures separately, preserving confirmed thread settings and retry snapshots.
 
 # Contract
 
 ## Runtime capability
 ### Capability and transport
-OpenAI-compatible Chat reasoning is capability-driven. Redeven reads only response fields named by that result, emits their fragments as reasoning without trimming provider whitespace, and never treats reasoning-only output as assistant body text.
+OpenAI-compatible Chat emits only capability-selected response fields as reasoning. Preserve whitespace and keep reasoning separate from body text.
 
-Google Gemini uses the native Interactions `generation_config.thinking_level` shape. Budget-only Gemini entries are model-controlled defaults, not fabricated effort or token-budget controls. Signed thought steps remain provider history and are not surfaced as user-visible reasoning unless the provider emits separate reasoning content.
-
-Budget-only and fixed-thinking models never acquire synthetic effort names or a toggle merely because another model supports one.
+Gemini Interactions uses `generation_config.thinking_level`. Budget-only Gemini follows model defaults. Keep signed thoughts in native history and display only separate reasoning content. Never invent levels or toggles for fixed or budget-only models.
 
 ### Default selection
-Default asks for the model's own reasoning behavior. Thread creation, Thread
-edits, and every Turn canonicalize it once, in
-`config.CanonicalAIReasoningSelection`: on a model without verified reasoning
-controls a budget-free Default is the omitted selection and is neither stored
-nor sent. Default with a budget, Off, On, and named efforts remain explicit
-intent and are rejected for such a model; personal memory keeps no reasoning
-choice for it. Clients may send Default without knowing the model's capability
-and must not drop or rewrite it themselves.
+Send Default unchanged from clients. On thread creation, edit and each Turn, `config.CanonicalAIReasoningSelection` maps budget-free Default to omission for models without verified controls. Store and send no choice there, including in personal memory. Reject budgets, Off, On and named efforts for those models.
 
 ### Settings ownership
-Thread model, reasoning and permission settings are Redeven product state. Execution authority records admission permission for historical attribution only, never as live tool authorization. The configured `current_model_id` initializes future threads only.
+Redeven owns thread model, reasoning and permissions. Admission permission is historical only. `current_model_id` initializes future threads.
 
 ### Automatic titles
-Published Floret v7.26.0 owns title reasoning and output limits. They never change the thread's saved reasoning choice or the main response policy.
-
-The [live timeline contract](../ui/flower-live-timeline.md) owns canonical title status, persistence, and workspace-summary presentation.
+Floret v7.26.0 isolates title reasoning and output limits from thread and response policy. The [live timeline](../ui/flower-live-timeline.md) owns title status, persistence and workspace summaries.
 
 ## Selection controls
-Loading, reconnecting and rendering never write reasoning preferences. Explicit new-thread Off survives shared remounts/attachment preparation; a confirmed non-reasoning model clears unsupported draft intent.
-
-One localized ordered option list serves all controls; explicit Default remains distinct.
+Preserve explicit Off through new-thread remount and attachment preparation. Confirmed non-reasoning selection clears unsupported draft intent. Share one ordered localized list with distinct Default.
 
 | Capability | Control |
 | --- | --- |
@@ -53,9 +40,7 @@ One localized ordered option list serves all controls; explicit Default remains 
 
 # Boundaries
 
-The same capability and selection reach direct Environment models and Desktop model-source RPC. A model rename never changes its declared control type. Existing database migration lineages remain unchanged.
-
-This is shared Redeven UI policy, not a Floret API or a second preference store. Runtime continuation uses the [immutable Turn surface](floret-thread-runtime.md); no reasoning override is added to an input answer.
+Environment and Desktop RPC share controls regardless of model rename. Keep existing storage lineages and preference owner. Continuation follows the [immutable Turn surface](floret-thread-runtime.md) without answer overrides.
 
 # Evidence
 

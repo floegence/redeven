@@ -12,21 +12,19 @@ Redeven owns accessible names/state/relationships while preserving layout, handl
 # Contract
 
 ## Product semantics and unchanged interaction
-Flower composer fields expose explicit localized names in both ordinary and private-input forms. Existing thread status, controls, menus, live announcements and collapsed/inactive view boundaries remain authoritative.
-
-Adding roles must not claim keyboard behavior that a surface does not implement.
+Localize explicit Flower composer names for ordinary and private input. Preserve status, controls, menus, live announcements and inactive/collapsed boundaries. Roles must match actual keyboard behavior.
 
 ## Shared business-control localization
-Env App, Desktop and Code App consume the coordinated Floe 0.87.0 release set. Env App I18nProvider supplies the published Floe LocaleProvider from its atomically activated locale dictionary. DesktopWelcomeShell uses DesktopFloeLocaleProvider over the existing launcher language snapshot and explicit Desktop catalogs. Desktop core remains a build-only dependency; both renderers pin the same published release and declare its optional Pele/KaTeX peers to preserve diagram rendering. Every shipped locale explicitly defines the full floeControls catalog; keys and placeholders match the upstream public vocabulary. Count labels use neutral labels plus a number so one template does not imply incorrect plural inflection. Language switches update mounted controls without a second locale owner. The product keeps document language/direction and existing domain-specific string adapters.
+Env App, Desktop and Code App pin coordinated Floe releases. Keep Desktop core build-only and declare Pele/KaTeX peers in both renderers for diagrams. Env App I18nProvider supplies Floe LocaleProvider from the atomically active dictionary. DesktopWelcomeShell uses DesktopFloeLocaleProvider with launcher language and Desktop catalogs. Each locale defines all floeControls keys and placeholders matching upstream, using neutral count labels plus numbers. Switch mounted controls with the same locale owner. Preserve document language/direction and domain adapters.
 
-Form identity, validation relationships, popup keyboard ownership, native submission/reset, and civil-date mechanics belong upstream. Product adapters must consume released APIs rather than clone controls. TerminalLayoutPicker spreads the published Popover trigger binding onto its real button so the panel relationship follows upstream identity. Generic Calendar and Breadcrumb come from /ui; legacy umbrella meanings remain unchanged.
+Use upstream form identity, validation links, popup keys, submission/reset and civil dates. TerminalLayoutPicker binds the published Popover trigger to its real button for panel identity. Import generic Calendar and Breadcrumb from /ui, preserving legacy umbrella exports.
 
 # Boundaries
 
 ## Shared gap decision and audit evidence
-The audit of published floe-webapp 0.86.25 established that its Tabs item API exposed no per-tab DOM identity or controlled-panel target. TabPanel accepts `labelledBy`, but consumers cannot supply a corresponding tab identity through the public Tabs API.
+Published floe-webapp 0.86.25 exposed TabPanel `labelledBy` but no corresponding tab DOM identity or controlled-panel target on Tabs items.
 
-Tests that deliberately filter cases qualify only the cases executed, never the whole product or platform matrix.
+Filtered tests qualify only executed cases.
 
 # Evidence
 

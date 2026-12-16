@@ -12,20 +12,18 @@ Runtime owns readiness/handshakes; both carriers provide host-specific recovery.
 # Contract
 
 ## Readiness and diagnostics
-`extension/status` reports the environment hostname, platform, Runtime build version when available, discovered installations, their live profiles, prior preparation and bounded per-installation diagnostics.
+`extension/status` reports hostname/platform, available Runtime version, installations, live profiles, prior preparation and bounded per-install diagnostics.
 
 ## Recovery on the environment host
-The Chrome overview and connection guide share one compact readiness surface. Both consume the existing Runtime snapshot, including diagnostics embedded in `environment.chrome`; the overview must not reduce an explicit blocker to a generic disconnected state.
-
-Connection observation remains bounded to the open guide; pressing Connect or copying the manual connection link starts a fresh observation window after installation, timeout or a failed check.
+Overview and guide share `environment.chrome` diagnostics. Show specific blockers. Observe only in the open guide. Connect or copying the manual link renews observation after install, timeout or failure.
 
 # Boundaries
 
-A launch or installation acknowledgement cannot resume a task. Unreadable status remains a distinct failure and cannot be replaced by readiness inferred from an installed executable.
+Keep unreadable status distinct. Launch and installation ACKs cannot resume work.
 
 # Evidence
 
 - `redeven:internal/ai/computer_extension_diagnostics.go` - Source.
 - `redeven:internal/ai/computer_extension_diagnostics_test.go` - Tests.
 
-Connection failure carries stage, known reason or unknown, elapsed time and binding when available; extension tab lookup/restoration/debugger attachment/validation facts survive transport. Source closure reports explicit removal, owner close, browser disconnect or host shutdown, without treating a read failure as closure. Published Floret PreparationError exposes execution.started:false and the typed error in model text before handler/authorization; retired registry targets classify TARGET_UNAVAILABLE. None authorizes replay.
+Preserve failure stage, reason or unknown, elapsed time, available binding and tab lookup/restoration/debugger/validation facts. Distinguish removal, owner close, disconnect and shutdown from read failure. Floret PreparationError exposes `execution.started:false` and typed error before handler/authorization. Retired targets return `TARGET_UNAVAILABLE`. Never infer replay safety.

@@ -7,39 +7,33 @@ reviewed_at: "2026-11-04"
 ---
 # Summary
 
-Canonical Floret input and approval requests determine decision visibility and settlement. Result content loss and child attention do not themselves create parent confirmation controls. The UI shows canonical tool Activity and actual input/approval requests; only real model-requested observation produces verification activity.
+Floret's current view governs decisions and tool outcomes. Show canonical Activity and actual input/approval requests. Missing results and child attention alone cannot create parent confirmations. Verification activity requires real model-requested observation.
 
 # Contract
 
 ## Approval presentation
 ### Reading and layout
-Single and multiple approvals share one keyed list. A single request groups Stop, permissions and decisions in one toolbar. Only queues show counts. Expose command copy on hover, keyboard focus or tapping the command. Keep long commands expandable and copy their exact original text. [Workspace requests](../ai/tool-permission-runtime.md#workspace-access) expose details on hover, focus and tap. Escape dismisses the hint first. After input advances to approval, focus the first enabled decision or Stop.
+Use one keyed list. Group single-request Stop, permissions and decisions in one toolbar. Count queues only. On hover, focus or tap expose exact command copy or [workspace details](../ai/tool-permission-runtime.md#workspace-access). Expand long commands. Escape dismisses hints first. On input-to-approval transition focus the first enabled decision or Stop.
 
 ### Canonical decisions and drafts
-Primary requested approvals remain visible when `can_approve=false`, adapters cannot mutate, thread is read-only or detail is pending. Disable every decision with canonical/read-only reason. Local handoff, consumed sets, generations or busy reducers cannot own visibility.
-
-Previously saved requests remain visible and answerable.
+Keep primary requests visible through `can_approve=false`, immutable adapters, read-only threads and pending detail. Disable all decisions with canonical/read-only reason. Local handoff, consumption, generations and busy state cannot hide them. Keep saved requests answerable.
 
 ### Safe presentation
-One pure presenter owns trusted operation/title/description/command/target/risk fields. Localized fallbacks are independent strings, never parsed from translated sentences; internal names/encoding prefixes remain hidden.
+One pure presenter uses trusted operation/title/description/command/target/risk fields and independent localized fallbacks. Hide internal names and encoding prefixes. Never parse translations.
 
 ## Input and context
 ### Answering questions
-Ask User keeps explicit choice-versus-custom draft identity per question. Secret answers use a password field and remain only in the volatile draft coordinator until canonical resolution or cancellation.
-
-Unaccepted or cancelled input does not create a user receipt.
+Ask User tracks choice/custom identity per question. Keep password-field answers only in volatile drafts until canonical resolution or cancellation. Only accepted input creates a user receipt.
 
 ### Approving actions
-The [Flower approval surface](#approval-presentation) owns the approval list, bounded layout, disclosure, focus, exact batch membership, and presentation contract. It shares the interaction submission guard and canonical reconciliation boundary described above.
+The [Flower approval surface](#approval-presentation) owns bounded list layout, disclosure, focus and exact batch membership. Share submission guard and canonical reconciliation.
 
 ### Context and recovery
-Runtime restart recovery is quiet unless content cannot be recovered, in which case the affected row offers a nonblocking retry. All shipped locales provide the same distinction; keyboard users can focus the circle and dismiss its details with Escape.
+Recover restart silently unless content is lost. Offer nonblocking row retry across locales. Allow keyboard focus on the circle and Escape to dismiss details.
 
 # Boundaries
 
-[Flower interactions and context state](#input-and-context) owns the shared input/approval/chat priority and interaction submission guard. This presentation cannot grant permission, infer risk from command names, settle interactions locally, or change the typed Respond API.
-
-The decision surface owns drafts, disabled reasons, focus, and row-local commands only. It cannot authorize from rendered state, persist secret answers, settle an interaction locally, create a lifecycle row, or block navigation. Floret's typed current view remains the canonical interaction and tool outcome authority.
+[Input and context](#input-and-context) owns input/approval/chat priority and submission guard. The UI owns drafts, disabled reasons, focus and row commands only. Never grant permission, infer risk from names, persist secrets, settle locally, create lifecycle rows, block navigation or change typed Respond.
 
 # Evidence
 

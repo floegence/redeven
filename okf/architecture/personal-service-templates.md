@@ -11,7 +11,7 @@ Copy a service template to customize its definition without changing the source 
 
 # Contract
 
-**Create my template** takes official/community sources through owner-scoped pinned review, naming and edit in My templates. Accepted Git and personal sources can also be copied. Cancel releases the preview; fence Environment changes without cleaning a different target. Allocate independent template/family IDs; no secrets or application data transfer.
+**Create my template** opens owner-scoped pinned review for official/community sources, then naming and editing in My templates. Accept Git and personal copies too. Release canceled previews and fence Environment switches against cross-target cleanup.
 
 v7→v8 adds a foreign-keyed personal base. Commit definition, retained source version, reference and request receipt atomically; exact replay reads the receipt even after review expiry. Preserve originals, modes, notices/locales, icons, access defaults and runtime-file identity through restart, library changes and recursive copies. User display overrides translations. Verify immutable auxiliary bytes on every load; GC only after final reference is gone.
 
@@ -19,7 +19,7 @@ Interactive-desktop copies retain the exact audited runtime definition; only nam
 
 # Boundaries
 
-Redeven owns personal definitions and references. Published readers and runtime policy determine what a verified source can execute; copying grants no new capability.
+Redeven owns definitions and references. Published readers and runtime policy govern execution. Copies add no privilege.
 
 # Evidence
 

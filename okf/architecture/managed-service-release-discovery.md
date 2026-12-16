@@ -7,38 +7,36 @@ reviewed_at: "2026-11-24"
 ---
 # Summary
 
-Registries provide release candidates; Manager validates immutable identity, compatibility and reviewed update plans. Schema-v2 `ReleaseCandidate` carries source/version/time/channel, trust, compatibility, immutable identity, verification/selectability and installed relation. Verification cannot reorder visible rows. Cancellation changes no state; failed checks retain stale last success without blocking actions or toasts.
+Registries supply candidates. Manager verifies release identity, platform and plans. Verification preserves row order. Cancellation leaves state intact. Failed checks retain stale results from the last success without blocking actions or producing error toasts.
 
 # Contract
 
 ## Release discovery
 
-`ReleaseCandidate` v2 records source/version/time/channel, trust, platform compatibility, immutable identity, selectability and installed relation. Verification cannot reorder rows. Host npm declares exact default, HTTPS registry, executable and non-secret environment. Secret token stays in requests or task-owned `0600` npm files; never persist in argv, logs, hooks or cache keys. Scope compatibility to managed Node version and install directories to its platform archive digest. Redeven upgrades do not replace running or rollback installations. For managed Node (independent of build Node), review LTS and [security releases](https://nodejs.org/en/blog/vulnerability), verify signed checksums with [release keys](https://github.com/nodejs/release-keys) and measure each supported archive's size and SHA-256.
+`ReleaseCandidate` v2 records source, version, time, channel, trust, compatibility, immutable identity, verification, selectability and installed relation. Host npm pins default, HTTPS registry, executable and public environment. Restrict tokens to requests or task `0600` npm files. Scope compatibility to managed Node and installations to its platform archive digest. Preserve running and rollback versions across upgrades. Independently of build Node, review LTS and [security releases](https://nodejs.org/en/blog/vulnerability), check signed sums with [release keys](https://github.com/nodejs/release-keys) and measure each archive’s bytes and SHA-256.
 
-Only single-container OCI has one repository release identity. Exhaust same-repository tag pages before ranking exact semvers descending, then other tags by name. Advance cursors only on success. First view: top 100 plus installed/recommended; page locally, verify manifests/platform on demand. Apply 10,000 browse cap *after* ranking; partial views cannot claim latest. Never publish a failed scan's registry-order prefix. Only ranked snapshots can seed stale refresh. Exact lookup leaves pagination unchanged.
+Only single-container OCI has one release repository. Exhaust its tag pages, advancing on success. Rank exact semvers descending then names, cap browsing at 10,000 and show 100 plus installed/recommended first. Page locally and verify manifests/platform on demand. Exact lookup preserves pagination. Never claim latest from partial data or expose failed scans. Only ranked snapshots can seed stale refresh.
 
-For an installed Git source, check accepted tracking ref anonymously through published SDK. Require same repository identity/ref/path/template/family/deployment before recommending a newer tag/digest in the installed image repository. Unavailable/conflicting source leaves pin unchecked. Reuse discovery for verify/lookup/pages without replacing template, configuration or grants.
+Check installed Git tracking refs anonymously via published SDK. Recommend a newer tag/digest only for matching repo, ref, path, template, family, deployment and image repository. On conflict or unavailability leave the pin unchecked. Verification, lookup and paging reuse discovery without changing templates, config or grants.
 
-Adopt a verified Git/library source only if repository, tag, platform and digest exactly match the selected image; otherwise retain instance definition. Freeze source and image in the plan; recheck image, effective runtime and config revision at admission. `redeven.managed_service_update.v2` journals old/target release, source, state and configuration through verification. Privately stage new secrets outside plans/journals. Commit instance binding and config together, never the library; rollback restores inputs/runtime, not app data.
+Adopt Git/library sources only on verified repository, tag, platform and digest match. Freeze source and image, rechecking image, effective runtime and config revision at admission. Journal old/target release, source, state and config through verification in `redeven.managed_service_update.v2`. Stage secrets privately outside plans/journals. Commit instance binding and config together. Rollback restores inputs/runtime only.
 
 ## Install release validation
 
-Persist a verified unexpired selection at admission; refresh exact identity before background effects. Changed/unavailable release fails the *accepted* operation. Check npm exact version, SHA-512 and Node compatibility; enrich missing default integrity once and resolve final runtime digest. Check OCI tag and platform digest; explicit digest-only review persists `digest_verified` across restart/retry. Never retarget a saved install.
+Save a verified unexpired choice at admission. Recheck before effects. Changes or outages fail the accepted operation without retargeting. Verify npm version, SHA-512 and Node compatibility, filling missing default integrity once and resolving final runtime digest. Check OCI tag and platform digest. Preserve explicit digest-only `digest_verified` on restart/retry.
 
 ## Version interaction
 
-Opening the drawer selects nothing. Compare effective runtime including overrides, protected volumes, required inputs and notices; bind fresh consent to this plan. Show installed identity, not template default. Only fresh, verified, selectable newer stable release earns an update badge. A failed recommendation is not itself a banner or permission to install: require a verified selection or close. Registry errors remain visible. Typing filters locally; explicit lookup distinguishes missing tag from failure without selecting or submitting.
+Open unselected. Show installed identity, effective overrides, protected volumes, inputs and notices. Require fresh plan consent. Badge only verified, selectable newer stable releases from fresh checks. Failed recommendations alone raise no banner or grant. Show registry errors. Filter locally and use explicit lookup to distinguish absent tags from failures without auto-selection or submit.
 
-Running downgrades/unknown-order switches require explicit stop-and-switch: prepare first, verify target, leave stopped. Manager rejects missing stop authority. [Operation progress](managed-service-operation-progress.md) owns outcome. Browser assertions and wide/narrow localized screenshots cover review and rejection.
+For running downgrades or unordered switches require stop authority and explicit stop-and-switch. Prepare first, verify and leave stopped. [Operation progress](managed-service-operation-progress.md) owns results.
 
 # Boundaries
 
-Redeven does not mirror source content/credentials or guarantee registry availability. Private access uses credentials supplied for that exact source.
-
-Only explicit submit requests execution. Selection, preparation and closing a drawer cannot create or cancel a backend lifecycle implicitly.
+Keep library and sources independent. No content/credential mirroring or registry guarantees. Use source-specific credentials. Only explicit submit with verified selection starts work. Closing cannot cancel it.
 
 # Evidence
 
 - `redeven:internal/managedwebservice/release_discovery.go` - Source.
 
-- `redeven:internal/envapp/ui_src/src/ui/pages/managedServiceUpdatePreparation.test.ts` - Tests.
+- `redeven:internal/envapp/ui_src/src/ui/pages/managedServiceUpdatePreparation.test.ts` - Tests. Browser checks and localized wide/narrow screenshots cover review and rejection.

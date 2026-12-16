@@ -11,31 +11,25 @@ Paired production Flower/Floret/model/browser fixtures compare visual primitives
 
 # Contract
 
-The runner uses the same configured DeepSeek provider and `deepseek-v4-flash-vision-exp` model for both variants. Commands and direct HTTP cannot satisfy the GUI task.
-
-A failed sample remains in the report; reruns after implementation changes use a new evidence directory.
+Use the same DeepSeek `deepseek-v4-flash-vision-exp` for both GUI tasks. Exclude CLI and direct HTTP. Preserve failures in separate evidence directories per revision.
 
 # Boundaries
 
 ## Schema version 2 qualification
-On 2026-10-13, the first measured schema-v2 pair retained 18 samples with actual provider usage. The failed visual dynamic-form sample timed out while clicking Save and stopped with `floret_effect_outcome_unknown`; its action was never replayed.
-
-Historical September results below do not qualify schema v2.
+2026-10-13 retained 18 measured schema-v2 samples with provider usage. Visual dynamic-form Save timed out (`floret_effect_outcome_unknown`) without replay. Exclude September runs from v2.
 
 ## Earlier qualification
-Five complete three-repetition runs on 2026-09-17 retained the following results:
+2026-09-17, three repetitions each in managed browser fixtures.
 
 | Run | Requests reduced | Image bytes reduced | Median time reduced | Visual / semantic success | Accepted |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 33.3% | 86.1% | 21.2% | 9/9 / 8/9 | No |
 | 2 | 43.1% | 90.4% | 35.8% | 9/9 / 8/9 | No |
 | 3 | 36.6% | 91.1% | 19.1% | 9/9 / 9/9 | No |
-| 4 | 42.1% | 95.2% | 40.7% | 9/9 / 9/9 | Yes, managed-browser fixture scope |
-| 5 | 46.2% | 92.7% | 41.9% | 9/9 / 9/9 | Yes, managed-browser fixture scope |
+| 4 | 42.1% | 95.2% | 40.7% | 9/9 / 9/9 | Yes |
+| 5 | 46.2% | 92.7% | 41.9% | 9/9 / 9/9 | Yes |
 
-Run 1 missed a submission; return-shape and verification guidance followed.
-
-It reports zero foreground operations within the same narrow managed-browser scope.
+Run 1 missed submission, prompting return-shape and verification guidance. Zero foreground operations reported within fixture scope.
 
 # Evidence
 

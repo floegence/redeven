@@ -7,17 +7,15 @@ reviewed_at: "2026-10-22"
 ---
 # Summary
 
-Runtime discovers installs/registers Native Messaging; Host Applications owns graphical lifecycle. Clients pass opaque IDs. Personal profiles remain; missing/unsafe/unsupported sources fail before launch. The authenticated `POST /_redeven_proxy/api/browser/extension/remote` action requires read, write and execute authority.
+Runtime discovers installed browsers and registers Native Messaging. Host Applications manages graphics. Clients use opaque IDs. Keep personal profiles intact. Require authenticated read, write and execute for `POST /_redeven_proxy/api/browser/extension/remote`.
 
 # Contract
 
-Linked or cross-user-readable profile directories are rejected.
+Reject missing, unsafe or unsupported sources and linked or cross-user-readable profiles before launch.
 
 # Boundaries
 
-Only Native Messaging registration is linked into the separate profile.
-
-The Flower connection guide offers this action on a remote Linux host when the existing desktop cannot launch the selected browser. Closing the guide aborts a pending reveal, and late responses cannot redirect the user.
+Link only Native Messaging registration. Offer remote Linux preparation if the desktop cannot launch the selection. Closing the guide aborts pending reveal and fences redirects.
 
 # Evidence
 

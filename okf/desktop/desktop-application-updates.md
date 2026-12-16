@@ -11,9 +11,9 @@ One Desktop update coordinator serves every entry. Unsupported, development or m
 
 # Contract
 
-- Welcome has a permanent compact icon button, localized accessible name/tooltip, visible keyboard focus, reduced-motion-aware checking animation, fixed-width availability dot and warning tint.
-- Installation is one-shot. Failed cleanup or identity checks prevent installer invocation, restore Launcher and report recovery. The first Sparkle-enabled release needs manual installation; later signed DMGs can use its feed.
-- Protected `redeven-release` jobs own credentials/publication. Clients contain no GitHub credentials. Manual exact-main Windows builds publish only explicitly internal Actions artifacts.
+- Keep a compact Welcome icon with localized name/tooltip, visible focus, reduced-motion-aware checking, fixed availability dot and warning tint.
+- Install once. On cleanup or identity failure block installer, restore Launcher and explain recovery. Manually install first Sparkle release before using signed DMG feed.
+- Protected `redeven-release` owns credentials/publication. Exclude GitHub credentials from clients. Manual exact-main Windows artifacts stay internal to Actions.
 
 # Boundaries
 

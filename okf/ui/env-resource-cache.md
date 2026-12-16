@@ -12,23 +12,17 @@ Floe owns disposable cache restoration/coalescing/fencing/persistence/eviction; 
 # Contract
 
 ## Identity and authority
-The Shell requests `GET /_redeven_proxy/api/ui-cache-scope` as soon as an authenticated connection is available, in parallel with current-session read permission confirmation. The value is not a credential and cannot select request authority.
-
-Container projections follow that same owner instead of clearing their inventory on connection changes.
+On authenticated connection request `GET /_redeven_proxy/api/ui-cache-scope` alongside session read confirmation. Scope grants no authority. Containers retain same-owner inventory across reconnects.
 
 ## Persistence and presentation
-Browser clients use Floe's asynchronous IndexedDB adapter. Cache files never enter synchronous UI preferences.
-
-Activating a Codespaces view refreshes its shared inventory; no new polling or connection recovery loop is introduced.
+Use asynchronous Floe IndexedDB outside UI preferences. Refresh shared Codespaces inventory on activation without added polling or recovery loops.
 
 ## Actions and recovery
-A stale application is resolved through current inventory before launch.
-
-Cached restoration never installs components, requests permissions, launches processes, or starts lifecycle operations.
+Resolve stale apps against current inventory before launch. Restore without installs, permission requests, process launch or lifecycle actions.
 
 # Boundaries
 
-Cached snapshots never authorize mutations. The cache does not own product identity confirmation.
+Redeven confirms identity. Cached snapshots never authorize changes.
 
 # Evidence
 

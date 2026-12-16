@@ -9,33 +9,19 @@ reviewed_at: "2026-11-04"
 
 Source reads make original AX/DOM fields and descendants reachable beyond the
 bounded default tree. [Read validation](computer-script-read-contract.md) owns
-permissions, privacy and final publication; source detail does not bypass it or grant new target authority.
+permissions, privacy and final publication. Source details grant no new target authority. Read bounded child refs before requesting distant pages.
 
 # Contract
 
-locator.source() enumerates fields. Browser distinguishes AX and DOM; native
-exposes AX attributes, actions and parameterized range reads. Long scalar values
-return text/json chunks with Unicode-code-point offset/total, truncation and a
-content-bound cursor. Child-reference collections return items/offset/total pages
-(up to 200) from the existing ref owner. Changed source invalidates continuation;
-empty, unavailable and unsupported values remain distinct. Source roles survive
-the canonical guest projection. DOM reads explicitly include hidden/offscreen
-facts and preserve URL query/fragment while removing credentials. Password/OTP
-subtrees, including closed shadow roots, retain the privacy boundary. Source data
-never grants iframe, filesystem, clipboard or application authority.
+`locator.source()` lists browser AX/DOM fields or native AX attributes, actions and parameterized ranges. Preserve roles through guest projection. Page text/JSON by Unicode code point (offset, total, truncation, content-bound cursor) and child refs by items/offset/total (≤200). Distinguish empty, unavailable and unsupported. Invalidate stale continuations on source change, node detachment or window replacement.
 
-Browser AX child_refs retain ignored and DOM-less records as read-only refs in the existing owner; source reads validate AX/document identity without actionability. DOM-less records retain an ancestor privacy anchor and cannot authorize input. All declared child IDs must resolve or the read fails explicitly, never reports a false empty list.
+Include hidden/offscreen DOM and URL query/fragment without credentials. Protect password/OTP subtrees through closed shadow roots. Keep ignored and DOM-less AX `child_refs` read-only in the same bounded table. Verify AX/document identity independently of actionability and anchor privacy to ancestors for DOM-less records. Resolve every child or fail. Read refs before paging far ahead.
 
-Browser source/text/attribute/geometry/selection/node reads preserve page document_id and exact frame_id/frame_document_id provenance. Cross-frame query items carry their own frame provenance; table rows/cells share the table result provenance without repeating it per cell. These are facts, not readiness or automatic invalidation policy.
-
-No separate source store is introduced. Ref retention is bounded; read returned
-refs before requesting distant pages. Source changes, detached DOM nodes and
-replaced windows reject stale refs. A missing source fact is never synthesized.
+Browser source, text, attribute, geometry, selection and node reads carry page `document_id` and exact `frame_id`/`frame_document_id`. Repeat provenance per cross-frame query item, once per table.
 
 # Boundaries
 
-Source presence is not application readiness. Loaded facts cannot establish
-virtualized or server-only content, and source roles never grant input authority.
+Loaded facts prove neither readiness nor unseen content. No extra iframe, filesystem, clipboard, app or input authority.
 
 # Evidence
 

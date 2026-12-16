@@ -7,15 +7,15 @@ reviewed_at: "2026-11-08"
 ---
 # Summary
 
-One process-local Redeven controller owns AI construction/retry/publication/leases/drain/close; Floret owns durable facts. Non-AI surfaces stay usable. Startup recovers unfinished replacements, opens the Floret owner with bounded waiting, migrates product data, activates and publishes. Floret's worker prepares historical threads.
+One process-local controller manages AI startup, retry, publication, leases, drain and close. Keep non-AI surfaces available. Recover unfinished replacements, bound Floret open, migrate product data, activate and publish. Floret owns durable facts and historical thread preparation.
 
 # Contract
 
-- Local Env management HTTP waits for Redeven to register the authenticated session identity and access gate, even when the secure carrier is already connected. This host activation barrier is independent of plugin admission; failed plugins cannot withhold ordinary management. Closing, rejecting or expiring a binding releases its waiters, and downstream identity/permission checks remain authoritative.
-- After activation, recovery pages settings by 200, retains complete media inventories and resumes eligible admitted queues. Per-thread failure cannot starve later pages; ownership review follows. Incomplete recovery gates destructive maintenance and retries next maintenance pass. Waiters retain their own attempt's result.
-- Background phases cannot regress a published generation or unmount Flower. Orphan discovery updates degraded/retry state; successful reconciliation or explicit repair clears issues. Shutdown cancels/joins generation workers before storage close.
-- Explicit asynchronous retry admits one startup owner. Replacement cancels long-lived generation work, waits for idempotent lease releases, closes once, then publishes the next monotonic generation.
-- Unleasable AI routes return HTTP 503 `AI_SERVICE_UNAVAILABLE` with sanitized state. Readiness/retry/stop and admin snapshot/restore bypass service acquisition. Incomplete provider leases release supplied resources and cannot report ready.
+- Local Env management HTTP waits for authenticated identity and access gate even over connected carriers. Plugin failure cannot block management. Release waiters on close, rejection or expiry. Enforce downstream identity and permissions.
+- After activation page settings by 200, retain full media inventories, resume eligible admitted queues then review ownership. Continue past thread errors. Incomplete recovery blocks destructive work and retries next maintenance. Return each waiter’s own attempt result.
+- Preserve published generation and mounted Flower through background work. Track orphan degradation/retry until reconciliation or repair. Cancel and join workers before closing storage.
+- Admit one asynchronous retry owner. Replacement cancels long-lived work, waits for idempotent releases and closes once before publishing next monotonic generation.
+- Without lease return HTTP 503 `AI_SERVICE_UNAVAILABLE` with sanitized state. Readiness/retry/stop and admin snapshot/restore bypass acquisition. Release incomplete provider resources without reporting ready.
 
 # Boundaries
 

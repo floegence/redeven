@@ -7,37 +7,31 @@ reviewed_at: "2026-11-09"
 ---
 # Summary
 
-Viewing, sharing, closing windows and ending processes remain distinct across platforms. The first Force quit action only enters that state; only its final confirmation sends the destructive host request. Instance records bind opaque ID, authorized owner, metadata, boot/PID/start, component identity and private backend endpoint. Reusable window IDs never grant authority.
+Bind instances to opaque ID, owner, metadata, boot/PID/start, component and private backend. Window IDs can recur. Viewer release, window closure and process exit are separate. Force quit opens a loss warning. Only final confirmation sends the host request.
 
 # Contract
 
 ## Cross-platform behavior
-| Operation | macOS | Linux |
+Closing Desktop or a popup releases only that client’s capture/proxy and route. On disconnect, reload or second view revoke stale input and reconnect the same live app. Closing the last window dismisses the viewer. The app controls process exit. Respect save and cancellation.
+
+| State | macOS | Linux |
 | --- | --- | --- |
-| Close outer Desktop window / browser popup | Release this client lease; app survives | Same |
-| Network loss, reload, second viewer | Reconnect same live app; stale input is revoked | Same |
-| Release this client lease | End this capture/route; other clients and app survive | End this proxy/route; other clients and app survive |
-| No window for more than 40 seconds | Waiting, with native menu/reopen | Waiting, reconnect same process without relaunch |
-| Close last window | Viewer closes; app decides whether its process exits | Same |
-| Cancel normal close/quit | Preserve application and save dialog | Same; ordinary control is Close all windows |
-| Explicit Force quit in library | Confirm loss warning; exact AppKit instance | Confirm loss warning; exact owned backend and descendants |
-| Orderly Runtime shutdown or process exit | Native app remains discoverable | Private display survives; new Runtime verifies/reconnects it |
-| Running list | Regular apps in the logged-in OS session | Caller-owned Redeven instances, including detached/windowless apps |
-| Host reboot / display server destruction / OS cleanup | No survival guarantee | Same; Runtime cgroup cleanup may also end its virtual display |
+| No window over 40 seconds | Wait with native menu/reopen | Wait on same process |
+| Library Force quit | Exact AppKit instance | Owned backend and descendants |
+| Runtime shutdown or exit | App stays discoverable | Verify surviving private display on reconnect |
+| Running inventory | Logged-in regular apps | Caller-owned instances including detached and windowless |
 
 ### Accepted operations and visible state
-Quit and force-quit are asynchronous. Shell retains per-application admission and pending state across view replacement and polls authoritative running instances. Only disappearance of the exact target instances settles the operation. The confirmation closes after acceptance; stale cached inventory cannot settle it. No observer retries a quit or escalates it. Environment retirement fences late responses.
+Shell retains async quit/force-quit admission across views. Dismiss confirmation on acceptance. Poll live inventory until exact instances disappear. Ignore stale cache and retired Environment replies. Never retry or escalate automatically.
 
 ## Linux recovery
-- Upstream supervises GIO/descendant/sandbox lifetime. Preparation, launcher failure, app exit, windows and first pixels are separate facts. Xpra retains published readiness/final-window/audio-disable behavior.
-- Browser profiles are stable private directories per owner/catalog app. Observed process-tree exit before first window fails launch even with zero status; live processes may keep waiting.
-- Linux ordinary control is Close all windows, respecting save/cancel. Explicit force quit never follows close, disconnect, cancellation or uncertain response automatically. Acceptance is not exit proof; remove running rows only after kernel confirmation.
+- Upstream supervises GIO, descendants and sandbox. Distinguish preparation, launcher failure, app exit, windows and first pixels. Keep Xpra readiness, final-window and audio-disable rules.
+- Keep stable private browser profiles per owner/catalog app. Process-tree exit before first window fails even at status zero. Live processes may wait.
+- Use Close all windows normally. Require kernel-confirmed exit before removing rows.
 
 # Boundaries
 
-Linux cannot generically request AppKit-style application quit or reopen, nor adopt an arbitrary process on another display. macOS requires its real logged-in graphical session and explicit capture/input permissions. Neither backend can preserve an application after its OS or display environment has been destroyed.
-
-Reconnect cannot restore destroyed display/OS processes or change ownership policy. Surviving-instance recovery never substitutes a replacement launch.
+Linux cannot generally quit or reopen via AppKit semantics or adopt arbitrary processes elsewhere. macOS needs graphical login and capture/input grants. Reboot, display loss, OS or cgroup cleanup can end apps. Recovery preserves ownership and never relaunches.
 
 # Evidence
 

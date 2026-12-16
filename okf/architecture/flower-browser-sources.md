@@ -11,15 +11,13 @@ Runtime authorizes targets; source Host owns CDP/extension adapters. Each page h
 
 # Contract
 
-Source trace identifiers are bounded and consistently quoted so control characters cannot create records or terminal escapes with any log handler. Page contents and CDP payloads remain excluded.
+Bound and quote trace IDs against forged records and escapes in all handlers. Exclude page content and CDP payloads.
 
-The Go Runtime is the managed Chromium process owner. Helpers attach to a profile endpoint and cannot launch a second production browser. [Managed lifecycle](../ai/computer-use-browser.md) defines passive discovery, target-gated Stop, idle release and identity-checked crash cleanup. Existing saved sign-ins and downloads remain on disk.
+Only Go Runtime launches managed Chromium. Helpers attach by profile endpoint. [Lifecycle](../ai/computer-use-browser.md) owns passive discovery, gated Stop, idle release and identity-checked crash cleanup. Preserve logins and downloads.
 
 # Boundaries
 
-Private user input passes through the same target gate as Flower execution. Flower input cannot inspect that target until explicit handback clears the barrier.
-
-Flower's user-control handback remains the canonical path for resuming a paused task.
+Gate private user input like Flower execution. Only explicit handback permits Flower inspection and resumption.
 
 # Evidence
 

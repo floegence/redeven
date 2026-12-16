@@ -7,37 +7,37 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Native resource services own endpoint-bound execution, admission and reconciliation; the console presents typed authorized facts and drafts. Disk usage never authorizes cleanup or overrides the reference preflight. [Runtime execution](containers-operation-observation.md#engine-execution) owns discovery, endpoint binding, typed CLI reads and normalization; [volume usage](#volume-observations) owns reference completeness and independent usage reads.
+Native services admit and reconcile endpoint-bound effects. Console shows typed facts and drafts. [Runtime](containers-operation-observation.md#engine-execution) owns discovery, binding and normalized CLI reads. [Volume observations](#volume-observations) separate references from size.
 
 # Contract
 
 ## Authority
-- Strictly decode mutations and reject unknown fields. Keep uncertain outcomes explicit. Server gates `/_redeven_proxy/api/container-resources` and `container-resource-operations`; disabled controls are only presentation.
-- Renderer cannot construct argv, skip admission or mutate managed resources. DTOs expose typed redacted facts, excluding environment/label values, credentials, sockets/certificates, remote URLs and Compose paths. Terminal sessions retain Write/Execute checks.
-- [Console](#console) projects established targets/capabilities. Direct engine reachability proves resource readiness; host-service management state cannot replace that probe.
+- Gate `/_redeven_proxy/api/container-resources` and `container-resource-operations` server-side. Reject unknown mutation fields. Report uncertainty.
+- Never accept renderer argv, admission bypass or edits to managed resources. Redact environment/label values, credentials, sockets, certificates, remote URLs and Compose paths. Terminal requires Write/Execute.
+- [Console](#console) uses established capabilities. Probe engine directly for readiness regardless of management state.
 
 ## Console
 
-Persist only per-instance view/key in `redeven.containers`. Bind existing actions by source, not name; create uses sole compatible engine or asks Docker/Podman. [Operations](containers-operation-observation.md#operation-ownership) owns outcomes. Compose accepts 1–8 ordered absolute YAML paths, optional absolute env file and ≤16 profiles, not directory-only. One `ContainerRunDraft` serializer feeds preflight/hash/admission. Retain draft through review without persisting env/paths.
+Persist only instance view/key in `redeven.containers`. Bind by source. Create picks sole compatible engine or asks Docker/Podman. [Operations](containers-operation-observation.md#operation-ownership) owns outcomes. Compose requires 1–8 ordered absolute YAML paths, optional absolute env file and ≤16 profiles. Serialize `ContainerRunDraft` identically for preflight, hash and admission. Retain through review only.
 
-Show diagnosis instead of stale inventory. Managed rows link Web Services. Adapt table to mobile cards/detail, retaining search, selection and accessible Back. Key detail by endpoint/resource. Same-owner refresh retains confirmed detail, log focus/scroll and subscriptions, then rereads once. Offer local Retry on transient failure; changed auth/owner clears. Nested actions own keys; return restores row focus/scroll.
+Replace stale inventory with diagnosis. Link managed rows to Web Services. Mobile cards retain search, selection and accessible Back. Key detail by endpoint/resource. Same-owner refresh keeps confirmed detail, log focus/scroll and subscriptions through one reread. Offer local Retry on transient failure. Clear on auth/owner change. Nested actions own keys. Restore row focus/scroll on return.
 
 ## Volume observations
-References include stopped containers; sizes report occupied bytes, never capacity. Failed size reads retain inventory with unavailable metrics. Same-owner refresh retains confirmed size values and sort order while the next measurement is pending, with busy cells; completed measurements replace them, and owner changes clear them.
+Count stopped references. Show occupied bytes. Failure leaves inventory with unavailable sizes. Keep confirmed sizes and sort with busy cells until remeasured. Clear on owner change.
 
 ### Reference completeness
-Volume inventory and detail return `referenced_containers`, `used_by`, and `references_complete`. The native console renders incomplete observations as Unknown and excludes them from both In use and Unused filters. A partial Used by view may show known references together with an incomplete-inspection notice.
+Return `referenced_containers`, `used_by` and `references_complete` in inventory/detail. Show incomplete as Unknown outside In use/Unused filters. Mark known partial references incomplete.
 
 ### Disk usage
-`GET /container-resources/volume-disk-usage` is an independent, Read-only, no-store observation. Unexpected layouts fail visibly instead of being interpreted as an empty measurement.
+`GET /container-resources/volume-disk-usage` is independent, Read-only and no-store. Reject unexpected layouts visibly.
 
 # Boundaries
 
-`containerengine` executes/redacts; `containerresource` admits, locks, cancels and reconciles; Web Services owns managed resources. No ReDevPlugin Containers adapter. Admins own engine installation/OS access. Floe supplies controls; Redeven adapts filesystem, product state and navigation. Volume bytes are not quota, capacity or deletion authority. Incomplete references or missing size never bypass mutation preflight.
+`containerengine` executes/redacts. `containerresource` admits, locks, cancels and reconciles. Web Services owns managed resources. Admins install engines and grant OS access. Redeven adapts Floe controls, files and navigation without ReDevPlugin. Usage never establishes quota, capacity or deletion rights. Always preflight, even with incomplete data.
 
 # Evidence
 
 - `redeven:internal/containerengine/container_exec.go` - Source.
 
-- `redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.test.tsx` - Endpoint, permission, operation and volume-observation tests.
-- `redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.browser.test.tsx` - Published UI primitives, responsive theme/locale geometry, skeleton continuity, keyboard/focus, detail refresh and live-observation acceptance.
+- `redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.test.tsx` - Endpoint, permission, operation and volume tests.
+- `redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.browser.test.tsx` - Floe, themes/locales, responsive geometry, loading, focus and live refresh.

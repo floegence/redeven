@@ -13,38 +13,38 @@ Runtime opens installed macOS bundles as its user and binds capture/input to act
 
 ## Discovery and input
 
-AppKit discovers standard, running and explicit absolute `.app` paths. Canonical path identifies app; localized metadata/system icon present it. Trusted Local opens natively; remote selected-window capture uses host-application protocol 2, separate from Computer Use. Verify bundle/process and reuse single-instance windows. Local focus/pre-frame waits grant no remote authority.
+AppKit finds standard, running and absolute `.app` paths. Use canonical identity, localized metadata and system icons. Trusted Local launches natively. Verify bundle/process and reuse single-instance windows. Remote capture uses host-application protocol 2 independently of Computer Use. Local focus or waits grant nothing.
 
 ## Helper
 
-One lazy signed Manager-owned Redeven Desktop Access.app (distinct Dev identity) serves catalog/app/desktop. Bare executable relays stdio; FloeNativeDesktop launches exact app via Launch Services before privacy APIs. Authenticated private media/control sockets and 128-message per-channel queues isolate credit/authorization/input. Empty inventory leaves helper idle until Runtime closes. Helper failure ends sharing, never apps; explicit open may recover. Native work stays upstream.
+Manager lazily shares signed Redeven Desktop Access.app across catalog, apps and desktop with distinct Dev identity. The executable relays stdio. FloeNativeDesktop launches the exact app via Launch Services before privacy APIs. Authenticated private media/control sockets with 128-message queues per channel isolate credit, authorization and input. Keep idle helper until Runtime closes. Failure ends only shares. Explicit open may recover.
 
 ## Management
 
-Explain screen recording vs accessibility; local launch needs neither. Request, fixed Settings and reveal helper are separate explicit actions. No automatic Settings from pending prompt. Show running `permission_app_name`, screen→input steps and one action, then Settings; omit input for view-only. Missing entry offers Finder/add guidance.
+Explain screen recording then accessibility, skipping input for view-only. Local launch needs neither. Show `permission_app_name` and one step at a time. Separate request, fixed Settings and reveal actions. Never auto-open Settings. Guide missing entries via Finder.
 
-Visible setup/open, permission return and Check again call `check_permissions`; lock idle inspection/shutdown and renew only idle helper. Existing channels retain owner, concurrent probes defer without losing request; polling/hidden stays passive. Refresh both grants/catalogs/status; identity alone grants nothing. Applying permissions confirms share interruption and restarts only helper; probe fresh process. Keep Runtime/apps/feature intent; fence old input without replay. Settings navigation does not grant/revoke. [Pause](host-applications.md#feature-access) concerns feature intent.
+Visible setup/open, permission return and Check again run `check_permissions`. Serialize idle inspection/shutdown. Renew idle helper only. Defer concurrent probes without losing requests or live owners. Keep hidden/poll checks passive. Refresh both grants, catalogs and status. Identity and Settings confer nothing. Applying grants confirms share interruption, restarts only helper and probes fresh process. Preserve feature [intent](host-applications.md#feature-access) and fence old input without replay.
 
-Running inventory includes external regular/windowless apps. Bind bundle and opaque path/PID/launch generation. Graceful quit never force-kills or retargets; ACK doesn't prove exit. Stale/unavailable preserves errors/sharing, failed viewer cannot roll back stale session records.
+Include regular external and windowless apps. Bind bundle and opaque path/PID/launch generation. Graceful quit cannot escalate or retarget. Verify exit after ACK. Stale/unavailable responses retain errors and shares. Viewer failure cannot revert session state.
 
 ## Windows
 
-Separate present/unknown/confirmed-empty AX inventories. Live process waits for first window until release. Confirmed destruction starts last-window grace; surface replacement renews input generation without implying AX destruction. Missing pixels do not rewrite process exit. Terminals: application_exited, windows_closed, sharing_stopped. Runtime shutdown releases capture/routing/input without quit; next Runtime requires explicit sharing. [Acceptance](../operations/host-application-validation.md#contract) scopes evidence.
+Distinguish present, unknown and confirmed-empty AX lists. Wait for first window while live until release. Confirmed destruction starts grace. Surface replacement renews input generation only. Missing pixels cannot change exit. Preserve `application_exited`, `windows_closed`, `sharing_stopped`. Runtime shutdown releases capture/routes/input. Require explicit reshare. See [acceptance](../operations/host-application-validation.md#contract).
 
 ## Menus
 
-Read AX menu explicitly. Remove Apple/system/cross-app branches structurally before issuing handles; first group literal app name. Empty/filtered/truncated containers aren't leaves. Verify exact app/capture-or-wait generation, ancestry and enabled current leaf. Invalid targets don't press/disrupt capture. AX cannot predict effects; native menus stay untouched.
+On explicit AX read strip Apple, system and cross-app branches before handles. Name first group literally. Exclude empty, filtered or truncated containers. Before press verify app, capture/wait generation, ancestry and enabled leaf. Reject without disrupting capture. AX cannot predict effects or rewrite native menus.
 
 ## Picture
 
-Capture limited by viewer DPR/native density/longest edge, no app resize or authority change. VideoToolbox H.264 can software-decode; encoder failure declared JPEG, decode failure explicit image renegotiation. Same resize preserves credit; ACK only decoded current generation. Log connection-to-frame and decode timing separately. FPS is ceiling; failure follows session recovery.
+Bound capture by DPR, native density and longest edge without resize or new rights. Allow VideoToolbox H.264 software decoding, declare JPEG on encoder failure and explicitly renegotiate images on decode failure. Preserve credit on identical resize. ACK current decoded frames only. Time first frame and decode separately. Cap FPS and use session recovery.
 
 # Boundaries
 
-Requires actual graphical login, macOS 13+ helper and explicit capture/input grants. No headless AppKit/VM/container/X11/XQuartz substitute. Protected/custom controls, separate-process dialogs and unusual ownership require qualification; builds do not certify every OS/Intel/app. Viewer close and quit remain distinct.
+Require macOS 13+, graphical login, helper and explicit grants. No headless, VM, container, X11 or XQuartz substitute. Qualify unusual ownership, protected/custom controls and external dialogs per OS, architecture and app. Viewer close never quits.
 
 # Evidence
 
-Native HostApplication/Accessibility files and tests own identity/windows/menus/capture/lifetime. internal/hostapps/macos{,_host}{,_test}.go covers helper routing/reaping/backpressure, permissions, streams and fencing.
+Upstream HostApplication/Accessibility tests cover windows, identity, menus, capture and lifecycle. `internal/hostapps/macos{,_host}{,_test}.go` covers helper routing, cleanup, pressure, permissions, streams and fencing.
 
-November 8 published 0.27.1 qualification checked signed identity, Launch Services parentage, permission parity, local launch without grants, fresh PIDs and EOF/signal cleanup while fixture app survived. It did not qualify newly granted capture/input. November 9, the old helper reported screen=false while the same signed fresh bundle reported screen=true/input=false; TestMacPermissionNativeRenewalAndCapture verified idle renewal, 1600x900 H.264 and uninterrupted active capture during another check. No TCC grants changed or frames saved. Input-grant transitions remain fixture-only because helper accessibility was not granted. Focused Swift/Go race/browser/signature checks cover review/recovery/focus and old-channel fencing.
+Nov 8, 0.27.1 verified signature, Launch Services parent, permission parity, grant-free local launch and fresh PIDs with EOF/signal cleanup preserving fixture app. Nov 9, stale screen=false became screen=true/input=false on fresh signed launch. `TestMacPermissionNativeRenewalAndCapture` verified idle renewal and continuous 1600x900 H.264 during recheck without TCC changes or saved frames. Input transitions remain fixture-only. Swift, Go race, browser and signature checks cover recovery, review, focus and stale channels.

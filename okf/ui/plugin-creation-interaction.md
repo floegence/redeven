@@ -7,25 +7,21 @@ reviewed_at: "2026-11-23"
 ---
 # Summary
 
-`app_draft` selects the exact draft in a workspace URL and across desktop restart; `plugin_draft` is not a supported selector. A draft is not an installation. Only a committed install supplies `installed_app_instance_id`.
-
-App creation preserves durable drafts, exact preview identity and explicit installation review. The shell owns workspace and ancestor navigation through the shared departure guard. Authoring owns project state, persistence, preview selection and visual comment entry.
-
-Draft save status is independent of preview readiness. The preview selector identifies the displayed artifact by build and package version, not the latest source edits or a newer unapplied build.
+`app_draft` selects an exact workspace draft across restart. Reject `plugin_draft`. Only committed install supplies `installed_app_instance_id`. Authoring persists drafts independently of preview readiness. Identify displayed artifact by build and package version even with newer edits or unapplied builds.
 
 # Contract
 
 ## Creation and durable drafts
 
-The authenticated `/_redeven_proxy/api/app-creation` routes manage App drafts. After installation, a draft's `installed_app_instance_id` identifies the exact local instance used for reopening and updates. The package's `app_id` identifies the published App across installations.
+Authenticated `/_redeven_proxy/api/app-creation` manages drafts. Reopen/update by local instance ID. Package `app_id` identifies the published App across installations.
 
-Creation/history are lazy authenticated destinations with dedicated threads hidden from ordinary lists. Back traverses detail, history, Center through the shared departure guard. Cancel preserves page/mobile sidebar. Settings, Applications and Environment launcher are overlays, not departures; see [Settings retention](runtime-settings.md).
+Load authenticated creation/history lazily. Hide dedicated threads from ordinary lists. Back follows shell guard through detail, history and Center. Cancel retains page/mobile sidebar. Settings, Applications and Environment launcher overlay in place. [Settings retention](runtime-settings.md)
 
-`/plugin` from ordinary Flower shows a removable badge for the exact source thread. Its title navigates via the guard; remove stays in Studio. Consume the reference only on accepted first submission of a new draft. Existing drafts never acquire it. Record accepted destination and whether current per Environment/renderer source, independent of Desktop port. Explicit URL/restart draft wins on restore. Never substitute a missing draft or restore Studio into standalone windows. Navigation stores no content or rights.
+Ordinary Flower `/plugin` attaches removable source-thread badge. Title navigates via guard. Removing stays in Studio. Consume only on accepted first submission to new draft. Remember accepted/current destination per Environment/renderer source independently of Desktop port. Prefer explicit URL/restart draft. Never substitute missing drafts, restore Studio standalone or store content/rights in navigation.
 
 Keep the empty composer interactive during a single ≤240ms entrance. No remount/focus change, retrigger on typing/save or motion when reduced. After Send retain iframe across mobile tabs/desktop size changes. Conversation defaults to 280–328px, adjustable 280–720px with 360px canvas reserved; temporary clamp does not overwrite preference. One toolbar switches to comment mode. One ordinary Send; embedded HTML remains source. Titles prefer user, verified preview, then localized untitled. Checks show actual stages/logs.
 
-History sorts by modification. Combine owner-scoped summaries (no bodies) with build activity. Pending approval/input outranks running; keep build version separate from active status and selected historical version. Failed read is not idle. Visible/focused five-second refresh retains query/rows/focus. Verify icon digest/authenticated URL. Listing never writes titles.
+Order history by modification. Join body-free owner summaries with builds. Pending approval/input outranks running. Separate build version, status and historical selection. Preserve query, rows and focus over visible/focused five-second refresh. Distinguish failure from idle. Verify icon digest/authenticated URL. Never write titles from lists.
 
 Idempotent create has durable URL; authority-free IndexedDB stores unsent text, File bytes and transaction status. Await create/capture/save on exit; keep page on failure/missing bytes and protect unsaved unload. Bounded exact-session restart transfers drafts/files/comments/route across private origins before ACK/mount; reauthorize reads, never transfer grants, ports, targets or credentials. Rename/delete guard revision and pending create. Resume interrupted cleanup/admission.
 
@@ -39,17 +35,15 @@ Install/Update binds displayed bytes and selected grants to the formal instance;
 
 ## Visual comments
 
-[Plugin visual comments](plugin-visual-comments.md) owns capture, grouped regions,
-editing, motion, cancellation and model-bound submission. Preview geometry and
-the running iframe remain stable throughout review.
+Studio keeps iframe and geometry stable. [Plugin visual comments](plugin-visual-comments.md) owns capture, grouping, editing, motion, cancellation and submission.
 
 ## Decoration
 
-Empty-state artwork is decorative, stationary, inaccessible to input/assistive tech and never progress. Pause on hide, inactivity or failure; use static dots for reduced motion/forced colors. Clear hover on departure; never obscure sandbox content.
+Keep decorative empty-state artwork fixed, inert, hidden from assistive tech and clear of sandbox content. Pause on hide, inactivity or failure. Use static dots for reduced motion/forced colors. Clear hover on exit.
 
 # Boundaries
 
-Delete awaits preview close/revocation/platform removal; canceled close preserves drafts, rejected delete reopens fresh preview only while active. Retire SDK before routes. Management grants no execution. Global placement covers Settings/confirmations, not ordinary widget menus. Shared navigation and owner windows follow [App Center interaction](plugin-center-interaction.md) and [plugin surfaces](plugin-surfaces.md).
+Delete awaits preview close, revocation and platform removal. Canceled close preserves drafts. Rejected delete opens fresh preview only while active. Retire SDK before routes. [App Center interaction](plugin-center-interaction.md) and [plugin surfaces](plugin-surfaces.md) govern navigation, global overlays, authority and owner windows.
 
 # Evidence
 

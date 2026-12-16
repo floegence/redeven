@@ -13,27 +13,27 @@ All App sources share the released package inspection and durable installation f
 
 ## Package review
 
-App Center has one installed-instance update review. The install dialog cannot submit updates. Both flows share source validation and the verified access, provenance and integrity report. An upload with no reusable source starts on the file tab. Disable inspection until there is a nonempty file or valid HTTPS source. Request source-change consent only after the Host challenges the update; show the change without credentials or query values. Editing the input, changing the target revision or closing review invalidates consent. Require a matching update intent, App ID, instance and revision before showing a candidate or committing it.
+Separate App Center updates from installation. Share source validation and verified access, provenance and integrity. Start uploads lacking reusable source on file tab. Require nonempty file or valid HTTPS source. Updates inspect installed source. Only Host challenge requests source-change consent. Redact credentials/query values. Invalidate consent on edit, revision change or close. Require matching update intent, App ID, instance and revision through display and commit.
 
-Lead with verified localized identity, versions, access changes and saved-data impact. Select once for multi-App repositories. If the market preview declares a saved-data conversion, show the impact before confirmation; its source versions, method and limits are available on demand. Expanding those details does not download the package, install it or grant access. Keep technical contracts and hashes collapsed; no trust badge or official-only wizard. Source edits clear previous expectations. Updates inspect the installed original source; a source change needs consent. A changed identity or revision, or expired inspection, invalidates the review. Block same-version changed bytes and downgrades here; missing or changed security evidence requires explicit review.
+Lead with verified localized identity, versions, access and data impact. Choose once per multi-App repository. Show declared market conversions before confirmation. Disclose source versions, method and limits without download, install or grant. Collapse technical contracts/hashes. Avoid trust badges and official-only wizards. Source edits clear expectations. Invalidate expired inspections and changed targets. Block downgrades and same-version byte changes. Review missing/changed security evidence explicitly.
 
-Show exact grantable selections under policy; existing grants need no new consent, denied/revoked stay unchecked. User may clear all. Cancel writes nothing; automatic updates add no grants. Bound scrollable review to viewport (38rem cap), keeping actions, keyboard focus and touch targets accessible. Only Host `action_state` and per-surface authority expose launch; missing grants open exact installed-instance review.
+Offer exact policy-permitted grants. Existing grants need no fresh consent. Leave denied/revoked options unchecked. Allow clearing all. Cancel writes nothing. Automatic updates add no grants. Cap scrolling review at viewport and 38rem with accessible actions/focus/touch. Launch requires Host `action_state` and surface authority. Review missing grants by installed instance.
 
 ## Failed checks
 
-Use the released platform error code, not response text or an HTTP status guessed by the UI. Distinguish GitHub API throttling from connection failures, timeouts, inaccessible sources, missing releases, integrity failures and policy denials. Never show raw request errors or upstream URLs as diagnostics. For a GitHub cooldown, show the local retry time from the verified delay; enable the action at expiry without sending a request. The platform client enforces the shared cooldown across callers.
+Use released platform codes only. Distinguish GitHub throttling, connection, timeout, inaccessible source, missing release, integrity and policy errors. Hide raw errors and upstream URLs. Show verified GitHub retry time locally. Re-enable at expiry without sending. Platform client shares cooldown.
 
-Retry only the failed read: preview before download, or inspection of the same source for the current instance and revision. A failed preview never enables download. Replace stale checks on target changes; hiding a running download still preserves the transfer. An edited source requires fresh evidence and cannot inherit consent. No check retries a commit.
+Retry only preview or same-source inspection for current instance/revision. Require successful preview before download. Replace stale checks on target change. Hidden downloads continue. Never retry commits.
 
 ## Installation progress
 
 Project durable receipts and Execution independently. Hide does not cancel; owner change clears observer; reconnect can restore a first-install receipt without inventory. Coalesce duplicate submits under the same request. Lost response queries that ID. Never replay unknown, discard committed state after refresh failure or delete/reinstall to recover data.
 
-Serialize owner-bound inventory reads: share same-turn reads, never reuse pre-mutation snapshot for reconciliation. Successful authoritative refresh retires committed refresh warnings even for now-absent instances, not definite failures/unknown effects. Explicit refresh rereads installed state regardless of market generation. Keep completed stages successful when only inventory read fails. Placement coordinator closes affected slots, retires authority and preserves layout; offer Open only from current inventory.
+Serialize owner inventory reads and share within turn. Reconcile from post-mutation snapshots only. Success retires committed refresh warnings even for absent instances. Keep failures/uncertainty. Explicit refresh rereads installations independently of market. Preserve completed stages on inventory failure. Placement closes affected slots, retires authority and keeps layout. Offer Open from current inventory only.
 
 # Boundaries
 
-[Surfaces](plugin-surfaces.md#discovery-and-surfaces) owns navigation and placement. [Package lifecycle](../architecture/redevplugin-package-lifecycle.md) owns source and automatic-update rules. ReDevPlugin owns package validation, durable receipts, permissions and execution; UI adds no parser, receipt database, implicit grants or uncertain replay.
+[Surfaces](plugin-surfaces.md#discovery-and-surfaces) owns navigation and placement, [Package lifecycle](../architecture/redevplugin-package-lifecycle.md) source and automatic updates. ReDevPlugin validates packages and owns durable receipts, permissions and execution. UI adds no parser, receipt store, implicit grants or replay of uncertain writes.
 
 # Evidence
 

@@ -13,21 +13,21 @@ Flower uses one Floret Host and one SQLite history per active thread. The fixed 
 
 ## Retired automatic snapshots
 
-Leave historical snapshots and unsettled pre-baseline replacements untouched. Reject the latter before opening either store. Startup never lists or restores snapshots, converts layouts or falls back.
+Leave old snapshots and unsettled replacements untouched. Reject unsettled replacements before opening stores. Never browse, restore, convert or fall back at startup.
 
-Floret v7.159.0 opens physical catalog 16 and member 11. Logical versions are independent. Its offline operator converts stopped formats 6–15. Convert single-file sources separately. Back up settings and the full collection. Convert and verify a separate copy offline. Replace under exclusive admission, read a thread through the public Host, then start Desktop. For rollback, save intervening writes and restore the matching binary and full backup.
+Floret v7.159.0 opens physical catalog 16/member 11 independently of logical versions. Back up settings and collection. Convert stopped formats 6–15 on separate copies via offline operator. Handle single-file sources separately. Verify, replace exclusively and read via public Host before Desktop starts. Rollback saves intervening writes then restores matching binary and full backup.
 
-[Published reading](../ui/flower-thread-selection.md#continuous-history-and-concurrent-activity) owns pages, bodies and disclosure. `ObserveReading` binds opening to the subscription watermark (possibly zero). [Receipts](../ui/flower-read-state.md) use activity revision.
+[ObserveReading](../ui/flower-thread-selection.md#continuous-history-and-concurrent-activity) binds opening to subscription watermark (including zero). [Receipts](../ui/flower-read-state.md) use activity revision.
 
 ## Durable recovery and diagnostics
 
-Quiesce the Environment before copying `ai/floret_threads.sqlite`, sibling `.d`, authorization, receipts and managed media. A failed generation close fences recovery. Floret verifies routes, member identities and domain. Preserve missing-member errors.
+Quiesce Environment before copying `ai/floret_threads.sqlite`, sibling `.d`, authorization, receipts and managed media. Close failures fence recovery. Floret verifies routes, members and domain. Surface missing members.
 
-Settings offers runtime status, safe retry/stop, sanitized diagnostics and orphan ownership review. Exclude conversations, credentials, DB contents and uploads. Cleanup excludes live history, uploads, receipts, extension config and opaque stores.
+Offer status, safe retry/stop, orphan review and diagnostics excluding chats, credentials, DB contents and uploads. Preserve history, uploads, receipts, extension config and opaque stores during cleanup.
 
 # Boundaries
 
-Redeven owns Environment backup scope and diagnostics. Floret owns formats and migrations. Filesystem statistics, inspection and thread exports cannot certify recovery.
+Redeven scopes backups. Floret owns formats and migrations. Stats, inspection and exports cannot certify recovery.
 
 # Evidence
 

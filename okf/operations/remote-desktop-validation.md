@@ -12,28 +12,20 @@ Qualify the desktop contract using published dependencies/GOWORK=off. Preserve f
 # Contract
 
 ## Performance
-At both 1920x1080 and 2560x1440, measure scrolling and task-owned window motion for at least 60 seconds, three times each, on a documented low-latency connection.
-
-Refinement must finish within 500ms and match a lossless text reference at the same dimensions after host motion stops. 4K does not substitute for either required resolution.
+On documented low-latency links measure scroll and owned window motion at 1920×1080 and 2560×1440, three ≥60 s trials each. Require same-size lossless text within 500 ms of motion stopping. 4K cannot replace either.
 
 # Boundaries
 
 ## Real-Host Qualification
-For this delivery, the user explicitly designated `udesk24` as a functional-only GNOME Wayland environment on 2026-10-02 after its graphics limitations were measured.
-
-Before each physical-input sample, wait for current paint authority and focus; record recovery transitions and never replay a key whose delivery is unknown.
-
-Credentials and raw captures remain outside the repository and audit payloads.
+User designated `udesk24` GNOME Wayland functional-only on 2026-10-02 after graphics measurements. Require current paint authority and focus per physical sample. Record recovery, avoid uncertain key replay. Exclude credentials and captures from Git and audits.
 
 ## Focused Verification
 Run affected `GOWORK=off go test -race` checks for `internal/remotedesktop`, `internal/codeapp/appserver`, `internal/hostapps`, `internal/config` and Local UI access lifetime, plus Swift `HostApplicationHostTests`.
 
-These contract checks cannot replace real-host or performance evidence. This proves generation-scoped playback delivery, not acoustic output.
+Playback delivery covers the generation only. Require separate acoustic, real-host and performance evidence.
 
 # Evidence
 
-- `internal/envapp/ui_src/scripts/checkRemoteDesktopViewer.mjs` and `desktop/scripts/fixtures/remote-desktop.ts`: browser/Electron interaction fixtures.
-
-- `internal/remotedesktop/socket_test.go` and `internal/remotedesktop/manager_test.go`: session and input authority checks.
-
-- `internal/codeapp/appserver/remote_desktop_test.go`: API permissions and remembered-display persistence.
+- `internal/envapp/ui_src/scripts/checkRemoteDesktopViewer.mjs` and `desktop/scripts/fixtures/remote-desktop.ts` cover browser/Electron.
+- `internal/remotedesktop/socket_test.go` and `internal/remotedesktop/manager_test.go` cover sessions/input.
+- `internal/codeapp/appserver/remote_desktop_test.go` covers permissions and remembered displays.

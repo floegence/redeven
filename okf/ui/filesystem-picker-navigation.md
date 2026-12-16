@@ -12,34 +12,34 @@ Floe owns picker navigation/validity/request lifetime; Redeven supplies authorit
 # Contract
 
 ## Absolute paths and runtime authority
-Released Floe DirectoryPicker/DirectoryInput/file pickers own navigation/validity/request lifetime. Redeven supplies connection, authoritative path context, i18n/form state. [Filesystem policy](../security/permission-policy-and-filesystem-scope.md) reauthorizes operations; Home/Root/context never invent grants.
+Floe DirectoryPicker, DirectoryInput and file pickers own navigation, validity and request lifetime. Redeven supplies runtime paths, connection, i18n and form state. [Filesystem policy](../security/permission-policy-and-filesystem-scope.md) reauthorizes operations regardless of Home, Root or context.
 
 ## Navigation state and failures
-Each picker owns directory/entries/input/hidden switch/validity. Fence stale success/failure by current intent; validation is no later authorization. Files uses released parsePickerPath/formatPickerPath without Home-prefixing absolute paths. Real viewports declare Workbench local-scroll; host/Floe retain modal/focus/keyboard.
+Own directory, entries, input, hidden switch and validity per picker. Fence stale replies. Use parsePickerPath/formatPickerPath without prefixing absolute paths. Declare Workbench local-scroll on real viewports. Leave modal, focus and keyboard to host/Floe.
 
 ## Live language changes
 Translate Home/Root in place without replacing drafts/selection or reloading authority; Desktop/Env App share the adapter.
 
 ## Product presentations
-Project file and directory dialogs share the Files single-line breadcrumb layout. Keep the root and current directory visible and fit the nearest ancestors into the remaining width. The ellipsis opens a scrollable menu of omitted ancestors. Choosing an entry delegates its absolute path to the existing picker action. The editable path, favorites, validity and confirmation stay with Floe. The directory footer shows actions only. File pickers retain their selection summary.
+Project dialogs use Files single-line breadcrumbs. Fit root, current and nearest ancestors. Ellipsis scrolls omitted paths and delegates absolute selection to Floe alongside edits, favorites, validity and confirmation. Directory footer has actions only. Files keep selection summary.
 
-A failed Files navigation retains its last readable listing and one dismissible notice:selectable full path, copy, recovery actions. Without a readable listing use a bounded recovery card. Paths wrap/controls reflow inside scaled/narrow views. Link input to this notice by ID; syntax/cancellation retain own explanation. Editing clears stale invalid-input state, not unresolved navigation. Retry keeps focus/geometry through pending/repeated failure.
+Keep listing and one dismissible, input-linked notice with full selectable path, copy and recovery. Without listing use bounded card. Wrap/reflow at scale. Separate syntax/cancellation feedback. Editing clears invalid input only. Retry retains focus and geometry through failure.
 
 Current clicks do not reload; pending duplicates share a request. Unverified cached destinations still verify/commit. Superseded reads release queue immediately and cannot alter content/persistence/recovery. Manual/hidden-path changes verify first.
 
 Reveal each changed tree destination once per visible container; revalidation cannot repeat scrollIntoView or undo user scroll. Pointer navigation keeps row anchor; selection typography/geometry never transitions.
 
 ## Creating a child directory
-Released picker owns New folder and nonmodal anchored popup:parent, name, actions, focus, Enter/Escape, pending/stale-request handling. No extra backdrop/resize. Escape/Cancel/outside idle closes popup only. Failure retains name/local error. One authenticated callback serves Flower, DirectoryInput/Env adapters. Names are one child, not traversal/nested paths. Success refreshes parent; enter/confirm remain explicit. Canceling picker preserves draft and cannot undo submitted work.
+Floe owns New folder in an anchored nonmodal popup with parent, name, actions, focus, Enter and stale request handling. Avoid backdrop/resize. Idle Escape, Cancel or outside click closes popup alone. Retain failed name/error. Shared authenticated Flower/DirectoryInput/Env callback accepts one child only. Refresh parent on success. Enter/confirm explicitly. Picker cancel preserves draft and submitted work.
 
-Env App uses nonrecursive filesystem RPC/invalidation; Desktop exact POST /_redeven_proxy/api/fs/mkdir. Both share filesystem/scope/Git mutation owners. Require session write, strict fields, existing parent and preserve existing entries. No recursive creation, synthetic list or automatic retry. Unknown effects require inspection. All ten locales translate errors. Compatibility epoch 70 requires the Desktop resource; older peers upgrade. Gateway/Floret/schema unchanged.
+Use nonrecursive Env filesystem RPC/invalidation or exact Desktop POST `/_redeven_proxy/api/fs/mkdir` (compatibility epoch 70, upgrade older peers). Share filesystem/scope/Git mutation owners. Require write session, strict fields and existing parent. Preserve entries. Inspect unknown effects without synthetic lists or auto-retry. Translate errors in all ten locales. Gateway/Floret/schema stay independent.
 
 ## Shared directory favorites
 [Favorites](directory-favorites.md) owns scoped persistence/refresh/failures; shortcut views cannot confirm an old selection.
 
 # Boundaries
 
-The published picker owns navigation and request lifetime. A validated selection represents the current form intent only; the runtime checks authorization again when the product operation executes.
+Form validation conveys current intent only. Runtime checks access on execution.
 
 # Evidence
 

@@ -11,31 +11,23 @@ Flowersec owns encrypted multiplexed transport/backpressure; Redeven resources/a
 
 # Contract
 
-Window creation must not reintroduce a raw HTTP step between session admission and the resource-scoped viewer connection. Missing session transport fails closed.
+Fail closed without session transport, including between admission and viewer connection.
 
 ## One session boundary for every backend
-The viewer's `WindowTransport` maps product paths into the published `flowersec-proxy/http1` and `flowersec-proxy/ws` stream APIs.
-
-The product's native application attachment keeps a bounded event queue.
-
-Generic Code App injection must not install a second transport on these marked graphical documents.
+`WindowTransport` maps paths to `flowersec-proxy/http1` and `flowersec-proxy/ws`. Bound native attachment events. Suppress generic Code App transport injection on marked documents.
 
 # Boundaries
 
-[Web Center](web-environment-center.md) viewers use this same scoped acquisition/spend contract. Verified child origin and parent credentials come from the trusted proxy; raw graphical bypass stays forbidden. Backend-advertised media/input availability remains authoritative.
+[Web Center](web-environment-center.md) uses the same scoped acquisition/spend. Trust proxy-verified child origin and parent credentials. Respect backend media/input capabilities.
 
 ## Resource authority
-Acquisition requires read, write and execute permissions and an active resource owned by the authenticated user. Its exact spend target identifies the window kind, environment, port-forward application and forward ID; launcher, Runtime and application origins must all match.
-
-A view-only session keeps the full access requirement.
+Require read, write and execute even for viewing, active user-owned resource and matching launcher/Runtime/app origins. Spend binds window kind, environment, port-forward app and Forward ID.
 
 ## Recovery and browser capability
-Carrier failure clears the cached proxy runtime.
-
-HTTPS or a trustworthy local origin is still required where the browser restricts those APIs; product code does not mark an insecure network origin as trustworthy.
+Clear proxy cache on carrier failure. Honor browser HTTPS/trustworthy local origin restrictions.
 
 # Evidence
 
-- `internal/codeapp/ui_src/src/windowTransport.ts` and `windowTransport.test.ts`: published transport composition, route and spend validation, iframe ownership and disposal.
+- `internal/codeapp/ui_src/src/windowTransport.ts`, `windowTransport.test.ts` cover transport, route/spend and iframe lifetime.
 
-- `internal/localui/window_transport.go`, `window_transport_test.go` and `window_transport_e2e_test.go`: resource acquisition and actual direct session authority.
+- `internal/localui/window_transport.go`, `window_transport_test.go`, `window_transport_e2e_test.go` cover acquisition and direct authority.

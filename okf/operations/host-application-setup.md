@@ -11,7 +11,7 @@ Floe Native Apps prepares managed Wayland/Xwayland; Desktop may transfer verifie
 
 # Contract
 
-Optional system Xpra is an explicitly selected X11 path, never a fallback from combined-backend failure. Administrators own privileged installation/policy; [preparation](../architecture/host-applications.md#preparation) owns the default managed stack.
+Admins install and configure optional system Xpra for explicit X11 use only. Combined failures stay visible. [Preparation](../architecture/host-applications.md#preparation) owns managed defaults.
 
 Use official x86_64 Arch repositories/full upgrades, [upstream Xpra repositories](https://github.com/Xpra-org/xpra/tree/master/packaging/repos) on x86_64 Enterprise Linux 9, and matching Alpine 3.23 main/community. Install `xterm` as the optional test app. A dynamic GNU Runtime can report not-found despite existing bytes; see [runtime dependencies](../architecture/runtime-transport-dependencies.md#transport-composition).
 
@@ -19,7 +19,7 @@ Prefer signed xpra-html5 v20/v21; verify new majors with the adapter, Redeven's 
 
 # Boundaries
 
-These administrator commands apply to the optional system Xpra path, not automatic Runtime actions. Package names alone cannot establish readiness. Missing combined components or package services remain explicit launch/preparation failures.
+Verify actual readiness beyond packages. Runtime leaves privileged installation to administrators.
 
 # Evidence
 

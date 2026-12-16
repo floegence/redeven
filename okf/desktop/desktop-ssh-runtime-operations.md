@@ -26,7 +26,7 @@ Known placement remains dial hint if management stale, never lifecycle authority
 
 Reuse one transport/platform probe per operation. Only inventory/stop prepares small helper; Start/Stop never build. Update verifies package before mutation and reports build/acquisition/upload. Public deps; Desktop dependencies before Env assets. Validate archive once before writes, 256 MiB compressed/512 MiB expanded, including Runtime/Computer/signed plugin. Upload stall deadline separate from command timeout, resumes after final write; password prompt no upload deadline. Stall/cancel/loss kills owned command; pipe bytes not receipt.
 
-Before uploading to an SSH host, Desktop checks available KiB in `${TMPDIR:-/tmp}` against the compressed package. A measured shortfall stops preparation and reports both sizes. Unknown capacity permits the usual upload. A broken upload pipe allows up to one second for SSH diagnostics and a nonzero exit. An incomplete write always fails.
+Check host `${TMPDIR:-/tmp}` free KiB against compressed size. Report both on measured shortfall and stop. Proceed if unknown. Allow 1 s for SSH diagnostics/nonzero exit after broken pipe. Fail incomplete writes.
 
 Private managed dirs/bin/executables 0700, proof/stamps 0600; normalization failure retains live slot. Bind confirmed user/root or exact saved container ID. Start/Restart/Update/Reinstall may start container; Stop never, accepts empty. Signal verified scope and retain before/after. Wipe tolerates helper failure only if direct access isolates root. Bounded remote snippets; Desktop owns ordering/deadlines/cancel/retry, not a remote lock/heartbeat/supervisor.
 

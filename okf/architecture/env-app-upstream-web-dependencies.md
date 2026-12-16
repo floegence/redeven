@@ -8,35 +8,31 @@ reviewed_at: "2026-12-14"
 ---
 # Summary
 
-Env App uses Floe Boot/Core/Protocol v0.108.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.6. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry. Redeven owns the island's contents and disclosure states.
+Env App pins Floe Boot/Core/Protocol v0.108.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.6. Boot and Protocol share Flowersec. Floe owns canvas capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.
 
 # Contract
 
-Floe Tabs owns selection, focus, keyboard navigation and motion. Request the `pill` indicator for animated full-face selection; do not paint a second indicator or override selection colors in host CSS. Redeven owns panel retention and layout.
-
-File-open errors pass the localized reason and full path to Floe notifications on separate lines. Floe owns wrapping, selection, and scrolling within the notification.
-
-Published Floe Select sizes by content within trigger/viewport bounds. SegmentedControl owns motion, reversible selected face, stationary contrast and one native/painted label slot; host supplies local breakpoint. Do not target decorative ink. [Asset recovery](../ui/page-loading-continuity.md#asset-recovery) uses Floe monitoring and per-view isolation.
+Floe Tabs owns selection, focus, keys and motion. Use `pill` without duplicate indicator or host color overrides. Retain panels and layout locally. Send localized file errors with full path on a new line. Floe wraps, selects and scrolls notifications. Select fits content within trigger/viewport bounds. SegmentedControl owns motion, reversible selection, stationary contrast and one native/painted label slot. Set breakpoints locally and leave decorative ink alone. Use Floe monitoring with per-view [recovery](../ui/page-loading-continuity.md#asset-recovery).
 
 ## Mechanism
 
-Ship the styles needed for first paint and immediate shell interaction, including the header island, in the document's static graph. CodeSpace, Web Service and templates load feature CSS with their Vite chunks. Shared headers import their own sheet; no duplicate root import. Each document, including Desktop dev, allows up to 500 KiB of gzip CSS independently of the 608 KiB JavaScript limit. Report the combined size; optional heavyweight modules stay outside the initial graph.
+Ship first-paint and immediate shell CSS including island statically. Load CodeSpace, Web Service and template CSS with Vite chunks. Headers import styles once. Per document including Desktop dev, cap gzip CSS at 500 KiB and JavaScript at 608 KiB. Report total. Defer optional heavy modules.
 
-Group small static dependencies by the entries that use them, keeping the access page separate from the workspace. Evaluate cold request count alongside gzip bytes for both documents. Once the island is ready, notifications, hover previews and the conversation list need no additional scripts or styles.
+Group small dependencies by entry. Separate access from workspace. Track cold requests alongside gzip bytes for both. Ready island notifications, hover previews and conversations require no extra assets.
 
-Floe owns exact-source context capture, selection, menu icons and PromptCard actions. Secondary pointer/Monaco Shadow DOM actions retain drafts and read model selection. Redeven owns semantic readers/screenshot authorization and declares upload staging response header; boot forwards allowed headers without relaxing protocol.
+Floe captures exact context, selection, menu icons and PromptCard actions. Secondary pointer/Monaco Shadow DOM actions retain drafts and read model selection. Redeven authorizes screenshots, supplies semantic readers and declares upload staging header. Boot forwards allowed headers only.
 
-Floe owns anchored logical edges and clamping based on full projected layout, not entry scale. Flower model picker aligns start. Public Activity/Dock button refs, keyed sorting, overflow-to-canvas thresholds/interruption and placement motion are upstream; Redeven owns pins/preferences and binds click/hover/keyboard without DOM inspection.
+Use Floe logical anchors clamped on full projected layout independent of entry scale. Align model picker to start. Upstream supplies Activity/Dock refs, keyed sorting, overflow thresholds/interruption and placement motion. Bind preferences, pins, click, hover and keys without DOM inspection.
 
-Floe owns feedback geometry, loading/media viewports ([stability](../ui/page-loading-continuity.md#asynchronous-layout)) and shimmer scheduling during drag/resize. Use released CSS/interaction marker without suppressing output. Core remote input batches bounded motion/text composition. Published image annotation owns immutable coordinates/edit/zoom and identical PNG overlays; product captures and submits drafts. Core CodeEditor updates options across init without replacing model; host supplies definite height and live permission-derived read-only. [Citations](../ui/flower-citations.md#inline-code-references) owns presentation/acceptance.
+Use Floe feedback geometry, [stable viewports](../ui/page-loading-continuity.md#asynchronous-layout), CSS and drag/resize shimmer marker without suppressing output. Core batches bounded remote motion/composition. Annotation owns fixed coordinates, editing, zoom and matching PNG overlays. Product captures/submits drafts. CodeEditor updates options through init preserving model. Set definite height and live permission-derived read-only. See [citation acceptance](../ui/flower-citations.md#inline-code-references).
 
 # Boundaries
 
-Retain Solid >=1.9.17 and matching npm/pnpm locks/overrides for Seroval >=1.6.11, Zod >=4.6.7 within major 4. Solid alone does not prove transitive fixes. Tailwind Node/Vite 4.3.3 uses the current loader hook. ESLint 10 retains explicit ESLint 9 recommended policy with compatible Solid lint; Desktop tests use ESM extensions. Reviewed Electron/esbuild lifecycle allowlists match pnpm; deny other hooks.
+Pin Solid >=1.9.17 with npm/pnpm locks and overrides for Seroval >=1.6.11 and Zod >=4.6.7 within 4. Tailwind Node/Vite 4.3.3 uses current loader hook. ESLint 10 keeps explicit v9 recommended rules and compatible Solid lint. Use ESM extensions in Desktop tests. Match pnpm lifecycle allowlists to reviewed Electron/esbuild hooks only.
 
-FloeBrowser 0.1.28 bundles host/viewer/media collector at projection protocol 26; retain integrity manifest and verified licenses. Pin @rrweb/utils, rrdom, rrweb and rrweb-snapshot 2.1.7 alongside recorder/replay/types. 2.2.0 fails dynamic-frame input/projection and cannot replace that closed helper graph.
+FloeBrowser bundles host/viewer/media collector at protocol 26 with integrity manifest and verified licenses. Match @rrweb/utils, rrdom, rrweb and rrweb-snapshot to recorder/replay/types 2.1.7. Reject 2.2.0 due to dynamic-frame input/projection failure.
 
-Redeven owns shell presets, permissions, credentials, path authority and placement. Upstream owns Floe tokens, browser DOM/media, Flowersec framing/recovery/RPC and Floeterm parsing/input/history/arbitration/geometry/Presentation/cursor/graphics/rendering. These reviewed coordinates do not waive other LGPL guards.
+Redeven owns presets, permissions, credentials, paths and placement. Leave Floe tokens, browser DOM/media, Flowersec framing/recovery/RPC and Floeterm session, parsing, input, history, arbitration, geometry, Presentation, cursor, graphics and rendering upstream. Keep LGPL guards.
 
 # Evidence
 

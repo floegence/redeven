@@ -11,18 +11,18 @@ Verified template owns baseline; Redeven owns overrides, release/digest, resourc
 
 # Contract
 
-- Canonical versioned configuration stores differences, accepted notices, stable resource IDs and secret-variable names; revision/SHA-256 commit together. Metadata commits independently of Runtime apply.
-- Running services may edit drafts but require explicit Stop; no background stop/rebuild. Images/digests, primary Web port, loopback binding, Runtime/Compose identity, reserved labels and managed volume identities cannot be overridden. Renderer never submits raw Docker argv.
-- Secret values live only in service-private `0600` files, never configuration, plans, views, audits, events, logs or renderer persistence. Cancellation ends the owned operation before rollback.
-- Current Registry schema retains configuration v2, release identity, RuntimeBinding v2, applied digest, progress/retry, ownership/deletion and release-check v2 facts. Verify persisted digests before typed validation; [Registry migration](database-schema-migrations.md) owns current version and lineage.
+- Store versioned differences, accepted notices, stable resource IDs and secret names. Commit revision with SHA-256. Metadata saves independently.
+- Running instances allow drafts. Require explicit Stop before rebuild. Protect images/digests, primary Web port, loopback, Runtime/Compose identity, reserved labels and managed volumes. Reject raw Docker argv.
+- Keep secrets exclusively in service-private `0600` files. Finish cancellation before rollback.
+- Retain configuration v2, release, RuntimeBinding v2, applied digest, progress/retry, ownership/deletion and release-check v2. Verify digests before typed validation. See [Registry migration](database-schema-migrations.md).
 
-Explicit Git source upgrades use the [source-version contract](managed-web-service-templates.md#instance-source-versions). The reviewed target preserves existing overrides and release identity. The plan includes its source digest; configuration and source binding commit atomically. Collection overrides encode explicit empty arrays/maps rather than pointer-to-null values so clear operations remain canonical after reload.
+[Git upgrades](managed-web-service-templates.md#instance-source-versions) preserve overrides and release. Review the source digest in the plan and atomically bind source with configuration. Encode collection clears as empty arrays/maps so they survive reload.
 
 # Boundaries
 
-Settings retains one editor per visited service. Reactive draft reconciliation preserves field identity; admitted metadata saves capture immutable values so later edits survive acknowledgment. Semantic opening identity excludes list-refresh churn. Navigation fences stale reads/plans but always settles pending preflight/apply and metadata-save busy state. An admitted metadata PATCH remains exclusive across category changes; confirmed fields become the baseline while later field edits and independent runtime/source drafts remain intact. Older GET responses cannot replace confirmed metadata. Confirmed runtime apply adopts the new revision on reopening while preserving independent unsaved metadata; failed apply keeps its draft. Template dialogs opened from settings follow the host presentation.
+Keep one editor per visited service and stable field identity across refreshes. Ignore list churn in opening identity. Navigation fences stale reads/plans and settles preflight, apply and save indicators. Metadata PATCH stays exclusive across categories. Freeze submitted fields and adopt confirmed values as baseline, rejecting older GETs. Preserve later edits and independent drafts. On reopen use the applied revision or keep failed drafts. Match template dialogs to the host.
 
-No change to template topology/endpoint, ReDevPlugin or public IPC; no raw engine commands, silent stops or unreviewed host authority.
+Preserve template topology, endpoint, ReDevPlugin and IPC boundaries. Require reviewed Host authority.
 
 # Evidence
 

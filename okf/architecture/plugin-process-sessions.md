@@ -12,25 +12,25 @@ ReDevPlugin Process Broker owns processes; Redeven supplies authenticated scope/
 # Contract
 
 ## Ownership and isolation
-Every session binds plugin instance, user scope, environment scope, plugin invocation/session, and client key. Start requests contain an executable and argv array; ReDevPlugin never parses an implicit shell command string.
+Bind each launch to instance, user, environment, invocation/session and client key. Require executable and argv without implicit shell parsing.
 
-Secret references are resolved by the Host adapter and values do not cross the UI, error, audit, or diagnostic projections.
+Host resolves secrets privately. Exclude values from UI, errors, audit and diagnostics.
 
-For one owner and client key, ReDevPlugin reuses only a field-equal launch request. It snapshots argument and environment collections before starting; later caller mutations cannot redefine an in-flight or running launch. Changed launch fields return a launch-conflict error. Redeven delegates this decision to the platform.
+ReDevPlugin snapshots argv and environment before launch. Reuse under the same owner and key requires field equality, otherwise return launch conflict even during startup.
 
 ## Streams and lifecycle
-The first contract supports non-PTY stdin, stdout, and stderr only. Each output stream has an independent cursor and bounded ring buffer.
+Non-PTY stdin, stdout and stderr only. Each output has its own cursor and bounded ring.
 
-The platform removes the session after close and prevents access after owner revocation.
+Close removes the session. Revocation blocks access.
 
 # Boundaries
 
-This concept owns platform process-session ownership, isolation, stream-loss semantics, and cleanup. Background entry lifecycle is defined by [Plugin background entries](plugin-background-entries.md); Redeven product projection and installation review remain in [Plugin platform integration](plugin-platform-integration.md).
+See [background lifecycle](plugin-background-entries.md) and [integration](plugin-platform-integration.md) for installation review and presentation.
 
 # Evidence
 
-- ReDevPlugin `pkg/process/supervisor.go`, `pkg/process/supervisor_unix.go`, and `pkg/process/supervisor_windows.go` own session, stream, and process-tree behavior. `supervisor_test.go` covers argument/environment boundary collisions, retained request copies, and pending-start conflicts.
+- ReDevPlugin `pkg/process/supervisor.go`, `pkg/process/supervisor_unix.go` and `pkg/process/supervisor_windows.go` manage streams and process trees. `supervisor_test.go` checks collection boundaries, copies and pending conflicts.
 
-- ReDevPlugin `pkg/host/runtime_io.go` enforces method-level Process Broker access and emits redacted process diagnostics.
+- `pkg/host/runtime_io.go` checks method access and redacts diagnostics.
 
-- Redeven `internal/redevpluginintegration/process_adapter.go` supplies owner authorization, minimal base environment, and secret resolution.
+- Redeven `internal/redevpluginintegration/process_adapter.go` supplies authorization, base environment and secrets.

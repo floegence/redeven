@@ -12,16 +12,14 @@ Redeven discovers authorized models via trusted control-channel lease/origin; Ru
 # Contract
 
 ## Catalog and model selection
-The Runtime renews the platform lease and loads the current authorized catalog for the session. The catalog is projected into request-local configuration, never persisted into the environment's editable provider profile.
+Renew the lease for session catalog access. Project models per request outside editable provider profiles.
 
 ## Execution and trust
-Only authoritative session metadata supplies the gateway origin and lease.
-
-Refer to [Flower model and navigation presentation](../ui/flower-model-navigation.md) for source selection and [Flower storage ownership](flower-storage-ownership-and-migrations.md) for canonical persistence.
+Use only authoritative session origin and lease. See [selection](../ui/flower-model-navigation.md) and [persistence](flower-storage-ownership-and-migrations.md).
 
 # Boundaries
 
-The public Runtime does not configure LiteLLM, store its master key, settle bills, or select private deployments. Provider-account file references and unsupported hosted tools cannot be enabled through a local profile. A catalog preference never bypasses live authorization.
+Exclude LiteLLM configuration, master keys, billing and private deployment selection from public Runtime. Local profiles cannot authorize provider-account file references or unsupported hosted tools. Preferences require live authorization.
 
 # Evidence
 

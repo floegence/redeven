@@ -7,30 +7,24 @@ reviewed_at: "2026-12-16"
 ---
 # Summary
 
-Flower can consume an explicitly configured plugin directory without shipping or maintaining a default index. Limits:16sources,1 MiB, IDs plugin-name syntax≤128characters, names nonempty single-line≤128Unicode, unique IDs/URLs. HTTPS host required; reject userinfo/query/fragment/unknown fields/malformed config explicitly.
+Flower accepts up to 16 explicitly configured directories (1 MiB total). Require unique plugin-style IDs ≤128 characters, nonempty single-line names ≤128 Unicode characters and unique HTTPS URLs with host. Reject userinfo, queries, fragments, unknown fields and malformed configuration.
 
 # Contract
 
 ## Optional runtime configuration
-REDEVEN_AGENT_AI_PLUGIN_CATALOGS is a runtime-process JSON array of {id, name, url}; unset/whitespace/[] means none. Example:team/Team extensions/https://catalog.example.com/plugins.json, never a default. Restart applies config. No official URL, startup fetch/search/remote switch/automatic enrollment.
+Set `REDEVEN_AGENT_AI_PLUGIN_CATALOGS` to a Runtime JSON array of `{id,name,url}` and restart. Unset, blank or `[]` disables configured sources. Both hosts use authenticated Runtime routes. No renderer overrides, defaults, startup fetch, search or automatic enrollment.
 
-Network checks occur only when browsing through bounded public distribution.
-
-Configured sources use configured:<id>/managed:true and memory only. User UUID/CAS sources retain independent 16 limit. Configured URLs take display precedence without deleting user records; removal reveals retained source. User APIs cannot delete configured sources. Config changes do not revise installation registry or alter snapshots/credentials/data. Desktop/Web use authenticated runtime routes; renderer-only environment has no effect.
+Memory-only `configured:<id>` sources have `managed:true`. They shadow duplicate URLs without changing user UUID/CAS records (separate limit 16). Removal reveals saved sources. User APIs cannot remove managed entries.
 
 ## Directory document
-flower.agent_plugin_catalog.v1 contains directory id/plugins; entry{id, optional display, source{type:github, repository, ref, path}}. IDs follow plugin-name syntax≤128; unique entry IDs. Limits 128entries/1 MiB, reject overflow rather than truncate. Empty[] valid; missing/null arrays, unsupported schema, trailing JSON/unknown top-level-entry-source fields reject. display alone allows discarded additive fields:single-line name/author≤128Unicode, description≤512. Render text only, no HTML/badges/credentials/configuration. Incompatible changes need a new schema.
-
-Existing public-GitHub normalizer validates repository/ref/commit/path (default .). Different repository paths stay independent installs. Catalog identity/removal never changes installed identity/state.
+`flower.agent_plugin_catalog.v1` requires plugin-style `id` and `plugins` array (0–128 entries, document ≤1 MiB). Require unique plugin-style entry IDs ≤128 and GitHub `source`. Normalize public repository, ref, commit and path (default `.`). Reject overflow, null, trailing JSON, unsupported schema and unknown fields except discarded additions to optional `display`. Render single-line plain text only (name/author ≤128 Unicode characters, description ≤512). Version breaking changes.
 
 ## Browse and install boundary
-Browse reads bounded JSON only, no archive/preparation/process/enablement. Install invokes the existing manual-GitHub preparation:resolve exact revision, snapshot package, validate real manifest/components. Preview uses actual metadata, not directory claims; commit binds reviewed digest/explicit selection. Listing/topic/manifest is no endorsement.
-
-Transport failures return `catalog_unreachable` and show a status with Retry. Invalid catalogs still report an error. The official gallery uses bundled assets independently of these sources. Unconfigured/unavailable/removed discovery cannot affect installed management/execution. [Extensions](../ui/flower-extensions.md) owns UI; [Agent Plugins](flower-agent-plugins.md) owns snapshots/permissions.
+Browse bounded public JSON only. Show Retry on `catalog_unreachable` and report invalid data separately. Install via manual GitHub preparation, pinning revision and reviewing actual components before digest/selection commit. Distinct paths install independently. Gallery bundles and installed state, credentials and execution survive catalog loss. See [Extensions](../ui/flower-extensions.md) and [Agent Plugins](flower-agent-plugins.md).
 
 # Boundaries
 
-No hosting, content index, scheduled crawler, publication portal, rankings, authentication onboarding or native `.redevplugin` market changes are included. Redeven owns this distribution/presentation boundary and continues consuming published upstream components. Plugin authors need no Flower-specific folder. A future GitHub topic convention is not an implemented discovery promise.
+No endorsements, hosting, crawling, publishing, rankings, topic discovery, auth onboarding, native `.redevplugin` market integration or custom author layout.
 
 # Evidence
 

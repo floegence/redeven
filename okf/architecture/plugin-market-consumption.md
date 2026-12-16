@@ -7,23 +7,23 @@ reviewed_at: "2026-12-10"
 ---
 # Summary
 
-Redeven consumes complete public market generations and ordinary GitHub Release packages through released Host inspection/install APIs. Official/community classifications grant no privilege. Installed packages remain authoritative for permissions and presentation; optional adoption evidence affects discovery only.
+Redeven inspects complete market generations and ordinary GitHub Release packages through published Host APIs. Official and community apps have equal standing. Installed contracts govern permissions and presentation. Optional adoption data informs discovery alone.
 
 # Contract
 
-Start from validated cache. Refresh all ordered pages and inspected previews of one generation before replacing it. No per-plugin latest fan-out or partial fallback. Discover by numeric GitHub repo ID, fixed-commit `.redevplugin/index.json` and `<release-key>-v{version}`. Source/index use slug only: `build --release` compiles `github.repo.<repository-id>.<slug>` before bindings/build/hash without modifying source. Offline development needs no Git. Forks differ; rename/transfer retain identity. Local/upload/URL confer no provenance. Schema 11 retires non-derived current listings while retaining audit history, never aliases packages.
+Refresh validated cache atomically with all ordered pages and inspected previews of one generation. Never fan out latest checks. Discover by numeric GitHub repo ID, commit-pinned `.redevplugin/index.json` and `<release-key>-v{version}`. Source/index use slugs. `build --release` derives `github.repo.<repository-id>.<slug>` before bindings/build/hash, leaving source intact. Forks differ, renames/transfers persist. Offline development needs no Git. Local/upload/URL lack provenance. Schema 11 retires non-derived listings, preserving audits without aliases.
 
-The host reads `/v1/catalog` and `/v1/apps/{app_id}` from the App market. Its local `/_redeven_proxy/api/app-market` routes return `apps` in `redeven.app_market_snapshot.v1`, with `app_id` and localized `app_name`. Details bind the selected generation. Icons bind the same App ID and SHA-256 digest as the verified catalog evidence.
+Host maps `/v1/catalog` and `/v1/apps/{app_id}` to `/_redeven_proxy/api/app-market`. `redeven.app_market_snapshot.v1` returns `apps` with `app_id` and localized `app_name`. Pin details to generation and icons to verified App ID and SHA-256.
 
-Keep one release per App and channel. Opening Install shows verified presentation, version, size and access. Explicit consent starts download. The Host verifies the repository, release, tag, asset, identity, bytes and package/security/contract hashes. It rejects takeover and same-version replacement. The UI displays the slug and submits the generated ID. Installed manifests and contracts remain authoritative if a listing disappears.
+Keep one release per App/channel. Show verified presentation, slug, version, size and access before download consent. Submit generated ID. Host verifies repository/release/tag/asset, identity, bytes and package/security/contract hashes. Reject takeover and same-version changes. Delisting preserves installed authority.
 
 ## Author categories
 
-Consume upstream category resolver/types. Missing category maps to `other`; invalid explicit or mismatched market evidence fails. Installed category comes from installed version, discovery from inspected release. Never infer category from names or permission from category/provenance.
+Use upstream resolver/types on installed version or inspected release. Default missing to `other`. Reject invalid or mismatched evidence. Names cannot imply category, nor categories or provenance imply grants.
 
 ## Network behavior
 
-Use current product/system proxy and OS DNS/VPN. Singleflight,bounded backoff/jitter/cancellation/generation reconciliation prevent storms. Failures neither remove installs nor block Runtime; close only owned transports.
+Honor product/system proxy and OS DNS/VPN. Coalesce reads, reconcile generations and bound backoff with jitter and cancellation. Failure preserves installs and Runtime. Close only owned transports.
 
 ## Adoption statistics
 
@@ -43,4 +43,4 @@ Keep last-good optional stats, separate from catalog generation. Popular/total/u
 
 # Evidence
 
-pluginmarket/service.go, pluginApi.ts, marketstats/store_test.go, redevpluginintegration/adoptions/live_release_e2e tests and market/MarketplaceLayout/Management browser suites cover published identity,audit/outbox restart/dedupe,category/localization and stable responsive ranking.
+`pluginmarket/service.go`, `appApi.ts`, `marketstats/store_test.go`, redevpluginintegration adoptions/live_release_e2e and market/MarketplaceLayout/Management browser suites check identity, durable deduplication, categories, locales and responsive ranking.

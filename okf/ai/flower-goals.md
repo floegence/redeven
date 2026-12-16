@@ -12,29 +12,22 @@ Floret owns canonical Goal, model tool, reflection and completion; Redeven autho
 # Contract
 
 ## Compaction and continuation
-[Manual compaction](model-context-usage-and-compaction.md#manual-compaction) defaults to explicit continue_goal intent. Retry and restart use canonical preparation and confirmed tools. Redeven forwards intent and renders state without a second execution coordinator.
+[Manual compaction](model-context-usage-and-compaction.md#manual-compaction) defaults to explicit `continue_goal`. Retry/restart use canonical preparation and confirmed tools.
 
 ## Goal ownership and execution
-User and model updates enter Floret's shared journal writer with request identity and expected version. An existing unfinished Goal remains authoritative across continuation and context restoration.
+Floret journals user and model changes by request ID and expected version. Unfinished Goals survive continuation and context restoration.
 
-A successful model goal setting appears once as a tool in its continuous activity group. Its heading identifies the agent as the author. Floret supplies the unique applied tool item for a published setting, including across page boundaries and for deferred goal text. In the live transcript, match the exact thread, turn, run and source call. The tool detail shows the objective. User changes keep their own row. Unbound changes, conflicts, review evidence and uncertain or failed calls remain visible. A paired model deletion uses the mutation row.
+Show an applied model setting once in continuous Activity with agent attribution and objective detail. Match Floret's unique tool item across pages/deferred text by thread, turn, run and source call. Use mutation rows for paired deletions and separate rows for user edits. Preserve unbound changes, conflicts, review evidence and failed/uncertain calls.
 
 ## Interaction and recovery
-Selecting or entering /goal opens an in-composer command chip.
-The chip shares the editor's typography and first line box. Entering, typing a
-single-line Goal and exiting preserve composer, footer and transcript geometry;
-multiline text retains normal bounded autosizing. Native command conversion
-synchronizes the editable value even when the canonical draft stays empty, so
-the localized Goal placeholder appears immediately.
+Typed or selected `/goal` inserts a chip sharing editor type and line box. Preserve composer, footer and transcript geometry through single-line edits and exit. Autosize multiline input normally. Sync native conversion immediately so empty drafts show the localized placeholder.
 
-A popup uses canonical Goal facts from the confirmed current reading interest without issuing another history query. When observation is unconfirmed, the existing read coordinator confirms the same interest before enabling editing. Adapters without bounded observation retain explicit confirmation. Auxiliary reads never author live membership; expected-version conflicts still require reviewing the current Goal and preserve the user's draft.
-
-A failed binding leaves the draft available for retry; no cross-thread target validation is relaxed and no attachment is uploaded twice.
+Use current confirmed reading interest for the popup. Confirm through the same coordinator before editing, explicitly on unbounded adapters. Auxiliary reads cannot change membership. Preserve drafts on conflict or binding failure. Review current Goal on version conflict. Retry with exact thread validation and existing uploads.
 
 # Boundaries
 
 ## Todo
-Default Flower tools, capability lists and prompts omit todo_write and current Todo state. Deleting Todo later requires no change to Goal execution or interaction.
+Default tools, capability lists and prompts omit `todo_write` and Todo state. Goal works independently.
 
 # Evidence
 

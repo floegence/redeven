@@ -7,37 +7,29 @@ reviewed_at: "2026-11-04"
 ---
 # Summary
 
-Published Floe controllers own keyboard, composition and pointer gestures; product adapters bind them to painted window generations. Both motion paths use the same target authority, microtask coalescing, explicit flush and cancellation; platform bindings must not install another raw-event listener.
+Published Floe controllers own keys, composition and gestures. Bind each viewer to its painted window generation. Both motion paths share target checks, microtask coalescing, flush and cancellation. Platform adapters cannot install duplicate raw listeners.
 
 # Contract
 
 ## Keyboard and composition
-- Embed published remote-input/CSS. Each backend has one copy/cut/paste handler, excluding duplicate IME submission. Flush pending pointer output before keys/text/clipboard.
-- Native Linux uses authenticated published helper transport without another gesture/composition owner. Browser/OS owns clipboard normalization; confirmed Unicode stays byte-exact.
-- Upstream owns retained Xpra capability, private environment, commit-only XIM, toolkit adapters, prepared client and scheduler. Historical preparation version alone cannot reject a viewer, replace modules or kill processes.
-- macOS advertises `input_version: 1` and never switches global input source. Same-window recapture may retain focus but rejects input until decoded replacement pixels.
+- Use published remote-input/CSS. Flush pointer before keys, text or clipboard. One clipboard handler per backend prevents IME duplication.
+- Linux uses authenticated helper transport with one gesture/composition owner. Browser/OS normalizes clipboard. Preserve confirmed Unicode bytes.
+- Upstream owns Xpra capability, private environment, commit-only XIM, toolkit adapters, prepared client and scheduler. Old preparation alone cannot reject viewing, replace modules or kill apps.
+- macOS declares `input_version: 1` without global source changes. Recapture may retain same-window focus. Await decoded replacement before input.
 
 ## Pointer gestures
 ### Gestures and event ownership
-A touch begins pending, without a remote button press.
-
-Leaving the document does cancel.
+Touch starts pending without remote press. Leaving the document cancels.
 
 ### Scroll and lifecycle
-A finger moving up or left reveals content below or to the right.
-
-The Linux native adapter submits fractional CSS-pixel deltas directly; its gesture release callback has no remainder and never releases keyboard input.
-
-Each viewer owns its controller, feedback and transient remainder independently.
+Swipe up/left reveals content below/right. Keep controller, feedback and remainder per viewer. Native Linux sends fractional CSS pixels directly. Gesture release carries no remainder and leaves keys alone.
 
 ### Acceptance boundary
-[Validation](../operations/host-application-validation.md#evidence) distinguishes generated browser events from actual native application receipts and physical mobile devices. Device emulation cannot qualify a real soft keyboard or pinch.
+[Validation](../operations/host-application-validation.md#evidence) requires physical evidence for real soft keyboard and pinch.
 
 # Boundaries
 
-[Validation](../operations/host-application-validation.md#contract) distinguishes simulated events, app receipts, OS IME and physical mobile evidence. Sent packets, emulated viewports and synthetic composition alone do not certify system input acceptance.
-
-A gesture cannot cross painted-window or connection generations. Reopening a viewer cannot upgrade the still-running application's pointer protocol.
+[Distinguish](../operations/host-application-validation.md#contract) simulated events, packets, app receipts and OS IME. Gestures end at window or connection generation change. Reopening cannot upgrade running pointer protocol.
 
 # Evidence
 

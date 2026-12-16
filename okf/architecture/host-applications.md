@@ -13,43 +13,41 @@ Redeven authorizes catalog, instances and independent shares; published native l
 
 ## Catalog
 
-Read permission for inventory/sessions, owner from authorized metadata. Bound terminal shares to 48 per Runtime. Force quit requires distinct unsaved-work confirmation, never after cancellation automatically. Match loading cards to geometry and honor reduced motion.
+Require Read for inventory/sessions. Derive owner from authorized metadata. Bound terminal shares to 48 per Runtime. Confirm unsaved loss separately before Force quit. Never escalate cancellation. Match card geometry and reduced motion.
 
 ## Feature access
 
-Persist separate `host_access.applications`/`host_access.desktop` intent (`unconfigured`, `enabled`, `paused`). First legacy read initializes from passive capabilities/sessions; later grants don't change intent. Startup restores both. Pause fences launches, releases only its viewers and keeps settings/app/components/OS grants/other feature. Legacy unconfigured APIs remain; desktop also clears display/approval reuse. No reset/removal UI. Local launch independent.
+Persist `host_access.applications` and `host_access.desktop` independently as `unconfigured`, `enabled` or `paused`. Infer once from legacy passive capabilities/sessions and restore on startup regardless of later grants. Preserve legacy APIs and local launch. Pause fences launches, releasing only affected viewers and Desktop display/approval reuse. Preserve settings, apps, components and grants. No reset/removal UI.
 
-Both unconfigured: goal first, browsing available. Setup explains purpose and next action. Explicit macOS permission/helper restart retains selected app and intent, ends shares, requires reconnect. Explicit completion enables and returns to list, launching only selected intent. Dismissal withdraws opening, not grants; background cannot enable paused access.
+If both unconfigured, show goals and allow browsing. Explain setup and next step. Explicit macOS permission/helper restart ends shares. Reconnect with retained selection/intent. Only explicit completion enables, returns to list and launches selected intent. Dismissal withdraws opening only.
 
-Icon gear opens separate states/actions. Missing prerequisites appear in explicit setup; tuning only in enabled Applications. Persistent sharing requires enabled/ready Desktop. Collapse shared maintenance while either usable. Collapse/pause/readiness/exit retires portals and writes, not drafts; no reopen/replay. Returning from macOS Settings refreshes both. [Launcher](remote-desktop-launcher.md) owns presentation.
+Gear separates feature states/actions. Show prerequisites during setup and tuning for enabled Applications. Require ready enabled Desktop for persistent sharing. Collapse common maintenance while either works. Collapse, pause, readiness loss or exit retires portals/writes, preserving drafts without replay or reopen. Refresh both on Settings return. See [Launcher](remote-desktop-launcher.md).
 
 ## Platforms
 ### Immutable launch plan
 
-GIO resolves authorized entry; missing sandbox metadata fails, wrapper isn't package evidence. [Preparation](#preparation) selects complete components.
+GIO resolves authorized entry. Require sandbox metadata beyond wrappers and complete [preparation](#preparation).
 
 ### Private graphics and host services
 
-Each launch owns private display/socket/auth/runtime/bus; no entire desktop bus or arbitrary process management. Require real package/desktop [validation](../operations/host-application-validation.md#evidence).
+Isolate display, socket, auth, runtime and bus per launch. No desktop-wide bus or arbitrary process control. Require [real validation](../operations/host-application-validation.md#evidence).
 
 ### macOS initialization
 
-[Native macOS](macos-host-applications.md) owns launch/window/input/lifecycle. macOS 13+ uses packaged `redeven-computer-host` and graphical login: no private headless AppKit, XQuartz conversion or Xpra shadow.
+[Native macOS](macos-host-applications.md) requires macOS 13+, packaged `redeven-computer-host` and graphical login. No headless AppKit, XQuartz or Xpra shadow.
 
 ## Preparation
 
-Exact `go.mod` pins; no partial managed/system mix. [Applications](#catalog) owns environment restoration. Read for status/transfer plan/observation. Upstream owns private-root writer lease, cancellation and idempotent chunks. [Desktop cache](../desktop/host-application-component-cache.md) owns seven-day/2GB reuse/progress.
+Use exact `go.mod` pins without partial system mixing. [Applications](#catalog) restores environment. Require Read for status, transfer plan and observation. Upstream owns writer lease, cancellation and idempotent chunks. [Desktop cache](../desktop/host-application-component-cache.md) owns seven-day/2GB reuse and progress.
 
-Shell owns prep/acquisition/upload/observation; view owns selected-app intent. Disposal withdraws auto-open only. Explicit Cancel requests host cancel; Environment retirement fences/closes transport. Lost events reconcile while active. Name selected app, don't reuse stale unavailable facts or suppress pending open. [macOS](macos-host-applications.md) owns helper/consent.
+Shell prepares, acquires, uploads and reconciles lost events. View names selected app and retains pending opening despite stale availability. Disposal withdraws auto-open only. Explicit Cancel requests host cancellation. Environment retirement fences and closes transport. See [helper consent](macos-host-applications.md).
 
 # Boundaries
 
-The [macOS contract](macos-host-applications.md) owns native launch/capture; [Linux lifecycle](host-application-behavior.md#linux-recovery) owns display recovery. Icons are bounded PNG data URIs. Audio, microphone, webcam, printing and notification forwarding remain excluded.
-
-Linux readiness uses capability probes; missing components block opening. macOS requires a native graphical session/permissions. Preparation never installs user apps or activates unqualified bytes. Closing a pending viewer withdraws automatic opening.
+[macOS](macos-host-applications.md) owns native launch/capture permissions. [Linux](host-application-behavior.md#linux-recovery) probes capabilities before opening and owns recovery. Use bounded PNG data URI icons. Exclude audio, mic, webcam, printing and notification forwarding. Never install apps or activate unqualified bytes.
 
 # Evidence
 
-- `internal/hostapps/manager.go`, `linux.go`, `desktop.py` and adjacent tests: discovery, isolated lifecycle, sharing, installed-stack qualification, icons and literal arguments.
-- `internal/hostapps/linux_desktop.go`, `launch_failure.go`, `dependencies.go`, `setup.go` and tests: published plan, capability checks, toolset selection, state placement and failure mapping.
-- `internal/codeapp/appserver/host_applications.go`, `host_application_setup.go`, viewer and tests: authenticated API, events, owner gates and escaped bootstrap.
+- `internal/hostapps/manager.go`, `linux.go`, `desktop.py` and tests cover discovery, isolation, sharing, stack checks, icons and literal arguments.
+- `internal/hostapps/linux_desktop.go`, `launch_failure.go`, `dependencies.go`, `setup.go` and tests cover plans, probes, tools, state and failures.
+- `internal/codeapp/appserver/host_applications.go`, `host_application_setup.go`, viewer and tests cover authenticated API, events, owner and bootstrap escaping.

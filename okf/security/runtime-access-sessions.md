@@ -7,42 +7,30 @@ reviewed_at: "2026-11-19"
 ---
 # Summary
 
-Runtime accessgate alone owns validity/revocation. EnvAppShell binds remote access readiness to the exact connected client after access.status/access.resume succeeds. Each replacement channel must confirm access independently; late success or failure from a retired channel cannot authorize or disconnect its replacement.
+Runtime accessgate owns validity and revocation. EnvAppShell marks only the connected client ready after access.status/access.resume succeeds. Replacement channels must confirm independently. Ignore late retired-channel success or failure. Remote Terminal catalogs use this readiness.
 
 # Contract
 
 ## Session authority and lifetime
-The gate alone decides channel authorization when registering the channel and its lifetime cancellation callback under one lock. Callers supply verified private-management identity or an ordinary login session ID, never an `unlocked` assertion.
+Under one lock authorize and register each channel with lifetime cancellation. Require verified private-management identity or ordinary login session ID. Reject caller `unlocked` claims. Restart clears sessions and unfinished operations, preserving committed authentication.
 
-Runtime restart clears in-memory sessions and incomplete operations; it preserves committed authentication state.
+Restore local route marker after stored lease validation. Only live acquisition establishes private host identity. Keep Cloud leases and issuer origin in Runtime memory off the wire.
 
-Local application admission restores the local route marker after validating the stored lease. Private host attribution still comes from the live acquisition. Cloud session leases and their issuing origin belong to the Runtime process and are excluded from the wire contract.
-
-Remote Terminal catalogs consume the shell's channel-specific readiness. On local direct connections, the carrier can accept an RPC before Runtime finishes registering the channel. Local Env RPCs wait for that channel's successful host activation, independently of plugin readiness, then run the usual per-request access and permission checks. A canceled handler or failed activation does not dispatch business work. The first catalog read completes on the same connection without user refresh or replay.
+Local Env RPCs can arrive before registration. Await same-channel host activation independently of plugin readiness, then check each request's access and permissions. Cancellation or activation failure blocks dispatch. First catalog reads use the same connection without refresh or replay.
 
 ## Personal preference links
 
-In Appearance settings, an authenticated Env sign-in can request a five-minute, single-use code. The private Desktop host reviews the sign-in and approves access to its navigation preferences and directory favorites. Both sessions can unlink. The Runtime preserves both original profiles. Links identify the Runtime and live login or the verified Cloud member, issuer key and binding generation. The Runtime resolves shared preferences per request. Writes carry the observed link revision so an outstanding edit cannot cross an unlink. The browser holds linked values in memory. Execution authority, plugin grants, workflows and the environment-wide Flower unread watermark retain their existing owners.
+In Appearance an authenticated Env login requests a five-minute single-use code. Private Desktop reviews and grants sharing of navigation preferences and directory favorites. Keep both profiles. Either session can unlink. Bind Runtime and live login or verified Cloud member, issuer key and binding generation. Resolve per request and require observed link revision on writes to fence unlink. Cache only in browser memory. Exclude execution, plugin grants, workflows and Environment-wide Flower unread state.
 
 ## Browser Cookie scope and continuity
-Local UI alone issues, reads and clears `redeven_local_access_<http|https>_<port>`. Forwarded headers cannot select the scope.
-
-Only an incorrect password or factor produces input validation feedback; transport failures and cooldowns retain their own messages.
+Only Local UI manages `redeven_local_access_<http|https>_<port>`. Ignore forwarded headers. Reserve validation feedback for wrong credentials. Distinguish transport errors and cooldowns.
 
 ## Desktop consumption and forwarding
-Desktop Flower retains the complete Runtime-issued access-cookie `name=value` pair and returns it unchanged. It never derives the name from a bridge or forwarded client port.
-
-No upstream platform capability changes are required for this product authentication policy.
+Desktop Flower returns Runtime's exact cookie `name=value`, independent of bridge or forwarded port. Desktop Web Service handoffs require HttpOnly and SameSite=Strict.
 
 # Boundaries
 
-Owner-approved Web entry binds ordinary credentials and artifact/resume admission to binding revision and Center device; child artifacts add exact resource scope. Center login cannot replace Runtime accessgate or create Desktop management. [Center security](web-center-access.md) owns the independent entry authority.
-
-Desktop Web Service handoff cookies are HttpOnly and SameSite=Strict.
-
-Cookies isolate presentation scopes but cannot extend or create authorization.
-
-Native transport never acquires trusted Desktop management identity.
+[Center entry](web-center-access.md) binds ordinary credentials, artifacts and resume to binding revision and device. Children add exact resource scope. Cookies only scope presentation. Center login cannot replace accessgate. Neither Center nor native transport grants Desktop management.
 
 # Evidence
 

@@ -15,40 +15,38 @@ Explicit model, directory and model-owned reasoning choices are remembered per a
 `ai_conversation_preferences` belongs to product schema v11. Transactional v10→v11 validates source/target shapes, preserves data and never infers preferences from old threads. Missing stable scope cannot read another user's defaults.
 
 ## Global settings
-Env App Settings → Flower exposes personal defaults separately from the runtime model profile. It reuses the composer adapter and CAS endpoint, model directory, reasoning control and scoped directory picker. Opening never writes effective fallbacks; each explicit selection patches only its chosen field. Scope, connection generation and current permissions fence late completions. Composer choices remain direct shortcuts to this same memory.
+Settings → Flower separates personal defaults from runtime profile. Reuse composer adapter, CAS endpoint, model directory, reasoning control and scoped picker. Opening saves no fallbacks. Fence completions by scope, connection generation and permissions. Composer selections update the same memory.
 
-An omitted model field preserves the stored choice. An explicit empty model ID restores inheritance, including in configured-models-only mode. Resetting the working directory is independent. Reasoning edits still require a model identity.
+Omit model to preserve choice. Empty ID restores inheritance even in configured-only mode. Directory resets independently. Reasoning edits require model identity.
 
 ## Message suggestions
 
-Personal `composer_predictions` defaults on and persists across restarts. It controls automatic requests only, once per visible ordinary root reply after 300 ms with an empty editor. Opening history never triggers one. The sparkle button or Cmd/Ctrl+/ in the editor requests a message or an insertion at the caret, even in history. It takes over matching automatic work. Requesting another suggestion may incur another charge.
+Personal `composer_predictions` persists, default on. Automate once per visible ordinary root reply after 300 ms with empty editor, never on history open. Sparkle or Cmd/Ctrl+/ manually requests a message or caret insertion even in history, taking over matching work. Repeats may cost extra.
 
 `POST /_redeven_proxy/api/ai/threads/{thread}/composer-prediction` requires full access. Verify the completed TurnID, RunID and settings revision around a [read-only sample](../ai/model-request-reuse.md#composer-predictions) (30 s, up to 4,096 output tokens). Validate JSON without changing the source response format. Only `trigger: manual` with a fresh `request_id` may share multiline draft text split into `before_cursor` and `after_cursor`. Remember 256 recent identities per trigger. Return source IDs, manual request ID and one line (≤160 characters, ≤50,000 total) or null.
 
-Selections, composition, commands, staged attachments, references, menus, active Goals, pending interactions and queued work suppress requests. Edits, caret movement, navigation and settings changes invalidate results. Tab or a tap inserts editable text. Escape cancels or dismisses. Enter sends only actual input. Notices and suggestions that cannot fit inline float above the editor without resizing it.
+Suppress during selection, IME, commands, staged files, references, menus, active Goals, pending interactions or queued work. Invalidate on edits, caret movement, navigation or settings changes. Tab/tap inserts editable text. Escape cancels/dismisses. Enter sends actual input only. Float overflowing suggestions and notices above editor without resizing.
 
-History uses ordinary authorized media rendering, including stored tool images and upload manifests for text models. Resolution failures stop sampling before dispatch.
+Render authorized history normally, including stored tool images and text-model upload manifests. Resolution failures block dispatch.
 
 ## Selection events
-Patch only the chosen field. Existing-thread edits must succeed before saving memory; memory failure cannot roll back confirmed thread state. Explicit Default differs from absent memory; Default/budget and Off/budget semantics remain.
+Patch only explicit selections after successful thread edits. Memory failures cannot undo them. Distinguish explicit Default from absence. Preserve Default/budget and Off/budget.
 
 ## Drafts and admission
-Draft overrides remain distinct from effective model/directory admission values; old selection cannot seed a new draft. Without explicit/remembered reasoning, root launch freezes explicit Default so retries cannot acquire later memory. Server [canonicalization](../ai/model-reasoning-runtime.md#runtime-capability) owns model capability. Existing busy/queued/unresolved-input edit restrictions apply.
+Separate draft overrides from admitted values. Never seed from previous selection. Without chosen or remembered reasoning freeze explicit Default at root launch across retries. Server [canonicalization](../ai/model-reasoning-runtime.md#runtime-capability) governs capability. Respect busy, queued and unresolved-input edit restrictions.
 
 ## Concurrency and failure
-Adapters serialize captured patches and load latest revision; the store atomically merges with compare-and-set. Stale writes return 409 without auto-retry. Captured target/model identity fences late responses against navigation or retargeting.
-
-Catalog refresh is reserved for configuration changes, preventing model/reasoning selection from replacing the composer with loading UI.
+Serialize captured patches against latest revision. Merge atomically by compare-and-set. Return 409 on stale writes without retry. Fence late replies by captured target/model. Only configuration changes refresh catalogs, keeping the composer mounted during selection.
 
 # Boundaries
 
-This is Redeven product preference policy using already published Floret capabilities, not a generic upstream settings framework. Runtime catalogs, filesystem scope, canonical Thread settings, and immutable Turn execution remain authoritative. Model and directory recovery reuse the model selector and directory picker; there is no second preference database or automatic conflict retry.
+Redeven owns one preference store using published Floret capabilities. Runtime catalogs, filesystem scope, Thread settings and immutable Turn execution govern admission. Recover through existing model/directory pickers.
 
 # Evidence
 
-- `redeven:internal/ai/conversation_preferences.go` - Personal settings.
-- `redeven:internal/ai/composer_prediction.go` - Sampling and output validation.
-- `redeven:internal/ai/composer_prediction_test.go` - Provider isolation and live qualification.
-- `redeven:internal/ai/composer_prediction_cache_live_test.go` - Opt-in Sol wire comparisons, native cache reports and timings.
-- `redeven:internal/ai/composer_prediction_attachments_test.go` - Historical tool images, upload ownership and manifest rendering.
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerPrediction.browser.test.tsx` - Editor interaction and cancellation.
+- `redeven:internal/ai/conversation_preferences.go`
+- `redeven:internal/ai/composer_prediction.go` - Sampling/validation.
+- `redeven:internal/ai/composer_prediction_test.go` - Isolation and live qualification.
+- `redeven:internal/ai/composer_prediction_cache_live_test.go` - Opt-in Sol wire, cache and timing.
+- `redeven:internal/ai/composer_prediction_attachments_test.go` - History images, uploads and manifests.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerPrediction.browser.test.tsx` - Editor and cancellation.

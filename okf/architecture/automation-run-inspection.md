@@ -11,19 +11,19 @@ Run inspection presents actual execution state, shared evidence and files withou
 
 # Contract
 
-List successful local `file_present` receipts from valid attempts first, with title, source node, run-relative path and actual file-type icon. Deduplicate remaining outputs by path. Preview up to six; retain count/directory shortcut when collapsed. Files includes intermediates. Current policy governs every read.
+Lead with successful valid local `file_present` receipts showing title, node, relative path and type icon. Deduplicate other paths. Preview six at most. Retain count/directory shortcut collapsed. Include intermediates in Files. Check current policy per read.
 
-Filter owner/Environment and title/ID/status before paging (50, newest insertion first); global history includes archives, workflow history stays scoped. Preserve snapshot title and list query/page/scroll/focus on return. Detail exposes ID, actions, Execution, Shared context and Files. Reopen only non-archived workflows. Fence stale selection/revision.
+Filter by owner/Environment, title/ID/status before paging 50 newest inserts first. Include archives globally. Scope workflow history. Restore snapshot title, query, page, scroll and focus. Detail shows ID, actions, Execution, Shared context and Files. Reopen active workflows only. Fence stale selection/revision.
 
-Inspect retained attempts on one read-only canvas with stable viewport, selection and local Flower readiness. Inline selectors distinguish actual items/iterations; changing selection closes child inspection. Offer parent return. Exclude unknown/unstarted work from progress. Show status, elapsed and receipt/contribution or instructions. Use text/glyph plus color; animate active work only when visible and motion permitted. Parallel/loop status follows executing descendants or actual pause/unknown; only parent receipt settles it.
+Keep attempts on one read-only canvas with stable viewport, selection and local readiness. Select actual items/iterations inline, closing child inspection on change. Offer parent return. Exclude unknown/unstarted progress. Pair color with text/glyph for status, elapsed and receipt/contribution or instructions. Animate active work only when visible and permitted. Loops and parallel blocks reflect executing descendants, actual pause or uncertainty until parent receipt.
 
-Derive available actions, affected steps and queue position on the server. Show original effects separately from result applicability. Preview requirement scope (whole run by default) and retry work before submitting against the observed revision. Preserve guidance and transcripts through conflicts. Inspect unresolved calls by original identity. A loop limit or incomplete export alone offers no retry. Fetch large results, instructions, evidence and legacy previews on demand. Disconnected or read-only views cannot admit work.
+Server determines actions, affected steps and queue position. Separate effects from applicability. Preview scope (default whole run) and retries before revision-bound submit. Keep guidance/transcripts on conflict. Inspect unresolved calls by original ID. Loop limits or incomplete exports alone permit no retry. Fetch large results, instructions, evidence and legacy previews on demand. Require connected writable view to admit work.
 
-Preview/download by run ID and relative path via bounded versioned reads. Open directories in the retained run. Resolve historical aliases under current owner, external refs under ordinary policy; compose routes before the guarded adapter. Never mutate frozen authority. Scope change closes previews, not downloads. Stop polling hidden, disconnected or terminal runs. Page up to 10,000 entries in batches of 200; refresh retains place/focus, navigation resets batching. Sandbox legacy previews; retain artifact selection across polls only within the same run.
+Preview/download via bounded versioned reads by run ID and relative path. Open retained directories. Resolve aliases under current owner and external refs by normal policy before guarded routing. Keep frozen grants. Scope change closes previews only. Stop polling hidden, disconnected or terminal runs. Page 200 up to 10,000. Refresh retains focus/place. Navigation resets batching. Sandbox legacy previews. Preserve selection within run only.
 
 # Boundaries
 
-Run inspection reads retained execution, not the current draft. Display state, historical links, and output presentation never grant execution, broader file access or a write destination.
+Read retained execution independently of draft. Display and history grant no execution, file access or write destination.
 
 # Evidence
 

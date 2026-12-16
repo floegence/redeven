@@ -11,15 +11,15 @@ Floe owns Stage geometry/launcher; Flower projects canonical status and decoded 
 
 # Contract
 
-Floe FloatingWindow supplies drag, resize, maximize and close. Center and fit the screenshot proportionally across the full width, with notices outside.
+Use Floe FloatingWindow for drag, resize, maximize and close. Center proportional full-width screenshot with notices outside.
 
-Match live computer_view to thread, turn, run and target. ReadingTail eviction and model waits preserve geometry, visibility and decoded public pixels. Timeline details are optional. Private control follows the pending interaction. Hidden stays hidden until reopened. Completion closes once. History shows retained captures only.
+Match live computer_view to thread/turn/run/target. Preserve geometry, visibility and decoded public pixels through ReadingTail eviction and model waits. Detail optional. Bind private control to pending interaction. Stay hidden until reopened. Close once on completion. Show retained captures only in history.
 
-Measure decoded FPS separately from requested FPS. Busy signals keep the viewer alive. Only interrupted public frames in scope may stay visible as stale. Discard pixels and late decodes on close, scope change, takeover, revocation or private disconnect.
+Separate decoded/requested FPS. Busy keeps viewer alive. Mark only interrupted in-scope public frames stale. Discard pixels and late decodes on close, scope change, takeover, revocation or private disconnect.
 
 # Boundaries
 
-The viewer cannot authorize actions or own execution lifecycle. Published Floe remains the only geometry, focus and gesture owner; product status comes from matching canonical thread/run facts.
+Floe owns geometry, focus and gestures. Match status to canonical thread/run facts. Execution and authorization belong outside the viewer.
 
 # Evidence
 

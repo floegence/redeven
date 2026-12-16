@@ -7,53 +7,53 @@ reviewed_at: "2026-11-09"
 ---
 # Summary
 
-Registry owns transactions, allocations and identities; fresh backend facts govern recovery and deletion. Unknown ownership is shown honestly. Frontend code never substitutes Retry or Restart for unavailable Start. A failed Host maintenance hook may be bypassed only through an administrator's reviewed plan, and only for verified resources.
+Registry owns allocations, transactions and identity. Fresh backend facts govern recovery and deletion. Expose uncertain ownership and unavailable Start without substituting Retry or Restart. Only reviewed admin plans for verified resources can bypass failed Host maintenance hooks.
 
 # Contract
 
 ## Management recovery
 ### Facts and actions
-`ServiceFacts` separates presence, ownership, runtime state, inspection completeness, resource references, and check time.
+`ServiceFacts` reports presence, ownership, runtime state, inspection completeness, references and time.
 
 ### Review and execution
-`GET /managed-web-services/{id}/inspection` requires read permission, is non-cacheable, and uses the same factual backend projection as the list.
+Read-protected `GET /managed-web-services/{id}/inspection` shares list facts without caching.
 
-Existing unrelated lifecycle transactions cannot be overwritten by recovery.
+Preserve unrelated lifecycle transactions.
 
-Instance-scoped allocation and legacy resource boundaries are owned by [Service resource ownership](#resource-ownership).
+See [resource ownership](#resource-ownership) for instance and legacy boundaries.
 
 ### Uninstall transaction
-Uninstall uses `runtime_manifest_json`, the existing operation coordinator, and the existing event stream.
+Use `runtime_manifest_json`, operation coordinator and event stream.
 
-A resource recreated under the same name cannot acquire the previous deletion authorization.
+Name reuse never transfers deletion consent.
 
-Uninstall plans attribute deletion blockers to the selected resource, preserving specific inspection errors. The drawer reveals its identity and reason; retaining that resource removes only its deletion requirement. Pending reviews disable confirmation without inserting loading text or moving the footer.
+Attribute blockers and specific inspection errors to each resource. Show identity and reason in the drawer. Retain removes only that deletion requirement. Pending review disables confirmation without loading copy or footer movement.
 
-Detachment remains available while it is unresolved.
+Allow detachment during unresolved review.
 
 ### Management archives and access
-Registry version 4 adds `active`, `detached`, and `uninstalled`. Only active records participate in template uniqueness and must own an authorized Forward.
+Registry v4 adds `active`, `detached` and `uninstalled`. Only active records require authorized Forwards and count for template uniqueness.
 
-Names, ports, or cached reachability never prove ownership.
+Names, ports and cached reachability prove no ownership.
 
 ## Resource ownership
 ### Instance allocation
-New Host bindings use `instances/<service-id>/data`.
+Bind new Hosts to `instances/<service-id>/data`.
 
-Creation must return the expected service, resource, and generation labels plus native identity.
+Verify native identity and service/resource/generation labels on creation.
 
-Template permissions remain unchanged: unsupported external Compose capabilities are still rejected by template policy.
+Reject unsupported external Compose capabilities under template policy.
 
 ### Observation and deletion
-Container ownership uses exact native ID, standard managed name, and service label.
+Match container native ID, managed name and service label exactly.
 
-Reference metadata exposes selected container identity, state, ports, and owning service identifiers; arbitrary engine labels and injected secrets never become public inventory fields.
+Expose selected container ID, state, ports and service IDs only. Exclude arbitrary labels and secrets.
 
 # Boundaries
 
-The contiguous `portforward_registry_v2` 3-to-4 migration preserves bindings, configuration, private-file references, operation history, and existing resource locations. Failed migration rolls back completely; unknown versions and structural drift remain read-only failures. Desktop/Runtime compatibility epoch 15 covers these management contracts.
+`portforward_registry_v2` 3→4 atomically preserves bindings, configuration, private-file refs, operation history and locations. Roll back failures. Reject unknown versions and drift read-only. Desktop/Runtime epoch 15 covers management.
 
-Existing volume names and directories are not renamed, moved, or recreated during schema upgrade. Uninstall defaults to retaining data and workspace, and cannot remove another container to satisfy a cleanup request. The [management recovery contract](#management-recovery) owns confirmation, journal resumption, archive navigation, and explicit preservation.
+Keep volume names and directories intact during upgrade. Uninstall retains data/workspace by default. Never remove another container for cleanup. [Management recovery](#management-recovery) owns confirmation, journal resume, archive navigation and preservation.
 
 # Evidence
 

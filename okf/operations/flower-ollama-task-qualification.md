@@ -11,25 +11,20 @@ Explicit Ollama qualification uses the installed model, production Flower and pu
 
 # Contract
 
-Explicit scripts/check_flower_tasks_ollama.sh uses the selected installed model, exact Ollama Chat history and real model-chosen tools; --interleavings adds combined cases. Check actual effects/canonical state, retaining failures without simulation or automatic reruns.
+`scripts/check_flower_tasks_ollama.sh` verifies exact Ollama Chat history with model-chosen tools. Add `--interleavings` for combined cases.
 
-Required cases:
-- Read/sum/write/verify structured data and modify it in a later turn.
-- Stop generation or owned terminal: preserve confirmed effects, prevent delayed writes, accept later work; cancellation is not failure-retried.
-- Queue optimistic edit/stale rejection/order/delete, exact executed user order, Send now cancellation/promotion and conflicting duplicate keys.
-- Stop/restart at generation/approval/Ask User; stale answers cannot execute, retained queue promotes once. Queue edits during approval preserve this boundary.
-- Duplicate approval replays across restart, conflicting answer rejects, exactly one effect. Canceled Ask User cannot revive work.
-- Two interrupted continuations plus concurrent Retry/queued input preserve original write once. Duplicate Send now rejects consumed edits/reexecution.
-- Queued permission updates, rejected active-model changes and immutable approvals; repeated readonly/approval/full-access transitions include stop/restart, stale/fresh approvals, post-effect failures and downgrade/retry.
+- Read, sum, write and verify structured data, then modify next turn.
+- Stop generation or owned terminal. Keep confirmed effects, block late writes and cancellation retries, accept new work.
+- Verify optimistic queue edits, stale rejection, deletion, executed order, conflicting keys and Send now cancellation/promotion. Reject consumed edits and duplicate execution.
+- Stop/restart during generation, approval and Ask User including queue edits. Promote once, block stale/canceled answers. Replay identical approval once across restart, reject conflicts.
+- Preserve one original write across two interrupted continuations, concurrent Retry and queued input.
+- Queue permission changes. Reject active model changes. Preserve approvals across repeated readonly/approval/full-access transitions, stop/restart, stale/fresh approvals, post-effect failure and downgrade/retry.
 
-Own and remove temporary stores/files/services/processes, preserve reports and unchanged source configuration/credentials.
+Remove owned stores/files/services/processes. Keep reports.
 
 # Boundaries
 
-[Thread runtime](../ai/floret-thread-runtime.md) owns command/cancellation/queue/Retry
-semantics. Controlled transport faults qualify recovery, not natural endpoint
-reliability. Passing service tests does not certify Desktop click-through with the
-live model. Deterministic delegation/permission tests remain separate evidence.
+[Thread runtime](../ai/floret-thread-runtime.md) owns commands, cancellation, queues and Retry. Fault injection covers recovery only. Endpoint reliability, live Desktop and deterministic delegation/permissions require separate evidence.
 
 # Evidence
 

@@ -12,25 +12,25 @@ Desktop reaches joined Runtime over its outbound Flowersec Gateway connection; G
 # Contract
 
 ## Reverse application streams
-After local consent, Runtime redeems its invitation with its own identity and initiates a persistent Flowersec session to the unified public TLS endpoint. Gateway opens a reverse ByteStream on that Runtime's connection and relays both streams with bounded buffers and cancellation.
+After consent Runtime redeems its invitation with its own identity and opens persistent Flowersec to unified public TLS. Gateway relays through a reverse ByteStream there, with bounded buffers and cancellation.
 
-TLS, WebSocket, streaming responses and secure cookies retain their original semantics.
+Preserve TLS, WebSocket, streaming and secure cookies.
 
 ## Application and management separation
-A reverse stream enters the original public Runtime handler. It never acquires a trusted Desktop management marker.
+Route reverse streams to Runtime's public handler without Desktop management markers.
 
-The catalog alone does not authorize service or Runtime process operations.
+Catalog access grants no process operations.
 
 ## Limits and revocation
-The shared budget admits at most 32 business connections per member and 1,024 in total, including pending opens. One member exceeding a limit cannot consume another member's allocation.
+Include pending opens in the 32 business connections per member and 1,024 total. Enforce per-member isolation.
 
-Other clients and the Runtime attachment stay connected. Reauthorization uses a fresh key, so previous artifacts never regain admission. These effects use published Flowersec session cancellation and relay primitives.
+Use Flowersec cancellation and relay. Preserve other clients and Runtime attachment. Require fresh keys on reauthorization to exclude old artifacts.
 
-Cloud authorization never closes independent Gateway streams. Local egress cancellation is scoped separately by [Optional Runtime Cloud egress](gateway-cloud-access.md).
+Cloud authorization preserves Gateway streams. See [Cloud egress](gateway-cloud-access.md) for local cancellation.
 
 # Boundaries
 
-Gateway owns reverse-stream admission and bounded forwarding only. No path in this contract grants Gateway a Runtime lifecycle command, arbitrary egress, or a second direct-access transport.
+Gateway controls bounded reverse admission and relay only. Exclude lifecycle commands, arbitrary egress and additional direct transports.
 
 # Evidence
 

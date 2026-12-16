@@ -8,11 +8,11 @@ reviewed_at: "2026-11-01"
 ---
 # Summary
 
-Versioned official documentation and installed app 26.908.40834/extension 1.26.901.11451 inform command-first routing, AX/script batching and compact observations. They expose neither proprietary implementation nor universal external-window isolation. Flower Runtime remains execution and authorization authority.
+Official guidance and installed app 26.908.40834/extension 1.26.901.11451 informed command-first routing, AX/script batching and compact observations. Scope findings to these versions. Proprietary implementation and universal window isolation remain unverified.
 
 # Contract
 
-Prefer authorized APIs/CLI to UI, then batch semantic operations in bounded QuickJS. Flower Runtime owns tab lifetime and popup authorization, not another product's leases or persistence model.
+Prefer authorized APIs/CLI, then bounded semantic QuickJS batches. Flower Runtime controls execution, tabs and popup grants.
 
 # Boundaries
 
@@ -20,10 +20,8 @@ No forced tab reload or CSP rewrite to claim isolation. Human input alone does n
 
 # Evidence
 
-Version-scoped official sources and installed app/extension observations, not proprietary implementation or a public API promise:
-
-- [Computer Use](https://learn.chatgpt.com/docs/computer-use): prefer connectors/APIs/CLI; macOS background scopes have limits. Advice to use another browser is no universal same-browser isolation guarantee.
+- [Computer Use](https://learn.chatgpt.com/docs/computer-use) covers connectors, APIs, CLI and macOS background limits. Using another browser establishes no same-browser isolation.
 - [Browser](https://learn.chatgpt.com/docs/browser): independent profile and visible built-in surface.
 - [Chrome extension](https://learn.chatgpt.com/docs/chrome-extension): existing login/site/native-debugger permissions; no separate complete action history.
 
-Native paste temporarily uses/restores the system pasteboard, disproving a blanket no-clipboard claim.
+Native paste temporarily uses and restores the system pasteboard.

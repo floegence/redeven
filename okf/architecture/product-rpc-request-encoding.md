@@ -12,13 +12,13 @@ Redeven codecs construct JSON; Flowersec validates/dispatches. File creation pre
 # Contract
 
 ## Optional filesystem fields
-List, read, write, mkdir, delete, and copy codecs omit optional fields whose values are undefined.
+Omit undefined options on list, read, write, mkdir, delete and copy.
 
-The request object itself must contain only JSON values before entering the published session RPC API. Tests inspect the pre-serialization object because JSON serialization silently drops undefined object fields.
+Check JSON values before session RPC serialization, which silently drops undefined fields.
 
 # Boundaries
 
-[Runtime transport dependencies](runtime-transport-dependencies.md#transport-composition) owns the shared session and transport lifecycle. Transport failures with unknown outcomes do not authorize automatic retries.
+[Runtime transport](runtime-transport-dependencies.md#transport-composition) owns sessions. Never retry automatically after an unknown outcome.
 
 # Evidence
 

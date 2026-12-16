@@ -7,37 +7,37 @@ reviewed_at: "2026-11-26"
 ---
 # Summary
 
-Immutable fixtures come from locked released Redeven writers; current tests copy and verify them. The released Floret v7.102.0 host-work fixture also qualifies unknown-outcome history through the public runtime and Redeven DTO. Browser acceptance exercises the same serialized Activity contract.
-
-Floret owns the run that completed a reply. Late tool completion does not change it. Current and historical `final_response_ownership` reasons use the consistency message without the storage retry action; ordinary storage failures remain distinct.
+Verify copies from locked released writers through public Floret, Redeven DTOs and serialized browser Activity. Floret v7.102.0 covers unknown host work. Late receipts preserve completing-run identity. Render historical/current `final_response_ownership` as consistency errors without storage Retry.
 
 # Contract
 
-Baseline: Redeven `10ce4c15212c7f4b6d2a449507b9e47d6bc31d1a`, Floret `v7.5.0`. Manifest binds archive, files and producer by SHA-256, with commit, Floret version, Go toolchain, scenarios and canonical IDs. Qualify copied synthetic data with fake providers. Startup never resumes a user's task automatically.
+Baseline Redeven `10ce4c15212c7f4b6d2a449507b9e47d6bc31d1a`, Floret `v7.5.0`. Bind archive, files and producer by SHA-256 plus commit, versions, Go toolchain, scenarios and canonical IDs. Use synthetic copies and fake providers. Never auto-resume user tasks.
 
-Retry from failed turn's savepoint, including a different turn's passive receipt as parent. Verify source execution authority; require a durable new turn. v7.131.2 preserves original failure in selected history after Retry; details remain turn/run authorized. Logical format 19 fences older runtimes. Downgrade needs consistent pre-upgrade backup.
+Retry the failed turn's savepoint even with another turn's passive receipt as parent. Require source execution authority and a new durable turn. v7.131.2 retains original failure in selected history with turn/run-authorized details. Logical format 19 fences older binaries. Restore consistent pre-upgrade backup to downgrade.
 
-v7.119.2 publishes background completions to the selected window and uses canonical pending-binding locators for cold recovery. Settled work stays readable; unobserved work from a former executor becomes unknown, without replay. Activity is no execution index. v7.120.0 owns branch-scoped Goal checks and completed-turn confirmation. Repeated storage timeout preserves original request at savepoint. Reopened active runtime or Web/Desktop **Confirm completion** can resolve `awaiting_confirmation`. Require write/execute and original thread/turn/run/acting identity. Never resend, re-execute, change cancelled turns or infer completion from an ordinary savepoint/failure. v7.120.1 delivers complete in-budget live text inline; only partial previews require body reads.
+v7.119.2 publishes background completions to selected windows. Recover cold work by canonical pending-binding locators. Keep settlements readable and mark unobserved prior work unknown without replay.
 
-Verify legal status, attention/counts, bounded final presentation and rendered history, not just symbols or DB open. The [v7.106.2 completed fixture](../../internal/ai/testdata/host-work-completed-v7.106.2/manifest.json) retains writer/modules/checksums. `TestFlowerReleasedCompletedHostWorkHistory` reads completed work through public product APIs, Fork/nested Fork, explicit continuation, rejected completed-turn Retry and restart without replay.
+v7.120.0 scopes Goal checks by branch. Repeated storage timeouts preserve original savepoint request. Reopened active Runtime or Web/Desktop **Confirm completion** may resolve `awaiting_confirmation` with write/execute and original thread/turn/run/actor. Never resend, re-execute, alter cancellations or infer completion from failures/savepoints. v7.120.1 inlines fitting live text. Fetch bodies for partial previews only.
+
+Verify status, attention/counts, bounded final and rendered history. `TestFlowerReleasedCompletedHostWorkHistory` uses the [v7.106.2 fixture](../../internal/ai/testdata/host-work-completed-v7.106.2/manifest.json) with public reads, nested Fork, continuation, rejected completed Retry and restart without replay.
 
 # Turn-kind consumer contract
 
-Generate shared TS type/predicate from published `runtime.TurnKind` with `GOWORK=off go run ./internal/cmd/flower-turn-contract`. `--check`, Go contract tests and dependency boundary reject drift, including added values. Ordinary turns omit kind; retain compaction, Goal and host-work continuation kinds. Never discard valid turns or synthesize input.
+Generate TS type/predicate from `runtime.TurnKind` via `GOWORK=off go run ./internal/cmd/flower-turn-contract`. Enforce `--check`, Go tests and dependency boundary. Preserve omitted ordinary kind, compaction, Goal and host-work continuations. Reject unknown kinds/malformed refs without synthesizing input.
 
-The [admitted continuation fixture](../../internal/flower_ui/src/testdata/hostWorkCompletedDetail.json) retains both final replies and one user message. Verify serialized current through frontend adapter/cache, new-turn delta/reconnect and browser reopening. Unknown kind/malformed ref fails. Activity alone cannot qualify a complete response.
+Verify [one input and two replies](../../internal/flower_ui/src/testdata/hostWorkCompletedDetail.json) through serialized current, adapter/cache, delta/reconnect and browser reopen. Activity alone cannot establish completion.
 
-New terminal completion is [passive](terminal-tool-runtime.md). `TestTerminalCompletionStaysPassiveAndRetainsOutput/passive` checks canonical current with Service, Floret, fake provider and real PTY, then restart. Its [separate fixture](../../internal/flower_ui/src/testdata/hostWorkPassiveDetail.json) has one turn, updated terminal Activity and no unsolicited answer. Regenerate only after review via `UPDATE_FLOWER_PASSIVE_HOST_WORK_FIXTURE=1`.
+[Passive terminal completion](terminal-tool-runtime.md) has a [one-turn fixture](../../internal/flower_ui/src/testdata/hostWorkPassiveDetail.json) with updated Activity only. `TestTerminalCompletionStaysPassiveAndRetainsOutput/passive` checks Service/Floret current, fake provider, real PTY and restart. Review before `UPDATE_FLOWER_PASSIVE_HOST_WORK_FIXTURE=1`.
 
 # Boundaries
 
-Released producers are immutable evidence, never runtime dependencies. CI checks provenance; exact-main pre-push owns [historical continuation/cold-start isolation](../../scripts/check_flower_history_local.sh). Failed detail cannot block other chats/New; failed continuation does not invalidate readable history. Never scan chats to qualify startup.
+CI checks immutable producer provenance. Exact-main pre-push owns [continuation and cold-start isolation](../../scripts/check_flower_history_local.sh). No startup scans. Isolate detail failures and keep history readable on continuation failure.
 
 # Evidence
 
-The derived `thread-layout-v2` archives pair with the immutable writer fixtures. The published Floret v7.156.0 offline operator converted member format 10 to 11 using `snapshot.py`, `prepare-conversation` and `install`. Preparation compares each member's canonical records and public projections. Only files matching the sealed candidate were repacked. `verify-window` and `verify-pages` checked the installed copies. The fixture reader pins each resulting archive digest.
+Floret v7.156.0 offline operator derived `thread-layout-v2` archives from immutable writer fixtures (member 10→11). `snapshot.py`, `prepare-conversation` and `install` compare canonical records and public projections. Repack sealed matches only, check `verify-window` and `verify-pages`, pin digests.
 
-- The [released-writer product test](../../internal/ai/late_receipt_retry_test.go) verifies the model input, both replies, the original error and retry authorization before and after reopening. It checks SHA-256 `8d40d9a70a164bc64626d7de7a487fab3640034620776f439d89445691c1985b` before copying the [synthetic database](../../internal/ai/testdata/late-receipt-v7.129.1/history.sqlite). The [frozen producer](https://github.com/floegence/floret/blob/c4153c8af023241c3756a833e46227ef48333801/runtime/testdata/late-work-v7.129.1/producer_test.go.txt) used Go 1.27.4 and published Floret v7.129.1 (`47f4dc7b3f98104406e46bd8426693ea30ec3a8d`, `h1:wPm1QNmvq5jJ1agNweTH/+7pUGFhhINjiStCbKzOWV0=`). Run A dispatched one counting tool, run B answered, and A's receipt arrived during the third turn, before its provider failed. Never regenerate the seed with the reader under test.
+- [Released-writer test](../../internal/ai/late_receipt_retry_test.go) verifies [synthetic database](../../internal/ai/testdata/late-receipt-v7.129.1/history.sqlite) SHA-256 `8d40d9a70a164bc64626d7de7a487fab3640034620776f439d89445691c1985b` before copy, then model input, both replies, failure and retry authority across reopen. [Frozen producer](https://github.com/floegence/floret/blob/c4153c8af023241c3756a833e46227ef48333801/runtime/testdata/late-work-v7.129.1/producer_test.go.txt) used Go 1.27.4, Floret v7.129.1 (`47f4dc7b3f98104406e46bd8426693ea30ec3a8d`, `h1:wPm1QNmvq5jJ1agNweTH/+7pUGFhhINjiStCbKzOWV0=`). A counted once, B answered, A settled before third-turn provider failure. Never regenerate via reader.
 
 - `redeven:internal/ai/tool_correction_history_compatibility_test.go` - Exact v7.69.1 failures through Retry/Send/Fork/restart.
 

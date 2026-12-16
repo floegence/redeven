@@ -12,28 +12,28 @@ Cloud is optional Runtime functionality. Route operations retain an operation ID
 # Contract
 
 ## Independent enrollment
-Runtime owns one Cloud association, owner-issued setup authorization and its existing Flowersec connection controller. Gateway attachment consent cannot authorize Cloud registration. Attachment lookup uses an explicit Gateway identity, or the sole attachment when unambiguous; a selected Cloud route never supplies a default attachment for general lookup or removal. Runtime may select a Gateway route before initial Cloud enrollment, using route/association revision zero; enrollment verifies the actual Cloud target when it becomes known.
+Runtime owns one Cloud association, owner-issued setup and Flowersec controller. Gateway consent cannot enroll Cloud. Require explicit Gateway ID unless only one attachment exists. Cloud route never selects default attachment for lookup/removal. Pre-enrollment route selection uses route/association revision zero. Verify actual Cloud target at enrollment.
 
-A canceled committed operation remains committed.
+Cancellation preserves commits.
 
 ## Local egress
-New Gateways deny egress with an empty destination list. Host administrators configure exact canonical host:port destinations and per-attachment inherit/allow/deny overrides. Wildcards, URLs, paths, duplicate or malformed authorities are rejected. Executable policy uses attachment.admit, access.open and egress.open; no Cloud approval is consulted.
+Default empty destinations deny egress. Host admins configure exact canonical host:port and per-attachment inherit/allow/deny. Reject wildcards, URLs, paths, duplicates and malformed authorities. Evaluate attachment.admit, access.open and egress.open independently of Cloud approval.
 
-Admission requires the current Runtime attachment certificate, current local policy and unexpired credentials. The published Flowersec HTTPSProxy carries inner HTTPS without exporting Runtime Cloud keys. Public product policy rejects private resolved destinations; the isolated acceptance harness explicitly opts into its private fixture network. No unrestricted proxy or global proxy environment mutation is introduced.
+Require current attachment certificate, valid credentials and local policy. Flowersec HTTPSProxy carries inner HTTPS without exporting Runtime keys. Reject private resolved destinations except opt-in isolated test fixtures. Exclude unrestricted and global proxy changes.
 
-Each attachment edit compares its original permission and attachment version. CLI callers can supply `--expected-egress`. Bulk edits keep failed drafts and report conflicts per row. Desktop preserves raw destination text through review, then checks line numbers, duplicates and the 64-entry limit before confirmation.
+Compare original permission and attachment version on edit. CLI supports `--expected-egress`. Retain failed bulk drafts and per-row conflicts. Preserve raw Desktop input through review. Check line numbers, duplicates and 64-entry limit before confirmation.
 
-Disabled egress closes only egress reservations. Independent reverse application streams remain available. Removing an attachment closes all streams depending on that attachment. Credential expiry and stale timers cannot restore withdrawn policy. Policy snapshots copy destination lists so callers cannot widen authority by mutating them.
+Disable closes only egress reservations. Attachment removal closes all dependent streams. Expiry and stale timers cannot restore policy. Copy destination lists into snapshots.
 
-`effective_egress_allowed` reports the current attachment/override/hook policy, not reachability. CONNECT is independent of the reverse channel: reverse loss preserves egress authority, while attachment removal, certificate replacement or policy revocation withdraw it. An empty destination list disables forwarding even when policy permits it; only successful preflight establishes reachability at the time tested.
+`effective_egress_allowed` reflects attachment/override/hook policy. CONNECT authority survives reverse loss until attachment removal, certificate replacement or policy revocation. Forwarding still requires destinations. Only successful preflight proves momentary reachability.
 
-Reevaluate egress policy uses manage_network, applies only the selected attachment version and committed policy, and runs no application-health or Cloud-registration test. Unsaved editor changes remain drafts. Access.open hooks continue to evaluate individual sessions; this action does not reevaluate that domain.
+Reevaluate requires manage_network and checks committed egress for selected attachment version only. Preserve drafts. Skip health/Cloud enrollment tests. Access.open remains per session.
 
 ## No fallback or cross-path revocation
-Runtime registration, recovery, Cloud transport and enabled official-platform traffic use the explicitly chosen route. Route failure reports unavailable; it never silently dials Cloud directly. Cloud logout, user removal or binding revocation cannot alter Gateway device trust, attachments or environment passwords/MFA. Cloud sessions remain subject to their own authorization and Runtime security checks.
+Registration, recovery, transport and enabled official-platform traffic use selected route or report unavailable. Never dial directly on failure. Cloud logout or user/binding removal preserves Gateway trust, attachments and Environment passwords/MFA. Check Cloud authorization and Runtime security independently.
 
 # Boundaries
-Cloud owns users, roles and resource bindings. Runtime owns Cloud enrollment and sessions. Gateway owns only local device admission and constrained forwarding. There is no Gateway Cloud notification owner, Namespace delegation or publication state.
+Cloud owns users, roles and resource bindings. Runtime owns enrollment and sessions. Gateway admits devices and constrains forwarding without Cloud notifications, Namespace delegation or publication state.
 
 # Evidence
 

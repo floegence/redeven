@@ -12,32 +12,19 @@ Floret owns questions, answers and continuation; Redeven owns authorized compute
 # Contract
 
 ## Operation facts and independent questions
-Structurally confirmed password/one-time-code controls, secure native fields, missing permissions and explicit user control return structured assistance facts. Flower can make another read within its execution budget; persistent failure requires an accurate explanation, never invented instructions to inspect.
+Return assistance facts for password/one-time-code controls, secure native fields, missing permissions and explicit takeover. Allow reads within budget. Explain persistent failures without invented inspection steps.
 
-NativeWindow retains one set of pause reasons:
-changed foreground/window identity reports target_focus_changed, disabled input
-monitoring reports input_monitor_unavailable, and explicit private control reports
-user_control. These reasons reuse the existing paused assistance and canonical
-recovery path. A fresh recovery observation clears the local latch and rechecks
-permissions/privacy before further input; it never replays actions. The Runtime
-retains the authoritative control barrier. UI instructions describe a state check,
-not an inferred user action.
-
-Tool rows retain their execution outcome; only the separate question displays waiting.
+NativeWindow maps foreground/window changes to `target_focus_changed`, disabled monitoring to `input_monitor_unavailable` and private control to `user_control`. Reuse canonical paused assistance. A fresh recovery observation clears the local latch and rechecks privacy/grants under Runtime control. Describe the state check without attributing user intent. Keep tool outcomes and show waiting only on questions.
 
 ## One canonical provenance resolver
-`resolveComputerInputEvidence` is the only resolver for computer assistance. Titles, question wording, arbitrary addresses and evidence references alone are never authorization.
-
-Existing history-bound setup acknowledgements retain their scoped continuation behavior.
+Use `resolveComputerInputEvidence` alone. Titles, wording, addresses and refs grant nothing. Keep scoped setup acknowledgements bound to history.
 
 ## Answer, observe, continue or stop
-Independent questions retain their generated question IDs, choices and text editor. A failed setup panel allows retry, close and ordinary answering or Stop; changing conversations always remains possible.
-
-These process-local controls do not become durable Floret state.
+Preserve question IDs, choices and editor. Setup failure allows retry, close, answer, Stop or switching threads. Keep controls process-local.
 
 # Boundaries
 
-Full access retains the existing site, application and foreground rules. Historical temporary viewer pixels never become saved screenshots. This change adds no full-desktop capture or target selection policy.
+Full access retains site, app and foreground rules. Never save private viewer pixels.
 
 # Evidence
 

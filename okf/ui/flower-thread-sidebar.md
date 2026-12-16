@@ -19,27 +19,27 @@ Desktop prefers 272 CSS px (220–512), leaving 480px for content. Below 700px u
 
 ## Conversation header
 
-The desktop header uses a 32px row, 12px title and 28px actions (44px for touch). Edit the title by ThreadID during loading and execution. The pencil supports keyboard and touch. The header provides computer assistance and More groups connection and settings actions.
+Use a 32px desktop header, 12px title and 28px actions (44px touch). The pencil edits by ThreadID via keyboard/touch even during loading or execution. Keep computer assistance here and connection/settings under More.
 
-The conversation header or companion island owns one status button. Omit it when there are no actions, tasks, commands or errors. A closed button shows the command count or a child-task indicator. The panel provides side conversations, files and background commands. Each [subagent](flower-subagent-detail.md) row opens its detail directly. Embedded hosts own their action layout.
+Show one header or companion status button only for actions, tasks, commands or errors. When closed show command count or child activity. Link files, side conversations, commands and direct [subagent](flower-subagent-detail.md) detail. Embedded hosts arrange their actions.
 
-Show the host’s file and side conversation shortcuts with the first submitted message. Group header actions under More at the same time so the status button, card, message and composer stay in place through receipt or live confirmation. Files and command reads require the confirmed ThreadID. Enable side conversations only when the parent grants access. Remove provisional controls if the send fails.
+On first send expose host file/chat shortcuts and group actions under More. Keep status, message and composer stable through receipt or live confirmation. Gate files/commands on confirmed ThreadID and side chats on parent access. Remove provisional controls on failure.
 
-When the chat viewport fits the full reading column, status card, trailing inset and two 2rem margins, center the column between navigation and the card. Undock below 1.5rem per side to avoid oscillation while resizing. Measure on inline resize only. Keep the wide disclosure choice and column position through selection and replacement of the status button. Reserve space for known actions before command inventory loads. Each thread owns its controls and restores an open dock at full opacity. A manual toggle moves the transcript, composer, notices and Latest together over 200 ms, preserving line breaks, selection and vertical position. Reduced motion settles immediately.
+On inline resize dock if column, card, trailing inset and two 2rem margins fit. Center text between navigation and card. Undock below 1.5rem per side. Reserve actions before inventory loads. Retain wide disclosure and position through selection/button replacement. Restore each thread’s dock fully opaque. Manual toggles move transcript, composer, notices and Latest together over 200 ms (immediate with reduced motion), preserving wrapping, selection and vertical position.
 
-Anchor the status card 0.5rem below the top of the main transcript in both layouts, including when the private pane is open. In compact layouts, center the reading column and show the card on request as a temporary overlay. Reading, moving focus outside the overlay, clicking elsewhere in the chat or switching conversations dismisses it. Down Arrow enters the panel and Escape restores button focus.
+Anchor 0.5rem below main transcript top even with private pane open. Compact mode centers text and overlays the card on request. Dismiss on reading, outside focus/chat click or thread switch. Down enters and Escape returns button focus.
 
-Background commands, side conversations and subagents scroll together below the status title. Each group uses a muted heading with its count beside the label. A separate footer keeps the selected parent’s Conversation files action visible as the groups scroll.
+Commands, side chats and tasks scroll together under muted counted headings. Fix the selected parent’s Conversation files in the footer.
 
-Side conversations appear directly below their heading. Chat icons align with the heading’s leading edge. Long conversation and subagent titles use the sidebar’s single-line fade. Activating a chat row opens that child directly in the [private pane](adaptive-desktop-layout.md) and keeps the parent selected. The card and pane share list pages and ThreadIDs. Rows enter and leave in place with the same motion as commands. The heading opens the full list and the plus starts a draft when allowed.
+Align chat icons to heading start. Fade long chat/task titles on one line. Each row opens its child directly in the [private pane](adaptive-desktop-layout.md) and retains parent selection. Share pages/ThreadIDs and command-row motion. Heading opens full list, plus starts an authorized draft.
 
-When the parent [supports a fresh workspace](../ai/flower-thread-fork-coordination.md#parent-scoped-membership), default to context only and offer file copying on the first draft. A busy copy keeps the selection and offers parent tasks and retry. In narrow layouts, viewing tasks reveals the parent and preserves the draft for reopening. Clearing the checkbox dismisses the notice and waits for Send. Preserve newer input during recovery. Only an active request shows the sending indicator.
+If the parent [supports a fresh workspace](../ai/flower-thread-fork-coordination.md#parent-scoped-membership), default to context only. Offer first-draft file copy. Busy copy retains choice and offers Retry or parent tasks. On narrow screens reveal parent and keep draft. Unchecking dismisses until Send. Preserve newer input and indicate sending only during requests.
 
-Opening an empty, confirmed list focuses the first-message composer when creation is allowed. Loading, errors and pending synchronization have distinct states. Send starts the child. If the result is unknown, explicit retry reuses the frozen first request. Full-list rows keep their ThreadID identity across refreshes, and Back restores focus to the selected row if present. Each pairs a status icon with a title of up to three lines, status text and recency. The delete control appears on hover or keyboard focus and stays visible on touchscreens. Rows and the composer move with the pane as a unit.
+Focus composer on confirmed empty list if creation allowed. Distinguish loading, error and pending sync. Send starts child. Explicit retry of unknown outcome reuses frozen request. Move list/composer together. Key by ThreadID and restore row focus on Back if present. Show status icon/text, recency and ≤3 title lines. Show Delete on hover/focus and always on touch.
 
-Running commands enter and leave in place. Each row previews up to two lines. The heading and neighboring shortcuts move with the list, and reduced motion settles changes immediately. Select a row to open a draggable, resizable terminal. Its selectable command wraps long arguments, preserves shell whitespace and scrolls independently of live output. Copy uses the exact executed command. When inventory supplies only a preview, the window reads the selected process even if it has emitted no output. The reader follows output for that conversation, run and process and keeps the final output visible after exit. Closing returns focus to the command or the status button. Stopping requires a separate confirmation.
+Animate command rows, headings and shortcuts together in place (immediate with reduced motion). A ≤2-line preview opens a movable, resizable terminal. Preserve whitespace, wrap arguments and allow independent command scroll/selection. Copy exact command. If inventory provides only a preview, read the selected process even without output. Follow by conversation/run/process and retain final output. Close restores command or status focus. Confirm Stop separately.
 
-The dark title bar shows process status beside a red icon-only stop control. Confirmation opens beneath it. Output fills the window to its bottom edge. Both workspace themes use the same dark terminal palette. Shell syntax colors distinguish executable names, options, quoted strings, operators and variables. System forced colors remain available.
+Use a dark terminal in both themes with forced colors supported. Put status and red icon-only Stop in title bar, confirmation below. Extend output to bottom. Highlight executables, options, quotes, operators and variables.
 
 ## Selection and detail reads
 
@@ -77,9 +77,9 @@ Migrate renderer preference only if host has none. Drag title, Alt+Up/Down or to
 
 ## Stable presentation and convergence
 
-Key rows by ThreadID independently of label. Publish each summary batch once under revision/title rules; retain focus, menus and waves. Fade only overflowing titles at right, no ellipsis. Keep timestamps/status/actions clear. Selection changes colors, not weight or prefix. Keep visible keyboard focus and complete accessible title.
+Key by ThreadID. Apply revision/title rules once per batch, retaining focus, menus and waves. Fade overflow at right without ellipsis or obscuring metadata/actions. Selection changes colors only. Keep focus visible and accessible titles complete.
 
-Keep loaded side-conversation rows visible while refreshing the same parent and host. Remove a successfully deleted ThreadID immediately, then replace rows from the refreshed list. Clear rows when the parent or host changes.
+Retain side rows during same-parent/host refresh. Remove confirmed deletions immediately and reconcile on receipt. Clear on parent/host change.
 
 # Boundaries
 
@@ -87,6 +87,6 @@ Keep loaded side-conversation rows visible while refreshing the same parent and 
 
 # Evidence
 
-`FlowerSurface.transportDelivery.browser.test.tsx` checks first-send geometry, shortcut availability and rejection. `FlowerSurface.replyLoading.browser.test.tsx` checks hit testing, frame-by-frame stability, responsive placement and refresh. `FlowerThreadStatus.browser.test.tsx` checks the companion island, empty inventory, switching, keyboard focus, reversible motion and command access.
+`FlowerSurface.transportDelivery.browser.test.tsx` covers first send, shortcuts and rejection. `FlowerSurface.replyLoading.browser.test.tsx` covers hit testing, painted geometry and refresh. `FlowerThreadStatus.browser.test.tsx` covers companion, empty state, switching, focus, reversal and commands.
 
 FlowerThreadList.directory.browser.test.tsx covers native pointer/touch/cancel/disclosure/focus/pins/locales/persistence, both painted label layers, breakpoint resize and interrupted selection; FlowerSurface.mobile covers deferred reveal. FlowerSideConversations.passages.browser.test.tsx covers retaining remaining rows during delayed refresh after deletion. check_flower_sidebar_responsiveness.mjs verifies production Electron compact native/painted labels, motion/minification/reduced motion/resize/one save/content/no extra fetch. check_flower_directory_persistence.mjs verifies restart and ephemeral partitions. Context-action browser/Electron checks cover immediate menus/edit/exact copy; runners clean owned resources.

@@ -13,23 +13,23 @@ ComputerUseRuntime owns explicit macOS windows and private Linux Xvfb/D-Bus. Hos
 
 ## macOS windows
 
-Swift lists regular/accessory windows and bounded AX roles, labels, public values, actions, bounds and subtrees. Restore once and settle. Return candidates on zero or multiple windows. No shell launcher. Secrets require private takeover. macos_accessibility/application_provided and truncated:false describe collected AX only. Use screenshots or scoped scrolling for sparse trees. Never force global attributes.
+Swift inventories regular/accessory windows and bounded AX roles, labels, public values, actions, bounds and subtrees. Restore once and settle. List candidates unless unique. No shell launch or forced global attributes. Secrets require private takeover. `macos_accessibility/application_provided` and `truncated:false` describe collected AX only. Supplement sparse trees with screenshots or scoped scrolling.
 
 ## Explicit interaction and effects
 
-floe-native-apps 0.26 owns PID/window routing, pointer timing and pasteboard. Check live process, route, grants and cancellation. Serialize delivery receipts. Missing WindowServer fails without foreground substitution. Release only owned posted transitions at last position. AX may activate and requires consent.
+floe-native-apps (0.26 contract, v0.27.1 pin) owns PID/window routing, pointer timing and pasteboard. Verify process, route, grants and cancellation. Serialize receipts. Missing WindowServer fails. Release only owned transitions at last position. AX activation needs consent.
 
-Support hover, buttons, modifiers, holds, bounded sequences, text, selection, replacement and discovered actions/values. Reject split UTF16 surrogates, directed AX ranges and unsupported controls before mutation. Native keys and clipboard commands need consented foreground before dispatch. Preserve repeat, modifiers and owned cleanup. Never retry directed input in foreground.
+Support hover, buttons, modifiers, holds, bounded sequences, text, selection, replacement and discovered actions/values. Reject split UTF-16 surrogates, directed AX ranges and unsupported controls before mutation. Require consented foreground for keys and clipboard, preserving repeat, modifiers and cleanup. Never retry directed input in foreground.
 
-Copy/cut use real editing. Paste differs from fill. Require Full access, platform permission and explicit bytes/formats. Keep supplied clipboard on unknown consumption and preserve concurrent copies. Browser uses CDP/DOM and explicit synthetic controls. setFiles takes only supplied bytes (16 files, 256KiB encoded). Discovery, downloads and native dialogs retain authority.
+Use real copy/cut and distinct paste/fill. Require Full access, platform permission and explicit bytes/formats. Preserve concurrent copies and supplied clipboard on unknown consumption. Browser uses CDP/DOM with explicit synthetic controls. `setFiles` accepts supplied bytes only (16 files, 256 KiB encoded). Retain discovery, download and native-dialog authorization.
 
 ## Linux private desktop
 
-Isolate Xvfb, D-Bus and AT-SPI. Reject outside sockets, environments and other users. Report missing executables/paths read-only. [Ask Flower to install](computer-use-environment-settings.md) opens a separate same-host conversation from canonical failures with current adapter, model, permission, cwd and bounded untrusted facts. Keep original input, references and draft. Never inject suggested commands or run installers from UI.
+Isolate Xvfb, D-Bus and AT-SPI from external sockets, environments and users. Report missing paths read-only. [Ask Flower to install](computer-use-environment-settings.md) starts same-host repair from canonical failure with current adapter, model, permission, cwd and bounded untrusted facts. Retain original input, refs and draft. No injected commands or UI installers.
 
-Recover exact outbox identity. Late replies cannot rebind changed drafts or selection. Check host, use normal terminal approval and verify X11, buses and screenshot. Confirm custom paths. Stop on missing private permission. Never ask passwords or replay failed work. Inspect interrupted installs.
+Recover exact outbox identity without rebinding changed drafts or selection. Check host, confirm custom paths, require normal terminal approval and private permission. Inspect interruptions. Never request passwords or replay failed work.
 
-Explicit RWX verification serializes control and refuses occupied desktops without input or retargeting. Passive refresh never launches. Success permits selection with normal handshake. Failure reports no dispatch. Keep pending questions, preferences and history. App discovery is independent.
+Explicit RWX verification serializes control, refuses occupied desktops and checks X11, buses and screenshot. Success allows normal selection handshake. Failure dispatches nothing. Preserve questions, preferences and history. Discovery is independent. Passive refresh never launches.
 
 # Boundaries
 

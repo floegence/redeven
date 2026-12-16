@@ -13,39 +13,35 @@ One target-bound coordinator admits managed Local, WSL, SSH and container lifecy
 
 ## Process lifecycle
 ### Ownership
-Keys combine host authority, exact container engine/id and normalized Runtime root. Native Local keys use the actual canonical state directory, resolving symlinks without equating parent and child. [Scoped Runtime operations](../ai/tessiven-runtime-operations.md#runtime-operations) recheck source/target authority before this coordinator admits a handoff.
+Key by host authority, exact container engine/ID and normalized root. Native Local resolves state directory symlinks while distinguishing descendants. [Scoped operations](../ai/tessiven-runtime-operations.md#runtime-operations) recheck both authorities before handoff.
 
 ### Execution
 
-Start reuses verified healthy Runtime; Stop succeeds if absent and verifies termination. Restart stops observed process, starts installed binary and verifies readiness. Update verifies package first, then starts even a stopped Runtime. Refresh observes only; [reinstall](desktop-reinstall-operations.md) owns recovery. Desktop exit/update retires WSL bridges without stopping Runtime.
+Start reuses verified healthy Runtime. Stop verifies absence. Restart stops observed process, launches installed binary and verifies readiness. Update verifies package then starts even stopped Runtime. Refresh only observes. [Reinstall](desktop-reinstall-operations.md) handles recovery. Desktop exit/update retires WSL bridges alone.
 
-Native Local logs survive Desktop under private per-launch `diagnostics/desktop-runtime`; startup reports use separate temporary handshakes. Cleanup removes only handshakes; log reads use diagnostics.
+Read persistent private Native Local launch logs from `diagnostics/desktop-runtime`. Clean only temporary startup handshakes.
 
 ### Actions
 
-Direct targets retain lifecycle and Provider actions in every diagnosis. Disable conflicts with the active operation named. Access-only offers Open/Connect/refresh without management fallback.
+Keep direct lifecycle/Provider actions across diagnoses. Disable conflicts naming active operation. Access-only offers Open/Connect/refresh alone.
 
 ## Readiness
 ### Direct readiness
 
-Native Local: macOS/Linux; Windows uses registered WSL. Listener without final status remains pending until deadline. Desktop update warns of Local Runtime/session interruption; Later does nothing. Observe WSL/SSH/container only via saved channel. A pending refresh retains diagnosis/age but withdraws live Presence. Main keeps credential-free `observed_runtime_control_status` until probe failure/config change. Unknown, unauthenticated or missing control never proves stopped or grants action; only current compatible Presence does. Refresh shows real failure, nested recovery names its operation, stderr stays disclosed. Gateway failure is route-local.
+Use Native Local on macOS/Linux, registered WSL on Windows. Probe WSL/SSH/container by saved channel only. Pending listeners await final status until deadline. Desktop update warns of Local interruption. Later takes no action.
+
+Pending refresh keeps diagnosis/age but withdraws live Presence. Main retains credential-free `observed_runtime_control_status` until probe failure or config change. Only current compatible Presence authorizes action. Missing or unauthenticated control cannot establish exit. Show actual failure, named recovery and disclosed stderr. Scope Gateway failures to route.
 
 ### Access and Flower
 
-[Verified access](desktop-environment-access.md) owns association/defaults. Directory presence, membership and application probe are distinct; no automatic route change/recovery. [Flower access](../../desktop/src/shared/runtimeFlowerAccess.ts) checks protocol/epoch for commands, subscriptions, frames and attachments, not Desktop restart. Welcome needs openable compatible Runtime and AI ready/degraded; transitional preparation offers return, otherwise no admission.
+[Verified access](desktop-environment-access.md) owns association/defaults. Separate directory presence, membership and application probe. Require explicit rerouting/recovery. [Flower access](../../desktop/src/shared/runtimeFlowerAccess.ts) checks protocol/epoch for commands, subscriptions, frames and attachments independently of Desktop restart. Welcome requires openable compatible Runtime and ready/degraded AI. Offer return during preparation.
 
 ## Bridge boundary
-- [Process lifecycle](#process-lifecycle) owns coordination and exact-target actions; [readiness](#readiness) owns compatible admission.
-- [SSH](desktop-ssh-runtime-operations.md), [WSL](desktop-wsl-runtime-operations.md) and [reinstall](desktop-reinstall-operations.md) define direct execution. [Transport recovery](desktop-transport-recovery.md#transport-recovery) owns bridge generations and disposal.
-- [Session/model source](desktop-transport-recovery.md#model-source-sessions) owns target routes, model-process lifetime and session invalidation. Private bridge tokens never move between partitions or attach to public origins.
+[Lifecycle](#process-lifecycle) and [readiness](#readiness) coordinate direct [SSH](desktop-ssh-runtime-operations.md), [WSL](desktop-wsl-runtime-operations.md) and [reinstall](desktop-reinstall-operations.md). [Recovery](desktop-transport-recovery.md#transport-recovery) owns bridge generations/disposal, [sessions](desktop-transport-recovery.md#model-source-sessions) routes, model lifetime and invalidation. Confine private tokens to their partition and private origins.
 
 # Boundaries
 
-Runtime owns business services and proxy sessions. User-supplied systemd, Docker or Kubernetes supervision is outside Desktop coordination.
-
-Only Desktop chooses managed Runtime recovery. Optional platform display fields cannot change readiness or compatibility admission.
-
-Runtime control is Desktop coordination, not a general network API or plugin grant. [ReDevPlugin](../architecture/redevplugin-boundary.md) retains its separate execution and capability boundary.
+Runtime owns services and proxy sessions. Desktop alone chooses managed recovery, independent of platform display fields or user supervisors. Keep control private and outside [plugin capabilities](../architecture/redevplugin-boundary.md).
 
 # Evidence
 

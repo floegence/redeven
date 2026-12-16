@@ -7,7 +7,7 @@ reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Shared setup/settings serve both Flower carriers. The unconfigured surface is one open, canvas-level composition using published Floe ink and Button interaction, with no card, icon tile, heavy heading or filled call-to-action. It contains the Flower mark, setup title, one short explanation and the available settings destinations.
+Desktop and Environment share one canvas-level Flower welcome with mark, setup title, short explanation and available settings destinations. Use published Floe ink and Button interactions without cards, icon tiles, heavy headings or filled primary actions.
 
 # Contract
 
@@ -19,19 +19,19 @@ Show welcome only without selected thread, configured provider or usable model a
 Four editable drafts cover current-folder understanding, connected computer, installed applications and folder organization. Names/dates alone never justify deletion. The [companion](flower-activity-companion.md#companion) omits the grid.
 
 ## Settings composition
-Environment and Desktop list Models (`ai`), Providers (`flower_providers`), Permissions (`flower_permissions`), Browser and desktop and Extensions under Flower. Standalone Flower offers the first three. Setup, model management, credential storage and recovery open Providers. Valid legacy provider resources on `ai` open the same editor. Plain `ai` opens Models.
+Flower settings include Models (`ai`), Providers (`flower_providers`) and Permissions (`flower_permissions`). Environment/Desktop add Browser and desktop and Extensions. Route setup, model management, credentials, recovery and valid legacy `ai` provider resources to Providers.
 
-The three pages share one snapshot and preserve drafts and pending saves. Models separates personal defaults, suggestions and global rules from the environment model, even with a Desktop model source. Providers starts with Add and the connection list, followed by catalog updates and model files. Permissions controls default tool access and approvals for new conversations. Environment Permission Policy stays separate. Keep disclosure text inside each switch row. Immediate switches block duplicate edits and roll back on failure.
+Share snapshot, drafts and pending saves. Separate personal defaults, suggestions and global rules from environment model even with Desktop source. Order Providers by Add, connections, catalog updates and model files. Permissions sets new-chat tools/approvals independently of Environment Permission Policy. Keep disclosure in switch rows, block duplicate changes and revert failed immediate saves.
 
-In Permissions, administrators can test and save the environment's [sandbox network](../ai/terminal-tool-runtime.md) independently. The shared [editor](../../internal/flower_ui/src/settings/FlowerNetworkSettings.tsx) uses GET for the redacted profile, POST for a fixed isolated example.com:443 check of the draft, and PUT for a revision-checked save at `/_redeven_proxy/api/ai/sandbox_network`. Test results show isolation, detected virtual addresses, public resolution, CONNECT and HTTPS. Testing creates no conversation grant. Endpoint or username changes require new credentials. A terminal denial links to workspace access or network settings according to the observed error.
+Admins manage Environment [sandbox network](../ai/terminal-tool-runtime.md) independently in Permissions. The [editor](../../internal/flower_ui/src/settings/FlowerNetworkSettings.tsx) uses `/_redeven_proxy/api/ai/sandbox_network` for GET redacted profile, POST fixed isolated draft test (example.com:443), PUT revision-checked save. Report isolation, virtual addresses, public resolution, CONNECT and HTTPS without conversation grants. Require fresh credentials on endpoint/username change. Route observed terminal denials to workspace access or network settings.
 
 ## Provider configuration
 [Provider configuration](flower-provider-configuration.md#provider-configuration) owns authentication, layout and connection-before-model sequencing.
 
-Show the affected models and default before removing a provider. Preserve per-brand drafts for the lifetime of the editor and scope batch actions to the filtered models. Read-only users can inspect model details with the keyboard. Keep failed profile edits until retry or discard, and stop automatic resubmission. Confirm the saved provider identity in the retained view.
+Preview affected models/default before removal. Keep per-brand editor drafts, filtered batch scope and keyboard read-only inspection. Retain failed edits for explicit retry/discard. Confirm saved identity in place.
 
 ## Retained panels
-Product settings commands enter the global [Settings host](runtime-settings.md#host-and-destinations), preserving Flower chat, composer, thread and extension owners. Standalone Flower retains its bounded fallback modal. Covered transcripts never acknowledge reads through modal exit. One canonical FlowerSettingsPanel/FlowerSettingsSurface owns provider/default edits; host adapters cannot duplicate its account or secret controller.
+Use global [Settings host](runtime-settings.md#host-and-destinations) over retained chat, composer, thread and extensions or bounded standalone modal. Suppress covered read receipts through exit. FlowerSettingsPanel/FlowerSettingsSurface alone owns provider/default edits including accounts and secrets.
 
 ## Saving and ownership
 
@@ -43,7 +43,7 @@ Save permissions, model profile and default independently. Coalesce permission c
 
 Starter-task selection creates an editable draft, never a turn.
 
-Permission descriptions sit outside the single-line selection buttons and are linked through accessible descriptions; arrow-key selection and autosave retain their existing owner.
+Link external descriptions to single-line permission buttons. Preserve arrow selection and autosave.
 
 # Evidence
 

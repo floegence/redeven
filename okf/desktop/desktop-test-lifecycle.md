@@ -12,27 +12,23 @@ Desktop supervisor owns scenario/resource/cleanup deadlines. Acceptance leaves n
 # Contract
 
 ## Choosing a launch path
-Start with `scripts/dev_desktop.sh --dry-run` in a task-owned profile through the configured test runner. Check where the profile, temporary files, caches, logs and evidence will live. For services outside the runner, verify their data directories before launch. An unsuitable host service rules out that launch path, not necessarily the test.
+Run `scripts/dev_desktop.sh --dry-run` via the configured runner in a task-owned profile. Verify storage for profiles, temp files, caches, logs, evidence and external services. Rule out unsuitable paths individually.
 
-If the feature does not depend on a platform-specific API, try the real dev Desktop in a task-owned graphical environment on approved storage, such as a Linux VM whose disk and logs are on that volume. Do not move user data, change permissions or use another task's running profile. For a native-only feature, retain the native requirement and identify the exact assertion that remains blocked.
+For portable features try real dev Desktop on an approved task-owned graphical host, such as a Linux VM with disk and logs on approved storage. Preserve user data, permissions and other profiles. Native features require native coverage.
 
-For a Linux container on macOS, verify that the task's Runtime directory supports binding a Unix socket and changing its permissions. A shared checkout can build successfully while the Runtime cannot start on that filesystem. Use a task-owned Linux-native mount for the Runtime directory on the verified external Docker disk; keep reports in the project run directory and remove the mount with the session.
+For Linux containers on macOS, verify Runtime can bind and chmod Unix sockets even if the shared checkout builds. Use a task-owned Linux-native mount on the verified external Docker disk. Keep reports in the project run and remove the mount afterward.
 
-Exercise the user action in the actual product window and record the observable result and platform. A dry run, self-test, browser mock or working graphical session alone does not qualify the feature. Linux coverage does not certify macOS-specific behavior. When blocked, record the failing step and the applicable alternatives tried.
+Record platform and visible effects of actual product-window actions. Dry runs, self-tests, mocks or graphical startup alone cannot qualify them. Record blocked assertions and alternatives tried.
 
 ## One lifecycle owner
-Maintained Electron and mixed browser launch entries use `scripts/desktop_test_session.mjs`. Normal completion, assertion failure, scenario deadline, SIGINT, SIGTERM, and worker failure enter the same idempotent cleanup promise.
-
-Runtime target-root registration precedes launch so a startup failure or restarted Runtime remains discoverable through the existing inventory/digest stop contract.
+Register Runtime roots before launch for inventory/digest stop across failure or restart. Maintained Electron and mixed-browser entries share `scripts/desktop_test_session.mjs` and one idempotent cleanup promise for success, assertion/worker failure, deadline, SIGINT and SIGTERM.
 
 ## Cleanup and result ownership
-Cleanup releases held requests, requests normal Desktop exit for at most five seconds, then identity-checks TERM and bounded escalation when necessary.
-
-Retry cleanup operates only on the explicit saved manifest and never upgrades its test result.
+Release requests, allow 5 s for normal exit, then verify identity for TERM and bounded escalation. Retry only from the saved manifest, preserving the test result.
 
 # Boundaries
 
-No-argument `scripts/check_desktop.sh` selects headless checks. Each broad qualification retains its own assertions, evidence, and original deadline.
+`scripts/check_desktop.sh` defaults to headless. Broad runs keep their assertions, evidence and deadlines.
 
 # Evidence
 

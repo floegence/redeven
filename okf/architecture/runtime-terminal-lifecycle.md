@@ -7,30 +7,30 @@ reviewed_at: "2026-11-22"
 ---
 # Summary
 
-Floeterm owns PTY/Ghostty VT, geometry/controller epoch, input encoding, history/reset and atomic Presentation. `/_redeven_proxy/api/terminal/history-retention` is the product settings adapter: GET reads defaults or an authorized session; admin-only PUT persists and activates defaults; POST applies explicit limits to a session using its connection ID and transport generation.
+Floeterm owns PTY/Ghostty VT, geometry, controller epoch, input, history/reset and atomic Presentation. `/_redeven_proxy/api/terminal/history-retention` reads defaults or authorized sessions by GET. Admin PUT activates defaults. POST applies explicit limits by connection ID and transport generation.
 
 # Contract
 
-Runtime wraps `termgo.NewManager` with one `SessionActor` per PTY. Beyond the 8 MiB ring cap, fixtures must recover retained tail, preserve focused geometry and accept subsequent input.
+Use `termgo.NewManager` with one `SessionActor` per PTY. After 8 MiB ring overflow, fixtures must recover retained tail, keep focused geometry and accept input.
 
-Terminal stream metadata may supply effective RGB foreground and background before activation. Missing or unsupported colors leave the Floeterm defaults intact. Only the current controller can change those defaults for later application queries through `POST /_redeven_proxy/api/terminal/colors`, bound to the attachment generation and controller epoch. Theme updates never restart a process or replay terminal input. Floeterm owns native query replies, colored blank cells in live and history frames, and bold/faint glyph rendering.
+Metadata may set RGB foreground/background before activation, otherwise keep defaults. Only current controller may update later query defaults via `POST /_redeven_proxy/api/terminal/colors` with matching generation and epoch. Preserve process without input replay. Floeterm handles replies, live/history colored blanks and bold/faint glyphs.
 
 ## Terminal startup and warmup
-Env App hydrates one terminal session catalog after protocol connection, environment readiness, and process permission. The catalog owns canonical session metadata, notification convergence, connection epoch, permission clearing, stale-on-disconnect state, and bounded early latest values.
+After connection, readiness and process permission, hydrate one Env App catalog for metadata, notifications, connection epoch, permission clearing, disconnect staleness and bounded latest early values.
 
-Diagnostics retain aggregate phase and field-presence facts only and never record session identifiers, paths, remote identity, commands, or terminal content.
+Log only aggregate phases and field presence. Exclude IDs, paths, remote identity, commands and content.
 
 ## Attachment recovery presentation
-Bounded attachment retry handles explicit disconnect/cancel and published closed/going-away/liveness/timeout without replacing view/PTY or replaying input. Epochs fence stale input and errors. Not-found closes the exact view; unclassified, rejected-stream, permission and protocol errors block and cancel retry. Floeterm owns live attachment and controller.
+Retry explicit disconnect/cancel or published closed/going-away/liveness/timeout within bounds, preserving view and PTY without input replay. Fence errors/input by epoch. Not-found closes only that view. Unknown, stream rejection, permission or protocol errors block retries.
 
 ## Native history budgets
-Persist `terminal_history_retention` defaults before readiness: nullable `max_lines`/`max_bytes` safe nonnegative integers, only for new sessions. Explicit application uses existing shell/container authority, binds principal and rejects stale attachments without transferring control. Terminal-go validates/applies limits and prunes history, invalidating snapshots through the history epoch while preserving process/screen/geometry/content epoch. No local retention or RPC retry.
+Persist `terminal_history_retention` before readiness. Nullable `max_lines` and `max_bytes` accept safe nonnegative integers for new sessions. Explicit application checks principal, shell/container authority and attachment freshness without transferring control. Terminal-go validates and prunes, advancing history epoch only. Preserve process, screen, geometry and content epoch. No local retention or RPC retry.
 
-Production initializes shell integration through published Floeterm directory injection at StateDir/cache/terminal/shell-init. Terminal state and group/view records remain under apps/terminal; no production initialization path derives from launcher cwd or the OS-wide cache.
+Use Floeterm injection at `StateDir/cache/terminal/shell-init` and records under `apps/terminal`, independently of launcher cwd or OS cache.
 
 # Boundaries
 
-Terminal lifecycle depends on the published Floeterm and Flowersec interfaces. Redeven must not parse terminal bytes, keep another history, replay raw output, add browser VT/WASM fallbacks, or introduce a second attachment or controller owner. History and diagnostics remain observational and never become admission limits.
+Use published Floeterm and Flowersec. Never parse, retain or replay raw output, add browser VT/WASM fallbacks or duplicate attachment/control. History and diagnostics grant no admission authority.
 
 # Evidence
 

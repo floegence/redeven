@@ -15,28 +15,25 @@ Redeven owns authenticated bytes/metadata/quotas/retention; Floret turn membersh
 
 Product v1 stores generated ID, authenticated owner hash, private relative name, sanitized type/size/SHA-256, optional strict UTF-8 counts, source/staging/idempotency and claims. Floret owns content-addressed ResourceRef; UI locator `attachment://v1/<attachment-id>/<encoded-name>` grants nothing. Long paste requires strict UTF-8/text/plain; admission checks owner/staging/count/size, not model MIME allowlist.
 
-Capable models get native content. Otherwise attach a factual manifest to the owning message/result (`name`, `media_type`, `size_bytes`, `locator`, `content_included:false`, `content_trust:untrusted`), not system instructions, implied parser or tool admission. Model chooses authorized handling. Switching models preserves attachments; verify canonical descriptors/digest and apply the same fallback or native rendering.
+Give capable models native content. Otherwise include an untrusted manifest on the owning message/result (`name`, `media_type`, `size_bytes`, `locator`, `content_included:false`, `content_trust:untrusted`). The model chooses authorized handling. Preserve attachments across model switches, rechecking descriptors and digest before rendering.
 
 ## Reads and copies
 
-Revalidate historical membership via public Floret ItemPage (50 items, 128-byte previews). Pin first `AncestorLeafID` across pages; append is fine, replaced path fails. No live subscription/full history or claims-based authority. Handles describe ownership/metadata, not bytes. Verify exact snapshots while materializing/reading provider images/text/downloading, without prehash plus reread. Bound size/cancel; corruption never publishes. Floret v7.51.1 provides canonical user/tool descriptors; keep tool media distinct from uploads.
+Check membership via Floret ItemPage (50 items, 128-byte previews), pinning first `AncestorLeafID` through appends and rejecting replaced paths. No subscription or full-history read. Handles carry metadata only. Verify exact snapshots once while reading, downloading or materializing. Bound size, support cancellation and reject corruption. Keep Floret v7.51.1 user/tool descriptors distinct.
 
 `attachment_materialize` checks current execution/membership, RWX and write policy. Stream cancellably in 32 KiB chunks to unique regular scratch copy with size/hash validation. Reject invalid image locator; failed stage removed, no overwrite. Return work path only.
 
 ## Lifetime
 
-On send, Flower keeps the submitted image in memory for the message preview. The exact staging claim remains readable until its owner releases the scope or the scope expires. A receipt permits the UI to switch to the turn-scoped read. Local preview bytes leave the handoff after the authorized image decodes, on eviction, or when the surface is disposed. Private conversations additionally bind the parent and child before reading the turn attachment. A transient HTTP 503 on a thumbnail read permits two bounded retries. The message card offers a manual read after failure.
+Keep sent image previews in memory until authorized decode, eviction or disposal. The exact staging claim lasts until owner release or expiry. Receipt permits turn-scoped reading. Private reads also bind parent and child. Retry thumbnail HTTP 503 twice, then offer manual read.
 
-Cleanup removes copies, not originals. Canonical refs allow rematerialization after cleanup/restart/compaction/ancestor deletion. Fork inherits only refs in its cut and copies current scratch separately. Settings/claims publish atomically, no second message map. Files uses authorized public pages; last-reference scan includes inactive/queued refs but grants no reads. External deliveries stay put; backups exclude scratch.
+Scratch copies are disposable. Canonical refs permit rematerialization after cleanup, restart, compaction or ancestor deletion. Fork inherits cut refs and copies current scratch separately. Publish settings/claims atomically. Files uses authorized pages. Last-reference scans include inactive/queued refs. Preserve external deliveries and exclude scratch from backups.
 
 # Boundaries
 
-Attachment staging capabilities travel only through `Upload-Staging-Capability`.
-Both the server proxy allowlist and Floe's browser response policy explicitly retain
-that field across local HTTP, TLS, private bridge and remote connections. The
-capability remains in memory; it is never copied into URLs or canonical context.
+Carry staging authority only in the in-memory `Upload-Staging-Capability` header. Preserve it in proxy and Floe browser response policies over local HTTP, TLS, private bridge and remote connections. Keep capabilities out of URLs/context and bytes/URL identity out of turn JSON.
 
-Redeven does not inspect or migrate Floret storage, persist message ordering, expose a filesystem path, accept a client owner, authorize by locator, or infer canonical membership from its claim table. Neither transport embeds bytes or a URL identity in a turn JSON body.
+No Floret store access, migration, duplicate ordering, exposed paths or client-defined owners. Claims and locators cannot authorize reads.
 
 # Evidence
 

@@ -7,23 +7,23 @@ reviewed_at: "2026-11-02"
 ---
 # Summary
 
-Flower and file Markdown preserve authored Mermaid while consuming published Floe/Pele. Only complete Mermaid fences become diagrams in streaming Flower Markdown. Incomplete fences remain readable and copyable code. Closing a fence creates one diagram owner; subsequent prose, terminal completion and identical snapshot regions preserve its SVG, focus and selection.
+Flower and file Markdown render authored Mermaid through published Floe/Pele. Keep incomplete streaming fences copyable as code. Each closed fence owns one diagram. Retain SVG, focus and selection through later prose, terminal completion and identical snapshots.
 
 # Contract
 
-Changed/removed regions dispose their owners and cancel stale results. Nested mounts inherit host Dialog placement. File previews retain their reserved viewport and release diagrams before document replacement.
+Dispose changed/removed regions and fence late results. Inherit host Dialog placement. Reserve preview viewport and release diagrams before replacement.
 
-Theme changes use CSS variables without reparsing or replacing SVG. Product palette maps eight published series variables to semantic graph roles. Original source stays available with explicit copy feedback, local errors and retry. Expand uses the shared accessible Dialog with zoom/fit and Escape; inline diagrams do not capture wheel input. All shipped locales explicitly supply every control label.
+Map eight series variables to graph roles and retheme SVG via CSS in place. Retain source, copy feedback, errors and local retry. Expand via accessible Dialog with zoom/fit and Escape. Leave inline wheel free. Localize all controls.
 
 # Boundaries
 
-Lazy imports and visibility scheduling keep diagram engines out of initial assets and avoid rendering offscreen history. No Mermaid.js runtime, alternate-engine fallback, private renderer, sibling import, package link, patched Pele or copied upstream implementation. Shared fixes land in Floe and reach both hosts through a new published release.
+Load published renderer lazily for visible regions. Ship shared fixes through Floe to both hosts. Exclude Mermaid.js, alternative/private engines, sibling imports, package links and patched/copied upstream code.
 
-Floe disables image loading and diagram links unless navigation is explicitly host-owned; these adapters enable neither. Final SVG and formula MathML cross the published sanitizer. Source is never rewritten to repair unsupported syntax. Failures retain the original source. Source/edge/output/queue limits bound admission, not guarantees of constant rendering time. Cancellation fences results; it cannot preempt synchronous Pele work. Measure actual browser tasks and use the explicit Flower long-thread qualification for responsiveness.
+Disable images and diagram links. Sanitize SVG and formula MathML upstream. Retain unsupported source verbatim. Source, edge, output and queue limits govern admission. Cancellation fences results without preempting synchronous Pele work. Measure browser tasks and qualify long threads.
 
 # Evidence
 
 - [File adapter](../../internal/envapp/ui_src/src/ui/file-markdown/mermaidPlugin.tsx) and adjacent tests verify source, stale roots, inherited ownership and disposal.
 - [Flower adapter](../../internal/flower_ui/src/chat/markdown/FlowerMarkdownBlock.tsx) retains incremental region ownership; FlowerMarkdownDiagrams tests cover fence closure and escaping.
-- [Production acceptance](../../scripts/check_flower_diagrams.mjs) builds with each host configuration and published dependencies, exercises Chromium and Electron file loading, streaming/completion/snapshot retention, source/copy, theme, expand/zoom/Escape, errors, lazy history and narrow layouts; supervised resources must close.
-- [Explicit responsiveness qualification](../operations/flower-long-thread-gate.md) remains outside commit, integration and CI gates. Bounded fixtures do not prove fidelity or timing for arbitrary third-party syntax.
+- [Production acceptance](../../scripts/check_flower_diagrams.mjs) exercises published host builds in Chromium/Electron for file loading, stream/snapshot retention, copy, theme, zoom/Escape, errors, lazy history and narrow views. Close supervised resources.
+- Run [Explicit responsiveness qualification](../operations/flower-long-thread-gate.md) outside commit, integration and CI. Fixtures cannot certify arbitrary third-party syntax.

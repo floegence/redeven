@@ -7,44 +7,45 @@ reviewed_at: "2026-11-22"
 ---
 # Summary
 
-Collapsed Flower projects canonical work and local editor intent. One retained textarea preserves drafts, selection, IME and focus. Historical completion never becomes new feedback. Structured task identity and status remain readable in the compact row, while opening work selects its exact thread without submitting or changing execution.
+Collapsed Flower shows canonical work and local editor intent. A retained textarea preserves drafts, selection, IME and focus. Keep structured task identity and status readable. Opening work inspects the exact thread. Historical completions never trigger new feedback.
 
 # Contract
 
 ## Presence
 ### Desktop island
 
-Project compact status and thread read visibility from the existing list, not transcript text. Retain ≤12 notifications in memory, clearing on identity/access change. Baseline is silent. Only transitions to pending input/approval or active→terminal produce notices; never steal focus or interrupt chat. Hover/filter neither selects/reads detail nor acknowledges content. Only explicit action engages Flower. Compact editor rules below apply to independent file previews.
+Derive status and read visibility from the list. Keep ≤12 in-memory notices until identity/access changes. Skip baseline. Notify only on transitions to input/approval or active→terminal. Preserve focus and chat. Hover/filter never selects, reads detail or acknowledges. Require explicit engagement. Compact editor rules cover independent previews.
 
 ### Status and live output
 
-Priority: running, queued, attention, unread failure, unread cancellation, unread completion, unavailable, idle. Show structured title, additional count and localized badge; actionable failure may supply title. Keep full accessible text; omit redundant title only for same exact thread or no selection. Chevron opens selection. Expanded view retains current-run progress without raw thinking. Reduced motion/forced colors preserve state/focus.
+Prioritize running, queued, attention, unread failure, unread cancellation, unread completion, unavailable then idle. Show structured title (or actionable failure), extra count and localized badge. Omit redundant title only for identical thread or no selection. Preserve accessible text. Chevron opens selection. Expand current progress without raw thinking. Preserve state/focus under reduced motion and forced colors.
 
 ### Completion acknowledgement
-Only a matching successful run observed running while collapsed may temporarily replace an idle editor with completion feedback. Exclude history, queued-only work, failures, cancellation, attention, expired/mismatched runs and completion with other running/queued work. Feedback is ephemeral.
+Only matching, unexpired success observed running while collapsed briefly replaces an idle editor. Exclude history, queued-only work, failure, cancellation, attention and concurrent running/queued work.
 
 ### Observation and transport
-Use the shared workspace SSE; summaries cannot invent read acknowledgements. Expansion requests current selected detail without a second stream; disconnect uses existing recovery.
+Reuse workspace SSE and recovery. Expand to request selected detail. Summaries never acknowledge reads.
 
 ### Composer precedence
-One derived entry owns rendering and click/keyboard target:
-1. Current-thread pending decision, regardless of question type or draft.
-2. Ordinary editor for draft, attachment, reference, focus or IME; inspection if editing unavailable.
-3. Eligible running, queued, unread-failure or ephemeral-completion target button.
+Render one pointer and keyboard target in priority order.
+
+1. Current pending decision over any draft.
+2. Editor for draft, file, reference, focus or IME. Inspect when unavailable.
+3. Eligible running, queued, unread failure or brief completion button.
 4. Ordinary editor or read-only/unavailable inspection.
 
 ## Composer
-Settings recovery replaces the compact summary in the same bounded row; Retry and active Stop stay reachable. Expanded recovery uses the floating notice stack.
+Settings recovery replaces compact summary in place. Keep Retry and active Stop reachable. Expand into floating notices.
 
 ### Retained editor and explicit entry
-The ordinary editor moves between compact/detail presentations. Decisions retain their controls and [priority](#presence); opening a task inspects its exact thread without submitting, retrying or stopping work.
+Move one editor between views. Retain decision controls and [priority](#presence). Opening never sends, retries or stops.
 
 ### Editor layout and growth
-Toolbar left stays empty; permission/model/reasoning remain in More during loading/errors. Recovery/guidance sit above the editor. Short input leaves no blank space beneath the toolbar; multiline growth moves it without replacing the editor. Dedicated pages retain complete starter suggestions.
+Leave toolbar left empty. Keep permission/model/reasoning in More through loading/errors. Put guidance and recovery above. Grow multiline input with toolbar movement, preserving editor and removing gaps under short input. Keep full starters on dedicated pages.
 
 ### Motion and surface treatment
 
-Grow upward/outward from stable bottom edge. Retain clipping, border, geometry and editor through reversible exit; no origin flashes. Use [shared material](surface-material.md) and published forced colors/focus. Nested portals retain More owner, Escape returns one level, exit becomes inert immediately. Transcript gutters apply only to expanded content, never shift the compact entry.
+Grow upwards/outwards from stable bottom. Preserve clipping, border, geometry and editor on reversible exit without flashes. Use [shared material](surface-material.md), published forced colors and focus. Keep More ownership across portals. Escape backs one level. Exit disables immediately. Limit transcript gutters to expanded content.
 
 # Boundaries
 
@@ -52,6 +53,6 @@ Presence is read-only. [Activity companion](flower-activity-companion.md) owns p
 
 # Evidence
 
-- `redeven:internal/flower_ui/src/flowerCompanionPresence.ts` - Source.
-- `redeven:internal/envapp/ui_src/src/ui/activityFlowerSummary.ts` - Collapsed versus expanded summary projection.
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.companionEntry.browser.test.tsx` - Real shell geometry, ten locales, task targets, keyboard, drafts, reduced motion and forced colors.
+- `redeven:internal/flower_ui/src/flowerCompanionPresence.ts`
+- `redeven:internal/envapp/ui_src/src/ui/activityFlowerSummary.ts` - Collapsed/expanded projection.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.companionEntry.browser.test.tsx` - Shell geometry, ten locales, targets, keys, drafts, motion and forced colors.

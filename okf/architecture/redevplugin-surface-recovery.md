@@ -7,26 +7,26 @@ reviewed_at: "2026-12-13"
 ---
 # Summary
 
-Env App owns one authenticated plugin client, shared scope and installation observer. Panel closure or reconnect retains exact request identity and outcome. Refreshing a surface never repeats a business operation. Retry checks the current inventory before reopening the failed surface and leaves healthy sibling frames mounted.
+Env App shares one authenticated plugin client, scope and install observer. Close and reconnect retain request identity and outcome. Retry checks current inventory before reopening only the failed surface. Healthy siblings stay mounted. Refresh never replays business requests.
 
 # Contract
 
 ## Inventory and revisions
-One authenticated adapter/client/scope/placement coordinator. Mutations carry current management/policy/revoke revision. Committed/unknown uses Host revoke then SDK scope teardown/refresh,no second close/blind retry. Confirmation names exact permissionIDs.
+One placement coordinator. Mutations bind management/policy/revoke revisions. For committed/unknown, Host revokes before SDK scope teardown and refresh. Never close twice or blindly retry. Confirm exact permissionIDs.
 
-User Retry retires failed slot,awaits authoritative inventory and reopens only current original owner/component. Changed revisions/generations replace keyed lease;retired owners cannot duplicate. Enable refreshes first and writes only if still disabled;already-enabled restores without mutation. Failed reads preserve healthy leases,never authorize failed-slot reopening.
+Retry retires the failed slot and reopens only the revalidated owner/component. Revision/generation changes replace keyed leases. Enable refreshes before writing and restores already-enabled surfaces directly. Read failures preserve healthy leases but block reopen.
 
-Author previews use the development Host's canonical startup availability before allocating a slot. They never prompt for installation grants. A ready, visible preview whose gateway lease becomes invalid may retire the failed slot and reopen the same artifact and generation once after inventory revalidation. Other terminal errors keep the normal recovery action. Installed surfaces never reopen automatically. Existing healthy frames survive settings navigation.
+Author previews check development Host availability before slot allocation without install grants. Only a ready visible preview losing gateway lease may retire its slot, revalidate inventory and reopen the same artifact/generation once. Installed surfaces and other terminal failures require manual recovery. Settings preserves healthy frames.
 
-Activity/Workbench/Center share refresh preserving layout/effects/siblings and mounted DOM;iframe detach reloads consumed tickets. Retirement/navigation delivery faults use exact-slot first-error path,never Workbench boundary/sibling close.
+Activity, Workbench and Center refresh in place, preserving layout, effects, siblings and mounted DOM. Detaching reloads consumed tickets. Report retirement/navigation delivery failures once per slot without closing siblings or reaching the Workbench error boundary.
 
 ## Installation and execution
-Startup observations bind instance, fingerprint, installation time and management revision. Only matching enabled inventory receives the result. A failed or recovering instance loses launch targets in Center, panel, pins and Workbench, not its declared surfaces or data. Successful recovery never adds a target outside Host `action_state`. Update, reinstall, disable or uninstall invalidates old observations without another recovery pass. Localize the reason and action; only an explicit retry action retries that installation. Fence late replies by installation and session. A failed whole-session read is reported once in Center. The Host rechecks admission on open.
+Match startup observations to enabled instance, fingerprint, install time, management revision and session. Failure/recovery hides Center, panel, pin and Workbench launches, preserving surfaces and data. Restore only Host `action_state` targets. Update, reinstall, disable or uninstall retires observations. Localize reason and explicit per-install retry. Center reports session read failure once. Host rechecks open.
 
-Worker budget/memory/deadline errors belong to app,revoke no Surface,drafts or replay. Host recovery handles terminal Surface errors only.
+App handles Worker budget, memory and deadline failures. Keep Surface and drafts without replay. Host recovery covers terminal Surface errors only.
 
 ## Close
-Narrow uninstall restores focus after modal exit to surviving heading. request-close gives one localized unsaved confirmation,preserves slot on cancel;forced invalidation bypasses consent. Successful close suppresses duplicate disposal close. SDK may retain layout while blanking document/removing origin/bridge authority;geometry is no authority,fresh authorized slot required to reopen.
+On narrow uninstall, restore heading focus after modal exit. request-close asks once about unsaved changes in the user's language. Cancel retains the slot. Forced invalidation skips consent. Never close again after success. SDK can blank content and revoke origin/bridge while retaining layout. Reopen requires a fresh authorized slot.
 
 # Boundaries
 

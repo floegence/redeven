@@ -13,13 +13,13 @@ One global Settings dialog retains work surfaces and exact resource drafts. Env 
 
 ## Host and destinations
 
-Place global dialog beside retained work/Flower portals. Preserve plugin route, search, scroll, draft and preview; only actual departure triggers close/save. Owners originate in placement context, not DOM moves. Fixed header carries breadcrumb/mobile picker, close and scoped refresh. Category/reselect returns root; resource ancestry and picker retain exact identity. Hide retires actions, resize keeps drafts. Search and Retry only read. Welcome shares focus/Escape and retires popups with triggers.
+Place dialog beside retained work/Flower portals. Preserve plugin route, search, scroll, draft and preview until actual departure triggers close/save. Placement context defines owner. Fix breadcrumb/mobile picker, close and scoped refresh in header. Category activation returns root. Preserve resource identity across ancestry/picker. Hide retires actions. Resize retains drafts. Search/Retry read only. Welcome shares focus/Escape and popup lifetime.
 
-Env/Desktop share AI configuration and [Browser and desktop settings](../ai/computer-use-environment-settings.md). Installed configuration belongs under Plugins, install/update/remove only in Center; authoring and Welcome setup are distinct. Restore `settings/settings_resource` to exact target or unavailable, never substitute or revive closed sessions. Language works before access.
+Share AI and [Browser and desktop settings](../ai/computer-use-environment-settings.md) across hosts. Configure installed Apps under Plugins, manage installations in Center. Separate authoring and Welcome setup. Resolve `settings/settings_resource` exactly or show unavailable. Keep closed sessions retired. Allow language before access.
 
-Both hosts use the same grouped navigation, icons, selection tokens and separate keyboard focus. Keep the current item visible in the sidebar and compact picker. Search localized categories and fields. Escape clears a pending filter before dismissal. A field result focuses its owner or asks for a resource when identity is required. Explicit close retires the tab’s settings trail and returns to its work entry. A new work navigation takes precedence. Back and Forward traverse live targets.
+Share groups, icons, selection and independent focus. Reveal current sidebar/picker item. Search localized categories and fields. Escape clears filter first. Focus matching field owner or request exact resource. Close retires tab trail and returns to work unless superseded. Back/Forward use live targets.
 
-In the Env App, `extensions` accepts `skills`, `mcp` or `plugins` as the requested tab. Apply it even when the Extensions panel is already mounted. An unknown resource leaves the retained draft intact behind the unavailable view. Returning to [Projects](../architecture/project-interaction.md) restores the pending selection and refreshes its enabled choices.
+Env `extensions` selects `skills`, `mcp` or `plugins` even while mounted. Show unavailable over retained draft for unknown resources. Restore pending [Projects](../architecture/project-interaction.md) selection and refresh enabled choices on return.
 
 ## Authority and durable owners
 
@@ -29,17 +29,17 @@ Author preview binds workspace/preview without installed grant/resume/replacemen
 
 ## Controls and stable interaction
 
-Floe owns dialog focus, responsive slots and nested Escape. Dismiss without saving or activating underlying work. Resolve category slots once and scroll only the category. ThemePicker renders; host fences unadmitted writes and reconciles admitted ones. Keep model feedback local.
+Floe owns focus, responsive slots and nested Escape. Dismiss without save or underlying activation. Resolve slots once and scroll category only. ThemePicker renders, host fences unadmitted writes and reconciles admitted ones. Keep model feedback local.
 
-Event handlers and async continuations must read current presentation and permissions without allocating reactive work. Define predicates in the component body. Inline JSX conditions can compile to prop getters that create Solid computations outside the render owner.
+Read current UI and permissions in callbacks without allocating reactive work. Define predicates in component body to avoid Solid computations from JSX prop getters outside render owner.
 
 Permissions preserve ordered checkbox identity, dirty drafts and focus across ceilings, resize and ACK; append sorted additions. Invalid JSON remains editable and blocks preflight. Confirm named Host feature Off; show success only when observed. Retire intent on hide/access change. Sharing, Wayland unattended and forget stay owner-gated. Collapse hides portals/retires restart intent; expansion grants nothing. Preserve state in forced colors.
 
 Bind edits to selected workspace/instance/version/fingerprint/revision. Distinguish failed read from absence, disambiguate same names, omit unsupported controls. Refresh retains dirty revision/tab; preview metadata is read-only. Lifecycle editors and stale callbacks honor admitted read-only state. Serialize full picture records preserving unrelated fields; equal writes don't retrigger feedback. Pause failed writes for Retry, retire on scope loss without replay. Leaving retires preflight, not admitted work.
 
-Serialize logging, shell and port saves. Acknowledgements only confirm the submitted revision. Keep later edits, pause after failures and provide retry. Preview affected permission rules before a ceiling change. Show the exact member under review through approval. Keep service drafts per instance and section. Reset only the requested section. Stopping preserves edits for a fresh preflight. Show the server’s change scope, rebuild requirement and risks before applying.
+Serialize logging, shell and port saves. Confirm submitted revision only. Retain later edits and pause failures for retry. Preview affected rules before ceiling changes. Keep exact member visible through approval. Scope service drafts/reset by instance and section. Stop retains edits for fresh preflight. Show server change scope, rebuild and risks before apply.
 
-Each connector owns its draft and original revision. Expired approvals require fresh review. The proxy form and advanced editor share one Docker JSON or Podman TOML draft. Preserve unrelated settings and require valid, unique registry names before preflight. Separate loading, empty, unavailable and failed reads. Confirm conversation deletion and surface copy failure at the affected control.
+Keep connector drafts and original revisions separate. Renew expired approvals explicitly. Share Docker JSON or Podman TOML across proxy/advanced edits. Preserve unrelated fields. Require valid unique registry names before preflight. Distinguish loading, empty, unavailable and failure. Confirm conversation deletion and report copy failures locally.
 
 ## Browser Editor and configuration
 

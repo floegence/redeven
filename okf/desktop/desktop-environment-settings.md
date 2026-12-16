@@ -7,27 +7,27 @@ reviewed_at: "2026-12-14"
 ---
 # Summary
 
-One target-bound settings session owns connection/access drafts and immediate opening. Local opens Access & security without a connection editor. Access management uses existing WSL authority only after exact-distribution discovery confirms it is running; opening/loading never starts stopped distros. Distinguish current password constraints from saved next-start configuration.
+One settings session binds drafts and opening to one Environment. Local opens Access & security without connection editing. WSL access requires the exact distro already running. Distinguish current password constraints from configuration saved for next start.
 
 # Contract
 
 ## Settings session
 
-Each opening owns connection baseline/draft and lazy access baseline/draft. Health refresh retains running facts, nodes, listeners, filters/selection/scroll and QR, never reloads access/security config. Save fences old reads; late closed-session failures notify without affecting new editor. Access groups current connection/browser/sign-in/HTTPS; restore recovery-pending protection first.
+Capture connection baseline/draft and lazy access equivalents. Health refresh retains running facts, nodes, listeners, filters, selection, scroll and QR without reloading security. Save fences reads. Report late failures outside newer sessions. Restore pending recovery protection first, then group connection, browser, sign-in and HTTPS.
 
-Keep one editing session per selected environment. A target switch requires explicit discard of pending edits. Present a stable footer, distinguish same-name environments and explain read-only access. Commit a new password to the draft only after confirmation. Back and Cancel clear unconfirmed input and keep other edits. Distinguish immediate verification changes from saved configuration awaiting restart. Check HTTPS readiness before offering an immediate restart. Keep runtime-dependent categories bound to their opening environment and offer recovery if the target changes.
+Keep a stable footer. Disambiguate names and explain read-only access. Bind Runtime categories to the opening target, offering recovery on change. Require explicit discard before switching with edits. Stage only confirmed passwords. Back/Cancel clear unconfirmed input alone. Distinguish immediate verification from restart changes. Check HTTPS readiness before offering restart.
 
 ## Presentation
 
-Embed the canonical editor in the [global host](../ui/runtime-settings.md#host-and-destinations); standalone caps at 50rem × 44.375rem. Tabs/loading/disclosures retain origin and drafts. Show current connection facts together, selectable and wrapping; distinguish pending password removal from saved state and never show passwords. Keep QR/recovery geometry independent of actions. Floe owns focus, Escape and forced colors. Loading, narrow stacking and disclosure must not remount, recenter or intercept inputs. Welcome shares compact theme/language and model feedback.
+Embed in [global host](../ui/runtime-settings.md#host-and-destinations) or cap standalone at 50rem × 44.375rem. Retain origin/drafts across tabs, loading and disclosure. Stack without remount, recenter or input interception. Wrap selectable connection facts together. Distinguish pending password removal without revealing passwords. Keep QR/recovery geometry independent. Floe owns focus, Escape and forced colors. Welcome shares compact theme/language and model feedback.
 
 ## Connection facts
 
-Preserve namespaces; failure proves no exit, explicit Stop clears addresses. Name Environment before URLs; no SSH alias/WSL localhost guesses. Address counts cannot resize host. Browser disclosure shows scope/filtered and total counts, preserves expansion, excludes copy/share/access for environment-only routes. Gateway display/clipboard/QR omit secrets; routes confer no lifecycle authority. Public access is separate. Bind/protocol/port/password/cert changes apply at next start; draft does not invent URL; failure preserves verifier.
+Preserve namespaces and verifier on failure. Only explicit Stop clears addresses. Lead with Environment. Avoid inferred SSH/WSL or draft URLs. Browser lists retain expansion, scope and filtered/total counts without resizing. Exclude environment-only copy/share/access and redact Gateway secrets from display, clipboard and QR. Separate public access from routes and lifecycle. Bind/protocol/port/password/cert changes apply on next start.
 
 # Boundaries
 
-[Verified routes](desktop-environment-access.md) owns identity association/saved access defaults; [SSH settings](desktop-ssh-environment-settings.md) fields/secrets; [library](desktop-environment-library.md#library) grouping/grids/search/counts/pins; [interaction continuity](desktop-interaction-continuity.md) open sessions, drafts, invalidation and stale replies. Unsupported legacy links retain recovery facts. Presentation adds no modal, focus, persistence or lifecycle owner.
+[Verified routes](desktop-environment-access.md) owns identity/defaults, [SSH settings](desktop-ssh-environment-settings.md) fields/secrets, [library](desktop-environment-library.md#library) grouping/presentation and [continuity](desktop-interaction-continuity.md) sessions/drafts/invalidation. Retain legacy recovery facts and existing modal, focus, storage and lifecycle owners.
 
 # Evidence
 

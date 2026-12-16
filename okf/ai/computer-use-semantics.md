@@ -13,28 +13,26 @@ ComputerUseRuntime normalizes browser, macOS AX and Linux AT-SPI facts into boun
 
 ## Snapshot and node identity
 
-Schema v2 returns `document_id`, `roots`, `nodes`, `truncated` and optional focus, total and execution mode. Validate current document revision and DOM/AX identity. Within the returned tree parent/child edges agree; `child_refs` names returned nodes only. `children_truncated` means omitted, not empty/virtualized. Use `root_ref` for bounded subtrees. A failed native child read is not an empty list.
+Return `document_id`, `roots`, `nodes`, `truncated` and optional focus, total and execution mode. Verify document revision and DOM/AX identity. Keep reciprocal edges. `child_refs` names returned nodes and `children_truncated` marks omissions. Use `root_ref` for subtrees. Surface native child-read errors.
 
-Name, description and string value each allow 2,000 Unicode code points. Set each field's truncation flag only when shortened, independently of omitted-node flags; preserve in compact, detailed, query (name) and single-node reads. Use canonical role and retain platform role. Select on full names; bind refs to complete-name SHA-256, cursors to every match across pages. Malformed/failed identity observation preserves token and sanitized method/code, blocks input and needs explicit fresh validation. Only confirmed change invalidates.
+Limit name, description and string value independently to 2,000 Unicode code points. Flag shortened fields separately from omitted nodes through compact, detailed, query (name) and node reads. Retain canonical/platform roles. Select full names. Bind refs to full-name SHA-256 and cursors to every match. Failed identity reads preserve token and sanitized method/code, blocking input until fresh validation. Only confirmed change invalidates.
 
-Browser `document_id` covers page; expose actual frame and frame-document IDs on nodes/query items (once at table root). Child navigation can advance page revision without replacing main-frame refs. Text trees inherit frame IDs unless `frame_document_absent` clears document inheritance.
+Browser `document_id` covers the page. Child navigation may advance revision without replacing main refs. Include frame/document IDs per node/query item and table root. Text inherits frame IDs unless `frame_document_absent` clears document inheritance.
 
 ## Roles, states and relationships
 
-One Runtime alias inventory normalizes/expands standard landmarks, structural and live-region roles. `other` is reference-only. Reject invalid canonical selectors predispatch with safe field/expected/recovery. Browser ref hashes bind controller, revision, frame, native identity, role and full-name digest. Bound the sole access-ordered table to 2,000, refreshing successful resolution/returned source refs. Retired documents may still prove stale; missing means `reference_not_retained`, never inferred change, automatic resolution or replay.
+Share Runtime aliases for landmarks, structural and live-region roles. Restrict `other` to refs. Reject invalid selectors predispatch with safe field/expected/recovery. Hash browser refs over controller, revision, frame, native identity, role and name digest. Keep one 2,000-entry access-ordered table. Refresh resolved and returned source refs. Retired documents can prove staleness. Missing refs yield `reference_not_retained` without inferred change or replay.
 
-Browser `actions_scope:declared_only` does not infer abilities from role/focusability or replace live actionability checks. Native actions retain platform meaning. Omitted/ignored targets get no invented ref; safe name/description may remain.
+Browser `actions_scope:declared_only` excludes inferred abilities. Check actionability live and retain native semantics. Omitted/ignored targets may retain safe names/descriptions only.
 
 ## Reading order
 
-Preserve source AX preorder through ignored ancestors within each authorized frame, including root/sibling order and omission flags. Parents precede children. This is not visual or cross-frame order. Use actual relationships/object keys, never zip independently filtered fields into records.
+Preserve per-frame AX preorder through ignored ancestors including root/sibling order and omissions. Avoid visual or cross-frame inference. Associate fields by actual relationships/keys.
 
 # Boundaries
 
 ## Privacy and output lifecycle
-Adapters retain the existing sensitive-field, CAPTCHA, origin/application and revision checks before exposing content. Runtime additionally rejects secure AX subroles and password-text nodes, constrains types and sizes, and strips unknown metadata.
-
-Confirmed actions survive an observation failure; failed content never enters model history and input is not replayed.
+Check sensitive fields, CAPTCHA, origin/app and revision before disclosure. Runtime rejects secure AX subroles/password nodes, limits types/sizes and strips unknown metadata. Preserve confirmed actions on read failure without exposing failed content or replaying input.
 
 # Evidence
 

@@ -12,13 +12,13 @@ SSH creation and editing share connection controls, canonical normalizers and th
 # Contract
 
 ## SSH fields and validation
-The [creation dialog](desktop-environment-library.md#adding-an-environment) pairs destination with port, and authentication with an optional name. Open host suggestions on demand. Free text without matches leaves the next input accessible. Password mode reveals local storage guidance.
+Pair destination/port and authentication/optional name in [creation](desktop-environment-library.md#adding-an-environment). Suggest hosts on demand. Keep the next input reachable with unmatched text. Explain local password storage in password mode.
 
-The settings editor presents name, connection and authentication, automatic status detection, then advanced configuration. Common fields share a leading control edge. The editor container determines the stacked layout. Floe owns control geometry and tab interaction. The enclosing dialog owns the settings title, while a hosted resource shows only the environment name.
+Order settings by name, connection, authentication, automatic status detection and advanced options. Align leading edges and stack by container width. Floe owns geometry/tabs. Keep settings title in the dialog and only Environment name on hosted resources.
 
 # Boundaries
 
-Password retention, replacement and removal continue through the existing secret draft and registration APIs. These fields do not add another Runtime deployment or persistence owner.
+Use secret drafts and registration APIs to retain, replace or remove passwords. Deployment stays with Runtime lifecycle.
 
 # Evidence
 

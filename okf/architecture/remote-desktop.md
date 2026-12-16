@@ -12,27 +12,25 @@ Redeven owns authorization/sessions/placement/audit; Floe Native Apps owns OS ca
 # Contract
 
 ## Admission and ownership
-`/_redeven_proxy/api/remote-desktop` is independent from application launch. Every session and forward belongs to the authenticated user; renderer-supplied identity never authorizes a route.
+Require authenticated ownership on every `/_redeven_proxy/api/remote-desktop` session and forward. Application launch and renderer claims confer no access.
 
-The same policy fences new admission under the manager lock, so an HTTP request authorized before revocation cannot recreate the removed desktop.
+Recheck under manager lock to fence requests predating revocation.
 
 ## Platform boundary
-macOS uses the exact remote Swift package in the existing Runtime helper.
+Runtime helper pins the exact remote Swift package on macOS.
 
-The canonical official Alpine source remains the final fallback; every download still checks the expected size and SHA-256 before atomic cache publication, and a failed archive download can move to the next trusted source.
+Retry failed archives only at trusted sources, ending with official Alpine. Verify size and SHA-256 before atomic cache publication.
 
-Capability normalization also applies to a retried connection after accepting or declining takeover, so a removed display cannot return through the stored request.
+Renormalize capabilities after either takeover decision to exclude removed displays.
 
 ## Media and office interaction
-Control and media travel through separate Flowersec native proxy streams bound to the same product attachment. Cancellation retires the selection and releases held keys; lock-screen input cannot use that text path.
-
-Native session and frame authority remain governed by this concept.
+Separate Flowersec control/media proxy streams share one attachment. Cancel retires selection and releases held keys. Lock screens prohibit text injection.
 
 # Boundaries
 
-There is no Windows host, virtual-desktop provisioning or implicit privilege escalation, microphone/camera/printer redirection, WebRTC negotiation or new public port.
+Exclude Windows hosts, virtual desktops, implicit elevation, microphone/camera/printer redirection, WebRTC and new public ports.
 
-The [desktop media contract](remote-desktop-media.md) owns low-delay video, encoder selection and Wayland capture/input scheduling.
+[Desktop media](remote-desktop-media.md) owns latency, encoder selection and Wayland scheduling.
 
 # Evidence
 

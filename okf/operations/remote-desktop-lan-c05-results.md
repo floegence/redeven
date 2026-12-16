@@ -7,12 +7,12 @@ reviewed_at: "2026-11-04"
 ---
 # Summary
 
-Published six-frame Linux delivery retains all three paired RustDesk outcomes, source-input audits and adverse trials. One favorable round does not prove parity or identify a cause. Immutable candidate and fixture identities constrain retries, with published compatibility and real performance qualification kept distinct.
+Retain all three RustDesk pairs, source-input audits and adverse trials for published Linux six-frame delivery. Favorable rounds cannot establish parity or causality. Bind retries to immutable candidate and fixture identities and qualify performance separately.
 
 # Contract
 
 ## Measured outcomes
-Keep all complete pairs, source/fixture identity, input/presentation counts and exclusions. Retry only a named repair or hypothesis, varying one factor. CPU is percent of one core; report whole-tree and incremental Viewer costs separately.
+Keep complete pairs, source/fixture IDs, input/presentation counts and exclusions. Retry one named factor. Report CPU per core and separate tree/Viewer increments.
 
 | Motion pair/product | Host CPU % | Host RSS P95 MiB | Client CPU % | Client RSS/footprint P95 MiB | LAN send Mbps |
 | --- | --- | --- | --- | --- | --- |
@@ -23,24 +23,24 @@ Keep all complete pairs, source/fixture identity, input/presentation counts and 
 | 3 RustDesk | 255.61 | 515.49 | 42.40 | 290.31/514.64 | 4.371 |
 | 3 Redeven | 130.33 | 494.18 | 30.26 | 1206.30/1433.51 | 4.908 |
 
-Published v0.22.48 negotiates six frames on Linux, keeps four for legacy/macOS and does not add Windows physical capture. Explain tails with clock-bounded capture, encode, write, transport, decode and paint evidence. Outbound stalls alone cannot identify the cause.
+v0.22.48 negotiates six Linux frames, four legacy/macOS. No Windows physical capture. Attribute tails via clock-bounded capture, encode, write, transport, decode and paint beyond outbound stalls.
 
 ## Published preparation
-Bound motion samplers at 300 s and use two 50-click batches (C04 timeout). Reboot resets fixture identity; do not reuse stale credentials/geometry or pool pre/post-reboot intervals. Restore the SHA-verified published service after diagnostics.
+Limit motion to 300 s. Split clicks into two batches of 50 (C04 timeout). Reset fixture, credentials and geometry on reboot. Separate intervals. Restore SHA-verified published service.
 
 ## Experiment decisions
-C01 is historical counterevidence. C02 receipt batching has no production benefit; C03 exhausted-window timer is rejected. C04 supports optional Linux six-frame throughput, not parity, recovery or causality. Git retains older procedures; C05 owns current outcomes.
+Retain C01 counterevidence. C02 receipt batching lacked benefit. Reject C03 exhausted-window timer. C04 supports optional Linux six-frame throughput only. Git retains procedures.
 
 ## Comparison criteria
-Official baseline: RustDesk `1.5.0`, source `fada664df7a294d1d1a9ca3e7cd3637069122f17`. Three paired alternating rounds retain physical output, resolution, refresh, content viewport and delivered detail quality, with one measured Viewer at a time.
+Alternate three pairs against RustDesk `1.5.0` (`fada664df7a294d1d1a9ca3e7cd3637069122f17`) with one Viewer, fixed physical output, resolution, refresh, viewport and detail quality.
 
 # Boundaries
 
-Missing source input invalidates ordinal latency association; missing presentation after complete input is adverse. Cross-time evidence does not prove causality. Release/compatibility passes certify no LAN, other-platform, hardware-decode or photon latency claim. Performance never waives security, authorization, input, ordering or recovery.
+Missing source input invalidates ordinal latency. Missing presentation after complete input counts adverse. Exclude cross-time causality and extrapolated LAN/platform/decode/photon claims. Maintain security, authorization, input, ordering and recovery.
 
 # Evidence
 
-Three rounds: v0.22.48 averaged 46.21 FPS versus RustDesk 32.54, with worse pooled P95 (310.60 vs. 207.59 ms) and nine vs. three >250 ms gaps. Round three reached 53.04 FPS; round one remains adverse. No parity, repeatability or stability claim.
+v0.22.48/RustDesk averaged 46.21/32.54 FPS, pooled P95 310.60/207.59 ms and nine/three >250 ms gaps. Round three reached 53.04 FPS. Round one precludes stability claims.
 
 Same post-reboot physical 1920x1280/60 Hz scene v8, ~1020x680 content windows. Exclude but retain the operator-interrupted motion attempt and initial capability-refresh failure. Proxy/SumDB and release 38721381321 verify v0.22.48.
 

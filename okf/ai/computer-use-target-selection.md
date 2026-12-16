@@ -12,22 +12,20 @@ ComputerUseRuntime owns discovery and selection. Stale, disconnected or occupied
 # Contract
 
 ## Discovery and selection
-computer_list_targets lists profiles, pages and windows without launch or selection. Application name or bundle ID includes installed apps. System browser tasks use system, excluding managed profiles and native windows.
-
-Recheck title/URL, app and foreground grants, control and private pauses before opening the exact catalog candidate. Rediscover changes. Select one accessible window or report launch and candidates for zero or many. Never replay uncertain launches.
+`computer_list_targets` lists profiles, pages and windows passively. App name/bundle ID includes installed apps. Use `system` for system browsers only. Recheck title/URL, app and foreground grants, control and pauses for the exact candidate. Rediscover changes. Select one accessible window or report launch with candidates. Never replay uncertain launches.
 
 ## Default work and explicit switching
 current resolves the thread's exact computer_target_id. A lost page needs authorized selection. Settings manage grants independently.
 
 ## Persistence and fork
-Only the migrated product store retains selection across turns and restart. Forks start unbound. context_reset clears only the thread/turn/target namespace. Deleting settings removes selection and grants. Binding cannot recreate deleted threads.
+Only migrated product storage preserves selection across turns/restart. Fork starts unbound. `context_reset` clears thread/turn/target namespace only. Settings deletion removes selection and grants. Never revive deleted threads.
 
 ## Binding contract and observation identity
-Version 3 returns backend availability, the shared core script guide replacing verbose capabilities, and one bounded gated observation. ui.help adds read, visual and download details. Failed observation keeps selected:true and needs_observation. Private pauses suppress content.
+Version 3 returns availability, shared core script guide and one bounded authorized observation. `ui.help` details reads, visuals and downloads. On read failure keep `selected:true` and `needs_observation`. Hide private content.
 
-Confirmed app opening or tab creation retains action_executed:true through selection failure. The extension, CDP or managed owner returns opaque created_target:{target_id,target_kind} without endpoint, selection, observation or authority. Unconfirmed creation remains unknown. No automatic recreation or closure. Preserve typed startup failures.
+Preserve `action_executed:true` for confirmed launches/tab creation despite selection failure. Owners return opaque `created_target:{target_id,target_kind}` only. Keep unconfirmed creation unknown and startup failures typed. No automatic recreation or closure.
 
-discovery_name labels discovery. target_name uses this call's observed title or target ID. observation_status distinguishes fresh reads. Never present old about:blank on failed or empty scripts. Localize validation, preparation, confirmed and unknown effects without granting retry.
+Label discovery with `discovery_name`, current title or ID with `target_name` and freshness with `observation_status`. Suppress stale about:blank. Localize validation, preparation and effect certainty without granting retry.
 
 # Boundaries
 

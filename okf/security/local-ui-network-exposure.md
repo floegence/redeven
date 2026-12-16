@@ -7,45 +7,45 @@ reviewed_at: "2026-11-04"
 ---
 # Summary
 
-Runtime owns public listeners, saved HTTPS identity and admission; Desktop presents explicit next-start settings. Signing failure retains only addresses covered by the prior valid leaf, reports certificate_refresh_failed and retries recovery. Startup cannot create identity or fall back to HTTP. Listener changes apply on the next Runtime start under the saved exposure policy.
+Runtime owns listeners, saved HTTPS identity and admission. Desktop settings apply next start. On signing failure retain only addresses covered by the prior valid leaf, report certificate_refresh_failed and retry. Startup cannot create or repair identity or downgrade to HTTP.
 
 # Contract
 
 ## Network exposure
 ### HTTPS certificate ownership
-[Certificates](#certificates) owns explicit creation/import/replacement/removal/validation/trust. Startup never creates/repairs identity or falls back to HTTP. Replacement is next-start; running TLS/sessions remain.
+Explicit [certificate actions](#certificates) affect future starts. Keep running TLS and sessions.
 
 ### Listener and origin boundary
-Accept only canonical authorities derived from actual bound addresses. HTTP loopback routes exact current parent/port-derived plugin child origins exclusively to released Web resource handler, stripping parent credentials and excluding management. Removed parent/different port/network-only/HTTPS cannot use that route. Platform still verifies asset session/origin/ticket/lifetime. flowersec-private-loopback/1 never grants public access.
+Accept only canonical bound authorities. HTTP loopback routes exact current parent/port-derived plugin origins solely to the released Web resource handler without parent credentials or management. Reject removed parents, other ports, network-only routes and HTTPS there. Platform checks asset session, origin, ticket and lifetime. flowersec-private-loopback/1 grants no public access.
 
 ### Native Desktop default-port recovery
-Only native launch with saved localhost:23998 and no explicit one-start bind may opt into --local-ui-default-port-fallback. Custom/numeric/network/wildcard overrides and other errors cannot change ports silently. Old bookmarks do not follow temporary ports.
+Only native launch with saved localhost:23998 and no one-start bind can opt into --local-ui-default-port-fallback. Exclude custom/numeric/network/wildcard overrides and unrelated errors. Bookmarks stay fixed.
 
 ### Network changes and current reports
-Enabled exposure refreshes eligible interfaces every2s with explicit list, including empty. Private endpoints cannot fill absent public addresses. Failures affect availability, not process status, and never expose private management URLs.
+Refresh enabled interfaces every 2s with explicit lists even when empty. Never publish private management URLs or substitute private endpoints. Failures affect availability only.
 
 ### Admission and lifecycle
-Network listeners require concrete nonloopback or wildcard, fixed nonzero port and effective password. Occupied explicit ports fail. Flowersec owns admission/session/liveness/dispatch/close/lease loops; no copied host lifecycle.
+Require nonloopback or wildcard address, fixed nonzero port and effective password. Fail on occupied explicit ports. Flowersec owns admission, sessions, liveness, dispatch, close and leases.
 
 ### Server-owned access configuration
-[Two-factor](runtime-two-factor-authentication.md) owns credential authority, verifier migration, TOTP/recovery/replay/revocation. Password change is next-start only when MFA disabled; enabled MFA blocks clearing/replacement and HTTPS downgrade. Catalog-save failure rolls back verifier initialization/replacement/clearing.
+[Two-factor](runtime-two-factor-authentication.md) owns credentials, migration, TOTP, recovery, replay and revocation. Password changes apply next start. MFA blocks clearing, replacement and HTTPS downgrade. Roll back verifier changes on catalog-save failure.
 
 ## Certificates
 ### Identity and trust
-User explicitly runs local-authority device-ca generate/status. Public export contains certificates, never keys; startup never generates/replaces/repairs them.
+Use explicit local-authority device-ca generate/status. Export public certificates only.
 
 ### Explicit certificate changes
-import/regenerate/remove require --confirm. Reject malformed/extraneous PEM/trailing text/encrypted or mismatched keys/dates/chains/missing SAN/server-auth failures. Process-interruption recovery promises neither OS trust rollback nor power-loss durability.
+Require --confirm for import/regenerate/remove. Reject malformed or extra PEM, trailing text, encrypted/mismatched keys, invalid dates/chains, missing SAN or failed server auth. Interruption recovery guarantees neither trust rollback nor power-loss durability.
 
 ### Coverage during network changes
-Two-second refresh atomically publishes public snapshots. Startup and explicit saved-identity preflight remain strict.
+Publish refresh snapshots atomically. Strictly preflight saved identity at startup and on explicit check.
 
 ### Desktop interaction and private input
-Compact panel separates validity/expiry/system trust; paths/fingerprint/bounded selectable diagnostics are expandable. Saving unusable next-start identity remains possible with explicit startup warning.
+Show validity, expiry and system trust separately. Expand paths, fingerprint and bounded selectable diagnostics. Warn before saving unusable next-start identity.
 
 # Boundaries
 
-Client trust installation is explicit, outside startup. Missing secure-context capabilities receive specific guidance, never browser-security bypass. Private Desktop requires exact preload provenance/numeric loopback regardless of public HTTP. Certificate actions cannot restart Runtime silently, install system trust or expose keys to renderer. Runtime validates identity; Desktop owns management/private file acquisition.
+Install trust explicitly outside startup. Explain secure-context requirements without bypass. Private Desktop requires exact preload provenance and numeric loopback even with public HTTP. Desktop acquires private files and manages identity. Runtime validates it. Certificate actions cannot silently restart, install trust or expose keys to the renderer.
 
 # Evidence
 

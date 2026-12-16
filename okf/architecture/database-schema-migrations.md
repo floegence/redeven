@@ -12,24 +12,20 @@ Each repository migrates its own opaque stores. Validate full SQLite/WAL before 
 # Contract
 
 ## Redeven-owned stores
-Each SQLite store declares a stable database kind, current version, supported minimum version, ordered `n -> n+1` migrations, an existing-schema validator, and a final exact verifier.
+Declare stable SQLite kind, current/minimum versions, contiguous `n -> n+1` migrations, existing validation and exact final verification. Roll back on error.
 
-Migration and verification failure rolls back.
+Process-locked `redeven_automation` v1→2 keys grants by publication version. v2→3 recovers `published_revision` from retained definitions. Preserve unpublished edits, grants, runs and private platform bindings.
 
-The process-locked redeven_automation store migrates local schema 1 grants to publication-version keys, then schema 2 to 3 recovers published_revision from retained definitions. Changed drafts remain unpublished; grants, runs and private platform bindings are preserved.
+[Automation](automation-workflows.md) 9→10 imports locked `schedules.sqlite` once into `workflows.sqlite`. Snapshot native schema 1 or transfer unmarked ledger via previous owner on a private copy. Verify owner, publication, occurrence and run. Roll back conflicts or absent enabled timer sources. Keep original offline. Write only to workflows thereafter. Never restore over admissions. Reconcile uncertain effects by exact identity.
 
-Automation 9→10 imports schedules.sqlite once inside the workflows.sqlite migration. Lock and snapshot the source. Interpret native schema 1 or transfer an unmarked ledger through its previous owner on the private copy. Validate plan ownership, publication, occurrence and run identity. Roll back on conflicts or missing enabled timer sources. Preserve the original file offline. The workflow database owns subsequent writes. Never restore an older ledger over admitted work. Retain uncertain effects for exact reconciliation. See [automation](automation-workflows.md).
-
-Host identity upgrades use their own private journal and native verification after Registry migration; no live-engine guess or database reset substitutes for resource ownership.
+Upgrade Host identity after Registry via private journal and native verification. Never infer ownership from live engines or reset data.
 
 ## Upstream-owned stores
-Floret owns canonical thread storage and its schema lifecycle through the published Runtime APIs.
-
-Cross-database atomicity is never assumed or simulated by copying upstream lifecycle state into Redeven tables.
+Floret owns canonical threads and migrations through published Runtime APIs. Never assume cross-store atomicity or copy upstream lifecycle state.
 
 # Boundaries
 
-Automatic migration is not permission to accept arbitrary historical shapes. A repository-owned pre-release reset is exceptional, user-approved, and permanently closes once its new baseline is distributed.
+Accept supported shapes only. Exceptional repository-owned pre-release resets require user consent and end permanently at distribution.
 
 # Evidence
 

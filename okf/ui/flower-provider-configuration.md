@@ -13,44 +13,39 @@ Provider dialogs keep explicit access methods, keys, accounts and model selectio
 
 ## Provider configuration
 ### Connection setup
-OpenAI offers API keys or verified local ChatGPT accounts. Registration and model selection stay independent; endpoints stay flat and permissions unchanged.
+OpenAI accepts API keys or verified local ChatGPT accounts. Keep flat endpoints and existing permissions.
 
-For a positive model context window below 50,000 tokens, the editor shows a warning icon inside the input. Hover, keyboard focus, or tap reveals the advisory without moving other fields. The warning does not change validation or prevent saving.
+Warn inline at 0 < context < 50,000 tokens. Hover, focus or tap reveals advice without reflow or blocking save.
 
-The expanded model row groups identity, context/output, and capabilities at the available editor width. Usable input follows the context window and effective percentage (95% when unset), independently of maximum output. Edits remain in the provider draft until the existing provider save.
+Group identity, context/output and capabilities responsively. Usable input follows context × effective percentage (default 95%), independently of max output. Persist draft on provider save.
 
 ### Kimi
-One Kimi choice offers API or Kimi Code. Drafts isolate keys, endpoints and models; close clears them. Switching rejects stale discovery. Saved methods stay fixed; add another connection to change service. Cards label methods; IDs, aliases, selections and history stay unchanged.
+Offer API and Kimi Code separately under Kimi. Isolate key/endpoint/model drafts, clear on close and fence stale discovery on switch. Label fixed saved methods. Changing service adds a connection, preserving IDs, aliases, selection and history.
 
 Code keeps regional endpoints and reviewed IDs; billing never falls back.
 
 ### Search and secrets
-Provider and model search switches must both be on; preferences remain editable when provider search is off. Backend policies own availability. See [failure recovery](flower-failure-recovery.md). Stored keys use fixed dot placeholders. Null removes a key; omitted/blank patches preserve it. Catalog refresh never selects new models.
+Search requires provider and model switches plus backend policy. Keep preferences editable when off. [failure recovery](flower-failure-recovery.md). Mask stored keys with fixed dots. Null removes, blank/omitted preserves. Refresh never selects models.
 
 ### DeepSeek Fetch
-Omitted Fetch configuration uses direct GET fetching. DeepSeek Fetch is opt-in
-inside the DeepSeek provider dialog. Explicit existing DeepSeek selections are
-preserved; this does not disable the separate search capability. HTML Preview
-is described as an available rendering capability without recommending its use.
+Fetch defaults to direct GET. Preserve explicit DeepSeek Fetch opt-in in the provider dialog independently of search. Describe HTML Preview neutrally.
 
 ## ChatGPT selection
-Verified signed-in accounts differ from saved connections. Sign-out retains a compact summary; explicit removal forgets only a signed-out local registration. Host owns protected persistence/admission.
+Distinguish signed-in accounts from saved connections. Retain summary on sign-out. Remove only signed-out local registrations.
 
 ### Account selection and recovery
-The shared dialog offers ChatGPT account and API key methods. Selecting an entry never starts OAuth or saves a provider.
+Account selection triggers neither OAuth nor save.
 
-Account persistence, renewal and cancellation belong to the [account lifecycle](../ai/chatgpt-account-lifecycle.md#account-lifecycle); local admission belongs to the [authentication contract](../ai/chatgpt-account-lifecycle.md#local-admission).
+The host owns protected persistence, renewal and cancellation under the [account lifecycle](../ai/chatgpt-account-lifecycle.md#account-lifecycle) and [authentication contract](../ai/chatgpt-account-lifecycle.md#local-admission).
 
 ### Connection feedback and continuity
-The connection panel groups account identity, state guidance, and actions. Background reads of known accounts never remount a loading picker. All stages use the shared Desktop and Env styles and explicit localized copy.
+Group identity, guidance and actions in shared localized Desktop/Env styles. Refresh known accounts in place.
 
 # Boundaries
 
-Global Settings deep links focus the exact provider/model. Category/host hiding only suppresses nested portals and preserves the provider draft; explicit provider close retains its existing reset behavior. Permission revocation/disposal fences account discovery and save results before success publication.
+Deep-link exact provider/model. Hide portals with host/category but retain draft until explicit close. Fence discovery/save results on disposal or revocation.
 
-Brand grouping is presentation only; both connection types remain in catalog/serialization. Floret mechanics and storage are unchanged.
-
-Account removal does not delete an OpenAI account or provider configuration. The dialog never treats account selection as OAuth intent or an implicit provider save.
+Brand grouping preserves both serialized catalog types and Floret storage. Removing a local registration preserves the OpenAI account and provider configuration.
 
 # Evidence
 

@@ -7,27 +7,21 @@ reviewed_at: "2026-11-02"
 ---
 # Summary
 
-Typed Runtime snapshots expose protocol/version, compatibility epoch, capabilities, readiness and workload identity to Desktop/Local UI. Runtime publishes its own service protocol and independent component version. Desktop manages Runtime lifecycle through its verified target-host connection, placement bridge and lifecycle coordinator.
+Runtime reports service protocol, independent component version, compatibility epoch, capabilities, readiness and workload identity to Desktop and Local UI. Desktop controls lifecycle through verified target-host transport, placement bridge and lifecycle coordinator.
 
 # Contract
 
-Gateway manages neither Runtime processes nor their lifecycle admission.
+Update snapshot fields and generated schemas together to avoid reconnect loops on unknown keys. The current `compatibility_contract.json` requires epoch 77, with 9–76 admitted for upgrade only. Selected earlier requirements still apply.
 
-Runtime snapshot fields and generated wire schemas change together; an unknown response key must not turn a healthy Runtime into a reconnect loop.
-
-Compatibility epoch 35 requires both Desktop and Runtime to understand explicit reasoning `on` alongside the existing default, off, effort, and budget choices. Earlier clients reject `on`; ordinary epoch admission prevents a mixed pair from accepting a Flower or Desktop model-source request it cannot interpret. See the [reasoning selection contract](../ai/model-reasoning-runtime.md#selection-controls) for model capability and control semantics.
-
-Epoch 59 pairs Runtime authorization requests with the shared Desktop and Env App OpenAI account picker. A saved registry requires an account selection or explicit new-registration intent; old Desktop clients must update before Flower access. Registration semantics belong to the [ChatGPT account lifecycle](../ai/chatgpt-account-lifecycle.md#account-lifecycle).
-
-Epoch 65 requires the model directory's backend-owned default_fetch_source field in provider search policies. See [model web search](../ai/model-web-search.md).
-
-Epoch 67 requires complete changed pin metadata in Flower pin confirmations. New pins append to the endpoint's existing order; Desktop and Runtime must agree on the changed ranks and revisions before a confirmation is accepted. See [sidebar pin ordering](../ui/flower-thread-sidebar.md).
-
-Epoch 71 requires truthful per-attachment Gateway connection phases and a collection-only owner status API. Durable joining/joined/removal state is separate from live controller observations. A stopped Runtime cannot report a connected attachment. The shared projection, strict Desktop admission and independent Gateway epoch are defined by [Gateway interactions](../gateway/gateway-desktop-interactions.md).
+- Epoch 35. Require peers supporting explicit [reasoning](../ai/model-reasoning-runtime.md#selection-controls) `on` for Flower and Desktop model sources alongside default, off, effort and budget.
+- Epoch 59. Desktop and Env App share the OpenAI picker. Saved registries require [account selection or new registration](../ai/chatgpt-account-lifecycle.md#account-lifecycle). Upgrade old Desktop before Flower access.
+- Epoch 65. Require backend `default_fetch_source` in [provider search policies](../ai/model-web-search.md).
+- Epoch 67. Append new pins to [endpoint order](../ui/flower-thread-sidebar.md). Confirm only complete matching changed ranks and revisions.
+- Epoch 71. [Gateway status](../gateway/gateway-desktop-interactions.md) exposes collections only. Separate durable joining/joined/removal from per-attachment controller phases. Stopped Runtime cannot report connected.
 
 # Boundaries
 
-Portal control-channel fences protect Provider authorization. Gateway attachment versions fence only their corresponding attachment and transport authority. The Runtime Service has no hidden v1 lifecycle-owner fallback and does not require a Gateway endpoint, pairing, or operation store to start.
+Portal fences Provider authorization. Gateway versions fence only their attachment and transport. Gateway neither manages Runtime lifecycle nor supplies startup prerequisites. No v1 lifecycle fallback.
 
 # Evidence
 

@@ -12,33 +12,33 @@ Published Floe owns canvas composition and generic input mechanics; Redeven supp
 # Contract
 
 ## Composition
-Published matte palettes own canvas/widget/header/selection colors. Product adapters add no palette, preview or drag engine; adjacent-node changes retain responsive actions. Dark canvas has a 0.21 OKLCH lightness floor: Porcelain Dark uses #181819 around #0C0C0D body, including overview zoom; headers/borders/shadows/grid/light canvases retain palette/geometry.
+Use published matte palette and drag/preview mechanics. Preserve responsive actions on sibling changes. Dark canvas floor is 0.21 OKLCH lightness. Use #181819 around #0C0C0D Porcelain Dark body through overview zoom. Preserve header, border, shadow, grid and light canvas geometry/colors.
 
 Existing layouts, including intentionally empty advanced revisions, never reseed. Published controls own placeholders; locale changes update copy.
 
 `workbench_layout_runtime` v6 added sticky-note titles. Schema v7 atomically updates saved App widget types, identity fields and replay events. Widget IDs, geometry, revisions and event order survive restart. Conflicting identity rolls back; layout grants no execution authority.
 
 ## Input ownership
-Exported local-scroll viewport props declare `data-floe-canvas-wheel-interactive="true"` and a local-scroll role. Text-selection markers are separate and grant no wheel ownership unless combined with those props. Selected-widget boundaries guard canvas zoom. Image fit/actual-size reset deterministically; Ctrl/Cmd-wheel and keyboard `+`, `-`, `0`, `1` stay image-viewport scoped.
+Local-scroll props expose `data-floe-canvas-wheel-interactive="true"` and role. Text-selection markers alone confer no wheel access. Guard canvas zoom by selected widget. Scope deterministic image fit/actual size, Ctrl/Cmd-wheel and keyboard `+`, `-`, `0`, `1` to image viewport.
 
 ## Surface lifetime
 
-The dense Workbench keeps its canvas cursor layer allocated between pans. While idle the layer passes pointer input to the underlying controls. The shared canvas owns pointer capture and the active grabbing cursor.
+Keep dense canvas cursor layer allocated and pointer-transparent between pans. Shared canvas owns capture and grabbing cursor.
 
-Keep widget identity through selection/loading/recovery. Floe owns Dock focus/sort; [navigation placement](activity-navigation-restoration.md) owns pins and window retention. Selected terminals own wheel without focus; unselected terminals yield to canvas. Shared overlays make retained content inert. Only Activity activation focuses the Web Services address field. Keep focus changes local even with a large hidden canvas. For descendant rules, use separate hover and `:focus-within` selectors. Nesting `:focus-within` inside `:is()` or `:not()` on the ancestor makes WebKit revisit retained subtrees.
+Preserve widgets through selection/load/recovery. Floe owns Dock focus/sort, [navigation placement](activity-navigation-restoration.md) pins and windows. Selected terminals own wheel even unfocused. Others yield to canvas. Overlays disable retained content. Only Activity activation focuses Web Services address. Keep focus local. Separate hover and `:focus-within` selectors to avoid WebKit traversing hidden trees for ancestor `:is()` or `:not()`.
 
-Files and Preview use Floe's compact projection below 100% zoom. Their retained documents keep world-space dimensions while their outer frames follow the displayed size and position. Isolate document paint and layout. Round observed breadcrumb widths to CSS pixels. Offscreen Monitoring keeps authorized sampling/history. Panning never suspends Flower, changes transcript or clears draft. Respect Floe drag motion. Unselected widgets show new text immediately at full contrast; selection restores reveal for future text. Limit styling to affected elements.
+Below 100% zoom project Files/Preview via Floe compact frames at display geometry around isolated world-size documents. Round breadcrumb widths to CSS pixels. Keep authorized Monitoring samples/history offscreen. Preserve Flower transcript/draft and operation during pan. Respect Floe drag motion. Show new text immediately at full contrast until selected. Reveal future text locally after selection.
 
 [Page loading](page-loading-continuity.md#page-continuity) owns per-widget Suspense; [companion](flower-activity-companion.md#companion) owns Flower placement. Never pre-mount inactive features or eagerly start providers.
 
 ## Integration boundary
-Projected widgets use the shared floating layer, never handmade viewport-to-surface coordinates or incidental DOM to infer canvas/input/recovery/focus/overlay ownership. Published Floeterm and floe-webapp own generic mechanisms.
+Use shared floating layers. Never infer ownership from incidental DOM or convert projected coordinates manually. Floeterm and floe-webapp supply shared mechanics.
 
 # Boundaries
 
-Published Floe owns composition editing/floating mechanics. [Database migrations](../architecture/database-schema-migrations.md) owns atomicity, incompatible-schema rejection and startup failure; users never delete layouts to upgrade.
+[Database migrations](../architecture/database-schema-migrations.md) owns atomic startup validation and rejection without user deletion.
 
-Lazy loading cannot weaken permissions, restoration, input or recovery. Only shell recovery snapshots may suspend the Workbench interaction tree. After terminal failure the retained canvas has no read/write interaction until a new Desktop session opens.
+Preserve access, restoration, input and recovery through lazy load. Only shell recovery snapshots may suspend Workbench. Terminal failure disables retained canvas until new Desktop session.
 
 # Evidence
 

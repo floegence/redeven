@@ -7,18 +7,18 @@ reviewed_at: "2026-11-08"
 ---
 # Summary
 
-Redeven owns sharing preference/reset; Floe Native Apps owns OS consent/private recovery. This user Portal path is separate from SSH system-service deployment. [Feature access](host-applications.md#feature-access) is independent of OS consent and approval reuse. Pause/remove revokes desktop sessions and fences admission without changing application access or shared grants. Remove clears Redeven desktop preferences; later capability reads cannot reenable it.
+Redeven manages sharing preferences and reset. Floe Native Apps owns OS consent and private recovery. [Feature access](host-applications.md#feature-access) is independent of both. User Portal sharing and SSH system-service deployment use separate authorization paths.
 
 # Contract
 
-- Compatible preference `remote_desktop.unattended` controls both creation and connection; renderer cannot override it. Audit only action/outcome.
-- Readiness (`ready`, `locked`, `session_unavailable`) is independent of authorization: `unsupported` allows temporary sharing; `needs_consent` has no usable credential; `saved` permits an attempt; `restoring` is pending; `revoked` requires positive OS evidence; `unknown` allows a fresh request after uncertainty.
+- `remote_desktop.unattended` governs creation and connection without renderer override. Audit action/outcome only. Pause/remove bars admission and revokes desktop sessions, preserving applications and shared grants. Removal clears preferences. Reads cannot reactivate.
+- Separate readiness (`ready`, `locked`, `session_unavailable`) from approval. `unsupported` allows temporary use, `needs_consent` lacks credentials, `saved` allows attempts, `restoring` waits, `revoked` needs OS proof and `unknown` permits fresh requests.
 - Upstream validates credential-directory/file owner, restrictive modes, regular-file type, schema and bounded content. Retain uncertain single-use credentials without indefinite replay.
-- SSH status/creation select installed service and never fall back to Portal after preparation/authentication failure. Local Portal/macOS permission flows remain separate.
+- SSH status and creation require installed service. No Portal fallback after preparation/auth failure. Keep local Portal and macOS flows separate.
 
 # Boundaries
 
-Approval reuse does not start Runtime, install/elevate, bypass lock screens or grant login. [Session ownership](remote-desktop.md) revokes input, clipboard, audio and painted authority on closure/invalid media; old generations cannot transfer it.
+Reuse grants no startup, install, elevation, unlock or login. [Sessions](remote-desktop.md) revoke input, clipboard, audio and paint on closure or invalid media across generations.
 
 # Evidence
 

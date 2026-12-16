@@ -12,21 +12,21 @@ Navigation selects synchronously, paints intent, commits target visibility, then
 # Contract
 
 ## Mechanism
-Initialization, persisted restoration, permission correction, automatic open and recovery use synchronous canonical commitment such as `commitNow()`. Genuinely blocking operations keep their dedicated presentation.
+Commit synchronously via `commitNow()` or equivalent on initialization, restore, permission correction, automatic open and recovery. Preserve blocking presentations.
 
 ## Activity and retained content
-Activity uses Shell UI-first mode and after-paint activation. Files preserves hidden virtual-grid measurements, usable width/range/scroll. Flower keeps the previous transcript during cold selection and replaces it only when the latest destination is ready.
+Activity uses Shell UI-first activation after paint. Retain hidden Files grid measurements, width, range and scroll. Keep current Flower transcript until latest cold selection is ready.
 
-Pinned Activity plugin documents mount lazily into Floe retained panels in the Activity viewport. Switching away hides them from paint, input and accessibility without collapsing their layout or moving an iframe. Plugin presentation follows the committed foreground page immediately; Settings, plugin management and blocking recovery withdraw interaction without disposing the document. Admission, revocation and explicit retirement remain with the plugin host. File listings stay in the ordinary keep-alive stack, outside layout when hidden.
+Mount pinned Apps lazily in Floe retained Activity panels. Follow foreground commit immediately. Hide paint, input and accessibility while preserving layout and iframe. Disable interaction under Settings, management or blocking recovery. Host owns admission, revocation and retirement. Keep hidden file listings mounted outside layout.
 
 ## Measurement
-Debug Console groups presentation events by surface/source. User interactions must avoid renderer tasks/frame gaps of 50 ms or more. Instrumentation flags intent at 32 ms and content at 100 ms; focused performance/browser gates enforce distributions and long-task limits.
+Group Debug Console events by surface/source. Keep renderer tasks/frame gaps <50 ms during input. Flag intent at 32 ms and content at 100 ms. Browser/performance checks enforce distributions and long-task limits.
 
 # Boundaries
 
-UI-first scheduling is not permission to duplicate canonical state or create a second business model.
+Keep business state canonical.
 
-Explicit environment replacement, permission-root replacement, connection recovery, resource-pressure policy already owned by the relevant subsystem, and user-requested closure may establish separate lifecycle boundaries; a navigation click alone may not.
+Environment or permission-root replacement, recovery, resource pressure policy and explicit closure may retire owners. Navigation alone retains them.
 
 # Evidence
 

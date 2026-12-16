@@ -8,11 +8,11 @@ reviewed_at: "2026-11-03"
 ---
 # Summary
 
-These observations qualify specific models, builds and platforms, not general Computer Use reliability. Keep original failures distinct from corrected assertions and later runs. The configured deepseek-flash/Flash1017 alias does not identify remote weights; only canonical receipts and independent effects establish execution.
+Retain provider failures alongside corrected assertions and later runs. The deepseek-flash/Flash1017 alias cannot identify remote weights. Qualify only observed models, builds and platforms using canonical receipts and independently verified effects. Keep account bytes private.
 
 # Contract
 
-Use the current [qualification contract](computer-use-qualification.md). Account bytes stay private; Git retains the run history. Never extrapolate browser results to arbitrary native applications.
+Apply [qualification](computer-use-qualification.md) and retain runs in Git.
 
 # Evidence
 
@@ -23,4 +23,4 @@ Use the current [qualification contract](computer-use-qualification.md). Account
 
 # Boundaries
 
-Carrier tests cover refs, frames and partial effects, not Linux, multimonitor or combined Desktop/Native Messaging/Service. Emulated scale is not zoom; debugger detach is not focus loss. No paired performance claim. Product/private/connected runners: `checkDesktopComputerStage`, `checkDesktopPrivateComputer`, `checkDesktopSystemBrowser`. See [qualification history](computer-use-qualification-evidence.md).
+Carrier evidence covers refs, frames and partial effects. Exclude Linux, multimonitor, combined Desktop/Native Messaging/Service and paired performance. Distinguish scale from zoom and detach from focus loss. [History](computer-use-qualification-evidence.md) covers `checkDesktopComputerStage`, `checkDesktopPrivateComputer` and `checkDesktopSystemBrowser`.

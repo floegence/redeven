@@ -13,7 +13,7 @@ Floret owns provider history/rendering lineage; host supplies models/prompts/pol
 
 ## Tool argument ownership
 
-Floret validates/corrects schemas. Desktop Model Source RPC v8 preserves nonempty args_json including malformed and non-object values. Reject v7 and earlier before streaming. The executor validates the selected route's hosted capabilities, preserves authorized definitions and native replay input, and disables execution during [compaction](model-context-usage-and-compaction.md#foreground-summary). Object adapters retain args,dual authority fails. Missing ID/args/incomplete stream=transport failure. Canonical rejection/paired feedback unchanged,no host repair/Activity;only valid call authorizes/questions/executes. Exhaustion retains effects/explicit Retry. [Names](tool-permission-runtime.md) shared across provider/execution/history,no alias/prompt rewrite.
+Floret validates and corrects schemas. Desktop Model Source RPC v8 retains malformed or non-object nonempty args_json. Reject older peers before streaming. Check hosted support, retain authorized definitions/native input and disable execution for [compaction](model-context-usage-and-compaction.md#foreground-summary). Object adapters retain args. Reject dual authority. Missing ID/args or incomplete stream fails transport. Keep canonical rejection/paired feedback without host repair or Activity. Only valid calls reach authorization/questions/execution. Preserve effects for explicit Retry on exhaustion. Share [names](tool-permission-runtime.md) across wire/execution/history without aliases or prompt rewrites.
 
 ## Responses
 
@@ -39,7 +39,7 @@ Upstream upload/validation/expiring reuse/accounting/replay. Official explicit H
 
 ## Google Gemini
 
-Use Floret's native Google Interactions gateway at `<Google API root>/interactions`, with `x-goog-api-key`, `store=false`, streaming enabled, and cache control off. The default root is `/v1beta`; normalize only the exact released Google `/v1beta/openai` root to `/v1beta`, preserving custom roots. Native signed thought steps and function call/result IDs stay in Floret's opaque state and replay against canonical history; local tools remain local. Resolve authorized attachments during preparation and never expose host resource references in the request. Reject unsupported sampling, response-format, cache, and hosted-search controls instead of silently omitting them. Legacy Gemini Chat signature state is discarded and canonical conversation history is replayed through Interactions.
+Stream Floret native `<Google API root>/interactions` via `x-goog-api-key` with `store=false` and cache control off. Default to `/v1beta`. Normalize only official `/v1beta/openai`. Preserve custom roots. Replay signed thoughts and function call/result IDs from opaque state against canonical history. Keep tools local. Resolve authorized attachments during preparation without exposing host refs. Reject unsupported sampling, format, cache and hosted search. Discard legacy Gemini Chat signatures and replay canonical history via Interactions.
 
 # Boundaries
 

@@ -7,33 +7,25 @@ reviewed_at: "2026-11-01"
 ---
 # Summary
 
-Windows11x64 runs Electron, not native Local/container Runtime. Register initialized Linux x64 WSL2 targets; manage only exact distro/user Runtime. Missing/old/uninitialized targets or broken commands/packages/Bridge need visible explicit recovery. UI recovery copy may show Microsoft WSL commands for the user to run.
+Windows 11 x64 runs Electron with initialized Linux x64 WSL2 targets. Manage Runtime by exact distro and user. Offer explicit recovery for missing, old or uninitialized targets and command, package or Bridge errors. Users may run suggested Microsoft WSL commands.
 
 # Contract
 
 ## Discovery and registration
-The main process publishes one immutable platform-capability snapshot. Renderer surfaces consume it and never infer the host operating system.
+Main publishes immutable platform capabilities. Renderers consume them without OS inference.
 
 ## Linux Runtime lifecycle
-WSL and SSH host operations consume the same managed-Linux probe, uploaded install, atomic activation, startup report, inventory, exact stop, and verification scripts.
-
-Runtime installs under the Linux user's home-backed `~/.redeven`, never under `/mnt`, and does not require `systemd`.
-
-Only the Environment Stop action stops it.
+Share SSH managed-Linux probe, upload, install, atomic activation, startup report, inventory, exact stop and verification scripts. Install in Linux home `~/.redeven` outside `/mnt`, independent of `systemd`. Only Environment Stop stops Runtime.
 
 ## Private Bridge and failure behavior
-`desktop-bridge` remains a foreground `wsl.exe` child carrying the shared `redeven-desktop-placement-h2/1` HTTP/2 session over private standard input and output.
-
-Multiple registered distributions have independent target ids, processes, Bridges, update state, and lifecycle coordinator keys.
+Foreground `wsl.exe` child `desktop-bridge` carries `redeven-desktop-placement-h2/1` via private HTTP/2 stdio. Isolate IDs, processes, Bridges, update state and lifecycle keys per distro.
 
 ## Package and update boundary
-The Windows Desktop bundle uses `managed_wsl_archive` and contains one verified `redeven_linux_amd64.tar.gz`; it must not contain or execute `redeven.exe`.
-
-Public Windows assets remain forbidden until Authenticode signing, signed NSIS update metadata, signing receipts, and a real signed n-1 to n update are enabled together.
+Bundle one verified `redeven_linux_amd64.tar.gz` via `managed_wsl_archive`. Never ship or run `redeven.exe`. Public Windows assets require Authenticode, signed NSIS update metadata, signing receipts and real signed n-1 to n update.
 
 # Boundaries
 
-Windows and WSL 2 remain separate authorities. No boundary may be hidden by a native Windows Runtime, SSH-shaped WSL compatibility path, public port, localhost-forwarding dependency, system service, or second lifecycle state machine.
+Keep Windows/WSL2 authority separate. Exclude native or container Windows Runtime, SSH emulation, public ports, localhost forwarding dependencies, system services and parallel lifecycle state.
 
 # Evidence
 

@@ -7,40 +7,42 @@ reviewed_at: "2026-11-09"
 ---
 # Summary
 
-Container operations bind exact engine/endpoint/resource. Public terminal taxonomy distinguishes storage, registry availability, rate limit, missing and denied; UI maps known codes to localized guidance with durable timeline. Uncertain admission retains its exact request identity without replay. Exact operation identity survives reconnect; closing a view never cancels admitted work.
+Bind operations to exact engine, endpoint and resource. Distinguish storage, registry availability, rate limit, missing and denied errors with localized guidance and durable history. Preserve request and operation identity through uncertainty and reconnect. View closure never cancels work.
 
 # Contract
 
 ## Operation ownership
 ### Admission and serialization
-Key by engine, opaque endpoint ID, kind and canonical identity. Reused request ID with changed hashes conflicts, never creates another operation.
+Key by engine, opaque endpoint ID, kind and canonical identity. Reject changed hashes under reused request ID.
 
 ### Exact recovery
-Read exact operation ID or read-only by-request/<request_id>, independent of recent-list limits. Absence remains uncertain while admission may be in flight; never replay. Container-Operation-Admission: rejected is valid only before operation storage, not a storage-boundary failure.
+Read exact ID or `by-request/<request_id>` beyond recent lists. Missing may mean pending. Never replay. `Container-Operation-Admission: rejected` applies only before storage, excluding storage failures.
 
 ### Execution, cancellation, and events
-Service context spans queue through reconciliation. Only explicit API cancels; closing UI/streams/browser does not. Unknown codes use localized generic failure; raw code/message remain diagnostics. Timeout acknowledges possibly running host work. Desktop setup/startup directs to native app plus status revalidation. Service history uses actual transitions, no generic stages/percentage.
+Service context spans queue to reconciliation. Only explicit API cancels. Unknown codes show generic localized failure with raw diagnostics. Timeout allows ongoing host work. Direct Desktop setup/start issues to native app and status recheck. Show actual transitions without percentages.
 
 ### Authoritative terminal observation
-After execution, reload exact endpoint resource/bounded inventory; presence/absence never authorizes replay.
+Reload exact resource or bounded inventory after execution. Neither presence nor absence permits replay.
 
 ### UI observation
-Shell owns pending admissions, concurrent streams and settlement invalidation; Settings/inventory own presentation only. Ambiguous submission retains exact request and blocks duplicates while background reads reconcile. Disposal never cancels admitted work; same-owner reconnect retains history, authentication/environment change retires observers. Fence requests/events by runtime/endpoint/view/generation; stale inventory cannot regress operations. Mobile/desktop share state/cancel authority. Card owns live lifecycle; history is secondary. Terminal polls refresh service/Runtime even after stream loss. Portaled drawer owns responsive container/scroll: sidebar on desktop, horizontal history above narrow details. Stable IDs/pressed rows preserve focus/detail DOM. Separate identity, cancel, duration/current health and timeline; active final step stays pending.
+Shell owns admissions, concurrent streams and invalidation. Settings/inventory observe. While uncertain block duplicates and reconcile exact request in background. Preserve history across same-owner reconnect. Retire on auth/Environment change. Fence by runtime, endpoint, view and generation against stale events and reads. Share cancel/state across layouts. Terminal polls refresh service/Runtime despite stream loss.
+
+Cards show live progress. Portaled drawer owns scroll. Place history beside detail or horizontally above narrow detail. Stable pressed rows and IDs retain focus and detail DOM. Separate identity, cancel, duration, health and timeline. Keep active final step pending.
 
 ## Engine execution
 Observe Docker/Podman independently; never probe inactive contexts or change global selection.
 
 ### Execution ownership
 Every operation revalidates exact endpoint/resource; observation error is never empty project or successful removal.
-
+Revalidate endpoint/resource each time. Observation errors cannot prove emptiness or removal.
 ### Image pull observation
-Preserve CLI endpoint/credential helpers. Unix dedicated pull supplies terminal output and continuously reads both streams with bounded lines/control stripping; ordinary runners unchanged. Windows reports only actual combined-pipe counters. Cancellation stops owned process group; never replay executed pull through nonstreaming fallback.
+Keep CLI endpoint and credential helpers. Unix dedicated pulls use terminal output and drain both streams continuously with bounded, control-stripped lines. Leave ordinary runners alone. Windows uses observed combined-pipe counters. Cancel owned process group. Never replay via fallback.
 
-Sum observed compressed-download counters even with unknown layers. Total stays unknown until every noncached layer reports it; cached contributes zero, extraction never replaces download and completed download is not completed extraction. Suppress unchanged redraws. Preserve bounded trailing error evidence, including containerd unresolved-reference missing errors.
+Sum observed compressed downloads. Wait for all uncached totals. Cached adds zero. Track extraction separately. Suppress unchanged redraws. Bound trailing errors including containerd unresolved-reference misses.
 
 # Boundaries
 
-DB is evidence, not queue/replay journal. UI observes lifecycle; restart read-only reconciliation marks active work interrupted, never success/retry. [Native authority](container-resources-capability.md#authority) owns redaction/permissions. Endpoints stay internal and resolve freshly before operations; unsupported methods fail explicitly.
+Persist evidence only. Restart reconciles read-only and marks active work interrupted. Resolve internal endpoints afresh. Reject unsupported methods explicitly. [Native authority](container-resources-capability.md#authority) governs redaction and permission.
 
 # Evidence
 

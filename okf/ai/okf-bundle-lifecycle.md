@@ -12,23 +12,23 @@ Redeven builds its embedded OKF bundle from curated source files under the top-l
 # Contract
 
 ## Mechanism
-`build_assets.sh` calls `build_okf_bundle.sh`; `cmd/okf-bundle` deterministically generates bundle, manifest and checksum from explicit roots. Embed structured Summary, Contract, Boundaries and full Evidence; for [default/explicit reads](okf-search-tool.md#tool-workflow) use the tool contract. Evidence counts toward source, not contract/body length.
+`build_assets.sh` invokes `build_okf_bundle.sh`. `cmd/okf-bundle` emits deterministic bundle, manifest and checksum from explicit roots. Embed Summary, Contract, Boundaries and full Evidence per [read rules](okf-search-tool.md#tool-workflow). Evidence counts toward source only.
 
 ## Quality gates
-Report mode flags layout, index, summaries, evidence, duplication, lifecycle and budget. Final integration checks source integrity, strict content quality, then generated bundle consistency. Strict rejects structural/integrity failures, overdue reviews and totals above the hard cap.
+Report layout, index, summaries, evidence, duplicates, lifecycle and budget. Final integration requires source integrity, strict quality and bundle verification in order.
 
 ## Source budget
-Count Unicode after CRLF→LF over authored Markdown including index/log, excluding dist. Report total, remaining and category usage. Above 900,000 warns; above 1,000,000 fails strict. At exactly 1,000,000 the validator accepts the count, but repository policy already requires a separate review and reduction to ≤900,000 before integration.
+Count Unicode after CRLF→LF across Markdown including index/log, excluding dist. Report totals, remaining and categories. Warn above 900,000. Strict fails above 1,000,000. At or above 1,000,000 require separate review and reduction to ≤900,000 before integration.
 
 ## Review and log lifecycle
-Require `lifecycle` and `reviewed_at`: contract 180 days, active evidence 90, retained history 365 plus `retention_reason`. Invalid/overdue metadata warns in report, fails strict. Revalidate, consolidate or remove; expiry alone never deletes. After moving durable knowledge to its concept, retain only compact updates from the past 30 days in `log.md`.
+Invalid/overdue `lifecycle` or `reviewed_at` warns in reports and fails strict. Review contracts every 180 days, active evidence 90, retained history 365 with `retention_reason`. Revalidate, consolidate or remove deliberately. Move durable facts into concepts. Limit `log.md` to compact 30-day updates.
 
 ## Index and retention
-Index categories and concept links; derive summaries from `# Summary`. Prefer existing concepts. Keep decision-relevant history and counterevidence; Git retains obsolete detail.
+Index categories and concepts. Derive summaries from `# Summary`. Consolidate decisions and counterevidence in existing concepts. Leave obsolete detail to Git.
 
 # Boundaries
 
-Author only Markdown source, never dist. Generated outputs verify it. No concept length exception waives structure, lifecycle or corpus limits.
+Author Markdown only. Length exceptions preserve structure, lifecycle and corpus limits.
 
 # Evidence
 

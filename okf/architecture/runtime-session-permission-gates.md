@@ -12,13 +12,13 @@ Runtime validates session metadata and supported app/channel pairs before inters
 # Contract
 
 ## Mechanism
-When `grant_server` arrives on the control channel, the runtime checks the channel id, endpoint id, and `floe_app`, resolves the local cap via `PermissionPolicy.ResolveCap`, intersects that cap with the declared read/write/execute grant, writes the clamped flags back into the session snapshot, and refuses Code App or Port Forward sessions that do not satisfy stricter runtime-side requirements.
+On control `grant_server` verify channel ID, endpoint ID and `floe_app`. Intersect declared RWX with `PermissionPolicy.ResolveCap` and store effective flags. Reject Code App or Port Forward sessions below stricter local requirements.
 
-Resource sampling, cached presentation, network accounting, and recovery are owned by the [runtime system monitoring contract](runtime-system-monitoring.md).
+[System monitoring](runtime-system-monitoring.md) owns sampling, cache, accounting and recovery.
 
 # Boundaries
 
-Browser or UI-side permission claims remain non-authoritative. This concept only holds while the runtime continues enforcing local caps plus per-app validation before `runDataSession` starts.
+Apply caps and per-app checks before `runDataSession` regardless of UI claims.
 
 # Evidence
 

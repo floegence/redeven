@@ -12,23 +12,17 @@ Apps own execution; Redeven owns authorized lifecycle/native identity/launch rec
 # Contract
 
 ## Independent execution
-Host launches in its own session and process group. The foreground start contract remains: templates must not double-fork, background the application, or retain a permanent wrapper.
+Run foreground in a dedicated session/process group. Forbid double forks, backgrounding and permanent wrappers.
 
 ## Native identity and recovery
-The `host:v3` identity binds service ID, launch nonce, PID, and a digest of native facts:
-
-New identities never use formatted dates, timezone, command text, or `kern.boottime`.
-
-An old process's inherited output descriptors cannot be replaced externally; independent output handling takes effect on its next explicit restart.
+`host:v3` binds service ID, nonce, PID and native digest, excluding formatted dates, timezone, commands and `kern.boottime`. Only explicit restart replaces inherited output descriptors.
 
 ## Opening and presentation
-Host supplies verified native launch identity and executes only the applied authorized hooks through the common [managed opening contract](managed-web-service-opening.md). The driver stores only launch facts and after-start hook completion, never executable snapshots or a second entrance cache. Preparation follows healthy startup and can be retried without stopping the application.
+After healthy startup, [prepare](managed-web-service-opening.md) with verified launch identity and applied authorized hooks. Retry independently. Store only launch facts and after-start completion.
 
 # Boundaries
 
-Endpoint reachability is checked separately from process identity.
-
-Imported Host templates receive `REDEVEN_TEMPLATE_DIR` pointing to the active original source directory for helper files; [Git source review](managed-web-service-templates.md#github-sources) prevents replacement during associated service operations and opening hooks.
+Check endpoint separately. Imported templates get the active original as `REDEVEN_TEMPLATE_DIR`. [Git review](managed-web-service-templates.md#github-sources) protects it during operations and opening.
 
 # Evidence
 

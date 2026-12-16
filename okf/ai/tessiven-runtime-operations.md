@@ -7,33 +7,35 @@ reviewed_at: "2026-11-08"
 ---
 # Summary
 
-Canvas-owned Flower conversations map authorized facts to canonical Tessiven versions and exact resource operations. Discovery starts nothing. `tessiven_manage_instance open` prepares entrance information/hooks only for the running bound service; it neither launches a browser nor starts a stopped service. Original managers retain effect/recovery authority.
+Canvas-owned Flower conversations bind Tessiven versions to exact resources. Discovery starts nothing. `tessiven_manage_instance open` prepares entrance information/hooks for a running bound service without browser or service launch. Original managers own effects and recovery.
 
 # Contract
 
 ## Conversation scope
 
-Only canvas-owned conversations/children discover Tessiven tools and redeven-tessiven guidance; ordinary/plugin turns and canvas references alone do not. Published Floret registry/context suffices,no replacement API/journal migration. New turns/Goals carry create.tessiven_canvas_id/new_thread; validate/record ownership before settings/provider. Retries retain owner,ordinary roots cannot be adopted. Canvas has many conversations/one active flower_thread_id. Create/Goal/fork/explicit selection activates only when prior root/descendants have no running/input/approval/queue/noninherited host work. Children cannot become roots.
+Restrict Tessiven tools and redeven-tessiven guidance to canvas-owned roots/children regardless of references. Use published Floret registry/context without migration. Validate and record create.tessiven_canvas_id/new_thread before settings/provider on new turns and Goals. Retry preserves owner. Never adopt ordinary roots.
 
-One cancellation-aware canvas gate orders activation with send/retry/Goal/compaction/interaction/queue/child admission. Factory rechecks root for automatic/restart/prebuilt children; inactive dispatch and busy activation return409 before provider. Goal save alone does not run. Floret alone owns lifecycle; no parallel ledger. Exclude scoped threads from ordinary lists/live summaries/queries/references while retaining authorized direct UI reads.
+One active flower_thread_id per canvas. Create, Goal, fork and selection activate only after prior root and descendants clear running work, input, approvals, queue and noninherited host work. Exclude children as roots. Saving Goal alone starts nothing.
+
+Serialize activation with send, retry, Goal, compaction, interaction, queue and child admission through one cancellable canvas gate. Factory rechecks root for automatic, restart and prebuilt children. Return 409 before provider for inactive dispatch or busy activation. Floret owns lifecycle. Exclude scoped threads from ordinary lists, live summaries, queries and references. Allow authorized direct reads.
 
 ## Runtime operations
 
-Use `GET /_redeven_proxy/api/tessiven/runtimes` for availability/paths; `POST .../inspect|actions` for exact status, public diagnostics, original operation or authorized connect/start/stop/restart/update. Resource tools retain version/instance/identity. Query `operation_id` with `inspect action=operation`; missing ID is not permission to retry. A ref grants nothing; generation change/revoke stops input.
+`GET /_redeven_proxy/api/tessiven/runtimes` reports availability/paths. `POST .../inspect|actions` returns exact status, public diagnostics or original operation and supports authorized connect/start/stop/restart/update. Bind version, instance and identity. Use `inspect action=operation` with `operation_id`. Missing IDs never authorize retry. Refs grant nothing. Fence input on revocation or generation change.
 
-Only authenticated Desktop private control registers native sources, never services/CodeSpace/frames/workers. Reject ambiguity. Connect reuses saved config/leases, not arbitrary URLs, other Runtimes or lifecycle actions. Replacement retires transport without local fallback. Use saved direct placement and [Desktop lifecycle](../desktop/desktop-runtime-process-lifecycle.md#process-lifecycle); model cannot select release/download. Inspect uncertain connection with original owner.
+Require authenticated Desktop private control for unambiguous native registration. Connect only via saved config/leases for that Runtime without lifecycle changes. Retire replaced transport without fallback. Use saved direct placement and [Desktop lifecycle](../desktop/desktop-runtime-process-lifecycle.md#process-lifecycle). Model cannot select release/download. Inspect uncertainty with original owner.
 
 ## Flower document tools
 
-Canonical schema/list/read/validate/save-complete-version/inspect/exact execution retain existing permissions/approval. Missing/noncurrent/unauthorized Runtime returns structured unavailable without binding; unknown mutation blocks another until original manager inspection. No new SDK/queue/database writer.
+Keep permissions and approvals for schema/list/read/validate/full-version save/inspect/exact execution. Missing, stale or unauthorized Runtime returns structured unavailable without binding. Block further mutation pending manager inspection of unknown outcome. No parallel SDK, queue or writer.
 
 ## Exact resources and partial inventory
 
-Inspect/log/operation may use direct binding without canvas/library; manual port forward is address only. Never infer managed service from name/inventory. Canvas resolution is immutable; inspect managed resource by exact ID. Project non-secret description/deployment/template/workspace/port/release, not settings/session URLs. Partial list retains confirmed results and scoped issues. Unavailable is not empty; not-installed engine needs no read. No target substitution or implicit canvas discovery.
+Inspect/log/operation can bind directly without canvas/library. Manual forwards supply addresses only. Never infer management, discover canvases implicitly or substitute targets. Bind canvas immutably and inspect exact IDs. Show nonsecret description, deployment, template, workspace, port and release. Exclude settings/session URLs. Keep confirmed entries and scoped errors. Distinguish unavailable from empty. Skip absent engine reads.
 
 # Boundaries
 
-UI and Flower share service; Runtime dialog belongs to loaded canvas without navigation suspension. Gatewayv6/DSL/database lineages unchanged. Native owner handles explicit connection; unmanaged resources permit inspection/explanation only.
+UI and Flower share service. Loaded canvas owns Runtime dialog without suspending navigation. Preserve Gateway v6, DSL and DB lineages. Native owner connects explicitly. Only inspect/explain unmanaged resources.
 
 # Evidence
 

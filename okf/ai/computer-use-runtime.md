@@ -13,20 +13,18 @@ ComputerUseRuntime owns targets, resources, control and script processes; Floret
 
 ## Live observation
 
-Control owns transient display facts for its thread, turn and run. Public admission checks ownership and thread access without waiting for input. Samples reauthorize and try the gate once. Private access requires a pending interaction. Loss, switch or release stops all target samplers.
+Scope transient display facts to thread/turn/run. Verify public ownership and access independently of input. Private access needs pending interaction. Stop sampling on loss, switch or release.
 
-Unread frames block capture. Busy input or confirmed read invalidation skips a sample with rate-limited status. Unknown errors stop viewing. Public FPS revisions reuse the sampler. Log counts, skips, invalidations and first-frame and peak capture latency only.
+Reauthorize and try the gate once per sample. Block on unread frames. Rate-limit skipped status for busy input or confirmed invalidation. Stop on unknown errors. Reuse sampler across public FPS revisions. Log only counts, skips, invalidations and first/peak latency.
 
 ## Execution
-computer_observe reads bounded semantics and optional images. In computer_exec, await ui.observe({emit:false}) returns full observation.nodes locally. full:true emits a snapshot instead of a diff. See [results](floret-redeven-adapter-and-projection.md) and [media](computer-use-media.md).
+`computer_observe` reads bounded semantics and optional images. In `computer_exec`, `await ui.observe({emit:false})` returns full `observation.nodes` locally. `full:true` emits a snapshot. See [results](floret-redeven-adapter-and-projection.md) and [media](computer-use-media.md).
 
-Each invocation uses its authorization snapshot. Opaque origins grant nothing. Selection identifies the target without reconfirming authorized work.
-
-[Browser](computer-use-browser.md) JSONL and Native Messaging protocol 6 cover managed profiles, CDP and local Chrome, Runtime pauses, explicit page selection, reveal, popups and confirmed progress on failed observation. Native capture excludes Desktop windows and never expands to the display on failure.
+Use invocation grants. Opaque origins grant nothing. Selection identifies without reapproval. [Browser](computer-use-browser.md) JSONL/Native Messaging protocol 6 covers managed, CDP and Chrome targets, pauses, page selection, reveal, popups and confirmed progress despite failed reads. Native capture excludes Desktop windows and display fallback.
 
 # Boundaries
 
-The [qualification contract](computer-use-qualification.md) owns acceptance and performance evidence. The paired managed-browser benchmark, complete Linux UI scope and macOS native fixtures pass their declared scopes; complete Desktop qualification and exact-main integration remain required for delivery.
+[Qualification](computer-use-qualification.md) scopes managed benchmarks, Linux UI and macOS fixtures separately from complete Desktop and exact-main gates.
 
 # Evidence
 

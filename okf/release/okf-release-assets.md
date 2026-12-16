@@ -12,11 +12,11 @@ Releases distribute OKF manifest and SHA256 verification assets alongside CLI/De
 # Contract
 
 ## Mechanism
-Build jobs copy the OKF verification files into per-platform package artifacts. The release job recollects them, includes them in `SHA256SUMS`, signs the checksum file with Cosign keyless OIDC, and uploads the OKF files as standalone GitHub Release assets.
+Build jobs stage verification files per platform. Release collects them into `SHA256SUMS`, signs with Cosign keyless OIDC and publishes standalone GitHub assets.
 
 # Boundaries
 
-Downstream verification relies on releases containing both the standalone OKF verification files and the signed aggregate checksum set.
+Verify standalone assets against the signed aggregate.
 
 # Evidence
 

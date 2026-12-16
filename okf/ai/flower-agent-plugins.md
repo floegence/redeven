@@ -7,55 +7,51 @@ reviewed_at: "2026-12-16"
 ---
 # Summary
 
-Flower loads environment-scoped Agent Plugins1.0.0 Skills/MCP, separate from native .redevplugin SDK/packages/market. Root plugin.json uses https://agent-plugins.org/schemas/1.0.0/plugin.schema.json, validated locally; diagnose unknown top-level fields,ignore foreign namespaces.
+Flower loads Environment-scoped Agent Plugins 1.0.0 Skills and MCP separately from native `.redevplugin` packages. Validate root `plugin.json` locally against https://agent-plugins.org/schemas/1.0.0/plugin.schema.json. Diagnose unknown top-level fields and ignore foreign namespaces.
 
 # Contract
 
 ## Format/ownership
-Redeven owns distribution/admission/state/credentials/UI; Floret dispatch/approval/effects/history/recovery; official MCP Go SDK wire/sessions. No copied dependencies or second lifecycle.
+Redeven manages distribution, admission, state, credentials and UI. Floret owns dispatch, approval, effects, history and recovery. Use official MCP Go SDK sessions.
 
-Immediate skills/<name>/SKILL.md children define Skills; mcp.json uses canonical matching schema. Isolate invalid entries; malformed MCP disables component type. stdio/Streamable HTTP supported; legacy SSE diagnosed/skipped. No hooks/commands/postinstall/private format interpretation.
+Read immediate `skills/<name>/SKILL.md` and canonical `mcp.json`. Isolate bad entries. Malformed MCP disables that component type. Support stdio and Streamable HTTP. Diagnose and skip legacy SSE. Ignore hooks, commands, postinstall and private formats.
 
-stdio executable token or ./ package path,never shell expression. Expand PLUGIN_ROOT snapshot/PLUGIN_DATA persistent path once in args/env/cwd; keep cwd contained,no ambient secrets. HTTP headers literal,generated auth/protocol wins,no redirects.
+Use a stdio executable token or `./` package path without shell syntax. Expand snapshot `PLUGIN_ROOT` and persistent `PLUGIN_DATA` once in args/env/cwd. Contain cwd and exclude ambient secrets. HTTP headers are literal. Generated auth/protocol wins. Reject redirects.
 
 ## Distribution
-Admins select readable local dirs,public GitHub repo/ref/path or explicit HTTPS catalogs. Freeze refs to commit receipts before bounded download; local dirs snapshot. Product catalog schema flower.agent_plugin_catalog.v1 has id/plugins{id,source{type:github,repository,ref,path}},outside Agent Plugins standard.
+Admins snapshot readable local directories or select public GitHub repo/ref/path directly or via opt-in HTTPS `flower.agent_plugin_catalog.v1` [catalogs](flower-plugin-catalogs.md). Pin refs in commit receipts before bounded download.
 
-The runtime bundles the official `cli-agents` Skill from `floegence/agent-plugins` commit `90528e8c87e162b7c8dac11df35e9d9c9f83014c`. Its manifest and `skills/cli-agents/SKILL.md` are embedded in the Redeven binary and verified against their recorded SHA-256 values in `internal/ai/agentplugins/official_test.go`. The official gallery reads these local bytes. An administrator can install the single Skill in one action, which stores and enables it through the existing manager. Listing, installation and updates use no network. A newer bundled version becomes available with a runtime release. No MCP component or external catalog is involved.
+The official gallery uses `builtin` only for `floegence/agent-plugins`, `plugins/cli-agents` at `90528e8c87e162b7c8dac11df35e9d9c9f83014c`. Runtime releases embed the manifest and `skills/cli-agents/SKILL.md`. List, install and update offline without MCP or catalogs. Read prior full commit IDs but normalize preparation to the shipped snapshot.
 
-The product `builtin` source is restricted to this repository and package path. Persisted full commit IDs keep earlier embedded installations readable, while prepare normalizes them to the snapshot shipped by the current runtime.
-
-Catalog only recommends GitHub; no local install/enable/credentials/execution/default market/address/auto-search. [Catalogs](flower-plugin-catalogs.md) owns opt-in metadata. ASCII HTTPS/valid ports only; reject private DNS targets,unsafe redirects,archive links/duplicates,Windows drive/stream paths. Count entries before extraction,max32 separators,pinned os.Root writes. Materialize contained local symlinks,reject escapes. Limits4096 entries,16MiB/file,128MiB package/archive,1MiB manifest/catalog.
+Require public DNS and ASCII HTTPS with valid ports. Reject unsafe redirects, archive links/duplicates and Windows drive/stream paths. Materialize only contained local symlinks. Pin `os.Root` writes. Count before extraction. Allow 4,096 entries, 32 separators, 16 MiB/file, 128 MiB/package or archive and 1 MiB/manifest or catalog.
 
 ## Review/state/recovery
-Preparation runs up to four workers for two minutes each and executes no commands. Manual installs default to disabled and require source and component review. The official Skill action explicitly installs and enables its single component. Updates require review. A changed MCP configuration clears its credentials. Every update clears discovery.
+Prepare with ≤4 workers, two minutes each, without executing commands. Review sources/components before manual install (disabled by default) and updates. The official admin action installs and enables its sole Skill. Updates clear discovery and changed MCP configs lose credentials.
 
-Under `<stateDir>/ai/agent-plugins/`, `registry.sqlite` owns installations, components and discovery with revision checks on writes. The database kind is `flower_agent_plugins`. Schema 1 → 2 adds MCP output schemas and 2 → 3 admits bundled sources. Both steps verify the previous format and preserve the payload. Older binaries reject schema 3 before decoding it. Future, unknown and drifted stores fail read-only preflight without mutation.
+`<stateDir>/ai/agent-plugins/registry.sqlite` (`flower_agent_plugins`) revision-checks installation, component and discovery writes. Verify and preserve payloads across 1→2 (MCP output schemas) and 2→3 (bundled sources). Read-only preflight rejects future, unknown or drifted stores before decoding unsupported versions.
 
-Packages under `packages/` use a SHA-256 digest over paths, executable bits and bytes. Staging directories use operation UUIDs. Retained data uses installation UUIDs.
+Hash paths, executable bits and bytes with SHA-256 under `packages/`. Key stages by operation UUID and retained data by installation UUID. Bind namespace/endpoint/user, request ID, reviewed digest and selection. Reject changed replay. Ready survives disconnect for 30 minutes. Restart fails interrupted preparation. Drain/cancel on shutdown and reclaim only unreferenced packages/stages. Conversation backup excludes extensions, config, data and credentials.
 
-Scope by namespace/endpoint/user; request ID+reviewed digest binds commit,changed-selection replay fails. Ready expires30min but resumes across disconnect; restart fails interrupted prep. Shutdown drains/cancels; cleanup only unreferenced packages/stages,never retained data. Conversation backup/restore omits extensions/config/data/credentials and creates no second manager.
+SecretsStore 6 retains schema 5 immutable write-only refs. Hide values in listings/audits. Replacement or clear invalidates discovery. `{}` clears and omission preserves. Uninstall retains data unless explicit permanent delete verifies UUID and pinned root. Use rooted stat/read/link and reject escaping replacements.
 
-SecretsStore schema 6 preserves immutable write-only references introduced in schema 5. Secret values stay out of listings and audits. Replace/clear invalidates discovery; empty object clears,omission preserves. Uninstall retains data unless explicit permanent delete validates UUID/pinned root; reject escaping replacement. Snapshot stat/read/link uses rooted handles.
-
-Explicit GitHub auto-check preference defaults enabled,<=once/6h,availability only. Apply repeats preparation/review; checks never download/apply/enable/execute.
+GitHub availability checks default on, at most once per six hours. Only explicit apply prepares packages for review.
 
 ## Projection/authority
-Chat/CLI `prepare` stages an explicit source, `status` reads its owner-bound receipt and `commit` binds the digest and selected component keys. `list` exposes configured catalog IDs; `catalog_fetch` may contact only the selected configured source. `plugin_set_enabled` uses installation revision without replacing the package. No agent-facing credential or trust-source mutation. [Extension entry points](../ui/flower-extensions.md) owns carrier/admission rules.
+Chat/CLI `prepare` stages explicit sources. `status` reads owner receipts and `commit` binds digest/component keys. `list` gives configured IDs for scoped `catalog_fetch`. `plugin_set_enabled` checks installation revision in place. Agents cannot change credentials or trusted sources. [Extension entry points](../ui/flower-extensions.md) defines admission.
 
-Use existing Skills/MCP managers,not copies. Skills bind plugin name/install UUID/name; MCP install/digest/component/revision/credential/schema. Reject namespaced standalone writes. Readers inspect; authenticated admins manage; stdio additionally write+execute.
+Use existing Skills/MCP managers. Bind Skills by plugin, installation UUID and name. Bind MCP by installation, digest, component, revision, credentials and schema. Reject namespaced standalone writes. Readers inspect. Authenticated admins manage. Stdio also requires write and execute.
 
-Every skill read/MCP call resolves authority and leases resource. Digest mismatch rejects; update/uninstall cannot retire leased install,disable blocks new dispatch immediately. Recheck MCP config after connect/before dispatch. Floret owns in-flight/unknown-effect semantics,no replay. Explicit checks discover tools without bypassing conversation permissions.
+Reauthorize and lease each read/call. Reject digest mismatch. Updates and uninstall respect leases. Disable blocks new dispatch immediately. Recheck MCP config after connect and before dispatch. Floret handles in-flight/unknown effects without replay. Discovery cannot bypass chat permissions.
 
 # Boundaries
 
-Snapshots/containment are not OS sandbox: enabled commands run as Runtime user. Native signed packages/markets unchanged. Private GitHub auth,OAuth onboarding,legacy SSE/external marketplace publishing excluded.
+Enabled commands run as the Runtime user. Exclude private GitHub auth, OAuth onboarding, legacy SSE and external publication.
 
 # Evidence
 
 - `internal/ai/agentplugins/`
-- `internal/ai/agentplugins/official_test.go` verifies the bundled hashes, offline updates and recovery. `internal/ai/agentplugins/store_test.go` verifies that upgrades from schemas 1 and 2 preserve installations.
+- `internal/ai/agentplugins/official_test.go` checks hashes, offline updates and recovery. `internal/ai/agentplugins/store_test.go` checks upgrades from 1 and 2.
 - Manifest SHA-256 `187750040e27fe69303761ea06848d7db9f6c65f70cbc1e3234d0b8f22d38aad`
 - Skill SHA-256 `770db46d6cdec0343c98daa707e1cc29e578266bb743746f6783c364be77c06b`.
 - `internal/ai/agent_plugin_integration_test.go`
-- `https://agent-plugins.org/specification`,canonical1.0.0 schemas reviewed October28,2026.
+- `https://agent-plugins.org/specification`, 1.0.0 schemas reviewed October 28, 2026.

@@ -7,26 +7,22 @@ reviewed_at: "2026-12-08"
 ---
 # Summary
 
-Redeven owns the compact host toolbar; macOS capture/Xpra own commands and sessions, Desktop supplies native geometry. It never sends server shutdown or force-kills the application. macOS quit retains its existing application-wide confirmation. The control is unavailable until its selected target has decoded pixels.
+Redeven renders the compact toolbar with native Desktop geometry. macOS capture and Xpra own commands and sessions. Require decoded target pixels before enabling the control. Preserve application-wide macOS quit confirmation. Never shut down the server or force-kill apps.
 
 # Contract
 
 ## Layout
-The first-party host-application bootstrap places its controls in one 32-pixel Desktop titlebar alongside platform-owned traffic lights or caption buttons. Empty header space drags the window when no toolbar popover is open. Buttons and popovers accept pointer input.
+Share one 32 px bar with native window controls. Empty space drags only with popovers closed. Buttons and popovers accept pointer input.
 
 ## Appearance and language
-The bootstrap consumes published Floe `standalone.css`: primitive sizing and fonts, all 26 shell presets, shared floating material and input focus rules. Local CSS owns only viewer layout and maps control states to upstream semantic tokens; it must not maintain a second light/dark palette.
-
-The inline assets add no request or connection wait.
+Inline Floe `standalone.css` for primitives, fonts, 26 shell presets, floating material and focus without extra requests or waiting. Local CSS maps viewer layout and states to published tokens.
 
 ## Backend commands
-The shared toolbar and picture-preset presentation do not own backend state. macOS retains native menu, window-generation, frame credit and capture-quality semantics.
-
-These distinct actions must not be collapsed into one destructive command.
+Separate backend actions from picture presets. Preserve native macOS menu, window generation, frame credit and capture quality.
 
 # Boundaries
 
-Toolbar presentation does not own the capture or Xpra session. Disconnection disables unavailable actions while preserving the window and existing retry path.
+On disconnect disable unavailable actions while retaining window and retry.
 
 # Evidence
 

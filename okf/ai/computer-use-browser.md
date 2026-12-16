@@ -7,24 +7,22 @@ reviewed_at: "2026-12-15"
 ---
 # Summary
 
-ComputerUseRuntime controls managed Chromium, explicit CDP and Chrome extension through one restricted executor. Explicit connection/tab creation selects the conversation target. Approval Required binds target and URL without saving origin permission.
+ComputerUseRuntime shares one restricted executor across managed Chromium, explicit CDP and the Chrome extension. Connecting or creating a tab selects the conversation target. Approval Required binds target and URL without persisting origin permission.
 
 # Contract
 
 ## Managed profiles
-Both carriers use /_redeven_proxy/api/browser/installation. Create the first default page on demand. Fail on loss of the selected page. Settings and inventory never launch.
+Both hosts use `/_redeven_proxy/api/browser/installation`. FloeBrowser owns one sandboxed Chromium group per profile with loopback Node CDP, profile-local basic storage and mock keychain. Start reuses ownership without selecting or creating pages. Create the default page on demand. Settings and inventory never launch. Fail on lost selection.
 
-Published FloeBrowser owns one sandboxed Chromium group per profile. Node uses loopback CDP. Use profile-local basic storage and mock keychain. Start reuses ownership without creating or selecting pages.
+Stage, publish, select and observe. Only the owning helper generation may undo failed selection with the private operation and initial document. Retain changed pages, downloads, popups and uncertain handoffs. Exclude legacy helpers, restored pages, extension and CDP from rollback. Report creation ID, failure stage and cleanup. Verify closure against complete native inventory. Never kill groups on rollback. Release only control at run end.
 
-Stage creation, publish, select, then observe. Only the owning helper generation with private operation and initial document can undo failed selection. Keep changed pages, downloads, popups and uncertain handoffs. No rollback for legacy helpers, restored pages, extension or CDP. Report creation ID, failure stage and cleanup separately. Closed requires absence from the complete native directory. Rollback never kills groups. Run end releases control only.
+Persist atomic receipts across restart, disable and recovery with invocation digest/nonce, generation, native ID and state. Omit URL/title. Keep ≤128 settled and block at 32 unresolved. Incomplete means unknown. Show available physical page/download counts. Explicit retention settles without input.
 
-Atomic receipts retain invocation digest/nonce, generation, native ID and state across restart, disable and recovery. Omit URLs/titles. Keep ≤128 settled records. Block creation at 32 unresolved. Incomplete stays unknown. Show available physical page/download counts. Explicit retention settles without input.
+Runtime owns running/idle/stopped/failed. Recheck downloads and control on Stop. Reject during tasks, actions, private control or viewing. Close pages, keep logins/downloads and revoke before unlock. Queued work cannot restart or replace pages.
 
-Runtime owns running/idle/stopped/failed. Stop closes pages, keeps logins/downloads and rechecks control/downloads. Reject during actions, tasks, private control or viewing. Revoke before unlock. Queued work cannot restart or replace pages.
+Probe each minute. Release after ten minutes without pages (including retained), downloads or owners. Ignore failed probes and passive reads for idle. Shutdown stops maintenance then owned groups by bounded graceful/TERM/KILL independent of helpers. Report failures.
 
-Probe every minute. Release after ten minutes without pages (including retained), downloads or owners. Ignore failed probes. Passive reads never reset idle. Shutdown stops maintenance then owned groups via bounded graceful/TERM/KILL independent of helpers. Report failures.
-
-Lock profiles for owner lifetime. Reclaim obsolete owners only by atomic cleanup receipts matching owner and process PID/birth, executable and profile. Never kill by name. Pre-receipt spawn and uncatchable kill without restart remain limits. Helper launch is fixture-only.
+Hold profile locks for owner lifetime. Reclaim obsolete owners only via atomic receipts matching owner and process PID/birth, executable and profile. Never kill by name. Pre-receipt spawn and uncatchable kill without restart remain limits. Helper launch is fixture-only.
 
 ## Input and observation
 [Hit checks](computer-script-read-contract.md) require exact text quad and owner through shadows, overlays and OOPIFs. Blocked input reports action_executed:false. Reobserve viewport changes after preparation. Wait on rendered CSS. Titles never prove identity.
@@ -34,18 +32,18 @@ Fence captures before and after. Return capture/viewport_unstable without pixels
 Focus locator keys or use ui.key('PageDown') at AX roots. ELEMENT_NOT_ACTIONABLE focus/not_focusable rejects without dispatch or disconnect. Keep uncertain focus/ACK/release, stage, reason, prefix and observation demand. Map scrolled points to owning CDP document. Missing hit protocol returns TARGET_OBSERVATION_UNAVAILABLE at hit_test. Include non-overlay scrollbars, immutable actual-size transforms and scoped scroll center checks.
 
 ## Downloads
-Take browser.downloadCursor() before input, then waitForDownload({after:cursor}) sequentially or use a known ID. Only published SourceDownload identifies files including same-name downloads. Exclude old files from bounded page memory. AMBIGUOUS_DOWNLOAD lists bounded exact candidates. Never infer latest, replay, duplicate from CDP or persist a ledger.
+Before input take `browser.downloadCursor()` then sequentially call `waitForDownload({after:cursor})`, or use a known ID. Only SourceDownload identifies files. Exclude old files from bounded page memory. `AMBIGUOUS_DOWNLOAD` lists bounded exact candidates. No latest guessing, replay, CDP duplication or ledger.
 
-readDownload(id,{offset,limit}) returns base64 and continuation. Retire streams on idle, cancel or disposal. saveDownload(id) copies ≤256MiB to authorized task scratch. Verify offset, count, identity and total per chunk. Clean partials. Guests cannot set paths. Deliver via file/terminal tools.
+`readDownload(id,{offset,limit})` returns Base64 and continuation. Retire streams on idle, cancel or disposal. `saveDownload(id)` copies ≤256 MiB to authorized scratch. Verify chunk offset/count/identity/total and clean partials. Guests cannot set paths. Deliver via file/terminal tools.
 
 ## Chrome extension and CDP
 MV3 uses Native Messaging/chrome.debugger for the exact tab. Bounded webNavigation creation facts identify popup source. Ignore tab-group opener metadata for action provenance. Remote Linux uses remote managed browser/private desktop.
 
 # Boundaries
 
-Internal cancellation drains the operation before clearing its ephemeral flag; it never sets user_control or changes private mode/permission/Stop barriers. Drained reads permit authorized same-target reads; uncertain writes remain terminal. Invalidated captures without bytes/attachments retain observation_invalidated/needs_observation; inconsistent target/safety/frame payloads fail.
+Drain internal cancellation before clearing its flag. Preserve `user_control`, private mode, permission and Stop barriers. Allow authorized same-target reads after drain. Uncertain writes stay terminal. Empty invalidated captures retain `observation_invalidated`/`needs_observation`. Reject inconsistent target/safety/frame payloads.
 
-Recovery uses ordinary profile preparation; private input cannot own another default profile and passive sampling launches nothing. [Design evidence](computer-use-design-evidence.md) records public/installed-code comparisons; no forced reload/CSP rewriting. Pre-identity failure cannot bind guessed downloads. Generic unavailable events neither latch globally nor infer names/times; waits may time out until identity-bearing upstream failure exists.
+Use ordinary profile recovery. Private input cannot own another default profile. Passive sampling never launches. No forced reload or CSP rewrite per [design evidence](computer-use-design-evidence.md). Failures lacking identity cannot bind downloads. Generic unavailable events imply no global latch, name or time. Waits may time out.
 
 # Evidence
 

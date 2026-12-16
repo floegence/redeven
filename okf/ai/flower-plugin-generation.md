@@ -7,33 +7,33 @@ reviewed_at: "2026-11-17"
 ---
 # Summary
 
-Flower authors through released ReDevPlugin CLI/SDK and matching guidance. App Center owns dedicated conversations, while Floret retains canonical streaming, approvals and dispatch. Verified reports publish candidates without replacing a valid preview on failure. Upstream tooling owns validation/development lifecycle; applying candidates requires explicitly saved application state.
+App Center binds drafts to private Flower conversations. Use released ReDevPlugin CLI/SDK and matching guidance. Floret owns streaming, approvals and dispatch. Upstream validates candidates. Preserve valid previews on failure and explicitly save state before Apply.
 
 # Contract
 
 ## Upstream workflow and authority
 
-Only authenticated active App creation threads discover `redeven-app-authoring` and `app_author_*`; ordinary threads see neither. Settings can browse/disable skill. Enforce normal permissions. Use released version's guides and reports, no host checkout. Preserve project identity/data; choose smallest technically suitable template. Pure Web can use declared private resources without Worker; WASM needs published tools and verified runtime. Report missing capability, never guess.
+Restrict `redeven-app-authoring` and `app_author_*` to authenticated active App creation threads under normal permissions. Settings may browse/disable the skill. Use released guides without host checkout. Preserve identity/data and choose the smallest suitable template. Pure Web supports private resources without Worker. WASM needs published tools and verified runtime. Report missing capabilities.
 
-Upstream owns doctor/build/test/package, watch, roots, candidates and sessions. Preserve valid frames/drafts across builds and roots across restart. Reset is destructive; standalone CLI Apply manual, connections reviewed.
+Upstream owns doctor/build/test/package, watch, roots, candidates and sessions. Preserve drafts/frames through builds and roots across restart. Reset destroys data. Standalone Apply is manual. Review connections.
 
-Bind each draft to one [private conversation](flower-plugin-conversations.md) and opaque workspace. Page past owned/deleting/deleted roots in ordinary inventory. Empty reconnect baseline preserves embed. `/plugin` navigates before model setup; ordinary thread ref attaches only on first new-thread send. Never adopt/delete or synthesize prompt.
+Bind one [private conversation](flower-plugin-conversations.md) and opaque workspace per draft. Page past owned/deleting/deleted roots. Preserve embed on empty reconnect. Route `/plugin` before model setup. Attach ordinary refs only to new first sends without adoption, deletion or synthetic prompts.
 
-Authenticated `app.author` → `work_binding` ModelContextSnapshot. Floret owns chronological context changes/history. Continue via authenticated Environment HTTP, not synthetic Local UI. Freeze create and bind owner/user/Environment before root settings. Reconcile interrupted settings by original request, never turn replay. Separate [thread cwd](flower-task-files.md) from platform source. Tools stay owner-scoped. Admitted build/capture can finish after disconnect under original owner/current policy. Explicit Retry keeps failed record/options, authorizes anew; re-review session-bound install readiness. Names confer no grants.
+Map authenticated `app.author` to `work_binding` ModelContextSnapshot. Floret tracks chronology. Continue over authenticated Environment HTTP. Freeze create and bind owner/user/Environment before settings. Reconcile by original request without turn replay. Separate [cwd](flower-task-files.md) from source. Admitted builds/captures can outlive disconnect under original owner/current policy. Retry preserves failed records/options and rechecks authorization and session install readiness.
 
 ## Capability references and preview facts
 
-`app_author_get_status` returns released guide catalog and `author_preview`; `app_author_read_guide` requires owned thread/read permission/catalog ID. Report version/declarations/upstream ref/host notes, not grants. Inspection binds artifact/generation/instance/hash/auth revisions/time. Binding does not declare methods; declared development resources need no install grant. Distinguish undeclared, denied, missing adapter, unavailable and unapplied. Filter exact matches. Keep identity/blockers/counts and full result behind bounded output. Historical rejections show method/reason/code/time only, no private chat or current authority. [Preview checks](../ui/plugin-creation-interaction.md) exercise actual flow. Inspection is effect-free; use released `agent.configure` for trusted configuration.
+`app_author_get_status` returns released guides and `author_preview`. `app_author_read_guide` requires owner, read and catalog ID. Show version, declarations, upstream ref and host notes. Bind inspection to artifact/generation/instance/hash/auth revisions/time. Bindings grant nothing. Declared development resources need no install grant. Distinguish undeclared, denied, missing adapter, unavailable and unapplied. Filter exact matches. Retain identity, blockers, counts and full result despite truncation. Past rejections show only method/reason/code/time. Inspection has no effects. Use released `agent.configure` and [preview checks](../ui/plugin-creation-interaction.md).
 
 ## Candidate and installation lifecycle
 
-Preview may iterate at same version; changed release bytes require higher source SemVer and stable identity. Released Host inspects builds/captures. Retain `ready_for_install` and structured `installation_check` even in truncated logs. Passed/failed/interrupted/not-run differ. Repair rejected packages; readiness changes neither frame nor grants. Build useful milestones, not demos, invented data or every edit. [Live build visibility](../ui/plugin-build-visibility.md) remains unshipped.
+Preview may reuse versions. Changed releases require higher SemVer with stable identity. Host inspects builds/captures. Preserve `ready_for_install` and structured `installation_check` (passed, failed, interrupted, not run) through log truncation. Repair rejections without changing frames/grants. Build meaningful milestones with real data. [Live build visibility](../ui/plugin-build-visibility.md) remains proposed.
 
-Delete freezes admission, reconciles pending create/install, cancels/deletes owned thread then removes workspace. Resume by stage; unknown install reconciles first. Preserve installed instances. Same review for legacy deletion.
+Delete freezes admission, reconciles create/install including unknowns, cancels/deletes owned thread then removes workspace. Resume by stage. Preserve installations and review legacy deletion equally.
 
 ## Visual revision
 
-[Visual comments](../ui/plugin-visual-comments.md) owns capture/review; [host](../architecture/redevplugin-boundary.md#frozen-visual-comments) owns trusted target/coordinates. Freeze original, annotated PNG and text together outside composer. No partial send on upload failure; unknown ACK retains command and file IDs. Snapshot is not a live selector or grant.
+Freeze [reviewed](../ui/plugin-visual-comments.md) original, annotated PNG and text outside composer with [trusted geometry](../architecture/redevplugin-boundary.md#frozen-visual-comments). Never send on partial upload. Retain command/file IDs on unknown ACK. Snapshots grant no authority.
 
 ## Delivery
 
@@ -47,6 +47,6 @@ No direct registry writes, minted tokens, product-route assets, inspection/sourc
 
 # Evidence
 
-`author_capabilities_test.go` checks that a declared method can run without stored grants and that an undeclared method is diagnosed correctly. Final-encoding tests preserve exact identity, partial markers and full output. Author browser acceptance covers first use with no grant prompts, formal install review and deterministic native execution.
+`author_capabilities_test.go` covers declared access and undeclared diagnostics. Encoding tests verify identity, partial markers and full output. Browser acceptance covers grant-free preview, install review and deterministic native execution.
 
-`system_skills/redeven-app-authoring/SKILL.md` and AI authoring tests own guidance/scope. `author_icon_qualification_test.go` checks packaging, not aesthetics. `AppFlowerAdmission` uses fixtures; `AppCanvasWorkflow` verifies real WebGL annotation. `desktop/scripts/check-plugin-comment-capture.mjs` verifies post-query-navigation compositor capture excludes chrome. `plugin_comment_image_integration_test.go` verifies immutable image admission and restart bytes.
+`system_skills/redeven-app-authoring/SKILL.md` and authoring tests govern scope. `author_icon_qualification_test.go` checks packaging. `AppFlowerAdmission` uses fixtures, `AppCanvasWorkflow` real WebGL. `desktop/scripts/check-plugin-comment-capture.mjs` checks chrome-free capture after query navigation. `plugin_comment_image_integration_test.go` verifies immutable admission and restart.

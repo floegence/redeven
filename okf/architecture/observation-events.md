@@ -7,15 +7,15 @@ reviewed_at: "2026-10-22"
 ---
 # Summary
 
-Target actions are ordinary Flower tool observations. An action publishes running, result, and error observations with tool ID, target ID, execution location, approval state, action summary, and attachment descriptor. The UI reads these events through the existing stream and resolves screenshots through the canonical attachment preview path.
+Publish running, result and error as ordinary Flower tool observations with tool and target IDs, location, approval, summary and attachment descriptor. Render from the existing workspace stream and resolve screenshots via canonical attachment preview.
 
 # Contract
 
-It must not open a second lifecycle SSE connection, poll for action state, or infer a target from a browser window.
+Never add lifecycle SSE, poll state or infer target from a window.
 
 # Boundaries
 
-Redeven runtime owns action execution and provenance; Flower owns rendering and user controls. The canonical workspace stream is the only durable lifecycle channel. Live frames are ephemeral target-scoped media and must not become timeline events, replay state, or an alternate source of target authority.
+Runtime owns execution and provenance. Flower renders and controls. Only workspace events persist. Ephemeral target frames grant no authority and stay outside timeline and replay.
 
 # Evidence
 

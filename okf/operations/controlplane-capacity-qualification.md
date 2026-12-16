@@ -7,24 +7,18 @@ reviewed_at: "2026-11-02"
 ---
 # Summary
 
-Capacity acceptance runs10000 Runtime sessions through real Nginx/TLS/MySQL and canonical admission with production heartbeat/recovery. Combine client latency/recovery with independently measured server CPU/RSS/database/queues/challenges; client success alone is insufficient.
+Qualify 10,000 Runtime sessions against real Nginx/TLS/MySQL with canonical admission and production heartbeat/recovery. Pair client latency and recovery with independent server CPU, RSS, database, queue and challenge measurements. Missing infrastructure or metrics block acceptance.
 
 # Contract
 
-The independent load host runs `scripts/run_controlplane_capacity.sh manifest.json private-results`.
-
-The configs must contain currently valid artifact pools.
-
-Missing infrastructure or measurements leave qualification pending.
+Run `scripts/run_controlplane_capacity.sh manifest.json private-results` on an independent host with valid artifact pools.
 
 ## Control heartbeat policy
-Registration and successful heartbeat responses carry one session-scoped `heartbeat_policy` with `revision`, `interval_ms`, and `offline_timeout_ms`. Older revisions cannot replace a newer policy; equal revisions with different content terminate the unusable session.
-
-Capacity qualification is defined in `redeven:okf/operations/controlplane-capacity-qualification.md`.
+Registration and successful heartbeats return session `heartbeat_policy` (`revision`, `interval_ms`, `offline_timeout_ms`). Reject older revisions. Conflicting equal revisions terminate the session.
 
 # Boundaries
 
-This opt-in qualification is separate from ordinary commit and push checks. Credentials remain only in restricted load-host state, while published reports contain counts, timings, and actual machine specifications.
+Outside commit/push. Restrict credentials to load host. Publish counts, timings and machine specs.
 
 # Evidence
 

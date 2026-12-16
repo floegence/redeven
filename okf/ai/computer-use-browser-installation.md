@@ -12,24 +12,16 @@ Runtime owns optional Chromium installation, enabled by default but downloaded o
 # Contract
 
 ## User contract
-The shared Browser and desktop dialog opens Browser settings for this environment.
-
-Users never choose a file   or follow an archive download link.
-
-No agent installation tool, automatic re-enable, shell fallback or target substitution is introduced.
+Open this Environment’s Browser settings from Browser and desktop. Choose a source, never a file or archive URL. No automatic re-enable, shell fallback or target substitution.
 
 ## Distribution and state
-Standard Runtime release suites carry `computer.zip`: official Node, published Playwright, QuickJS, the published FloeBrowser SDK and its native media collector, and product helpers, with a closed SHA-256 file inventory.
+Offline and standard Runtime suites carry `computer.zip` with official Node, published Playwright, QuickJS, FloeBrowser SDK, native media collector and product helpers. Select the target collector before closing SHA-256 inventory. Preserve upstream manifest and check digests at runtime. On macOS verify executable content before deriving signed runtime digest. See [Desktop bundle contracts](../desktop/desktop-development-bundles.md).
 
-Offline delivery retains this helper suite and does not include Chromium. Missing browser binaries remain an explicitly confirmed online installation; packaging optimization cannot initiate downloads or change browser selection. The media collector is selected for the suite target before the closed inventory is generated, preserving the upstream manifest as evidence and enforcing runtime digest checks. macOS signing derives the selected runtime digest only after verifying unchanged executable content; see [Desktop bundle contracts](../desktop/desktop-development-bundles.md).
-
-The Runtime never accepts a client-supplied URL, executable path or checksum.
-
-No installation automatically restarts following a Runtime restart.
+Chromium requires separate confirmed online installation. Reject client URLs, paths and checksums. Never resume automatically after restart.
 
 # Boundaries
 
-Discovery, settings and agent execution cannot initiate installation. Verification failure never publishes a partial package; recovery requires an explicit retry or alternative source.
+Inspection and agent execution cannot install. Failed verification requires explicit retry or source change.
 
 # Evidence
 

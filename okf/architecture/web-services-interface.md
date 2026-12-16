@@ -12,32 +12,32 @@ Activity/Workbench share service list/drawer: identity, state, action, facts. Te
 # Contract
 
 ## Collection
-Centered header/launcher/toolbar/list. Rows have minimum64px, never fixed height; narrow/localized text wraps. [Layout stability](../ui/page-loading-continuity.md#asynchronous-layout) owns async status.
+Center header, launcher, toolbar and list. Rows grow from 64 px and wrap localized text. Follow [async layout](../ui/page-loading-continuity.md#asynchronous-layout).
 
 ## Opening restrictions
-Unavailable Open retains ordinary icon/native disabled state; focusable wrapper explains why on keyboard/touch/hover. Name actual action/stage. Executable permitted Start becomes primary.
+Keep Open icon and native disabled state. Explain action/stage via focusable keyboard/touch/hover wrapper. Promote Start when permitted and executable.
 
 ## Review and focus
-One drawer presents conclusion, compact resources and actions. Known inventory may replace old inspection; unknown preserves facts. Older/unknown targets retain stop-first and explicit update; originally stopped services remain stopped.
+Show conclusion, resources and actions in one drawer. Replace inspection only with known inventory. Older/unknown targets require stop before explicit update. Keep stopped services stopped.
 
 ## Templates and versions
 
-Use Floe Tabs and one focus target per dropdown. Keep source groups, installed status, unavailable reason and reviewed selection distinct. Return preserves focus/selection; template change resets disclosure. On desktop fix actions to one edge; on narrow screens place secondary above full-width primary with ≥44px targets and reading order intact.
+Use Floe Tabs and one focus target per dropdown. Separate source, installed state, availability and selection. Restore focus/selection on return. Reset disclosure on template change. Align desktop actions. On narrow screens place secondary above full-width primary in reading order with ≥44 px targets.
 
-Directory and detail scroll independently. Show release/state, trust, source, platform and expandable artifact identity. Selection uses fill/check, not installed or focus state; start the new review at its heading without moving directory focus. Refresh and verification retain place and actions. [Release selection](managed-service-release-discovery.md) owns update/stop authority.
+Scroll directory and detail separately. Show release/state, trust, source, platform and expandable artifact ID. Mark selection with fill/check independently of focus or install. Start review at heading without stealing directory focus. Preserve place/actions during refresh and verification. [Release selection](managed-service-release-discovery.md) governs update/stop.
 
 ## Installation feedback
 
-Keep one service/Environment header and stable workspace/version rows during review. Show the full assigned path before inputs or consent. Keep required notices and custom-path warnings visible; optional facts may collapse. Editing inputs invalidates admission, not the displayed assignment. Renew with previous review, never claim the path. On loss offer explicit Retry with inputs retained; for inaccessible custom paths choose another directory.
+Keep one service/Environment header and stable workspace/version rows. Show full assignment before inputs/consent. Keep required notices and path warnings visible. Edits invalidate admission only. Renew via prior review without claiming path. Offer Retry retaining inputs or another directory for inaccessible paths.
 
-Dismiss cancels preparation, not navigation; only Back returns to catalog. Fence replies by drawer, identity and permissions. Only a fresh click on the exact full plan deploys. [Progress](managed-service-operation-progress.md#install-admission-and-handoff) owns appended row, receipt lookup and handoff. Completion opens nothing automatically.
+Dismiss cancels preparation. Only Back returns to catalog. Fence replies by drawer, identity and permission. Require fresh click on exact plan. [Progress](managed-service-operation-progress.md#install-admission-and-handoff) owns row, receipt lookup and handoff. Never auto-open on completion.
 
 ## Execution feedback
-One bounded command/output viewport retains earlier reader position. Unknown totals show transferred bytes and indeterminate bar; measured bytes enable speed, fully cached pulls show zero transfer. Layer counts remain separate.
+Preserve reading position in one bounded command/output viewport. Unknown totals show bytes and indeterminate bar. Derive speed from measured bytes. Cached pulls show zero transfer. Separate layer counts.
 
 # Boundaries
 
-Map backend facts/capabilities into localized labels/icons. Entrance errors remain readable without blocking another attempt. Initial shell loads collection/loading styles only; management/version styles load with the page.
+Localize backend facts and actions. Keep entrance errors readable and retryable. Load collection/loading styles at startup, management/version styles with page.
 
 # Evidence
 

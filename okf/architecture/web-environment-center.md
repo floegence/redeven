@@ -7,42 +7,42 @@ reviewed_at: "2026-11-30"
 ---
 # Summary
 
-Desktop combines an environment center with its existing local Runtime lifecycle. Web Center has one administrator, with no registration, users, roles, organizations or user ACL service. Labels/hostnames grant no trust. Revisions/sequences fence observations; late completion cannot navigate canceled pending tabs or cancel open route owners.
+Desktop owns its local Runtime lifecycle. Web Center has one administrator, no registration, roles, organizations or user ACLs. Labels and hostnames confer no trust. Fence observations by revision and sequence so late results cannot navigate canceled tabs or cancel open routes.
 
 # Contract
 
 ## Shared behavior and host ownership
-Shared desktop/src/envcenter owns routes/search/filter/recovery/order/cancellation/Gateway lists. Desktop adapter calls existing lifecycle/windows; Web calls Center HTTP/browser tabs. Shared code imports neither Electron/Node filesystem nor Web auth. Desktop never contacts Center or changes Welcome/navigation/preparation/shutdown. Config/secrets do not sync. cmd/center-contracts generates exact DTO/TS/schema bounds.
+`desktop/src/envcenter` shares routes, search, filters, recovery, ordering, cancellation and Gateway lists without Electron, Node filesystem or Web auth. Desktop uses existing lifecycle/windows independently of Center, preserving Welcome, navigation, preparation and shutdown. Web uses Center HTTP and browser tabs. No config/secret sync. `cmd/center-contracts` generates DTO/TS/schema bounds.
 
-Refresh reads authority, not new intent.
+Refresh reads authority without creating intent.
 
 ## Server entry
-Portal, Env and each child use distinct HTTPS origins under one registrable domain/port with matching TLS. Bookmarks are direct. Clipboard denial/absence retains descriptor/manual localized selection; announce success only after actual write.
+Give Portal, Env and each child distinct HTTPS origins under one registrable domain/port with matching TLS. Bookmark directly. Offer localized manual selection on clipboard failure. Confirm only real writes.
 
-Center pairs as access-only Gateway after fingerprint confirmation. Runtime independently persists consent through redeven web-binding apply --stdin --yes, binding RuntimeID/origin/clientSPKI/scope/revision. Published Flowersec mutually authenticated TLS1.3 pins signed Runtime service; no inbound app TCP listener.
+Pair Center for Gateway access only after fingerprint review. Runtime records RuntimeID/origin/clientSPKI/scope/revision consent via `redeven web-binding apply --stdin --yes`. Flowersec mutual TLS 1.3 pins signed Runtime without inbound app TCP.
 
-For a browser WSS upgrade, the Connector opens a fresh stream to that signed service. The Runtime issues a short-lived TLS leaf for the exact pending browser origin and its internal SNI name. The Connector verifies both names against the member trust root. Runtime admission binds the live Web binding, device, Runtime login and resource before Flowersec verifies Origin and authorizes the artifact. Revocation cancels the bound session.
+For each WSS upgrade Connector opens a fresh signed-service stream. Verify Runtime's short-lived leaf for exact pending browser origin and internal SNI against member root. Bind live Web consent, device, Runtime login and resource before Flowersec checks Origin and artifact. Revocation cancels session.
 
-Operations bind device/route. Browser nonce/exact origins/bounded redemption/single-use code complete handoff; response-loss same-request retry recovers one outcome. Host-only cookies never replace Runtime password/MFA. Logout/security/source/route revocation cancels derived admissions/streams.
+Bind operations to device/route. Require browser nonce, exact origins and bounded one-use handoff. Identical retries recover lost responses. Host-only cookies preserve Runtime password/MFA checks. Logout or security/source/route revocation cancels derived admissions and streams.
 
 ## Runtime and child applications
-webbinding owns consent, webconnector pinned TLS, environmentcenter admin/directory/proxy. Deployment requires separate stateless Connector via Unix socket with exact peer UID before credentials. Worker holds admitted route credentials only; Center retains admin/factors/master key. Direct adapter is test-only, never deployment fallback.
+webbinding owns consent, webconnector pinned TLS, environmentcenter admin/directory/proxy. Require a separate stateless Connector. Check Unix peer UID before sharing admitted route credentials only. Center keeps admin, factors and master key. Direct adapter is test-only.
 
-The v2 private control connection owns the worker lease. The worker submits each SDK lookup key to Center and waits for a matching receipt before connecting. Only Center writes the encrypted spend history; its database migrates from schema 2 to 3 without replacing credentials or audit records. Loss of confirmation never authorizes reuse. Center loss, logout or revocation closes streams. A restarted worker needs fresh admission. Never replay business HTTP. Systemd/Compose use distinct unprivileged identities; the worker cannot read Center state/TLS keys. IPC preserves bounded permission/capacity/compatibility/offline codes; Runtime payloads cannot invent worker errors.
+Private v2 control leases the worker. Await matching Center receipt for each SDK lookup key before connect. Center alone writes encrypted spend history. Schema 2→3 preserves credentials/audits. Never reuse uncertain spends or replay business HTTP. Center loss, logout or revocation closes streams. Readmit restarted workers. Systemd/Compose isolate unprivileged identities and deny workers Center state/TLS keys. Preserve bounded permission/capacity/compatibility/offline IPC codes against Runtime spoofing.
 
-Services/editor/graphical viewers use resource origins; trusted proxy retains parent credentials. Editor pins running instance. Graphical access requires scoped Flowersec. Child framing follows authenticated Runtime policy for editor workers; Portal denies framing.
+Give services, editor and viewers resource origins. Proxy retains parent credentials. Pin running editor and apply authenticated Runtime worker framing policy. Require scoped Flowersec for graphical access. Portal denies framing.
 
 ## Plugin application origins
-Authenticated parent operations prepare/revoke origins under shared pending/active capacity. Duplicate pending origin is busy; failed/canceled probes release reservation. DELETE fences pending work so late probes cannot revive/replace generations. Each child binds parent route/Runtime admission and cannot call management APIs. Gateway certificates/CONNECT enforce exact namespace/target. Desktop credentials attach only to trusted parent frame.
+Authenticated parent manages origins under shared pending/active limits. Reject duplicate pending origins as busy. Failed/canceled probes release capacity. DELETE fences late generations. Bind children to parent route/Runtime admission without management. Gateway certificates/CONNECT enforce namespace and target. Desktop credentials require trusted parent frame.
 
 # Boundaries
 
-Center is trusted with plaintext application traffic. This is not browser-to-Runtime encryption against Center. Forwarded headers, loopback, SSH tunnels and browser-supplied headers cannot create management authority.
+Center sees application plaintext. Headers, loopback and SSH tunnels cannot authorize management.
 
-Web v1 does not implement Desktop SSH/WSL/local preparation, Cloud aggregation or local account/model delegation. Existing Desktop capabilities retain their owners. Remote terminal/files/Git/monitoring/container/Flower and graphical capabilities retain ordinary Runtime permissions and platform conditions.
+Desktop owns SSH/WSL/local preparation. Web v1 excludes Cloud aggregation and local account/model delegation. Remote tools, Flower and graphics retain Runtime permission and platform checks.
 
 # Evidence
 
 - `desktop/tests/envCenterContract.test.ts`: host contracts, ordering, cancellation and dependency boundaries.
-- `internal/localui/web_entry_transport_test.go`: Gateway-only admission without a target listener; authenticated browser coverage also opens direct HTTPS on the same Runtime, compares paginated Flower catalogs across routes, edits and deletes by stable ID, and checks isolation and revocation with a second Runtime.
+- `internal/localui/web_entry_transport_test.go` checks Gateway-only admission without target listener, direct HTTPS parity for paged Flower catalogs, stable-ID edit/delete, second-Runtime isolation and revocation.
 - `internal/localui/center_browser_test.go` and `scripts/check_center_browser.mjs`: actual browser and optional physical/capacity qualification.

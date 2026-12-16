@@ -12,17 +12,17 @@ Runtime accessgate independently requires password then TOTP/recovery for browse
 # Contract
 
 ## Enrollment and management
-Desktop Environment Settings / Access presents one two-factor row. If a different environment password has been saved for the next start, restart before configuring MFA; the old running verifier cannot overwrite the newer saved authority.
+Show one two-factor row in Desktop Environment Settings / Access. Restart before configuring MFA if next-start password differs, protecting newer saved authority.
 
 ## Session authority
-[Runtime access sessions](runtime-access-sessions.md) owns ordinary session deadlines, browser Cookie scope and refresh continuity, challenge binding, native editor delegation, and revocation. MFA management changes revoke ordinary authority through that single gate; they do not create a second browser or Desktop authentication lifecycle.
+MFA changes revoke ordinary authority via [Runtime access sessions](runtime-access-sessions.md), sole owner of deadlines, Cookie scope, refresh, challenges and native editor delegation.
 
 ## Persistence, replay and recovery
-`access-auth.sqlite` is a versioned, private SQLite authority, separate from the transport authorization database. The committed database and initialized key become the sole authority; deletion, malformed data, unsafe modes, symlinks, unknown schema, or key loss cannot fall back to the retired verifier.
+Private versioned `access-auth.sqlite` and initialized key supersede the retired verifier independently of transport authorization. Fail closed on deletion, corruption, unsafe modes, symlinks, unknown schema or key loss.
 
 # Boundaries
 
-Password-only challenges grant no ordinary product data access. Loopback addresses, Cloud administrator claims and forwarded headers cannot establish private host authority. Missing committed authentication state fails closed; host recovery locks ordinary access until new credentials are committed.
+Password-only challenges grant no ordinary data. Loopback, Cloud administrator claims and forwarding headers confer no private host authority. Recovery locks ordinary access until credential commit.
 
 # Evidence
 

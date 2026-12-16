@@ -7,37 +7,37 @@ reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Automation combines a Flower-first editor with read-only run canvases. Drafts, selection and focus survive navigation, polling and inline expansion. This contract owns library management, transcript continuity and delivery access; [workflow execution](automation-workflows.md) owns runtime authority and published Floe owns surface mechanics.
+Automation pairs Flower-first editing with read-only run canvases. Preserve drafts, selection and focus across navigation, polling and expansion. [Workflow execution](automation-workflows.md) owns runtime authority and published Floe supplies surface mechanics.
 
 # Contract
 
 ## Library and authoring
 
-Switch Workflows/Runs in the title row without remounting either view. Respect reduced motion. Distinguish publication from unfinished work; terminal results belong in history. Right-click, keyboard and overflow expose the same authorized commands, with separate deletion confirmation.
+Switch Workflows/Runs in title row without remount. Distinguish publication from unfinished work and keep results in history. Match authorized context, keyboard and overflow commands. Confirm deletion separately.
 
-On a blank canvas, Flower sits above localized scenario starters. My draft restores independent free text, attachments and refs. Guided creation asks one question at a time; only bracketed cadence/path/mode parameters are editable. Preserve focus, five editor lines and one parameter row. Open picks from text, chip or Alt+Down; reject stale results. Snapshot selected files at publication. Dashed reference links are not dependencies; unlinking never deletes a source.
+On blank canvas place Flower above localized starters. My draft restores text, attachments and refs separately. Ask one question at a time. Edit bracketed cadence/path/mode only. Keep focus, five lines and one parameter row. Open picker by text, chip or Alt+Down. Fence stale results. Snapshot files at publication. Dashed references add no dependency. Unlink preserves source.
 
-Save starters on save, edited return, publication or Send. Only Send submits. Retry frozen create identity/payload and rebase later edits on receipt. Never edit JSON order or retired format-2 paths. Authenticate reads; fence disconnects without replay. Distinguish loading, empty and failure. A saved workflow alone can open its owner-scoped Extensions dialog; retain filters, tabs and actions above one scrolling list. Escape leaves nested editors before settings.
+Save starters on save, edited return, publish or Send. Only Send submits. Retry frozen create ID/payload, rebasing later edits on receipt. Preserve JSON order and exclude retired format-2 paths. Authenticate reads. Fence disconnects without replay. Distinguish loading, empty and failure. Restrict owner Extensions to saved workflows. Fix filters, tabs and actions above one scrolling list. Escape exits nested editors first.
 
-Floe owns ports, hit targets, exclusive selection, context menus and undoable edges. Null/omitted dependencies draw none. Paste/drop text or URL references. Expanded loops and parallel blocks retain scoped IDs, positions and viewport; collapsed children are inert. Persist owner/Environment/workflow layout and bounded undo separately from the definition. Honor reduced motion.
+Floe owns ports, hit targets, exclusive selection, menus and undoable edges. Null/missing dependencies draw none. Accept text/URL paste/drop. Preserve scoped IDs, positions and viewport for expanded loops/parallel blocks. Disable collapsed children. Store layout and bounded undo by owner/Environment/workflow outside definitions. Respect reduced motion.
 
-Keep node inspection separate from transient settings: goal/model/inputs first, fixed Ask/removal actions, no editable internal run paths. Offer only eligible same-scope predecessors. Publication owns export and exact MCP tool authorization; triggers own cadence, timezone, capacity, overlap and termination. Flower chooses available tools, not the inspector. Preserve fixed bindings/args until explicit conversion. Result forms support automatic/text/list/record without rewriting custom constraints. Run forms inherit schema/trigger defaults, omit cleared optionals and keep invalid JSON through dismissal. Equal reads never replace drafts or focus.
+Inspect nodes apart from transient settings. Lead with goal/model/inputs. Fix Ask/removal actions and protect internal paths. Offer same-scope eligible predecessors. Publish export and exact MCP grants. Triggers own cadence, zone, capacity, overlap and termination. Flower chooses tools. Keep fixed bindings/args until explicit conversion. Support automatic/text/list/record results without rewriting constraints. Run forms inherit schema/trigger defaults, omit cleared optionals and preserve invalid JSON across dismissal. Equal reads retain drafts and focus.
 
-Store raw run drafts separately from frozen requests by owner, workflow, publication and entry. A definitive rejection allows corrected input under a new ID. Resolve lost responses by original ID. A negative lookup requires atomic closure against a late submission.
+Separate raw drafts and frozen requests by owner, workflow, publication and entry. Correct confirmed rejection under new ID. Resolve loss by original ID. Close negative lookup atomically against late submission.
 
 ## Published versions
 
-Review active plans before publishing. Default to pause, allow explicit retention on the pinned version, and keep old bindings accessible. A new publication requires separate enablement.
+Review active plans before publishing. Default to pause or explicitly retain pinned version. Keep old bindings accessible. Enable new versions separately.
 
-Show pending saved edits since publication with Undo; hiding review never deletes the record. Page immutable versions newest first (30); inspect complete snapshots read-only, including nested nodes and captured refs. Compare draft or two bounded complete versions server-side. Fence obsolete selections.
+Show saved edits since publication with Undo. Hiding preserves records. Page immutable versions newest first (30). Inspect full read-only snapshots including nested nodes and captured refs. Compare against draft or between two bounded complete versions server-side. Fence stale selection.
 
-Restore edits only the draft with current write authority, revision and guarded undo. Resolve/save local conflicts first; save itself cannot restore. Legacy/plugin versions are inspectable only. Preserve concurrent edits and exact retry identity. Refresh only clean baseline caches. Execution requires explicit publication; restoration changes no prior publication, grant, plan or run.
+Restore draft only with write access, current revision and guarded undo. Resolve/save local conflicts first. Legacy/plugin versions allow inspection only. Preserve concurrent edits and exact retry. Refresh clean baselines only. Require separate publication to execute. Retain publications, grants, plans and runs.
 
 ## Flower ownership
 
-Prepare the designer at its launcher; leaving or losing access cancels preparation. Preserve canvas, viewport and controls. First Send moves the same composer to its owner-bound thread with canonical attachments. Accepted run entry closes the designer but keeps thread/draft; cancellation or rejection leaves it open. Localize readiness suspension to the embedded reader.
+Prepare at launcher. Cancel on exit/access loss. Retain canvas, viewport and controls. First Send moves composer to owner thread with canonical attachments. Only accepted run entry closes designer, keeping thread/draft. Suspend embedded reader alone during readiness loss.
 
-The [header island](../ui/flower-activity-companion.md#contextual-ask-flower) dispatches Ask to the designer. Freeze workflow, revision, scope and edge endpoints when the menu opens. Focus a removable reference; only Send saves/submits. At-caret `@` offers files/directories without searching or stealing focus. Cancel keeps literal text; a current confirmed pick replaces only that trigger with a staged reference, not workflow input or a grant.
+[Header island](../ui/flower-activity-companion.md#contextual-ask-flower) routes Ask to designer. Freeze workflow, revision, scope and endpoints at menu open. Focus removable reference. Only Send saves/submits. At-caret `@` offers files/directories without search or focus loss. Keep literal on cancel. Confirmed current pick stages reference at trigger only, granting neither input nor authority.
 
 ## Runs and delivery
 
@@ -45,11 +45,11 @@ The [header island](../ui/flower-activity-companion.md#contextual-ask-flower) di
 
 ## Authorization and stability
 
-Use global Floe dialogs with fixed actions. Nested Escape/backdrop dismiss without effects and restore focus/values. Fence late cadence previews. Searchable review grants only exact capabilities. The primary action resolves conflicts, publishes changes or runs an explicit clean version. Route unpublished actions to review; existing triggers can pause. Publishing neither runs nor enables triggers. Link issues to exact nodes/settings and dismiss the modal before navigating. Renew only confirmed pre-admission authorization failure, without replay; reconcile uncertainty by exact identity.
+Use global Floe dialogs with fixed actions. Escape/backdrop dismiss nested dialogs restoring focus and values. Fence late cadence previews. Searchable review grants exact capabilities only. Primary action resolves conflicts, publishes edits or runs an explicit clean version. Review unpublished actions. Allow existing trigger pause. Publication neither runs nor enables. Close before navigating to exact issue. Renew only confirmed pre-admission authorization failure without replay. Reconcile uncertainty by identity.
 
 # Boundaries
 
-[Definition editing](automation-definition-editing.md) owns disjoint merge and guarded undo. Conflict review preserves base, draft and geometry, shows nested field/bulk choices and expandable exact values, and focuses the next unresolved choice. Review writes nothing. Recompare edits and save/publish only against the resolved revision. Show receipts without remounting Flower; local state confers no authority.
+[Editing](automation-definition-editing.md) governs merge and undo. Preserve base, draft and geometry in read-only conflict review. Show nested field/bulk choices, expandable values and focus next unresolved choice. Recompare edits and save/publish against resolved revision. Receipts keep Flower mounted. Local state grants nothing.
 
 # Evidence
 

@@ -7,31 +7,31 @@ reviewed_at: "2026-11-28"
 ---
 # Summary
 
-Flower owns draft/thread directory intent; Env App destination navigation. The [conversation sidebar](flower-thread-sidebar.md#directory-view) can start a new draft from a listed directory. Private thread-directory actions open temporary files in the conversation file panel; external directory menus retain folder, terminal and copy actions.
+Flower tracks draft and thread directories. Env App routes folder, terminal and copy actions for external paths. Private paths open authorized temporary files in the conversation panel. The [conversation sidebar](flower-thread-sidebar.md#directory-view) can override the directory for one new draft independently of preferences.
 
 # Contract
 
-[Directory selection](filesystem-picker-navigation.md) owns validation; this contract owns entry points and destinations.
+[Directory selection](filesystem-picker-navigation.md) owns validation.
 
 ## Header and new-conversation entry points
-The full-page header has a borderless folder/name browse button for external working directories; private directories use conversation file actions. New-conversation welcome selects the draft directory without persistent full-path secondary text. Picker confirmation remembers a validated real directory; the adjacent accessible × explicitly clears the choice and remembers temporary-workspace mode. Both controls remain visible on mobile. Browsing, cancellation, suggestions and destination navigation never write it; created-thread directories remain immutable.
+Use a borderless folder/name button for external paths in full-page headers. Welcome shows picker and accessible × even on mobile without persistent full path. Only confirmation remembers a real directory. Clear persists temporary-workspace mode across restart.
 
-For ordinary chats an omitted `working_dir` inherits the remembered choice. An explicit empty value overrides it; clearing the picker persists that choice across restart. Without a choice the draft shows “None selected” and has no browsing root. A created chat exposes its actual `working_dir`: the selected directory, or its own scratch. `project_dir` is the grouping identity, not permission. Existing chats keep their original cwd. Private directory actions open authorized task files. Sidebar group actions supply a draft-only override without changing preferences.
+Ordinary chats inherit the remembered choice on missing `working_dir`. Explicit empty overrides it. Without selection show “None selected” and no browsing root. Created chats keep immutable cwd (selected directory or own scratch). `project_dir` groups only.
 
 ## Directory and menu ownership
-Right-click captures its row's thread/directory without loading, selecting or acknowledging it. Updates cannot retarget actions; handled child events cannot open outer menus. Copy/cancel restores valid triggers without scrolling.
+Right-click captures thread/directory without loading, selecting or acknowledging. Prevent retargeting and nested menu propagation. Copy/cancel restores valid trigger focus without scrolling.
 
-They never expose directory Favorite or Unfavorite actions; thread pinning remains a separate conversation action. Directory favorites belong to filesystem surfaces and the directory picker.
+Keep thread pinning here and favorites in filesystem surfaces/picker.
 
-Menu actions use concise localized verbs without repeating the conversation or working-directory context: "Reference", "Copy ID", "Open folder", "Open terminal", "Copy path", "Copy", "Pin"/"Unpin", "Stop", and "Delete". The directory section retains its target path; permission explanations and deletion confirmations stay explicit. Env App and Desktop share the same labels in every shipped locale.
+Localize “Reference”, “Copy ID”, “Open folder”, “Open terminal”, “Copy path”, “Copy”, “Pin”/“Unpin”, “Stop” and “Delete” identically across hosts. Keep target path, permission reasons and deletion confirmation explicit.
 
-Directory actions retain real icons and aligned labels. Their current labels fit one line in every shipped locale; longer future labels can wrap within the menu instead of introducing horizontal scrolling. Browser visual acceptance uses the published icons and floating layer.
+Align published icons and labels. Check one-line fit in every shipped locale with real floating layer. Allow future labels to wrap.
 
 ## Destination behavior
-Activity Files reuses its singleton window/geometry; Terminal creates a new session. Workbench creates the matching widget. Request IDs, lazy loading, terminal admission and layout persistence retain ownership. Thread actions carry ThreadID; directory-group actions carry the captured project path, not a representative thread. A draft alone cannot start a terminal.
+Reuse Activity Files window/geometry or start a new Terminal session. Create matching Workbench widget. Preserve request IDs, lazy loading, admission and persistence. Pass ThreadID for threads and captured project path for groups. Drafts cannot start terminals.
 
 ## Availability and recovery
-Browsing and Terminal availability are separate. Disabled reasons/errors are explicit; rejected terminal paths cannot silently fall back to Home. Existing transport, process, authorization and persistence owners remain; Flower adds no queue, lifecycle mirror or retry owner.
+Check browse and terminal separately. Explain errors and disabled actions. Never substitute Home. Reuse transport, process, access and persistence without local queues, mirrors or retries.
 
 # Boundaries
 

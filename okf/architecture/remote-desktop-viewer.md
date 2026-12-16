@@ -12,28 +12,21 @@ Published input/playback and session contracts own current-frame authority. Reco
 # Contract
 
 ## Lock-screen input
-When a lock-screen frame is painted and acknowledged in control mode, the viewer
-arms physical-only unlock input automatically. Paint and acknowledgement may
-arrive in either order; both paths attempt arming, and subsequent acknowledgements
-must not steal focus. The host lock screen remains unobscured, and a rate-limited
-interaction explains the wait instead of claiming that authentication failed.
-Opening a panel, losing the socket, changing generation or mode, and every
-unpainted transition revoke the armed target. Backend frame, generation, control
-owner and physical-input checks remain mandatory for every unlock event.
+Control mode arms physical unlock once paint and acknowledgement arrive in either order. Later acknowledgements preserve focus. Keep the lock screen visible. Rate-limit wait guidance without reporting failed authentication. Panels, socket loss, generation/mode changes and unpainted transitions disarm. Recheck frame, generation, controller and physical input on every event at the host.
 
 ## Input and clipboard
-The published Floe input and pointer controllers own client composition, physical keys, pointer gestures and release. Mouse and drag movement retains only the latest pending position, bounded to 120 submissions per second.
+Floe owns composition, physical keys, gestures and release. Keep latest mouse/drag position only and submit at most 120 times per second.
 
 ## Toolbar and window
-Desktop opens an isolated owned window; browsers open a separate viewer. Ended sessions explain how to start a new connection from the launcher and never expose an ineffective Reconnect action.
+Use an isolated Desktop window or separate browser viewer. Ended sessions direct users to launcher instead of Reconnect.
 
-The toolbar contains desktop-session controls only; it does not show a file-browser shortcut.
+Toolbar offers desktop controls only. Omit file browsing.
 
-Explicit Disconnect closes that device; an enabled sound toggle must never hide a closed audio context after reconnect.
+Disconnect closes that device. Enabled sound requires a live audio context after reconnect.
 
 # Boundaries
 
-The [connection launcher](remote-desktop-launcher.md) owns target identity, readiness, preparation, grant-reuse settings and launch feedback. The [session contract](remote-desktop.md) owns authorization, capture generations and native authority; viewer controls cannot substitute for painted control authority.
+[Launcher](remote-desktop-launcher.md) owns identity, readiness, preparation, approval reuse and feedback. [Sessions](remote-desktop.md) enforce painted control, generations and native authority.
 
 # Evidence
 

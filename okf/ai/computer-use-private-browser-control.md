@@ -11,13 +11,13 @@ Runtime owns observer-bound private pixels/input; Floret takeover/continuation. 
 
 # Contract
 
-Browser checks cover password fields, structured one-time codes, secret changes and permissions in every frame and shadow root. Native checks use secure-field roles. Accessibility may miss unmarked secrets. Users can take over explicitly. Untrusted labels and prose neither authorize input nor identify challenges. The model assesses meaning and help needs without protected values or pixels.
+Check every browser frame and shadow root for password fields, structured one-time codes, secret changes and permissions. Use native secure-field roles. Unmarked secrets may escape detection. Allow explicit takeover. The model assesses help without protected values/pixels. Untrusted prose cannot identify challenges or grant input.
 
-Navigation needs target and destination grants. Its lifecycle receipt and pure timers expose no page content. Runtime pauses and permissions still apply. All content reads and ordinary input check privacy. Unreadable frames stop observation without forcing takeover or retry. A viewport mismatch discards pixels and checks the same privacy latch. Later scheduled samples and explicit reads are independent. Condition waits resample only typed identity invalidations within the original deadline through publication. Failed samples report elapsed time and count without a condition result.
+Enforce pauses and permissions throughout. Navigation needs target and destination grants. Neither receipts nor timers expose content. Check privacy on reads and ordinary input. Stop unreadable frames without forced takeover or retry. Discard mismatched viewport pixels and recheck privacy. Later reads are independent. Condition waits resample only typed identity changes within the original publication deadline. Failed samples expose elapsed time and count only.
 
 # Boundaries
 
-Browser observation is a bounded protection, not proof of atomic safety across all dynamic content. Full product and native IME acceptance remain governed by [Computer use qualification](computer-use-qualification.md).
+Protection is bounded on dynamic pages. See [Computer use qualification](computer-use-qualification.md) for product and native IME acceptance.
 
 # Evidence
 

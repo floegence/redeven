@@ -12,7 +12,7 @@ Redeven owns configuration, credentials and Flower readiness across every settin
 # Contract
 
 ## Readiness and saving
-All settings entrypoints and provider-bundle saves enforce the same completeness rules. Readiness reflects actual stored secrets and selected catalog membership. Ollama and custom compatible endpoints may run without a key. Unknown discovered models need complete endpoint declarations or explicit capability configuration.
+Readiness checks stored secrets and selected catalog membership.
 
 | Field | Rule |
 | --- | --- |
@@ -23,14 +23,14 @@ All settings entrypoints and provider-bundle saves enforce the same completeness
 | Limits | Published defaults may supply omitted limits. Explicit compatible/OpenRouter/xAI/Groq/Ollama models and custom catalog entries require context. Unknown discoveries require context, output and tools capability; reviewed models retain optional output limits. |
 | Brave key | New or stored key required when Brave search is enabled. |
 
-Google's API-key route uses native Interactions under `/v1beta`; normalize only the exact official legacy `/v1beta/openai` root and preserve custom roots.
+Google Interactions follows [native endpoint rules](model-provider-surface-and-history.md#google-gemini).
 
 ## Kimi Code
-The kimi_code provider uses its own subscription key and official China/global coding endpoint. Admit only six reviewed model/wire identities, capacity ceilings and reasoning levels. An explicit 1M override is user intent, not entitlement evidence. Preparation rejects unknown IDs, thinking-off and response-ID continuation before dispatch.
+`kimi_code` requires its subscription key, official China/global coding endpoint and six reviewed identities, limits and efforts. A 1M override grants no entitlement. Reject unknown IDs, thinking-off and response-ID continuation during preparation.
 
 # Boundaries
 
-[Model directory](model-directory-and-selection.md) owns discovery/membership. Runtime defensively checks externally edited profiles; saves must not introduce incomplete ones. Secret patches remain separate from profiles.
+[Model directory](model-directory-and-selection.md) owns discovery and membership. Check external edits, reject incomplete saves and keep secret patches separate.
 
 # Evidence
 

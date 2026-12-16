@@ -12,30 +12,30 @@ Env App assigns global bands for windows, Flower, plugins, modals and commands; 
 # Contract
 
 ## Drag-region synchronization
-Desktop projects iframe-relative native drag regions. A settled snapshot must not schedule another frame by rebuilding itself; native pointer/geometry ownership remains upstream.
+Desktop projects iframe-relative native drag regions. Settled snapshots stop scheduling frames. Upstream owns native pointers and geometry.
 
 ## Global bands
-Ordinary windows use 1000–1099; expanded Flower 2000; its context previews 2100–2199; plugin Panel 3000 and plugin context menu 3100; product modals 4000; command palette 5000. Local menus, tooltips and recovery UI stay within their surface's global band.
+Reserve 1000–1099 for windows, 2000 expanded Flower, 2100–2199 its previews, 3000 plugin Panel, 3100 plugin menu, 4000 modals and 5000 command palette. Keep menus, tooltips and recovery in their surface band.
 
 ## Dialog placement
-Mobile plugin/tools navigation belongs to Shell content, not a global Launcher. Backdrop clicks close only the Dialog without reaching Activity beneath it; titlebar controls remain no-drag.
+Mobile plugin/tools navigation lives in Shell content. Backdrops dismiss Dialog without activating Activity. Titlebar controls stay no-drag.
 
 ## Visible viewport boundaries
-Published Floe owns visible viewport/safe areas, Safari fixed-origin conversion and projected-surface intersection. Do not bypass it with fixed positions, uncapped viewport heights or transforms. Temporary constraints preserve preferred size.
+Floe owns visible viewport, safe areas, Safari fixed-origin conversion and projected-surface intersection. Avoid fixed positions, uncapped viewport heights and overriding transforms. Retain preferred size under temporary constraints.
 
-Dragging a maximized header restores preferred size at the grab point and continues the gesture; controls, double-click and mounted body remain independent. Redeven supplies safe-area insets and persists only settled geometry.
+Maximized header drag restores preferred size at grab point mid-gesture. Preserve controls, double-click and mounted body. Redeven supplies insets and saves settled geometry only.
 
 ## Movable window order
-A Shell-lifetime provider registers stable IDs, retains multiply registered IDs until all owners unregister, and assigns bounded MRU order within each window band. Minimized Debug Console is a base-band launcher, not an open window.
+A Shell provider assigns bounded MRU order per band, retaining stable IDs until the last owner unregisters. Minimized Debug Console is a base-band launcher.
 
 ## Flower dismissal
-Expanded Flower sits above ordinary windows; owned previews sit above Flower and below plugin Panels. Floe handles outside pointer input in the host document. For author previews, pinned pages, Workbench and plugin windows, the shared plugin frame reports trusted ReDevPlugin activation, focus and action from the current visible surface to the shell. Outside activation collapses the island without consuming the first click, restoring composer focus or losing the draft. Owned layers stay open. Wheel, selection and events from hidden, inert or retired frames cannot dismiss it.
+Floe detects outside pointers in the host document. For author previews, pinned pages, Workbench and plugin windows, the shared frame reports trusted ReDevPlugin activation, focus and action from the visible surface. Outside activation collapses the island, preserving first click and draft without refocusing the composer. Owned layers, wheel, selection and hidden, inert or retired frames cannot dismiss it.
 
-Published Floe keeps resize handles on the outer geometry surface, outside rounded content clipping. All eight handles remain pointer-reachable; compact and maximized windows expose none.
+Floe places eight reachable handles outside rounded clipping on outer geometry. Hide them on compact and maximized windows.
 
 # Boundaries
 
-This contract governs cross-surface Env App stacking and the Activity-versus-Workbench Dialog boundary. New global UI must select an existing band or update this contract and its browser hit-testing evidence; arbitrary escape values, document-level dismissal patches, per-Dialog placement branches, and component-specific global counters are forbidden.
+For cross-surface stacking and Activity/Workbench dialogs, use existing bands or update this contract and browser hit tests. Forbid escape values, document dismissal patches, per-Dialog branches and component-specific global counters.
 
 # Evidence
 

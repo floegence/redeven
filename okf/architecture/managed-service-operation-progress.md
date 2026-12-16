@@ -7,39 +7,39 @@ reviewed_at: "2026-11-22"
 ---
 # Summary
 
-Manager Reporter owns live output; Registry owns history. Capture/storage/transport failures must not expose secrets, queries, private paths or control bytes. Explicit rejection offers fresh review with non-secret inputs; secrets clear with the drawer. Ambiguous transport outcomes offer read-only request-ID receipt lookup, never blind POST replay.
+Manager Reporter owns live output, Registry owns history. Protect secrets, queries, private paths and control bytes even on capture, storage or transport failure. Rejection permits fresh review with non-secret inputs. Clear secrets on drawer close. Resolve uncertainty by request ID.
 
 # Contract
 
 ## Reporter and persisted detail
-ManagedOperationProgressDetail schema v2 alone owns detail. Duplicate command IDs get deterministic suffixes. Failed uninstall retains records/output for [reviewed recovery](service-management-recovery.md#management-recovery).
+Only ManagedOperationProgressDetail v2 stores detail. Suffix duplicate command IDs deterministically. Retain failed uninstall output and records for [reviewed recovery](service-management-recovery.md#management-recovery).
 
 ## Background ownership
 
-Shell owns submissions, streams and settlement refresh; views may close without cancelling. Same-owner reconnect retains state. Retire late results on Environment/auth change. Recover through bounded read-only operation/request lookup, never POST replay, fabricated timeout failure or terminal regression. Private GET requires Read and `private, no-store`; do not persist output in renderer caches.
+Shell retains submissions, streams and settlement refresh across view closure and same-owner reconnect. Fence late results on Environment/auth change. Use bounded operation/request GET with Read and `private, no-store`. Never cache output, replay POST, infer timeout failure or regress terminal state.
 
 ## Service-row interaction
-Page state keys disclosure by operation_id, never component/service-object identity. Rejected submissions retain local safe failure without backend operation or observed-state change. Compact status opens explicitly; failure labels/notices survive settlement and dismissal. Reduced motion removes animation, not readable completion hold.
+Key explicit status disclosure by `operation_id`. Keep rejected submissions local without changing observed state. Retain safe failure notices through dismissal and settlement. Reduced motion keeps readable completion time.
 
 ## Install admission and handoff
 
-Final install closes the submitting drawer and clears filters. Append a request-owned presentation row, never a fabricated/cached ServiceView. Raw CreateResult binds reviewed service ID to actual operation before inventory arrives; keep status, cancel and outcome available. Transfer expansion and, only if owned, focus to the real row. No automatic window/drawer opening. A missing receipt is uncertain, not rejection: reconcile by request in background. Accepted failures use lifecycle recovery. Fence new reviews by permission generation; old callbacks cannot close replacement drawers.
+On final install close the submitting drawer, clear filters and append a request row. Bind reviewed ID to actual operation via CreateResult before inventory, retaining status, cancel and outcome. Transfer expansion and owned focus to the real row. Never fabricate ServiceView or auto-open. Reconcile missing receipts in background. Accepted failures follow lifecycle recovery. Fence reviews and drawer callbacks by permission generation.
 
 ## Execution panel
 
-Prepare verified Node/application before replacing old Host npm runtime. Observed early exit ends readiness wait. Record requested/previous versions, stage, cause and both errors on failed rollback; report exit only if observed. Distinguish service availability from failed attempt and runtime restoration from data rollback. Copy diagnostics without private URLs/raw output.
+Prepare verified Node/app before replacing Host npm runtime. Only observed exit ends readiness early or warrants exit reporting. On rollback failure record both versions, stage, cause and errors. Distinguish availability from attempt failure and runtime restoration from data rollback. Omit private URLs/raw output from copied diagnostics.
 
-Fixed-height live panel reveals current/failed step without moving the page. Keep commands/output interleaved in one transcript; follow only at the end. Failure/interruption leads with cause, step and known target; mark restoration successful only on confirmation. Keep output readable below result and disabled Open explainable by hover/keyboard/touch. Reduced motion preserves identity without animation.
+Reveal current/failed step in a fixed-height panel without page scroll. Interleave commands/output, following only at end. Lead failures/interruptions with cause, step and known target. Confirm restoration before reporting it. Keep transcript visible and explain disabled Open by hover, keyboard and touch. Reduced motion preserves identity.
 
 # Boundaries
 
-Operation output is observability data, not a terminal, shell, downloadable transcript, or raw debug channel. Renderer cannot request an unredacted variant. Template hooks parse it, and the generic URL validator keeps their result outside this progress document.
+Expose redacted observations only, never shell, download or raw debug access. Template hooks parse output. URL validation stays separate.
 
 # Evidence
 
 - `redeven:internal/managedwebservice/operation_progress.go` - Redacted detail owner.
-- `redeven:internal/envapp/ui_src/src/ui/pages/ManagedServiceOperation.browser.test.tsx` - Bounded transcript, retained reading, disabled Open, current step, themes/locales and reduced motion.
+- `redeven:internal/envapp/ui_src/src/ui/pages/ManagedServiceOperation.browser.test.tsx` - Transcript, scroll, disabled Open, step, themes/locales and reduced motion.
 
-- `redeven:internal/envapp/ui_src/src/ui/pages/WebServicesPage.browser.test.tsx` - Real drawer install handoff, delayed receipt/list, focus and expansion continuity across wide/narrow light/dark locales and reduced motion.
+- `redeven:internal/envapp/ui_src/src/ui/pages/WebServicesPage.browser.test.tsx` - Delayed handoff, focus and expansion across sizes, themes, locales and reduced motion.
 
 - `redeven:internal/envapp/ui_src/src/ui/services/managedServiceSession.test.ts` and `pages/managedServiceOperationController.test.ts`: reconnect, exact receipt recovery and session retirement.

@@ -11,15 +11,15 @@ Qualify process/window lifecycle, decoded picture and actual application effects
 
 # Contract
 
-Use receipts and saved bytes, not dispatch/focus. `REDEVEN_TEST_DESKTOP_COMPONENT_STATE` selects owned published resources. Missing fonts neither invalidate bytes nor qualify glyphs. `TestInstalledDesktopApplicationTransport` covers save, clipboard failure, manager/helper continuity, read-only rejection and >40 s first-window waits.
+Check receipts and saved bytes. Select owned published resources via `REDEVEN_TEST_DESKTOP_COMPONENT_STATE`. Missing fonts limit glyph claims only. `TestInstalledDesktopApplicationTransport` covers save, clipboard failure, manager/helper continuity, read-only rejection and >40 s first window.
 
-Exercise [platform lifecycle](../architecture/host-application-behavior.md): same-process reuse (including a 48 s wait), exact picker/window identity, native dialogs, unreadable vs. closed surfaces, canceled/stale quit, reconnect, successor input revocation and helper failure distinct from app exit. Verify clipboard and input effects without replay, and preserve native macOS authority.
+Exercise [lifecycle](../architecture/host-application-behavior.md) including 48 s same-process reuse, exact picker/window, native dialogs, unreadable vs closed surfaces, canceled/stale quit, reconnect, successor input revocation and helper failure vs exit. Verify clipboard/input effects without replay. Preserve macOS authority.
 
-Shared canvas changes need first-frame, toolbar, reconnect/stale-target and actual input tests. Cover fixed bar, resizable content, 320/390/1000 px popovers, keyboard and close/quit/dismissal. `test:host-application-browser` covers three engines, not physical touch or OS IME; consent and canceled save remain authoritative.
+Test shared canvas first frame, fixed toolbar, resize, reconnect/stale target, input, keyboard, close/quit/dismiss and 320/390/1000 px popovers. `test:host-application-browser` covers three engines. Respect consent and canceled saves.
 
 # Boundaries
 
-[Performance](host-application-performance.md) and [setup](host-application-setup.md) own budgets/preparation. Record deployed Runtime/companion/helper/readiness separately from release. Translated userspaces certify no kernel/security/GPU/login behavior; native timings exclude unmeasured viewer/decode. Own/clean fixture state without fabricating readiness.
+[Performance](host-application-performance.md) owns budgets, [setup](host-application-setup.md) preparation. Verify deployed Runtime/companion/helper readiness separately. Exclude kernel/security/GPU/login claims on translated userspaces and unmeasured viewer/decode from native timings. Clean fixtures.
 
 # Evidence
 

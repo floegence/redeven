@@ -7,32 +7,22 @@ reviewed_at: "2026-11-08"
 ---
 # Summary
 
-The template publisher qualifies a changed Host recommendation on a separate read-only runner using the exact staged spec and a pinned compatible Redeven runtime. Only the qualified candidate proceeds to publication. This is a recommendation gate, not a restriction on user-selected preview versions.
-
-The template repository publishes immutable recommendations. Redeven daily/manual adoption pins public Go checksums, regenerates notices/OKF and passes normal integration checks. Failure retains published main and uncertain push requires ref inspection.
+A read-only runner qualifies changed Host recommendations against the exact staged spec and pinned compatible Runtime before immutable upstream publication. User-selected previews remain independent. Redeven follows official releases daily or manually through normal integration.
 
 # Contract
 
 ## Upstream publication
-The template repository's configured release sources select the official npm `latest` dist-tag and reviewed canonical OCI tags. The catalog is published with a new immutable module tag after isolated generation, Registry preflight, generated-contract verification, SDK acquisition tests, and all upstream Go tests, including the complete frozen historical-format fixtures.
+Use configured official npm `latest` and reviewed canonical OCI tags. Before tagging a new module run isolated generation, Registry preflight, contract verification, SDK acquisition tests and all upstream Go tests including frozen format history.
 
 ## Published dependency adoption
-Redeven queries only `github.com/floegence/redeven-service-templates` through `https://proxy.golang.org` and `sum.golang.org`. The chosen module and go.mod hashes must match the exact go.sum entries.
-
-Maintained knowledge describes stable boundaries and does not need a prose rewrite for each version number.
+Use `https://proxy.golang.org` and `sum.golang.org` only for `github.com/floegence/redeven-service-templates`. Verify module and go.mod against go.sum. Regenerate notices and OKF. Document stable boundaries.
 
 ## Main integration and recovery
-Immediately before integration the watcher fetches remote main and compares it with the recorded base.
-
-A failed gate can leave a candidate on the ephemeral runner's local main, but it is never published. Each run removes only its own temporary worktree and private branch.
+Refetch main and check recorded base before integration. Gate failures stay local. Inspect remote refs after uncertain push. Remove only this run's worktree and private branch.
 
 # Boundaries
 
-The schema/acquisition npm SDK is independently pinned to a formal upstream release tarball and SHA-512 in Desktop and Env App lockfiles.
-
-Imported originals are checked and accepted through the user-driven [source review](../architecture/managed-web-service-templates.md#discovery-and-acquisition) flow. Automatic market observation updates passive discovery only; application startup and catalog refresh never accept sources or update installed bindings.
-
-The [Managed Service release contract](../architecture/managed-service-release-discovery.md#release-discovery) owns installed release identity and user-selected upgrades; catalog adoption does not rebuild, restart, or upgrade installed instances.
+Desktop and Env App separately lock formal schema/acquisition npm SDK tarball and SHA-512. Imports need user [source review](../architecture/service-template-marketplace.md#acquisition-and-deployment). Market discovery, startup and refresh cannot accept sources or alter bindings. [Installed releases](../architecture/managed-service-release-discovery.md#release-discovery) retain user-selected upgrades independently of adoption, without rebuild or restart.
 
 # Evidence
 

@@ -12,34 +12,32 @@ ReDevPlugin accepts authenticated host identity and source policy, never browser
 # Contract
 
 ## Sessions and permissions
-process.local is an explicit high-risk grant, rechecked by method on every Worker Process Broker call. Hosts inherit neither the complete Redeven environment nor session cookies/plugin tokens/credentials. [Process sessions](../architecture/plugin-process-sessions.md) owns lifecycle.
+Recheck explicit high-risk `process.local` by method on each Worker Process Broker call. Exclude full host environment, cookies, plugin tokens and credentials. [Process sessions](../architecture/plugin-process-sessions.md) owns teardown. Never guess owners or maintain teardown registries.
 
-No guessed owner sweeps or local teardown registries.
-
-Resolve method effects before local policy clamps; shared runtime management stays admin-only. App Center reads grants and explicit policies via released APIs, never registry writes/default catalog grants. Catalog identity is not permission. Official/community classifies repository origin for display only.
+Resolve method effects before local clamps. Reserve shared management for admins. App Center reads grants and explicit policies via released APIs only. Catalog presence grants nothing. Official/community indicates origin only.
 
 ## Package and network admission
 
-Reject malformed packages, fabricated provenance, mismatched owner/scope, unapproved source change or same-version byte replacement. Inspect exact source/identity/version/hash/contracts. [Package lifecycle](../architecture/redevplugin-package-lifecycle.md) owns consent and durable receipts; no publisher-signature or release-reference admission. Installation never substitutes for permissions or revocation.
+Check exact source, identity, version, hash and contracts. Reject malformed packages, invented provenance, owner/scope mismatch, unapproved source changes and same-version byte changes. [Package lifecycle](../architecture/redevplugin-package-lifecycle.md) owns consent and receipts. Publisher signatures, release references and installation confer no admission or permission override.
 
-VPN/proxy/enterprise DNS are routes, not trust. Preserve source/redirect/integrity checks and granted HTTPS destinations/methods. No private-prefix bypass or ambient credentials. Construction performs no discovery. TLS/proxy/timeout failure affects only that operation; proxy credentials stay on hop. Never retry an uncertain write.
+VPN, proxy and enterprise DNS retain source, redirect, integrity and HTTPS method/destination checks. No private-prefix bypass, ambient credentials or construction-time discovery. Limit TLS/proxy/timeout failures to that operation. Keep proxy credentials on hop. Never retry uncertain writes.
 
 ## Confirmation and runtime trust
-Validate capability preflight against the Host-known response schema before confirmation. Reserved redevplugin.capability.risk_plan.* values must satisfy strict v1: reject unknown/malformed reserved versions without generic fallback. Replacement/replay needs new confirmation.
+Validate preflight against host response schema. Require strict v1 for `redevplugin.capability.risk_plan.*`. Reject malformed or unknown reserved versions. Reconfirm replacement/replay.
 
-Descriptors bind version/target/IPC/WASM ABI/artifact hash. Darwin Developer ID signing precedes product digest/Sigstore evidence; Desktop signing preserves those nested bytes. Startup cannot trust a digest computed from its own field binary.
+Bind descriptor version, target, IPC, WASM ABI and hash. Darwin Developer ID precedes product digest/Sigstore. Desktop preserves signed nested bytes. Never trust a field binary's self-computed digest.
 
-Business adapters run only after platform lifecycle/permission/confirmation/lease/quota/revocation/audit resolution. Never expose raw errors, tokens/secrets/cookies/query strings/absolute paths/full URLs in public or durable diagnostics.
+Run adapters after platform lifecycle, permission, confirmation, lease, quota, revocation and audit checks. Exclude raw errors, secrets, tokens, cookies, queries, absolute paths and full URLs from public or durable diagnostics.
 
 ## Web isolation
 
-Distinct plugin origins use published handler; strip parent auth before delegation. Desktop checks actual frame origin. For frameless workers require exact private initiator origin and owning Runtime partition, never frame-only host/Tessiven claims. Contextless main-process `session.fetch` requires no frame/WebContents/initiator, exactly one matching pre-existing bridge token from owning session and exact private destination. Missing provenance denies.
+Strip parent auth before published handler delegation to distinct origins. Verify actual Desktop frame origin. Frameless workers need exact private initiator and owning Runtime partition. Reject frame-only host/Tessiven claims. Contextless `session.fetch` requires no frame, WebContents or initiator, exactly one matching pre-existing owning-session bridge token and exact private destination. Deny missing provenance.
 
-Center binds child route to authenticated parent and cancels preparation on revoke. Gateway checks exact namespace/target. User-activated pointer lock changes no sandbox/network rules; port/generation observations are presentation only. Hide, blur or retirement releases it. Plugin DOM grants no host filesystem/process/credentials or management access; upstream owns asset sessions, bridge, permissions and revocation.
+Center binds children to authenticated parent and cancels preparation on revoke. Gateway checks namespace and target. User-activated pointer lock preserves sandbox and network limits. Release on hide, blur or retirement. Port/generation are display only. DOM grants no filesystem, process, credentials or management. Upstream owns assets, bridge, permissions and revocation.
 
 # Boundaries
 
-Desktop control tokens, direct sessions, Gateway/RCPP credentials and Flower grants are not ambient plugin authority. Redeven adapters may narrow authority, never mint platform tokens, weaken routes, edit opaque state or replace released brokers.
+No ambient Desktop, direct, Gateway/RCPP or Flower authority. Adapters can narrow grants only. Never mint tokens, weaken routes, edit opaque state or replace brokers.
 
 # Evidence
 

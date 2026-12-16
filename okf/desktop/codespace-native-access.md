@@ -11,19 +11,17 @@ Desktop owns CodeSpace window/profile/loopback listener/route; Runtime owns edit
 
 # Contract
 
-- One window owner controls loading, navigation, readiness and cleanup. Theme refresh never focuses it. Navigation and route failures use separate localized diagnostics without credentials, raw exceptions or error URLs.
-- Profiles hash stable environment/resource identity, including control-plane/user identity where applicable. An occupied port never causes contact with its occupant or a replacement profile origin. External navigation uses the system browser.
-- Native/placement sessions reuse their private Local UI bridge and token. No extra Runtime, SSH forward, public Local UI fallback or certificate bypass is allowed. Passwords remain ephemeral, outside editor storage, URLs and logs.
-- Descriptors resolve only running CodeSpaces and return the generation and Runtime-owned `access_cookie_name`; full effective read/write/execute permissions and AccessGate are required. Flowersec owns HTTP/Duplex adaptation. Redeven owns routing/authorization and never replays requests or terminal input.
+- One owner manages loading through cleanup. Theme refresh preserves focus. Localize route and navigation failures separately, omitting credentials, raw exceptions and error URLs.
+- Hash stable Environment/resource identity including relevant control plane/user into profiles. On port conflict avoid the occupant and keep the origin. Open external links in the system browser.
+- Reuse private Local UI bridge/token. Exclude extra Runtime, SSH forwards, public fallback and certificate bypass. Keep passwords ephemeral and out of editor storage, URLs and logs.
+- Resolve running editors only. Require full effective read/write/execute and AccessGate. Return generation and Runtime `access_cookie_name`. Flowersec adapts HTTP/Duplex. Redeven routes and authorizes without request or terminal replay.
 
 # Boundaries
 
-Compatibility remains defined by the current protocol and published manifests, not historical dependency pins. Electron qualification covers document handoff, readiness, redirects, Workers, Service Workers, WebSockets and unauthenticated rejection. HTTP tests cover generation, authorization, bytes, upgrades, cookies and origin conflicts.
-
-Descriptor acquisition uses the real environment Electron session and its [private bridge request policy](../security/plugin-platform-integration-security.md), including the global request hook. A mocked `fetch` or raw socket route alone cannot qualify this boundary.
+Current protocol and published manifests govern compatibility. Exercise real Electron session acquisition through the [private bridge policy](../security/plugin-platform-integration-security.md) and global hook. Verify handoff, readiness, redirects, Workers, Service Workers, WebSockets and unauthenticated denial. HTTP covers generation, authority, bytes, upgrades, cookies and origin conflicts.
 
 # Evidence
 
 - `redeven:desktop/src/main/codespaceNativeWindows.ts` - Source.
 - `redeven:desktop/src/main/codespaceNativeWindows.test.ts` - Tests.
-- `redeven:desktop/scripts/check-codespace-native-electron.mjs` - Supervised Electron descriptor/forwarding qualification. Run from `desktop`; `--real-editor` builds the Local UI test fixture and verifies workbench loading, file edit/save, terminal execution and reopen through the real private bridge. Build embedded assets first and provide an installed published editor via `REDEVEN_CODE_SERVER_BIN` when needed. `REDEVEN_NATIVE_ACCEPTANCE_REPORT` optionally retains the final scenario/cleanup report.
+- `redeven:desktop/scripts/check-codespace-native-electron.mjs` supervises descriptor/forwarding. Build embeds first. From `desktop`, `--real-editor` builds a Local UI fixture for real private workbench load, save, terminal and reopen. Optional `REDEVEN_CODE_SERVER_BIN` selects a published editor and `REDEVEN_NATIVE_ACCEPTANCE_REPORT` retains results/cleanup.

@@ -12,34 +12,20 @@ Desktop associates Gateway routes only through trusted attachment ID, Runtime pu
 # Contract
 
 ## Runtime state identity
-Each Runtime state directory owns an immutable Ed25519 seed in `access-identity.key`. Invalid or symlinked existing material fails closed and is never replaced.
-
-Existing TLS, Gateway trust and Runtime authentication remain authoritative.
+Each Runtime state directory owns an immutable Ed25519 seed in `access-identity.key`. Reject invalid keys or symlinks intact. Keep TLS, Gateway trust and Runtime authentication.
 
 ## Observation and grouping
-Main-process observations bind an entry ID to its configured connection and verified identity.
-
-Runtime membership summaries use the Gateway pairing fingerprint: SHA-256 of the canonical, trimmed Ed25519 SubjectPublicKeyInfo PEM, encoded as unpadded base64url with `SHA256:`.
-
-Existing registrations, Gateway member and Cloud binding authority remain in their respective stores.
+Main binds entry ID to configured connection and verified identity. Gateway pairing uses `SHA256:` plus unpadded base64url SHA-256 of canonical trimmed Ed25519 SubjectPublicKeyInfo PEM. Registrations, members and Cloud bindings retain separate stores.
 
 ## Explicit default and one-time opening
-The existing main Open button uses the saved default. Implicit defaults use stable registration / first-observation order, never probe completion order or a newly rebuilt Gateway catalog timestamp.
-
-[Gateway access sessions](../gateway/gateway-access-sessions.md) owns transport isolation and same-route session reuse.
+Open uses the saved default, otherwise stable registration/first-observation order independent of probe or catalog timing. [Gateway access sessions](../gateway/gateway-access-sessions.md) isolates transports and reuses same-route sessions.
 
 ## Membership discovery and migration
-Members are discovered from the signed v6 directory and matched to trusted Runtime membership summaries.
-
-Runtime attachment requires local consent and never adds Cloud enrollment delegation. Existing unsupported state is rejected unchanged. Optional Cloud binding and explicit transport route remain independent.
+Match signed v6 members to trusted Runtime summaries. Attachment needs local consent, grants no Cloud enrollment and leaves binding independent of route. Reject unsupported state intact.
 
 # Boundaries
 
-Desktop shares host-neutral environment contracts, projection/controller and Gateway list UI with [Web Center](../architecture/web-environment-center.md). Existing lifecycle/window owners and user interactions remain authoritative; no Center login/service dependency is introduced.
-
-This contract owns display association and route selection. Proof observation never upgrades those permissions.
-
-[Gateway Desktop interactions](../gateway/gateway-desktop-interactions.md) owns the explicit environment connection, invitation and confirmation steps and the independent management, invitation and local consent boundaries; recovery reuses the original Runtime lifecycle owner.
+Share host-neutral contracts, projection/controller and list UI with [Web Center](../architecture/web-environment-center.md) without requiring its service or login. Display and route proofs grant no rights. [Gateway Desktop interactions](../gateway/gateway-desktop-interactions.md) governs connection, invitation, confirmation, management and local consent. Existing window and Runtime owners handle recovery.
 
 # Evidence
 

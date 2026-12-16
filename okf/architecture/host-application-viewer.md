@@ -7,39 +7,41 @@ reviewed_at: "2026-11-04"
 ---
 # Summary
 
-Runtime/native events own application facts; bootstrap and published SDK own viewing, geometry and immutable resources. Modes Automatic/Clarity first/Motion first/Save data persist through reload; same selection,locale/theme never reconnect. [Performance](../operations/host-application-performance.md) owns budgets.
+Runtime and native events supply app facts. Bootstrap and SDK own viewing, geometry and immutable assets. Automatic, Clarity first, Motion first and Save data survive reload. Reselection, theme and locale preserve sessions. See [budgets](../operations/host-application-performance.md).
 
 # Contract
 
 ## Viewer state
 
-Use [Flowersec transport](graphical-window-transport.md) for graphical state/picture/input. Reserve browser tab on initiating click and bind exact app through admission. Host deduplicates launch retry; closing pending tab cannot kill uncertain launch. No browser dependency on Desktop chrome/Node. Exit before first window fails; live slow process has no window timeout. Runtime restart loses bounded terminal records; reopen expired route from library. Only confirmed closure dismisses an established viewer.
+Use [Flowersec](graphical-window-transport.md) for state, pixels and input. Reserve tab on click, admit exact app and deduplicate retries on host. Pending tab close cannot kill uncertain launch. Browser requires neither Desktop nor Node. Exit before first window fails launch. Live processes may wait indefinitely. Only confirmed closure dismisses viewers. Runtime restart loses bounded terminal records. Reopen expired routes from library.
 
 ## Picture settings ownership
 
-Settings → Applications & Desktop is sole writer of user-scoped `config.json` `host_application_picture`. Viewers use one serialized no-store read, abort on pagehide and retain last confirmed mode/resolution/frame rate on failure. No local writer/import. Browser opener requires registered source, exact origin and viewer path. Desktop IPC requires exact window/frame/bootstrap and existing Env window. Opening settings cannot start Runtime.
+Only Settings → Applications & Desktop writes user `config.json` `host_application_picture`. Serialize no-store reads. Abort on pagehide and retain confirmed mode, resolution and FPS on error. No viewer import. Verify browser source, origin and path or Desktop IPC window, frame, bootstrap and existing Env window. Never start Runtime from Settings navigation.
 
 ## Display and native streams
-Published compositor owns Wayland/Xwayland geometry,resize and bounded family/popups; Xpra uses selected v20/v21 client. Native chrome moves/maximizes/minimizes primary window. Missing paint/close request/transport proves no closure. Request source density for Clarity; quality/HTTPS cannot recover absent detail. [Certificates](../security/local-ui-network-exposure.md#certificates) owns trust: viewer never creates/trusts certs,changes protocol,restarts Runtime or downgrades TLS.
 
-Published native library owns capture/regions/encoding/composition/cursor normalization. Retain complete cursor PNG/alpha/bounds/hotspot: longest<=24CSSpx,never enlarge small images. New shares use current resources without changing app identity; macOS keeps client system cursor. Only composed current pixels authorize input/ACK.
+### Display
+
+Published compositor bounds Wayland/Xwayland families/popups and handles geometry/resize. Xpra uses selected v20/v21 client. Native chrome moves, maximizes and minimizes primary window. Lost paint, transport or requested close cannot prove closure. Clarity requests source density. HTTPS and quality cannot recover missing detail. Respect [trust](../security/local-ui-network-exposure.md#certificates). Never issue/trust certs, switch protocol, restart Runtime or downgrade TLS.
+
+### Native streams
+
+Native SDK owns capture, regions, encoding, composition and cursors. Keep PNG alpha, bounds and hotspot, longest edge ≤24 CSS px without enlargement. macOS retains system cursor. New shares use current resources with same app identity. Require current composed pixels for input/ACK.
 
 ## Resources and compatibility
 
-Pin Floe's immutable document/assets/digests/capabilities to authorized Xpra share. Combined Linux uses native canvas/frame/input/cursor. Xpra pre-client requires inherited Flowersec constructor. Retiring share revokes only its lookup. Compatible viewers reconnect; missing/corrupt/unsupported resources require preparation/Retry. Protocol <2 retains logical density with explanation. Reject unsupported controls without hiding pictures. Incompatible loaded modules require save/quit/reopen, never hot swap. Picture settings change only current attachment, not codec, executable or install. Native component/decoder share published SDK.
+
+### Resources
+
+Pin Floe document, assets, digests and capabilities to authorized Xpra share. Pre-client inherits Flowersec constructor. Retirement revokes only its lookup. Combined Linux uses SDK canvas, frames, input and cursor. Reconnect compatible viewers. Prepare/Retry missing, corrupt or unsupported assets. Explain logical density below protocol 2. Reject unsupported controls while retaining picture. Save, quit and reopen for incompatible modules. Picture settings affect attachment only. Decoder and components share SDK.
 
 # Boundaries
 
-App minimums,reserved OS shortcuts,inaccessible windows and browser dismissal limits remain authoritative. Digests cover real names/bytes,adapters/transformed worker URLs. Resource origins must name active authorized share,never CodeSpace/unrelated/expired/unknown origins; no old application-HTTP-tree fallback. [Application authority](host-applications.md) owns admission/termination and [input](host-application-input.md) owns delivery. Geometry/resource notices grant no exit or first-pixel evidence.
+Honor app minima, OS shortcuts, inaccessible windows and browser dismissal limits. Digest actual names/bytes, adapters and transformed worker URLs. Accept only active share origins. No legacy HTTP fallback. [Applications](host-applications.md) own admission/termination and [input](host-application-input.md) owns delivery. Geometry and asset notices prove neither exit nor paint.
 
 # Evidence
 
-- `internal/codeapp/appserver/host_application_viewer/`: connection reconciliation, first-frame, terminal and geometry adapters.
-- `internal/envapp/ui_src/src/ui/services/hostApplicationViewer.test.ts` and `macHostApplicationViewer.test.ts`: backend events, stale callbacks, first-pixel, pointer gestures and reconnect acceptance.
-- `internal/codeapp/appserver/host_applications_test.go`: complete localized launch requests, owner-authorized terminal snapshots and retained state routes.
-
-## Display
-
-## Native streams
-
-## Resources
+- `internal/codeapp/appserver/host_application_viewer/` covers reconciliation, first frame, terminal and geometry.
+- `internal/envapp/ui_src/src/ui/services/hostApplicationViewer.test.ts` and `macHostApplicationViewer.test.ts` cover events, stale callbacks, first pixels, gestures and reconnect.
+- `internal/codeapp/appserver/host_applications_test.go` covers localized launch, owner checks, terminal snapshots and state routes.

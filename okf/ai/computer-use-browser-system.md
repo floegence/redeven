@@ -12,16 +12,14 @@ Installation manager owns readiness; short approved Runtime transactions prepare
 # Contract
 
 ## Readiness
-The existing installation snapshot reports package state separately from `launch` state, structured reason and applicable action. A bounded native `--version` probe recognizes missing shared libraries without opening a page; unknown failures retain their own category.
+Separate package status from `launch` status, reason and action. A bounded native `--version` probe detects missing libraries without opening pages. Keep unknown failures distinct.
 
 ## Explicit preparation
-The shared installation controller starts `prepare_system` only after user action. The normal enabled switch, operation ID, progress subscription, cancellation and one-shot open continuation remain authoritative.
-
-Runtime independently checks the installed version and policy before accepting the ready phase.
+Use the shared controller for user-initiated `prepare_system` with enabled gate, operation ID, progress, cancellation and one-shot open. Runtime rechecks installed version and policy before readiness.
 
 # Boundaries
 
-The operation retains personal browser processes, browser profiles, login state, bookmarks and saved tab recovery records. System preparation changes only the verified built-in browser version and its narrowly matched policy.
+Limit changes to the verified built-in version and matching policy. Preserve personal processes, profiles, logins, bookmarks and recoverable tabs.
 
 # Evidence
 

@@ -7,7 +7,7 @@ reviewed_at: "2026-10-22"
 ---
 # Summary
 
-Floe Native Apps owns picture capture/codec; Redeven forwards/qualifies display choices. Measure actual pixels/bytes and retain failed budgets; these workloads certify no video/WAN/physical-display/universal parity. Qualification records workload, source dimensions and observed budgets. Report host, browser, workload and transport boundaries with every comparison.
+Floe Native Apps owns capture and codec. Redeven qualifies picture modes by observed pixels and bytes. Record host, browser, source dimensions, workload, transport and failed budgets. Limit comparisons to measured conditions, excluding video, WAN and physical display claims.
 
 # Contract
 
@@ -22,7 +22,7 @@ Compare same host/browser/source size/workload, recording SSH overhead. Controll
 Sandboxed Chrome153/Ubuntu with published0.21.0 over loopback passed viewer budgets. Chrome Automatic2.14Mb/s, Motion27FPS, staticP95 46–65ms/scroll129–237; Firefox4.37Mb/s/37.4FPS/65–81ms/99–231ms. Networking was excluded.
 
 ## Observed native pipeline improvement
-Sequential Ubuntu26.04amd64 authentic0.20→0.21 comparison used Chrome153.0.8010.36 at1292×753 and Firefox155.0.1 at1000×700. Values are baseline/Automatic/Motion-first/Save-data:
+Ubuntu 26.04 amd64 sequential 0.20→0.21 with Chrome 153.0.8010.36 at 1292×753 and Firefox 155.0.1 at 1000×700.
 
 | Workload | Baseline | Automatic | Motion first | Save data |
 | --- | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ Sequential Ubuntu26.04amd64 authentic0.20→0.21 comparison used Chrome153.0.801
 
 # Boundaries
 
-Image regions/bounded frames improve measured document interaction;150ms is acceptance budget, not promised latency.
+150 ms bounds document acceptance only.
 
 # Evidence
 

@@ -14,29 +14,29 @@ Env App adapts Floeterm PTY facts and Floe shell, focus, selection and KeepAlive
 Chunked history remains an atomic canonical-dimension snapshot; compound controls use Floe CSS.
 
 ## Terminal palettes
-Floeterm owns presets/rendering. `.terminal-theme.json` v1 has `kind: terminal`, name, light/dark mode and 22 hex roles, never fonts/session/shell styles. System follows shell; explicit palettes are independent across Activity, Workbench and containers. Preview an isolated draft. Save selected ID/library together; legacy strings remain readable. Edit keeps ID, import creates one.
+Floeterm owns presets and rendering. `.terminal-theme.json` v1 specifies only `kind: terminal`, name, mode (light/dark) and 22 hex roles. System follows shell. Apply explicit palettes independently in Activity, Workbench and containers. Preview isolated drafts. Save ID and library together. Read legacy strings. Preserve ID on edit and create on import.
 
-`redeven theme terminal list/schema/export/validate/import` manages files. Client preferences and running sessions stay intact. Design with Flower uses [request-scoped import](../desktop/desktop-shell-theme-state.md) with terminal validation and storage. Settings opens imports as drafts. Delivered files support installation from preview.
+`redeven theme terminal list/schema/export/validate/import` manages files independently of preferences and sessions. Design with Flower uses [scoped import](../desktop/desktop-shell-theme-state.md) with terminal validation/storage. Settings stages drafts. Install deliveries from preview.
 
 ## Placement
 
-Split creates a Runtime view. Later edits update it. [Session groups](../ui/terminal-session-groups.md) owns limits, templates, launch and close. Floe SplitWorkspace owns docking, swapping, balanced 2–32-slot layouts and accessible resizing. Fit current membership while preserving order, selection, vacancies and unavailable sessions. Disable layout adjustment for one slot. Only names truncate. Thumbnails and menus have separate targets.
+Split creates a Runtime view, then edits update it. [Groups](../ui/terminal-session-groups.md) own limits, templates, launch and close. Floe SplitWorkspace docks, swaps, balances 2–32 slots and resizes accessibly. Preserve order, selection, vacancies and unavailable sessions when fitting members. Disable single-slot adjustment. Truncate only names. Separate menu and thumbnail targets.
 
-Splitting an occupied pane launches a session in its group at its verified local cwd or group startup directory. Vacant panes split four ways from the upper-right button or context menu. Both vacancies can accept sessions in the same view. The target stays selected. Group alone cannot determine cwd. Alt+Shift+Left/Right cycles panes without global overlay or maximize. Mobile tabs retain desktop trees. Use terminal pane colors and sidebar shell tokens. Support hover, keyboard and touch. Fence placement on environment/view change.
+Occupied splits launch within group at verified local cwd or group startup directory. Never infer cwd from membership. Vacancies split four ways via upper-right button or menu. Both accept same-view sessions. Keep target selected. Alt+Shift+Left/Right cycles without overlay/maximize. Mobile tabs retain desktop trees. Use pane colors and sidebar shell tokens. Support hover, keys and touch. Fence on Environment/view changes.
 
 ## Projection
 
-Activity lists every view. Widgets restore their own views, selection and preferences by ID. Assign legacy views only when all occupied panes resolve uniquely to one widget. Mixed/shared sessions survive widget removal in Activity. Search uses exact IDs. Local dimensions control compact tabs independently of zoom.
+Activity shows all views. Widgets restore views, selection and preferences by ID. Assign legacy views only on unanimous unique occupied-pane resolution. Retain shared/mixed sessions in Activity after widget removal. Search exact IDs. Local dimensions set compact tabs independently of zoom.
 
-Window transfer validates source, destination and revisions atomically, including expected *absence* of a prior owner. Menu moves to standalone; drop fills a vacancy, splits an edge or displaces a center occupant to the sidebar. Source retains a vacancy. Confirm populated window closure by current count/membership and leave visible until acknowledged. `test:terminal-widget-views` exercises two built windows.
+Atomically verify transfer endpoints, revisions and expected owner absence. Menu moves to standalone. Drop fills vacancies, splits edges or moves displaced center to sidebar. Leave source vacant. Confirm populated close against current count/membership and keep visible until ACK. `test:terminal-widget-views` covers two built windows.
 
-Wait for shell-confirmed access before reading/editing. Reconnect retains drafts, fences old replies and reads current catalog before enabling edits. Conflicts and uncertain saves require explicit reload/discard. Import unowned v1 splits once after session hydration; convert missing sessions to vacancies and clear local record only after ACK. Never prune geometry from incomplete lists.
+Require shell-confirmed access. On reconnect keep drafts, fence old replies and reload catalog before edits. Require reload/discard after conflicts or uncertain saves. Import unowned v1 splits once after hydration, substituting vacancies for missing sessions. Clear local record on ACK. Never prune geometry from partial lists.
 
-At startup Runtime checks occupancy against its registry under catalog lock, releases expired slots in one revision and publishes the original view, home and geometry. Activity launches into vacancies or splits with the resolved widget owner. A moved split target leaves the new session in the sidebar. Users can create, drop into or remove vacancies. Failed closes and over-limit drops preserve layout and selection, including empty views. Attachment and controller transfers apply the current palette to running PTYs.
+At startup reconcile occupancy under catalog lock against Runtime registry. Release expired slots in one revision retaining view, home and geometry. Activity fills vacancies or splits for resolved widget owner. If target moved leave session in sidebar. Allow vacancy creation, drop and removal. Failed close or excessive drop preserves selection/layout even when empty. Apply palette to live PTYs on attachment/controller transfer.
 
 # Boundaries
 
-Redeven supplies placement/permission/local-path capability/copy, not parsing/echo/history/rendering or duplicate shell token/layer/focus/recovery. Browser/semantic carriers verify integration; packaged Desktop qualification remains separate.
+Redeven owns placement, permission, local-path capability and copy. Leave terminal mechanics and shell tokens, layers, focus and recovery upstream. Qualify packaged Desktop separately.
 
 # Evidence
 

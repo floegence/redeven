@@ -7,13 +7,13 @@ reviewed_at: "2026-12-09"
 ---
 # Summary
 
-Flower owns committed Markdown lifetime; Floe enhanceCodeBlock owns visible tokenization/scheduling/color. Completed labelled fences receive colors in Env App/Desktop while source stays readable/copyable. Closed SVG fences and HTML fences offer preview/source toggles in the main and private conversations; this fence capability does not grant the wider media-reference preview path. Highlighting preserves geometry, focus and selection; unavailable or excessive work leaves plain code.
+Flower retains committed Markdown. Floe enhanceCodeBlock colors visible completed labelled fences across Env App and Desktop, preserving geometry, focus, selection and copy with plain fallback. Main/private chats toggle closed SVG and HTML preview/source without wider media access.
 
 # Contract
 
 ## Stable content boundary
 
-Decorate only incremental-parser changes. Finalization finishes unfinished decoration without releasing settled blocks, recreating copy icons, resubmitting Worker work or replacing selected text. HTML preview fences retain media semantics. Qualify with published, frozen host dependencies; fixture timing is not an unlimited-input guarantee.
+Decorate incremental-parser changes only. Finalize pending work without releasing settled blocks, recreating copy icons, resubmitting Worker jobs or replacing selection. Preserve HTML media semantics. Qualify with frozen published dependencies. Fixture timing covers tested inputs only.
 
 ```bash
 bash scripts/check_desktop_electron_test_runtime.sh desktop
@@ -23,9 +23,7 @@ node scripts/check_flower_code_highlighting.mjs --output=/tmp/flower-code-highli
 # Boundaries
 
 ## Interaction and cost
-Floe parses in one lazy Worker and schedules only visible blocks. It preserves text and line endings and never inserts grammar output as HTML.
-
-These limits affect decoration only; they never truncate output or disable copying.
+One lazy Floe Worker schedules visible blocks only. Preserve full text, line endings and copy under decoration limits. Never inject grammar output as HTML.
 
 # Evidence
 

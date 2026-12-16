@@ -7,40 +7,36 @@ reviewed_at: "2026-11-22"
 ---
 # Summary
 
-Runtime stores ordered favorites and revisions under the verified personal owner. Renewed logins retain their favorites. Independent logins have separate lists. The authenticated native host retains its original favorites. Files keeps authoritative roots directly accessible above personal favorites, deduplicated by absolute path. Mounted entries share one client for the authenticated environment.
+Runtime retains ordered favorites and revisions across login renewal, isolating verified owners and preserving native host favorites. Files deduplicates absolute paths beneath authoritative roots. Mounted entries share one authenticated Environment client.
 
 # Contract
 
 ## Persistence and authentication
-The Runtime opens apps/filesystem/directory-favorites.sqlite through sqliteutil before service readiness and closes it with Code App. Schema v1 is initialized transactionally; existing tables, objects and records are verified and unsupported or future schemas fail before a writable open.
+Before readiness Runtime opens apps/filesystem/directory-favorites.sqlite via sqliteutil. Initialize schema v1 atomically. Verify tables, objects and records, rejecting unsupported or future schemas before writable open. Close with Code App.
 
-There is no ten-item cap, automatic deletion, move tracking, grouping or custom naming.
+No ten-item cap, auto-deletion, move tracking, grouping or custom names.
 
 ## Client ownership and interaction
-One in-memory client per authenticated environment supplies every mounted entry.
+The in-memory client offers Retry on load failure and retains paths on failed refresh.
 
-Initial load failure offers retry; refresh failure retains displayed paths.
+Retain root labels and permission badges. Stack Home and Computer when narrow. Show ordered basenames, adding parents for duplicates or wider rows. Use absolute paths for accessible names and tooltips.
 
-Roots retain their labels and permission badges. Home and Computer stack in narrow sidebars and share a row when space permits. Ordered favorites stay one per line: basename first, parent visible at wider widths or to disambiguate duplicates. The full absolute path remains the accessible name and tooltip.
+The heading collapses favorites or becomes a full-path filter. Keep roots visible. Size short lists naturally and scroll long ones independently of roots and tree. Filtering preserves viewport height and restores scroll on clear. Refresh preserves rows, focus and query. Arrow/Home/End reveals local targets even in scaled Workbench. Menus retain captured directory and published focus behavior.
 
-The favorites heading collapses the list or changes in place to a full-path filter. Neither hides roots. Short lists use their natural height; long lists scroll independently of roots and tree. Filtering holds the viewport height and restores its previous scroll on clear. Refresh retains rows, focus and query. Arrow/Home/End reveals the local target, including in scaled Workbench windows. Menus retain the captured directory and published focus ownership.
+Accent and check only the exact active shortcut. Fill selected bookmarks solidly and roots lightly. Show pending intent and busy state immediately, progress icon after 150ms. Only displayed paths claim current-page semantics. Selection and hover preserve label geometry.
 
-Only the exact active shortcut gets an accented icon and a check, never its containing root. A selected bookmark is solid; root glyphs use a lighter fill to preserve their details. Pending intent and busy semantics update immediately; a progress icon appears after 150ms. Current-page semantics identify only the displayed path. Neither selection nor hover changes label geometry.
+Start the tree directly below the divider. Mark current directory with row fill and open folder, never a stripe. Respect system selection colors and reduced motion. Distinguish focus and drop targets. Toolbar Reveal opens sidebar, expands ancestors, scrolls and focuses the row (root shortcut for `/`) without navigating.
 
-The tree follows the divider without a heading row. A themed row fill and open folder identify the current directory without a leading stripe. Forced colors use the system selection colors; keyboard focus and drag targets stay distinct. The existing toolbar can reveal the current folder without navigation: open the sidebar, expand its ancestors, scroll and focus its row (the root shortcut for `/`). Reduced motion does not remove selection cues.
+Use a 32px-high native navigation button covering padding and badges alongside a trailing 32px menu button. Keep targets adjacent and disjoint across pointer, keyboard and touch. Published Sidebar alone controls Files width. Avoid outer scrolling.
 
-The entire 32px-high shortcut row is a native navigation button, including padding and permission badges, except for the separate trailing 32px menu button. No dead gaps or overlapping actions divide these targets; pointer, keyboard and touch retain the same navigation/menu ownership.
-
-Published Sidebar owns the Files sidebar width; its body fits without a second fixed width or outer scroll owner.
-
-Flower exposes favorites inside its directory picker. Conversation transcript and thread-list menus do not mutate directory favorites; their directory actions follow [working directory navigation](flower-working-directory-navigation.md).
+Manage Flower favorites in its directory picker. Transcript and thread-list menus follow [working directory navigation](flower-working-directory-navigation.md) only.
 
 ## Compatibility
-Runtime compatibility epoch 69 requires this exact authenticated resource and Desktop route allowlist. Floret APIs, domain schema, conversation lifecycle, file-operation authorization and Runtime Service protocol version remain unchanged.
+Since Runtime epoch 69 require authenticated resource and Desktop route allowlist, independent of Floret APIs/schema, chat lifecycle, file permissions and Runtime Service version.
 
 # Boundaries
 
-Favorites are personal navigation metadata owned by Redeven. Floret does not participate in this feature.
+Redeven owns this personal navigation metadata.
 
 # Evidence
 

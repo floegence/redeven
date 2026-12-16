@@ -11,21 +11,21 @@ Qualify published ReDevPlugin against Redeven authority, placement and runtime l
 
 # Contract
 
-`scripts/check_plugin_integration.sh` verifies authenticated Host, routes/origins/CSRF, inspection/leases, confirmation and placement under the published runtime. Bind lost install replies to original durable request and distinguish mutation outcome from execution status. Mocks cannot establish native readiness.
+`scripts/check_plugin_integration.sh` covers authenticated Host, routes/origins/CSRF, inspection/leases, confirmation and placement. Resolve lost replies via original durable install request. Track mutation and execution separately.
 
-`desktop/scripts/check-plugin-storage-recovery.mjs` exercises verified bundle with isolated state: unavailable admission, stopped opaque relocation, exact identity, sandbox WASM, inspected update/restart and reachable author history. Record cleanup. Actual user-profile recovery needs its own verified dependency/conflict review.
+`desktop/scripts/check-plugin-storage-recovery.mjs` exercises unavailable admission, stopped opaque relocation, exact identity, sandbox WASM, inspected update/restart and author history. Record cleanup. User recovery requires separate dependency/conflict review.
 
 ## First presentation qualification
 
-`desktop/scripts/check-plugin-first-presentation.mjs` holds one original module response or bridge initialization message then forwards it unchanged once to real Host/Worker. Use verified bundle, isolated state and public Weather/Mind Map packages. Change theme mid-open; verify retained DOM/input across modes and fresh document after close. Retire held request on forwarding; no evaluating stale frame on cleanup.
+`desktop/scripts/check-plugin-first-presentation.mjs` holds one module response or bridge init then forwards unchanged once to real Host/Worker. Retire it immediately, avoiding stale-frame checks. Use verified isolated bundle and public Weather/Mind Map. Switch theme mid-open, require retained DOM/input and fresh document after close.
 
-`REDEVEN_PLUGIN_PRESENTATION_MOTION_CASES` supplies reviewed selectors/package. At `app_ready` compare actual colors, opacity, transform and finite motion over 24 frames (light/dark, normal/delayed module). A dark class/stable geometry proves no pixel stability. Bind hashes/bundle, bound waits and supervise cleanup. This measures presentation, not latency. Author-restart separately checks draft/composer/terminal and visible diagnostics; hidden editor is not proof of loss. Explicit lanes outside pre-push.
+`REDEVEN_PLUGIN_PRESENTATION_MOTION_CASES` supplies reviewed selectors/package. From `app_ready` check colors, opacity, transform and finite motion over 24 frames in light/dark and normal/delayed loads. Bind hashes/bundle, bound waits, supervise cleanup. Measure appearance only. Author restart checks draft/composer/terminal and visible diagnostics despite hidden editors. Run explicitly outside pre-push.
 
-[Plugin Flower](../ai/flower-plugin-conversations.md) requires installed SDK/official chat, real model/native approval, isolation, MCP and uncertainty tests. Shared Flower changes still require full long-thread qualification; these checks cannot replace it.
+[Plugin Flower](../ai/flower-plugin-conversations.md) needs installed SDK/official chat, real model/native approval, isolation, MCP and uncertainty tests. Fully qualify shared Flower long threads separately.
 
 # Boundaries
 
-CI/release owns validation order/exact-main provenance. This gate introduces no second release manifest, package parser or transport.
+CI/release owns ordering and exact-main provenance. Reuse manifest, parser and transport. Mocks cannot prove native readiness.
 
 # Evidence
 

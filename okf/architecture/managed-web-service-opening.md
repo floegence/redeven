@@ -12,28 +12,20 @@ Templates parse entrances; Runtime verifies/persists preparation; Desktop naviga
 # Contract
 
 ## Sources and launch identity
-TemplateSpec 7 accepts exactly one entrance source: a fixed endpoint path, the supported Host opening hook, or `startup_url.line_prefix`. Container and Compose never acquire permission to run Host scripts.
+TemplateSpec 7 selects one fixed path, Host hook or `startup_url.line_prefix`. Container and Compose cannot run Host scripts.
 
 ## One preparation owner
-`open-session` observes the applied instance, prepares its entrance through one common owner, checks endpoint availability, and revalidates generation, applied identity, Forward and management state before handoff.
-
-List and inspection never prepare an entrance or execute opening hooks.
-
-Changed business scripts and settings still require their normal lifecycle review.
+Only `open-session` prepares the applied entrance. Probe availability and recheck generation, applied identity, Forward and management before handoff. Lists and inspection stay passive. Review script/settings changes through normal lifecycle.
 
 ## Browser outcome and recovery
-`ready` means the entrance is ready for browser handoff.
-
-Trusted IPC accepts only bounded replies from that same live main frame.
-
-Per-service progress follows [Web Services interface](web-services-interface.md).
+`ready` permits handoff. Accept bounded trusted IPC replies only from the same live main frame. See [progress](web-services-interface.md).
 
 # Boundaries
 
-Entrance preparation operates within the existing [Managed Web Service contract](managed-web-services.md) and [Desktop protected-route contract](web-service-browser-sessions.md#desktop-loopback). It does not change execution, access-mode or Forward authorization ownership.
+[Managed services](managed-web-services.md) and [Desktop routes](web-service-browser-sessions.md#desktop-loopback) govern execution, access mode and Forward authority.
 
 ## Qualification ownership
-`scripts/qualify_managed_web_opening.sh` is the dedicated real-service lane. A failed Electron runtime preflight is an explicit environment failure; qualification cannot alter macOS trust or sign dependencies.
+`scripts/qualify_managed_web_opening.sh` checks real services. Report Electron preflight failures without changing macOS trust or signing dependencies.
 
 # Evidence
 

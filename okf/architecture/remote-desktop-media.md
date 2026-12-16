@@ -7,7 +7,7 @@ reviewed_at: "2026-10-25"
 ---
 # Summary
 
-Published native packages own capture/encode/playback; session contract owns authority/generations. Physical-seat capture uses one latest-sample mailbox and separate 60Hz cursor stream. An authenticated inherited descriptor attaches media; bounded backpressure retires attachment instead of blocking input release. Encoder reset begins a new keyframe chain without discarding transported references.
+Physical seats use a latest-sample mailbox and separate 60 Hz cursor stream. Attach media by authenticated inherited descriptor. Bounded backpressure retires the attachment to allow input release. Encoder reset starts a keyframe chain retaining transported references.
 
 # Contract
 
@@ -18,10 +18,12 @@ Published native packages own capture/encode/playback; session contract owns aut
 
 # Boundaries
 
-Synthetic encoder probes/preferences establish capability, not hardware latency. Shared capture/input/player behavior stays upstream without duplicate host implementation.
+Synthetic probes show capability only. Upstream owns capture, codecs, input and playback. Sessions govern authority and generations.
 
 # Evidence
 
-- Published `floe-native-apps` `host_desktop_media.py`, `host_desktop_pipewire.py` and `host_desktop_portal.py`: capture, refinement admission, cursor metadata and bounded input.
-- Published `floe-native-apps` `host_desktop_drm.py`, `hostdesktop/login_seat_linux.go`, `hostdesktop/login_service_linux.go` and `hostdesktop/login_media_linux.go`: separate DRM cursor capture, live logind/compositor checks, uinput authority ownership and bounded media attachment.
-- Published `floe-native-apps` `host_desktop_player.mjs`, `host_desktop_encoder.py`, `native/host-desktop/nvenc.c`, `mpp.c` and `native_pixels.h`: player queues, shared-slot ownership and native encoders.
+Published `floe-native-apps` sources
+
+- `host_desktop_media.py`, `host_desktop_pipewire.py`, `host_desktop_portal.py` cover capture/refinement, cursors and bounded input.
+- `host_desktop_drm.py`, `hostdesktop/login_seat_linux.go`, `hostdesktop/login_service_linux.go`, `hostdesktop/login_media_linux.go` cover DRM cursors, logind/compositor checks, uinput and media lifetime.
+- `host_desktop_player.mjs`, `host_desktop_encoder.py`, `native/host-desktop/nvenc.c`, `mpp.c`, `native_pixels.h` cover queues, slot ownership and encoders.

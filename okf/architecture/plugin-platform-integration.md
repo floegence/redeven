@@ -7,21 +7,21 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Local UI exchanges `app_session_credential` for readiness at `POST /api/local/app/session/ready` using `X-Redeven-App-Session`. The credential stays in the trusted parent. Center prepares each dedicated child at `/__center/app-origins`; neither routing nor a restored layout authorizes execution.
+Redeven mounts one published ReDevPlugin Host, HTTP namespace, client and scope at an explicit root. Verify identity before admission. On close, remove authentication only after the released four-hash drain durably acknowledges that session. Layout and routing confer no authority.
 
-Redeven mounts one published ReDevPlugin Host, HTTP namespace, client and scope at an explicit root. Unproven identity fails closed. Session close uses the released durable four-hash drain; Redeven removes authentication only after exact acknowledgement for that session.
+Local UI keeps `app_session_credential` in the trusted parent for `POST /api/local/app/session/ready` via `X-Redeven-App-Session`. Center prepares each child at `/__center/app-origins`.
 
 # Contract
 
-[Adapters](redevplugin-redeven-adapters.md) owns module composition; [package lifecycle](redevplugin-package-lifecycle.md) owns inspection/installation. Local generations cancel replaced waits and fence late credentials. Shutdown closes Local UI/hijacked admission, cancels Agent sessions, drains leases/handlers, then closes Host idempotently. Runtime binds the canonical sibling executable, target, published IPC/WASM ABI, exact build, lease replay and limits. [Process](plugin-process-sessions.md), [background](plugin-background-entries.md) and [surface recovery](redevplugin-surface-recovery.md) own their lifetimes; containers are separate.
+[Adapters](redevplugin-redeven-adapters.md) compose modules. [Lifecycle](redevplugin-package-lifecycle.md) owns inspection/install. Local generation changes cancel waits and fence credentials. Stop Local UI/hijacked admission, cancel Agent sessions, drain leases/handlers, then close Host idempotently. Bind canonical sibling executable, target, IPC/WASM ABI, exact build, lease replay and limits. [Process](plugin-process-sessions.md), [background](plugin-background-entries.md), [surface](redevplugin-surface-recovery.md) and container lifetimes differ.
 
-Activity uses fresh SDK slots in stable Shell-root windows; responsive chrome cannot remount/adopt iframes. Workbench projects widgets. Lost close replies reconcile exact authority; disposal alone does not revoke it. Each placement owns its iframe/slot, origin and released WebSDK. Web content needs no product renderer; children cannot borrow parent credentials or management authority.
+Each Activity window or Workbench widget owns a fresh WebSDK slot, iframe and origin. Responsive chrome preserves Shell-root windows and frames. Reconcile lost close replies against exact authority. Disposal cannot revoke. Children need no product renderer and receive no parent credentials or management rights.
 
-Pure Web storage/settings use released APIs. Product forwards binary requests without protocol translation or replacing Surface/session checks. Actions use Execution/Event; backend/background uses Worker lifecycle. Atomic staging and coalesced snapshot watches imply neither zero-copy nor a change log. [Embedded Flower](../ai/flower-plugin-conversations.md) adds product-owned conversation bindings to this same platform.
+Pure Web uses released storage/settings. Forward binary traffic intact with Surface/session checks. Actions use Execution/Event, backend and background use Workers. Atomic staging need not be zero-copy. Coalesced watches report snapshots. [Embedded Flower](../ai/flower-plugin-conversations.md) binds product conversations.
 
 # Boundaries
 
-The Env App requests inventory after the current channel completes access authorization. Local entries also await plugin session registration. Counts belong to a returned session snapshot. App Center displays a dash while it has no snapshot, including after a failed initial read.
+Inventory awaits channel access and, locally, plugin session registration. App Center counts the returned snapshot and shows a dash until available, including on failure.
 
 The [host boundary](redevplugin-boundary.md) owns platform separation. Activity, Workbench, windows/widgets, inventory keys and product layout/settings are not manifest fields.
 

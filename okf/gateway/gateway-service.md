@@ -12,23 +12,23 @@ Gateway independently owns attachment/device admission/relay without Cloud accou
 # Contract
 
 ## Authority ownership
-Gateway owns stable identity/client keys/attachments/local policy/transports. Runtime explicitly consents and owns application TLS/password/MFA/sessions/host restrictions. Gateway admin grants no Runtime lifecycle/app authority. Desktop/Web Center own directory/opening and separate client identities; catalogs describe attachments only. Cloud AI gateway is a different endpoint. Verify device/host/application authority independently; coordinates/observations grant none. Runtime may independently enroll Cloud; Gateway outage affects only its traffic.
+Gateway owns identity, keys, attachments, policy and transports. Runtime consents and owns TLS, password, MFA, sessions, Host restrictions and optional Cloud enrollment. Verify device, host and app independently. Admin, addresses and observations grant no Runtime rights. Desktop/Web Center own directory, opening and separate client IDs. Catalogs describe attachments only. Outage affects routed traffic only. Cloud AI gateway is separate.
 
 ## Public and private endpoints
-One advertised HTTPS origin serves pairing/identity/catalog/app admission, invitation/enrollment/mTLS attachment and optional restricted egress. All origins prove same identity; host restrictions precede protocol. No public management/operation-query routes.
+One HTTPS origin serves pairing, identity, catalog, app admission, invitations, enrollment, mTLS attachment and optional restricted egress. Require matching identity across origins. Check Host before protocol. Exclude management and operation queries.
 
-Linux/macOS native packages administer through temporary0700directory/0600Unix socket/private credential, also reached by SSH/container bridge. Loopback/header is not host proof. Windows manages remote/container only; no native Windows/named-pipe addition.
+Linux/macOS use private credential and 0600 Unix socket in temporary 0700 directory, reachable via SSH/container bridge. Headers and loopback grant no access. Windows manages remote/container only without native service or named pipe.
 
 ## State and lifecycle
-Schema6 owns attachments/policy, epoch70 Gateway wire. Unsupported state/retired cloud-access.json fails before identity creation or rewrite. Desktop connection schema5 migrates locator to connection_id while preserving pinned gateway_id/credentials. Trust schema4 removes host classification but preserves all identities/revocations; it changes neither attachment6 nor connection5. Runtime observation epoch71 does not advance Gateway70.
+Gateway wire epoch 70 and attachment/policy schema 6 are independent of Runtime observation epoch 71. Reject unsupported state or retired cloud-access.json before identity creation or rewrite. Desktop schema 5 migrates locator to connection_id preserving gateway_id pin and credentials. Trust schema 4 drops host classification only, retaining identities and revocations.
 
-Explicit host maintenance is independent of client admission/stale service observations. Update/ordinary reinstall replaces package only, preserving config/identity/access; unsupported state fails unchanged, no implicit migration.
+Host maintenance ignores stale observations and client admission. Update/reinstall replaces only package. Reject unsupported state unchanged.
 
-Host-only configuration-reset requires explicit existing root,--confirm,stopped service and valid private trust. Archive owned attachment/network/hooks/retired-Cloud/operation config under private configuration-history/reset-*, preserving identity/revocations. Reject unsafe paths before moves. Durable marker fences startup/repeat reset; ordinary failures roll back, uncertainty keeps marker/archive for inspection without replay. Requires reconnect/reconfigure. Desktop separately confirms reset, verifies package before it, then starts/reconnects via host management. No public reset endpoint.
+Host-only configuration-reset requires explicit existing root, --confirm, stopped service and verified trust. Check paths before archiving attachment/network/hooks/retired-Cloud/operation config under private configuration-history/reset-*. Keep identity and revocations. Durable marker blocks startup/reset. Roll back ordinary failures. Preserve marker and archive on uncertainty without replay. Reconnect and reconfigure. Desktop confirms separately, verifies package before reset and starts/reconnects via host.
 
-Replacing a sole membership persists its removal delivery with the new consent. Runtime drains this queue at startup and on replacement, with bounded attempts and backoff. Only confirmed deliveries remove their exact attachment generation from durable state. Membership status reports the queue length. An explicit removal retry wakes this worker independently of current connections. Offline CLI replacement and retry also deliver queued removals.
+Persist sole-member removal with replacement consent. Runtime drains on startup, replacement or explicit retry regardless of connections. Bound attempts and back off. Clear only confirmed attachment generations. Report queue length in membership status. Offline CLI replacement and retry also drain.
 
-Save/refresh/pairing/attachment never start stopped service implicitly. Removing Desktop registration neither removes attachments nor stops service. Release metadata is diagnostic; Runtime releases cannot change Gateway authority.
+Save/refresh/pair/join cannot start service. Desktop removal preserves attachments and service. Release metadata is diagnostic. Runtime releases cannot alter Gateway authority.
 
 # Boundaries
 

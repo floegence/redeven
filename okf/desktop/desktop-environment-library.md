@@ -7,7 +7,7 @@ reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Welcome projects registration owners into stable Environment cards. The title, description, search, refresh and create actions follow destination tabs. Categories carry counts and cards show Runtime and window state. Snapshot errors appear only when present, without empty reserved rows. Current runtime health takes precedence over stale window reports. Registration identity owns edits and removal independently of current visual placement.
+Welcome shows stable Environment cards. Title, description, search, refresh and create follow destination tabs. Show category counts, Runtime/window state and only actual snapshot errors. Registration identity governs edits and removal regardless of placement.
 
 # Contract
 
@@ -17,9 +17,9 @@ Pair Local/SSH/WSL with Cloud only on exact Runtime ID, Cloud origin/ID and ENV 
 
 ## Adding an environment
 
-Open a dedicated dialog at the requested connection type. Keep the type picker and actions stable while the body scrolls. Start with the URL, SSH destination or running container. An empty name previews and saves the URL host and port, SSH destination or container label. Manual names take precedence. Switching types retains separate drafts for this opening and clears entered passwords. Changing SSH hosts invalidates previous container results immediately.
+Open the requested type in a dedicated dialog. Fix picker and actions over scrolling content. Preview/save URL host:port, SSH destination or running container label unless named manually. Keep per-type drafts for this opening, clearing passwords on switch. Invalidate container results on SSH host change.
 
-Advanced settings disclose configurable status checks, Runtime options and optional Gateway setup. Show changed options when collapsed. Gateway setup starts only after saving an opted-in managed target and uses the returned registration ID. Reveal and focus invalid fields. Pickers consume selection and dismissal before the dialog handles Enter or Escape.
+Advanced groups status checks, Runtime options and optional Gateway. Summarize changes when collapsed. Start opted-in Gateway setup only after managed save, using returned ID. Reveal/focus invalid fields. Pickers handle Enter/Escape first.
 
 ## Registration ownership
 
@@ -29,11 +29,11 @@ Explicit EnvironmentRegistrationRef owns create/edit/rename/pin/remove across Lo
 
 ## Card presentation
 
-Open launches; Show focuses, neither admits. Stable action plane/reversible hover, localized wrapping progress, touch/reduced motion. Busy blocks duplicates, not access to log/close. Header batch finishes after all probes; card probe independent of pending action. Runtime/Cloud/paired Gateway badges share placement, not readiness. [Navigation](desktop-welcome-navigation.md) owns layout.
+Open launches and Show focuses without admission. Keep actions stable through reversible hover, touch and reduced motion. Wrap localized progress. Block duplicates while retaining log/close. Header waits for all probes. Card probes run independently. Align Runtime, Cloud and paired Gateway badges with separate readiness. [Navigation](desktop-welcome-navigation.md) owns layout.
 
-Keep the access icon, label and keyboard focus through reconnects. Show activity alongside the icon, then clear it or show a static warning. Refresh controls signal work in their own icon slot. Reduced motion keeps a static mark. The New Environment card has a keyboard-operable default action and four independent shortcuts.
+Keep access icon, label and focus during reconnect. Show activity alongside, clearing or leaving static warning. Animate refresh in place, static for reduced motion. New Environment has keyboard default and four shortcuts.
 
-One actionable Cloud association row opens exact Runtime drawer. Separate connection, route and approval. Focus/hover info beside route explains direct vs Gateway in overview and picker. Confirm disconnect; route changes retain verification and operation receipt. Local/Cloud tabs own perspective through drawer close; split arrow opens anchored menu. Manage approval requires Cloud origin + ENV ID; open `/environments/{env_public_id}/access` there.
+One Cloud association row opens exact Runtime drawer. Separate connection, route and approval. Explain direct vs Gateway on route focus/hover in overview and picker. Confirm disconnect. Preserve verification and receipt on reroute. Retain Local/Cloud perspective through close. Anchor split-arrow menu. Manage approval opens `/environments/{env_public_id}/access` only with Cloud origin and ENV ID.
 
 ## Platform presentation
 

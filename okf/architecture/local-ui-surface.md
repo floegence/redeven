@@ -12,26 +12,21 @@ Local UI supports independent concurrent Desktop/browser sessions. Versioned SQL
 # Contract
 
 ## Mechanism
-`localui.Server` is built with an agent, Code App app server, bind spec, runtime-control socket path, Local Environment identity, diagnostics store, and optional access gate.
+`localui.Server` binds agent, Code App server, bind spec, control socket path, Environment identity, diagnostics and optional gate.
 
-In-process maps retain only active-session cleanup projections and never authorize a request.
+Session maps serve cleanup only.
 
 ## Concurrent shutdown
-Context cancellation and explicit shutdown enter the same serialized close path. Runtime-control and management status serialize start/close and protect endpoint reads, so overlapping shutdown cannot dereference cleared servers or advertise a retired control listener. This uses bounded in-process locks and does not introduce durable lifecycle state.
+Cancellation and shutdown share serialized close. Bound process-local locks serialize control/status startup and close with endpoint reads to prevent nil access and stale listener advertisement.
 
 ## Session event observation
-All built-in Env App event subscriptions use the current authenticated Flowersec session's HTTP proxy. Short bootstrap requests and native file/media requests stay independent of session acquisition.
+Built-in events use authenticated Flowersec session HTTP. Bootstrap and native file/media requests acquire independently.
 
 # Boundaries
 
-Public Env App shell GET/HEAD requests may pass before unlock so the login page can load.
-The initial Activity and Workbench unlock forms remain outside the inert protected workspace. A visible heading alone does not establish readiness: password input and Unlock must be operable before a privileged connection starts. Recovery of a previously mounted workspace preserves its inert boundary while exposing the recovery overlay.
-
-The private listener accepts only its canonical numeric-loopback Host or a validated per-forward `.localhost` virtual Host.
-
-Saved next-start settings never replace the running URL list.
+Allow public shell GET/HEAD for login. Keep initial Activity and Workbench password and Unlock operable outside the inert workspace before privileged connection. On recovery expose the overlay while retaining inertness. Accept only canonical numeric-loopback or validated per-forward `.localhost` Host on the private listener. Distinguish next-start settings from live URLs.
 
 # Evidence
 
 - `redeven:internal/localui/localui.go:50` - Source.
-- `internal/envapp/ui_src/src/ui/EnvAppShell.localAccess.e2e.test.tsx` verifies both initial gate placements and authorization ordering; `scripts/checkPackagedRenderer.mjs` in the same UI package verifies real password input in the production build.
+- `internal/envapp/ui_src/src/ui/EnvAppShell.localAccess.e2e.test.tsx` covers placement/order. `scripts/checkPackagedRenderer.mjs` exercises production password input.

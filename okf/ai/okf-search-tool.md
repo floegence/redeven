@@ -12,16 +12,16 @@ Redeven exposes the embedded OKF bundle through read-only `okf_get_index`, `okf_
 # Contract
 
 ## Mechanism
-Load the embedded bundle once; index directory sections and score summaries/sections in memory. Activity uses `ToolPresentationSpec` labels and operations, not internal IDs, paths or unfiltered results.
+Load once. Index directory sections and score summaries/sections in memory. Activity uses `ToolPresentationSpec` labels/actions without IDs, paths or raw results.
 
 ## Tool workflow
-1. `okf_get_index`: browse `okf/index.md` by section with summaries and section counts.
-2. `okf_search`: get bounded candidates, query-specific snippets and best section ID/title. Title/Summary outrank body; Evidence narrative is searchable and catalogued.
-3. `okf_open`: by concept ID or path, open Summary first, then one section for detail. Snippets are not contracts. Default omits Evidence; opening `evidence` returns bounded narrative and references, whereas `include_evidence` elsewhere adds only structured references.
+1. `okf_get_index` browses `okf/index.md` sections, summaries and counts.
+2. `okf_search` returns bounded candidates, query snippets and best section ID/title. Rank title/Summary above body. Catalog and search Evidence narrative.
+3. `okf_open` takes ID/path. Read Summary then relevant section over snippets. Only `evidence` returns bounded evidence text and refs. Elsewhere omit Evidence unless `include_evidence` requests refs only.
 
 # Boundaries
 
-Read-only repository knowledge, not web, third-party or current news/market/pricing facts. Verify source conclusions against files or terminal evidence. Never mutate source or dist through these tools.
+Read-only repository knowledge. Verify against source/terminal. Use external sources for web, third-party, news, market and pricing facts.
 
 # Evidence
 

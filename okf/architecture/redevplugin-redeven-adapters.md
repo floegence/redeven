@@ -7,21 +7,21 @@ reviewed_at: "2026-12-04"
 ---
 # Summary
 
-Redeven binds authenticated sessions, source policy, business capabilities and placement to released ReDevPlugin. Market owns default transport;integration closes caller-owned package transport on failure/shutdown. Connector transports independently follow upstream pool lifecycle.
+Redeven adapts authenticated sessions, source policy, business capabilities and placement to released ReDevPlugin. Market owns default transport. Integration closes caller package transport on failure or shutdown. Upstream pools own connector transports independently.
 
 # Contract
 
 ## Host modules
 
-Bind released Host inventory to persistent Runtime environment ID. New store uses its digest; one verified historical local partition keeps digest, instances and data. Ambiguous/mixed/mismatched ownership makes plugins unavailable. Direct/Gateway/authorized Cloud share the bound partition, not channel/user/permissions. Same-Runtime readers see installed plugins without sharing opt-in. Cloud needs live approved binding; revocation leaves installs and other entry points intact. Settings/secrets retain their owners.
+Bind inventory to persistent Runtime environment ID. Use its digest for new stores. Retain digest, data and instances in one verified historical local partition. Reject ambiguous or mismatched ownership. Direct/Gateway/Cloud readers share installs only. Isolate channels, users, permissions, opt-in, settings and secrets. Cloud needs live binding. Revocation preserves other routes and installs.
 
-Use released Core, Runtime, IO, Web, Connectivity, Secrets, Process, Background and ExternalPackage. Product supplies identity/policy/resources, checks effective permissions and package for management/actions. All sources use inspection and durable installation; platform state opaque.
+Use published Core, Runtime, IO, Web, Connectivity, Secrets, Process, Background and ExternalPackage. Supply identity, policy and resources. Check permissions and package for management/actions. Inspect all sources, install durably, keep platform state opaque.
 
 ## Network
 
 ### Cloud plugin Web surfaces
 
-From configured `https://env-<id>.<zone>`, SDK opens `https://<window-key>.rdp-<id>.<zone>[:port]`. Route DNS/encrypted TCP to Runtime TLS listener; check SNI against HTTP authority, serve only released resource handler. SDK owns entry exchange, partitioned HttpOnly cookie, CSP, Connection-Allowlist, bridge and revocation. Cloud parent uses ordinary authentication. Region receives no package bytes/resource credentials.
+SDK maps `https://env-<id>.<zone>` to `https://<window-key>.rdp-<id>.<zone>[:port]`. Route DNS/encrypted TCP to Runtime TLS. Verify SNI against HTTP authority. Serve released resource handler only. SDK owns entry exchange, partitioned HttpOnly cookie, CSP, Connection-Allowlist, bridge and revocation. Parent authenticates normally. Region gets no bytes or resource credentials.
 
 Operator sets `REDEVEN_CLOUD_PLUGIN_INGRESS_DIR`: restricted `ingress.json` with `parent_origin`, numeric `listen`, optional `public_port` (default actual port); `identity.pem` leaf chain/key for exactly `*.rdp-<id>.<zone>`. Remote needs browser-reachable ingress terminating TLS at Runtime. Linked `.redeven.test`: `scripts/dev_desktop.sh` uses active profile binding, existing mkcert CA/leaf, dev wildcard and free loopback port per start. `TestCloudSurfaceIngressInstalledApplication` covers ticket/resource/close; `REDEVEN_TEST_CLOUD_PLUGIN_BROWSER=1` exercises two installed fixtures through open/interaction/reload/reopen.
 
@@ -31,7 +31,7 @@ Construct without I/O. Honor HTTP_PROXY/HTTPS_PROXY/ALL_PROXY either case, even 
 
 ## Reviewed connections
 
-Inventory needs effective Read; review/approve/cancel/revoke need authenticated admin + RWX. Apply published classifier to exact cached session and nonempty private prefixes; reject metadata, unspecified or blanket ranges. Upstream binds address/destination/revision/expiry/lease/revocation. Install grants no connection. Review destinations/methods/prefixes/secret refs/expiry. Changed owner/package/revision/policy retires pending UI. Unknown approval needs authoritative refresh before writing. Close awaits cancellation, fences late replies; market failure cannot suppress reconciliation. Keep per-request quotas.
+Read inventory with effective Read. Review/approve/cancel/revoke require authenticated admin + RWX. Apply the published classifier to the exact cached session and nonempty private prefixes. Reject metadata, unspecified or blanket ranges. Upstream binds address/destination/revision/expiry/lease/revocation. Install grants no connection. Review methods, destinations, prefixes, secret references and expiry. Owner/package/revision/policy changes retire drafts. Reconcile unknowns before writes even during market failure. Close awaits cancellation and fences replies. Enforce per-request quotas.
 
 ## Surfaces and origins
 

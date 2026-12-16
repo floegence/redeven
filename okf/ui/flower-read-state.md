@@ -11,19 +11,19 @@ Redeven records one activity watermark per Flower thread in its environment. Eve
 
 # Contract
 
-Schema 5 records the maximum confirmed revision per endpoint and thread. Missing means zero. Retirement wins. Reject future revisions and ignore repeats. An advance notifies authorized subscribers in the thread namespace and binding, omitting reader identity. Cloud, direct and Gateway readers of shared workspace history use the same catalog watermark across list, detail, reconnect and live updates. Cloud-only history uses its own catalog scope.
+Schema 5 stores maximum confirmed revision per endpoint/thread (default zero). Retirement wins. Reject future and ignore duplicate revisions. Notify authorized namespace/binding subscribers of advances without reader identity. Cloud, direct and Gateway share one workspace watermark across lists, detail, reconnect and live changes. Scope Cloud-only history separately.
 
-The selected reader tracks the loaded-content revision independently. Once its prepared viewport is presented, check document visibility and content revision after layout for both selection telemetry and acknowledgement. Foreground return coalesces the existing loader refresh. Canceled or failed reads affect only their destination. Use the existing retry policy with one in-flight acknowledgement per thread. [Destination presentation](flower-thread-selection.md)
+Track loaded revision separately. After layout verify visible document and presented revision before telemetry or acknowledgement. Coalesce foreground refresh. Isolate cancellations/failures by destination. Retry with one in-flight acknowledgement per thread. [Destination presentation](flower-thread-selection.md)
 
-At a followed running tail, complete newly committed assistant prose establishes an activity lower bound from the last nonempty item's canonical creation time, including after an indexed sibling refresh. An adjacent empty tool row contributes no time. A newer receipt alone needs no history read while that tail is observed. Shared activity, settings, run changes and loss of observation retain their refresh behavior.
+While following a running tail, use the last nonempty item’s canonical creation time as the lower bound for activity once committed assistant prose is complete, including after indexed sibling refresh. Ignore empty tool timestamps. Newer receipts alone require no history read. Shared activity, settings, run changes and lost observation retain refresh.
 
-Embedded readers require host engagement, an exposed transcript and a visible viewport intersection. A landing composer can accept input before the transcript opens. A retained Studio preview tab, hidden automation workspace or closed canvas window can receive updates without acknowledging them. Present the latest loaded revision when the reader becomes visible again.
+Require embedded host engagement and exposed intersecting transcript. Composer input and hidden Studio, Automation or canvas updates cannot confirm. Present latest loaded revision on visibility.
 
-A private side panel confirms through its authorized parent and exact child. Require the current leaf, matching opening and snapshot activity revisions, and a settled user or assistant tail with all body bytes loaded. Its end marker must fit wholly in the focused, visible viewport after layout and pass hit testing. Recheck when an obstruction clears. Previews carry no receipt. Scope pending and confirmed reads to the host: a late receipt cannot suppress another workspace's confirmation, even for identical IDs. [Parent scope](../ai/flower-thread-fork-coordination.md#parent-scoped-membership)
+Confirm private reads via authorized parent and exact child. Require current leaf, matching snapshot/opening activity revisions and fully loaded settled user/assistant tail. After layout hit-test entire end marker in focused visible viewport. Recheck after obstruction. Exclude previews. Scope pending/confirmed reads by host even for identical IDs. [Parent scope](../ai/flower-thread-fork-coordination.md#parent-scoped-membership)
 
 # Boundaries
 
-Read confirmation belongs to Redeven product state, not Floret execution or shared lifecycle summaries. The existing database and migrations remain authoritative. No additional read-specific interaction or transport is introduced.
+Redeven stores confirmation through existing database, migrations and transport, independently of Floret execution and lifecycle summaries.
 
 # Evidence
 

@@ -7,24 +7,22 @@ reviewed_at: "2026-12-14"
 ---
 # Summary
 
-Welcome navigation is local and immediate, independent of IPC/Runtime preparation. Each popup has one published Floe presence owner. Closing immediately revokes input/accessibility, freezes placement and retains DOM through exit. Async health updates cannot replace the user-selected destination. Reopening restores the same panel and its retained drafts and selection.
+Welcome selects destinations locally before IPC or Runtime preparation. Floe owns each popup's presence. Closing revokes input and accessibility immediately, freezes placement and retains DOM through exit. Reopen the same panel with drafts and selection intact.
 
 # Contract
 
-Header/logo/sidebar/context actions select locally. Health/progress cannot override selection; Main captures navigation after async reads to fence stale destinations. Environments/Redeven Cloud/Gateways render immediately. Hiding/disposal cancels motion without replay; [library](desktop-environment-library.md#library) owns cards. Environments/Flower mount on first use and persist; filesystem identity uses environment ID, Runtime start identity and session key, never probe times.
+Main captures navigation after async reads so health/progress cannot override header, logo, sidebar or contextual selection. Render Environments, Redeven Cloud and Gateways immediately. Cancel hidden/disposed motion without replay. Persist Environments/Flower after first mount. Key filesystem by Environment, Runtime start and session. [Library](desktop-environment-library.md#library) owns cards.
 
-Destination tabs precede the page title and actions. Filters wrap independently. Switching views, opening Gateway management and showing startup issues keep each tab and its underline at the same height.
-
-Gateway management is an in-shell detail page; All Gateways restores search/filter/scroll/focus. Global navigation retains its context; [Gateway interactions](../gateway/gateway-desktop-interactions.md) owns enrollment/recovery.
+Keep tabs and underlines fixed above title/actions through view changes, Gateway details and startup issues. Wrap filters independently. Retain global navigation context. All Gateways restores search/filter/scroll/focus from in-shell details. [Gateway interactions](../gateway/gateway-desktop-interactions.md) owns enrollment/recovery.
 
 ## Popup and dropdown ownership
-Measure untransformed layout; transform only the inner surface from its resolved anchor and collision direction. Reduced motion settles immediately. Do not use open-only Show blocks: reversal needs the existing panel, selection and draft. An observation cannot reopen a dismissed panel or release a newer session.
+Measure untransformed layout. Transform only the inner surface from resolved anchor and collision direction. Settle reduced motion immediately. Keep panels mounted for reversal. Observations cannot reopen dismissals or release newer sessions.
 
-DesktopAnchoredOverlaySurface owns split actions and their DesktopActionPopover; tooltips use shorter shared presence. EndpointsPopover keeps QR inside the panel. Use DesktopAnchoredListbox for options, published Dropdown for actions and saved pickers, and Select for native form/listbox semantics. Flower and file adapters retain disclosure and focus through exit. Context menus stay present, compaction tooltips selectable, and rate input outside the drag target.
+DesktopAnchoredOverlaySurface owns split actions and DesktopActionPopover. Shorten tooltip presence. Keep QR in EndpointsPopover. Use DesktopAnchoredListbox for options, published Dropdown for actions/saved pickers and Select for native semantics. Retain Flower/file disclosures, focus and context menus through exit. Keep compaction tooltips selectable and rate input outside drag.
 
-With observeDialogHeight, measure content below the outer height/material owner. Clip inside, keep the trigger gap fixed for top placement and never scale text. Freeze painted height on close; use natural size for reduced motion. Split actions retain button/anchor through recovery; StableText and published colors transition localized labels and inverse ink/fill without remounting controls.
+With observeDialogHeight measure below outer height/material, clip inside and fix top trigger gap without scaling text. Freeze painted height on close, natural for reduced motion. Keep split anchors/buttons during recovery. StableText and published colors transition localized labels and inverse ink/fill in place.
 
-Contextual Ask Flower uses Floe's content-sized PromptCard for placement, input, focus and motion. Desktop supplies admission, content, model directory and attachment transport. A request-local model cannot change defaults; an uncertain retry keeps its captured model and staged files.
+Floe PromptCard owns contextual Ask Flower sizing, placement, input, focus and motion. Desktop supplies admission, content, models and attachments. Request-local models preserve defaults. Retain model and staged files on uncertain retry.
 
 # Boundaries
 
@@ -32,4 +30,4 @@ Navigation grants no Runtime authority. [Ask Flower](../ui/flower-activity-compa
 
 # Evidence
 
-App.tsx owns navigation. check-welcome-toolbar.mjs and check-gateway-visual-layout.mjs compare tab positions across destinations and Gateway detail transitions. check-welcome-popup-motion.mjs samples directions, bounds, stable layers, entrance/exit/reversal and reduced motion at desktop/narrow light/dark. DesktopOverlayMotion.client.test.tsx covers input revocation/draft retention/completion. check-office-preview.mjs covers real Electron file-protocol selection, nested dismissal, responsive controls and retained document identity.
+App.tsx owns navigation. check-welcome-toolbar.mjs and check-gateway-visual-layout.mjs track tab positions. check-welcome-popup-motion.mjs samples direction, bounds, layers, exit/reversal and reduced motion at desktop/narrow light/dark. DesktopOverlayMotion.client.test.tsx verifies revocation/drafts/completion. check-office-preview.mjs verifies Electron file selection, nested dismissal, responsive controls and document continuity.
