@@ -11,7 +11,7 @@ Automation keeps its format-2 JSON definition. Flower and canvas edits target fi
 
 # Contract
 
-Only bound designers load `redeven-automation-authoring`. Design the minimal requested workflow; validation needs no extra review node or delivery file. Add separate audits only on request. Edit root `/attachments` by ID and task `/attachment_ids` by string; remove links with the file in one batch.
+Only bound designers load `redeven-automation-authoring`. Hand off intermediate files by the run-relative path in the predecessor result. Keep previous attempts read-only and never infer their paths from labels. Design the minimal requested workflow; validation needs no extra review node or delivery file. Add separate audits only on request. Edit root `/attachments` by ID and task `/attachment_ids` by string; remove links with the file in one batch.
 
 Initialize a draft from Flower's conversation or directory model. First designer Send uses its resolved composer model unless the user chose one or froze create intent. Never grant interactive-only models to background work; leave selection open instead. Existing bindings do not track the composer. Validate effective model/reasoning at draft read, edit and publish. Report unsupported overrides at the stable task path. Offer inheritance only if supported; editing an override is not publication consent.
 

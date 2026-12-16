@@ -43,8 +43,17 @@ func TestAutomationIncrementalDesignerCanonicalProviderBoundary(t *testing.T) {
 			if !strings.Contains(string(messages), "defensive verification, validation or audit") || !strings.Contains(string(messages), "automation_read_schema") {
 				t.Error("activated workflow design instructions did not reach the provider")
 			}
+			for _, phrase := range []string{"assigned attempt directory", "read-only", "automation_read_context", "run-relative path", "every requested deliverable under `outputs/`", "Reserve `attachment_ids`"} {
+				if !strings.Contains(string(messages), phrase) {
+					t.Errorf("missing workspace guidance: %s", phrase)
+				}
+			}
 			writeEncodingIntegrationCall(w, "automation_read_schema", "schema", `{}`)
 		case 3:
+			messages, _ := json.Marshal(body["input"])
+			if !strings.Contains(string(messages), "one insert per new node") || !strings.Contains(string(messages), "value_json") {
+				t.Error("missing structural batch rules at the provider boundary")
+			}
 			writeEncodingIntegrationCall(w, "automation_read_definition", "invalid-outline", `{"view":"outline","request_id":"outline-1"}`)
 		case 4:
 			messages, _ := json.Marshal(body["input"])

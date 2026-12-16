@@ -48,7 +48,7 @@ func (r *run) execAutomationTool(ctx context.Context, meta *session.Meta, name s
 		if len(args) != 0 {
 			return nil, automation.ErrInvalid
 		}
-		return map[string]any{"schema": json.RawMessage(automation.DefinitionSchema), "editing": automation.EditingRules + "\nFlower tool set/insert values and expected values use value_json, a string containing one JSON value; old_string/new_string remain plain text. For example value_json=5 encodes a number; a string value includes JSON quotes. The canvas HTTP API uses native JSON values."}, nil
+		return map[string]any{"schema": json.RawMessage(automation.DefinitionSchema), "editing": automation.EditingRules}, nil
 	case "automation_read_definition":
 		var req automation.DefinitionReadRequest
 		if err := decodeAutomationArgs(args, &req); err != nil {

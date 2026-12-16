@@ -20,6 +20,6 @@ Every task submits a small structured completion result to the runtime. This is 
 
 ## Inputs and outputs
 
-Design in thread scratch; there is no project directory. Use only explicitly bound local inputs. If a required input is missing, ask the user to select it in workflow settings. Public research does not require a local input. Reference inputs instead of copying their contents into node instructions.
+Design in thread scratch; there is no project directory. Use only explicitly bound local inputs. If a required input is missing, ask the user to select it in workflow settings. Public research does not require a local input. Put shared text once in workflow `references` with `mode: fixed`. Tasks can read it directly from the run inputs. Reserve `attachment_ids` for selected fixed files in `attachments`.
 
-Each run owns its workspace and versioned shared context. Use shared data for work that a later task actually consumes and `outputs/` for requested deliverables. Export to an external directory is a separate user choice at publication.
+The run root itself is read-only. Instruct tasks to write every requested deliverable under `outputs/`, including single files. Each task starts in its own assigned attempt directory. Save intermediate files there and return their run-relative paths. Later tasks use `automation_read_context` to get the matching predecessor's path and read the file from the run root. Earlier attempts and `inputs/` are read-only. Never construct paths from node IDs or item labels. Use `shared/` under the run root for intentional collaboration. External export is a separate choice at publication.
