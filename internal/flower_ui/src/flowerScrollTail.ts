@@ -75,12 +75,12 @@ export function createFlowerScrollTailController(
   const destinations = new Set<() => boolean>();
   const nearBottomThreshold = options.nearBottomThreshold ?? FLOWER_TRANSCRIPT_NEAR_BOTTOM_THRESHOLD_PX;
   const [nearBottom, setNearBottom] = createSignal(true);
-  const [contentBelow, setContentBelow] = createSignal(false);
+  const [awayFromTail, setAwayFromTail] = createSignal(false);
   const updateTailDistance = (distance: number) => {
     setNearBottom(Math.abs(distance) <= nearBottomThreshold);
-    // A paused reader can return as soon as content moves out of view.
-    // Retained reading space beyond the actual content is not new content.
-    setContentBelow(distance > 1);
+    // Return as soon as content leaves view. Preserve the existing return
+    // action when a reading anchor holds the viewport past the real tail.
+    setAwayFromTail(distance > 1 || distance < -nearBottomThreshold);
   };
   let node: HTMLDivElement | undefined;
   let knownScrollTop = 0;
@@ -296,7 +296,7 @@ export function createFlowerScrollTailController(
   };
   const distanceToLatest = () => node
     ? Math.max(0, node.scrollHeight - readingTailSpace - node.clientHeight) - node.scrollTop : 0;
-  const latestVisible = () => !followingLatest() && (contentBelow() || !(options.canFollowLatest?.() ?? true));
+  const latestVisible = () => !followingLatest() && (awayFromTail() || !(options.canFollowLatest?.() ?? true));
   const cancelScheduledScroll = () => { pendingScroll = undefined; };
   const cancelSmoothScroll = () => {
     smoothScroll = undefined;
