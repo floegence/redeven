@@ -648,6 +648,12 @@ describe('Flower inline media', () => {
     expect(root.scrollWidth).toBeLessThanOrEqual(320);
   });
   it('opens a fenced HTML copy and routes links with the bound thread directory', async () => {
+    const warnings = vi.spyOn(console, 'warn');
+    onTestFinished(() => {
+      const unowned = warnings.mock.calls.filter(([message]) => String(message).includes('computations created outside'));
+      warnings.mockRestore();
+      expect(unowned).toEqual([]);
+    });
     await page.viewport(1200, 900);
     const html = '<h1>Daily brief</h1><a href="#economy">Economy</a><a href="https://example.com/news">News source</a><a href="./details.html">Related file</a><a href="javascript:alert(1)">Unsupported link</a><section id="economy" style="margin-top:1200px">Economy</section>';
     const seed = thread({ thread_id: 'html-links', title: 'Daily brief', working_dir: '/workspace/news', messages: [{

@@ -213,6 +213,11 @@ export function FilePreviewActions(props: FilePreviewActionsProps) {
       run: () => props.onDownload?.(),
     },
   ];
+  // The indicator also reads entries on click. Own the retry button here.
+  const saveFeedback = createMemo(() => props.saveError ? [{
+    id: 'save', severity: 'error' as const, summary: props.saveError,
+    actions: <Button size="sm" variant="outline" disabled={!props.dirty || props.saving || !props.onSave} loading={props.saving} onClick={() => void props.onSave?.()}>{i18n.t('common.actions.retry')}</Button>,
+  }] : []);
   const visibleActions = createMemo(() => actions.filter((action) => !action.visible || action.visible()));
   const menuItems = createMemo<FloatingContextMenuItem[]>(() =>
     visibleActions().filter(action => props.presentation === 'header' ? action.id !== 'flower' : props.presentation === 'menu' || action.id === 'find').map((action) => ({
@@ -238,10 +243,7 @@ export function FilePreviewActions(props: FilePreviewActionsProps) {
         closeLabel={i18n.t('common.actions.close')}
         restoreFocus={() => actionsRoot}
         size={props.compact ? 'sm' : 'md'}
-        entries={props.saveError ? [{
-          id: 'save', severity: 'error', summary: props.saveError,
-          actions: <Button size="sm" variant="outline" disabled={!props.dirty || props.saving || !props.onSave} loading={props.saving} onClick={() => void props.onSave?.()}>{i18n.t('common.actions.retry')}</Button>,
-        }] : []}
+        entries={saveFeedback()}
       />
       <Show when={props.presentation !== 'menu' && props.presentation !== 'header'}>
           <For each={visibleActions().filter(action => action.id !== 'find')}>

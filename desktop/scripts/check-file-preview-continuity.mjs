@@ -61,7 +61,14 @@ await session.run(async () => {
       if (dismiss === 'Escape') await opener.click();
       else await page.keyboard.press('Enter');
       await preview.locator('img[alt="diagram.svg"]').evaluate(image => image.decode());
-      assert.ok(await preview.evaluate(element => element === document.activeElement));
+      // Image decoding can finish before the floating window binds its
+      // surface on the next frame. Check real focus before dismissing it.
+      assert.ok(await preview.evaluate(async element => {
+        for (let frame = 0; frame < 2 && document.activeElement !== element; frame++) {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+        return document.activeElement === element;
+      }));
       if (dismiss === 'Escape') await page.keyboard.press('Escape');
       else await preview.getByRole('button', { name: 'Close', exact: true }).click();
       await preview.waitFor({ state: 'detached' });

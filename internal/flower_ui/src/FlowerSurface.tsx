@@ -14006,6 +14006,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         {historyBodyControl(() => thread()?.thread_id ?? '', () => message().id)}
       </Show>
     );
+    // Media callbacks can request labels outside the render owner.
+    const assistantMediaLabels = () => message().role === 'assistant' ? copy().chat.media : undefined;
     const MarkdownBody: Component = () => (
       <Show
         when={markdown() && (message().role !== 'user' || formattedUser?.())}
@@ -14019,7 +14021,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           sources={message().role === 'assistant' ? block().sources : undefined}
           citationLabels={message().role === 'assistant' ? { sources: copy().chat.citationSources, unavailable: copy().chat.citationUnavailable } : undefined}
           streaming={streaming() || reading?.presentedText?.() !== undefined}
-          mediaLabels={message().role === 'assistant' ? copy().chat.media : undefined}
+          mediaLabels={assistantMediaLabels()}
           mediaEnabled={message().role === 'assistant'}
           linkDirectory={thread()?.working_dir}
           messageLink={messageLink()}

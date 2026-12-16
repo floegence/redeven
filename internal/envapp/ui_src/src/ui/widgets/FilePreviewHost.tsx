@@ -223,17 +223,19 @@ function FilePreviewWorkspaceWindow(props: { workspace: FilePreviewWorkspace }) 
       const SessionSurface: Component<FilePreviewSurfaceProps> = panel => {
         const [content, setContent] = createSignal<HTMLDivElement>();
         const release = workspace.retainEntry(entry); onCleanup(release);
+        // Keyboard and renderer callbacks also read this outside a reactive owner.
+        const active = () => workspace.activeId() === entry.id && workspace.open();
         createEffect(() => {
-          if (workspace.activeId() === entry.id && workspace.open()) return;
+          if (active()) return;
           content()?.querySelectorAll<HTMLMediaElement>('video, audio').forEach(media => media.pause());
         });
         return <FilePreviewSearchScope>
           <Show when={actionsHost()}>{host => <Portal mount={host()}><div style={{ display: workspace.activeId() === entry.id && !layout.isMobile() ? undefined : 'none' }}>
-            <FilePreviewActions {...panel} active={workspace.activeId() === entry.id && workspace.open()} compact presentation="header" contentElement={content()} />
+            <FilePreviewActions {...panel} active={active()} compact presentation="header" contentElement={content()} />
           </div></Portal>}</Show>
           <RetainedPanel active={workspace.activeId() === entry.id} data-preview-document={entry.id} role={multiple() ? 'tabpanel' : undefined} id={panelId(entry.id)} aria-labelledby={multiple() ? tabId(entry.id) : undefined} aria-label={entry.item.name}
             class="h-full min-h-0">
-            <FilePreviewPanel {...panel} active={workspace.activeId() === entry.id && workspace.open()} surface={layout.isMobile() ? 'main' : 'window'} showHeader={layout.isMobile()}
+            <FilePreviewPanel {...panel} active={active()} surface={layout.isMobile() ? 'main' : 'window'} showHeader={layout.isMobile()}
               contentRef={setContent} closeConfirmVariant="none" />
           </RetainedPanel>
         </FilePreviewSearchScope>;

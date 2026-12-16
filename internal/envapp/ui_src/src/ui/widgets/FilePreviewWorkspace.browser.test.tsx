@@ -6,7 +6,7 @@ import xlsxURL from './__fixtures__/preview-workbook.xlsx?url';
 import { builtInShellThemePresets, FloeConfigProvider, LayoutProvider, ThemeProvider } from '@floegence/floe-webapp-core';
 import { render } from 'solid-js/web';
 import { commands, page, userEvent } from 'vitest/browser';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { createFlowerContextSources, FlowerContextSources } from '../flower/FlowerContextSource';
 import { FilePreviewContext } from './FilePreviewContext';
 import { FilePreviewHost } from './FilePreviewHost';
@@ -57,6 +57,8 @@ function mount(mode: 'light' | 'dark' = 'light') {
   return Object.assign(workspace, { contextSources: sources });
 }
 it.each([390, 1280])('pages a large log, searches one section and stays read-only at %i', async width => {
+  const warnings = vi.spyOn(console, 'warn');
+  onTestFinished(() => warnings.mockRestore());
   await page.viewport(width, 800);
   const workspace = mount();
   const total = (680 << 20) + 12;
@@ -93,6 +95,7 @@ it.each([390, 1280])('pages a large log, searches one section and stays read-onl
   const input = page.getByRole('spinbutton', {name:'Section'});
   await userEvent.fill(input, '5'); await userEvent.keyboard('{Enter}');
   await expect.poll(() => ctrl.controls?.page?.offset).toBe(8 << 20);
+  expect(warnings.mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toEqual([]);
 });
 
 it('cancels a stalled transfer and discards its late HTML bytes', async () => {

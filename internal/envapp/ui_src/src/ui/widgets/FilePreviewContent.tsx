@@ -70,6 +70,7 @@ export function FilePreviewContent(props: FilePreviewContentProps) {
   const resolvedError = () => props.error;
   const resolvedPath = () => String(props.item?.path ?? '').trim();
   const showHeader = () => props.showHeader !== false;
+  const openParent = () => resolvedPath() && resolvedPath() !== '/' ? props.onOpenParent : undefined;
   const ownsViewport = createMemo(() => ['pdf', 'docx', 'pptx', 'xlsx', 'image', 'video', 'audio', 'text', 'markdown', 'html'].includes(props.descriptor.mode));
   let previewContentEl: HTMLDivElement | undefined;
 
@@ -135,7 +136,7 @@ export function FilePreviewContent(props: FilePreviewContentProps) {
             onRetry={props.onRetry}
             path={resolvedPath()}
             busy={props.loading}
-            onOpenParent={resolvedPath() && resolvedPath() !== '/' ? props.onOpenParent : undefined}
+            onOpenParent={openParent()}
             onCopyPath={props.onCopyPath}
           />
         </Show>
