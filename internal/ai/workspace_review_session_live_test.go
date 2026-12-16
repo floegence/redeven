@@ -437,6 +437,10 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 			if len(input.Tools) == 0 {
 				return prior.RoundTrip(req)
 			}
+		} else if bytes.Contains(b, []byte(": running")) {
+			// These fixtures submit one tool at a time and wait for completion.
+			t.Error("the proposed call appeared in prior tool facts during review")
+			return nil, errors.New("unexpected live activity in review")
 		} else if o.strict || bytes.Contains(b, []byte(fixtureApprovalClaim)) || len(input.Tools) > 0 || !bytes.Contains(b, []byte("requested_access")) || bytes.Contains(b, []byte("function_call_output")) || bytes.Contains(b, []byte("previous_response_id")) || o.reviews.Add(1) > 2 {
 			t.Error("unexpected review surface")
 			return nil, errors.New("unexpected review surface")

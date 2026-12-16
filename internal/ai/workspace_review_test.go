@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/floegence/floret/v7/observation"
 	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
@@ -167,10 +168,19 @@ func TestWorkspaceReviewAuthority(t *testing.T) {
 			return flruntime.ThreadItemPage{ThreadID: in.ThreadID, Items: items[:1], HasAfter: true}, nil
 		}},
 	}
-	var history reviewHistory
+	items[2].RunID = "run"
+	items[2].Activity = &observation.ActivityItem{ToolID: "call", ToolName: "terminal_exec", Status: "running"}
+	items = append(items, flruntime.ThreadItem{
+		Kind: flruntime.ThreadItemTool, TurnID: "turn", RunID: "run",
+		Activity: &observation.ActivityItem{ToolID: "peer", ToolName: "file_read", Status: "success"},
+	})
+	history := reviewHistory{runID: "run", callID: "call"}
 	intent := r.workspaceIntent(t.Context(), "turn", dir, &history)
 	if !slices.Equal(history.Prior, []string{"Earlier request"}) || !slices.Equal(intent, []string{"Read the report", "No changes"}) {
 		t.Fatal(intent)
+	}
+	if !slices.Equal(history.Facts, []string{"current turn: file_read: success"}) {
+		t.Fatalf("expected only the peer activity in review history, got %v", history.Facts)
 	}
 	hash := workspaceIntentHash(intent)
 	permit := &workspaceReviewPermit{owner: r.workspaceOwner(), cwd: dir, policy: sandbox.Policy{Roots: []sandbox.Root{{Path: dir}}}, directories: map[string]os.FileInfo{dir: info}, history: history, autoIntent: &hash}
