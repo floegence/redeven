@@ -11,6 +11,8 @@ import (
 	"github.com/floegence/redeven/internal/filesystemscope"
 )
 
+const automationAttemptRoot = "attempt"
+
 // Resolve placement from durable ownership, never from a workflow or chat preference.
 type automationWorkspace struct {
 	run     *automation.Run
@@ -79,7 +81,7 @@ func (r *run) bindAutomationWorkspace(ctx context.Context) error {
 			return err
 		}
 		cwd = filepath.Join(root, rel)
-		add("attempt", cwd, true)
+		add(automationAttemptRoot, cwd, true)
 		for _, name := range []string{"inputs", "shared", "outputs"} {
 			add(name, filepath.Join(root, name), name != "inputs")
 		}

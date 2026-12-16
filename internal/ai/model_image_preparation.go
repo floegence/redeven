@@ -128,7 +128,7 @@ func (memo *modelImageMemo) prepare(ctx context.Context, part ContentPart) (out 
 	part.MimeType = prepared.MIMEType
 	part.FileURI = "data:" + prepared.MIMEType + ";base64," + base64.StdEncoding.EncodeToString(prepared.Bytes)
 	part.ModelImage = &modelImageRepresentation{Policy: flowerModelImagePolicy, SHA256: prepared.SHA256, SourceSHA256: prepared.SourceSHA256, SourceWidth: prepared.SourceWidth, SourceHeight: prepared.SourceHeight, Width: prepared.Width, Height: prepared.Height, Orientation: prepared.Orientation}
-	notice = fmt.Sprintf("Model image: %dx%d; original: %dx%d; original_bytes=%d model_bytes=%d. Original-backed crops use original coordinates. Computer image handles use model_pixels; image_pixels and native/CSS coordinates retain their original units. Use an original-backed crop for fine text.", prepared.Width, prepared.Height, prepared.SourceWidth, prepared.SourceHeight, prepared.SourceBytes, len(prepared.Bytes))
+	notice = fmt.Sprintf("Model image: %dx%d; original: %dx%d; original_bytes=%d model_bytes=%d. Original-backed crops use original coordinates. Computer image handles use model_pixels; image_pixels and native/CSS coordinates retain their original units. For fine text, image_read can crop a current file_path or a saved media:v1 locator.", prepared.Width, prepared.Height, prepared.SourceWidth, prepared.SourceHeight, prepared.SourceBytes, len(prepared.Bytes))
 	if memo != nil && len(prepared.Bytes) <= maxComputerFrameBytes {
 		memo.last.Store(&preparedImageMemo{source: digest, sourceMIME: sourceMIME, uri: part.FileURI, mime: part.MimeType, info: *part.ModelImage, notice: notice})
 	}

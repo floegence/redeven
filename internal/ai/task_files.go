@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"unicode/utf8"
+
+	aitools "github.com/floegence/redeven/internal/ai/tools"
 )
 
 // taskFileSpace owns disposable working files, never final user files.
@@ -366,6 +368,10 @@ type deliveredFile struct {
 	TurnID          string `json:"turn_id"`
 }
 
+func deliveryPathError(reason, message, location string) *aitools.ToolError {
+	return &aitools.ToolError{Code: aitools.ErrorCodeInvalidPath, Message: message, Meta: map[string]any{"reason": reason, "required_location": location}}
+}
+
 func (r *run) presentFile(ctx context.Context, path, title string) (deliveredFile, error) {
 	var out deliveredFile
 	scope, err := r.runPathScope()
@@ -389,7 +395,11 @@ func (r *run) presentFile(ctx context.Context, path, title string) (deliveredFil
 				return out, err
 			}
 			if taskPathWithin(path, state) {
-				return out, errors.New("final files must be outside application state or in this automation run's outputs directory")
+				space, err := taskFiles(state, r.threadID)
+				if err == nil && taskPathWithin(path, space.Scratch) {
+					return out, deliveryPathError("scratch_not_deliverable", "This file is in temporary task scratch. Present an existing final file in an authorized location outside application state.", "authorized_external_path")
+				}
+				return out, deliveryPathError("state_not_deliverable", "This file is in application state. Present an existing final file in an authorized location outside application state.", "authorized_external_path")
 			}
 		}
 		f, err = scope.Registry.OpenRead(path)

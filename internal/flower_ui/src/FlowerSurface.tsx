@@ -13182,6 +13182,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const errorDiagnosticBlock = (block: Accessor<Extract<FlowerActivityDetailBlock, { kind: 'error' }>>) => (
     <section class="flower-activity-error-panel" aria-label={copy().chat.toolStatuses.error}>
       <div class="flower-activity-error-message">{block().error.code === 'workspace_review_denied' ? copy().settings.workspaceDenied : block().error.code === 'sandbox_access_denied' ? copy().settings.sandboxBlocked : block().error.message}</div>
+      <Show when={block().error.diagnostic}>{diagnostic => (
+        <details class="flower-activity-observation-diagnostic">
+          <summary>{copy().chat.toolActivity.computerObservationDetails}</summary>
+          <div class="flower-activity-observation-message">{diagnostic().message}</div>
+          <code>{diagnostic().code}</code>
+        </details>
+      )}</Show>
       <Show when={block().error.code === 'sandbox_access_denied' && composerPermissionInteractive() && composerPermissionType() === 'workspace' && props.adapter.workspaceAccess}>
         <div class="flower-error-actions">
           <Button size="sm" variant="secondary" onClick={() => setWorkspaceAccessThread(selectedThreadID())}>{copy().settings.workspaceManage}</Button>

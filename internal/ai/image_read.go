@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	flprovider "github.com/floegence/floret/v7/provider"
+	flruntime "github.com/floegence/floret/v7/runtime"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/segmentio/asm/base64"
@@ -145,6 +146,10 @@ func imageSnapshot(body []byte, name string) (TargetToolAttachment, imageReadRes
 	return attachment, imageReadResult{DisplayName: name, MIMEType: attachment.MIMEType, Width: dimensions.Width, Height: dimensions.Height, SizeBytes: attachment.SizeBytes, FirstFrame: firstFrame}, body, nil
 }
 
+func invalidImageSource(message string) error {
+	return &aitools.ToolError{Code: aitools.ErrorCodeInvalidArguments, Message: message, Meta: map[string]any{"reason": "invalid_image_source"}}
+}
+
 func (r *run) toolImageRead(ctx context.Context, meta *session.Meta, toolID string, args map[string]any) (any, error) {
 	if meta == nil || !meta.CanRead {
 		return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "read permission denied"}
@@ -158,15 +163,15 @@ func (r *run) toolImageRead(ctx context.Context, meta *session.Meta, toolID stri
 	filePath, hasPath := args["file_path"]
 	locator, hasLocator := args["locator"]
 	if hasPath == hasLocator {
-		return nil, errors.New("provide exactly one of file_path or locator")
+		return nil, invalidImageSource("provide exactly one of file_path or locator")
 	}
 	if hasLocator {
 		if _, hasTarget := args["target_id"]; hasTarget {
-			return nil, errors.New("locator mode does not accept target_id")
+			return nil, invalidImageSource("locator mode does not accept target_id")
 		}
 		value, ok := locator.(string)
 		if !ok || !canonicalMediaLocatorPattern.MatchString(value) {
-			return nil, errors.New("invalid canonical image locator")
+			return nil, invalidImageSource("invalid canonical image locator")
 		}
 		if r.host.readImageAttachment == nil {
 			return nil, errors.New("canonical image authority is unavailable")
@@ -176,16 +181,13 @@ func (r *run) toolImageRead(ctx context.Context, meta *session.Meta, toolID stri
 			return nil, err
 		}
 		if crop, ok := args["crop"]; ok {
-			return r.cropCanonicalImage(ctx, snapshot, value, crop)
+			return r.cropImage(ctx, snapshot.Body, maxComputerFrameBytes, imageReadResult{Locator: value}, crop)
 		}
 		a := snapshot.Attachment
 		return toolExecutionOutput{Payload: imageReadResult{Locator: value, DisplayName: a.Name, MIMEType: a.MIMEType, Width: snapshot.Width, Height: snapshot.Height, SizeBytes: a.SizeBytes}, Attachments: []ToolAttachment{{ResourceRef: a.ResourceRef, Name: a.Name, MIMEType: a.MIMEType, SizeBytes: a.SizeBytes, SHA256: snapshot.SHA256}}}, nil
 	}
-	if _, ok := args["crop"]; ok {
-		return nil, errors.New("crop requires locator mode")
-	}
 	if value, ok := filePath.(string); !ok || strings.TrimSpace(value) == "" {
-		return nil, errors.New("file_path must be a non-empty string")
+		return nil, invalidImageSource("file_path must be a non-empty string")
 	}
 	if r.host.saveToolMedia == nil {
 		return nil, errors.New("image snapshot storage is unavailable; retry after reconnecting")
@@ -194,7 +196,10 @@ func (r *run) toolImageRead(ctx context.Context, meta *session.Meta, toolID stri
 	var name string
 	var sourcePath string
 	if r.shouldRouteTargetTool("image_read") {
-		result, err := r.execTargetTool(ctx, toolID, "image_read", args)
+		// The target owns the file read. Apply the crop exactly once to verified bytes here.
+		readArgs := cloneAnyMap(args)
+		delete(readArgs, "crop")
+		result, err := r.execTargetTool(ctx, toolID, "image_read", readArgs)
 		if err != nil {
 			return nil, err
 		}
@@ -257,11 +262,31 @@ func (r *run) toolImageRead(ctx context.Context, meta *session.Meta, toolID stri
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if crop, ok := args["crop"]; ok {
+		return r.cropImage(ctx, body, maxImageReadBytes, imageReadResult{FilePath: sourcePath}, crop)
+	}
+	return r.saveImageRead(ctx, body, name, imageReadResult{FilePath: sourcePath})
+}
+
+func (r *run) saveImageRead(ctx context.Context, body []byte, name string, source imageReadResult) (any, error) {
 	attachment, result, body, err := imageSnapshot(body, name)
 	if err != nil {
 		return nil, err
 	}
-	result.FilePath = sourcePath
+	result.FilePath, result.Locator, result.SourceCrop = source.FilePath, source.Locator, source.SourceCrop
+	result.FirstFrame = result.FirstFrame || source.FirstFrame
+	// A crop admits only the selected pixels. Never advertise a locator for
+	// unretained file bytes. A locator crop keeps its existing source identity.
+	if source.SourceCrop == nil {
+		descriptor := flruntime.MessageAttachment{ResourceRef: attachment.ResourceRef, Name: attachment.Name, MIMEType: attachment.MIMEType, SizeBytes: attachment.SizeBytes}
+		result.Locator, err = descriptor.Locator()
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := r.host.saveToolMedia(ctx, attachment, body); err != nil {
 		return nil, err
 	}
@@ -309,31 +334,32 @@ type imageReadCrop struct {
 	Height int `json:"height"`
 }
 
-func (r *run) cropCanonicalImage(ctx context.Context, snapshot canonicalImageSnapshot, locator string, value any) (any, error) {
-	raw, err := json.Marshal(value)
-	if err != nil {
-		return nil, errors.New("invalid crop rectangle")
+func (r *run) cropImage(ctx context.Context, body []byte, limit int, source imageReadResult, value any) (any, error) {
+	invalid := func(message string) error {
+		return &aitools.ToolError{Code: aitools.ErrorCodeInvalidArguments, Message: message, Meta: map[string]any{"reason": "invalid_image_crop"}}
 	}
+	raw, err := json.Marshal(value)
 	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil || len(fields) != 4 {
-		return nil, errors.New("crop requires x, y, width and height")
+	var crop imageReadCrop
+	if err != nil || json.Unmarshal(raw, &fields) != nil || len(fields) != 4 || json.Unmarshal(raw, &crop) != nil {
+		return nil, invalid("crop requires integer x, y, width and height in original image pixels")
 	}
 	for _, key := range []string{"x", "y", "width", "height"} {
 		if len(fields[key]) == 0 || string(fields[key]) == "null" {
-			return nil, errors.New("crop requires x, y, width and height")
+			return nil, invalid("crop requires integer x, y, width and height in original image pixels")
 		}
-	}
-	var crop imageReadCrop
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&crop); err != nil || crop.X < 0 || crop.Y < 0 || crop.Width <= 0 || crop.Height <= 0 || crop.X >= snapshot.Width || crop.Y >= snapshot.Height || crop.Width > snapshot.Width-crop.X || crop.Height > snapshot.Height-crop.Y {
-		return nil, errors.New("crop must be an integer rectangle within original image pixels")
 	}
 	if r.host.saveToolMedia == nil {
 		return nil, errors.New("image snapshot storage is unavailable")
 	}
-	decoded, _, _, err := decodeBoundedImageWithinLimit(snapshot.Body, maxComputerFrameBytes)
+	decoded, format, dimensions, err := decodeBoundedImageWithinLimit(body, limit)
 	if err != nil {
+		return nil, err
+	}
+	if crop.X < 0 || crop.Y < 0 || crop.Width <= 0 || crop.Height <= 0 || crop.X >= dimensions.Width || crop.Y >= dimensions.Height || crop.Width > dimensions.Width-crop.X || crop.Height > dimensions.Height-crop.Y {
+		return nil, invalid(fmt.Sprintf("crop must fit within the original %d x %d image in pixels, with nonnegative x and y and positive width and height", dimensions.Width, dimensions.Height))
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	cropped := image.NewNRGBA(image.Rect(0, 0, crop.Width, crop.Height))
@@ -342,17 +368,7 @@ func (r *run) cropCanonicalImage(ctx context.Context, snapshot canonicalImageSna
 	if err := png.Encode(&encoded, cropped); err != nil {
 		return nil, err
 	}
-	attachment, result, body, err := imageSnapshot(encoded.Bytes(), "crop.png")
-	if err != nil {
-		return nil, err
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if err := r.host.saveToolMedia(ctx, attachment, body); err != nil {
-		return nil, err
-	}
-	result.Locator = locator
-	result.SourceCrop = &crop
-	return toolExecutionOutput{Payload: result, Attachments: toolAttachmentsFromTarget([]TargetToolAttachment{attachment})}, nil
+	source.SourceCrop = &crop
+	source.FirstFrame = format == "gif"
+	return r.saveImageRead(ctx, encoded.Bytes(), "crop.png", source)
 }

@@ -26,6 +26,18 @@ describe('extension operation activity', () => {
   });
 });
 
+it('does not translate unrelated errors as historical crop or delivery failures', () => {
+  for (const [tool_name, code, message] of [
+    ['file_present', 'UNKNOWN', 'crop requires locator mode'],
+    ['image_read', 'UNKNOWN', 'crop requires locator mode in another tool'],
+    ['image_read', 'PERMISSION_DENIED', 'crop requires locator mode'],
+    ['other', 'invalid_image_crop', 'unrelated error'],
+  ]) {
+    const source = item({ tool_name, status: 'error', renderer: 'structured', payload: { error: { code, message } } });
+    expect(presentFlowerActivityItem(source).detailBlocks).toEqual([{ kind: 'error', error: { message } }]);
+  }
+});
+
 describe('batch file read details', () => {
   it.each(['file_read_many', 'read_files'])('presents %s as files and observed ranges without archived code', toolName => {
     const source = item({ tool_name: toolName, renderer: 'structured', payload: { rows_provided: true,

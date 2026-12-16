@@ -7693,6 +7693,23 @@ button.flower-chat-md-link {
   white-space: pre-wrap;
 }
 
+.flower-activity-error-panel:has(> details) {
+  gap: 0.125rem;
+  border: 0;
+  padding: 0;
+}
+
+.flower-activity-error-panel > details > summary {
+  width: fit-content;
+  max-width: 100%;
+  padding-block: 0.125rem;
+  border-radius: 0.2rem;
+}
+
+.flower-activity-error-panel > details > summary:hover {
+  color: var(--foreground);
+}
+
 .flower-activity-error-recovery {
   display: flex;
   flex-wrap: wrap;

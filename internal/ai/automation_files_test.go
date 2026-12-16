@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/automation"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
@@ -40,9 +41,22 @@ func TestAutomationManagedOutputsCanonicalDeliveryAndRelocation(t *testing.T) {
 				Model     string
 				Reasoning struct{ Effort string }
 				Input     json.RawMessage
+				Tools     []struct {
+					Name, Description string
+					Parameters        json.RawMessage
+				}
 			}
 			if e := json.NewDecoder(req.Body).Decode(&request); e != nil || request.Model != taskModel || request.Reasoning.Effort != "low" || !strings.Contains(string(request.Input), "chart.png") || !strings.Contains(string(request.Input), "Linked context file") {
 				t.Errorf("incorrect node admission: model=%s reasoning=%s contains attachment=%t error=%v", request.Model, request.Reasoning.Effort, strings.Contains(string(request.Input), "chart.png"), e)
+			}
+			var present string
+			for _, tool := range request.Tools {
+				if tool.Name == "file_present" {
+					present = tool.Description + string(tool.Parameters)
+				}
+			}
+			if strings.Count(present, "outputs/") < 2 || strings.Contains(present, "scratch") {
+				t.Errorf("wrong execution output contract: %s", present)
 			}
 			location := regexp.MustCompile(`/[^"\\\s]+/inputs/reference_[a-zA-Z0-9_-]+`).FindString(string(request.Input))
 			args, _ := json.Marshal(map[string]string{"file_path": location})
@@ -182,6 +196,13 @@ func TestAutomationManagedOutputsCanonicalDeliveryAndRelocation(t *testing.T) {
 	worker := &run{stateDir: svc.stateDir, threadID: thread, agentHomeDir: svc.agentHomeDir, workingDir: svc.agentHomeDir, scope: svc.scope, sessionMeta: meta, host: runHostCapabilities{automation: store, authorityThreadID: thread}}
 	if err := worker.bindAutomationWorkspace(t.Context()); err != nil {
 		t.Fatal(err)
+	}
+	attemptFile := filepath.Join(worker.workingDir, "draft.txt")
+	if err := os.WriteFile(attemptFile, []byte("draft"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := worker.presentFile(t.Context(), attemptFile, ""); err == nil || tools.ClassifyError(err).Code != tools.ErrorCodeInvalidPath || tools.ClassifyError(err).Meta["reason"] != "automation_output_required" {
+		t.Fatalf("attempt delivery: %v", err)
 	}
 	outside := filepath.Join(svc.agentHomeDir, "unselected.txt")
 	if err := os.WriteFile(outside, []byte("private"), 0600); err != nil {

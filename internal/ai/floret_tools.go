@@ -1470,7 +1470,16 @@ func floretActivityForToolResult(r *run, result ToolResult) (*fltools.ActivityPr
 		payload["content_ref"] = strings.TrimSpace(result.ContentRef)
 	}
 	if result.Error != nil {
-		payload["error"] = toolErrorPayload(result.Error)
+		diagnostic := toolErrorPayload(result.Error)
+		// ActivityError carries only a message and a diagnostic identifier. Keep
+		// the model-facing error class and project the specific cause for localization.
+		if (toolName == "image_read" && result.Error.Code == aitools.ErrorCodeInvalidArguments) ||
+			(toolName == "file_present" && result.Error.Code == aitools.ErrorCodeInvalidPath) {
+			if reason, ok := result.Error.Meta["reason"].(string); ok && reason != "" {
+				diagnostic["code"] = reason
+			}
+		}
+		payload["error"] = diagnostic
 	} else if status != toolResultStatusSuccess {
 		if message := firstActionableToolActivityText(result.Details, result.Summary); message != "" {
 			payload["error"] = map[string]any{"message": message}

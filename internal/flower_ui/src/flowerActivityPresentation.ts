@@ -178,6 +178,7 @@ export type FlowerActivityQuestionAnswer = Readonly<{
 }>;
 
 export type FlowerActivityErrorDetail = Readonly<{
+  diagnostic?: Readonly<{ code: string; message: string }>;
   observation_interruption?: boolean;
   budget_interruption?: boolean;
   message: string;
@@ -1579,6 +1580,22 @@ function structuredTitle(item: FlowerActivityItem, words: FlowerToolActivityCopy
   return { kind: 'plain', text: label && label !== tool && !isApprovalLifecycleText(label) ? label : [words.called, tool.replace(/[._:-]+/g, ' ')].filter(Boolean).join(' ') };
 }
 
+function fileDiagnosticMessage(tool: string, code: string, message: string, words: FlowerToolActivityCopy): string | undefined {
+  // Older journals stored only UNKNOWN and the literal diagnostic. These two
+  // exact translations affect display only, never status or retry decisions.
+  if (tool === 'image_read') {
+    if (code === 'invalid_image_crop') return words.imageCropInvalid;
+    if (code === 'invalid_image_source') return words.imageSourceInvalid;
+    if (code === 'UNKNOWN' && message === 'crop requires locator mode') return words.imageCropHistorical;
+  }
+  if (tool === 'file_present') {
+    if (code === 'scratch_not_deliverable') return words.filePresentScratch;
+    if (code === 'state_not_deliverable') return words.filePresentState;
+    if (code === 'automation_output_required') return words.filePresentOutputs;
+    if (code === 'UNKNOWN' && message === "final files must be outside application state or in this automation run's outputs directory") return words.filePresentHistorical;
+  }
+}
+
 function presentationForStructured(item: FlowerActivityItem, copy?: FlowerActivityPresentationCopy): FlowerActivityPresentation {
   const words = copy?.tools ?? toolActivityEnUS;
   if (item.tool_name === 'subagent_report') {
@@ -1612,7 +1629,12 @@ function presentationForStructured(item: FlowerActivityItem, copy?: FlowerActivi
     page: '', page_changes: words.computerPageChanges, completed_actions: words.computerCompletedActions,
     unavailable: words.computerUnavailable,
   } as Record<string, string>)[token] ?? '').filter(Boolean).join(' · ');
-  const errorBlock = errorDetailBlockForItem(item, item.payload);
+  let errorBlock = errorDetailBlockForItem(item, item.payload);
+  if (errorBlock && item.status === 'error') {
+    const code = payloadValue(asRecord(item.payload?.error), 'code');
+    const message = fileDiagnosticMessage(item.tool_name ?? '', code, errorBlock.error.message, words);
+    if (message) errorBlock = { kind: 'error', error: { ...errorBlock.error, message, diagnostic: { code, message: errorBlock.error.message } } };
+  }
   const savedScreenshot = isSavedComputerScreenshot(item);
   const fileList = item.tool_name === 'file_read_many';
   const rows = structuredRowsFromPayload(item.payload).filter(row => (!savedScreenshot || row.content.trim()) && (!errorBlock || row.title || row.meta || !repeatsItemError(item, row.content))).map(row =>

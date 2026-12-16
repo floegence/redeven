@@ -33,6 +33,26 @@ describe('createDesktopFlowerSurfaceCopy', () => {
     }, { webSearch: copy.chat.webSearch });
     expect(presentation.label).toBe(copy.chat.webSearch.search + ' Runtime');
   });
+  it.each(REDEVEN_SUPPORTED_LOCALES)('keeps file and image diagnostics localized in %s', locale => {
+    const tools = createDesktopFlowerSurfaceCopy(createDesktopI18n(locale)).chat.toolActivity;
+    for (const [tool_name, code, message, expected] of [
+      ['image_read', 'invalid_image_source', 'Invalid source', tools.imageSourceInvalid],
+      ['image_read', 'invalid_image_crop', 'Out of bounds', tools.imageCropInvalid],
+      ['file_present', 'scratch_not_deliverable', 'Temporary file', tools.filePresentScratch],
+      ['file_present', 'state_not_deliverable', 'Internal file', tools.filePresentState],
+      ['file_present', 'automation_output_required', 'Run output required', tools.filePresentOutputs],
+      ['image_read', 'UNKNOWN', 'crop requires locator mode', tools.imageCropHistorical],
+      ['file_present', 'UNKNOWN', "final files must be outside application state or in this automation run's outputs directory", tools.filePresentHistorical],
+    ]) {
+      const presentation = presentFlowerActivityItem({ item_id: 'issue', tool_name, renderer: 'structured', kind: 'tool',
+        status: 'error', severity: 'warning', needs_attention: false, requires_approval: false,
+        payload: { rows_provided: true, error: { code, message } },
+      }, { tools });
+      expect(expected).toBeTruthy();
+      expect(presentation.detailBlocks).toEqual([{ kind: 'error', error: { message: expected, diagnostic: { code, message } } }]);
+    }
+  });
+
   it('keeps the localized English starter tasks aligned with the shared surface defaults', () => {
     expect(createDesktopFlowerSurfaceCopy(createDesktopI18n('en-US')).emptyState)
       .toEqual(DEFAULT_FLOWER_SURFACE_COPY.emptyState);

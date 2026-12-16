@@ -14,6 +14,7 @@ import (
 	"github.com/floegence/floret/v7/observation"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	fltools "github.com/floegence/floret/v7/tools"
+	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
 )
@@ -27,7 +28,11 @@ func TestImageReadRejectsAmbiguousLocatorInputsBeforeResourceAccess(t *testing.T
 		{"locator": "media:v1:" + strings.Repeat("a", 64), "target_id": "remote"},
 	} {
 		_, err := r.toolImageRead(t.Context(), meta, "read", args)
-		if err == nil || (!strings.Contains(err.Error(), "exactly one") && !strings.Contains(err.Error(), "target_id")) {
+		failure := aitools.ClassifyError(err)
+		if failure == nil || failure.Code != aitools.ErrorCodeInvalidArguments || failure.Meta["reason"] != "invalid_image_source" || failure.Retryable {
+			t.Fatalf("image source diagnostic: %+v", failure)
+		}
+		if !strings.Contains(err.Error(), "exactly one") && !strings.Contains(err.Error(), "target_id") {
 			t.Fatalf("args=%v err=%v", args, err)
 		}
 	}

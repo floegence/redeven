@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	flprovider "github.com/floegence/floret/v7/provider"
+	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/session"
 )
 
@@ -77,8 +78,18 @@ func TestImageReadPreservesNativeSnapshotsAndReadsFirstGIFFrame(t *testing.T) {
 			if format == "gif" {
 				expectedFormat = "png"
 			}
-			if result.MIMEType != "image/"+expectedFormat || result.Width != 8 || result.Height != 6 || result.FirstFrame != (format == "gif") {
+			if !canonicalMediaLocatorPattern.MatchString(result.Locator) || result.MIMEType != "image/"+expectedFormat || result.Width != 8 || result.Height != 6 || result.FirstFrame != (format == "gif") {
 				t.Fatalf("result=%+v", result)
+			}
+			selection, err := r.toolImageRead(t.Context(), &session.Meta{CanRead: true}, "crop", map[string]any{
+				"file_path": "misleading.txt", "crop": map[string]int{"x": 1, "y": 1, "width": 7, "height": 5},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			cropped := selection.(toolExecutionOutput).Payload.(imageReadResult)
+			if cropped.FirstFrame != result.FirstFrame || cropped.Width != 7 || cropped.Height != 5 || cropped.MIMEType != "image/png" || cropped.Locator != "" {
+				t.Fatalf("crop=%+v", cropped)
 			}
 			if err := os.WriteFile(path, []byte("changed"), 0600); err != nil {
 				t.Fatal(err)
@@ -238,6 +249,9 @@ func TestImageResultNeverInfersAuthorityFromOrdinaryJSON(t *testing.T) {
 type imageTargetExecutor struct{ body []byte }
 
 func (executor imageTargetExecutor) ExecuteTargetTool(_ context.Context, call TargetToolCall) (TargetToolResult, error) {
+	if bytes.Contains(call.Arguments, []byte(`"crop"`)) {
+		return TargetToolResult{}, errors.New("crop was forwarded to the target")
+	}
 	digest := fmt.Sprintf("%x", sha256.Sum256(executor.body))
 	return TargetToolResult{TargetID: call.TargetID, Result: map[string]any{"display_name": "remote.png"}, Attachments: []TargetToolAttachment{{ResourceRef: "remote-image://" + digest, Name: "remote.png", MIMEType: "image/png", SHA256: digest, SizeBytes: int64(len(executor.body))}}}, nil
 }
@@ -261,5 +275,52 @@ func TestImageReadSnapshotsAuthorizedRemoteTargetBytes(t *testing.T) {
 	recovered, err := store.read(t.Context(), result.Attachments[0].ResourceRef)
 	if err != nil || !bytes.Equal(recovered, body) {
 		t.Fatalf("remote bytes=%v", err)
+	}
+}
+
+func TestImageReadCropUsesCurrentPixelsOnce(t *testing.T) {
+	for _, remote := range []bool{false, true} {
+		t.Run(fmt.Sprintf("remote=%t", remote), func(t *testing.T) {
+			body := imageReadFixture(t, "png")
+			scope := t.TempDir()
+			var saved []byte
+			writes := 0
+			r := &run{supportsImageInput: true, workingDir: scope, agentHomeDir: scope, host: runHostCapabilities{saveToolMedia: func(_ context.Context, _ TargetToolAttachment, pixels []byte) error {
+				writes++
+				saved = bytes.Clone(pixels)
+				return nil
+			}}}
+			args := map[string]any{"file_path": "source.png", "crop": map[string]int{"x": 2, "y": 3, "width": 6, "height": 3}}
+			if remote {
+				r.toolTargetPolicy = ToolTargetPolicy{Mode: ToolTargetModeExplicitTarget, AllowedTargetIDs: []string{"remote"}}
+				r.targetResolver = mappedTargetResolver{"remote": {ID: "remote", Ready: true}}
+				r.targetToolExecutor = imageTargetExecutor{body: body}
+				bindTargetTestRun(t, r)
+				args["target_id"] = "remote"
+			} else if err := os.WriteFile(filepath.Join(scope, "source.png"), body, 0600); err != nil {
+				t.Fatal(err)
+			}
+			meta := &session.Meta{CanRead: true}
+			output, err := r.toolImageRead(t.Context(), meta, "read", args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := output.(toolExecutionOutput).Payload.(imageReadResult)
+			if result.Locator != "" || result.SourceCrop == nil || result.SourceCrop.X != 2 || args["crop"] == nil || remote != (result.FilePath == "") {
+				t.Fatalf("crop provenance: %+v", result)
+			}
+			actual, err := png.Decode(bytes.NewReader(saved))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if actual.Bounds() != image.Rect(0, 0, 6, 3) || actual.At(0, 0) != (color.NRGBA{R: 200, G: 100, B: 50, A: 255}) {
+				t.Fatalf("unexpected pixels: %v %v", actual.Bounds(), actual.At(0, 0))
+			}
+			args["crop"] = map[string]int{"x": 3, "y": 3, "width": 6, "height": 3}
+			_, err = r.toolImageRead(t.Context(), meta, "bounds", args)
+			if err == nil || aitools.ClassifyError(err).Code != aitools.ErrorCodeInvalidArguments || writes != 1 {
+				t.Fatalf("out of bounds crop: %v, %d writes", err, writes)
+			}
+		})
 	}
 }

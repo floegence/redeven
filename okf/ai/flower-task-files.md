@@ -7,7 +7,7 @@ reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Every newly created Flower thread owns independent scratch in runtime state. Scratch retains working files across turns and is subject to explicit cleanup. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results,never crawled or mirrored. Settings/upload claims publish transactionally under deletion admission; original filesystem policy remains authoritative.
+Every newly created Flower thread owns independent scratch in runtime state. Scratch retains working files across turns and is subject to explicit cleanup. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results, never crawled or mirrored. Settings/upload claims publish transactionally under deletion admission; original filesystem policy remains authoritative.
 
 # Contract
 
@@ -29,7 +29,9 @@ Ordinary Fork and explicit side copies copy current scratch even for historical 
 
 ## Delivery and discovery
 
-`file_present` accepts authorized regular files outside app state or exact managed automation outputs, never scratch. Verify identity/size/mtime and hash cancellably without moving. Return title/path/MIME/size/hash/time and endpoint/thread/turn/run. Discover from canonical successes (50/page, 32 KiB each), across restart/Fork. No crawl/ledger. Size/mtime signal availability, not current digest. Automation adds `automation_run_id`/`run_path`; authorize exact run/thread and migrated alias. Cleanup excludes run outputs.
+The model sees the applicable `file_present` scope. Ordinary threads accept existing authorized regular files outside application state. Scratch holds intermediate files only. Managed attempts use the bound run’s `outputs/`. Rejections for scratch, state and non-output run files report `INVALID_PATH` with distinct reasons and required locations. Activity localizes the reason and keeps the original diagnostic expandable. Exact historical messages are display-only and never change status or authorize retries.
+
+Verify identity/size/mtime and hash cancellably without copying or moving. Return title/path/MIME/size/hash/time and endpoint/thread/turn/run. Discover from canonical successes (50/page, 32 KiB each), across restart/Fork. No crawl/ledger. Size/mtime signal availability, not current digest. Automation adds `automation_run_id`/`run_path`; authorize exact run/thread and migrated alias. Cleanup excludes run outputs.
 
 Default listing to deliveries/uploads; Process files holds transients/tool images. Page on viewport demand (50 rows, 128-byte previews), traversing empty/search pages. Repeated cursor offers Retry. Pause for child/temporary preview. Retain rows/query/scroll on same-owner refresh/close and on failure; fence obsolete reads. Folder handoff closes. Env rich renderers; Desktop image/PDF/text/Markdown/opaque HTML or Download. `loadTaskFile` reauthorizes endpoint each 256 KiB; reject version/offset drift. Preview ≤20 MiB. Downloads stream; browser Blob still consumes memory.
 
@@ -52,5 +54,7 @@ Clear ordinary task-root entries and recreate empty scratch, retaining owner/For
 Legacy tmp/task-evidence names confer no ownership: explicit inspect/delete only, no guessed relocation. Logs and snapshots have separate owners.
 
 # Evidence
+
+[Provider and Activity](../../internal/ai/image_delivery_integration_test.go) and [browser tests](../../internal/envapp/ui_src/src/ui/FlowerSurface.toolFailures.browser.test.tsx) share the same diagnostics.
 
 scratch_working_dir and thread_workspace tests cover independent roots, arbitrary launch directories, embedded skills, actual relative file/shell execution, restart, historical authority and missing roots. Product schema tests verify migration preservation, restart idempotency and transactional failure/cancellation/panic rollback. task_files/conversation_files tests and both-host browser suites cover provenance/restart/partial reads/identity/cleanup. Opt-in real deepseek-flash task_files_qualification uses isolated unchanged config/secrets and checks explicitly requested scratch placement, cross-turn/Fork/ancestor cleanup/restart/finals.

@@ -3,7 +3,7 @@ type: AI Prompt Contract
 title: Flower prompt and rule sources
 tags: [ai, flower, prompts, context]
 lifecycle: contract
-reviewed_at: "2026-11-26"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -11,7 +11,7 @@ Every Flower run profile shares one host English base prompt defining assistant 
 
 # Contract
 
-The base defines [HTML preview](../ui/flower-inline-media.md) and absolute file links (angle brackets for spaces/parentheses), not a tool order or report template. Explain setup only when relevant. [Task files](flower-task-files.md) define scratch, retention, cleanup and Fork ownership, not delivery. `file_present` exposes existing authorized files. [Work profiles](../architecture/flower-work-profiles.md) retain domain-specific results and interfaces.
+The base defines [HTML preview](../ui/flower-inline-media.md) and absolute file links (angle brackets for spaces/parentheses), not a tool order or report template. Explain setup only when relevant. Workspace facts identify [scratch](flower-task-files.md) as ineligible for delivery. The `file_present` definition describes eligible locations for the current workspace. [Work profiles](../architecture/flower-work-profiles.md) retain domain-specific results and interfaces.
 
 Ordinary submissions capture owner rules and the selected project chain in Floret `TurnInput.Context`; Retry/Fork use admitted input. Isolated plugins exclude personal rules. The current list replaces older lists. Within authorized roots/worktrees present sources root-to-target, AGENTS.md first, identical sibling bodies once. Report incomplete discovery or overflow; unrelated work may proceed.
 

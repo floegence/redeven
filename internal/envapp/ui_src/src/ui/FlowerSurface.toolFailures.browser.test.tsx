@@ -7,6 +7,8 @@ import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n
 import type { FlowerActivityItem } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import type { EnvAppTranslationKey } from './i18n';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
+import fileErrors from '../../../../ai/testdata/image-delivery-errors.json';
+import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import { activityItem, activityTimeline, adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 afterEach(() => document.documentElement.classList.remove('dark'));
@@ -103,5 +105,66 @@ it.each([['en-US', 1200, 'light'], ['zh-CN', 390, 'dark']] as const)(
     expect(surface.querySelector('.flower-activity-error-repair')?.textContent).toContain('Select an available page');
     expect(surface.querySelector('.flower-activity-error-targets')?.textContent).toContain('Browser');
     await page.screenshot({ element: surface, path: `__screenshots__/flower-tool-failures-${locale}.png` });
+  },
+);
+
+it.each([['zh-CN', 1040, 'light'], ['zh-TW', 360, 'dark'], ['en-US', 390, 'light']] as const)(
+  'localizes image and file diagnostics with optional technical details in %s at %ipx (%s)', async (locale, width, theme) => {
+    await page.viewport(width, 880);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    const i18n = createTestI18nHelpers(locale);
+    const copy = createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params), tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
+    const words = copy.chat.toolActivity;
+    const cases = [
+      ['image_read', 'page.png', 'invalid_image_crop', words.imageCropInvalid],
+      ['file_present', 'Report.pdf', 'scratch_not_deliverable', words.filePresentScratch],
+      ['file_present', 'Report.md', 'state_not_deliverable', words.filePresentState],
+    ] as const;
+    const seed = thread({ thread_id: 'file-errors', title: 'Report', messages: [] });
+    const base = { revision: 1, turn_id: 'turn', run_id: 'run', created_at: '2026-12-01T00:00:00Z' };
+    const history = publishedTranscript(seed, [
+      ...cases.map(([name, label, code]) => ({ ...base, key: { kind: 'item' as const, id: code },
+        tool: { name, renderer: 'structured', label, status: 'error' } })),
+      { ...base, key: { kind: 'item', id: 'delivered' }, tool: { name: 'file_present', renderer: 'structured', label: 'Report.pdf', status: 'success' } },
+    ], 0);
+    const surface = renderSurfaceWithAdapterProps({ ...adapter(true), ...history, listThreads: async () => [seed],
+      loadActivityStructure: async (thread_id, { item_id }) => ({ ...base, thread_id, item_id, version: 'v1',
+        field: { path: '/payload', kind: 'object', count: 2 }, children: [
+          { path: '/payload/error', kind: 'object', count: 2 }, { path: '/payload/rows_provided', kind: 'scalar', value: true },
+        ], next: 2, has_more: false }),
+      loadActivityValue: async (thread_id, { item_id, path }) => ({ ...base, thread_id, item_id, path,
+        value: path === '/payload' ? { rows_provided: true, error: fileErrors[item_id as keyof typeof fileErrors] } : { target_refs: [] } }),
+    }, { copy, focusThreadRequest: { request_id: 'review', thread_id: seed.thread_id } });
+    surface.style.cssText = 'width:100%;height:850px;position:relative';
+    await waitFor(() => Boolean(surface.querySelector('[data-flower-activity-item-id="delivered"]')));
+    for (const [, label, code, message] of cases) {
+      const row = surface.querySelector<HTMLElement>('[data-flower-activity-item-id="' + code + '"]')!;
+      const trigger = row.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!;
+      expect(trigger.textContent).toContain(label);
+      trigger.click();
+      await waitFor(() => Boolean(row.querySelector('.flower-activity-error-message')));
+      expect(row.querySelector('.flower-activity-error-message')?.textContent).toBe(message);
+      expect(row.innerText).not.toContain(fileErrors[code].message);
+      expect(row.innerText).not.toContain(code);
+      const details = row.querySelector<HTMLDetailsElement>('.flower-activity-error-panel details')!;
+      expect(details.open).toBe(false);
+      const summary = details.querySelector('summary')!;
+      summary.click();
+      await waitFor(() => details.open && row.innerText.includes(fileErrors[code].message));
+      expect(row.innerText).toContain(code);
+      expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+      summary.click();
+      await waitFor(() => row.dataset.state === 'open' && summary.getBoundingClientRect().bottom <= row.getBoundingClientRect().bottom + 1);
+      expect(row.dataset.flowerActivityStatus).toBe('error');
+    }
+    expect(surface.querySelector('[data-flower-activity-item-id="delivered"]')?.getAttribute('data-flower-activity-status')).toBe('success');
+    expect(surface.querySelectorAll('.flower-activity-error-panel')).toHaveLength(3);
+    const first = surface.querySelector<HTMLElement>('[data-flower-activity-item-id="invalid_image_crop"]')!;
+    const transcript = surface.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    transcript.dispatchEvent(new WheelEvent('wheel', { deltaY: -500, bubbles: true }));
+    transcript.scrollTop = 0;
+    transcript.dispatchEvent(new Event('scroll'));
+    await waitFor(() => first.getBoundingClientRect().top >= 0);
+    await page.screenshot({ element: surface, path: `__screenshots__/flower-file-errors-${locale}.png` });
   },
 );

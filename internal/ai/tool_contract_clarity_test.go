@@ -41,7 +41,7 @@ func TestToolContractClarityAtProviderBoundary(t *testing.T) {
 				p.chatGPT = true
 				p.chatGPTToken = func(context.Context) (string, error) { return "fixture", nil }
 			}
-			wanted := map[string]bool{"file_read": true, "file_read_many": true, "path_find": true, "terminal_exec": true, "computer_list_targets": true, "computer_exec": true, "tessiven_manage_instance": true, "tessiven_inspect_resource": true, "tessiven_manage_runtime": true, "image_read": true, "web_fetch": true, "subagent_manage": true, "subagent_read_events": true}
+			wanted := map[string]bool{"file_read": true, "file_read_many": true, "path_find": true, "terminal_exec": true, "computer_list_targets": true, "computer_exec": true, "tessiven_manage_instance": true, "tessiven_inspect_resource": true, "tessiven_manage_runtime": true, "image_read": true, "file_present": true, "web_fetch": true, "subagent_manage": true, "subagent_read_events": true}
 			var defs []ToolDef
 			for _, def := range builtInModelCapabilityDefinitions() {
 				if wanted[def.Name] {
@@ -83,7 +83,8 @@ func TestToolContractClarityAtProviderBoundary(t *testing.T) {
 				"terminal_exec":             {fmt.Sprintf("%d-minute runtime limit", int(terminalProcessMaxRuntime/time.Minute)), "terminal_terminate", "Service shutdown", "file_read/file_read_many", "find for file discovery"},
 				"computer_list_targets":     {"managed browser", "select its candidate", "computer_exec"},
 				"computer_exec":             {"SCRIPT_OPERATION_LIMIT", "completed effects", "thread/turn/target", "without clearing"},
-				"image_read":                {"width", "height", "10 MiB", "32 megapixels"},
+				"image_read":                {"width", "height", "10 MiB", "32 megapixels", "both sources", "returns a media:v1 locator"},
+				"file_present":              {"outside app state", "never scratch"},
 				"web_fetch":                 {"known URL"},
 				"subagent_manage":           {"direct child", "including earlier turns", "deduplicated union", "starts a new turn", "Neither deletes threads or history", "not rollback of child effects", "accepted/accepted_count", "stopped/stopped_count", "Already-terminal", "handoffs[].content", "items[].failure"},
 				"subagent_read_events":      {"current parent thread", "earlier turns"},
@@ -94,6 +95,25 @@ func TestToolContractClarityAtProviderBoundary(t *testing.T) {
 					if !strings.Contains(strings.ToLower(toolGuidanceText(functions[name])), strings.ToLower(phrase)) {
 						t.Errorf("%s omits %q", name, phrase)
 					}
+				}
+			}
+			imageFields := functions["image_read"]["parameters"].(map[string]any)["properties"].(map[string]any)
+			crop := imageFields["crop"].(map[string]any)
+			if !strings.Contains(fmt.Sprint(crop["description"]), "original image pixels for file_path or locator") {
+				t.Errorf("unexpected crop guidance: %#v", crop)
+			}
+			cropValidator, err := compileArgumentSchema(crop)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for input, valid := range map[string]bool{
+				`{"x":0,"y":0,"width":1,"height":1}`:   true,
+				`{"x":0,"y":0,"width":0,"height":1}`:   false,
+				`{"x":0.5,"y":0,"width":1,"height":1}`: false,
+				`{"x":0,"y":0,"height":1}`:             false,
+			} {
+				if (cropValidator.Validate(parseProviderToolArguments(input)) == nil) != valid {
+					t.Errorf("unexpected crop schema acceptance for %s", input)
 				}
 			}
 			subagentsSchema := functions["subagent_manage"]["parameters"].(map[string]any)
@@ -120,11 +140,12 @@ func TestToolContractClarityAtProviderBoundary(t *testing.T) {
 			if !strings.Contains(fmt.Sprint(target["description"]), "this thread's saved binding") {
 				t.Fatalf("target scope omitted: %#v", target)
 			}
-			for _, tc := range []struct{ name, field string }{{"computer_exec", "target"}, {"tessiven_manage_instance", "generation"}, {"tessiven_manage_runtime", "identity"}} {
+			for _, tc := range []struct{ name, field string }{{"image_read", "file_path"}, {"image_read", "locator"}, {"image_read", "crop"}, {"computer_exec", "target"}, {"tessiven_manage_instance", "generation"}, {"tessiven_manage_runtime", "identity"}} {
 				schema := functions[tc.name]["parameters"].(map[string]any)
 				property := schema["properties"].(map[string]any)[tc.field].(map[string]any)
 				required := false
-				for _, name := range schema["required"].([]any) {
+				requiredFields, _ := schema["required"].([]any)
+				for _, name := range requiredFields {
 					required = required || name == tc.field
 				}
 				validator, err := compileArgumentSchema(property)

@@ -84,7 +84,9 @@ func openAutomationOutput(ctx context.Context, store *automation.Store, meta *se
 		return nil, "", false, nil
 	}
 	if !strings.HasPrefix(relative, "outputs/") {
-		return nil, "", true, filesystemscope.ErrPathOutsideScope
+		failure := deliveryPathError("automation_output_required", "Present an existing final file in this automation run's outputs/ directory.", "automation_outputs")
+		failure.Cause = filesystemscope.ErrPathOutsideScope
+		return nil, "", true, failure
 	}
 	owner, err := automation.OwnerFromSession(meta)
 	if err != nil {

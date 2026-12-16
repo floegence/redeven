@@ -1,0 +1,14 @@
+{
+  "invalid_image_crop": {
+    "code": "invalid_image_crop",
+    "message": "crop must fit within the original 512 x 256 image in pixels, with nonnegative x and y and positive width and height"
+  },
+  "scratch_not_deliverable": {
+    "code": "scratch_not_deliverable",
+    "message": "This file is in temporary task scratch. Present an existing final file in an authorized location outside application state."
+  },
+  "state_not_deliverable": {
+    "code": "state_not_deliverable",
+    "message": "This file is in application state. Present an existing final file in an authorized location outside application state."
+  }
+}

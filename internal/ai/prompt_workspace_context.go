@@ -289,7 +289,7 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 			return nil, fmt.Errorf("%w: task files: %v", flruntime.ErrModelContextUnavailable, err)
 		}
 		runtimeLines = append(runtimeLines,
-			"- Task scratch directory: "+space.Scratch+" (FLOWER_SCRATCH_DIR). Use this thread-private directory for intermediate files. Relative paths resolve from the working directory above. Historical paths remain historical facts and must not be silently substituted.",
+			"- Task scratch directory: "+space.Scratch+" (FLOWER_SCRATCH_DIR). Use this thread-private directory for intermediate files. Files here cannot be presented with file_present. Relative paths resolve from the working directory above. Historical paths remain historical facts and must not be silently substituted.",
 			"- Task file lifecycle: scratch files and existing working subdirectories are retained across turns and removed by task-file cleanup or conversation deletion. Files outside the task directories are excluded from this cleanup.",
 		)
 		forkContext, err := taskForkContext(space)

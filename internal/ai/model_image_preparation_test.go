@@ -187,7 +187,8 @@ func TestCanonicalCropPreservesOriginalPixelsAndAuthority(t *testing.T) {
 		map[string]any{"x": 0.5, "y": 0, "width": 10, "height": 10},
 		map[string]any{"x": 0, "y": 0, "width": 10, "height": 10, "extra": true},
 	} {
-		if _, err := r.cropCanonicalImage(t.Context(), snapshot, "source", invalid); err == nil || writes != 1 {
+		args["crop"] = invalid
+		if _, err := r.toolImageRead(t.Context(), &session.Meta{CanRead: true}, "crop", args); err == nil || writes != 1 {
 			t.Fatalf("invalid crop accepted: %v", invalid)
 		}
 	}

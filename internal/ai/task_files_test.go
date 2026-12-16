@@ -63,11 +63,18 @@ func TestTaskFilesSeparationAndEnvironment(t *testing.T) {
 		t.Fatalf("%+v %v", file, e)
 	}
 	private := filepath.Join(space.Scratch, "draft.txt")
-	if e = os.WriteFile(private, []byte("draft"), 0600); e != nil {
-		t.Fatal(e)
-	}
-	if _, e = r.presentFile(t.Context(), private, ""); e == nil {
-		t.Fatal("private file accepted as final")
+	for path, reason := range map[string]string{private: "scratch_not_deliverable", filepath.Join(space.Root, "retained.txt"): "state_not_deliverable"} {
+		if err := os.WriteFile(path, []byte("draft"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := r.presentFile(t.Context(), path, "")
+		failure := aitools.ClassifyError(err)
+		if failure == nil || failure.Code != aitools.ErrorCodeInvalidPath || failure.Meta["reason"] != reason || failure.Meta["required_location"] != "authorized_external_path" || failure.Retryable || strings.Contains(failure.Message, "automation") {
+			t.Fatalf("private delivery: %+v", failure)
+		}
+		if raw, err := os.ReadFile(path); err != nil || string(raw) != "draft" {
+			t.Fatal("presentation changed the draft")
+		}
 	}
 	if e = os.Symlink(sibling.Scratch, filepath.Join(space.Scratch, "escape")); e != nil {
 		t.Fatal(e)

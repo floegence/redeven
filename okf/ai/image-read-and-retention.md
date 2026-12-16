@@ -3,7 +3,7 @@ type: AI Media Contract
 title: Direct image reading and tool media retention
 tags: [ai, tools, images, media, security]
 lifecycle: contract
-reviewed_at: "2026-11-20"
+reviewed_at: "2026-12-15"
 ---
 # Summary
 
@@ -12,20 +12,21 @@ images, not browsers, temporary servers or Base64 result JSON. One in-process me
 
 # Contract
 
-- File mode accepts file_path and optional target_id; locator mode requires a
-  canonical media:v1 locator, excludes file_path/target_id, and reuses original
-  bytes without reopening the source. Default behavior remains unchanged.
+- Supply exactly one source. `file_path` reads the current file, optionally on
+  an explicit target. Full reads return a `media:v1` locator. Locator reads
+  reauthorize that immutable snapshot without reopening the file or accepting `target_id`.
 - Every permission mode checks image capability, CanRead, filesystem scope and
   ToolTargetPolicy. Unavailable explicit targets fail without device fallback.
 - File reads and crop results retain their 10 MiB bound; Computer snapshots retain
   16 MiB. All reads are bounded to 16384 pixels per side and 32 megapixels. Tool
   guidance discloses these limits and the width/height/size_bytes result fields.
-- Locator-only crop accepts integer x/y/width/height within original image pixels,
-  never clips, and saves a new lossless PNG with source_crop metadata. It uses
-  fresh canonical authorization. Image pixels differ from CSS action coordinates.
-- image_read stores original snapshots, while every model input (including crops
-  and summaries) uses [default model preparation](computer-use-media.md). Original
-  locators remain available for detail crops; no durable derivative cache exists.
+- Both sources accept an in-bounds integer crop in original image pixels. The
+  host crops verified bytes once, without resizing or clipping. It saves only
+  the PNG selection with `source_crop`. Locator crops preserve the source locator.
+  Direct file crops retain no additional full image. Source conflicts and invalid
+  rectangles return `INVALID_ARGUMENTS` with distinct reasons.
+- Model inputs use [default model preparation](computer-use-media.md). CSS
+  coordinates differ from original image pixels. No durable derivative cache exists.
 - Floret preserves every image in ordered summary batches; capacity failures shrink
   the same unconsumed batch. Current user images remain exact. Tokens and JSON bytes have separate
   limits; indivisible overflow fails.
@@ -60,5 +61,6 @@ No storage migration, Floret-table queries or second media-membership ledger.
 
 # Evidence
 
+- [Provider round trip](../../internal/ai/image_delivery_integration_test.go) checks both sources across a same-path replacement.
 - [Image tool](../../internal/ai/image_read.go)
 - [Canonical resolver](../../internal/ai/canonical_image.go)

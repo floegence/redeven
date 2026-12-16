@@ -516,7 +516,29 @@ func isNilToolSchemaValue(value any) bool {
 	}
 }
 
+func filePresentDefinition(managed bool) ToolDef {
+	location := "Use authorized files outside app state. Task scratch files are ineligible."
+	path := "Existing final file outside app state, never scratch."
+	if managed {
+		location = "Use only files in this automation run's outputs/ directory."
+		path = "Existing final file under this run's outputs/ directory. Relative paths resolve from the attempt directory."
+	}
+	return ToolDef{
+		Name:        "file_present",
+		Description: location + " Verify a regular file and add it to the task file list. Returns absolute path, size, MIME and SHA-256. Never creates, copies, moves or uploads files.",
+		InputSchema: toolSchemaRaw(map[string]any{"type": "object", "properties": map[string]any{
+			"file_path": map[string]any{"type": "string", "minLength": 1, "description": path},
+			"title":     map[string]any{"type": "string", "maxLength": 240},
+		}, "required": []string{"file_path"}, "additionalProperties": false}),
+		Visibility: ToolVisibilitySharedReadonly, Capabilities: []ToolCapabilityClass{ToolCapabilityReadonlyLocal}, Source: "builtin", Namespace: "builtin.file", Priority: 100,
+	}
+}
+
 func builtInToolDefinitions() []ToolDef {
+	return builtInToolDefinitionsForWorkspace(false)
+}
+
+func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 	toSchema := toolSchemaRaw
 	targetIDProperty := map[string]any{"type": "string", "description": "Used only when this thread explicitly routes tools to a target executor; otherwise execution is local."}
 	withTargetID := func(properties map[string]any) map[string]any {
@@ -549,9 +571,16 @@ func builtInToolDefinitions() []ToolDef {
 			Priority:         100,
 		},
 		{
-			Name:         "image_read",
-			Description:  "Inspect a PNG, JPEG, WebP or first GIF frame. Returns width, height and size_bytes. Limits: 10 MiB for files and crop results, 16 MiB for admitted computer screenshots; 16384 pixels per side and 32 megapixels. Supply exactly one of file_path or a media:v1 locator. Locator reads return the original thread snapshot and reject target_id. Optional crop selects original image pixels without resizing; use it for fine text. Screenshot image metadata supplies the original dimensions; CSS viewport coordinates are not crop coordinates.",
-			InputSchema:  toSchema(map[string]any{"type": "object", "properties": withTargetID(map[string]any{"crop": map[string]any{"type": "object", "description": "Locator mode only. Original image pixels, not CSS viewport coordinates.", "properties": map[string]any{"x": map[string]any{"type": "integer", "minimum": 0}, "y": map[string]any{"type": "integer", "minimum": 0}, "width": map[string]any{"type": "integer", "minimum": 1}, "height": map[string]any{"type": "integer", "minimum": 1}}, "required": []string{"x", "y", "width", "height"}, "additionalProperties": false}, "locator": map[string]any{"type": "string", "pattern": "^media:v1:[a-f0-9]{64}$", "description": "Snapshot locator from saved content or compaction."}, "file_path": map[string]any{"type": "string", "minLength": 1, "description": "Working-directory-relative or authorized absolute image path."}}), "additionalProperties": false}),
+			Name:        "image_read",
+			Description: "Inspect PNG, JPEG, WebP or first GIF frame. Use exactly one of file_path or a media:v1 locator. A full file read returns a media:v1 locator. Locator reads reject target_id. Optional crop works with both sources without resizing. Returns width, height, size_bytes. Limits: files/crops 10 MiB, computer screenshots 16 MiB, 16384 pixels per side, 32 megapixels.",
+			InputSchema: toSchema(map[string]any{"type": "object", "properties": withTargetID(map[string]any{
+				"crop": map[string]any{"type": "object", "description": "Rectangle in original image pixels for file_path or locator. No CSS units.", "properties": map[string]any{
+					"x": map[string]any{"type": "integer", "minimum": 0}, "y": map[string]any{"type": "integer", "minimum": 0},
+					"width": map[string]any{"type": "integer", "minimum": 1}, "height": map[string]any{"type": "integer", "minimum": 1},
+				}, "required": []string{"x", "y", "width", "height"}, "additionalProperties": false},
+				"locator":   map[string]any{"type": "string", "pattern": canonicalMediaLocatorPattern.String(), "description": "Immutable snapshot, even after file changes. Omit file_path."},
+				"file_path": map[string]any{"type": "string", "minLength": 1, "description": "Current file, relative to cwd or authorized absolute path. Omit locator."},
+			}), "additionalProperties": false}),
 			Visibility:   ToolVisibilitySharedReadonly,
 			Capabilities: []ToolCapabilityClass{ToolCapabilityReadonlyLocal},
 			Source:       "builtin", Namespace: "builtin.image", Priority: 100,
@@ -604,12 +633,7 @@ func builtInToolDefinitions() []ToolDef {
 			Namespace:        "builtin.readonly",
 			Priority:         100,
 		},
-		{
-			Name:        "file_present",
-			Description: "Verify an existing authorized regular file and expose it in the task file list. Returns its absolute path, size, MIME and SHA-256. Does not create, move or upload files. Accepts this execution's owned automation outputs; otherwise rejects files under application state, including task scratch directories.",
-			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{"file_path": map[string]any{"type": "string"}, "title": map[string]any{"type": "string", "maxLength": 240}}, "required": []string{"file_path"}, "additionalProperties": false}),
-			Visibility:  ToolVisibilitySharedReadonly, Capabilities: []ToolCapabilityClass{ToolCapabilityReadonlyLocal}, Source: "builtin", Namespace: "builtin.file", Priority: 100,
-		},
+		filePresentDefinition(managedOutputs),
 		{
 			Name:             "file_write",
 			Description:      "Create or overwrite a text file with its full content. Use file_apply_patch for contextual edits to existing files.",
@@ -801,7 +825,8 @@ func registerBuiltInTools(reg *InMemoryToolRegistry, r *run, webBindings ...map[
 	if r != nil && r.host.computerUseEnabled != nil {
 		computerEnabled = r.host.computerUseEnabled()
 	}
-	for _, def := range builtInToolDefinitions() {
+	managedOutputs := r != nil && r.isolatedAutomation && r.scope.PathContext().DefaultRootID == automationAttemptRoot
+	for _, def := range builtInToolDefinitionsForWorkspace(managedOutputs) {
 		if isExtensionTool(def.Name) {
 			meta, ok := r.extensionPrincipal()
 			if !ok || work != nil || def.Name == "extension_change" && !meta.CanAdmin {
