@@ -80,7 +80,7 @@ import {
 import { ActivityFieldRows } from './ActivityFieldRows';
 import { ActivityFieldText } from './ActivityFieldText';
 import { createActivityFieldPresentation } from './activityFieldPresentation';
-import { flowerPermissionTypes, requiresProcessStop, seenPermissionNotice, usesSandbox } from './sandboxPermissions';
+import { flowerPermissionTypes, requiresProcessStop, usesSandbox } from './sandboxPermissions';
 import { FlowerWorkspaceAccessDialog } from './FlowerWorkspaceAccess';
 import { FlowerActivityRows } from './FlowerActivityRows';
 import type { FlowerSettingsPage } from '../../settings_ui/src/settingsSession';
@@ -3272,23 +3272,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       });
     }
   };
-  const [permissionConfirmation, setPermissionConfirmation] = createSignal<{
-    threadID: string; mode: FlowerPermissionType; stop: boolean;
+  const [permissionStopConfirmation, setPermissionStopConfirmation] = createSignal<{
+    threadID: string; mode: FlowerPermissionType;
   }>();
   createEffect(() => {
     const threadID = trimString(selectedThreadID());
-    if (permissionConfirmation()?.threadID !== threadID) setPermissionConfirmation(undefined);
-    if (threadID && selectedThread()?.permission_type === 'workspace' && props.adapter.workspaceAccess && !seenPermissionNotice('workspace', true)) {
-      notify({ tone: 'info', message: copy().settings.sandboxNotice });
-    }
+    if (permissionStopConfirmation()?.threadID !== threadID) setPermissionStopConfirmation(undefined);
   });
   const updateComposerPermissionType = async (permissionType: FlowerPermissionType, stop = false) => {
     const threadID = trimString(selectedThreadID());
     closePermissionMenu(true);
-    if (permissionType === 'auto_approval' && composerPermissionType() !== permissionType && !seenPermissionNotice(permissionType)) {
-      setPermissionConfirmation({ threadID, mode: permissionType, stop: false });
-      return;
-    }
     if (!threadID) {
       const nextOverride = permissionType === defaultComposerPermissionType()
         ? undefined
@@ -3316,7 +3309,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       }
     } catch (error) {
       if (selectedThreadDetailMatches(threadID)) {
-        if (!stop && requiresProcessStop(error)) setPermissionConfirmation({ threadID, mode: permissionType, stop: true });
+        if (!stop && requiresProcessStop(error)) setPermissionStopConfirmation({ threadID, mode: permissionType });
         else notifyPermissionError(getErrorMessage(error));
       }
     } finally {
@@ -17719,17 +17712,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <FlowerPassageQuoteDialog copy={copy()} owner={selectedThreadID()} quote={quoteView()} disabled={quoteUnavailable()}
         onSave={addQuote} onComment={comment => setQuoteDraft(draft => draft && {...draft, comment})} onClose={() => setQuoteDraft(undefined)} />
       <DialogPlacementProvider mode="global" globalZIndex={FLOWER_SURFACE_LAYER.attachmentPreview + 2}>
-      <ConfirmDialog bodyDescription={permissionConfirmation()?.stop ? copy().settings.sandboxStopDescription : copy().settings.permissionTypes.auto_approval.description}
-        open={!!permissionConfirmation()} onOpenChange={open => { if (!open) setPermissionConfirmation(undefined); }}
-        title={copy().settings.permissionTypes[permissionConfirmation()?.mode ?? 'auto_approval'].label}
-        variant={permissionConfirmation()?.stop ? 'destructive' : undefined}
-        confirmText={permissionConfirmation()?.stop ? copy().settings.sandboxStop : copy().settings.sandboxSwitch}
+      <ConfirmDialog bodyDescription={copy().settings.sandboxStopDescription}
+        open={!!permissionStopConfirmation()} onOpenChange={open => { if (!open) setPermissionStopConfirmation(undefined); }}
+        title={copy().settings.permissionTypes[permissionStopConfirmation()?.mode ?? 'auto_approval'].label}
+        variant="destructive"
+        confirmText={copy().settings.sandboxStop}
         onConfirm={() => {
-          const change = permissionConfirmation();
-          setPermissionConfirmation(undefined);
+          const change = permissionStopConfirmation();
+          setPermissionStopConfirmation(undefined);
           if (!change || change.threadID !== trimString(selectedThreadID()) || !composerPermissionInteractive()) return;
-          if (!change.stop) seenPermissionNotice('auto_approval', true);
-          void updateComposerPermissionType(change.mode, change.stop);
+          void updateComposerPermissionType(change.mode, true);
         }} />
       </DialogPlacementProvider>
       <ConfirmDialog

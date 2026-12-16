@@ -23,7 +23,7 @@ In `workspace` only the user can change access. The tool surface omits one-time 
 
 Desktop and Env App expose `GET` and `PATCH` on `threads/{id}/workspace-access` for an interactive parent with full session permission. Add, remove or clear read, write and exact CONNECT destinations. Grants belong to the endpoint, namespace, user, channel, thread and working directory. Mode changes, deletion and restart discard them. Fork and retry confer no access. [Transitions](../../internal/ai/workspace_transition.go) serialize scope changes with effects and expire pending decisions. Incompatible running commands block entry into a sandbox or revocation. Explicit confirmation sets `stop_incompatible_processes`. Completion requires verified process group exit before applying the change.
 
-Desktop hover and keyboard focus show mode descriptions. Mobile long press previews the choice in More. A gear on either selected sandbox mode opens the live access settings. The directory picker fills the field for explicit addition. Switching to network access clears the path. Failed reads offer refresh. A failed change requires a new decision. The first selection of Auto approval explains the scope and requests confirmation.
+Desktop hover and keyboard focus show mode descriptions. Mobile long press previews the choice in More. Selecting Auto approval applies it directly in conversations and default permissions. A gear on either selected sandbox mode opens the live access settings. The directory picker fills the field for explicit addition. Switching to network access clears the path. Failed reads offer refresh. A failed change requires a new decision.
 
 ### Auto approval
 

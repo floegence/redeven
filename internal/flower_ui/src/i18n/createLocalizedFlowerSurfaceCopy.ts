@@ -1278,7 +1278,6 @@ function createLocalizedFlowerSettingsCopy(i18n: FlowerSurfaceTranslator): Flowe
     connectBrowserFailed: t(i18n, k('connectBrowserFailed')),
     sandboxBlocked: t(i18n, k('sandboxBlocked')),
     sandboxSwitch: t(i18n, k('sandboxSwitch')),
-    sandboxNotice: t(i18n, k('sandboxNotice')),
     sandboxStop: t(i18n, k('sandboxStop')),
     sandboxStopDescription: t(i18n, k('sandboxStopDescription')),
     reviewLow: t(i18n, k('reviewLow')),

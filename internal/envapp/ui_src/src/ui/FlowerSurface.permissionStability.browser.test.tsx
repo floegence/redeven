@@ -6,7 +6,7 @@ import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import type { EnvAppTranslationKey } from './i18n/locales';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
-import { adapter, renderSurfaceWithAdapterProps, settingsSnapshot, thread, liveBootstrap, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, flowerSurfaceNotifications, renderSurfaceWithAdapterProps, settingsSnapshot, thread, liveBootstrap, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 afterEach(() => {
@@ -262,15 +262,9 @@ it.each([1280, 390])('keeps mode icons synchronized through keyboard selection a
     const icon = document.activeElement!.querySelector('.flower-permission-menu-icon')!.innerHTML;
     await userEvent.keyboard('{Enter}');
     await waitFor(() => !document.querySelector('.flower-permission-menu'));
-    if (mode === 'auto_approval') {
-      const confirm = () => Array.from(document.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Switch to auto approval');
-      await waitFor(() => Boolean(confirm()) || trigger().dataset.permissionType === mode);
-      if (confirm()) {
-        expect(trigger().dataset.permissionType).toBe('workspace');
-        await userEvent.click(confirm()!);
-      }
-    }
     await waitFor(() => trigger().dataset.permissionType === mode);
+    expect(flowerSurfaceNotifications()).toHaveLength(0);
+    expect(document.querySelector('[aria-modal="true"]')).toBeNull();
     expect(trigger().querySelector('.flower-permission-icon')!.innerHTML).toBe(icon);
     expect(host.querySelector('.flower-composer textarea')).toBe(editor);
     expect(editor.value).toBe('Retain draft and permission context 中文');
@@ -397,6 +391,7 @@ it.each([320, 390, 1280])('manages scoped workspace access without changing thre
   };
   renderSurfaceWithAdapterProps(client, { focusThreadRequest: { request_id: 'access', thread_id: current.thread_id } });
   const opener = await openWorkspaceSettings(width === 1280);
+  expect(flowerSurfaceNotifications()).toHaveLength(0);
   await waitFor(() => Boolean(document.querySelector('.flower-workspace-field input')));
   const body = document.querySelector<HTMLElement>('.flower-workspace-body')!;
   const field = body.querySelector<HTMLInputElement>('.flower-workspace-field input')!;
@@ -478,7 +473,7 @@ it('refreshes failed workspace reads without repeating a change or offering acce
   expect(workspaceAccess.mock.calls.map(call => call[1]?.action)).toEqual([undefined, undefined, 'remove', undefined]);
 });
 
-it('keeps the confirmed mode until the user stops incompatible processes and the server accepts the switch', async () => {
+it.each(['workspace', 'auto_approval'] as const)('keeps the confirmed mode until the user stops incompatible processes and the server accepts %s', async target => {
   await page.viewport(1280, 850);
   const current = thread({ permission_type: 'full_access', messages: [] });
   const switchMode = vi.fn(async (id: string, mode: NonNullable<typeof current.permission_type>, stop?: boolean) => {
@@ -492,12 +487,12 @@ it('keeps the confirmed mode until the user stops incompatible processes and the
   const trigger = () => document.querySelector<HTMLButtonElement>('button.flower-permission-trigger:enabled');
   await waitFor(() => Boolean(trigger()));
   await userEvent.click(trigger()!);
-  await userEvent.click(document.querySelector('[role=option][data-permission-type=workspace]')!);
+  await userEvent.click(document.querySelector(`[role=option][data-permission-type=${target}]`)!);
   const confirm = page.getByRole('button', { name: 'Stop and apply' });
   await expect.element(confirm).toBeVisible();
   expect(trigger()?.dataset.permissionType).toBe('full_access');
-  expect(switchMode).toHaveBeenCalledExactlyOnceWith(current.thread_id, 'workspace');
+  expect(switchMode).toHaveBeenCalledExactlyOnceWith(current.thread_id, target);
   await confirm.click();
-  await expect.poll(() => trigger()?.dataset.permissionType).toBe('workspace');
-  expect(switchMode).toHaveBeenLastCalledWith(current.thread_id, 'workspace', true);
+  await expect.poll(() => trigger()?.dataset.permissionType).toBe(target);
+  expect(switchMode).toHaveBeenLastCalledWith(current.thread_id, target, true);
 });

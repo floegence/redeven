@@ -1532,7 +1532,6 @@
       "permissionAutoApprovalDescription": "Flower 可为当前任务自动批准单次文件和网络访问。高风险操作和宿主机命令需要你确认。",
       "sandboxBlocked": "超出已配置的沙箱范围。",
       "sandboxSwitch": "切换至自动审批",
-      "sandboxNotice": "工作区沙箱现已严格限制在配置范围内。单次权限审核已移至「自动审批」。",
       "sandboxStop": "停止并应用",
       "sandboxStopDescription": "部分运行中的命令拥有更大权限。要停止这些命令并应用新限制吗？未完成的工作可能会中断。",
       "reviewLow": "低风险",

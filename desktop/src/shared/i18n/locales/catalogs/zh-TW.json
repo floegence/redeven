@@ -1532,7 +1532,6 @@
       "permissionAutoApprovalDescription": "Flower 可為目前任務自動核准單次檔案和網路存取。高風險操作和主機命令需要你確認。",
       "sandboxBlocked": "超出已設定的沙箱範圍。",
       "sandboxSwitch": "切換至自動核准",
-      "sandboxNotice": "工作區沙箱現已限制在設定範圍內。單次權限審核已移至「自動核准」。",
       "sandboxStop": "停止並套用",
       "sandboxStopDescription": "部分執行中的命令擁有較大權限。要停止這些命令並套用新限制嗎？未完成的工作可能會中斷。",
       "reviewLow": "低風險",

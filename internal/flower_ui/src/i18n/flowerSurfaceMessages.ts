@@ -950,7 +950,6 @@ export const flowerSurfaceEnUS = {
     permissionAutoApprovalDescription: 'Flower can approve one-time file and network access for your task. High-impact actions and host commands require your approval.',
     sandboxBlocked: 'Outside the configured sandbox.',
     sandboxSwitch: 'Switch to auto approval',
-    sandboxNotice: 'Workspace now uses fixed limits. One-time reviews have moved to Auto approval.',
     sandboxStop: 'Stop and apply',
     sandboxStopDescription: 'Some running commands have broader access. Stop those commands to apply the new limits? Their work may be interrupted.',
     reviewLow: 'Low risk',

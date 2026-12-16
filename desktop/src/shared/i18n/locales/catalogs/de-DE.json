@@ -1532,7 +1532,6 @@
       "permissionAutoApprovalDescription": "Flower kann einmalige Datei- und Netzwerkzugriffe für die Aufgabe freigeben. Hohe Risiken und Host-Befehle erfordern deine Zustimmung.",
       "sandboxBlocked": "Außerhalb der konfigurierten Sandbox.",
       "sandboxSwitch": "Zur automatischen Freigabe wechseln",
-      "sandboxNotice": "Der Arbeitsbereich hält jetzt feste Grenzen ein. Einmalige Prüfungen findest du unter Automatische Freigabe.",
       "sandboxStop": "Stoppen und anwenden",
       "sandboxStopDescription": "Laufende Befehle mit weitergehenden Rechten stoppen und neue Grenzen anwenden? Die Arbeit kann unterbrochen werden.",
       "reviewLow": "Geringes Risiko",

@@ -1,5 +1,5 @@
 import type { FlowerSettingsPage } from '../../../settings_ui/src/settingsSession';
-import { flowerPermissionTypes, seenPermissionNotice } from '../sandboxPermissions';
+import { flowerPermissionTypes } from '../sandboxPermissions';
 import { flowerProviderAPIKeyOptional, missingFlowerProviderCredential } from '../providerCredentials';
 import { secureRandomUUID } from '@floegence/floe-webapp-core';
 import { FlowerIcon } from '../icons/FlowerIcon';
@@ -251,12 +251,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const focusPermissionType = (kind: FlowerPermissionType) => {
     queueMicrotask(() => permissionButtonRefs.get(kind)?.focus());
   };
-  const [confirmAuto, setConfirmAuto] = createSignal(false);
   const choosePermissionType = (kind: FlowerPermissionType, focus = false) => {
-    if (kind === 'auto_approval' && kind !== permissionType() && !seenPermissionNotice(kind)) {
-      setConfirmAuto(true);
-      return;
-    }
     setPermissionType(kind);
     setPermissionDirty(kind !== confirmedPermissionType());
     setPermissionError('');
@@ -806,19 +801,6 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
         </div>
       </div>
 
-      <ConfirmDialog
-        open={confirmAuto() && props.page === 'permissions' && !props.readOnly && props.active !== false}
-        onOpenChange={setConfirmAuto}
-        title={copy().permissionTypes.auto_approval.label}
-        bodyDescription={copy().permissionTypes.auto_approval.description}
-        confirmText={copy().sandboxSwitch}
-        cancelText={copy().files.cancel}
-        onConfirm={() => {
-          setConfirmAuto(false);
-          seenPermissionNotice('auto_approval', true);
-          choosePermissionType('auto_approval', true);
-        }}
-      />
       <ConfirmDialog open={!!pendingRemoval() && !props.readOnly && providersActive()} onOpenChange={open => { if (!open) setRemovalID(undefined); }}
         title={copy().removeProvider} confirmText={copy().removeProvider} cancelText={copy().files.cancel}
         variant="destructive" onConfirm={confirmRemoval}>

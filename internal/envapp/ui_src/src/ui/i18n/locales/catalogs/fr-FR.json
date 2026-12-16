@@ -6492,7 +6492,6 @@
       "permissionAutoApprovalDescription": "Flower peut autoriser des accès ponctuels aux fichiers et au réseau pour la tâche. Les actions sensibles et les commandes sur l’hôte exigent votre accord.",
       "sandboxBlocked": "Hors du périmètre du bac à sable.",
       "sandboxSwitch": "Passer à l’approbation automatique",
-      "sandboxNotice": "L’espace de travail respecte désormais les limites définies. Les demandes ponctuelles passent par l’approbation automatique.",
       "sandboxStop": "Arrêter et appliquer",
       "sandboxStopDescription": "Arrêter les commandes disposant de droits plus étendus pour appliquer ces limites ? Le travail en cours risque d’être interrompu.",
       "reviewLow": "Risque faible",

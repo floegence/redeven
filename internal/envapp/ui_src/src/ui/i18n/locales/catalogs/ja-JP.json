@@ -6492,7 +6492,6 @@
       "permissionAutoApprovalDescription": "Flower がタスクに必要なファイルやネットワークへのアクセスを一度だけ自動承認できます。高リスクの操作とホストコマンドには確認が必要です。",
       "sandboxBlocked": "サンドボックスの設定範囲外です。",
       "sandboxSwitch": "自動承認に切り替える",
-      "sandboxNotice": "ワークスペースは設定範囲に限定されます。一時的な権限の審査は「自動承認」に移動しました。",
       "sandboxStop": "停止して適用",
       "sandboxStopDescription": "より広い権限で実行中のコマンドを停止して新しい制限を適用しますか？作業が中断される場合があります。",
       "reviewLow": "低リスク",

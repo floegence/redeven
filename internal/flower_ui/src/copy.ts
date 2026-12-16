@@ -239,7 +239,6 @@ export type FlowerSettingsCopy = Readonly<{
   connectBrowserFailed: string;
   sandboxBlocked: string;
   sandboxSwitch: string;
-  sandboxNotice: string;
   sandboxStop: string;
   sandboxStopDescription: string;
   reviewLow: string;
@@ -2037,7 +2036,6 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     connectBrowserFailed: 'Could not connect the browser.',
     sandboxBlocked: 'Outside the configured sandbox.',
     sandboxSwitch: 'Switch to auto approval',
-    sandboxNotice: 'Workspace now uses fixed limits. One-time reviews have moved to Auto approval.',
     sandboxStop: 'Stop and apply',
     sandboxStopDescription: 'Some running commands have broader access. Stop those commands to apply the new limits? Their work may be interrupted.',
     reviewLow: 'Low risk',

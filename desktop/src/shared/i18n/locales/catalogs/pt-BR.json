@@ -1532,7 +1532,6 @@
       "permissionAutoApprovalDescription": "O Flower pode aprovar acessos pontuais a arquivos e à rede para a tarefa. Ações de alto risco e comandos no host exigem sua aprovação.",
       "sandboxBlocked": "Fora dos limites configurados da sandbox.",
       "sandboxSwitch": "Mudar para aprovação automática",
-      "sandboxNotice": "O espaço de trabalho segue limites fixos. As análises pontuais passaram para Aprovação automática.",
       "sandboxStop": "Parar e aplicar",
       "sandboxStopDescription": "Parar comandos com permissões mais amplas e aplicar os novos limites? O trabalho em andamento pode ser interrompido.",
       "reviewLow": "Risco baixo",

@@ -406,8 +406,8 @@ it('selects default Flower permissions with the keyboard and saves the chosen po
   await userEvent.keyboard('{ArrowDown}');
   await expect.poll(() => fixture.settings().ai?.permission_type).toBe('workspace');
   await userEvent.keyboard('{ArrowDown}');
-  await page.getByRole('button', { name: 'Switch to auto approval' }).click();
   await expect.poll(() => fixture.settings().ai?.permission_type).toBe('auto_approval');
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
   await userEvent.keyboard('{ArrowDown}');
   await expect.poll(() => fixture.settings().ai?.permission_type).toBe('full_access');
   expect(document.activeElement?.getAttribute('aria-checked')).toBe('true');
